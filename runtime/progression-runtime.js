@@ -3212,6 +3212,37 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         phaseTwoCampReadable.set(chat[id],stagedCamp);
       stagedCamp = undefined;
     })] : []),
+    ...(events?.MESSAGE_DELETED ? [on(events.MESSAGE_DELETED, () => {
+      const chat = host()?.chat;
+      if (!Array.isArray(chat) || !helper.updateVariablesWith) return;
+      const existing = helper.getVariables?.(scope)?.[directRollKey];
+      if (!existing || !Object.keys(existing).length) return;
+      const keep = ([id,entry]) => {
+        const match = /^(\d+):\d+:[0-9a-z]+:(\d+)$/.exec(id);
+        if (!match) return false;
+        const priorIndex = Number(match[1]);
+        const floorIndex = Number(match[2]);
+        if (floorIndex >= chat.length || priorIndex >= floorIndex) return false;
+        const priorRow = chat[priorIndex];
+        const userRow = chat[floorIndex];
+        if (!priorRow || priorRow.is_user || priorRow.is_system) return false;
+        if (!userRow?.is_user || userRow.is_system) return false;
+        return userRow.mes === entry?.input && (userRow.send_date ?? null) === (entry?.date ?? null);
+      };
+      if (Object.entries(existing).every(keep)) return;
+      try {
+        helper.updateVariablesWith(vars => {
+          const map = vars?.[directRollKey];
+          if (!map) return vars;
+          const kept = Object.entries(map).filter(keep);
+          if (kept.length === Object.keys(map).length) return vars;
+          const next = {...vars};
+          if (kept.length) next[directRollKey] = Object.fromEntries(kept);
+          else delete next[directRollKey];
+          return next;
+        },scope);
+      } catch {}
+    })] : []),
     ...(events?.MESSAGE_RECEIVED ? [first(events.MESSAGE_RECEIVED, id => {
       const chat = host()?.chat;
       const row = chat?.[id];
@@ -3310,8 +3341,11 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
               const input = row.mes;
               const date = row.send_date ?? null;
               const cached = directRolls.get(row);
-              const saved = cached?.key === key ? cached : stored?.[directRollKey]?.[key];
-              if (saved?.key === key && saved.input === input && saved.date === date) ticket = saved.record;
+              const saved = cached?.key === key ? cached : replacing ? stored?.[directRollKey]?.[key] : null;
+              if (saved?.key === key && saved.input === input && saved.date === date) {
+                ticket = saved.record;
+                if (cached !== saved) directRolls.set(row,saved);
+              }
               if (!ticket) {
                 ticket = localD20Record(state,priorChoice,rules.skills ?? [],rules.effectCatalog?.weaponsAndArmor,
                   undefined,{direct:true,player:input});
