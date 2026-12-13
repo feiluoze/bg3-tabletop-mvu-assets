@@ -4407,13 +4407,30 @@ function confirmStoryBlock(block, state, before) {
   return false;
 }
 
-function storyCheckProjection(state,index,swipe) {
+function storyCheckDetail(state,index,swipe) {
   const lock = state?.跑团检定?.HUD掷骰;
   const r = lock?.result;
   if (lock?.messageId !== index || lock?.swipeId !== swipe || !r ||
       ![r.掷骰d20,r.难度DC,r.总值].every(Number.isSafeInteger) || r.掷骰d20<1 || r.掷骰d20>20 ||
       !['成功','失败','大成功','大失败'].includes(r.判定)) return undefined;
-  return [r.发起人,r.检定项,'d20 '+r.掷骰d20,'总计 '+r.总值+' / DC '+r.难度DC,r.判定].filter(Boolean).join(' · ');
+  const text = [r.发起人,r.检定项,'d20 '+r.掷骰d20,'总计 '+r.总值+' / DC '+r.难度DC,r.判定].filter(Boolean).join(' · ');
+  return {
+    text,
+    actor: typeof r.发起人 === 'string' ? r.发起人 : '',
+    skill: typeof r.检定项 === 'string' ? r.检定项 : '',
+    d20: r.掷骰d20,
+    modifier: Number.isSafeInteger(r.修正值) ? r.修正值 : r.总值 - r.掷骰d20,
+    total: r.总值,
+    dc: r.难度DC,
+    outcome: r.判定,
+    mode: ['优势','劣势'].includes(r.模式) ? r.模式 : '',
+    guidance: Boolean(r.神导术),
+    target: typeof r.目标 === 'string' ? r.目标 : '',
+  };
+}
+
+function storyCheckProjection(state,index,swipe) {
+  return storyCheckDetail(state,index,swipe)?.text;
 }
 
 function readerSection(marker, box) {
@@ -4530,7 +4547,8 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const safeScope=String(ctx.groupId??ctx.characters?.[ctx.characterId]?.avatar??'bg3');
     const waiting=/^\s*<BG3CheckRequest>/im.test(parsed.suffix??'');
     const keyForBranch=branchKey?.(chat,id);
-    const check=keyForBranch && checkBranches?.()?.[keyForBranch]===true ? storyCheckProjection(snapshot,id,swipe) : undefined;
+    const checkDetail=keyForBranch && checkBranches?.()?.[keyForBranch]===true ? storyCheckDetail(snapshot,id,swipe) : undefined;
+    const check=checkDetail?.text;
     const ok=parsed.blocks.map(block=>!waiting && confirmStoryBlock(block,snapshot,before));
     const scene=snapshot?.世界与场景??before?.世界与场景;
     const portraitState=snapshot??before;
@@ -4538,10 +4556,10 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),
-      check,pending:waiting,images,...portraits,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
+      check,checkDetail,pending:waiting,images,...portraits,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
       thoughts:[...String(parsed.prefix??'').matchAll(/<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>/gi)].slice(0,2).map(match=>match[2]),
       confirmed:(_block,index)=>ok[index]===true};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,check,ok,images,portraits]);
+    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,images,portraits]);
     if (!force && rootOld?.text===text && rootOld.key===key) return;
     // On late commit retain the nodes that the host originally rendered;
     // disabling or changing card scripts can always restore the native view.
@@ -4776,18 +4794,25 @@ function renderStoryReader(root, parsed, options = {}) {
     row.style.setProperty('--bj-accent', resolveColor(p.accent, 'accent', theme));
   }
 
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs = {}) {
+    const n = d.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  }
+  function detectRealm(text, fallback = 'coast') {
+    const s = str(text);
+    if (/阿弗纳斯|螺壳舰|孵化舱|炼狱|外舷|焦灼|血战|地狱/.test(s)) return 'avernus';
+    if (/幽暗|墓穴|礼拜堂|复仇之炉|地牢|洞窟|暗影|蕈人|幽城|神殿废墟/.test(s)) return 'underdark';
+    if (/山隘|修道院|养育间|瑰晨/.test(s)) return 'pass';
+    if (/林地|翠绿|海滩|海岸|村|营地|港|酒馆|博德|溪|森|野/.test(s)) return 'coast';
+    return fallback;
+  }
+
   // Adaptive Sword Coast codex frontispiece motif (fine bronze astrolabe / vault / dawn / compass geometry).
   function frontispieceArt(realm) {
-    const ns = 'http://www.w3.org/2000/svg', svg = d.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'bj-emblem');
-    svg.setAttribute('viewBox', '0 0 360 180');
-    svg.setAttribute('preserveAspectRatio', 'xMaxYMid slice');
-    svg.setAttribute('aria-hidden', 'true');
-    const add = (tag, attrs) => {
-      const n = d.createElementNS(ns, tag);
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-      svg.append(n); return n;
-    };
+    const svg = svgEl('svg', { class: 'bj-emblem', viewBox: '0 0 360 180', preserveAspectRatio: 'xMaxYMid slice', 'aria-hidden': 'true' });
+    const add = (tag, attrs) => { const n = svgEl(tag, attrs); svg.append(n); return n; };
     const stroke = realm === 'underdark' ? '#a6d2dc' : realm === 'avernus' ? '#e2a36e' : '#dfbe84';
     const soft = realm === 'underdark' ? '#7eaec2' : realm === 'avernus' ? '#c86a42' : '#c69e62';
     if (realm === 'avernus') {
@@ -4898,10 +4923,7 @@ function renderStoryReader(root, parsed, options = {}) {
     const eyebrow = eyebrowParts.join(' · ') || '剑湾旅记';
 
     const contextText = [chapter, optRegion, loc, envPlace, toneText].join(' ');
-    const realm = /阿弗纳斯|螺壳舰|孵化舱|炼狱|焦灼|血战|地狱/.test(contextText) ? 'avernus'
-      : /幽暗|墓穴|礼拜堂|复仇之炉|地牢|洞窟|暗影|蕈人|幽城|神殿废墟/.test(contextText) ? 'underdark'
-      : /山隘|修道院|养育间|瑰晨/.test(contextText) ? 'pass'
-      : 'coast';
+    const realm = detectRealm(contextText, 'coast');
 
     const enclosed = realm === 'avernus' || realm === 'underdark' ||
       /室内|地下|地窖|密室|孵化舱|螺壳舰|养育间|酒馆内|神殿内|礼拜堂|墓穴|洞窟/.test(contextText);
@@ -4931,6 +4953,8 @@ function renderStoryReader(root, parsed, options = {}) {
   const weather = el('div', 'bj-weather');
   weather.dataset.bg3Weather = info.weatherText;
   weather.dataset.place = info.rawPlace;
+  weather.dataset.realm = info.realm;
+  weather.setAttribute('aria-hidden', 'true');
 
   const headTop = el('div', 'bj-head-top');
   const eyebrowEl = el('span', 'bj-eyebrow', info.eyebrow);
@@ -4960,7 +4984,7 @@ function renderStoryReader(root, parsed, options = {}) {
   addPill('tone', info.toneText, { tone: info.toneKind });
   if (metaWrap.childNodes.length) banner.append(metaWrap);
 
-  head.append(frontispieceArt(info.realm), weather, headFrame, banner);
+  head.append(frontispieceArt(info.realm), headFrame, banner);
 
   const bar = el('div', 'bj-bar'), raw = el('pre', 'bj-raw', parsed.body || '');
   raw.hidden = true;
@@ -5001,10 +5025,12 @@ function renderStoryReader(root, parsed, options = {}) {
   seam.append(el('span', '', '✦'));
 
   article.dataset.history = options.history ? 'yes' : 'no';
-  article.append(head, tools, seam, notice, flow, raw);
+  article.dataset.realm = info.realm;
+  article.append(head, weather, tools, seam, notice, flow, raw);
 
   function apply() {
     article.dataset.theme = prefs.theme;
+    weather.dataset.theme = prefs.theme;
     article.style.setProperty('--bj-serif', fonts[prefs.font]);
     article.style.setProperty('--bj-body', prefs.size + 'px');
     article.style.setProperty('--bj-leading', String(prefs.leading));
@@ -5190,13 +5216,327 @@ function renderStoryReader(root, parsed, options = {}) {
     if (body) n.append(el('div', 'bj-content', body));
     return n;
   }
+
+  // Faceted D20 geometric emblem SVG (pure DOM/SVG, zero innerHTML).
+  function d20Emblem(numText, outcomeKey) {
+    const wrap = el('div', 'bj-d20-wrap');
+    wrap.setAttribute('aria-hidden', 'true');
+    const svg = svgEl('svg', { class: 'bj-d20-svg', viewBox: '0 0 80 80' });
+    if (outcomeKey === 'crit-success') {
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        const r1 = i % 2 ? 33.5 : 32.5, r2 = i % 2 ? 37.5 : 39.2;
+        svg.append(svgEl('line', {
+          x1: (40 + Math.cos(a) * r1).toFixed(1), y1: (40 + Math.sin(a) * r1).toFixed(1),
+          x2: (40 + Math.cos(a) * r2).toFixed(1), y2: (40 + Math.sin(a) * r2).toFixed(1),
+          class: 'bj-d20-ray',
+        }));
+      }
+      svg.append(svgEl('circle', { cx: 40, cy: 40, r: 35.5, class: 'bj-d20-halo' }));
+    } else if (outcomeKey === 'crit-fail') {
+      svg.append(svgEl('circle', { cx: 40, cy: 40, r: 35, class: 'bj-d20-halo' }));
+      svg.append(svgEl('path', { d: 'M14 14L22 20L19 25M66 15L58 21L61 26M15 65L23 58L20 53M65 65L57 59L60 54', class: 'bj-d20-crack' }));
+    } else {
+      svg.append(svgEl('circle', { cx: 40, cy: 40, r: 34.5, class: 'bj-d20-halo' }));
+    }
+    // Outer hexagon silhouette of the icosahedron
+    svg.append(svgEl('polygon', { points: '40,8 67.2,24 67.2,56 40,72 12.8,56 12.8,24', class: 'bj-d20-body' }));
+    // Facet shading polygons for sculpted bronze relief
+    svg.append(svgEl('polygon', { points: '40,8 12.8,24 40,14.5', class: 'bj-d20-facet-lit' }));
+    svg.append(svgEl('polygon', { points: '40,8 67.2,24 40,14.5', class: 'bj-d20-facet-mid' }));
+    svg.append(svgEl('polygon', { points: '67.2,24 67.2,56 60.5,51.5', class: 'bj-d20-facet-dark' }));
+    svg.append(svgEl('polygon', { points: '40,72 67.2,56 60.5,51.5 19.5,51.5 12.8,56', class: 'bj-d20-facet-dark' }));
+    svg.append(svgEl('polygon', { points: '12.8,24 12.8,56 19.5,51.5', class: 'bj-d20-facet-mid' }));
+    // Front equilateral face + strut lines
+    svg.append(svgEl('polygon', { points: '40,14.5 60.5,51.5 19.5,51.5', class: 'bj-d20-core' }));
+    svg.append(svgEl('path', {
+      d: 'M40,8 L40,14.5 M12.8,24 L40,14.5 L67.2,24 M12.8,24 L19.5,51.5 L12.8,56 M67.2,24 L60.5,51.5 L67.2,56 M19.5,51.5 L40,72 L60.5,51.5',
+      class: 'bj-d20-edge',
+    }));
+    wrap.append(svg, el('span', 'bj-d20-num', numText), el('span', 'bj-d20-sub', 'D20'));
+    return wrap;
+  }
+
+  function parseCheckData(checkOpt, detailOpt) {
+    const src = (detailOpt && typeof detailOpt === 'object') ? detailOpt
+      : (checkOpt && typeof checkOpt === 'object') ? checkOpt : null;
+    if (src && Number.isFinite(+src.d20)) {
+      const d20 = +src.d20;
+      const total = Number.isFinite(+src.total) ? +src.total : null;
+      const dc = Number.isFinite(+src.dc) ? +src.dc : null;
+      const modifier = Number.isFinite(+src.modifier) ? +src.modifier : (total !== null ? total - d20 : null);
+      return {
+        actor: clean(src.actor), skill: clean(src.skill), d20, modifier, total, dc,
+        outcome: clean(src.outcome), mode: clean(src.mode), guidance: !!src.guidance,
+        target: clean(src.target), rawText: clean(src.text || checkOpt),
+      };
+    }
+    const raw = clean(checkOpt?.text || checkOpt);
+    if (!raw) return null;
+    const out = { actor: '', skill: '', d20: null, modifier: null, total: null, dc: null, outcome: '', mode: '', guidance: false, target: '', rawText: raw };
+    const outcomeM = raw.match(/(大成功|大失败|成功|失败)/);
+    if (outcomeM) out.outcome = outcomeM[1];
+    const d20M = raw.match(/d20\s*(\d{1,2})/i);
+    if (d20M) out.d20 = Number(d20M[1]);
+    const totalDcM = raw.match(/(?:总计|检定)\s*(-?\d{1,3})\s*\/\s*DC\s*(\d{1,3})/i);
+    if (totalDcM) { out.total = Number(totalDcM[1]); out.dc = Number(totalDcM[2]); }
+    else {
+      const dcM = raw.match(/DC\s*(\d{1,3})/i);
+      if (dcM) out.dc = Number(dcM[1]);
+    }
+    if (out.d20 !== null && out.total !== null) out.modifier = out.total - out.d20;
+    const segs = raw.split(/\s*·\s*/).filter(Boolean);
+    const metaSegs = segs.filter(s => !/^d20\s*\d/i.test(s) && !/^总计|^DC\s*\d|^(?:大成功|大失败|成功|失败)$/i.test(s));
+    if (metaSegs.length >= 2) { out.actor = metaSegs[0]; out.skill = metaSegs[1]; }
+    else if (metaSegs.length === 1 && !/^检定\s*\d/.test(metaSegs[0])) { out.skill = metaSegs[0]; }
+    if (raw.includes('优势')) out.mode = '优势';
+    else if (raw.includes('劣势')) out.mode = '劣势';
+    if (raw.includes('神导术')) out.guidance = true;
+    return out;
+  }
+
+  function buildCheckCard() {
+    const n = el('section', 'bj-card bj-check'); n.dataset.kind = 'check';
+    if (waiting) {
+      n.dataset.outcome = 'pending';
+      const main = el('div', 'bj-check-main');
+      const headRow = el('div', 'bj-check-head');
+      headRow.append(el('strong', 'bj-cardtitle', '等待裁决'));
+      main.append(headRow, el('div', 'bj-check-sub', '骰面尚未落定 · 发送「继续」揭晓真实检定结果'));
+      const seal = el('div', 'bj-check-seal');
+      seal.append(el('span', 'bj-seal-pip', '✦'), el('strong', 'bj-seal-word', '待裁决'), el('span', 'bj-seal-pip', '✦'));
+      n.append(d20Emblem('?', 'pending'), main, seal);
+      return n;
+    }
+    const infoCheck = parseCheckData(options.check, options.checkDetail);
+    if (!infoCheck) return null;
+    const outcomeKey = infoCheck.outcome === '大成功' || infoCheck.d20 === 20 ? 'crit-success'
+      : infoCheck.outcome === '大失败' || infoCheck.d20 === 1 ? 'crit-fail'
+      : infoCheck.outcome === '成功' ? 'success'
+      : infoCheck.outcome === '失败' ? 'fail' : 'neutral';
+    n.dataset.outcome = outcomeKey;
+    const dieFace = infoCheck.d20 !== null ? String(infoCheck.d20) : (infoCheck.total !== null ? String(infoCheck.total) : '◇');
+    const main = el('div', 'bj-check-main');
+    const headRow = el('div', 'bj-check-head');
+    const skillLabel = infoCheck.skill
+      ? (/(?:检定|豁免|攻击|先攻)$/.test(infoCheck.skill) ? infoCheck.skill : infoCheck.skill + '检定')
+      : '';
+    const titleText = [infoCheck.actor, skillLabel].filter(Boolean).join(' · ') || '检定记录';
+    headRow.append(el('strong', 'bj-cardtitle', titleText));
+    const tags = el('div', 'bj-check-tags');
+    if (infoCheck.mode) {
+      const mTag = el('span', 'bj-check-tag', infoCheck.mode);
+      mTag.dataset.tag = infoCheck.mode === '优势' ? 'adv' : 'dis';
+      tags.append(mTag);
+    }
+    if (infoCheck.guidance) {
+      const gTag = el('span', 'bj-check-tag', '✦ 神导术');
+      gTag.dataset.tag = 'guide';
+      tags.append(gTag);
+    }
+    if (infoCheck.d20 === 20) {
+      const cTag = el('span', 'bj-check-tag', '自然 20');
+      cTag.dataset.tag = 'nat20';
+      tags.append(cTag);
+    } else if (infoCheck.d20 === 1) {
+      const cTag = el('span', 'bj-check-tag', '自然 1');
+      cTag.dataset.tag = 'nat1';
+      tags.append(cTag);
+    }
+    if (tags.childNodes.length) headRow.append(tags);
+    main.append(headRow);
+
+    if (infoCheck.target) main.append(el('div', 'bj-check-target', '目标：' + infoCheck.target));
+
+    const formula = el('div', 'bj-formula');
+    if (infoCheck.d20 !== null) {
+      const dieChip = el('span', 'bj-chip bj-chip-die');
+      dieChip.append(el('span', 'bj-chip-k', '骰面'), el('b', 'bj-chip-v', String(infoCheck.d20)));
+      formula.append(dieChip);
+      if (infoCheck.modifier !== null) {
+        const sign = infoCheck.modifier >= 0 ? '+' : '−';
+        const modChip = el('span', 'bj-chip bj-chip-mod', sign + Math.abs(infoCheck.modifier) + ' 修正');
+        formula.append(modChip);
+      }
+      if (infoCheck.total !== null) {
+        formula.append(el('span', 'bj-op', '='));
+        formula.append(el('span', 'bj-chip bj-chip-total', String(infoCheck.total)));
+      }
+    } else if (infoCheck.total !== null) {
+      const resChip = el('span', 'bj-chip bj-chip-total');
+      resChip.append(el('span', 'bj-chip-k', '结果'), el('b', 'bj-chip-v', String(infoCheck.total)));
+      formula.append(resChip);
+    }
+    if (infoCheck.dc !== null) {
+      formula.append(el('span', 'bj-vs', 'vs'));
+      const dcChip = el('span', 'bj-chip bj-chip-dc');
+      dcChip.append(el('span', 'bj-chip-k', 'DC'), el('b', 'bj-chip-v', String(infoCheck.dc)));
+      formula.append(dcChip);
+    }
+    if (formula.childNodes.length) main.append(formula);
+    else main.append(el('div', 'bj-check-sub', infoCheck.rawText));
+
+    const seal = el('div', 'bj-check-seal');
+    seal.append(
+      el('span', 'bj-seal-pip', outcomeKey === 'crit-success' ? '✦ ✦' : outcomeKey === 'crit-fail' ? '✕' : '◆'),
+      el('strong', 'bj-seal-word', infoCheck.outcome || '已裁定'),
+      el('span', 'bj-seal-pip', outcomeKey === 'crit-success' ? '✦ ✦' : outcomeKey === 'crit-fail' ? '✕' : '◆'),
+    );
+    n.append(d20Emblem(dieFace, outcomeKey), main, seal);
+    return n;
+  }
+
+  // Ceremonial exploration / time transition banner
+  function sceneOrnament(kind) {
+    const svg = svgEl('svg', { class: 'bj-scene-orn', viewBox: '0 0 220 22', 'aria-hidden': 'true' });
+    svg.append(svgEl('path', { d: 'M6 11H88M132 11H214', class: 'bj-orn-line' }));
+    svg.append(svgEl('path', { d: 'M36 11L42 8L48 11L42 14ZM172 11L178 8L184 11L178 14Z', class: 'bj-orn-dot' }));
+    if (kind === 'time') {
+      svg.append(svgEl('path', { d: 'M103 4H117L110 11L117 18H103L110 11Z', class: 'bj-orn-star' }));
+      svg.append(svgEl('circle', { cx: 110, cy: 11, r: 1.5, class: 'bj-orn-core' }));
+    } else {
+      svg.append(svgEl('path', { d: 'M110 2L112.5 8.5L119 11L112.5 13.5L110 20L107.5 13.5L101 11L107.5 8.5Z', class: 'bj-orn-star' }));
+      svg.append(svgEl('circle', { cx: 110, cy: 11, r: 2, class: 'bj-orn-core' }));
+    }
+    return svg;
+  }
+  function buildSceneCard(kind, parts) {
+    const n = el('section', 'bj-card bj-' + kind);
+    n.dataset.kind = kind;
+    const title = parts[0] || '';
+    const sub = parts.slice(1).join(' · ');
+    n.dataset.realm = detectRealm([title, sub].join(' '), info.realm);
+    const inner = el('div', 'bj-scene-inner');
+    const eyebrow = el('div', 'bj-scene-eyebrow', kind === 'scene' ? '✦ 抵达新区域 ✦' : '✦ 时光流转 ✦');
+    inner.append(sceneOrnament(kind), eyebrow);
+    if (title) inner.append(el('strong', 'bj-cardtitle', title));
+    if (sub) {
+      const rule = el('span', 'bj-scene-rule'); rule.setAttribute('aria-hidden', 'true');
+      inner.append(rule, el('div', 'bj-content', sub));
+    }
+    n.append(inner);
+    return n;
+  }
+
+  // Heraldic status shield SVG & card (no buzzkill top-left unverified banner)
+  function statusTone(kindText) {
+    const s = str(kindText);
+    if (/增益|随行|恢复|治疗|激励|祝福|庇护|护盾|强化|优势|鼓舞|治愈/.test(s)) return 'buff';
+    if (/减益|受伤|创伤|中毒|灼烧|流血|诅咒|虚弱|劣势|失散|死亡|恐惧|麻痹|倒地|昏迷/.test(s)) return 'debuff';
+    if (/专注|魔网|法术|祈祷|冥想|仪式|灵能|蝌蚪|感知|启示/.test(s)) return 'focus';
+    return 'neutral';
+  }
+  function statusShieldSvg(tone) {
+    const svg = svgEl('svg', { class: 'bj-status-svg', viewBox: '0 0 48 48', 'aria-hidden': 'true' });
+    svg.append(svgEl('circle', { cx: 24, cy: 24, r: 21, class: 'bj-st-ring' }));
+    if (tone === 'buff') {
+      svg.append(svgEl('path', { d: 'M24 7L38 12.5V24.5C38 33 32 39 24 42C16 39 10 33 10 24.5V12.5Z', class: 'bj-st-shield' }));
+      svg.append(svgEl('path', { d: 'M24 14L26.8 21.2L34 24L26.8 26.8L24 34L21.2 26.8L14 24L21.2 21.2Z', class: 'bj-st-mark' }));
+    } else if (tone === 'debuff') {
+      svg.append(svgEl('path', { d: 'M24 7L38 12.5V24.5C38 33 32 39 24 42C16 39 10 33 10 24.5V12.5Z', class: 'bj-st-shield' }));
+      svg.append(svgEl('path', { d: 'M26 12L21 22L27 24L21 36M16 18L20 20M32 28L28 26', class: 'bj-st-mark-stroke' }));
+    } else if (tone === 'focus') {
+      svg.append(svgEl('polygon', { points: '24,6 40,24 24,42 8,24', class: 'bj-st-shield' }));
+      svg.append(svgEl('circle', { cx: 24, cy: 24, r: 7, class: 'bj-st-mark-stroke' }));
+      svg.append(svgEl('circle', { cx: 24, cy: 24, r: 2.6, class: 'bj-st-mark' }));
+    } else {
+      svg.append(svgEl('circle', { cx: 24, cy: 24, r: 15, class: 'bj-st-shield' }));
+      svg.append(svgEl('polygon', { points: '24,15 31,24 24,33 17,24', class: 'bj-st-mark' }));
+    }
+    return svg;
+  }
+  function buildStatusCard(parts, verified) {
+    const subject = parts[0] || '', kindText = parts[1] || '', desc = parts.slice(2).join(' · ');
+    const tone = statusTone(kindText);
+    const n = el('section', 'bj-card bj-status');
+    n.dataset.kind = 'status'; n.dataset.tone = tone;
+    const emblem = el('div', 'bj-status-emblem'); emblem.append(statusShieldSvg(tone));
+    const body = el('div', 'bj-status-body');
+    const top = el('div', 'bj-status-head');
+    const titleWrap = el('div', 'bj-status-titlewrap');
+    if (subject) titleWrap.append(el('strong', 'bj-cardtitle', subject));
+    if (kindText) titleWrap.append(el('span', 'bj-status-badge', kindText));
+    const syncTag = el('span', 'bj-status-sync', verified ? '✓ 已同步' : '剧情状态');
+    syncTag.dataset.verified = verified ? 'yes' : 'no';
+    top.append(titleWrap, syncTag);
+    body.append(top);
+    if (desc) body.append(el('div', 'bj-content', desc));
+    n.append(emblem, body);
+    return n;
+  }
+
+  // Wax-sealed quest scroll SVG & card
+  function questSealSvg(state) {
+    const svg = svgEl('svg', { class: 'bj-quest-svg', viewBox: '0 0 48 48', 'aria-hidden': 'true' });
+    // Scalloped wax seal outer shape
+    svg.append(svgEl('path', {
+      d: 'M24 4C27 4 29 6.2 31.8 6.8C34.6 7.4 37.6 7.2 39.4 9.2C41.2 11.2 40.6 14 41.6 16.8C42.6 19.6 44.5 21.5 44.2 24.4C43.9 27.3 41.8 29 41.1 31.8C40.4 34.6 40.6 37.5 38.6 39.3C36.6 41.1 33.8 40.6 31 41.6C28.2 42.6 26.5 44.5 23.6 44.2C20.7 43.9 19 41.8 16.2 41.1C13.4 40.4 10.5 40.6 8.7 38.6C6.9 36.6 7.4 33.8 6.4 31C5.4 28.2 3.5 26.5 3.8 23.6C4.1 20.7 6.2 19 6.9 16.2C7.6 13.4 7.4 10.5 9.4 8.7C11.4 6.9 14.2 7.4 17 6.4C19.8 5.4 21.1 4 24 4Z',
+      class: 'bj-qs-wax',
+    }));
+    svg.append(svgEl('circle', { cx: 24, cy: 24, r: 14, class: 'bj-qs-rim' }));
+    if (state === 'done') {
+      svg.append(svgEl('path', { d: 'M17 24.5L22 29.5L32 18.5', class: 'bj-qs-glyph-stroke' }));
+    } else if (state === 'fail') {
+      svg.append(svgEl('path', { d: 'M18 18L30 30M30 18L18 30', class: 'bj-qs-glyph-stroke' }));
+    } else if (state === 'update') {
+      svg.append(svgEl('polygon', { points: '24,15 31,24 24,33 17,24', class: 'bj-qs-glyph' }));
+    } else {
+      svg.append(svgEl('path', { d: 'M24 14L26.4 21.6L34 24L26.4 26.4L24 34L21.6 26.4L14 24L21.6 21.6Z', class: 'bj-qs-glyph' }));
+    }
+    return svg;
+  }
+  function buildQuestCard(parts, verified) {
+    const stage = parts[0] || '更新', title = parts[1] || '', desc = parts.slice(2).join(' · ');
+    const state = stage === '完成' ? 'done' : stage === '失败' ? 'fail' : stage === '接取' ? 'new' : 'update';
+    const n = el('section', 'bj-card bj-quest');
+    n.dataset.kind = 'quest'; n.dataset.state = state;
+    const seal = el('div', 'bj-quest-seal'); seal.append(questSealSvg(state));
+    const body = el('div', 'bj-quest-body');
+    const top = el('div', 'bj-quest-head');
+    top.append(el('span', 'bj-quest-stage', '任务 · ' + stage));
+    const badge = el('span', 'bj-verify-tag', verified ? '✓ 已核对' : '未入账');
+    badge.dataset.verified = verified ? 'yes' : 'no';
+    top.append(badge);
+    body.append(top);
+    if (title) body.append(el('strong', 'bj-cardtitle', title));
+    if (desc) body.append(el('div', 'bj-content', desc));
+    n.append(seal, body);
+    return n;
+  }
+
+  function buildLootCard(item, verified) {
+    const status = item.status === 'identified' ? '鉴定' : item.status === 'obtained' ? (verified ? '已获得' : '拾取 · 未入账') : '发现';
+    const kind = valid(kinds, item.kind, 'other');
+    const q = item.status === 'discovered' ? 'unknown' : valid(qualities, item.quality, 'unknown');
+    const n = el('section', 'bj-card bj-loot');
+    n.dataset.kind = 'loot'; n.dataset.quality = q;
+    const glyph = el('span', 'bj-glyph', glyphs[kind]);
+    glyph.setAttribute('aria-hidden', 'true');
+    const top = el('div', 'bj-loot-head');
+    const nameEl = el('strong', 'bj-cardtitle', item.name);
+    if (item.quantity > 1 || item.quantity === 1) {
+      const qty = el('span', 'bj-loot-qty', '×' + item.quantity);
+      nameEl.append(' ', qty);
+    }
+    const badges = el('div', 'bj-loot-badges');
+    if (q !== 'unknown') badges.append(el('span', 'bj-rarity-tag', qualities[q]));
+    const stTag = el('span', 'bj-verify-tag', status);
+    stTag.dataset.verified = (item.status === 'obtained' && verified) ? 'yes' : 'no';
+    badges.append(stTag);
+    top.append(nameEl, badges);
+    const subMeta = [item.actor, kinds[kind], q === 'unknown' ? qualities[q] : ''].filter(Boolean).join(' · ');
+    n.append(glyph, top);
+    if (subMeta) n.append(el('small', 'bj-kicker', subMeta));
+    if (item.description) n.append(el('div', 'bj-content', item.description));
+    return n;
+  }
+
   function draw() {
     const frag = d.createDocumentFragment(); let speaker = '', words, initial = true, checks = 0, pictures = 0;
     function check() {
       if (checks++) return;
-      const result = str(options.check?.text || options.check);
-      if (waiting) frag.append(card('check', '等待裁决'));
-      else if (result) frag.append(card('check', result, '检定记录'));
+      const cardEl = buildCheckCard();
+      if (cardEl) frag.append(cardEl);
     }
     if (!parsed.ok) { flow.replaceChildren(el('pre', 'bj-raw', parsed.body || '')); return; }
     parsed.blocks.forEach((b, i) => {
@@ -5224,7 +5564,6 @@ function renderStoryReader(root, parsed, options = {}) {
       if (['item', 'trade', 'status', 'quest'].includes(b.type) && !waiting) {
         try { verified = options.confirmed?.(b, i) === true; } catch { /* Unverified story text never counts as a receipt. */ }
       }
-      const label = verified ? '已核对' : '叙事 · 未入账';
       switch (b.type) {
         case 'separator': frag.append(el('div', 'bj-separator', b.text || '✧')); break;
         case 'prose': {
@@ -5236,16 +5575,21 @@ function renderStoryReader(root, parsed, options = {}) {
           }
           frag.append(n); break;
         }
-        case 'scene': case 'time': frag.append(card(b.type, p[0], b.type === 'scene' ? '抵达' : '时光流转', p.slice(1).join(' · '))); break;
+        case 'scene': case 'time': frag.append(buildSceneCard(b.type, p)); break;
         case 'letter': case 'notice': {
           const paper = card('paper', a.title || '', b.type === 'letter' ? (a.to ? '致 ' + a.to : '信笺') : '告示', b.text);
           if (a.from) paper.append(el('div', 'bj-sign', a.from)); frag.append(paper); break;
         }
         case 'check': check(); break;
-        case 'status': frag.append(card('status', p[0] + ' · ' + p[1], label, p.slice(2).join(' · '))); break;
-        case 'quest': frag.append(card('quest', p[1], label + ' / 任务 · ' + p[0], p.slice(2).join(' · '))); break;
+        case 'status': frag.append(buildStatusCard(p, verified)); break;
+        case 'quest': frag.append(buildQuestCard(p, verified)); break;
         case 'trade': {
-          const t = b.trade, n = card('trade', t.with || '交易', label);
+          const t = b.trade, n = el('section', 'bj-card bj-trade'); n.dataset.kind = 'trade';
+          const th = el('div', 'bj-trade-head');
+          th.append(el('strong', 'bj-cardtitle', t.with || '交易'));
+          const badge = el('span', 'bj-verify-tag', verified ? '✓ 已核对' : '叙事 · 未入账');
+          badge.dataset.verified = verified ? 'yes' : 'no';
+          th.append(badge); n.append(th);
           for (const [key, name] of [['give', '付出'], ['get', '得到'], ['balance', '余额']]) {
             if (key === 'balance' && !verified) continue;
             const line = commerce(t[key]); if (!line.childNodes.length) continue;
@@ -5255,23 +5599,33 @@ function renderStoryReader(root, parsed, options = {}) {
         }
         case 'item': {
           const group = el('div', 'bj-items');
-          for (const item of b.items) {
-            const status = item.status === 'identified' ? '鉴定' : item.status === 'obtained' ? (verified ? '已获得' : '拾取 · 未入账') : '发现';
-            const kind = valid(kinds, item.kind, 'other'), q = item.status === 'discovered' ? 'unknown' : valid(qualities, item.quality, 'unknown');
-            const n = card('loot', item.name + ' ×' + item.quantity, [item.actor, status, kinds[kind], qualities[q]].filter(Boolean).join(' · '), item.description);
-            n.dataset.quality = q; n.prepend(el('span', 'bj-glyph', glyphs[kind])); group.append(n);
-          }
+          for (const item of b.items) group.append(buildLootCard(item, verified));
           frag.append(group); break;
         }
         case 'action': {
           const effect = valid(effects, b.effect, 'magic'), power = clamp(b.power, 1, 3, 2);
           const badge = ({ crit: '暴击', block: '格挡', miss: '落空', hit: '命中' })[b.result] || '';
-          const n = card('action', b.name || effects[effect], [b.actor, b.name && effects[effect], '◆'.repeat(power), !waiting && badge].filter(Boolean).join(' · '), b.text);
+          const n = el('section', 'bj-card bj-action');
+          n.dataset.kind = 'action'; n.dataset.effect = effect;
+          if (b.result) n.dataset.result = b.result;
+          const top = el('div', 'bj-action-head');
+          const kickerText = [b.actor, effects[effect], '◆'.repeat(power)].filter(Boolean).join(' · ');
+          top.append(el('small', 'bj-kicker', kickerText));
+          if (!waiting && badge) {
+            const resBadge = el('span', 'bj-action-res', badge);
+            resBadge.dataset.result = b.result;
+            top.append(resBadge);
+          }
+          n.append(top);
+          if (b.name || effects[effect]) n.append(el('strong', 'bj-cardtitle', b.name || effects[effect]));
+          if (b.text) n.append(el('div', 'bj-content', b.text));
           if (!waiting && options.mountFx) {
             const art = el('div', 'bj-art'); art.dataset.bg3Effect = effect; art.dataset.power = String(power); art.dataset.result = b.result || '';
             art.setAttribute('aria-hidden', 'true');
+            const foot = el('div', 'bj-action-foot');
             const btn = button('↻ 重播', () => { art.dataset.requested = 'yes'; fx?.replay(art); }, 'bj-replay');
-            n.append(art, btn);
+            foot.append(btn);
+            n.append(art, foot);
           }
           frag.append(n); break;
         }
@@ -5321,19 +5675,33 @@ function mountStoryFx(root, options = {}) {
     static:   { fps:0, ratio:1, density:.65 },
   };
   const palette = {
-    sword:'#d0e9f6', bow:'#e9c88d', martial:'#ffa677', water:'#72d4ec',
-    fire:'#ff9851', ice:'#aae7ff', earth:'#dcaa76', wind:'#83e4bf',
-    thunder:'#b9b4ff', shadow:'#b790f2', poison:'#bad960', heal:'#90ebb1',
-    detox:'#7cdcca', holy:'#ffe09a', barrier:'#8ebfff', summon:'#e8a8d7',
-    artifact:'#f9c573', magic:'#cfb6ff',
+    sword:'#d8f0ff', bow:'#f2d08f', martial:'#ff9f66', water:'#6ad8f7',
+    fire:'#ff8838', ice:'#9ee8ff', earth:'#e0ad72', wind:'#7debc4',
+    thunder:'#b8b2ff', shadow:'#b986ff', poison:'#b8e650', heal:'#7ef2ae',
+    detox:'#6ce8d4', holy:'#ffe494', barrier:'#82c2ff', summon:'#f29ed9',
+    artifact:'#ffc966', magic:'#cfaeff',
   };
-  const weatherType = label => {
-    const s=String(label||'').trim().toLowerCase();
-    for (const [k,pattern] of [
-      ['thunder',/雷|thunder|lightning/],['snow',/雪|snow/],['sand',/沙|尘|sand|dust/],
-      ['fog',/雾|霾|fog|haze/],['rain',/雨|rain/],['wind',/风|wind/],
-      ['cloud',/阴|云|cloud|overcast/],['clear',/晴|clear|sun/],
-    ]) if(pattern.test(s)) return k;
+  const secondary = {
+    sword:'#78b8e0', bow:'#c88c42', martial:'#ff5a36', water:'#2b8ec4',
+    fire:'#ff3d1a', ice:'#4ea8e8', earth:'#9c6838', wind:'#3da88e',
+    thunder:'#6c62ff', shadow:'#5a2ea6', poison:'#5ea626', heal:'#2ea86c',
+    detox:'#2c9c92', holy:'#f0a830', barrier:'#3c78d8', summon:'#9a42c8',
+    artifact:'#d48428', magic:'#7b52d4',
+  };
+  const weatherType = (label, realm = '') => {
+    const s = String(label || '').trim().toLowerCase();
+    for (const [k, pattern] of [
+      ['ember', /灰烬|火烬|余烬|烈焰|火星|焦灼|熔岩|ember|ash|cinder|fire/],
+      ['spores', /孢子|萤光|荧光|幽光|spore/],
+      ['thunder', /雷|thunder|lightning/], ['snow', /雪|snow/], ['sand', /沙|尘|sand|dust/],
+      ['fog', /雾|霾|fog|haze/], ['rain', /雨|rain/], ['wind', /风|wind/],
+      ['cloud', /阴|云|cloud|overcast/], ['clear', /晴|clear|sun/],
+    ]) if (pattern.test(s)) return k;
+    if (!s && realm) {
+      if (realm === 'avernus') return 'ember';
+      if (realm === 'underdark') return 'spores';
+      if (realm === 'pass' || realm === 'coast') return 'clear';
+    }
     return '';
   };
   let quality=own(profiles,options.quality)?options.quality:'standard';
@@ -5373,229 +5741,367 @@ function mountStoryFx(root, options = {}) {
   }
   function action(r,p,w,h) {
     const {ctx:c,kind:k,result}=r, {line,arc,glow,poly}=r.tools;
-    const white='#fffae8', gold='#f0c580', color=palette[k];
-    const power=[0,.73,.9,1.07][r.power], crest=clamp(p/.55);
-    const strength=power*(.45+.55*(1-pow(1-crest,3)));
-    const reach=clamp(min(w/240,h/105),.12,1.6);
-    const strike=clamp(1-Math.abs(p-.56)/.23);
+    const white='#fffbee', gold='#f5cb7e', color=palette[k], deep=secondary[k]||color;
+    const power=[0,.78,.94,1.12][r.power], crest=clamp(p/.52);
+    const strength=power*(.48+.52*(1-pow(1-crest,3)));
+    const reach=clamp(min(w/250,h/112),.14,1.75);
+    const strike=clamp(1-Math.abs(p-.54)/.26);
     const phase=p*tau, miss=result==='miss', block=result==='block';
     const hot=result==='crit';
     c.save();
-    c.fillStyle='#121d27';c.fillRect(0,0,w,h);
-    glow(w*.5,h*.5,max(w*.56,h),color,.085+.06*strike);
+    // Deep velvet-obsidian stage with layered atmospheric vignette
+    c.fillStyle='#0d151e';c.fillRect(0,0,w,h);
+    glow(w*.5,h*.5,max(w*.62,h*1.15),deep,.24+.14*strike);
+    glow(w*.5,h*.5,max(w*.34,h*.75),color,.18+.15*strike);
     c.translate(w/2,h/2);c.scale(reach,reach);
     const side=w/(2*reach)-12;
+    // Ornate grimoire framing rails & astrolabe calibration arcs
+    arc(0,0,50,gold,.22+.08*strike,.7);
+    arc(0,0,56,color,.18+.1*strike,.6);
     for(const dir of [-1,1]){
-      line([dir*55,0,dir*side,0],gold,.28,.65);
-      for(let i=0;i<3;i++)poly(dir*(side-8-i*9),0,i===0?3:1.7,4,0,gold,.54,.75,i!==0);
-      for(let i=0;i<5;i++){
-        const a=dir*(.29+i*.09);
-        line([dir*53*cos(a),53*sin(a),dir*58*cos(a),58*sin(a)],color,.28,.75);
+      line([dir*58,0,dir*side,0],gold,.36,.75);
+      line([dir*62,-5,dir*62,5],gold,.32,.7);
+      for(let i=0;i<3;i++)poly(dir*(side-8-i*10),0,i===0?3.4:1.9,4,0,gold,.68,.85,i!==0);
+      for(let i=0;i<7;i++){
+        const a=dir*(.24+i*.085);
+        line([dir*50*cos(a),50*sin(a),dir*56*cos(a),56*sin(a)],color,.36,.85);
       }
     }
-    if(miss)c.translate(32*(p-.3),-9*crest);
+    if(miss)c.translate(34*(p-.3),-10*crest);
     if(block)c.translate(-8*crest,0);
     c.scale(strength,strength);
-    const bloom=miss ? .08 : hot ? .39 : .24;
-    glow(0,0,57,color,bloom+.12*strike);
-    const beam=(a,b,d,length,tint=color,alpha=.9,width=1.4)=>{
+    const bloom=miss ? .12 : hot ? .54 : .34;
+    glow(0,0,66,deep,bloom*.75+.12*strike);
+    glow(0,0,46,color,bloom+.18*strike);
+    glow(0,0,22,white,(miss?.06:hot?.36:.18)+.14*strike);
+    const beam=(a,b,d,length,tint=color,alpha=.92,width=1.5)=>{
       line([a,b,a+cos(d)*length,b+sin(d)*length],tint,alpha,width);
     };
-    // Unique silhouettes remain distinguishable in the still frame.
+    // Unique high-impact silhouettes remain unmistakable both live and in still frame.
     switch(k){
       case 'sword':
-        for(let i=0;i<3;i++){
-          const start=3.05+crest*.68+i*.14;
-          arc(10,48,77-i*6,color,.88-i*.19,4-i*1.25,start,start+1.96);
-          arc(10,48,78-i*6,white,.72-i*.2,.95,start+.42,start+1.86);
+        for(let i=0;i<4;i++){
+          const start=2.92+crest*.72+i*.12;
+          arc(10,48,80-i*5.5,deep,.52-i*.1,7-i*1.3,start,start+2.08);
+          arc(10,48,79-i*5.5,color,.95-i*.17,3.8-i*.8,start+.06,start+2.0);
+          arc(10,48,80-i*5.5,white,.88-i*.18,1.3,start+.38,start+1.9);
         }
-        line([-53,34,44,-31,4,2],white,.96,1,true);
+        line([-58,36,48,-34,8,4],white,.98,1.2,true);
+        poly(24,-18,16+6*strike,4,PI/4,white,.92,1,true,.22);
+        for(let i=0;i<10;i++){
+          const x=-38+i*9, y=24-i*6+sin(i*3+phase)*5;
+          beam(x,y,-.65+rand(i)*.4,6+rand(i+5)*10,i%2?white:gold,.85,1.2);
+        }
         break;
       case 'bow':
+        glow(-42,0,34,gold,.26+.14*strike);
+        arc(-46,0,39,deep,.55,4.2,-1.28,1.28);
+        arc(-46,0,39,gold,.95,1.8,-1.26,1.26);
+        line([-35,-36,-44+10*crest,0,-35,36],white,.55,.95);
         for(let i=-1;i<=1;i++){
-          const x=-75+crest*116-13*Math.abs(i),y=i*18;
-          line([x-94,y+6,x,y],color,.36,1.3);
-          line([x-48,y+3,x,y],white,.84,1.5);
-          line([x+9,y-1,x-4,y-5,x-1,y,x-3,y+4],gold,.95,1,true);
+          const x=-74+crest*122-14*Math.abs(i),y=i*18;
+          line([x-106,y+6,x,y],deep,.45,3.2);
+          line([x-88,y+4.5,x,y],color,.75,1.8);
+          line([x-52,y+2.5,x,y],white,.96,1.6);
+          line([x+12,y-1,x-5,y-5.5,x-1,y,x-4,y+4.5],gold,1,1,true);
+          glow(x+4,y,14,gold,.32);
         }
-        arc(-45,0,37,gold,.8,1.2,-1.24,1.24);
         break;
       case 'martial':
-        for(let i=0;i<3;i++)arc(0,0,12+i*12+strike*4,color,.94-i*.2,3-i*.8,phase+i*.7,phase+i*.7+4.9);
-        poly(0,0,24+9*strike,16,.27,white,.88,1,true,.29);
+        for(let i=0;i<4;i++){
+          arc(0,0,11+i*12+strike*6,deep,.52-i*.1,5.2-i*.9,phase+i*.6,phase+i*.6+4.8);
+          arc(0,0,11+i*12+strike*6,color,.96-i*.16,2.6-i*.4,phase+i*.6,phase+i*.6+5.0);
+        }
+        poly(0,0,28+11*strike,16,.27,color,.72,1,true,.34);
+        poly(0,0,22+9*strike,16,.27,white,.96,1,true,.24);
+        for(let i=0;i<12;i++){
+          const a=i*tau/12+phase*.18, d=24+16*strike+rand(i)*10;
+          beam(cos(a)*d*.7,sin(a)*d*.7,a,12+6*strike,i%2?white:gold,.85,1.6);
+        }
         break;
       case 'water':
-        for(let i=0;i<4;i++){
+        for(let i=0;i<5;i++){
           const pts=[];
-          for(let x=-69;x<=69;x+=3)pts.push(x,8*i-4+sin(x*.062+phase+i*.45)*(11-i));
-          line(pts,i===0?white:color,.95-.15*i,1.9);
+          for(let x=-74;x<=74;x+=3)pts.push(x,8*i-10+sin(x*.064+phase+i*.5)*(12-i*1.2));
+          line(pts,deep,.42,4.2);
+          line(pts,i===0?white:color,.96-.13*i,i===0?2.2:1.7);
         }
-        arc(4,-10,23,color,.9,3,phase*.3,phase*.3+4.35);
-        arc(4,-10,17,white,.75,1,phase*.3+.3,phase*.3+3.3);
+        arc(4,-10,25,deep,.55,5.5,phase*.3,phase*.3+4.5);
+        arc(4,-10,24,color,.95,2.8,phase*.3,phase*.3+4.4);
+        arc(4,-10,17,white,.9,1.4,phase*.3+.3,phase*.3+3.4);
+        for(let i=0;i<12;i++){
+          const a=rand(i)*tau+phase*.4, d=18+rand(i+9)*26;
+          arc(cos(a)*d,sin(a)*d*.65,1.4+rand(i+3)*2.2,white,.78,1,0,tau,true);
+        }
         break;
       case 'fire':
-        for(let i=0;i<11;i++){
-          const x=(i-5)*6,y=17+6*rand(i),t=sin(phase*2+i*5);
-          const tip=y-(69-Math.abs(x)*1.4+6*t);
-          line([x-11,y,x-8,tip*.35,x+10*t,tip,x+7,tip*.52,x+12,y],i%3?'#ff783b':gold,.53,1,true);
+        glow(0,12,56,deep,.45+.2*strike);
+        for(let i=0;i<15;i++){
+          const x=(i-7)*6.2, y=24+6*rand(i), t=sin(phase*2.2+i*4.3);
+          const tip=y-(76-Math.abs(x)*1.22+8*t+6*strike);
+          line([x-13,y,x-9,tip*.36,x+11*t,tip,x+8,tip*.52,x+14,y],i%3===0?gold:i%2?color:deep,.68,1,true);
+          if(i%2===0)line([x-6,y-4,x+5*t,tip*.78,x+6,y-4],white,.48,1,true);
         }
-        poly(0,8,19,10,phase*.2,white,.9,1,true,.45);
+        poly(0,10,24+6*strike,12,phase*.25,gold,.82,1,true,.48);
+        poly(0,12,16+4*strike,10,-phase*.3,white,.98,1,true,.42);
+        for(let i=0;i<16;i++){
+          const f=frac(rand(i+5)+p*.95), ex=(rand(i+12)-.5)*96+sin(phase+i)*8, ey=28-74*f;
+          arc(ex,ey,1.2+rand(i)*2,i%2?gold:white,sin(PI*f)*.92,1,0,tau,true);
+        }
         break;
       case 'ice':
+        glow(0,0,46,color,.34+.14*strike);
+        poly(0,0,34+4*strike,6,phase*.08,deep,.34,1,true);
         for(let i=0;i<6;i++){
           const a=i*tau/6+phase*.1;
-          beam(0,0,a,43,white,.88,1.6);
+          beam(0,0,a,47,deep,.55,4.2);
+          beam(0,0,a,46,white,.96,1.8);
           for(const dir of [-1,1]){
-            beam(cos(a)*24,sin(a)*24,a+dir*.76,14,color,.95,2);
-            beam(cos(a)*13,sin(a)*13,a+dir*.9,9,color,.8,1.2);
+            beam(cos(a)*26,sin(a)*26,a+dir*.74,16,color,.98,2.2);
+            beam(cos(a)*14,sin(a)*14,a+dir*.88,11,white,.9,1.3);
           }
+          poly(cos(a)*46,sin(a)*46,4.2,4,a,white,.92,1,true,.5);
         }
-        poly(0,0,19,6,phase*.1,color,.85,1.3);
+        poly(0,0,20,6,phase*.1,white,.94,1.6);
+        poly(0,0,10,6,-phase*.15,white,.88,1,true);
         break;
       case 'earth':
         for(let i=0;i<7;i++){
-          const x=(i-3)*14,y=5-41*rand(i+4)-(1-Math.abs(i-3)/3)*8;
-          line([x-8,28,x-5,y+9,x+4,y,x+8,22],color,.42,1,true);
-          line([x-8,28,x-5,y+9,x+4,y,x+7,y+12],gold,.94,1.35);
-          line([x-5,y+9,x+3,y+12,x+4,25],white,.49,.9);
+          const x=(i-3)*15,y=2-44*rand(i+4)-(1-Math.abs(i-3)/3)*10-strike*4;
+          line([x-10,30,x-6,y+10,x+4,y,x+10,26],deep,.68,1,true);
+          line([x-9,29,x-5,y+9,x+4,y,x+8,23],color,.56,1,true);
+          line([x-9,29,x-5,y+9,x+4,y,x+7,y+13],gold,.98,1.6);
+          line([x-5,y+9,x+3,y+12,x+4,26],white,.68,1.1);
+        }
+        for(let i=0;i<10;i++){
+          const rx=(rand(i+2)-.5)*90, ry=-6-rand(i+8)*34-strike*8;
+          poly(rx,ry,2.5+rand(i)*2.5,5,phase+i,gold,.82,1,true);
         }
         break;
       case 'wind':
-        for(let i=0;i<4;i++){
+        for(let i=0;i<5;i++){
           const pts=[];
-          for(let a=0;a<6.8;a+=.14){
-            const d=7+4*a;
-            pts.push((i-1.5)*25+cos(a+phase)*d,-17+i*11+sin(a+phase)*d*.52);
+          for(let a=0;a<7.2;a+=.14){
+            const d=7+4.2*a;
+            pts.push((i-2)*22+cos(a+phase)*d,-18+i*9+sin(a+phase)*d*.5);
           }
-          line(pts,i===1?white:color,.93-i*.12,1.8);
+          line(pts,deep,.42,4.2);
+          line(pts,i===1||i===2?white:color,.95-i*.1,1.9);
         }
         break;
       case 'thunder':
+        glow(0,0,60,deep,.38+.25*strike);
         for(let i=0;i<3;i++){
-          const x=(i-1)*31+sin(phase*3+i)*5;
-          const pts=[x+26,-43,x-5,-5,x+8,-9,x-16,18,x-8,17,x-24,44];
-          line(pts,color,.28,7);
-          line(pts,i===1?white:color,.92,i===1?2.8:1.4);
+          const x=(i-1)*32+sin(phase*3.4+i)*6;
+          const pts=[x+28,-46,x-4,-6,x+10,-10,x-18,18,x-6,17,x-26,46];
+          line(pts,deep,.42,10);
+          line(pts,color,.55,5.2);
+          line(pts,i===1?white:color,.98,i===1?3.0:1.7);
+        }
+        for(let i=0;i<8;i++){
+          const a=rand(i+3)*tau, d=14+rand(i+11)*34;
+          poly(cos(a)*d,sin(a)*d*.7,3.5+strike*3,4,a,white,.9,1,true,.3);
         }
         break;
       case 'shadow':
-        for(let i=0;i<7;i++){
-          const a=i*tau/7+phase*.33;
-          arc(cos(a)*19,sin(a)*19,22,color,.85,1.7,a-1.7,a+1.2);
+        glow(0,0,54,deep,.45+.18*strike);
+        for(let i=0;i<8;i++){
+          const a=i*tau/8+phase*.36;
+          arc(cos(a)*20,sin(a)*20,24,deep,.55,4.2,a-1.8,a+1.3);
+          arc(cos(a)*20,sin(a)*20,23,color,.92,1.8,a-1.7,a+1.2);
         }
-        arc(0,0,23,'#160f27',1,1,0,tau,true);
-        arc(-1,-1,23,white,.9,1.8,-phase*.5,-phase*.5+2.25);
+        arc(0,0,24,'#0f081e',1,1,0,tau,true);
+        arc(0,0,25,color,.82,2.2,0,tau);
+        arc(-1,-1,24,white,.98,2.1,-phase*.55,-phase*.55+2.5);
         break;
       case 'poison':
-        for(let i=0;i<21;i++){
-          const t=frac(rand(i)+p),x=94*(rand(i+7)-.5)+sin(phase+i)*7,y=31-73*t;
-          arc(x,y,2+rand(i+11)*7,color,sin(PI*t)*.78,1.4);
-          arc(x-1,y-1,2+rand(i+11)*6,white,.52*sin(PI*t),.95,3.5,4.7);
+        glow(0,6,50,deep,.34+.16*strike);
+        for(let i=0;i<25;i++){
+          const t=frac(rand(i)+p),x=100*(rand(i+7)-.5)+sin(phase+i)*8,y=34-78*t;
+          const rBub=2.2+rand(i+11)*7.5;
+          arc(x,y,rBub,deep,.35*sin(PI*t),1,0,tau,true);
+          arc(x,y,rBub,color,sin(PI*t)*.92,1.6);
+          arc(x-rBub*.28,y-rBub*.28,rBub*.45,white,.72*sin(PI*t),1.1,3.4,4.8);
         }
         break;
       case 'heal':
-        for(let i=0;i<8;i++){
-          const t=frac(rand(i)+p*.67),x=i?85*(rand(i+4)-.5):0, y=i?36-72*t:0,d=i?5:17;
-          line([x-d,y,x+d,y],color,.92,d*.48);
-          line([x,y-d,x,y+d],i?color:white,.92,d*.48);
+        glow(0,0,52,color,.36+.18*strike);
+        arc(0,0,34,deep,.48,3.6,-phase,-phase+5.4);
+        arc(0,0,31,color,.86,1.5,-phase,-phase+5.2);
+        for(let i=0;i<10;i++){
+          const t=frac(rand(i)+p*.68),x=i?92*(rand(i+4)-.5):0, y=i?38-76*t:0,d=i?5.5:19;
+          line([x-d,y,x+d,y],i?color:gold,.96,d*.46);
+          line([x,y-d,x,y+d],i?color:white,.98,d*.46);
         }
-        arc(0,0,28,color,.66,1.2,-phase,-phase+5.1);
+        poly(0,0,14+4*strike,8,phase*.2,white,.85,1,true,.35);
         break;
       case 'detox':
+        glow(0,0,48,color,.32+.16*strike);
         for(const dir of [-1,1]){
-          const x=dir*(11+4*sin(PI*p));
-          line([0,29,x*1.8,10,x*2,-24,x*.35,-12,0,29],color,.5,1,true);
-          line([0,29,x,-1,x*2,-24],white,.83,1.2);
-          arc(x*1.4,-29,5,color,.82,1.5);
+          const x=dir*(12+4.5*sin(PI*p));
+          line([0,31,x*1.9,10,x*2.1,-26,x*.38,-13,0,31],deep,.45,1,true);
+          line([0,30,x*1.8,10,x*2,-24,x*.35,-12,0,30],color,.68,1,true);
+          line([0,30,x,-1,x*2,-24],white,.95,1.5);
+          arc(x*1.45,-30,5.5,white,.9,1.7);
         }
+        arc(0,0,26,color,.55,1.2,phase,phase+4.2);
         break;
       case 'holy':
+        glow(0,0,62,gold,.46+.24*strike);
         for(let i=0;i<24;i++){
           const a=i*tau/24+phase*.06;
-          beam(cos(a)*26,sin(a)*26,a,i%3?7:17,gold,.88,i%3?1:2);
+          beam(cos(a)*24,sin(a)*24,a,i%3?10:22,i%3?gold:white,.94,i%3?1.2:2.4);
         }
-        arc(0,0,22,color,1,1.4);poly(0,0,20,8,0,white,.95,1,true,.26);
+        arc(0,0,29,gold,.55,3.2);
+        arc(0,0,23,color,1,1.8);
+        poly(0,0,24+5*strike,8,0,gold,.68,1,true,.34);
+        poly(0,0,20+4*strike,8,0,white,1,1,true,.24);
         break;
       case 'barrier':
+        glow(0,0,50,color,.34+.15*strike);
         for(let i=0;i<7;i++){
-          const a=i*tau/6+p*.37,d=i?26:0,x=d*cos(a),y=d*sin(a);
-          poly(x,y,15,6,PI/6+p*.37,color,.82,1.15);
-          poly(x,y,13,6,PI/6+p*.37,white,.12+.1*sin(phase+i),1,true);
+          const a=i*tau/6+p*.37,d=i?27:0,x=d*cos(a),y=d*sin(a);
+          poly(x,y,16,6,PI/6+p*.37,deep,.42,3.4);
+          poly(x,y,16,6,PI/6+p*.37,color,.95,1.45);
+          poly(x,y,13.5,6,PI/6+p*.37,white,.2+.14*sin(phase+i),1,true);
         }
+        arc(0,0,43,gold,.62,1.2,-phase*.3,-phase*.3+4.8);
         break;
       case 'summon':
+        glow(0,0,54,deep,.42+.18*strike);
         for(let i=0;i<2;i++){
-          arc(0,0,35+i*5,color,.84,1.25);
-          poly(0,0,34,3,phase*.35+PI*i,color,.89,1.45);
+          arc(0,0,36+i*6,color,.92,1.5);
+          poly(0,0,35,3,phase*.35+PI*i,deep,.48,3.6);
+          poly(0,0,35,3,phase*.35+PI*i,color,.96,1.6);
         }
-        poly(0,0,17,12,-phase*.35,white,.9,1.2,false,.54);
+        poly(0,0,19+3*strike,12,-phase*.35,white,.96,1.4,false,.5);
+        poly(0,0,10,8,phase*.5,gold,.9,1,true,.35);
         break;
       case 'artifact':
+        glow(0,0,52,gold,.38+.18*strike);
         for(let i=0;i<12;i++){
           const a=i*tau/12+phase*.24;
-          beam(cos(a)*31,sin(a)*31,a,7,gold,.95,4.8);
+          beam(cos(a)*31,sin(a)*31,a,9,gold,.98,4.6);
         }
-        arc(0,0,29,gold,.84,4);poly(0,0,21,4,-phase*.3,white,.98,1.5);
-        poly(0,0,14,4,-phase*.3,color,.77,1,true);
+        arc(0,0,30,deep,.52,6);
+        arc(0,0,30,gold,.96,3.4);
+        poly(0,0,23,4,-phase*.3,white,1,1.8);
+        poly(0,0,15,4,-phase*.3,color,.88,1,true);
+        poly(0,0,8,4,phase*.3,white,.96,1,true);
         break;
       default:
+        glow(0,0,54,deep,.4+.18*strike);
         for(let i=0;i<3;i++){
-          c.save();c.rotate(i*PI/3+phase*.24);c.scale(1,.38);
-          arc(0,0,42,color,.88,1.6);c.restore();
+          c.save();c.rotate(i*PI/3+phase*.26);c.scale(1,.38);
+          arc(0,0,44,deep,.48,4.2);
+          arc(0,0,44,color,.96,1.8);c.restore();
         }
-        poly(0,0,18,8,phase*.25,white,.95,1,true,.32);
+        poly(0,0,21+4*strike,8,phase*.25,gold,.72,1,true,.36);
+        poly(0,0,16+3*strike,8,phase*.25,white,1,1,true,.28);
     }
     c.restore();
     c.save();c.translate(w*.5,h*.5);c.scale(reach,reach);
     if(block){
-      for(let i=0;i<2;i++)arc(4,0,41+i*5,'#adddf4',.94,2-i,-1,1);
+      for(let i=0;i<2;i++)arc(4,0,42+i*5.5,'#b8e4ff',.96,2.4-i*.8,-1.05,1.05);
     }
     if(!miss){
-      const count=floor((hot?28:12)*power*profiles[quality].density);
+      const count=floor((hot?36:18)*power*profiles[quality].density);
       for(let i=0;i<count;i++){
-        const a=rand(i)*tau,d=(31+rand(i+41)*27)*(.7+crest*.35);
-        line([cos(a)*d,sin(a)*d*.7,cos(a)*(d+3+strike*6),sin(a)*(d+3+strike*6)*.7],hot?gold:color,.3+.5*strike,hot?1.65:1);
+        const a=rand(i)*tau,d=(28+rand(i+41)*34)*(.68+crest*.38);
+        const len=4+strike*8+(hot?4:0);
+        line([cos(a)*d,sin(a)*d*.68,cos(a)*(d+len),sin(a)*(d+len)*.68],hot?(i%2?white:gold):color,.42+.52*strike,hot?1.9:1.25);
+        if(hot&&i%3===0)arc(cos(a)*(d+len),sin(a)*(d+len)*.68,1.5,white,.85,1,0,tau,true);
       }
     }
     c.restore();
   }
   function weather(r,t,w,h) {
     const {kind:k}=r, {line,arc,glow}=r.tools;
-    const scale=profiles[quality].density * (r.indoor ? .42 : 1);
+    const densityFactor = (k==='ember'||k==='spores') ? 1 : (r.indoor ? .55 : 1);
+    const scale=profiles[quality].density * densityFactor;
+    if(k==='ember'){
+      // Avernus / burning Nautiloid: rising luminous embers & furnace edge glow
+      glow(w*.82,h*.55,h*1.15,'#e85a24',.26*scale);
+      glow(w*.18,h*.42,h*.85,'#f29b42',.16*scale);
+      const count=clamp(floor(w/16*scale),16,60);
+      for(let i=0;i<count;i++){
+        const speed=.22+rand(i+17)*.42;
+        const f=frac(rand(i+3)+t*speed*.45);
+        const x=frac(rand(i+9)+sin(t*.9+i*2.1)*.035+t*.012)*w;
+        const y=h*(1-f);
+        const fade=sin(PI*f);
+        const rad=1.3+rand(i+23)*2.4;
+        const tint=i%3===0?'#ffd67e':i%2?'#ff8838':'#ff5424';
+        glow(x,y,rad*5.2,tint,.48*fade);
+        arc(x,y,rad,tint,.92*fade,1,0,tau,true);
+        arc(x,y,rad*.48,'#fff8df',.96*fade,1,0,tau,true);
+        if(i%3===0)line([x,y,x-4*speed,y+8*speed],tint,.42*fade,1.2);
+      }
+      return;
+    }
+    if(k==='spores'){
+      // Underdark bioluminescent mycelium dust & indigo-teal glow
+      glow(w*.78,h*.3,h*1.1,'#4bbad4',.24*scale);
+      glow(w*.22,h*.6,h*.9,'#9e7ce8',.18*scale);
+      const count=clamp(floor(w/20*scale),14,48);
+      for(let i=0;i<count;i++){
+        const pulse=.55+.45*sin(t*1.8+i*1.7);
+        const x=frac(rand(i+7)+t*.008*(i%2?1:-1)+sin(t*.6+i)*.02)*w;
+        const y=frac(rand(i+19)-t*.018)*h;
+        const fade=sin(PI*y/h)*pulse;
+        const rad=1.4+rand(i+31)*2.5;
+        const tint=i%3===0?'#c4a6ff':'#74e4f2';
+        glow(x,y,rad*5.4,tint,.44*fade);
+        arc(x,y,rad,tint,.86*fade,1,0,tau,true);
+        arc(x,y,rad*.45,'#f4fdff',.92*fade,1,0,tau,true);
+      }
+      return;
+    }
     if(k==='clear'){
-      glow(w*.72,0,h*1.5,'#ebb954',.2*scale);
-      for(let i=0;i<16*scale;i++){
-        const x=frac(rand(i+18)+t*.009)*w, y=frac(rand(i+1)-t*.025)*h;
-        arc(x,y,1+rand(i),'#edb852',.32*sin(PI*y/h),1,0,tau,true);
+      glow(w*.78,h*.08,h*1.35,'#f2c262',.28*scale);
+      glow(w*.24,h*.28,h*.9,'#d4a656',.14*scale);
+      const count=clamp(floor(28*scale),8,40);
+      for(let i=0;i<count;i++){
+        const x=frac(rand(i+18)+t*.012+sin(t*.7+i)*.015)*w, y=frac(rand(i+1)-t*.024)*h;
+        const fade=sin(PI*y/h)*(.6+.4*sin(t*2+i));
+        const rad=1.3+rand(i)*1.9;
+        glow(x,y,rad*4.4,'#f7cb6a',.38*fade);
+        arc(x,y,rad,'#ffe49c',.82*fade,1,0,tau,true);
       }
       return;
     }
     if(k==='cloud'||k==='fog'){
-      for(let i=0;i<(k==='fog'?6:3);i++){
-        const x=frac(rand(i+4)+t*.012)*(w+h*2)-h;
-        glow(x,k==='fog'?rand(i+11)*h:h*.16,h*.9,k==='fog'?'#859ca6':'#636e89',.19*scale);
+      for(let i=0;i<(k==='fog'?7:4);i++){
+        const x=frac(rand(i+4)+t*.014)*(w+h*2)-h;
+        glow(x,k==='fog'?rand(i+11)*h:h*.22,h*.95,k==='fog'?'#9bb4be':'#72809e',.26*scale);
       }
       return;
     }
     if(k==='thunder'){
-      const a=.15+.11*pow(max(0,cos(t*.9)),8);
-      glow(w*.78,0,h,'#ad9dd8',a*scale);
-      line([w*.78,0,w*.73,h*.27,w*.76,h*.26,w*.71,h*.56],'#8476af',a*scale,1.5);
+      const a=.24+.22*pow(max(0,cos(t*.95)),6);
+      glow(w*.78,h*.1,h*1.1,'#bfb0f0',a*scale);
+      line([w*.78,0,w*.73,h*.26,w*.76,h*.25,w*.70,h*.54],'#d8cfff',a*1.35*scale,2.1);
+      line([w*.78,0,w*.73,h*.26,w*.76,h*.25,w*.70,h*.54],'#ffffff',a*scale,.9);
     }
-    const count=clamp(floor(w/8*scale),5,96);
+    const count=clamp(floor(w/7.5*scale),8,108);
     for(let i=0;i<count;i++){
-      const speed=.4+rand(i+39)*.65;
+      const speed=.45+rand(i+39)*.65;
       if(k==='wind'||k==='sand'){
-        const x=frac(rand(i)+t*speed*.33)*(w+60)-60, y=rand(i+13)*h+3*sin(t*2+i);
-        if(k==='wind')line([x,y+3,x+15,y,x+41,y-1],'#456e71',.24*speed,1.15);
-        else line([x,y,x+4,y-.45],'#b27628',.52*speed,1.7);
+        const x=frac(rand(i)+t*speed*.36)*(w+70)-70, y=rand(i+13)*h+4*sin(t*2.2+i);
+        if(k==='wind')line([x,y+3.5,x+18,y,x+48,y-1.5],'#78b4b8',.38*speed,1.35);
+        else {
+          glow(x+2,y,4,'#d99c4a',.22*speed);
+          line([x,y,x+5.5,y-.6],'#dfa24e',.68*speed,1.9);
+        }
       }else{
-        const f=frac(rand(i+31)+t*speed*(k==='snow' ? .14 : 1.28));
-        const x=rand(i)*w+(k==='snow'?9*sin(t+i):-f*17),y=f*h;
+        const f=frac(rand(i+31)+t*speed*(k==='snow' ? .14 : 1.32));
+        const x=rand(i)*w+(k==='snow'?11*sin(t+i):-f*20),y=f*h;
         if(k==='snow'){
-          arc(x,y,1+1.6*speed,'#6987a1',.24,1,0,tau,true);
-          arc(x-.5,y-.5,.65+1.3*speed,'#ffffff',.9,1,0,tau,true);
-        }else line([x,y,x+2,y-9*speed],'#466b92',.34*speed,1.05);
+          const rad=1.1+1.7*speed;
+          glow(x,y,rad*3.4,'#cfe4f8',.34);
+          arc(x,y,rad,'#89a9c7',.32,1,0,tau,true);
+          arc(x-.4,y-.4,.8+1.3*speed,'#ffffff',.96,1,0,tau,true);
+        }else line([x,y,x+2.6,y-12*speed],i%3===0?'#b8d8f2':'#6c98c2',.52*speed,1.25);
       }
     }
   }
@@ -5620,7 +6126,7 @@ function mountStoryFx(root, options = {}) {
         r.tools=tools(r.ctx); r.el.appendChild(cv);
       }
       const width=r.el.clientWidth||300;
-      const height=min(r.weather?280:220,r.el.clientHeight||(r.weather?144:112));
+      const height=min(r.weather?280:220,r.el.clientHeight||(r.weather?144:128));
       const ratio=min(profiles[quality].ratio,win.devicePixelRatio||1,1450/width);
       const pw=max(1,floor(width*ratio)), ph=max(1,floor(height*ratio));
       const {canvas:cv,ctx:c}=r;
@@ -5688,7 +6194,7 @@ function mountStoryFx(root, options = {}) {
   }):null;
   function register(el,isWeather) {
     const d=el.dataset;
-    const kind=isWeather?weatherType(d.bg3Weather):own(palette,d.bg3Effect)?d.bg3Effect:'magic';
+    const kind=isWeather?weatherType(d.bg3Weather,d.realm):own(palette,d.bg3Effect)?d.bg3Effect:'magic';
     if(!kind||records.has(el))return;
     const utility=['heal','detox','holy','barrier','summon','artifact'].includes(kind);
     const result=!utility&&['crit','block','miss','hit'].includes(d.result)?d.result:'';
@@ -5739,7 +6245,6 @@ function mountStoryFx(root, options = {}) {
     dispose,
   };
 }
-
 
 return {bindStoryReader,renderStoryReader,mountStoryFx};
 })();
