@@ -8,6 +8,176 @@ const registerOn = (event,handler) => register(event,handler,false);
 const registerFirst = (event,handler) => register(event,handler,true);
 const { progressionRules, traitData } = ctx.rules;
 const bg3WorldbookArchive = {version:ctx.rules.worldbookVersion, count:ctx.rules.worldbookCount, load:() => ctx.request('worldbook/worldbook-bundle.json').then(response => response.json())};
+const scenePeriods = ['清晨','午后','黄昏','夜晚','营地长休'];
+const sceneClockPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const datePattern = /^(?:戴尔历\s*)?(?:\d{3,4}年(?:\s*\d{1,2}月\s*\d{1,2}[日号])?|\d{4}-\d{2}-\d{2})/;
+const fullDatePattern = /^(?:\d{4}-\d{2}-\d{2}|(?:戴尔历\s*)?\d{3,4}年\s*\d{1,2}月\s*\d{1,2}[日号])$/;
+const relativeDayPattern = /^(?:第\s*(\d+)\s*[日天]|day\s+(\d+)\b)/i;
+const emptyClock = {日期:'',钟点:'',原文:''};
+
+function parseSceneClock(value) {
+  const original = value.trim();
+  const text = original.normalize('NFKC');
+  const date = text.match(datePattern)?.[0] ?? '';
+  const time = text.match(/(?:^|[·\sT])([01]?\d|2[0-3]):([0-5]\d)(?=$|[·\s])/);
+  return {日期:date,钟点:time ? time[1].padStart(2,'0')+':'+time[2] : '',原文:original};
+}
+
+function sceneClockText(scene) {
+  const clock = scene?.具体时间;
+  if (!clock) return scene?.时间段 ?? '';
+  return clock.钟点 || clock.原文.replace(datePattern,'').replace(relativeDayPattern,'').replace(/^[\s·]+/,'') || scene.时间段;
+}
+
+function sceneDayText(scene) {
+  if (!Number.isSafeInteger(scene?.经过天数)) return '';
+  return ['第 '+scene.经过天数+' 日',scene.具体时间?.日期].filter(Boolean).join(' · ');
+}
+
+// Preserve old five-period writes. Route custom strings into the clock
+// before Zod so an external timestamp cannot roll back unrelated commands.
+function normalizeSceneClockCommands(commands) {
+  for (let i=0; i<commands.length; i++) {
+    const command=commands[i];
+    if (command.reason !== 'json_patch' || typeof command.full_match !== 'string') continue;
+    const {op,path,value}=JSON.parse(command.full_match);
+    if (path !== '/世界与场景/时间段' || !['add','replace'].includes(op) ||
+        scenePeriods.includes(value)) continue;
+    const clock = typeof value === 'string' ? parseSceneClock(value) : emptyClock;
+    if (!clock.原文) {
+      commands.splice(i--,1);
+      continue;
+    }
+    const clockPath='/世界与场景/具体时间';
+    commands[i]={...command,type:'set',args:['["世界与场景"]["具体时间"]',JSON.stringify(clock)],
+      full_match:JSON.stringify({op:'replace',path:clockPath,value:clock})};
+  }
+}
+
+function explicitReplyClock(reply) {
+  // Accept an actual time value from a matched start/end pair, independent
+  // of the provider's tag prefix. A standalone tag does not set the clock.
+  const pairs = [...reply.matchAll(/<([\w-]+)_start\s*>\s*([^<>\r\n]{1,100})\s*<\/\1_start\s*>[\s\S]*?<\1_end\s*>\s*([^<>\r\n]{1,100})\s*<\/\1_end\s*>/gi)];
+  const hasTime = value => value && (value.日期 || value.钟点 || relativeDayPattern.test(value.原文));
+  const end = pairs.map(([, , , value]) => parseSceneClock(value)).filter(hasTime).at(-1);
+  const jump = [...reply.matchAll(/<bg3-time>\s*([^|<>\r\n]{1,100})(?:\|[^<>]*)?<\/bg3-time>/gi)].at(-1);
+  const time = jump && parseSceneClock(jump[1]);
+  return end ?? (hasTime(time) ? time : undefined);
+}
+
+function periodFromClock(clock) {
+  const hour=Number(clock.slice(0,2));
+  return hour < 5 || hour >= 20 ? '夜晚' : hour < 12 ? '清晨' : hour < 18 ? '午后' : '黄昏';
+}
+
+function nextIsoDate(date, days) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  const value=new Date(date+'T00:00:00Z');
+  if (Number.isNaN(value.valueOf()) || value.toISOString().slice(0,10) !== date) return '';
+  value.setUTCDate(value.getUTCDate()+days);
+  return Number.isNaN(value.valueOf()) ? '' : value.toISOString().slice(0,10);
+}
+
+function shiftSceneClock(clock,days) {
+  return {日期:nextIsoDate(clock?.日期 ?? '',days),钟点:'',原文:''};
+}
+
+function reconcileSceneClock(scene, before, reply = '') {
+  const previous=before?.具体时间 ?? emptyClock;
+  const explicit=explicitReplyClock(reply);
+  const changed=scene.具体时间 && JSON.stringify(scene.具体时间) !== JSON.stringify(previous);
+  let clock=changed ? {...scene.具体时间} : explicit;
+  if (clock && explicit && (!changed || clock.钟点 === explicit.钟点) &&
+      (!changed || !clock.原文 || explicit.原文.endsWith(clock.原文))) {
+    clock={...clock,日期:clock.日期 || explicit.日期,原文:explicit.原文};
+  }
+  const oldDay=before?.经过天数 ?? scene.经过天数;
+  let day=Math.max(scene.经过天数,oldDay);
+  if (!clock) {
+    if (day !== oldDay || scene.时间段 !== before?.时间段) {
+      if (scene.具体时间) return {...scene,经过天数:day,具体时间:day !== oldDay
+        ? shiftSceneClock(previous,day-oldDay) : {...emptyClock,日期:previous.日期}};
+    }
+    return scene.经过天数 === day ? scene : {...scene,经过天数:day};
+  }
+  if (!sceneClockPattern.test(clock.钟点)) clock.钟点='';
+  const writtenDay=relativeDayPattern.exec(clock.原文);
+  const explicitDay=Number(writtenDay?.[1] ?? writtenDay?.[2]);
+  if (Number.isSafeInteger(explicitDay)) day=Math.max(day,explicitDay);
+  const dated=fullDatePattern.test(clock.日期) && fullDatePattern.test(previous.日期);
+  if (day === oldDay && dated && clock.日期 !== previous.日期) {
+    const a=previous.日期.match(/\d+/g).map(Number);
+    const b=clock.日期.match(/\d+/g).map(Number);
+    const order=([y,m,d]) => y*10000+m*100+d;
+    if (order(b)>order(a)) {
+      const iso=clock.日期.includes('-') && previous.日期.includes('-');
+      day+=iso ? Math.max(1,Math.round((Date.parse(clock.日期)-Date.parse(previous.日期))/86400000) || 1) : 1;
+    }
+  } else if (day === oldDay && !writtenDay && !dated && clock.钟点 && previous.钟点 &&
+      previous.钟点 >= '18:00' && clock.钟点 < '06:00') day++;
+  if (!clock.日期) clock.日期=day !== oldDay ? nextIsoDate(previous.日期,day-oldDay) : previous.日期;
+  const period=clock.钟点 && scene.时间段 !== '营地长休' ? periodFromClock(clock.钟点) : scene.时间段;
+  return {...scene,经过天数:day,时间段:period,具体时间:clock};
+}
+
+const sceneClockUpdateRule = '【具体时间】只记正文已发生的时间变化。用 add /世界与场景/具体时间 写入 {"日期":"","钟点":"HH:mm","原文":""}，钟点用 24 小时制，日期填正文已有的日期，原文保留外部时间写法。只有「晨曦四刻」这类未定义时刻时照录原文，钟点留空。跨日同时更新 /世界与场景/经过天数 并给出已知的新日期，跨几个日夜便加几天。旧时间段仍可独立记录；普通对话不自动加时。';
+
+const temporaryAllyStatuses=['随行','离队','死亡','失散'];
+const usName = /噬脑怪[「『“"]?我们[」』”"]?|[「『“"]我们[」』”"]/;
+const canonicalAllyName = name => name === '我们' || usName.exec(name)?.[0] === name ? '我们' : name;
+const allyActions = {
+  随行:/跟上|跟着|跟在|跟随|随行|随队|同行|加入|并肩|结伴|一起走|一起行动/,
+  离队:/告别|离开队伍|离队|自行离开|独自离开|不再同行|分道扬镳/,
+  死亡:/确认死亡|已经死亡|死去|死了|战死|断了气|停止呼吸|被杀死|尸体/,
+  失散:/走散|失散|不知去向|下落不明|被冲散|被甩出/,
+};
+
+function allyEvidence(name,status,quote) {
+  const named = name === '我们' ? usName.exec(quote) : null;
+  const start = named ? named.index+named[0].length : name === '我们' ? -1 : quote.indexOf(name);
+  return start >= 0 && allyActions[status].test(quote.slice(start)) &&
+    !/尚未|并未|没有|没能|[未没](?:跟|走|加入)|不能|要不要|愿不愿|是否|如果|也许|打算|可能|愿意|同意|想要|准备|为了|呼唤|寻找|邀请|[？?]/.test(quote);
+}
+
+function reconcileTemporaryAllies(state,before,reply) {
+  const previous=before?.临时友方 ?? state.临时友方 ?? {};
+  const allies={...previous};
+  const wholeReply=reply.split(/[。！？\r\n]+/);
+  const us=allies.我们;
+  const explicitUs=wholeReply.find(line => allyEvidence('我们','随行',line) &&
+    /跟上了|跟上你|跟随你|跟着你|跟在你|随你|加入了|已加入|走到你身旁|一同前进|并肩而行|加入你的队伍/.test(line));
+  if (explicitUs && !us && !Object.hasOwn(state.同伴档案 ?? {},'我们')) allies.我们={状态:'随行',备注:'噬脑怪'};
+  for (const {姓名,状态,依据,备注} of (state.冒险事件 ?? []).filter(event => event.类型 === '临时友方')) {
+    const name=canonicalAllyName(姓名);
+    const previousAlly=allies[name];
+    if (name === state.主角?.姓名 || Object.hasOwn(state.同伴档案 ?? {},name) ||
+        !reply.includes(依据) || !allyEvidence(name,状态,依据) || (!previousAlly && 状态 !== '随行') ||
+        (previousAlly?.状态 === '死亡' && 状态 !== '死亡')) continue;
+    allies[name]={状态,备注:备注 ?? previousAlly?.备注 ?? ''};
+  }
+  for (const [name,ally] of Object.entries(allies)) {
+    if (Object.hasOwn(state.同伴档案 ?? {},name)) {
+      delete allies[name];
+      continue;
+    }
+    if (ally.状态 === '随行') {
+      const status = ['死亡','失散','离队'].find(value => wholeReply.some(line => allyEvidence(name,value,line)));
+      if (status) allies[name]={...ally,状态:status};
+    }
+  }
+  const encounter=state.当前遭遇;
+  if (!encounter?.战斗中) return {...state,临时友方:allies};
+  const units=encounter.参战单位.flatMap(unit => {
+    const name=canonicalAllyName(unit.名称);
+    if (!Object.hasOwn(allies,name)) return [unit];
+    if (allies[name].状态 === '随行') return [{...unit,名称:name,阵营:'友军'}];
+    return unit.阵营 === '友军' ? [] : [unit];
+  });
+  return {...state,临时友方:allies,当前遭遇:{...encounter,参战单位:units}};
+}
+
+const temporaryAllyUpdateRule = '【临时友方】只在正文明确已经同行时登记，例如救出噬脑怪「我们」并写明它已经跟上。提及、被救、请求同行和战斗中顺手援助都不足以入栏。用冒险事件 {"类型":"临时友方","事件":"us_join_1","姓名":"我们","状态":"随行","备注":"噬脑怪","依据":"直接摘录本轮正文中的动作"}，事件编号每次不同，后续按实记离队、死亡、失散或重逢归队。临时友方不占正式名额；确实参战时在当前遭遇登记同名友军和已有数值。';
+
 const freeMulticlass = '自由兼职（BG3 原版）';
 const strictMulticlass = '5e 严格兼职（主属性 ≥ 13）';
 const pendingLevelNotes = 'bg3_pending_levelup_notes';
@@ -2136,6 +2306,11 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
 function combatTurnDelta(after,before) {
   if (!before?.主角) return [];
   const lines = divineFavorRescued(after,before) ? [divineFavorRescueNote] : [];
+  const timeLine = state => [sceneDayText(state.世界与场景),sceneClockText(state.世界与场景)].filter(Boolean).join(' · ');
+  if (timeLine(after) !== timeLine(before)) lines.push('时间 · '+timeLine(after));
+  for (const [name,ally] of Object.entries(after.临时友方 ?? {})) {
+    if (ally.状态 !== before.临时友方?.[name]?.状态) lines.push('临时友方 · '+name+' '+ally.状态);
+  }
   const amount = value => value > 0 ? '+'+value : String(value);
   const delta = (label,old,value,total) => {
     if (Number.isInteger(old) && Number.isInteger(value) && old !== value)
@@ -2820,7 +2995,7 @@ function normalizeCombatWrite(command, path, state, firstOpening) {
 
 function actorPathProtected(parts, state, firstOpening, newActors, operation) {
   const [root, companion, companionField, ...rest] = parts;
-  if (['队伍激励','旅途地图','回合结算'].includes(root)) return true;
+  if (['队伍激励','旅途地图','回合结算','临时友方'].includes(root)) return true;
   if (root === '冒险事件') return !(parts.length === 1 && ['set','insert'].includes(operation)) && !(parts.length === 2 && parts[1] === '-' && operation === 'insert');
   if (root === '跑团检定' && (!companion || companion === 'HUD掷骰')) return true;
   if (!firstOpening && root === '势力与传闻') {
@@ -2968,8 +3143,9 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
   const tokens = sceneRuleTokens(state,playerMessage);
   for (const [index,entry] of (lores.characterLore ?? []).entries()) {
     if (entry.world === book && !entry.disable && entry.comment === '[mvu_update][mvu_plot] 变量最小更新核心' &&
-        typeof entry.content === 'string' && !entry.content.includes(itemAcquisitionPrompt)) {
-      lores.characterLore[index] = { ...entry,content:entry.content+'\n\n'+itemAcquisitionPrompt };
+        typeof entry.content === 'string') {
+      const additions = [itemAcquisitionPrompt,sceneClockUpdateRule,temporaryAllyUpdateRule].filter(rule => !entry.content.includes(rule));
+      if (additions.length) lores.characterLore[index] = {...entry,content:[entry.content,...additions].join('\n\n')};
     }
     if (extra && entry.world === book && !entry.disable && typeof entry.content === 'string' &&
         entry.comment === '[mvu_update][mvu_plot] 变量最小更新核心') {
@@ -3011,6 +3187,7 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
   const assetPrompt = act1RulesPrompt(state,playerMessage);
   const adventurePrompt = state?.主角?.灵吸怪蝌蚪 ? adventureStatePrompt(state,effectCatalog,playerMessage) : '';
   const traitPrompt = traitRuntimePrompt(state,extraUpdate);
+  const allySummary = Object.entries(state?.临时友方 ?? {}).map(([name,ally]) => name+'（'+ally.状态+'）').join('、');
   const tadpole = state?.主角?.灵吸怪蝌蚪;
   const favourable = tadpole?.态度倾向 !== '抗拒' && tadpole?.异能?.favourable;
   const checkRules = '。本轮首次属性或技能检定用主d20，优势或劣势用主d20和优劣势备骰取高或低；实际施加神导术才用神导1d4。正文标明实际执行的检定项与明确目标。' +
@@ -3024,6 +3201,9 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
       content:'[本轮真随机骰池（严格按序取用）] ' + Object.entries(roll()).map(([key,value]) => key+'='+value).join(', ') + checkRules + bonusRules },
     { id:'bg3-choice-intent',role:'system',position:'in_chat',depth:0,should_scan:false,
       content:[scene?.章节 === '序章' && act1PlaceId(scene) === 'pro_pod' && prologueRoute,
+        scene && '[本轮场景] '+[sceneDayText(scene),sceneClockText(scene)].filter(Boolean).join(' · '),
+        allySummary && '[已记录的临时友方] '+allySummary,
+        scene && '叙事沿当前时间和实际同行者继续。明确发生的跨日、临时友方加入或离开须写进正文，只有叙事确实推进时才给新时间。',
         extraUpdate ? '【本卡更新通道】本次由额外 API 同步变量。此处写剧情、行动栏和预设要求的其他内容，省略所有 UpdateVariable 和 JSONPatch 更新块，包括套在其他结算标签内的更新块。' :
           '【本卡更新通道】随正文同步变量。整个回复至多一个 UpdateVariable 块，其中放一组 JSONPatch。若外层预设也列了变量块，将实际更新合在同一块，不重复写。',
         '启用行动栏时遵循以下规则。'+choiceActionRules,
@@ -3155,7 +3335,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           checkWrites.delete(variables);
           return;
         }
-        const state = advanceFactionsAfterUpdate(settlePartyExperience(variables.stat_data,rules),before?.stat_data);
+        const state = settlePartyExperience(variables.stat_data,rules);
         const assets = reconcileAct1Assets(state,before?.stat_data,isFirstOpeningTurn(chat),message,rules.act1StockNames);
         const strip = text => stripCombatChoices(text?.replace(/<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)|<StatusPlaceHolderImpl\s*\/>/gi,'') ?? '').trim();
         const narrative = chat?.slice(userIndex+1).findLast(item => !item.is_system && !item.is_user)?.mes;
@@ -3171,7 +3351,11 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const combat = invalidDeathSave ? {...settled,跑团检定:before.stat_data.跑团检定} : settled;
         const priorFloor = chat?.slice(0,userIndex).findLastIndex(row=>!row.is_user && !row.is_system) ?? -1;
         const accepted = settleAcceptedTraitRoll(combat,before?.stat_data,priorFloor,chat?.[priorFloor]?.swipe_id ?? 0);
-        variables.stat_data = reconcilePartyAdventure(accepted,before?.stat_data,message,reply,isFirstOpeningTurn(chat));
+        const timingReply=rawReply.replace(/<(think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+        const timed = {...accepted,世界与场景:reconcileSceneClock(accepted.世界与场景,before?.stat_data?.世界与场景,timingReply)};
+        const withAllies = reconcileTemporaryAllies(timed,before?.stat_data,reply);
+        variables.stat_data = reconcilePartyAdventure(advanceFactionsAfterUpdate(withAllies,before?.stat_data),
+          before?.stat_data,message,reply,isFirstOpeningTurn(chat));
         const declared = checkWrites.get(variables);
         const actual = variables.stat_data.跑团检定?.最近检定;
         const row = chat?.at(-1);
@@ -4138,7 +4322,7 @@ function storyReaderNarrative(raw) {
 const BG3_STORY_READER_PROMPT = [
   '【剑湾旅记 · 正文显示协议】剧情回复使用一对独占行的 <bg3-story> 与 </bg3-story>。开局表单、纯设置和指令问答不包裹。预设如有 game/content 外壳，正文根块可位于其内，但不得重复包裹。正文仍按现有 DM 规则，不替玩家决定。',
   '自然段写旁白；角色对话独占一行：{影心}「先看看门锁。」；同一角色用一致的已知称呼。玩家确实已说出的台词才可显示。仅在玩家要求双语时，于该对白后附 <bg3-translation lang="en">译文</bg3-translation>（en/ja/ko/de）。心理独白用全角括号；不额外输出思考链。',
-  '以下均可缺省，只有发生才用，每个标签独占一行，禁止嵌套：<bg3-env>地点类型|时间段|天气</bg3-env>（时间段必须严格取自当前 stat_data.世界与场景.时间段，不得擅自改写；露天地表天气可用晴/阴/雨/雷雨/雪/雾/沙尘/大风，阿弗纳斯/螺壳舰/幽暗地域/墓穴等非露天地表场景填写实际气氛如火烬/幽暗或留空，不要硬写晴），<bg3-tone>短气氛</bg3-tone>；小转场用 *** · 场景名；重要转场用 <bg3-scene>地点|说明</bg3-scene>，时间跳转用 <bg3-time>时段|说明</bg3-time>，不得替后台推进时间。',
+  '以下均可缺省，只有发生才用，每个标签独占一行，禁止嵌套：<bg3-env>地点类型|时间|天气</bg3-env>（时间沿用 stat_data.世界与场景.具体时间，未记录时回退到 stat_data.世界与场景.时间段；露天地表天气可用晴/阴/雨/雷雨/雪/雾/沙尘/大风，阿弗纳斯/螺壳舰/幽暗地域/墓穴等非露天地表场景填写实际气氛如火烬/幽暗或留空，不要硬写晴），<bg3-tone>短气氛</bg3-tone>；小转场用 *** · 场景名；重要转场用 <bg3-scene>地点|说明</bg3-scene>。实际发生的时间跳转可用 <bg3-time>日期和24小时钟点|说明</bg3-time>，未知的部分留空；跨日从正文交代并同步日数。',
   '关键招式实际发动才写 <bg3-action type="fire" name="火焰箭" actor="盖尔" power="2" result="hit">换行、真实动作正文、换行</bg3-action>。类型：sword/bow/martial/water/fire/ice/earth/wind/thunder/shadow/poison/heal/detox/holy/barrier/summon/artifact/magic；力度1/2/3，攻击结果hit/crit/block/miss，拿不准省略，不因演出假造结果。每条至多三段。检定仅在程序已有当前行动裁决时，在尝试和后果之间独立写空标记 <bg3-check-display/>，不重复骰点。',
   '物品 <bg3-item>内写独立一行 JSON：{"name":"旧短剑","kind":"sword","quality":"unknown","status":"discovered","quantity":1,"description":"缺了一角"}，也可用数组，独立行闭合。状态 obtained/discovered/identified；未鉴定不得泄露品阶、真名或属性。交易 <bg3-trade> 内写 {"with":"商人","give":"6 金币","get":[{"name":"治疗药水","quantity":1}],"note":"已议价"}，独立行闭合；不写推测余额。两种标签都不能作为 MVU 入账证据；实际拾取、交易须用普通旁白明确写出角色与动作。',
   '状态 <bg3-status>角色|受伤/恢复/异常/增益/消耗/成长|结果</bg3-status>，任务 <bg3-quest>接取/更新/完成/失败|任务名|说明</bg3-quest>；只写实际事件。书面原文放 <bg3-letter from="署名" to="收信人"> 或 <bg3-notice title="标题" from="发布者"> 的独立开闭行之间。已有插件插图标记保留在正文段落之间，不发明 URL；只使用已经启用的插件要求的格式。',
@@ -4352,12 +4536,12 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const portraitState=snapshot??before;
     const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节);
     const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
-      region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:scene?.时间段,
-      date:Number.isSafeInteger(scene?.经过天数) ? '第 '+scene.经过天数+' 日' : undefined,
+      region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
+      date:sceneDayText(scene),
       check,pending:waiting,images,...portraits,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
       thoughts:[...String(parsed.prefix??'').matchAll(/<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>/gi)].slice(0,2).map(match=>match[2]),
       confirmed:(_block,index)=>ok[index]===true};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.date,check,ok,images,portraits]);
+    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,check,ok,images,portraits]);
     if (!force && rootOld?.text===text && rootOld.key===key) return;
     // On late commit retain the nodes that the host originally rendered;
     // disabling or changing card scripts can always restore the native view.
@@ -4725,10 +4909,11 @@ function renderStoryReader(root, parsed, options = {}) {
     const weatherText = hideClear ? '' : rawWeather;
 
     const timeText = rawTime && !date.includes(rawTime) ? rawTime : '';
-    const phase = /清晨|黎明|拂晓|晨|早/.test(rawTime) ? 'morning'
-      : /黄昏|傍晚|暮|夕/.test(rawTime) ? 'dusk'
-      : /夜|午夜|深更|子夜|晚/.test(rawTime) ? 'night'
-      : /白天|午|日间|上午|下午|晌午/.test(rawTime) ? 'day'
+    const lightingTime = /^\d{2}:\d{2}$/.test(rawTime) ? clean(options.period) : rawTime;
+    const phase = /清晨|黎明|拂晓|晨|早/.test(lightingTime) ? 'morning'
+      : /黄昏|傍晚|暮|夕/.test(lightingTime) ? 'dusk'
+      : /夜|午夜|深更|子夜|晚/.test(lightingTime) ? 'night'
+      : /白天|午|日间|上午|下午|晌午/.test(lightingTime) ? 'day'
       : 'night';
     const toneKind = /险|紧张|恐|危|战|怒|焦灼|血|肃杀|压迫/.test(toneText) ? 'danger'
       : /静|宁|安|松|温|缓|惬意/.test(toneText) ? 'calm' : '';
