@@ -4124,7 +4124,40 @@ function readerNativeImages(nodes,window) {
   return images;
 }
 
-function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,avatars,trustedAvatars,branchKey,checkBranches}) {
+function storyPortraitOptions(catalog, originals, blocks, state, chapter) {
+  const alternateAvatars = Object.create(null), avatars = Object.create(null);
+  const player = state?.主角;
+  for (const {type,name} of blocks) {
+    if (type !== 'dialogue' || Object.hasOwn(avatars,name)) continue;
+    avatars[name] = Object.hasOwn(originals||{},name) ? originals[name] : '';
+    const speaker = readerName(name);
+    const isPlayer = speaker === '主角' || speaker === readerName(player?.姓名);
+    const identity = isPlayer && player ? player.原作起源ID : speaker;
+    const actor = state?.同伴档案?.[identity];
+    if (actor?.来源 === '自定义同伴') continue;
+    if (chapter === '序章' && !(isPlayer && player?.原作起源ID) &&
+        !['影心','莱埃泽尔'].includes(identity) && !['在队','营地'].includes(actor?.位置)) continue;
+    if (identity === '邪念') {
+      if (actor?.来源 !== '起源同伴' || actor.种族 !== '龙裔（白色龙裔）' ||
+          !actor.当前顾虑或秘密?.includes('路线：官方默认')) continue;
+      avatars[name] = originals?.['dark-urge'] || '';
+    }
+    if (!Object.hasOwn(catalog,identity)) continue;
+    const variants = catalog[identity];
+    // Read only the floor's known state. An upcoming punishment or an act
+    // transition alone does not establish that either portrait has changed.
+    const stage = readerName(actor?.个人线阶段);
+    const revealed = variants.revealed && stage.split(/[，。；！？,;!?]/u).some(part => {
+      if (/尚未|没有|并未|从未|可能|将|若|如果|威胁|恢复|褪去|消失/u.test(part)) return false;
+      if (identity === '威尔') return /^(?:有角|长角魔裔)$|(?:已经|已)长(?:出)?角|长出了角|被米佐拉(?:变成|化为)长角|已受米佐拉.*长角/u.test(part.trim());
+      return identity === '影心' && chapter === '第三幕' && /^(?:白发|银发)$|(?:头发|发色)(?:已|已经|变成了|染成了)[^。]{0,5}(?:白|银)|(?:已|已经)(?:换成|染成)(?:白发|银发)/u.test(part.trim());
+    });
+    alternateAvatars[name] = (revealed && variants.revealed) || variants.default;
+  }
+  return {avatars,alternateAvatars};
+}
+
+function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,avatars,alternatePortraits={},trustedAvatars,branchKey,checkBranches}) {
   const doc=win.document;
   const records=new Map(), pending=new Set(), retryTimers=new Set();
   let alive=true, style, observer, observed, job, currentChat, currentId, currentScope, all=true;
@@ -4173,12 +4206,14 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const check=keyForBranch && checkBranches?.()?.[keyForBranch]===true ? storyCheckProjection(snapshot,id,swipe) : undefined;
     const ok=parsed.blocks.map(block=>!waiting && confirmStoryBlock(block,snapshot,before));
     const scene=before?.世界与场景??snapshot?.世界与场景;
+    const portraitState=snapshot??before;
+    const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节);
     const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,location:scene?.当前地点,
       date:Number.isSafeInteger(scene?.经过天数) ? '第 '+scene.经过天数+' 日' : undefined,
-      check,pending:waiting,images,avatars,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
+      check,pending:waiting,images,...portraits,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
       thoughts:[...String(parsed.prefix??'').matchAll(/<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>/gi)].slice(0,2).map(match=>match[2]),
       confirmed:(_block,index)=>ok[index]===true};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.location,options.date,check,ok,images]);
+    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.location,options.date,check,ok,images,portraits]);
     if (!force && rootOld?.text===text && rootOld.key===key) return;
     // On late commit retain the nodes that the host originally rendered;
     // disabling or changing card scripts can always restore the native view.
@@ -4275,6 +4310,7 @@ function renderStoryReader(root, parsed, options = {}) {
   const fonts = {serif:'"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,Georgia,serif',sans:'system-ui,"Microsoft Yahei",sans-serif',kai:'KaiTi,STKaiti,"Kaiti SC",serif'};
   const modes = {standard:'标准',smooth:'流畅',lite:'省电',static:'静态'};
   const frames = {plain:'素面',silver:'银环',thorn:'藤枝',ember:'余烬',star:'星冠'};
+  const portraits = {original:'原先头像',anime:'二次元立绘'};
   const languages = {both:'双语',original:'仅中文',fold:'折叠外语'};
   const valid = (dict,key,alt) => Object.hasOwn(dict,key) ? key : alt;
   const clamp = (n,min,max,def) => Number.isFinite(+n) ? Math.max(min,Math.min(max,+n)) : def;
@@ -4304,7 +4340,7 @@ function renderStoryReader(root, parsed, options = {}) {
     v=v||{};
     return {font:valid({...fonts,inherit:''},v.font,'inherit'),size:clamp(v.size,14,32,18),frame:valid(frames,v.frame,'silver'),
       nameColor:color(v.nameColor,'#744324'),textColor:color(v.textColor,'#302920'),translationColor:color(v.translationColor,'#52655e'),accent:color(v.accent,'#947343'),
-      image:raster(v.image),x:clamp(v.x,0,100,50),y:clamp(v.y,0,100,50),zoom:clamp(v.zoom,1,4,1)};
+      image:raster(v.image),portrait:valid(portraits,v.portrait,'original'),x:clamp(v.x,0,100,50),y:clamp(v.y,0,100,50),zoom:clamp(v.zoom,1,4,1)};
   }
   function sanitize(v) {
     const people=Object.create(null);
@@ -4323,16 +4359,32 @@ function renderStoryReader(root, parsed, options = {}) {
   function syncEvent(e){if(e.detail===scope)sync();}
   function storage(e){if(e.key===scope)sync();}
   const members=[...new Set((parsed.blocks||[]).filter(b=>b.type==='dialogue').map(b=>b.name).filter(Boolean))];
+  const alternateAvatar = name => Object.hasOwn(options.alternateAvatars||{},name) ? options.alternateAvatars[name] : '';
   function face(name,p,preview=false){
     const mask=el('span','bj-mask',Array.from(name)[0]||'◇');
     mask.dataset.frame=p.frame;mask.style.setProperty('--bj-accent',p.accent);
     const avatar=Object.hasOwn(options.avatars||{},name)?options.avatars[name]:'';
-    const src=p.image||(options.trustedAvatars?avatar:url(avatar));
+    const original=options.trustedAvatars?avatar:url(avatar);
+    const alternate=p.portrait==='anime' && alternateAvatar(name);
+    const anime=!p.image && (options.trustedAvatars?alternate:url(alternate));
+    const src=p.image||anime||original;
     if(src){
       const image=el('img'); image.alt=''; image.referrerPolicy='no-referrer'; image.loading=preview?'eager':'lazy'; image.decoding='async';
-      image.addEventListener('error',()=>image.remove(),{once:true}); image.draggable=false;
+      const position = y => {
+        image.style.objectPosition=p.x+'% '+y+'%';
+        image.style.transformOrigin=image.style.objectPosition;
+      };
+      image.addEventListener('error',()=>{
+        if(anime && original){
+          image.addEventListener('error',()=>image.remove(),{once:true});
+          position(p.y);
+          image.src=original;
+        }else image.remove();
+      },{once:true}); image.draggable=false;
       image.src=src; mask.append(image);
-      image.style.objectPosition=p.x+'% '+p.y+'%'; image.style.transformOrigin=image.style.objectPosition; image.style.transform='scale('+p.zoom+')';
+      // The new images show more of the body, so center the default crop on the face.
+      position(anime ? (p.y<=50 ? p.y*.24 : 12+(p.y-50)*1.76) : p.y);
+      image.style.transform='scale('+p.zoom+')';
     }
     return mask;
   }
@@ -4395,7 +4447,7 @@ function renderStoryReader(root, parsed, options = {}) {
   function closeEditor(){
     editorSeq++;cancelImage?.();cancelImage=null;panel?.remove();panel=null;
   }
-  function openEditor(person){
+  function openEditor(person,initialPage){
     closeEditor();tools.open=false;
     const generation=editorSeq;
     const draft=sanitize(prefs);let who=person||members[0]||'';
@@ -4404,7 +4456,7 @@ function renderStoryReader(root, parsed, options = {}) {
     status.setAttribute('role','status');
     const pick=select('人物',Object.fromEntries(members.map(x=>[x,x])),who,v=>{who=v;show(page);});
     const title=el('strong','','阅读与装扮');top.append(title,button('关闭',closeEditor));
-    let page=who?'人物样式':'阅读';
+    let page=who?(initialPage||'人物样式'):'阅读';
     const sections=who?['人物样式','头像','阅读']:['阅读'];
     for(const key of sections)tabs.append(button(key,()=>show(key)));
     function field(label,input,wide=false){
@@ -4494,6 +4546,10 @@ function renderStoryReader(root, parsed, options = {}) {
           control('对白字号',p,'size','range',14,32,1);
           for(const [label,k] of [['姓名','nameColor'],['中文','textColor'],['译文','translationColor'],['边框','accent']])control(label,p,k,'color');
         }else{
+          if(alternateAvatar(who)){
+            choose('头像来源',p,'portrait',portraits);
+            if(p.image)body.append(el('span','bj-note bj-wide','当前使用你上传的头像。'));
+          }
           const photo=el('input');photo.type='file';photo.accept='image/png,image/jpeg,image/webp,image/gif';photo.hidden=true;
           photo.addEventListener('change',()=>{if(photo.files?.[0])picture(photo.files[0]);});
           const link=el('input');link.type='url';link.placeholder='https://';link.autocomplete='off';field('图片链接',link,true);
@@ -4513,7 +4569,7 @@ function renderStoryReader(root, parsed, options = {}) {
           };
           previewBox.onpointerup=previewBox.onpointercancel=previewBox.onlostpointercapture=()=>{grip=null;};
           body.append(button('重置取景',()=>{Object.assign(p,{x:50,y:50,zoom:1});show(key);}),
-            button('恢复内置头像',()=>{cancelImage?.();Object.assign(p,{image:'',x:50,y:50,zoom:1});show(key);}));
+            button('恢复内置头像',()=>{cancelImage?.();Object.assign(p,{image:'',portrait:'original',x:50,y:50,zoom:1});show(key);}));
         }
         body.append(button('恢复此人物默认',()=>{cancelImage?.();draft.people[who]=entry();show(key);}));
       }
@@ -4564,7 +4620,7 @@ function renderStoryReader(root, parsed, options = {}) {
           speaker=b.name;
           const row=el('div','bj-dialog');row.dataset.speaker=speaker;
           if(speaker===options.playerName)row.dataset.player='yes';
-          const avatar=button('',()=>openEditor(b.name),'bj-avatar');
+          const avatar=button('',()=>openEditor(b.name,'头像'),'bj-avatar');
           avatar.setAttribute('aria-label','装扮：'+speaker);
           words=el('div','bj-words');words.append(el('strong','bj-name',speaker));row.append(avatar,words);frag.append(row);
         }
@@ -5099,6 +5155,7 @@ return {bindStoryReader,renderStoryReader,mountStoryFx};
 })();
 const storyReaderCss = ctx.css;
 const storyReaderPortraits = Object.fromEntries(Object.entries(ctx.rules.portraits).map(([name,path]) => [name,ctx.url(path)]));
+const storyReaderAlternates = Object.fromEntries(Object.entries(ctx.rules.storyPortraits ?? {}).map(([name, variants]) => [name, Object.fromEntries(Object.entries(variants).map(([stage,path]) => [stage,ctx.url(path)]))]));
 const terminalHistoryBundle = (() => {
 
 // Historical view only. Tavern Helper 4.11.3 get_variables_without_clone
@@ -5476,7 +5533,7 @@ const bg3ReaderRuntime = (() => {
     return storyReaderBundle.bindStoryReader({
       win:window.parent,host:progressionHost,mvu:currentMvu,listen:eventOn,events:globalThis.tavern_events,
       parse:parseStoryReader,render:storyReaderBundle.renderStoryReader,mountFx:storyReaderBundle.mountStoryFx,
-      css:storyReaderCss,avatars:storyReaderPortraits,trustedAvatars:true,branchKey:d20Branch,
+      css:storyReaderCss,avatars:storyReaderPortraits,trustedAvatars:true,alternatePortraits:storyReaderAlternates,branchKey:d20Branch,
       checkBranches:()=>progressionApi.getVariables?.({type:'chat'})?.bg3_story_d20_branches,
     });
   } catch (error) { console.warn('[剑湾旅记] 保留原文',error?.message); }

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.0-cdn.1",
+  "releaseTag": "v1.0.0-cdn.2",
   "cardVersion": "1.0.0",
   "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-cleanup",
-  "builtAt": "2026-12-13T13:01:02.525Z",
-  "bytes": 4991366,
+  "builtAt": "2026-12-13T13:20:02.319Z",
+  "bytes": 11452210,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -314,6 +314,50 @@
       "bytes": 9172,
       "sha256": "86577b1e8973d15c8d246afc7c33b0186e4a60b9f91753c6a61ecc93cdac2b7d"
     },
+    "assets/portraits/story/astarion.webp": {
+      "bytes": 549018,
+      "sha256": "e018b957d20bd4177fc202ce8e072e7545b957c4176eb95f5b221482cc1ae501"
+    },
+    "assets/portraits/story/dark-urge-white-dragonborn.webp": {
+      "bytes": 601848,
+      "sha256": "4246a02e725fcc2b24fbb72bfbe0f4e250b7cb68adc304e95695ed2ff99df6d5"
+    },
+    "assets/portraits/story/gale.webp": {
+      "bytes": 580438,
+      "sha256": "6b95d6a192405ff2b34b97873d2011c47f7642f535602b9cb7cbb2771842c419"
+    },
+    "assets/portraits/story/halsin.webp": {
+      "bytes": 630132,
+      "sha256": "96d5590762b1475245fd3b91acbda2d6bc4981878ef195bf1ef4df1f9f530a77"
+    },
+    "assets/portraits/story/karlach.webp": {
+      "bytes": 621744,
+      "sha256": "8521ac8b16000da8d5c354a2a8b0df41020ba365ccd9a1bd2a780be73246b2f9"
+    },
+    "assets/portraits/story/laezel.webp": {
+      "bytes": 593054,
+      "sha256": "a21aee8f0db38750458aecb75e88ebb4e8ac23175f8ec8f3d8b669d0368ebb0e"
+    },
+    "assets/portraits/story/minthara.webp": {
+      "bytes": 614582,
+      "sha256": "fd765108f2ac28062d05e43fa24ef9f86f9fbb97a45fd313cb54132ffa78d06c"
+    },
+    "assets/portraits/story/shadowheart-black-hair.webp": {
+      "bytes": 538248,
+      "sha256": "e9436084e72d1436e87ac12073f29a9230034a6a9a711a66bdb4df1a01978518"
+    },
+    "assets/portraits/story/shadowheart-white-hair.webp": {
+      "bytes": 603192,
+      "sha256": "da8164ab3a0d1e1c0c9e44b60abb8a8142106153ac82bc459782f3580c96aa2a"
+    },
+    "assets/portraits/story/wyll-horned.webp": {
+      "bytes": 572764,
+      "sha256": "6712a6c2eed2bb5e42f29d48382b7029e3965a14abdaec544d11c49fdf6528d1"
+    },
+    "assets/portraits/story/wyll-hornless.webp": {
+      "bytes": 551340,
+      "sha256": "e41a1e653d3ab7a973c74255ffb110b055a429ba0e55fca0adc4a5eae1a53278"
+    },
     "data/choice-bundle.json": {
       "bytes": 46455,
       "sha256": "81300180b85efa725d2e9083e474c9c6f1be0631152b1767d7589be5fb7a1b66"
@@ -331,12 +375,12 @@
       "sha256": "7415c8374bfdae666be1caf4753e89d1e3cd7a0ca02c9329195f84f325c34e48"
     },
     "data/progression-rules.json": {
-      "bytes": 75537,
-      "sha256": "4594fddc77dfc1f08d664c175843a521b63173e88cd0482835192fb50fbd7c65"
+      "bytes": 76262,
+      "sha256": "45518e48aa859ced8d1d36109093a209f69ed48493e51261ac6c45202969eb3a"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 336091,
-      "sha256": "4e1a03eb19bf2abb6029f5ddc5396cd00762cc60077924158dbb0d429d490a71"
+      "bytes": 339850,
+      "sha256": "73d751130bab71f3f9afde77f230e57ca067c9d4600e5c8925b611a0150791d1"
     },
     "runtime/story-reader.css": {
       "bytes": 12913,
