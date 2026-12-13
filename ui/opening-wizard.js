@@ -2683,8 +2683,21 @@ function openingDarkUrgeTasks(draft, catalog, durge = resolveDarkUrgeCompanion(d
   } } : {};
 }
 
+function compactProtagonistBackground(profile, mode) {
+  const stripTag = value => String(value ?? '').trim()
+    .replace(/\s*[（(][^()（）]*(?:GoS|PHB|SCAG|CoS|BG3|BG:DiA|VRGR|WBtW|ToA|BGG|BoMT|UA|Planescape|Spelljammer|Strixhaven|剑湾扩展|通用变体|PHB\s*变体|扩展|2024|经典)[^()（）]*[）)]/gi, '')
+    .replace(/\s{2,}/g, ' ').trim();
+  const rawAlignment = String(profile.alignment ?? '').trim();
+  const alignment = !rawAlignment || rawAlignment.startsWith('无固定阵营') ? '' : rawAlignment.split(/[（(]/)[0].trim();
+  const rawBackground = String(profile.backgroundType ?? '').trim();
+  const background = !rawBackground || rawBackground === '自定义背景' ? '' : stripTag(rawBackground);
+  const tags = [alignment, background].filter(Boolean);
+  if (!tags.length && mode === '自建邪念') tags.push('受祟者');
+  return [...new Set(tags)].join(' · ');
+}
+
 function openingWritePlan(draft, catalog, profile) {
-  const { origin, scene, name, race, className, background } = profile;
+  const { origin, scene, name, race, className } = profile;
   const prologue = scene?.id === 'prologue_nautiloid' ? catalog.prologue : null;
   const classes = startingClassLevels(className, origin ? draft.originSubclass : draft.subclass);
   const equipment = catalog.equipment;
@@ -2693,8 +2706,6 @@ function openingWritePlan(draft, catalog, profile) {
   const selected = (pool, ids) => (pool ?? []).filter(item => ids.includes(item.id));
   const effects = openingFeatEffects(draft,rules);
   const startsAsSorcerer = Object.hasOwn(classes,'术士');
-  const sorcererPlanning = startsAsSorcerer && [draft.classSpecial,draft.classExtra]
-    .map(value => value.trim()).filter(Boolean).join('；');
   const abilities = effects.abilities;
   const traits = selectedOpeningTraits(draft,rules);
   const mechanics = traits.filter(item=>item.track!=='flavor').map(item=>item.id);
@@ -2707,9 +2718,7 @@ function openingWritePlan(draft, catalog, profile) {
     姓名: name, 出身类型: draft.mode, 原作起源ID: origin?.id ?? null, 种族: race, 职业与子职:careerSummary(classes), 信仰: profile.faith ?? '', 职业等级:classes, 等级:1, 经验:baseExperience(),
     ...(mechanics.length && {跑团特质:mechanics}),
     ...(narrative.length && {风味标签:[...new Set([...flavor.map(item=>item.id),...draft.customTraits.map(item=>item.name)])]}),
-    背景与特长: [background, ...narrative.map(item => '仅叙事 · '+[item.name,item.summary].filter(Boolean).join('：')), profile.alignment, profile.backgroundType,
-      draft.classLore, draft.appearance, draft.personality,
-      sorcererPlanning && `超魔成长设想（术士职业 2 级后可习得）：${sorcererPlanning}`].filter(Boolean).join('；'),
+    背景与特长: compactProtagonistBackground(profile, draft.mode),
     灵吸怪蝌蚪: { 态度倾向: draft.tadpole || catalog.tadpoleAttitudes[1].id },
   };
   const world = { 章节: '第一幕', ...prologue?.世界与场景,

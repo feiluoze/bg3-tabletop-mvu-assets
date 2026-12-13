@@ -149,9 +149,11 @@ button:disabled { color: var(--coast-muted); opacity: .6; cursor: default; }
 .hud-player-header > div { flex: 1; min-width: 0; }
 #player { font-size: clamp(19px, 2.5vw, 23px); }
 #hud-correct-open { flex: none; white-space: nowrap; }
-.hud-career { display: flex; align-items: center; gap: 6px; color: var(--coast-muted); margin-top: 4px; font-size: .93em; }
+.hud-career { display: flex; align-items: flex-start; gap: 6px; color: var(--coast-muted); margin-top: 4px; font-size: .93em; line-height: 1.48; }
 .hud-career:empty { display: none; }
-.hud-career .rpg-icon { flex: 0 0 20px; width: 20px; height: 20px; padding: 2px; border: 1px solid var(--ribbon-edge); border-radius: 5px; color: var(--ribbon-text); background: var(--ribbon); stroke-width: 2.4; }
+.hud-career .rpg-icon { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; padding: 2px; border: 1px solid var(--ribbon-edge); border-radius: 5px; color: var(--ribbon-text); background: var(--ribbon); stroke-width: 2.4; }
+.player-notes { display: grid; gap: 6px; font-size: .92em; line-height: 1.65; color: var(--coast-text); }
+.player-notes p { margin: 0; }
 .player-overview, .player-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 10px; align-items: start; }
 .player-card, .player-detail-grid > section { display: grid; gap: 8px; min-width: 0; padding: 12px; border: var(--rule); border-radius: var(--radius); background: var(--coast-slate); }
 .player-card > h4 { padding-bottom: 6px; border-bottom: 1px solid var(--line); }

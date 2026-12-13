@@ -2741,7 +2741,7 @@ function normalizeCombatWrite(command, path, state, firstOpening) {
 function actorPathProtected(parts, state, firstOpening, newActors, operation) {
   const [root, companion, companionField, ...rest] = parts;
   if (['队伍激励','旅途地图','回合结算'].includes(root)) return true;
-  if (root === '冒险事件') return parts.length !== 1 || !['set','insert'].includes(operation);
+  if (root === '冒险事件') return !(parts.length === 1 && ['set','insert'].includes(operation)) && !(parts.length === 2 && parts[1] === '-' && operation === 'insert');
   if (root === '跑团检定' && (!companion || companion === 'HUD掷骰')) return true;
   if (!firstOpening && root === '势力与传闻') {
     if (!companion) return true;
@@ -3996,7 +3996,7 @@ function storyReaderNarrative(raw) {
 const BG3_STORY_READER_PROMPT = [
   '【剑湾旅记 · 正文显示协议】剧情回复使用一对独占行的 <bg3-story> 与 </bg3-story>。开局表单、纯设置和指令问答不包裹。预设如有 game/content 外壳，正文根块可位于其内，但不得重复包裹。正文仍按现有 DM 规则，不替玩家决定。',
   '自然段写旁白；角色对话独占一行：{影心}「先看看门锁。」；同一角色用一致的已知称呼。玩家确实已说出的台词才可显示。仅在玩家要求双语时，于该对白后附 <bg3-translation lang="en">译文</bg3-translation>（en/ja/ko/de）。心理独白用全角括号；不额外输出思考链。',
-  '以下均可缺省，只有发生才用，每个标签独占一行，禁止嵌套：<bg3-env>地点类型|时间段|天气</bg3-env>（天气：晴/阴/雨/雷雨/雪/雾/沙尘/大风），<bg3-tone>短气氛</bg3-tone>；小转场用 *** · 场景名；重要转场用 <bg3-scene>地点|说明</bg3-scene>，时间跳转用 <bg3-time>时段|说明</bg3-time>，不得替后台推进时间。',
+  '以下均可缺省，只有发生才用，每个标签独占一行，禁止嵌套：<bg3-env>地点类型|时间段|天气</bg3-env>（时间段必须严格取自当前 stat_data.世界与场景.时间段，不得擅自改写；露天地表天气可用晴/阴/雨/雷雨/雪/雾/沙尘/大风，阿弗纳斯/螺壳舰/幽暗地域/墓穴等非露天地表场景填写实际气氛如火烬/幽暗或留空，不要硬写晴），<bg3-tone>短气氛</bg3-tone>；小转场用 *** · 场景名；重要转场用 <bg3-scene>地点|说明</bg3-scene>，时间跳转用 <bg3-time>时段|说明</bg3-time>，不得替后台推进时间。',
   '关键招式实际发动才写 <bg3-action type="fire" name="火焰箭" actor="盖尔" power="2" result="hit">换行、真实动作正文、换行</bg3-action>。类型：sword/bow/martial/water/fire/ice/earth/wind/thunder/shadow/poison/heal/detox/holy/barrier/summon/artifact/magic；力度1/2/3，攻击结果hit/crit/block/miss，拿不准省略，不因演出假造结果。每条至多三段。检定仅在程序已有当前行动裁决时，在尝试和后果之间独立写空标记 <bg3-check-display/>，不重复骰点。',
   '物品 <bg3-item>内写独立一行 JSON：{"name":"旧短剑","kind":"sword","quality":"unknown","status":"discovered","quantity":1,"description":"缺了一角"}，也可用数组，独立行闭合。状态 obtained/discovered/identified；未鉴定不得泄露品阶、真名或属性。交易 <bg3-trade> 内写 {"with":"商人","give":"6 金币","get":[{"name":"治疗药水","quantity":1}],"note":"已议价"}，独立行闭合；不写推测余额。两种标签都不能作为 MVU 入账证据；实际拾取、交易须用普通旁白明确写出角色与动作。',
   '状态 <bg3-status>角色|受伤/恢复/异常/增益/消耗/成长|结果</bg3-status>，任务 <bg3-quest>接取/更新/完成/失败|任务名|说明</bg3-quest>；只写实际事件。书面原文放 <bg3-letter from="署名" to="收信人"> 或 <bg3-notice title="标题" from="发布者"> 的独立开闭行之间。已有插件插图标记保留在正文段落之间，不发明 URL；只使用已经启用的插件要求的格式。',
@@ -4205,15 +4205,16 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const keyForBranch=branchKey?.(chat,id);
     const check=keyForBranch && checkBranches?.()?.[keyForBranch]===true ? storyCheckProjection(snapshot,id,swipe) : undefined;
     const ok=parsed.blocks.map(block=>!waiting && confirmStoryBlock(block,snapshot,before));
-    const scene=before?.世界与场景??snapshot?.世界与场景;
+    const scene=snapshot?.世界与场景??before?.世界与场景;
     const portraitState=snapshot??before;
     const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节);
-    const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,location:scene?.当前地点,
+    const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
+      region:scene?.当前区域,location:scene?.当前地点,time:scene?.时间段,
       date:Number.isSafeInteger(scene?.经过天数) ? '第 '+scene.经过天数+' 日' : undefined,
       check,pending:waiting,images,...portraits,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
       thoughts:[...String(parsed.prefix??'').matchAll(/<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>/gi)].slice(0,2).map(match=>match[2]),
       confirmed:(_block,index)=>ok[index]===true};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.location,options.date,check,ok,images,portraits]);
+    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.date,check,ok,images,portraits]);
     if (!force && rootOld?.text===text && rootOld.key===key) return;
     // On late commit retain the nodes that the host originally rendered;
     // disabling or changing card scripts can always restore the native view.
@@ -4305,416 +4306,675 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
 // This module deliberately has no chat, network, dice, variable or prompt API.
 function renderStoryReader(root, parsed, options = {}) {
   const d = root.ownerDocument, win = d.defaultView;
-  const article = el('article', 'bg3-journal'), flow = el('div','bj-flow');
-  let alive = true, fx, panel, showRaw = false, cancelImage, prefs, editorSeq = 0;
+  const article = el('article', 'bg3-journal'), flow = el('div', 'bj-flow');
+  let alive = true, fx, panel, showRaw = false, toolsOpen = false, cancelImage, prefs, editorSeq = 0;
   const scope = 'bg3.journal.v1:' + String(options.scope || 'local');
   const waiting = !!(options.pending || options.check?.pending);
-  const fonts = {serif:'"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,Georgia,serif',sans:'system-ui,"Microsoft Yahei",sans-serif',kai:'KaiTi,STKaiti,"Kaiti SC",serif'};
-  const modes = {standard:'标准',smooth:'流畅',lite:'省电',static:'静态'};
-  const frames = {plain:'素面',silver:'银环',thorn:'藤枝',ember:'余烬',star:'星冠'};
-  const portraits = {original:'原先头像',anime:'二次元立绘'};
-  const languages = {both:'双语',original:'仅中文',fold:'折叠外语'};
-  const valid = (dict,key,alt) => Object.hasOwn(dict,key) ? key : alt;
-  const clamp = (n,min,max,def) => Number.isFinite(+n) ? Math.max(min,Math.min(max,+n)) : def;
-  const str = v => typeof v==='string'||typeof v==='number' ? String(v) : '';
-  const color = (s,def) => /^#[0-9a-f]{6}$/i.test(s) ? s : def;
+  const fonts = {
+    serif: '"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif',
+    sans: 'system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+    kai: 'KaiTi,STKaiti,"Kaiti SC",serif',
+  };
+  const themes = { parchment: '羊皮昼', obsidian: '曜石夜' };
+  const modes = { standard: '标准', smooth: '流畅', lite: '省电', static: '静态' };
+  const frames = { plain: '素面', silver: '古铜双环', thorn: '藤枝', ember: '余烬', star: '星冠' };
+  const portraits = { original: '原先头像', anime: '二次元立绘' };
+  const languages = { both: '双语', original: '仅中文', fold: '折叠外语' };
+  const defaults = {
+    parchment: { nameColor: '#744324', textColor: '#302920', translationColor: '#52655e', accent: '#947343' },
+    obsidian: { nameColor: '#e2be84', textColor: '#eae0d0', translationColor: '#9dbab6', accent: '#c8a062' },
+  };
+  const valid = (dict, key, alt) => Object.hasOwn(dict, key) ? key : alt;
+  const clamp = (n, min, max, def) => Number.isFinite(+n) ? Math.max(min, Math.min(max, +n)) : def;
+  const str = v => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+  const clean = v => str(v).trim();
+  const color = (s, def) => /^#[0-9a-f]{6}$/i.test(s) ? s : def;
   const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const raster = s => typeof s==='string' && s.length<1_500_000 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s) ? s : '';
+  const raster = s => typeof s === 'string' && s.length < 1_500_000 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s) ? s : '';
   function url(s) {
-    if (!s || typeof s!=='string') return '';
+    if (!s || typeof s !== 'string') return '';
     if (s.startsWith('data:')) return raster(s);
-    if (s.length>4096 || !/^https:\/\/|^\/(?![\/\\])/i.test(s)) return '';
-    try { const u=new URL(s,d.baseURI); return !u.username&&!u.password&&(u.protocol==='https:'||u.origin===win.location.origin&&u.protocol==='http:')?u.href:''; } catch {return '';}
+    if (s.length > 4096 || !/^https:\/\/|^\/(?![\/\\])/i.test(s)) return '';
+    try {
+      const u = new URL(s, d.baseURI);
+      return !u.username && !u.password && (u.protocol === 'https:' || u.origin === win.location.origin && u.protocol === 'http:') ? u.href : '';
+    } catch { return ''; }
   }
-  function el(tag,cls,text) {
-    const n=d.createElement(tag); if(cls)n.className=cls;
-    if (text !== undefined) n.textContent=str(text); return n;
+  function el(tag, cls, text) {
+    const n = d.createElement(tag); if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = str(text); return n;
   }
-  function button(label,fn,cls='') {
-    const n=el('button',cls,label); n.type='button'; n.addEventListener('click',fn); return n;
+  function button(label, fn, cls = '') {
+    const n = el('button', cls, label); n.type = 'button'; n.addEventListener('click', fn); return n;
   }
-  function select(label,dict,value,change) {
-    const n=el('select'); n.setAttribute('aria-label',label);
-    for(const [v,t] of Object.entries(dict)){const o=el('option','',t);o.value=v;n.append(o);}
-    n.value=value; if(change)n.addEventListener('change',()=>change(n.value));return n;
+  function select(label, dict, value, change) {
+    const n = el('select'); n.setAttribute('aria-label', label);
+    for (const [v, t] of Object.entries(dict)) { const o = el('option', '', t); o.value = v; n.append(o); }
+    n.value = value; if (change) n.addEventListener('change', () => change(n.value)); return n;
   }
-  function entry(v={}) {
-    v=v||{};
-    return {font:valid({...fonts,inherit:''},v.font,'inherit'),size:clamp(v.size,14,32,18),frame:valid(frames,v.frame,'silver'),
-      nameColor:color(v.nameColor,'#744324'),textColor:color(v.textColor,'#302920'),translationColor:color(v.translationColor,'#52655e'),accent:color(v.accent,'#947343'),
-      image:raster(v.image),portrait:valid(portraits,v.portrait,'original'),x:clamp(v.x,0,100,50),y:clamp(v.y,0,100,50),zoom:clamp(v.zoom,1,4,1)};
+  function entry(v = {}) {
+    v = v || {};
+    const base = defaults.parchment;
+    return {
+      font: valid({ ...fonts, inherit: '' }, v.font, 'inherit'),
+      size: clamp(v.size, 14, 32, 18),
+      frame: valid(frames, v.frame, 'silver'),
+      nameColor: color(v.nameColor, base.nameColor),
+      textColor: color(v.textColor, base.textColor),
+      translationColor: color(v.translationColor, base.translationColor),
+      accent: color(v.accent, base.accent),
+      image: raster(v.image),
+      portrait: valid(portraits, v.portrait, 'original'),
+      x: clamp(v.x, 0, 100, 50),
+      y: clamp(v.y, 0, 100, 50),
+      zoom: clamp(v.zoom, 1, 4, 1),
+    };
   }
   function sanitize(v) {
-    const people=Object.create(null);
-    for(const [name,p] of Object.entries(v?.people||{}).slice(0,200))if(name.length<=100&&name.trim()) people[name]=entry(p);
-    return {version:1,format:'bg3-journal',people,font:valid(fonts,v?.font,'serif'),size:clamp(v?.size,14,28,18),
-      leading:clamp(v?.leading,1.4,2.6,1.95),language:valid(languages,v?.language,'both'),quality:valid(modes,v?.quality,'standard'),motion:v?.motion!==false};
+    const people = Object.create(null);
+    for (const [name, p] of Object.entries(v?.people || {}).slice(0, 200)) if (name.length <= 100 && name.trim()) people[name] = entry(p);
+    return {
+      version: 1, format: 'bg3-journal', people,
+      theme: valid(themes, v?.theme, 'parchment'),
+      font: valid(fonts, v?.font, 'serif'),
+      size: clamp(v?.size, 14, 28, 18),
+      leading: clamp(v?.leading, 1.4, 2.6, 1.85),
+      language: valid(languages, v?.language, 'both'),
+      quality: valid(modes, v?.quality, 'standard'),
+      motion: v?.motion !== false,
+    };
   }
-  function load(){try{return sanitize(JSON.parse(win.localStorage.getItem(scope)));}catch{return sanitize();}}
-  prefs=load();
-  const notice=el('div','bj-note'); notice.setAttribute('role','status');
-  function save(){
-    try{win.localStorage.setItem(scope,JSON.stringify(prefs));notice.textContent='';win.dispatchEvent(new win.CustomEvent('bg3-journal-prefs',{detail:scope}));return true;}
-    catch{notice.textContent='浏览器未能保存设置，本页仍可用。请导出装扮包。';return false;}
+  function load() { try { return sanitize(JSON.parse(win.localStorage.getItem(scope))); } catch { return sanitize(); } }
+  prefs = load();
+  const notice = el('div', 'bj-note'); notice.setAttribute('role', 'status');
+  function save() {
+    try {
+      win.localStorage.setItem(scope, JSON.stringify(prefs)); notice.textContent = '';
+      win.dispatchEvent(new win.CustomEvent('bg3-journal-prefs', { detail: scope })); return true;
+    } catch { notice.textContent = '浏览器未能保存设置，本页仍可用。请导出装扮包。'; return false; }
   }
-  function sync(){if(!alive||panel)return;prefs=load();apply();}
-  function syncEvent(e){if(e.detail===scope)sync();}
-  function storage(e){if(e.key===scope)sync();}
-  const members=[...new Set((parsed.blocks||[]).filter(b=>b.type==='dialogue').map(b=>b.name).filter(Boolean))];
-  const alternateAvatar = name => Object.hasOwn(options.alternateAvatars||{},name) ? options.alternateAvatars[name] : '';
-  function face(name,p,preview=false){
-    const mask=el('span','bj-mask',Array.from(name)[0]||'◇');
-    mask.dataset.frame=p.frame;mask.style.setProperty('--bj-accent',p.accent);
-    const avatar=Object.hasOwn(options.avatars||{},name)?options.avatars[name]:'';
-    const original=options.trustedAvatars?avatar:url(avatar);
-    const alternate=p.portrait==='anime' && alternateAvatar(name);
-    const anime=!p.image && (options.trustedAvatars?alternate:url(alternate));
-    const src=p.image||anime||original;
-    if(src){
-      const image=el('img'); image.alt=''; image.referrerPolicy='no-referrer'; image.loading=preview?'eager':'lazy'; image.decoding='async';
-      const position = y => {
-        image.style.objectPosition=p.x+'% '+y+'%';
-        image.style.transformOrigin=image.style.objectPosition;
+  function sync() { if (!alive || panel) return; prefs = load(); apply(); }
+  function syncEvent(e) { if (e.detail === scope) sync(); }
+  function storage(e) { if (e.key === scope) sync(); }
+  const members = [...new Set((parsed.blocks || []).filter(b => b.type === 'dialogue').map(b => b.name).filter(Boolean))];
+  const alternateAvatar = name => Object.hasOwn(options.alternateAvatars || {}, name) ? options.alternateAvatars[name] : '';
+  function resolveColor(value, key, theme) {
+    if (theme === 'obsidian' && value.toLowerCase() === defaults.parchment[key]) return defaults.obsidian[key];
+    return value;
+  }
+  function face(name, p, preview = false) {
+    const mask = el('span', 'bj-mask', Array.from(name)[0] || '◇');
+    mask.dataset.frame = p.frame;
+    mask.style.setProperty('--bj-accent', resolveColor(p.accent, 'accent', prefs.theme));
+    const avatar = Object.hasOwn(options.avatars || {}, name) ? options.avatars[name] : '';
+    const original = options.trustedAvatars ? avatar : url(avatar);
+    const alternate = p.portrait === 'anime' && alternateAvatar(name);
+    const anime = !p.image && (options.trustedAvatars ? alternate : url(alternate));
+    const src = p.image || anime || original;
+    if (anime) mask.dataset.portrait = 'anime';
+    if (src) {
+      const image = el('img'); image.alt = ''; image.referrerPolicy = 'no-referrer';
+      image.loading = preview || src.startsWith('data:') ? 'eager' : 'lazy'; image.decoding = 'async';
+      const position = (y, originY = y) => {
+        image.style.objectPosition = p.x + '% ' + y + '%';
+        image.style.transformOrigin = p.x + '% ' + originY + '%';
       };
-      image.addEventListener('error',()=>{
-        if(anime && original){
-          image.addEventListener('error',()=>image.remove(),{once:true});
+      image.addEventListener('error', () => {
+        if (anime && original) {
+          image.addEventListener('error', () => image.remove(), { once: true });
+          delete mask.dataset.portrait;
           position(p.y);
-          image.src=original;
-        }else image.remove();
-      },{once:true}); image.draggable=false;
-      image.src=src; mask.append(image);
-      // The new images show more of the body, so center the default crop on the face.
-      position(anime ? (p.y<=50 ? p.y*.24 : 12+(p.y-50)*1.76) : p.y);
-      image.style.transform='scale('+p.zoom+')';
+          image.style.transform = 'scale(' + p.zoom + ')';
+          image.src = original;
+        } else image.remove();
+      }, { once: true });
+      image.draggable = false;
+      image.src = src; mask.append(image);
+      // Watercolor anime portraits are 2:3 full/three-quarter figures; default y=50 maps to 18% with a gentle top-anchored bust scale so horns, hair ornaments and faces stay framed.
+      const mappedY = anime ? (p.y <= 50 ? p.y * 0.36 : 18 + (p.y - 50) * 1.64) : (p.y === 50 && !p.image ? 18 : p.y);
+      const originY = anime && p.y <= 50 ? Math.max(0, (p.y - 50) * 0.36) : mappedY;
+      const scale = anime ? +(p.zoom * 1.28).toFixed(3) : p.zoom;
+      position(mappedY, originY);
+      image.style.transform = 'scale(' + scale + ')';
     }
     return mask;
   }
-  function stylePerson(row,name,p){
-    const btn=row.querySelector('.bj-avatar'); if(btn)btn.replaceChildren(face(name,p));
-    row.style.setProperty('--bj-name',p.nameColor);row.style.setProperty('--bj-speech',p.textColor);
-    row.style.setProperty('--bj-foreign',p.translationColor);row.style.setProperty('--bj-type',fonts[p.font]||fonts[prefs.font]);
-    row.style.setProperty('--bj-px',p.size+'px');row.style.setProperty('--bj-accent',p.accent);
+  function stylePerson(row, name, p, theme = prefs.theme) {
+    const btn = row.querySelector('.bj-avatar'); if (btn) btn.replaceChildren(face(name, p));
+    row.style.setProperty('--bj-name', resolveColor(p.nameColor, 'nameColor', theme));
+    row.style.setProperty('--bj-speech', resolveColor(p.textColor, 'textColor', theme));
+    row.style.setProperty('--bj-foreign', resolveColor(p.translationColor, 'translationColor', theme));
+    row.style.setProperty('--bj-type', fonts[p.font] || fonts[prefs.font]);
+    row.style.setProperty('--bj-px', p.size + 'px');
+    row.style.setProperty('--bj-accent', resolveColor(p.accent, 'accent', theme));
   }
-  function mountain(){
-    const ns='http://www.w3.org/2000/svg',svg=d.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox','0 0 720 142');svg.setAttribute('preserveAspectRatio','xMidYMax slice');svg.setAttribute('aria-hidden','true');
-    for(const [fill,path] of [
-      ['#e4c37f','M556 14a32 32 0 1 1-30 53a35 35 0 0 0 30-53'],
-      ['#526668','M0 120L60 88L86 95L146 47L178 79L188 75L250 100L300 88L375 117L452 87L466 96L508 63L524 75L581 42L624 79L645 70L720 110V142H0Z'],
-      ['#364b4e','M0 112L59 97L170 125L266 106L317 128L445 114L500 90L518 101L564 80L584 93L644 55L720 77V142H0Z'],
-      ['#15282c','M0 132L40 121L62 126L100 116L147 126L186 121L224 138L350 137L403 127L454 134L518 113L574 118L591 112V88H596V71L592 69L602 46L612 69H609V88H618V64L615 62L625 33L635 62H632V80H639V70H649V86H656V58L653 56L663 29L673 56H670V91L688 85L720 100V142H0Z'],
-      ['#ddbf80','M601 76h3v6h-3zM623 68h3v7h-3zM662 65h2v7h-2zM643 91h3v6h-3z']]){
-      const p=d.createElementNS(ns,'path');p.setAttribute('fill',fill);p.setAttribute('d',path);svg.append(p);
+
+  // Adaptive Sword Coast codex frontispiece motif (fine bronze astrolabe / vault / dawn / compass geometry).
+  function frontispieceArt(realm) {
+    const ns = 'http://www.w3.org/2000/svg', svg = d.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'bj-emblem');
+    svg.setAttribute('viewBox', '0 0 360 180');
+    svg.setAttribute('preserveAspectRatio', 'xMaxYMid slice');
+    svg.setAttribute('aria-hidden', 'true');
+    const add = (tag, attrs) => {
+      const n = d.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      svg.append(n); return n;
+    };
+    const stroke = realm === 'underdark' ? '#a6d2dc' : realm === 'avernus' ? '#e2a36e' : '#dfbe84';
+    const soft = realm === 'underdark' ? '#7eaec2' : realm === 'avernus' ? '#c86a42' : '#c69e62';
+    if (realm === 'avernus') {
+      // Planar astrolabe & angular horizon traces for Avernus / Nautiloid.
+      add('circle', { cx: 266, cy: 90, r: 74, fill: 'none', stroke, 'stroke-width': 0.9, opacity: 0.30 });
+      add('circle', { cx: 266, cy: 90, r: 58, fill: 'none', stroke: soft, 'stroke-width': 0.75, 'stroke-dasharray': '3 5', opacity: 0.36 });
+      add('circle', { cx: 266, cy: 90, r: 34, fill: 'none', stroke, 'stroke-width': 0.9, opacity: 0.32 });
+      add('ellipse', { cx: 266, cy: 90, rx: 92, ry: 34, transform: 'rotate(-22 266 90)', fill: 'none', stroke: soft, 'stroke-width': 0.75, opacity: 0.28 });
+      add('ellipse', { cx: 266, cy: 90, rx: 92, ry: 34, transform: 'rotate(22 266 90)', fill: 'none', stroke, 'stroke-width': 0.7, opacity: 0.22 });
+      add('path', { d: 'M162 90H352M266 8V172M206 30L326 150M326 30L206 150', stroke, 'stroke-width': 0.65, opacity: 0.20 });
+      add('path', { d: 'M266 76L273 90L266 104L259 90ZM266 12L270 20L266 28L262 20ZM188 90L196 86L204 90L196 94Z', fill: 'none', stroke, 'stroke-width': 0.95, opacity: 0.42 });
+      for (const [cx, cy, r] of [[192, 42, 1.4], [218, 146, 1.2], [324, 38, 1.5], [338, 134, 1.2], [266, 90, 2.4]]) {
+        add('circle', { cx, cy, r, fill: stroke, opacity: cx === 266 ? 0.55 : 0.38 });
+      }
+    } else if (realm === 'underdark') {
+      // Subterranean pointed arches & cavern compass geometry.
+      add('path', { d: 'M200 176V94Q200 32 266 14Q332 32 332 94V176', fill: 'none', stroke, 'stroke-width': 0.95, opacity: 0.30 });
+      add('path', { d: 'M218 176V98Q218 48 266 32Q314 48 314 98V176', fill: 'none', stroke: soft, 'stroke-width': 0.75, opacity: 0.26 });
+      add('path', { d: 'M236 176V104Q236 66 266 52Q296 66 296 104V176', fill: 'none', stroke, 'stroke-width': 0.7, 'stroke-dasharray': '2 4', opacity: 0.30 });
+      add('circle', { cx: 266, cy: 96, r: 22, fill: 'none', stroke, 'stroke-width': 0.85, opacity: 0.32 });
+      add('path', { d: 'M170 96H354M266 14V170', stroke: soft, 'stroke-width': 0.65, opacity: 0.20 });
+      add('path', { d: 'M266 70L272 84L266 98L260 84ZM232 62L236 70L232 78L228 70ZM300 62L304 70L300 78L296 70Z', fill: 'none', stroke, 'stroke-width': 0.85, opacity: 0.38 });
+      for (const [cx, cy, r] of [[186, 56, 1.5], [208, 128, 1.2], [326, 52, 1.6], [344, 118, 1.3]]) {
+        add('circle', { cx, cy, r, fill: stroke, opacity: 0.42 });
+      }
+    } else if (realm === 'pass') {
+      // Rosymorn dawn sunburst & diamond lozenges.
+      add('circle', { cx: 268, cy: 92, r: 66, fill: 'none', stroke, 'stroke-width': 0.85, opacity: 0.30 });
+      add('circle', { cx: 268, cy: 92, r: 44, fill: 'none', stroke: soft, 'stroke-width': 0.75, 'stroke-dasharray': '4 4', opacity: 0.34 });
+      add('path', { d: 'M268 18L318 92L268 166L218 92ZM268 42L302 92L268 142L234 92Z', fill: 'none', stroke, 'stroke-width': 0.85, opacity: 0.30 });
+      add('path', { d: 'M164 92H354M268 8V174M204 28L332 156M332 28L204 156', stroke: soft, 'stroke-width': 0.65, opacity: 0.22 });
+      add('circle', { cx: 268, cy: 92, r: 10, fill: 'none', stroke, 'stroke-width': 1, opacity: 0.45 });
+      add('circle', { cx: 268, cy: 92, r: 2.5, fill: stroke, opacity: 0.60 });
+    } else {
+      // Sword Coast nautical compass rose & chart rhumb lines.
+      add('circle', { cx: 268, cy: 90, r: 72, fill: 'none', stroke, 'stroke-width': 0.9, opacity: 0.28 });
+      add('circle', { cx: 268, cy: 90, r: 54, fill: 'none', stroke: soft, 'stroke-width': 0.7, 'stroke-dasharray': '2 5', opacity: 0.34 });
+      add('circle', { cx: 268, cy: 90, r: 26, fill: 'none', stroke, 'stroke-width': 0.8, opacity: 0.30 });
+      add('path', { d: 'M158 90H354M268 8V172M206 28L330 152M330 28L206 152', stroke: soft, 'stroke-width': 0.6, opacity: 0.20 });
+      add('path', {
+        d: 'M268 24L276 82L334 90L276 98L268 156L260 98L202 90L260 82Z',
+        fill: 'none', stroke, 'stroke-width': 0.95, opacity: 0.38,
+      });
+      add('path', {
+        d: 'M268 52L273 85L306 90L273 95L268 128L263 95L230 90L263 85Z',
+        fill: stroke, 'fill-opacity': 0.10, stroke, 'stroke-width': 0.75, opacity: 0.44,
+      });
+      add('circle', { cx: 268, cy: 90, r: 3, fill: stroke, opacity: 0.55 });
     }
     return svg;
   }
-  const head=el('header','bj-head'),banner=el('div','bj-banner'),env=parsed.env||{};
-  const weather=el('div','bj-weather');weather.dataset.bg3Weather=env.weather||'';weather.dataset.place=env.place||'';
-  const dawn=/清晨|白天|午|日间/.test(env.time||'');head.dataset.day=dawn?'day':'night';
-  const title=options.chapter||options.location||'剑湾旅记';
-  const meta=[options.date,options.location!==title&&options.location,env.place,!String(options.date||'').includes(env.time)&&env.time,env.weather,parsed.tone].filter(Boolean);
-  head.dataset.tone=/险|紧张|恐|危|战|怒/.test(parsed.tone)?'danger':/静|宁|安|松/.test(parsed.tone)?'calm':'';
-  banner.append(el('strong','bj-title',title));if(meta.length)banner.append(el('span','bj-meta',[...new Set(meta)].join(' · ')));
-  const tools=el('details','bj-tools'),bar=el('div','bj-bar'),raw=el('pre','bj-raw',parsed.body||'');
-  raw.hidden=true;
-  function mountFx(){
-    if(!options.mountFx||!alive||showRaw)return;
-    try{fx=options.mountFx(article,{quality:prefs.quality,motion:prefs.motion&&!reduced?.matches,history:!!options.history});}catch{notice.textContent='动态效果暂不可用，已切换为文字。';}
+
+  // Smart location decomposition & deduplication so focus title and parent region never repeat.
+  function splitPlace(text) {
+    return clean(text).split(/[·・•／/—–-]+/).map(s => s.trim()).filter(Boolean);
   }
-  const rawBtn=button('查看原文',()=>{
-    showRaw=!showRaw;raw.hidden=!showRaw;flow.hidden=showRaw;rawBtn.textContent=showRaw?'返回旅记':'查看原文';
-    tools.open=false;
-    if(showRaw){fx?.dispose();fx=null;}else mountFx();
-  });
-  const quality=select('特效画质',modes,prefs.quality,v=>{prefs.quality=v;apply();save();});
-  const motion=button('',()=>{prefs.motion=!prefs.motion;apply();save();});
-  bar.append(button('阅读与装扮',()=>openEditor()),quality,motion,rawBtn,
-    button('刷新',()=>{tools.open=false;options.onRefresh?options.onRefresh():refresh();}));
-  tools.append(el('summary','','阅读工具'),bar);
-  head.append(mountain(),weather,banner);
-  article.dataset.history=options.history?'yes':'no';
-  article.append(head,tools,notice,flow,raw);
-  function apply(){
-    article.style.setProperty('--bj-serif',fonts[prefs.font]);article.style.setProperty('--bj-body',prefs.size+'px');
-    article.style.setProperty('--bj-leading',String(prefs.leading));
-    article.dataset.language=prefs.language;quality.value=prefs.quality;
-    const active=prefs.motion&&!reduced?.matches&&prefs.quality!=='static';
-    article.dataset.motion=active?'on':'off';motion.textContent=reduced?.matches?'已减少动态效果':prefs.motion?'动效：开':'动效：关';
-    motion.setAttribute('aria-pressed',String(active));motion.disabled=!!reduced?.matches;
-    for(const row of flow.querySelectorAll('[data-speaker]'))stylePerson(row,row.dataset.speaker,prefs.people[row.dataset.speaker]||entry());
-    for(const btn of flow.querySelectorAll('.bj-replay'))btn.disabled=!active||!options.mountFx;
-    fx?.setQuality(prefs.quality);fx?.setMotion(active);
+  function dedupeParts(parts, exclude = new Set()) {
+    const out = [], seen = new Set(exclude);
+    for (const part of parts) {
+      if (!part || seen.has(part)) continue;
+      seen.add(part); out.push(part);
+    }
+    return out;
   }
-  function closeEditor(){
-    editorSeq++;cancelImage?.();cancelImage=null;panel?.remove();panel=null;
-  }
-  function openEditor(person,initialPage){
-    closeEditor();tools.open=false;
-    const generation=editorSeq;
-    const draft=sanitize(prefs);let who=person||members[0]||'';
-    panel=el('section','bj-panel');panel.setAttribute('aria-label','阅读与人物装扮');
-    const top=el('div','bj-top'),body=el('div','bj-options'),status=el('span','bj-note'),tabs=el('div','bj-tabs');
-    status.setAttribute('role','status');
-    const pick=select('人物',Object.fromEntries(members.map(x=>[x,x])),who,v=>{who=v;show(page);});
-    const title=el('strong','','阅读与装扮');top.append(title,button('关闭',closeEditor));
-    let page=who?(initialPage||'人物样式'):'阅读';
-    const sections=who?['人物样式','头像','阅读']:['阅读'];
-    for(const key of sections)tabs.append(button(key,()=>show(key)));
-    function field(label,input,wide=false){
-      const row=el('label',wide?'bj-wide':'');row.append(el('span','',label),input);
-      input.setAttribute('aria-label',label);body.append(row);return input;
-    }
-    function control(label,target,key,type,...args){
-      const input=el('input');input.type=type;
-      if(type==='range'){[input.min,input.max,input.step]=args;}
-      input.value=target[key];const caption=el('span','bj-value',input.value);
-      input.addEventListener('input',()=>{target[key]=type==='range'?+input.value:input.value;caption.textContent=input.value;preview();});
-      field(label,input);if(type==='range')input.parentElement.append(caption);return input;
-    }
-    function choose(label,target,key,dict){
-      field(label,select(label,dict,target[key],value=>{target[key]=value;preview();}));
-    }
-    const previewBox=el('div','bj-preview');
-    function preview(){
-      if(page==='阅读'){
-        previewBox.textContent=(parsed.blocks.find(b=>b.type==='prose')?.text||'剑湾旅记').slice(0,76);
-        previewBox.style.font=draft.size+'px/'+draft.leading+' '+fonts[draft.font];return;
+  function buildHeaderModel() {
+    const env = parsed.env || {};
+    const chapter = clean(options.chapter);
+    const date = clean(options.date);
+    const loc = clean(options.location);
+    const optRegion = clean(options.region);
+    const envPlace = clean(env.place);
+    const rawTime = clean(options.time || options.timeOfDay || options.period || env.time);
+    const rawWeather = clean(env.weather);
+    const toneText = clean(parsed.tone);
+
+    let title = '';
+    let parentParts = [];
+    if (loc) {
+      const locParts = splitPlace(loc);
+      const envParts = splitPlace(envPlace);
+      const regParts = splitPlace(optRegion);
+      if (envPlace && envPlace.includes(loc)) {
+        title = loc;
+        parentParts = dedupeParts([...regParts, ...envParts.filter(p => p !== loc && !locParts.includes(p))], new Set(locParts));
+      } else if (locParts.length > 1) {
+        title = locParts.at(-1);
+        parentParts = dedupeParts([...regParts, ...envParts, ...locParts.slice(0, -1)], new Set([title]));
+      } else {
+        title = loc;
+        const genericEnv = /^(?:野外|室内|城镇|地下城|室内外)$/.test(envPlace);
+        parentParts = dedupeParts([...regParts, ...(genericEnv && regParts.length ? [] : envParts)], new Set([title]));
       }
-      const p=draft.people[who],b=parsed.blocks.find(v=>v.type==='dialogue'&&v.name===who);
-      previewBox.style.font='';
-      const sample=el('div','bj-dialog'),caption=el('div','bj-words');
-      caption.append(el('strong','bj-name',who));
-      if(b?.translation)caption.append(el('span','bj-foreign',b.translation));
-      caption.append(el('span','bj-speech',(b?.text||'').slice(0,100)));
-      sample.append(caption);stylePerson(sample,who,p);if(p.font==='inherit')sample.style.setProperty('--bj-type',fonts[draft.font]);
-      previewBox.replaceChildren(face(who,p,true),sample);
+    } else if (envPlace) {
+      const envParts = splitPlace(envPlace);
+      if (envParts.length > 1) {
+        title = envParts.at(-1);
+        parentParts = dedupeParts([...splitPlace(optRegion), ...envParts.slice(0, -1)], new Set([title]));
+      } else {
+        title = envPlace;
+        parentParts = dedupeParts(splitPlace(optRegion), new Set([title]));
+      }
+    } else {
+      title = chapter || '剑湾旅记';
+    }
+
+    const parentRegion = parentParts.join('·');
+    const eyebrowParts = [chapter && chapter !== title ? chapter : '', date].filter(Boolean);
+    const eyebrow = eyebrowParts.join(' · ') || '剑湾旅记';
+
+    const contextText = [chapter, optRegion, loc, envPlace, toneText].join(' ');
+    const realm = /阿弗纳斯|螺壳舰|孵化舱|炼狱|焦灼|血战|地狱/.test(contextText) ? 'avernus'
+      : /幽暗|墓穴|礼拜堂|复仇之炉|地牢|洞窟|暗影|蕈人|幽城|神殿废墟/.test(contextText) ? 'underdark'
+      : /山隘|修道院|养育间|瑰晨/.test(contextText) ? 'pass'
+      : 'coast';
+
+    const enclosed = realm === 'avernus' || realm === 'underdark' ||
+      /室内|地下|地窖|密室|孵化舱|螺壳舰|养育间|酒馆内|神殿内|礼拜堂|墓穴|洞窟/.test(contextText);
+    const hideClear = enclosed && /^(?:晴|晴朗|晴天|艳阳|万里无云|clear|sunny)$/i.test(rawWeather);
+    const weatherText = hideClear ? '' : rawWeather;
+
+    const timeText = rawTime && !date.includes(rawTime) ? rawTime : '';
+    const phase = /清晨|黎明|拂晓|晨|早/.test(rawTime) ? 'morning'
+      : /黄昏|傍晚|暮|夕/.test(rawTime) ? 'dusk'
+      : /夜|午夜|深更|子夜|晚/.test(rawTime) ? 'night'
+      : /白天|午|日间|上午|下午|晌午/.test(rawTime) ? 'day'
+      : 'night';
+    const toneKind = /险|紧张|恐|危|战|怒|焦灼|血|肃杀|压迫/.test(toneText) ? 'danger'
+      : /静|宁|安|松|温|缓|惬意/.test(toneText) ? 'calm' : '';
+
+    return { eyebrow, title, parentRegion, timeText, weatherText, toneText, realm, phase, toneKind, rawPlace: envPlace || loc };
+  }
+
+  const info = buildHeaderModel();
+  const head = el('header', 'bj-head'), banner = el('div', 'bj-banner'), headFrame = el('div', 'bj-head-frame');
+  headFrame.setAttribute('aria-hidden', 'true');
+  head.dataset.realm = info.realm;
+  head.dataset.day = info.phase;
+  if (info.toneKind) head.dataset.tone = info.toneKind;
+
+  const weather = el('div', 'bj-weather');
+  weather.dataset.bg3Weather = info.weatherText;
+  weather.dataset.place = info.rawPlace;
+
+  const headTop = el('div', 'bj-head-top');
+  const eyebrowEl = el('span', 'bj-eyebrow', info.eyebrow);
+  const tools = el('div', 'bj-tools');
+  tools.dataset.open = 'no';
+  const toolsToggle = button('阅读工具', () => setToolsOpen(!toolsOpen), 'bj-tools-toggle');
+  toolsToggle.setAttribute('aria-expanded', 'false');
+  function setToolsOpen(next) {
+    toolsOpen = !!next;
+    tools.dataset.open = toolsOpen ? 'yes' : 'no';
+    toolsToggle.setAttribute('aria-expanded', String(toolsOpen));
+  }
+  headTop.append(eyebrowEl, toolsToggle);
+  banner.append(headTop, el('strong', 'bj-title', info.title));
+
+  const metaWrap = el('div', 'bj-meta');
+  const addPill = (kind, text, extra) => {
+    if (!text) return;
+    const pill = el('span', 'bj-pill', text);
+    pill.dataset.pill = kind;
+    if (extra) for (const [k, v] of Object.entries(extra)) if (v) pill.dataset[k] = v;
+    metaWrap.append(pill);
+  };
+  addPill('region', info.parentRegion);
+  addPill('time', info.timeText, { phase: info.phase });
+  addPill('weather', info.weatherText);
+  addPill('tone', info.toneText, { tone: info.toneKind });
+  if (metaWrap.childNodes.length) banner.append(metaWrap);
+
+  head.append(frontispieceArt(info.realm), weather, headFrame, banner);
+
+  const bar = el('div', 'bj-bar'), raw = el('pre', 'bj-raw', parsed.body || '');
+  raw.hidden = true;
+  function mountFx() {
+    if (!options.mountFx || !alive || showRaw) return;
+    try { fx = options.mountFx(article, { quality: prefs.quality, motion: prefs.motion && !reduced?.matches, history: !!options.history }); }
+    catch { notice.textContent = '动态效果暂不可用，已切换为文字。'; }
+  }
+  const rawBtn = button('查看原文', () => {
+    showRaw = !showRaw; raw.hidden = !showRaw; flow.hidden = showRaw;
+    rawBtn.textContent = showRaw ? '返回旅记' : '查看原文';
+    setToolsOpen(false);
+    if (showRaw) { fx?.dispose(); fx = null; } else mountFx();
+  });
+  const quality = select('特效画质', modes, prefs.quality, v => { prefs.quality = v; apply(); save(); });
+  const motion = button('', () => { prefs.motion = !prefs.motion; apply(); save(); });
+  const themeSeg = el('div', 'bj-seg');
+  themeSeg.setAttribute('role', 'group');
+  themeSeg.setAttribute('aria-label', '阅读主题');
+  const themeBtns = Object.entries(themes).map(([key, label]) => {
+    const b = button(label, () => { prefs.theme = key; apply(); save(); });
+    b.dataset.themeChoice = key;
+    return b;
+  });
+  themeSeg.append(...themeBtns);
+  const leftGroup = el('div', 'bj-bar-group');
+  const rightGroup = el('div', 'bj-bar-group');
+  leftGroup.append(themeSeg, button('阅读与装扮', () => openEditor()));
+  rightGroup.append(quality, motion, rawBtn, button('刷新', () => {
+    setToolsOpen(false);
+    options.onRefresh ? options.onRefresh() : refresh();
+  }));
+  bar.append(leftGroup, rightGroup);
+  tools.append(bar);
+
+  const seam = el('div', 'bj-seam');
+  seam.setAttribute('aria-hidden', 'true');
+  seam.append(el('span', '', '✦'));
+
+  article.dataset.history = options.history ? 'yes' : 'no';
+  article.append(head, tools, seam, notice, flow, raw);
+
+  function apply() {
+    article.dataset.theme = prefs.theme;
+    article.style.setProperty('--bj-serif', fonts[prefs.font]);
+    article.style.setProperty('--bj-body', prefs.size + 'px');
+    article.style.setProperty('--bj-leading', String(prefs.leading));
+    article.dataset.language = prefs.language;
+    quality.value = prefs.quality;
+    for (const b of themeBtns) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === prefs.theme));
+    const active = prefs.motion && !reduced?.matches && prefs.quality !== 'static';
+    article.dataset.motion = active ? 'on' : 'off';
+    motion.textContent = reduced?.matches ? '已减少动态效果' : prefs.motion ? '动效：开' : '动效：关';
+    motion.setAttribute('aria-pressed', String(active));
+    motion.disabled = !!reduced?.matches;
+    for (const row of flow.querySelectorAll('[data-speaker]')) stylePerson(row, row.dataset.speaker, prefs.people[row.dataset.speaker] || entry());
+    for (const btn of flow.querySelectorAll('.bj-replay')) btn.disabled = !active || !options.mountFx;
+    fx?.setQuality(prefs.quality); fx?.setMotion(active);
+  }
+  function closeEditor() {
+    editorSeq++; cancelImage?.(); cancelImage = null; panel?.remove(); panel = null;
+  }
+  function openEditor(person, initialPage) {
+    closeEditor(); setToolsOpen(false);
+    const generation = editorSeq;
+    const draft = sanitize(prefs); let who = person || members[0] || '';
+    panel = el('section', 'bj-panel'); panel.setAttribute('aria-label', '阅读与人物装扮');
+    const top = el('div', 'bj-top'), body = el('div', 'bj-options'), status = el('span', 'bj-note'), tabs = el('div', 'bj-tabs');
+    status.setAttribute('role', 'status');
+    const pick = select('人物', Object.fromEntries(members.map(x => [x, x])), who, v => { who = v; show(page); });
+    const title = el('strong', '', '阅读与装扮'); top.append(title, button('关闭', closeEditor));
+    let page = who ? (initialPage || '人物样式') : '阅读';
+    const sections = who ? ['人物样式', '头像', '阅读'] : ['阅读'];
+    for (const key of sections) tabs.append(button(key, () => show(key)));
+    function field(label, input, wide = false) {
+      const row = el('label', wide ? 'bj-wide' : ''); row.append(el('span', '', label), input);
+      input.setAttribute('aria-label', label); body.append(row); return input;
+    }
+    function control(label, target, key, type, ...args) {
+      const input = el('input'); input.type = type;
+      if (type === 'range') { [input.min, input.max, input.step] = args; }
+      input.value = target[key]; const caption = el('span', 'bj-value', input.value);
+      input.addEventListener('input', () => { target[key] = type === 'range' ? +input.value : input.value; caption.textContent = input.value; preview(); });
+      field(label, input); if (type === 'range') input.parentElement.append(caption); return input;
+    }
+    function choose(label, target, key, dict) {
+      field(label, select(label, dict, target[key], value => { target[key] = value; preview(); }));
+    }
+    const previewBox = el('div', 'bj-preview');
+    function preview() {
+      if (page === '阅读') {
+        previewBox.textContent = (parsed.blocks.find(b => b.type === 'prose')?.text || '剑湾旅记').slice(0, 76);
+        previewBox.style.font = draft.size + 'px/' + draft.leading + ' ' + fonts[draft.font]; return;
+      }
+      const p = draft.people[who], b = parsed.blocks.find(v => v.type === 'dialogue' && v.name === who);
+      previewBox.style.font = '';
+      const sample = el('div', 'bj-dialog'), caption = el('div', 'bj-words');
+      caption.append(el('strong', 'bj-name', who));
+      if (b?.translation) caption.append(el('span', 'bj-foreign', b.translation));
+      caption.append(el('span', 'bj-speech', (b?.text || '').slice(0, 100)));
+      sample.append(caption); stylePerson(sample, who, p, draft.theme);
+      if (p.font === 'inherit') sample.style.setProperty('--bj-type', fonts[draft.font]);
+      previewBox.replaceChildren(face(who, p, true), sample);
     }
     // Rasterize only explicit local user inputs. Never dereference a URL from story text.
-    async function picture(src){
-      const target=who;cancelImage?.();const abort=new win.AbortController();
-      cancelImage=()=>abort.abort();
-      status.textContent='正在读取头像…';
-      try{
-        let blob=src;
-        if(typeof src==='string'){
-          if(!/^https:\/\//i.test(url(src)))throw Error('请输入 HTTPS 图片链接');
-          const timeout=win.setTimeout(()=>abort.abort(),12000);
-          try{
-            const r=await win.fetch(src,{credentials:'omit',referrerPolicy:'no-referrer',signal:abort.signal,redirect:'error'});
-            if(!r.ok||Number(r.headers.get('content-length'))>8388608)throw Error('链接不可用或图片太大');
-            blob=await r.blob();
-          } finally {win.clearTimeout(timeout);}
+    async function picture(src) {
+      const target = who; cancelImage?.(); const abort = new win.AbortController();
+      cancelImage = () => abort.abort();
+      status.textContent = '正在读取头像…';
+      try {
+        let blob = src;
+        if (typeof src === 'string') {
+          if (!/^https:\/\//i.test(url(src))) throw Error('请输入 HTTPS 图片链接');
+          const timeout = win.setTimeout(() => abort.abort(), 12000);
+          try {
+            const r = await win.fetch(src, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: abort.signal, redirect: 'error' });
+            if (!r.ok || Number(r.headers.get('content-length')) > 8388608) throw Error('链接不可用或图片太大');
+            blob = await r.blob();
+          } finally { win.clearTimeout(timeout); }
         }
-        if(blob.size>8388608||!/^image\/(png|jpeg|webp|gif)$/.test(blob.type))throw Error('请选择 8 MB 以内的 PNG、JPG、WebP 或 GIF');
-        const bmp=await win.createImageBitmap(blob);
-        try{
-          if(bmp.width*bmp.height>24000000)throw Error('图片尺寸过大');
-          if(abort.signal.aborted||editorSeq!==generation||target!==who)return;
-          const canvas=el('canvas'),size=Math.min(1,480/Math.max(bmp.width,bmp.height));
-          canvas.width=Math.max(1,Math.round(bmp.width*size));canvas.height=Math.max(1,Math.round(bmp.height*size));
-          canvas.getContext('2d').drawImage(bmp,0,0,canvas.width,canvas.height);
-          Object.assign(draft.people[who],{image:canvas.toDataURL('image/webp',.86),x:50,y:50,zoom:1});
-          show('头像');status.textContent='拖动头像调整取景，保存后生效。';
-        } finally{bmp.close();}
-      }catch(e){if(editorSeq===generation&&target===who)status.textContent='读取失败：'+e.message;}
+        if (blob.size > 8388608 || !/^image\/(png|jpeg|webp|gif)$/.test(blob.type)) throw Error('请选择 8 MB 以内的 PNG、JPG、WebP 或 GIF');
+        const bmp = await win.createImageBitmap(blob);
+        try {
+          if (bmp.width * bmp.height > 24000000) throw Error('图片尺寸过大');
+          if (abort.signal.aborted || editorSeq !== generation || target !== who) return;
+          const canvas = el('canvas'), size = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+          canvas.width = Math.max(1, Math.round(bmp.width * size)); canvas.height = Math.max(1, Math.round(bmp.height * size));
+          canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+          Object.assign(draft.people[who], { image: canvas.toDataURL('image/webp', .86), x: 50, y: 50, zoom: 1 });
+          show('头像'); status.textContent = '拖动头像调整取景，保存后生效。';
+        } finally { bmp.close(); }
+      } catch (e) { if (editorSeq === generation && target === who) status.textContent = '读取失败：' + e.message; }
     }
-    function exportPrefs(){
-      const file=new win.Blob([JSON.stringify(prefs)],{type:'application/json'}),a=el('a');
-      a.href=win.URL.createObjectURL(file);a.download='剑湾旅记-阅读与装扮.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(a.href),2000);
+    function exportPrefs() {
+      const file = new win.Blob([JSON.stringify(prefs)], { type: 'application/json' }), a = el('a');
+      a.href = win.URL.createObjectURL(file); a.download = '剑湾旅记-阅读与装扮.json'; a.click();
+      win.setTimeout(() => win.URL.revokeObjectURL(a.href), 2000);
     }
-    async function importPrefs(file){
-      try{
-        if(!file||file.size>6*1024*1024)throw Error();
-        const data=JSON.parse(await file.text());
-        if(editorSeq!==generation)return;
-        if(data.format!=='bg3-journal'||data.version!==1||!data.people||Array.isArray(data.people)||typeof data.people!=='object'||Object.keys(data.people).length>200)throw Error();
-        Object.assign(draft,sanitize(data));show('阅读');status.textContent='已读取装扮包，保存后替换当前设置。';
-      }catch{status.textContent='请使用本阅读器导出的装扮包（最多 6 MB）。';}
+    async function importPrefs(file) {
+      try {
+        if (!file || file.size > 6 * 1024 * 1024) throw Error();
+        const data = JSON.parse(await file.text());
+        if (editorSeq !== generation) return;
+        if (data.format !== 'bg3-journal' || data.version !== 1 || !data.people || Array.isArray(data.people) || typeof data.people !== 'object' || Object.keys(data.people).length > 200) throw Error();
+        Object.assign(draft, sanitize(data)); show('阅读'); status.textContent = '已读取装扮包，保存后替换当前设置。';
+      } catch { status.textContent = '请使用本阅读器导出的装扮包（最多 6 MB）。'; }
     }
-    function show(key){
-      page=key;body.replaceChildren();status.textContent='';pick.hidden=key==='阅读';
-      for(const btn of tabs.children)btn.setAttribute('aria-pressed',String(btn.textContent===key));
-      if(key==='阅读'){
-        choose('显示语言',draft,'language',languages);choose('阅读字体',draft,'font',fontsLabels);
-        control('正文字号',draft,'size','range',14,28,1);control('行距',draft,'leading','range',1.4,2.6,.05);
-        const backup=el('input');backup.type='file';backup.accept='.json';backup.hidden=true;
-        backup.addEventListener('change',()=>importPrefs(backup.files?.[0]));
-        body.append(button('导出已保存装扮',exportPrefs),button('导入装扮包',()=>backup.click()),backup);
-      }else{
-        const p=draft.people[who]??=entry();
-        if(key==='人物样式'){
-          choose('人物字体',p,'font',{inherit:'跟随正文',...fontsLabels});choose('头像框',p,'frame',frames);
-          control('对白字号',p,'size','range',14,32,1);
-          for(const [label,k] of [['姓名','nameColor'],['中文','textColor'],['译文','translationColor'],['边框','accent']])control(label,p,k,'color');
-        }else{
-          if(alternateAvatar(who)){
-            choose('头像来源',p,'portrait',portraits);
-            if(p.image)body.append(el('span','bj-note bj-wide','当前使用你上传的头像。'));
+    const fontsLabels = { serif: '宋体', sans: '黑体', kai: '楷体' };
+    function show(key) {
+      page = key; body.replaceChildren(); status.textContent = ''; pick.hidden = key === '阅读';
+      for (const btn of tabs.children) btn.setAttribute('aria-pressed', String(btn.textContent === key));
+      if (key === '阅读') {
+        choose('阅读主题', draft, 'theme', themes);
+        choose('显示语言', draft, 'language', languages);
+        choose('阅读字体', draft, 'font', fontsLabels);
+        control('正文字号', draft, 'size', 'range', 14, 28, 1);
+        control('行距', draft, 'leading', 'range', 1.4, 2.6, .05);
+        const backup = el('input'); backup.type = 'file'; backup.accept = '.json'; backup.hidden = true;
+        backup.addEventListener('change', () => importPrefs(backup.files?.[0]));
+        body.append(button('导出已保存装扮', exportPrefs), button('导入装扮包', () => backup.click()), backup);
+      } else {
+        const p = draft.people[who] ??= entry();
+        if (key === '人物样式') {
+          choose('人物字体', p, 'font', { inherit: '跟随正文', ...fontsLabels });
+          choose('头像框', p, 'frame', frames);
+          control('对白字号', p, 'size', 'range', 14, 32, 1);
+          for (const [label, k] of [['姓名', 'nameColor'], ['中文', 'textColor'], ['译文', 'translationColor'], ['边框', 'accent']]) control(label, p, k, 'color');
+        } else {
+          if (alternateAvatar(who)) {
+            choose('头像来源', p, 'portrait', portraits);
+            if (p.image) body.append(el('span', 'bj-note bj-wide', '当前使用你上传的头像。'));
           }
-          const photo=el('input');photo.type='file';photo.accept='image/png,image/jpeg,image/webp,image/gif';photo.hidden=true;
-          photo.addEventListener('change',()=>{if(photo.files?.[0])picture(photo.files[0]);});
-          const link=el('input');link.type='url';link.placeholder='https://';link.autocomplete='off';field('图片链接',link,true);
-          body.append(photo,button('本地上传',()=>photo.click()),button('读取链接',()=>picture(link.value.trim())));
-          const x=control('横向取景',p,'x','range',0,100,1),y=control('纵向取景',p,'y','range',0,100,1);
-          control('缩放',p,'zoom','range',1,4,.05);
+          const photo = el('input'); photo.type = 'file'; photo.accept = 'image/png,image/jpeg,image/webp,image/gif'; photo.hidden = true;
+          photo.addEventListener('change', () => { if (photo.files?.[0]) picture(photo.files[0]); });
+          const link = el('input'); link.type = 'url'; link.placeholder = 'https://'; link.autocomplete = 'off'; field('图片链接', link, true);
+          body.append(photo, button('本地上传', () => photo.click()), button('读取链接', () => picture(link.value.trim())));
+          const x = control('横向取景', p, 'x', 'range', 0, 100, 1), y = control('纵向取景', p, 'y', 'range', 0, 100, 1);
+          control('缩放', p, 'zoom', 'range', 1, 4, .05);
           let grip;
-          previewBox.onpointerdown=e=>{
-            if(page!=='头像'||!e.target.closest('.bj-mask'))return;
-            previewBox.setPointerCapture(e.pointerId);grip=[e.clientX,e.clientY,p.x,p.y];e.preventDefault();
+          previewBox.onpointerdown = e => {
+            if (page !== '头像' || !e.target.closest('.bj-mask')) return;
+            previewBox.setPointerCapture(e.pointerId); grip = [e.clientX, e.clientY, p.x, p.y]; e.preventDefault();
           };
-          previewBox.onpointermove=e=>{
-            if(!grip||page!=='头像')return;
-            x.value=grip[2]-(e.clientX-grip[0])/p.zoom;
-            y.value=grip[3]-(e.clientY-grip[1])/p.zoom;
-            x.dispatchEvent(new win.Event('input'));y.dispatchEvent(new win.Event('input'));
+          previewBox.onpointermove = e => {
+            if (!grip || page !== '头像') return;
+            x.value = grip[2] - (e.clientX - grip[0]) / p.zoom;
+            y.value = grip[3] - (e.clientY - grip[1]) / p.zoom;
+            x.dispatchEvent(new win.Event('input')); y.dispatchEvent(new win.Event('input'));
           };
-          previewBox.onpointerup=previewBox.onpointercancel=previewBox.onlostpointercapture=()=>{grip=null;};
-          body.append(button('重置取景',()=>{Object.assign(p,{x:50,y:50,zoom:1});show(key);}),
-            button('恢复内置头像',()=>{cancelImage?.();Object.assign(p,{image:'',portrait:'original',x:50,y:50,zoom:1});show(key);}));
+          previewBox.onpointerup = previewBox.onpointercancel = previewBox.onlostpointercapture = () => { grip = null; };
+          body.append(
+            button('重置取景', () => { Object.assign(p, { x: 50, y: 50, zoom: 1 }); show(key); }),
+            button('恢复内置头像', () => { cancelImage?.(); Object.assign(p, { image: '', portrait: 'original', x: 50, y: 50, zoom: 1 }); show(key); }),
+          );
         }
-        body.append(button('恢复此人物默认',()=>{cancelImage?.();draft.people[who]=entry();show(key);}));
+        body.append(button('恢复此人物默认', () => { cancelImage?.(); draft.people[who] = entry(); show(key); }));
       }
       preview();
     }
-    const fontsLabels={serif:'宋体',sans:'黑体',kai:'楷体'};
-    panel.append(top,tabs,pick,previewBox,body,status,button('保存装扮',()=>{
-      prefs=sanitize(draft);closeEditor();apply();save();
-    },'bj-save'));
-    panel.addEventListener('keydown',e=>{if(e.key==='Escape')closeEditor();});
-    tools.after(panel);show(page);panel.querySelector('button').focus({preventScroll:true});
-    panel.scrollIntoView?.({block:'nearest'});
+    panel.append(top, tabs, pick, previewBox, body, status, button('保存装扮', () => {
+      prefs = sanitize(draft); closeEditor(); apply(); save();
+    }, 'bj-save'));
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') closeEditor(); });
+    tools.after(panel); show(page); panel.querySelector('button').focus({ preventScroll: true });
+    panel.scrollIntoView?.({ block: 'nearest' });
   }
-  const effects={sword:'剑术',bow:'弓术',martial:'体术',water:'水',fire:'火焰',ice:'寒冰',earth:'岩土',wind:'风',thunder:'雷霆',shadow:'暗影',poison:'毒素',heal:'治疗',detox:'解毒',holy:'神圣',barrier:'结界',summon:'召唤',artifact:'魔法物品',magic:'法术'};
-  const qualities={unknown:'未知',common:'普通',fine:'精良',rare:'稀有',precious:'珍奇',legendary:'传奇'};
-  const kinds={sword:'剑',ranged:'远程',armor:'护甲',accessory:'饰品',artifact:'奇物',potion:'药剂',material:'材料',scroll:'卷轴',treasure:'财宝',quest:'任务物品',other:'物品'};
-  const glyphs={sword:'⚔',ranged:'➶',armor:'⛨',accessory:'◈',artifact:'✧',potion:'⚗',material:'❧',scroll:'§',treasure:'♢',quest:'⚑',other:'◇'};
-  function commerce(side){
-    const list=el('div','bj-line');
-    for(const v of Array.isArray(side)?side:[side]){
-      const s=typeof v==='string'?v:v?.name?[v.name,'×'+v.quantity,v.price].filter(Boolean).join(' '):'';
-      if(!s)continue;
-      const row=el('div');
-      for(const t of s.split(/(\d+\s*(?:金币|银币|铜币|铂金币))/))row.append(el('span',/^\d+\s*(?:金币|银币|铜币|铂金币)$/.test(t)?'bj-money':'',t));
+
+  const effects = { sword: '剑术', bow: '弓术', martial: '体术', water: '水', fire: '火焰', ice: '寒冰', earth: '岩土', wind: '风', thunder: '雷霆', shadow: '暗影', poison: '毒素', heal: '治疗', detox: '解毒', holy: '神圣', barrier: '结界', summon: '召唤', artifact: '魔法物品', magic: '法术' };
+  const qualities = { unknown: '未知', common: '普通', fine: '精良', rare: '稀有', precious: '珍奇', legendary: '传奇' };
+  const kinds = { sword: '剑', ranged: '远程', armor: '护甲', accessory: '饰品', artifact: '奇物', potion: '药剂', material: '材料', scroll: '卷轴', treasure: '财宝', quest: '任务物品', other: '物品' };
+  const glyphs = { sword: '⚔', ranged: '➶', armor: '⛨', accessory: '◈', artifact: '✧', potion: '⚗', material: '❧', scroll: '§', treasure: '♢', quest: '⚑', other: '◇' };
+  function commerce(side) {
+    const list = el('div', 'bj-line');
+    for (const v of Array.isArray(side) ? side : [side]) {
+      const s = typeof v === 'string' ? v : v?.name ? [v.name, '×' + v.quantity, v.price].filter(Boolean).join(' ') : '';
+      if (!s) continue;
+      const row = el('div');
+      for (const t of s.split(/(\d+\s*(?:金币|银币|铜币|铂金币))/)) row.append(el('span', /^\d+\s*(?:金币|银币|铜币|铂金币)$/.test(t) ? 'bj-money' : '', t));
       list.append(row);
     }
     return list;
   }
-  function card(kind,title,kicker,body){
-    const n=el('section','bj-card bj-'+kind);n.dataset.kind=kind;
-    if(kicker)n.append(el('small','bj-kicker',kicker));
-    if(title)n.append(el('strong','bj-cardtitle',title));
-    if(body)n.append(el('div','bj-content',body));
+  function card(kind, title, kicker, body) {
+    const n = el('section', 'bj-card bj-' + kind); n.dataset.kind = kind;
+    if (kicker) n.append(el('small', 'bj-kicker', kicker));
+    if (title) n.append(el('strong', 'bj-cardtitle', title));
+    if (body) n.append(el('div', 'bj-content', body));
     return n;
   }
-  function draw(){
-    const frag=d.createDocumentFragment();let speaker='',words,initial=true,checks=0,pictures=0;
-    function check(){
-      if(checks++)return;
-      const result=str(options.check?.text||options.check);
-      if(waiting)frag.append(card('check','等待裁决'));
-      else if(result)frag.append(card('check',result,'检定记录'));
+  function draw() {
+    const frag = d.createDocumentFragment(); let speaker = '', words, initial = true, checks = 0, pictures = 0;
+    function check() {
+      if (checks++) return;
+      const result = str(options.check?.text || options.check);
+      if (waiting) frag.append(card('check', '等待裁决'));
+      else if (result) frag.append(card('check', result, '检定记录'));
     }
-    if(!parsed.ok){flow.replaceChildren(el('pre','bj-raw',parsed.body||''));return;}
-    parsed.blocks.forEach((b,i)=>{
-      if(b.type==='dialogue'){
-        if(speaker!==b.name||!words){
-          speaker=b.name;
-          const row=el('div','bj-dialog');row.dataset.speaker=speaker;
-          if(speaker===options.playerName)row.dataset.player='yes';
-          const avatar=button('',()=>openEditor(b.name,'头像'),'bj-avatar');
-          avatar.setAttribute('aria-label','装扮：'+speaker);
-          words=el('div','bj-words');words.append(el('strong','bj-name',speaker));row.append(avatar,words);frag.append(row);
+    if (!parsed.ok) { flow.replaceChildren(el('pre', 'bj-raw', parsed.body || '')); return; }
+    parsed.blocks.forEach((b, i) => {
+      if (b.type === 'dialogue') {
+        if (speaker !== b.name || !words) {
+          speaker = b.name;
+          const row = el('div', 'bj-dialog'); row.dataset.speaker = speaker;
+          if (speaker === options.playerName) row.dataset.player = 'yes';
+          const avatar = button('', () => openEditor(b.name, '头像'), 'bj-avatar');
+          avatar.setAttribute('aria-label', '装扮：' + speaker);
+          avatar.title = alternateAvatar(speaker) ? '点击切换立绘或调整装扮' : '点击调整人物头像与装扮';
+          words = el('div', 'bj-words'); words.append(el('strong', 'bj-name', speaker)); row.append(avatar, words); frag.append(row);
         }
-        if(b.note)words.append(el('small','bj-remark',b.note));
-        if(b.translation){
-          const det=el('details','bj-trans'),foreign=el('span','bj-foreign',b.translation);
-          foreign.lang=b.lang||'';det.append(el('summary','','展开外语'),foreign.cloneNode(true));
-          foreign.classList.add('bj-trans-full');words.append(det,foreign);
+        if (b.note) words.append(el('small', 'bj-remark', b.note));
+        if (b.translation) {
+          const det = el('details', 'bj-trans'), foreign = el('span', 'bj-foreign', b.translation);
+          foreign.lang = b.lang || ''; det.append(el('summary', '', '展开外语'), foreign.cloneNode(true));
+          foreign.classList.add('bj-trans-full'); words.append(det, foreign);
         }
-        words.append(el('div','bj-speech','「'+b.text+'」'));return;
+        words.append(el('div', 'bj-speech', '「' + b.text + '」')); return;
       }
-      speaker='';words=null;
-      const p=b.parts||[],a=b.attrs||{};
-      let verified=false;
-      if(['item','trade','status','quest'].includes(b.type)&&!waiting){
-        try{verified=options.confirmed?.(b,i)===true;}catch{/* Unverified story text never counts as a receipt. */}
+      speaker = ''; words = null;
+      const p = b.parts || [], a = b.attrs || {};
+      let verified = false;
+      if (['item', 'trade', 'status', 'quest'].includes(b.type) && !waiting) {
+        try { verified = options.confirmed?.(b, i) === true; } catch { /* Unverified story text never counts as a receipt. */ }
       }
-      const label=verified?'已核对':'叙事 · 未入账';
-      switch(b.type){
-        case 'separator':frag.append(el('div','bj-separator',b.text||'✧'));break;
-        case 'prose':{
-          const n=el('div','bj-prose');n.dataset.style=b.style||'';
-          if(initial&&!b.style&&!b.literal&&b.text.length>=26){n.dataset.initial='yes';initial=false;}
-          for(const part of b.inline||[{type:'text',text:b.text}]){
-            const tag=part.type==='strong'?'strong':part.type==='em'?'em':'span';
-            n.append(el(tag,'bj-'+part.type,part.text));
+      const label = verified ? '已核对' : '叙事 · 未入账';
+      switch (b.type) {
+        case 'separator': frag.append(el('div', 'bj-separator', b.text || '✧')); break;
+        case 'prose': {
+          const n = el('div', 'bj-prose'); n.dataset.style = b.style || '';
+          if (initial && !b.style && !b.literal && b.text.length >= 26) { n.dataset.initial = 'yes'; initial = false; }
+          for (const part of b.inline || [{ type: 'text', text: b.text }]) {
+            const tag = part.type === 'strong' ? 'strong' : part.type === 'em' ? 'em' : 'span';
+            n.append(el(tag, 'bj-' + part.type, part.text));
           }
-          frag.append(n);break;
+          frag.append(n); break;
         }
-        case 'scene':case 'time':frag.append(card(b.type,p[0],b.type==='scene'?'抵达':'时光流转',p.slice(1).join(' · ')));break;
-        case 'letter':case 'notice':{
-          const paper=card('paper',a.title||'',b.type==='letter'?(a.to?'致 '+a.to:'信笺'):'告示',b.text);
-          if(a.from)paper.append(el('div','bj-sign',a.from));frag.append(paper);break;
+        case 'scene': case 'time': frag.append(card(b.type, p[0], b.type === 'scene' ? '抵达' : '时光流转', p.slice(1).join(' · '))); break;
+        case 'letter': case 'notice': {
+          const paper = card('paper', a.title || '', b.type === 'letter' ? (a.to ? '致 ' + a.to : '信笺') : '告示', b.text);
+          if (a.from) paper.append(el('div', 'bj-sign', a.from)); frag.append(paper); break;
         }
-        case 'check':check();break;
-        case 'status':frag.append(card('status',p[0]+' · '+p[1],label,p.slice(2).join(' · ')));break;
-        case 'quest':frag.append(card('quest',p[1],label+' / 任务 · '+p[0],p.slice(2).join(' · ')));break;
-        case 'trade':{
-          const t=b.trade,n=card('trade',t.with||'交易',label);
-          for(const [key,name] of [['give','付出'],['get','得到'],['balance','余额']]){
-            if(key==='balance'&&!verified)continue;
-            const line=commerce(t[key]);if(!line.childNodes.length)continue;
-            line.prepend(el('small','',name));n.append(line);
+        case 'check': check(); break;
+        case 'status': frag.append(card('status', p[0] + ' · ' + p[1], label, p.slice(2).join(' · '))); break;
+        case 'quest': frag.append(card('quest', p[1], label + ' / 任务 · ' + p[0], p.slice(2).join(' · '))); break;
+        case 'trade': {
+          const t = b.trade, n = card('trade', t.with || '交易', label);
+          for (const [key, name] of [['give', '付出'], ['get', '得到'], ['balance', '余额']]) {
+            if (key === 'balance' && !verified) continue;
+            const line = commerce(t[key]); if (!line.childNodes.length) continue;
+            line.prepend(el('small', '', name)); n.append(line);
           }
-          if(t.note)n.append(el('div','bj-content',t.note));frag.append(n);break;
+          if (t.note) n.append(el('div', 'bj-content', t.note)); frag.append(n); break;
         }
-        case 'item':{
-          const group=el('div','bj-items');
-          for(const item of b.items){
-            const status=item.status==='identified'?'鉴定':item.status==='obtained'?(verified?'已获得':'拾取 · 未入账'):'发现';
-            const kind=valid(kinds,item.kind,'other'),q=item.status==='discovered'?'unknown':valid(qualities,item.quality,'unknown');
-            const n=card('loot',item.name+' ×'+item.quantity,[item.actor,status,kinds[kind],qualities[q]].filter(Boolean).join(' · '),item.description);
-            n.dataset.quality=q;n.prepend(el('span','bj-glyph',glyphs[kind]));group.append(n);
+        case 'item': {
+          const group = el('div', 'bj-items');
+          for (const item of b.items) {
+            const status = item.status === 'identified' ? '鉴定' : item.status === 'obtained' ? (verified ? '已获得' : '拾取 · 未入账') : '发现';
+            const kind = valid(kinds, item.kind, 'other'), q = item.status === 'discovered' ? 'unknown' : valid(qualities, item.quality, 'unknown');
+            const n = card('loot', item.name + ' ×' + item.quantity, [item.actor, status, kinds[kind], qualities[q]].filter(Boolean).join(' · '), item.description);
+            n.dataset.quality = q; n.prepend(el('span', 'bj-glyph', glyphs[kind])); group.append(n);
           }
-          frag.append(group);break;
+          frag.append(group); break;
         }
-        case 'action':{
-          const effect=valid(effects,b.effect,'magic'),power=clamp(b.power,1,3,2);
-          const badge=({crit:'暴击',block:'格挡',miss:'落空',hit:'命中'})[b.result]||'';
-          const n=card('action',b.name||effects[effect],[b.actor,b.name&&effects[effect],'◆'.repeat(power),!waiting&&badge].filter(Boolean).join(' · '),b.text);
-          if(!waiting&&options.mountFx){
-            const art=el('div','bj-art');art.dataset.bg3Effect=effect;art.dataset.power=String(power);art.dataset.result=b.result||'';
-            art.setAttribute('aria-hidden','true');
-            const btn=button('↻ 重播',()=>{art.dataset.requested='yes';fx?.replay(art);},'bj-replay');
-            n.append(art,btn);
+        case 'action': {
+          const effect = valid(effects, b.effect, 'magic'), power = clamp(b.power, 1, 3, 2);
+          const badge = ({ crit: '暴击', block: '格挡', miss: '落空', hit: '命中' })[b.result] || '';
+          const n = card('action', b.name || effects[effect], [b.actor, b.name && effects[effect], '◆'.repeat(power), !waiting && badge].filter(Boolean).join(' · '), b.text);
+          if (!waiting && options.mountFx) {
+            const art = el('div', 'bj-art'); art.dataset.bg3Effect = effect; art.dataset.power = String(power); art.dataset.result = b.result || '';
+            art.setAttribute('aria-hidden', 'true');
+            const btn = button('↻ 重播', () => { art.dataset.requested = 'yes'; fx?.replay(art); }, 'bj-replay');
+            n.append(art, btn);
           }
-          frag.append(n);break;
+          frag.append(n); break;
         }
-        case 'image':{
-          const image=options.images?.[pictures++],src=url(image?.url||image);
-          if(!src)break;
-          const figure=el('figure','bj-figure'),img=el('img');img.alt=image?.alt||'旅途插图';img.loading='lazy';img.referrerPolicy='no-referrer';img.decoding='async';
-          img.addEventListener('error',()=>figure.remove(),{once:true});img.src=src;figure.append(img);frag.append(figure);break;
+        case 'image': {
+          const image = options.images?.[pictures++], src = url(image?.url || image);
+          if (!src) break;
+          const figure = el('figure', 'bj-figure'), img = el('img'); img.alt = image?.alt || '旅途插图';
+          img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+          img.addEventListener('error', () => figure.remove(), { once: true });
+          img.src = src; figure.append(img); frag.append(figure); break;
         }
-        default:if(b.text)frag.append(el('div','bj-prose',b.text));
+        default: if (b.text) frag.append(el('div', 'bj-prose', b.text));
       }
     });
-    if(!checks&&(options.pending||options.check))check();
-    for(const text of options.thoughts||[]){
-      if(typeof text!=='string'||!text.trim())continue;
-      const folded=el('details','bj-fold');folded.append(el('summary','','附注 · 展开查看'),el('pre','bj-raw',text));frag.append(folded);
+    if (!checks && (options.pending || options.check)) check();
+    for (const text of options.thoughts || []) {
+      if (typeof text !== 'string' || !text.trim()) continue;
+      const folded = el('details', 'bj-fold'); folded.append(el('summary', '', '附注 · 展开查看'), el('pre', 'bj-raw', text)); frag.append(folded);
     }
-    flow.replaceChildren(frag);apply();mountFx();
+    flow.replaceChildren(frag); apply(); mountFx();
   }
-  function refresh(){if(!alive)return;fx?.dispose();fx=null;draw();}
-  function destroy(){
-    alive=false;closeEditor();fx?.dispose();fx=null;
-    reduced?.removeEventListener?.('change',apply);win.removeEventListener('storage',storage);win.removeEventListener('bg3-journal-prefs',syncEvent);article.remove();
+  function refresh() { if (!alive) return; fx?.dispose(); fx = null; draw(); }
+  function destroy() {
+    alive = false; closeEditor(); fx?.dispose(); fx = null;
+    reduced?.removeEventListener?.('change', apply); win.removeEventListener('storage', storage);
+    win.removeEventListener('bg3-journal-prefs', syncEvent); article.remove();
   }
-  root.replaceChildren(article);draw();
-  reduced?.addEventListener?.('change',apply);win.addEventListener('storage',storage);win.addEventListener('bg3-journal-prefs',syncEvent);
-  return {destroy,refresh};
+  root.replaceChildren(article); draw();
+  reduced?.addEventListener?.('change', apply); win.addEventListener('storage', storage);
+  win.addEventListener('bg3-journal-prefs', syncEvent);
+  return { destroy, refresh };
 }
 
 // 剑湾旅记 · Decorative ink-and-foil vignettes. No reads or writes to the host,
