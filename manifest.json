@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.0-cdn.2",
+  "releaseTag": "v1.0.0-cdn.3",
   "cardVersion": "1.0.0",
   "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-cleanup",
-  "builtAt": "2026-12-13T13:20:02.319Z",
-  "bytes": 11452210,
+  "builtAt": "2026-12-13T13:25:57.374Z",
+  "bytes": 11452362,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -379,8 +379,8 @@
       "sha256": "45518e48aa859ced8d1d36109093a209f69ed48493e51261ac6c45202969eb3a"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 339850,
-      "sha256": "73d751130bab71f3f9afde77f230e57ca067c9d4600e5c8925b611a0150791d1"
+      "bytes": 340002,
+      "sha256": "8e62727388975d2a1652b794ef52a107e3673603441e73d5e03772461ac815b3"
     },
     "runtime/story-reader.css": {
       "bytes": 12913,

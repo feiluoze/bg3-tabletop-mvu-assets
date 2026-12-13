@@ -4286,6 +4286,8 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   // The native variable event can precede persistence, especially with the
   // extra model. Re-check after that event, without reading somebody else's floor.
   listeners.push(listen('mag_variable_update_ended',()=>{schedule(latestId(host()?.chat));delayed(latestId(host()?.chat));}));
+  // An imported chat can render old floors before the variable engine is available.
+  listeners.push(listen('global_Mvu_initialized',()=>schedule()));
   schedule();
   return {stop(){
     if (!alive) return;
