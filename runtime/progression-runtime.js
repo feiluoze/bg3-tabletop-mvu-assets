@@ -1528,10 +1528,16 @@ function configureAct1Map(copy) {
       .map(edge => [node.id+'___'+edge.to,{ ...edge,from:node.id }])));
 }
 
+function displayMapLocation(value) {
+  if (typeof value !== 'string') return value;
+  return value.replace(/\s*(?:（([a-z0-9_]+)）|\(([a-z0-9_]+)\))\s*$/u,
+    (suffix,full,ascii) => Object.hasOwn(act1MapPlaces,full ?? ascii) ? '' : suffix);
+}
+
 function act1PlaceId(scene) {
   if (!scene) return;
   const nodes = Object.values(act1MapPlaces).filter(node => act1MapLayers[node.layer].act === scene.章节);
-  const match = name => nodes.find(node => node.aliases.includes(name?.trim()));
+  const match = name => nodes.find(node => node.aliases.includes(displayMapLocation(name)?.trim()));
   return (match(scene.当前地点) ?? match(scene.当前区域))?.id;
 }
 
@@ -1541,7 +1547,7 @@ function campaignMap(state) {
   const stored = state.旅途地图 ?? { 地点:{},路线:{} };
   const previousName = current && stored.地点[current]?.名称;
   return { current,地点:current ? { ...stored.地点,[current]:{ 状态:'到访',
-    名称:previousName || scene.当前地点 } } : stored.地点,路线:stored.路线 };
+    名称:displayMapLocation(previousName || scene.当前地点) } } : stored.地点,路线:stored.路线 };
 }
 
 function mapTravelChoices(state) {
@@ -1556,10 +1562,50 @@ function mapTravelChoices(state) {
 const disclosureAliases = node => node.aliases.filter(alias => !['幽暗地域','溪畔','风车','收费站','控制室','主舱'].includes(alias));
 
 function disclosedPlaceName(node,reply) {
-  return disclosureAliases(node).filter(alias => reply.includes(alias)).sort((a,b) => b.length-a.length)[0];
+  const longer = Object.values(act1MapPlaces).filter(other=>other.id !== node.id)
+    .flatMap(disclosureAliases).filter(alias=>reply.includes(alias));
+  return disclosureAliases(node).filter(alias=>{
+    let remaining = reply;
+    for (const other of longer) if (other !== alias && other.includes(alias)) remaining = remaining.replaceAll(other,' ');
+    return remaining.includes(alias);
+  }).sort((a,b) => b.length-a.length)[0];
 }
 
-function applyMapEvent(state,event,reply) {
+const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏入|进入|站在|站上|脚下就是/u;
+const mapPassage = /可通行|畅通|放行|走得通|能(?:够)?(?:走|通|穿过|过去)|可以(?:沿|走|通|过去|穿过)|(?:阶梯|小路|通道|栈桥|廊道|走廊|坡道|道路|石径).*通(?:向|往)|穿过|越过/u;
+const mapBlocked = /封[锁死闭住]|堵[住死塞]|挡住|阻断|坍塌|坍方|无路可走|过不去|不可通行|不能(?:通过|过去|走)|不让(?:过去|通行)|无法(?:通过|前进|抵达|登上|进入)|未能(?:通过|抵达|走完|进入)|(?:路|前方|前路)有阻/u;
+const mapAnticipated = /尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
+const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索/u;
+const mapClauses = text => text.split(/[。！？!?；;\n]+/u).map(line=>line.trim()).filter(Boolean);
+const plainMapEvidence = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu,'');
+
+function matchesMapEvidence(line,evidence) {
+  const body = plainMapEvidence(line);
+  const excerpt = plainMapEvidence(evidence);
+  if (excerpt.length < 4) return false;
+  if (body.includes(excerpt)) return true;
+  // Minor omissions may skip a pronoun or connective, within one short span.
+  for (let start=body.indexOf(excerpt[0]);start>=0;start=body.indexOf(excerpt[0],start+1)) {
+    let cursor = start+1, matched = 1;
+    for (;matched<excerpt.length;matched++) {
+      const next = body.indexOf(excerpt[matched],cursor);
+      if (next < 0 || next-cursor > 3 || next-start >= excerpt.length+5) break;
+      cursor = next+1;
+    }
+    if (matched === excerpt.length) return true;
+  }
+  return false;
+}
+
+function mapArrivalEvidence(node,reply,evidence,message) {
+  if (!mapMovement.test(message ?? '') || /(?:不|别|不要|先不)(?:上路|前往|前进|出发|走|进|踏上)|(?:原地|留在).*(?:等待|不动)/u.test(message)) return false;
+  const clauses = mapClauses(reply);
+  if (clauses.some(line=>mapBlocked.test(line))) return false;
+  return clauses.some(line=>disclosedPlaceName(node,line) && mapArrival.test(line) &&
+    !mapAnticipated.test(line) && (!evidence || matchesMapEvidence(line,evidence)));
+}
+
+function applyMapEvent(state,event,reply,before = state,requested) {
   const map = campaignMap(state);
   if (event.类型 === '地点已知') {
     const node = Object.hasOwn(act1MapPlaces,event.地点) && act1MapPlaces[event.地点];
@@ -1569,7 +1615,24 @@ function applyMapEvent(state,event,reply) {
     map.地点 = { ...map.地点,[event.地点]:{ 状态:'已知',名称:name } };
   } else {
     const route = Object.hasOwn(act1MapRoutes,event.路线) && act1MapRoutes[event.路线];
-    if (!route || !map.地点[route.from] || !map.地点[route.to] || !reply.includes(event.依据)) return state;
+    if (!route || !map.地点[route.from] || !map.地点[route.to]) return state;
+    const origin = campaignMap(before).current;
+    const from = act1MapPlaces[route.from], to = act1MapPlaces[route.to];
+    const clauses = mapClauses(reply);
+    const namesRoute = line => {
+      const destination = disclosedPlaceName(to,line);
+      if (!destination) return false;
+      if (route.from === origin) return true;
+      const source = disclosedPlaceName(from,line);
+      return source && line.indexOf(source) < line.lastIndexOf(destination) && /从|由|自|通往|通向/u.test(line);
+    };
+    const namedOrCurrent = line => namesRoute(line) || requested === event.路线 ||
+      (route.from === origin && mapTravelChoices(state).length === 1);
+    const blocked = clauses.some(line=>mapBlocked.test(line) && namedOrCurrent(line));
+    const proven = clauses.some(line=>matchesMapEvidence(line,event.依据) &&
+      (event.通行 === '可通行' ? namesRoute(line) && mapPassage.test(line) && !mapAnticipated.test(line) && !blocked :
+        namedOrCurrent(line) && (event.通行 === '封锁' ? mapBlocked.test(line) : /未确认|不清楚|看不清|尚未探明/u.test(line))));
+    if (!proven) return state;
     map.路线 = { ...map.路线,[event.路线]:event.通行 };
   }
   return { ...state,旅途地图:{ 地点:map.地点,路线:map.路线 } };
@@ -1773,9 +1836,12 @@ function originInspirationBackground(actor,id,background) {
   return Boolean(Object.hasOwn(originBackgrounds,origin) && originBackgrounds[origin].includes(background));
 }
 
-function reconcilePartyAdventure(state,before,message,reply = '') {
+function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = false) {
   const { 冒险事件:events = [],...rest } = state;
   state = rest;
+  const location = displayMapLocation(state.世界与场景.当前地点);
+  if (location !== state.世界与场景.当前地点)
+    state = {...state,世界与场景:{...state.世界与场景,当前地点:location}};
   if (before) {
     if (state.世界与场景.经过天数>before.世界与场景.经过天数 && state.世界与场景.短休剩余===2 && state.世界与场景.时间段==='清晨')
       state = resetTraitRewardAfterLongRest(state);
@@ -1785,15 +1851,21 @@ function reconcilePartyAdventure(state,before,message,reply = '') {
   }
   const map = campaignMap(state);
   const prior = before && campaignMap(before);
+  const requested = /^【上路：([a-z0-9_]+)】/.exec(message ?? '')?.[1];
   if (map.current || state.旅途地图 || prior?.current) {
-    const requested = /^【上路：([a-z0-9_]+)】/.exec(message ?? '')?.[1];
-    if (requested && prior?.current && map.current !== prior.current) {
-      const route = mapTravelChoices(before).find(item => item.ready && item.id === requested);
-      const arrival = route && events.find(event => event.类型 === '确认抵达' && event.地点 === route.to &&
-        reply.includes(event.依据) && disclosedPlaceName(act1MapPlaces[route.to],event.依据));
-      if (!arrival || map.current !== route.to) {
+    if (prior?.current && map.current !== prior.current && (requested ||
+        (map.current && state.世界与场景.章节 === before.世界与场景.章节 && !firstOpening))) {
+      const routeId = prior.current+'___'+map.current;
+      const route = mapTravelChoices(requested ? before : {...before,旅途地图:{
+        地点:{...prior.地点,[map.current]:map.地点[map.current]},路线:prior.路线,
+      }}).find(item => item.id === routeId);
+      const arrival = route && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
+        route.id === requested && route.ready && events.some(event => event.类型 === '确认抵达' && event.地点 === route.to &&
+          mapArrivalEvidence(act1MapPlaces[route.to],reply,event.依据,message)) :
+        mapArrivalEvidence(act1MapPlaces[route.to],reply,undefined,message));
+      if (!arrival) {
         state = { ...state,世界与场景:{ ...state.世界与场景,章节:before.世界与场景.章节,
-          当前地点:before.世界与场景.当前地点,当前区域:before.世界与场景.当前区域 } };
+          当前地点:displayMapLocation(before.世界与场景.当前地点),当前区域:before.世界与场景.当前区域 } };
       }
     }
     const next = campaignMap(state);
@@ -1801,7 +1873,7 @@ function reconcilePartyAdventure(state,before,message,reply = '') {
     const connected = traversed && mapTravelChoices({...before,旅途地图:{
       地点:{ ...prior.地点,[next.current]:next.地点[next.current] },路线:prior.路线,
     }}).find(route => route.id === traversed);
-    const opened = connected && disclosedPlaceName(act1MapPlaces[next.current],reply) && !before.当前遭遇?.战斗中 &&
+    const opened = connected && mapArrivalEvidence(act1MapPlaces[next.current],reply,undefined,message) && !before.当前遭遇?.战斗中 &&
       connected.availability !== '封锁';
     state = { ...state,旅途地图:{ 地点:{ ...prior?.地点,...next.地点 },路线:next.路线 } };
     if (opened) state.旅途地图.路线 = { ...next.路线,[traversed]:'可通行' };
@@ -1809,7 +1881,7 @@ function reconcilePartyAdventure(state,before,message,reply = '') {
   for (const event of events) {
     if (event.类型 === '地点已知') {
       state = applyMapEvent(state,event,reply);
-    } else if (event.类型 === '路线通行') state = applyMapEvent(state,event,reply);
+    } else if (event.类型 === '路线通行') state = applyMapEvent(state,event,reply,before,requested);
     else if (state.世界与场景.章节 === '第一幕' && ['取得样本','梦访指引'].includes(event.类型)) {
       if (!reply.includes(event.来源)) continue;
       const old = state.主角.灵吸怪蝌蚪;
@@ -2519,12 +2591,20 @@ function gatePremature(text) {
 
 function parseCheckRequest(text, {partyNames = [], skills} = {}) {
   const raw = String(text ?? '');
-  const visible = raw.replace(/<(?:think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/(?:think|thinking|reasoning)\s*>/gi,'');
+  const visible = raw
+    .replace(/^(?: {0,3})(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm,'')
+    .replace(/(`+)[^\r\n]*?\1/g,'')
+    .replace(/<(think(?:ing)?|reasoning|analysis)((?:[_-][\w-]+)?)\b[^>]*>[\s\S]*?<\/\1\2\s*>/gi,'')
+    .replace(/<(summary|comment|bbs_start|bbs_end|pre|code)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
   const markers = visible.match(/<\s*\/?\s*BG3CheckRequest\b/gi);
   if (!markers) return {ok:false,found:false,request:null,error:'',text:raw};
   // Remove non-narrative trailers only for validation. The caller must inspect
   // the ORIGINAL message separately and block any same-floor MVU writes.
-  const body = visible.replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>|<StatusPlaceHolderImpl\s*\/>|<UpdateVariable>[\s\S]*?<\/UpdateVariable\s*>/gi,'').trim();
+  const body = visible.replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>|<StatusPlaceHolderImpl\s*\/>|<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)/gi,'')
+    .replace(/(?:\s*<\/[a-z][\w:-]*\s*>)+\s*$/i, tail => {
+      const boundary = tail.match(/^\s*<\/BG3CheckRequest\s*>/i)?.[0];
+      return boundary ?? '';
+    }).trim();
   const clean = stripCheckRequests(body);
   const fail = error => ({ok:false,found:true,request:null,error,text:clean});
   const match = body.match(/<BG3CheckRequest>([^<>]*)<\/BG3CheckRequest>$/);
@@ -2884,7 +2964,7 @@ function choiceSpellPrompt(actor, spellCatalog = [], equipment = []) {
   return '职业选项中当前可考虑的已知法术（仍须满足目标与据点条件）：'+(spells.join('、') || '无')+'。列外能力只有档案明确掌握且本轮资源确实可用时才可建议；不确定则提供可行的非施法行动。';
 }
 
-function activateSceneRules(lores, book, state, playerMessage, extra = false, campNotes = []) {
+function activateSceneRules(lores, book, state, playerMessage, extra = false, campNotes = [], pendingCheck = false) {
   const tokens = sceneRuleTokens(state,playerMessage);
   for (const [index,entry] of (lores.characterLore ?? []).entries()) {
     if (entry.world === book && !entry.disable && entry.comment === '[mvu_update][mvu_plot] 变量最小更新核心' &&
@@ -2894,10 +2974,11 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
     if (extra && entry.world === book && !entry.disable && typeof entry.content === 'string' &&
         entry.comment === '[mvu_update][mvu_plot] 变量最小更新核心') {
       const active = lores.characterLore[index];
-      lores.characterLore[index] = { ...active,content:active.content+
-        '\n【检定记账】若最新正文有待检定请求，此轮不登记检定或行动结果。记录已完成的暗骰时，除基础字段外，正文实用了神导术就填神导术:true，明确同一对象才填目标；不得猜骰面或补写剧情。'+
+      lores.characterLore[index] = { ...active,...(pendingCheck && {constant:true}),content:active.content+
+        '\n【检定记账】只判断最新一条助手正文。若本楼停笔并等待 BG3CheckRequest 裁决，JSONPatch 必须是空数组 []。本楼不写最近检定、不推进冒险事件，也不写其他状态。下一楼实际写出结果后再结算。记录已完成的暗骰时，正文实用了神导术就填神导术:true，明确同一对象才填目标；不得猜骰面或补写剧情。'+
         (actorTraitCharge(state?.主角,'trait_divine_favor')?.剩余 && state.主角.生命值?.当前 > 0 ?
-          '\n【神眷微光】若本轮正文明确主角挨了会使生命降至 0 的伤害，并因神眷庇佑稳住，提交主角当前生命 0，由程序结算为 1 并扣充能。此轮没有倒地、死亡或死亡豁免。' : '') };
+          '\n【神眷微光】若本轮正文明确主角挨了会使生命降至 0 的伤害，并因神眷庇佑稳住，提交主角当前生命 0，由程序结算为 1 并扣充能。此轮没有倒地、死亡或死亡豁免。' : '') +
+        (pendingCheck ? '\n【本楼正在等待检定】只输出空 JSONPatch：<UpdateVariable><JSONPatch>[]</JSONPatch></UpdateVariable>。' : '') };
     }
     if (entry.world === book && !entry.disable && /^\[mvu_update\]\[mvu_plot\]\[场景\] (战斗、检定与遭遇更新|装备、炼金、休整与资产更新|同伴、任务、势力与地图探索)$/.test(entry.comment) &&
         entry.key.some(key => tokens.includes(key))) {
@@ -2987,6 +3068,12 @@ function filterFailedD20Writes(commands, state) {
 
 const isD20ContinuationInput = text => /^(?:继续|继续检定|结算本次检定)[。！!.\s]*$/u.test((text ?? '').trim());
 
+function pendingD20Reply(chat,state,options) {
+  const last = chat?.at(-1);
+  return Boolean(last && !last.is_user && !last.is_system && !isFirstOpeningTurn(chat) &&
+    voluntaryD20(state,chat.at(-2)?.mes) && parseCheckRequest(last.mes ?? '',options).found);
+}
+
 function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel }) {
   const provisions = new WeakMap();
   const checkWrites = new WeakMap();
@@ -2997,6 +3084,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
   let d20Turn;
   let gatePrompt;
   const scope = {type:'chat'};
+  const directRollKey = 'bg3_d20_action_by_branch';
+  const directRolls = new WeakMap();
   const requestOptions = state => ({
     skills:rules.skills ?? [],
     partyNames:Object.entries(state?.同伴档案 ?? {}).filter(([,actor])=>actor.位置 === '在队').map(([id])=>id),
@@ -3007,11 +3096,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
   const activeTrial = (chat,index) => matchesTurn(chat,index,d20Turn) ? d20Turn : undefined;
   const waitingReply = (chat,state) => {
     const index = (chat?.length ?? 0)-1;
-    const last = chat?.[index];
-    if (!last || last.is_user || last.is_system || isFirstOpeningTurn(chat)) return false;
-    if (activeTrial(chat,index)?.hold) return true;
-    if (!voluntaryD20(state,chat[index-1]?.mes)) return false;
-    return parseCheckRequest(last.mes ?? '',requestOptions(state)).found;
+    return activeTrial(chat,index)?.hold || pendingD20Reply(chat,state,requestOptions(state));
   };
   const mixedStory = chat => {
     const row = chat?.at(-1);
@@ -3035,6 +3120,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
     const firstOpening = isFirstOpeningTurn(chat);
     if (mixedStory(chat) || waitingReply(chat,variables.stat_data)) {
       commands.splice(0);
+      provisions.delete(variables);
       checkWrites.delete(variables);
       return;
     }
@@ -3085,7 +3171,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const combat = invalidDeathSave ? {...settled,跑团检定:before.stat_data.跑团检定} : settled;
         const priorFloor = chat?.slice(0,userIndex).findLastIndex(row=>!row.is_user && !row.is_system) ?? -1;
         const accepted = settleAcceptedTraitRoll(combat,before?.stat_data,priorFloor,chat?.[priorFloor]?.swipe_id ?? 0);
-        variables.stat_data = reconcilePartyAdventure(accepted,before?.stat_data,message,reply);
+        variables.stat_data = reconcilePartyAdventure(accepted,before?.stat_data,message,reply,isFirstOpeningTurn(chat));
         const declared = checkWrites.get(variables);
         const actual = variables.stat_data.跑团检定?.最近检定;
         const row = chat?.at(-1);
@@ -3176,13 +3262,18 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if (dryRun || options?.signal?.aborted || options?.skipWIAN || type === 'quiet' || type === 'impersonate') return;
       if (mvu()?.isDuringExtraAnalysis?.()) return;
       if (!helper.injectPrompts) return;
-      const state = mvu()?.getMvuData({ type:'message',message_id:'latest' })?.stat_data;
-      if (!state?.主角 || !state?.世界与场景) return;
       const chat = host()?.chat;
+      const replacing = ['regenerate','swipe'].includes(type);
+      d20Turn = undefined;
+      diceTurn = undefined;
       const extraUpdate = readChannel && await readChannel() === '额外模型解析';
       if (host()?.chat !== chat || options?.signal?.aborted) return;
-      const index = chat?.findLastIndex(row => !row.is_user && !row.is_system) ?? -1;
-      const replacing = ['regenerate','swipe'].includes(type);
+      const player = chat?.findLast(item => !item.is_system && item.is_user);
+      const playerReady = replacing || chat?.at(-1)?.is_user ? player : null;
+      const playerIndex = playerReady ? chat.lastIndexOf(playerReady) : chat?.length ?? 0;
+      const index = chat?.findLastIndex((row,i) => i < playerIndex && !row.is_user && !row.is_system) ?? -1;
+      const state = mvu()?.getMvuData({type:'message',message_id:index < 0 ? 'latest' : index})?.stat_data;
+      if (!state?.主角 || !state?.世界与场景) return;
       // Never narrate actions from the very reply being replaced. An already
       // appended player message still belongs to the preceding assistant floor.
       const branch = replacing ? null : hudNoteBranch(chat,index);
@@ -3190,22 +3281,19 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       // Pre-migration bare strings have no verifiable origin. Do not inject them.
       const queues = branch && stored?.bg3_pending_by_branch?.[branch] || {};
       const keys = noteQueues.map(([key]) => key).filter(key => linesOf(queues[key]).length);
-      const player = chat?.findLast(item => !item.is_system && item.is_user);
       const dice = diceQueue();
       diceTurn = !chat || type === 'continue' ? undefined : { chat, dice,
-        player:chat.at(-1)?.is_user || type === 'regenerate' || type === 'swipe' ? player : null };
+        player:playerReady };
       let prompts = progressionPrompts(state,queues,() => dice,player?.mes,rules.effectCatalog,rules.choiceSpells,extraUpdate).filter(prompt => prompt.id !== 'bg3-act1-assets');
       if (type !== 'continue') prompts.push({id:'bg3-story-reader-protocol',role:'system',position:'in_chat',depth:0,
         should_scan:false,content:BG3_STORY_READER_PROMPT});
       const d20Prompt = content => ({id:'bg3-d20-adjudication',role:'system',position:'in_chat',depth:0,should_scan:false,content});
       gatePrompt?.uninject();
       gatePrompt = undefined;
-      d20Turn = undefined;
       if (events.MESSAGE_SENT && events.MESSAGE_RECEIVED && type !== 'continue' && chat) {
-        const playerReady = chat.at(-1)?.is_user || replacing ? player : null;
-        const pendingKey = !replacing && d20Branch(chat,index);
+        const pendingKey = d20Branch(chat,index);
         const storedRoll = pendingKey && stored?.[d20PendingKey]?.[pendingKey];
-        const pendingText = !replacing && parseCheckRequest(chat[index]?.mes ?? '',requestOptions(state)).found;
+        const pendingText = parseCheckRequest(chat[index]?.mes ?? '',requestOptions(state)).found;
         const sharedDice = prompts.find(prompt=>prompt.id === 'bg3-v7-dice-queue');
         prompts = prompts.filter(prompt=>prompt !== sharedDice);
         const prepare = row => {
@@ -3213,11 +3301,30 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           if (!isFirstOpeningTurn(chat) && (pendingText || voluntaryD20(state,row?.mes))) {
             const ownTrait = linesOf(queues[pendingRollNote]).length > 0;
             const priorChoice = !pendingText && !ownTrait && row && parseCheckIntent(row.mes,requestOptions(state));
-            const fromCard = priorChoice && !replacing &&
+            const fromCard = priorChoice &&
               parseChoiceBlock(readChoicePayload(chat[index]?.mes ?? ''),rules.skills ?? [])
                 .some(choice=>choice.kind === '检定' && formatChoiceInputText(choice) === row.mes.trim());
-            const ticket = fromCard ? localD20Record(state,priorChoice,rules.skills ?? [],rules.effectCatalog?.weaponsAndArmor,
-              undefined,{direct:true,player:row.mes}) : null;
+            let ticket;
+            if (fromCard) {
+              const key = pendingKey+':'+chat.indexOf(row);
+              const input = row.mes;
+              const date = row.send_date ?? null;
+              const cached = directRolls.get(row);
+              const saved = cached?.key === key ? cached : stored?.[directRollKey]?.[key];
+              if (saved?.key === key && saved.input === input && saved.date === date) ticket = saved.record;
+              if (!ticket) {
+                ticket = localD20Record(state,priorChoice,rules.skills ?? [],rules.effectCatalog?.weaponsAndArmor,
+                  undefined,{direct:true,player:input});
+                if (ticket) {
+                  const receipt = {key,input,date,record:ticket};
+                  directRolls.set(row,receipt);
+                  helper.updateVariablesWith?.(vars=>{
+                    const entries = Object.entries(vars[directRollKey] ?? {}).filter(([id])=>id !== key);
+                    return {...vars,[directRollKey]:Object.fromEntries([...entries.slice(-47),[key,receipt]])};
+                  },scope);
+                }
+              }
+            }
             const ready = pendingText && storedRoll && isD20ContinuationInput(row?.mes) ? storedRoll : null;
             const record = ticket || ready;
             d20Turn = {chat,player:row,before:state,review:!pendingText && !ticket && !ownTrait,
@@ -3747,7 +3854,7 @@ const storyQualities = new Set('unknown common fine rare precious legendary'.spl
 // region remains private through EOF. No host template expansion occurs here.
 function storyRegions(raw) {
   const events = [];
-  const token = /<\s*(\/?)\s*(bg3-story|thinking|think|reasoning|analysis|imgthink|image|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl|details|example|pre|code)\b[^<>\n]{0,200}>|\x60{1,}|~{3,}|image###/gi;
+  const token = /<\s*(\/?)\s*(bg3-story|(?:thinking|think|reasoning|analysis)(?:[_-][\w-]+)?|summary|comment|bbs_start|bbs_end|imgthink|image|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl|details|example|pre|code)\b[^<>\n]{0,200}>|\x60{1,}|~{3,}|image###/gi;
   let match;
   while ((match = token.exec(raw))) {
     let end = token.lastIndex;
@@ -3987,7 +4094,8 @@ function parseStoryReader(raw) {
 // The original message must remain the source for control/patch processing.
 function storyReaderNarrative(raw) {
   const parsed = parseStoryReader(raw);
-  if (!parsed.ok) return parsed.reason === 'missing' && !/<\s*\/?bg3-/i.test(parsed.body) ? parsed.body : '';
+  if (!parsed.ok) return parsed.reason === 'missing' && !/<\s*\/?bg3-/i.test(parsed.body) ?
+    parsed.body.replace(/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>/gi,'') : '';
   return parsed.blocks.filter(b => b.type === 'action' || (b.type === 'prose' && !b.literal && !b.style))
     .map(b=>b.text).join('\n');
 }
@@ -4005,6 +4113,7 @@ const BG3_STORY_READER_PROMPT = [
 
 
 const storyReaderBundle = (() => {
+
 // Read-only interface to the host. Message and MVU content are never edited here.
 const readerStart = '.bg3-story-edge-start,.custom-bg3-story-edge-start';
 const readerEnd = '.bg3-story-edge-end,.custom-bg3-story-edge-end';
@@ -4209,7 +4318,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const portraitState=snapshot??before;
     const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节);
     const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
-      region:scene?.当前区域,location:scene?.当前地点,time:scene?.时间段,
+      region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:scene?.时间段,
       date:Number.isSafeInteger(scene?.经过天数) ? '第 '+scene.经过天数+' 日' : undefined,
       check,pending:waiting,images,...portraits,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
       thoughts:[...String(parsed.prefix??'').matchAll(/<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>/gi)].slice(0,2).map(match=>match[2]),
@@ -4228,7 +4337,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     live.start.after(root,native);
     for (const child of live.nodes) native.append(child);
     try {
-      const ui=render(root,parsed,options);
+      const ui=render(root,{...parsed,env:{...parsed.env,place:displayMapLocation(parsed.env.place)}},options);
       records.set(box,{ui,root,native,text,key,parsed});
     } catch (e) {
       native.replaceWith(...native.childNodes);root.remove();
@@ -5762,7 +5871,8 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
     const chat = globalThis.SillyTavern?.getContext?.()?.chat;
     const player = chat?.findLast(row => !row.is_system && row.is_user);
     activateBoundRules(lores,book,state);
-    activateSceneRules(lores,book,state,player?.mes,currentMvu()?.isDuringExtraAnalysis?.(),phaseTwoCampNotes(chat,player));
+    const extra = currentMvu()?.isDuringExtraAnalysis?.();
+    activateSceneRules(lores,book,state,player?.mes,extra,phaseTwoCampNotes(chat,player),extra && pendingD20Reply(chat,state));
     routeBg3MvuEntries(lores,book,await progressionChannel(book));
   }));
 }

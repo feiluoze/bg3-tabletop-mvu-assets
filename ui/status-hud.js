@@ -2108,10 +2108,16 @@ function configureAct1Map(copy) {
       .map(edge => [node.id+'___'+edge.to,{ ...edge,from:node.id }])));
 }
 
+function displayMapLocation(value) {
+  if (typeof value !== 'string') return value;
+  return value.replace(/\s*(?:（([a-z0-9_]+)）|\(([a-z0-9_]+)\))\s*$/u,
+    (suffix,full,ascii) => Object.hasOwn(act1MapPlaces,full ?? ascii) ? '' : suffix);
+}
+
 function act1PlaceId(scene) {
   if (!scene) return;
   const nodes = Object.values(act1MapPlaces).filter(node => act1MapLayers[node.layer].act === scene.章节);
-  const match = name => nodes.find(node => node.aliases.includes(name?.trim()));
+  const match = name => nodes.find(node => node.aliases.includes(displayMapLocation(name)?.trim()));
   return (match(scene.当前地点) ?? match(scene.当前区域))?.id;
 }
 
@@ -2121,7 +2127,7 @@ function campaignMap(state) {
   const stored = state.旅途地图 ?? { 地点:{},路线:{} };
   const previousName = current && stored.地点[current]?.名称;
   return { current,地点:current ? { ...stored.地点,[current]:{ 状态:'到访',
-    名称:previousName || scene.当前地点 } } : stored.地点,路线:stored.路线 };
+    名称:displayMapLocation(previousName || scene.当前地点) } } : stored.地点,路线:stored.路线 };
 }
 
 function mapTravelChoices(state) {
@@ -2136,10 +2142,50 @@ function mapTravelChoices(state) {
 const disclosureAliases = node => node.aliases.filter(alias => !['幽暗地域','溪畔','风车','收费站','控制室','主舱'].includes(alias));
 
 function disclosedPlaceName(node,reply) {
-  return disclosureAliases(node).filter(alias => reply.includes(alias)).sort((a,b) => b.length-a.length)[0];
+  const longer = Object.values(act1MapPlaces).filter(other=>other.id !== node.id)
+    .flatMap(disclosureAliases).filter(alias=>reply.includes(alias));
+  return disclosureAliases(node).filter(alias=>{
+    let remaining = reply;
+    for (const other of longer) if (other !== alias && other.includes(alias)) remaining = remaining.replaceAll(other,' ');
+    return remaining.includes(alias);
+  }).sort((a,b) => b.length-a.length)[0];
 }
 
-function applyMapEvent(state,event,reply) {
+const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏入|进入|站在|站上|脚下就是/u;
+const mapPassage = /可通行|畅通|放行|走得通|能(?:够)?(?:走|通|穿过|过去)|可以(?:沿|走|通|过去|穿过)|(?:阶梯|小路|通道|栈桥|廊道|走廊|坡道|道路|石径).*通(?:向|往)|穿过|越过/u;
+const mapBlocked = /封[锁死闭住]|堵[住死塞]|挡住|阻断|坍塌|坍方|无路可走|过不去|不可通行|不能(?:通过|过去|走)|不让(?:过去|通行)|无法(?:通过|前进|抵达|登上|进入)|未能(?:通过|抵达|走完|进入)|(?:路|前方|前路)有阻/u;
+const mapAnticipated = /尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
+const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索/u;
+const mapClauses = text => text.split(/[。！？!?；;\n]+/u).map(line=>line.trim()).filter(Boolean);
+const plainMapEvidence = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu,'');
+
+function matchesMapEvidence(line,evidence) {
+  const body = plainMapEvidence(line);
+  const excerpt = plainMapEvidence(evidence);
+  if (excerpt.length < 4) return false;
+  if (body.includes(excerpt)) return true;
+  // Minor omissions may skip a pronoun or connective, within one short span.
+  for (let start=body.indexOf(excerpt[0]);start>=0;start=body.indexOf(excerpt[0],start+1)) {
+    let cursor = start+1, matched = 1;
+    for (;matched<excerpt.length;matched++) {
+      const next = body.indexOf(excerpt[matched],cursor);
+      if (next < 0 || next-cursor > 3 || next-start >= excerpt.length+5) break;
+      cursor = next+1;
+    }
+    if (matched === excerpt.length) return true;
+  }
+  return false;
+}
+
+function mapArrivalEvidence(node,reply,evidence,message) {
+  if (!mapMovement.test(message ?? '') || /(?:不|别|不要|先不)(?:上路|前往|前进|出发|走|进|踏上)|(?:原地|留在).*(?:等待|不动)/u.test(message)) return false;
+  const clauses = mapClauses(reply);
+  if (clauses.some(line=>mapBlocked.test(line))) return false;
+  return clauses.some(line=>disclosedPlaceName(node,line) && mapArrival.test(line) &&
+    !mapAnticipated.test(line) && (!evidence || matchesMapEvidence(line,evidence)));
+}
+
+function applyMapEvent(state,event,reply,before = state,requested) {
   const map = campaignMap(state);
   if (event.类型 === '地点已知') {
     const node = Object.hasOwn(act1MapPlaces,event.地点) && act1MapPlaces[event.地点];
@@ -2149,7 +2195,24 @@ function applyMapEvent(state,event,reply) {
     map.地点 = { ...map.地点,[event.地点]:{ 状态:'已知',名称:name } };
   } else {
     const route = Object.hasOwn(act1MapRoutes,event.路线) && act1MapRoutes[event.路线];
-    if (!route || !map.地点[route.from] || !map.地点[route.to] || !reply.includes(event.依据)) return state;
+    if (!route || !map.地点[route.from] || !map.地点[route.to]) return state;
+    const origin = campaignMap(before).current;
+    const from = act1MapPlaces[route.from], to = act1MapPlaces[route.to];
+    const clauses = mapClauses(reply);
+    const namesRoute = line => {
+      const destination = disclosedPlaceName(to,line);
+      if (!destination) return false;
+      if (route.from === origin) return true;
+      const source = disclosedPlaceName(from,line);
+      return source && line.indexOf(source) < line.lastIndexOf(destination) && /从|由|自|通往|通向/u.test(line);
+    };
+    const namedOrCurrent = line => namesRoute(line) || requested === event.路线 ||
+      (route.from === origin && mapTravelChoices(state).length === 1);
+    const blocked = clauses.some(line=>mapBlocked.test(line) && namedOrCurrent(line));
+    const proven = clauses.some(line=>matchesMapEvidence(line,event.依据) &&
+      (event.通行 === '可通行' ? namesRoute(line) && mapPassage.test(line) && !mapAnticipated.test(line) && !blocked :
+        namedOrCurrent(line) && (event.通行 === '封锁' ? mapBlocked.test(line) : /未确认|不清楚|看不清|尚未探明/u.test(line))));
+    if (!proven) return state;
     map.路线 = { ...map.路线,[event.路线]:event.通行 };
   }
   return { ...state,旅途地图:{ 地点:map.地点,路线:map.路线 } };
@@ -2352,9 +2415,12 @@ function originInspirationBackground(actor,id,background) {
   return Boolean(Object.hasOwn(originBackgrounds,origin) && originBackgrounds[origin].includes(background));
 }
 
-function reconcilePartyAdventure(state,before,message,reply = '') {
+function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = false) {
   const { 冒险事件:events = [],...rest } = state;
   state = rest;
+  const location = displayMapLocation(state.世界与场景.当前地点);
+  if (location !== state.世界与场景.当前地点)
+    state = {...state,世界与场景:{...state.世界与场景,当前地点:location}};
   if (before) {
     if (state.世界与场景.经过天数>before.世界与场景.经过天数 && state.世界与场景.短休剩余===2 && state.世界与场景.时间段==='清晨')
       state = resetTraitRewardAfterLongRest(state);
@@ -2364,15 +2430,21 @@ function reconcilePartyAdventure(state,before,message,reply = '') {
   }
   const map = campaignMap(state);
   const prior = before && campaignMap(before);
+  const requested = /^【上路：([a-z0-9_]+)】/.exec(message ?? '')?.[1];
   if (map.current || state.旅途地图 || prior?.current) {
-    const requested = /^【上路：([a-z0-9_]+)】/.exec(message ?? '')?.[1];
-    if (requested && prior?.current && map.current !== prior.current) {
-      const route = mapTravelChoices(before).find(item => item.ready && item.id === requested);
-      const arrival = route && events.find(event => event.类型 === '确认抵达' && event.地点 === route.to &&
-        reply.includes(event.依据) && disclosedPlaceName(act1MapPlaces[route.to],event.依据));
-      if (!arrival || map.current !== route.to) {
+    if (prior?.current && map.current !== prior.current && (requested ||
+        (map.current && state.世界与场景.章节 === before.世界与场景.章节 && !firstOpening))) {
+      const routeId = prior.current+'___'+map.current;
+      const route = mapTravelChoices(requested ? before : {...before,旅途地图:{
+        地点:{...prior.地点,[map.current]:map.地点[map.current]},路线:prior.路线,
+      }}).find(item => item.id === routeId);
+      const arrival = route && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
+        route.id === requested && route.ready && events.some(event => event.类型 === '确认抵达' && event.地点 === route.to &&
+          mapArrivalEvidence(act1MapPlaces[route.to],reply,event.依据,message)) :
+        mapArrivalEvidence(act1MapPlaces[route.to],reply,undefined,message));
+      if (!arrival) {
         state = { ...state,世界与场景:{ ...state.世界与场景,章节:before.世界与场景.章节,
-          当前地点:before.世界与场景.当前地点,当前区域:before.世界与场景.当前区域 } };
+          当前地点:displayMapLocation(before.世界与场景.当前地点),当前区域:before.世界与场景.当前区域 } };
       }
     }
     const next = campaignMap(state);
@@ -2380,7 +2452,7 @@ function reconcilePartyAdventure(state,before,message,reply = '') {
     const connected = traversed && mapTravelChoices({...before,旅途地图:{
       地点:{ ...prior.地点,[next.current]:next.地点[next.current] },路线:prior.路线,
     }}).find(route => route.id === traversed);
-    const opened = connected && disclosedPlaceName(act1MapPlaces[next.current],reply) && !before.当前遭遇?.战斗中 &&
+    const opened = connected && mapArrivalEvidence(act1MapPlaces[next.current],reply,undefined,message) && !before.当前遭遇?.战斗中 &&
       connected.availability !== '封锁';
     state = { ...state,旅途地图:{ 地点:{ ...prior?.地点,...next.地点 },路线:next.路线 } };
     if (opened) state.旅途地图.路线 = { ...next.路线,[traversed]:'可通行' };
@@ -2388,7 +2460,7 @@ function reconcilePartyAdventure(state,before,message,reply = '') {
   for (const event of events) {
     if (event.类型 === '地点已知') {
       state = applyMapEvent(state,event,reply);
-    } else if (event.类型 === '路线通行') state = applyMapEvent(state,event,reply);
+    } else if (event.类型 === '路线通行') state = applyMapEvent(state,event,reply,before,requested);
     else if (state.世界与场景.章节 === '第一幕' && ['取得样本','梦访指引'].includes(event.类型)) {
       if (!reply.includes(event.来源)) continue;
       const old = state.主角.灵吸怪蝌蚪;
@@ -4687,7 +4759,7 @@ function renderAct1Map(state) {
   const ids = Object.keys(act1MapPlaces).filter(id => map.地点[id] && act1MapLayers[act1MapPlaces[id].layer].act === scene.章节);
   const heading = levelNode('header');
   heading.className = 'map-title';
-  heading.append(levelNode('h3','剑湾舆图'),levelNode('p',scene.章节+' · '+scene.当前地点));
+  heading.append(levelNode('h3','剑湾舆图'),levelNode('p',scene.章节+' · '+displayMapLocation(scene.当前地点)));
   box.replaceChildren(heading);
   if (!ids.length) {
     box.append(levelNode('p',['序章','第一幕'].includes(scene.章节) ? '此处尚未接入已知路线。' : '这张图绘到第一幕。'));
@@ -5382,7 +5454,7 @@ function render() {
     `${name} · 专注 ${actor.专注.名称}${actor.专注.待豁免DC ? ' · 待体质豁免 DC '+actor.专注.待豁免DC : ''}`,
   ] : []).join(' / ') : '');
   const portraitDraft = savedOpeningPortraitDraft();
-  set('location', scene.当前地点);
+  set('location', displayMapLocation(scene.当前地点));
   set('scene', `${scene.章节} · ${scene.当前区域} · 第 ${scene.经过天数} 天 · ${scene.时间段} · ${scene.跑团基调 ?? '平衡跑团'}`);
   set('hud-area', `${scene.章节} · ${scene.当前区域}`);
   set('hud-time', scene.时间段);
