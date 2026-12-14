@@ -871,55 +871,199 @@
 .bg3-journal .bj-line>div{grid-column:2}
 .bg3-journal .bj-money{color:var(--bj-accent-text);font-weight:650}
 
-/* ══ 演出 4C：施法与武技动作演出卡 ══ */
+/* ══ 演出 4C：施法与武技动作演出卡（暗金蚀刻画框 · 18类全幅融合舞台） ══ */
 .bg3-journal .bj-action{
-  --act-accent:#cfa460;--act-glow:rgba(218,170,92,.22);
-  position:relative;color:#f5eddc;border:1px solid var(--act-accent);border-left:1px solid var(--act-accent);
-  border-radius:10px;padding:15px 18px 14px;overflow:hidden;
+  --act-accent:#deb46e;--act-accent2:#8a622e;--act-glow:rgba(218,170,92,.26);
+  --act-bg-a:#11131d;--act-bg-b:#191d2b;--act-bg-c:#131622;
+  --act-scrim:rgba(10,12,19,.84);--act-scrim-mid:rgba(12,14,22,.56);
+  container-type:inline-size;
+  position:relative;isolation:isolate;display:grid;align-items:stretch;
+  min-height:198px;color:#f6eedc;padding:0;overflow:hidden;border-radius:10px;
+  border:1.5px solid color-mix(in srgb,var(--act-accent) 62%,#8c6936);
   background:
-    radial-gradient(64% 110% at 92% 0%,var(--act-glow),transparent 70%),
-    linear-gradient(132deg,#111b24 0%,#172631 55%,#121c26 100%);
-  box-shadow:0 6px 20px rgba(8,12,18,.34),inset 0 0 0 1px rgba(255,240,204,.08);
+    radial-gradient(66% 120% at 78% 48%,var(--act-glow),transparent 72%),
+    radial-gradient(50% 90% at 14% 10%,color-mix(in srgb,var(--act-accent2) 22%,transparent),transparent 74%),
+    linear-gradient(128deg,var(--act-bg-a) 0%,var(--act-bg-b) 54%,var(--act-bg-c) 100%);
+  box-shadow:
+    0 0 0 1px rgba(146,112,60,.45),
+    0 0 0 3px #f4e8cf,
+    0 0 0 4px rgba(154,116,58,.42),
+    0 10px 26px rgba(38,24,10,.22),
+    inset 0 0 28px rgba(4,6,12,.52);
 }
-.bg3-journal .bj-action[data-effect=fire]{--act-accent:#e88246;--act-glow:rgba(244,114,52,.28)}
-.bg3-journal .bj-action[data-effect=holy]{--act-accent:#e8c468;--act-glow:rgba(246,204,96,.28)}
-.bg3-journal .bj-action[data-effect=ice]{--act-accent:#78ccf0;--act-glow:rgba(116,204,244,.25)}
-.bg3-journal .bj-action[data-effect=thunder]{--act-accent:#9e96f2;--act-glow:rgba(154,144,246,.28)}
-.bg3-journal .bj-action[data-effect=shadow]{--act-accent:#a478e8;--act-glow:rgba(148,96,232,.26)}
-.bg3-journal .bj-action[data-effect=poison]{--act-accent:#9ec84c;--act-glow:rgba(154,202,68,.24)}
-.bg3-journal .bj-action[data-effect=heal],.bg3-journal .bj-action[data-effect=detox]{--act-accent:#68d4a2;--act-glow:rgba(92,214,158,.24)}
-.bg3-journal .bj-action[data-effect=water],.bg3-journal .bj-action[data-effect=barrier]{--act-accent:#68b8ea;--act-glow:rgba(92,184,236,.24)}
-.bg3-journal .bj-action-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.bg3-journal .bj-action .bj-kicker{color:#e6cc98}
-.bg3-journal .bj-action .bj-cardtitle{font-size:1.15em;color:#fff0cc;margin-top:3px;letter-spacing:.05em}
-.bg3-journal .bj-action .bj-content{color:#e8dfd0;margin-top:4px}
-.bg3-journal .bj-action-res{
-  display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;
-  font:600 11.5px/1.55 var(--bj-sans);letter-spacing:.06em;
-  background:rgba(255,244,218,.12);border:1px solid rgba(238,202,138,.48);color:#ffe4a8;
+.bg3-journal[data-theme=obsidian] .bj-action{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--act-accent) 32%,rgba(214,174,104,.28)),
+    0 12px 32px rgba(0,0,0,.56),
+    0 0 24px color-mix(in srgb,var(--act-glow) 68%,transparent),
+    inset 0 0 28px rgba(3,5,10,.58);
 }
-.bg3-journal .bj-action-res[data-result=crit]{
-  background:rgba(244,182,58,.26);border-color:#ffd470;color:#fff0b8;
-  box-shadow:0 0 10px rgba(244,186,62,.32);
+/* 18 类专属暗黑奇幻天幕色板 */
+.bg3-journal .bj-action[data-effect=sword]{--act-accent:#b8e2ff;--act-accent2:#548bb8;--act-glow:rgba(136,204,250,.28);--act-bg-a:#0c131d;--act-bg-b:#132133;--act-bg-c:#0d1624;--act-scrim:rgba(8,13,22,.86);--act-scrim-mid:rgba(10,16,28,.56)}
+.bg3-journal .bj-action[data-effect=bow]{--act-accent:#f0cc84;--act-accent2:#5a9a72;--act-glow:rgba(226,192,110,.26);--act-bg-a:#0d1614;--act-bg-b:#152520;--act-bg-c:#101a17;--act-scrim:rgba(9,16,14,.86);--act-scrim-mid:rgba(12,21,18,.56)}
+.bg3-journal .bj-action[data-effect=martial]{--act-accent:#ffaa6b;--act-accent2:#cc4e28;--act-glow:rgba(246,134,70,.30);--act-bg-a:#1a100d;--act-bg-b:#2a1711;--act-bg-c:#1c110e;--act-scrim:rgba(18,10,8,.86);--act-scrim-mid:rgba(24,13,10,.56)}
+.bg3-journal .bj-action[data-effect=water]{--act-accent:#7be2fc;--act-accent2:#1e7da8;--act-glow:rgba(76,196,238,.28);--act-bg-a:#071520;--act-bg-b:#0d2638;--act-bg-c:#081826;--act-scrim:rgba(5,15,24,.86);--act-scrim-mid:rgba(8,22,34,.56)}
+.bg3-journal .bj-action[data-effect=fire]{--act-accent:#ff9648;--act-accent2:#c83214;--act-glow:rgba(255,112,42,.34);--act-bg-a:#1a0c09;--act-bg-b:#2d120b;--act-bg-c:#1d0d09;--act-scrim:rgba(19,8,6,.86);--act-scrim-mid:rgba(28,11,8,.56)}
+.bg3-journal .bj-action[data-effect=ice]{--act-accent:#9cebff;--act-accent2:#3d8fd4;--act-glow:rgba(124,218,255,.30);--act-bg-a:#091522;--act-bg-b:#11273d;--act-bg-c:#0a192a;--act-scrim:rgba(7,16,28,.86);--act-scrim-mid:rgba(10,22,38,.56)}
+.bg3-journal .bj-action[data-effect=earth]{--act-accent:#e6b46e;--act-accent2:#965b28;--act-glow:rgba(226,162,84,.28);--act-bg-a:#17110b;--act-bg-b:#271c12;--act-bg-c:#19120c;--act-scrim:rgba(17,12,8,.86);--act-scrim-mid:rgba(24,17,11,.56)}
+.bg3-journal .bj-action[data-effect=wind]{--act-accent:#82f0ca;--act-accent2:#2f947c;--act-glow:rgba(102,226,184,.26);--act-bg-a:#0a1816;--act-bg-b:#122925;--act-bg-c:#0b1b19;--act-scrim:rgba(7,18,16,.85);--act-scrim-mid:rgba(10,24,22,.54)}
+.bg3-journal .bj-action[data-effect=thunder]{--act-accent:#c2b8ff;--act-accent2:#6256e8;--act-glow:rgba(148,138,255,.32);--act-bg-a:#0e0d1d;--act-bg-b:#191734;--act-bg-c:#100f22;--act-scrim:rgba(10,9,22,.86);--act-scrim-mid:rgba(14,13,30,.56)}
+.bg3-journal .bj-action[data-effect=shadow]{--act-accent:#c48eff;--act-accent2:#702898;--act-glow:rgba(164,78,236,.32);--act-bg-a:#110918;--act-bg-b:#1f0f2c;--act-bg-c:#130a1c;--act-scrim:rgba(12,6,18,.88);--act-scrim-mid:rgba(18,9,26,.58)}
+.bg3-journal .bj-action[data-effect=poison]{--act-accent:#b8ec58;--act-accent2:#4c8e20;--act-glow:rgba(148,220,62,.28);--act-bg-a:#0d160b;--act-bg-b:#172712;--act-bg-c:#0f190c;--act-scrim:rgba(9,16,8,.86);--act-scrim-mid:rgba(13,22,10,.56)}
+.bg3-journal .bj-action[data-effect=heal]{--act-accent:#f4cd91;--act-accent2:#ac8155;--act-glow:rgba(238,190,120,.27);--act-bg-a:#15111a;--act-bg-b:#2c242b;--act-bg-c:#1c151a;--act-scrim:rgba(16,13,20,.86);--act-scrim-mid:rgba(30,23,30,.55)}
+.bg3-journal .bj-action[data-effect=detox]{--act-accent:#88f0e2;--act-accent2:#2c9494;--act-glow:rgba(116,232,220,.28);--act-bg-a:#091819;--act-bg-b:#112b2e;--act-bg-c:#0a1b1d;--act-scrim:rgba(6,18,20,.84);--act-scrim-mid:rgba(10,25,28,.54)}
+.bg3-journal .bj-action[data-effect=holy]{--act-accent:#ffe694;--act-accent2:#c88a24;--act-glow:rgba(255,216,108,.34);--act-bg-a:#18130b;--act-bg-b:#2a2010;--act-bg-c:#1b150c;--act-scrim:rgba(18,14,8,.84);--act-scrim-mid:rgba(26,20,10,.54)}
+.bg3-journal .bj-action[data-effect=barrier]{--act-accent:#88cbff;--act-accent2:#366fd0;--act-glow:rgba(112,188,255,.30);--act-bg-a:#0a1322;--act-bg-b:#13233d;--act-bg-c:#0c1628;--act-scrim:rgba(7,14,26,.85);--act-scrim-mid:rgba(11,20,36,.54)}
+.bg3-journal .bj-action[data-effect=summon]{--act-accent:#f6a2e2;--act-accent2:#8a32b8;--act-glow:rgba(226,112,212,.32);--act-bg-a:#160b1d;--act-bg-b:#281336;--act-bg-c:#190c22;--act-scrim:rgba(16,8,22,.86);--act-scrim-mid:rgba(24,12,32,.56)}
+.bg3-journal .bj-action[data-effect=artifact]{--act-accent:#ffd478;--act-accent2:#b86e22;--act-glow:rgba(244,186,84,.32);--act-bg-a:#19120b;--act-bg-b:#2b1e10;--act-bg-c:#1c140c;--act-scrim:rgba(19,13,8,.85);--act-scrim-mid:rgba(28,19,11,.55)}
+.bg3-journal .bj-action[data-effect=magic]{--act-accent:#d4b4ff;--act-accent2:#6e48d2;--act-glow:rgba(184,136,255,.30);--act-bg-a:#110e20;--act-bg-b:#1f1739;--act-bg-c:#141026;--act-scrim:rgba(12,10,24,.86);--act-scrim-mid:rgba(18,14,34,.56)}
+/* 高阶（power>=3）与暴击鎏金脉冲加冕 */
+.bg3-journal .bj-action[data-high=yes]{
+  border-color:color-mix(in srgb,#ffd878 68%,var(--act-accent));
+  box-shadow:
+    0 0 0 1px rgba(212,164,72,.62),
+    0 0 0 3px #f6e7c6,
+    0 0 0 4.5px rgba(196,144,48,.58),
+    0 12px 30px rgba(42,24,6,.28),
+    0 0 22px var(--act-glow),
+    inset 0 0 32px color-mix(in srgb,var(--act-glow) 55%,transparent);
 }
-.bg3-journal .bj-action-res[data-result=block]{
-  background:rgba(122,196,240,.20);border-color:#8cd0f6;color:#d6f0ff;
+.bg3-journal[data-theme=obsidian] .bj-action[data-high=yes]{
+  box-shadow:
+    0 0 0 1px rgba(246,204,108,.62),
+    0 14px 36px rgba(0,0,0,.64),
+    0 0 32px var(--act-glow),
+    inset 0 0 34px color-mix(in srgb,var(--act-glow) 60%,transparent);
 }
-.bg3-journal .bj-action-res[data-result=miss]{
-  background:rgba(164,174,186,.16);border-color:rgba(182,194,208,.4);color:#cad4df;
+.bg3-journal .bj-action-aura{
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(58% 90% at 72% 46%,var(--act-glow),transparent 72%),
+    radial-gradient(96% 100% at 50% 50%,transparent 56%,rgba(3,5,10,.52) 100%);
+  opacity:.72;
 }
+.bg3-journal .bj-action[data-high=yes] .bj-action-aura{opacity:.95}
+/* 内嵌古铜双线 + 四角蚀刻纹饰 */
+.bg3-journal .bj-action-frame{
+  position:absolute;inset:0;z-index:3;pointer-events:none;
+}
+.bg3-journal .bj-action-frame::before{
+  content:'';position:absolute;inset:6px;border-radius:6px;
+  border:1px solid color-mix(in srgb,var(--act-accent) 34%,rgba(226,188,120,.26));
+}
+.bg3-journal .bj-action-frame::after{
+  content:'';position:absolute;left:28px;right:28px;top:6px;height:1px;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,#ffe7a8 56%,var(--act-accent)) 50%,transparent);
+  opacity:.75;
+}
+.bg3-journal .bj-corner{
+  position:absolute;width:24px;height:24px;overflow:visible;
+  color:color-mix(in srgb,#e8c682 65%,var(--act-accent));
+  filter:drop-shadow(0 0 4px rgba(0,0,0,.65));
+}
+.bg3-journal .bj-action[data-high=yes] .bj-corner{color:#ffe08c;filter:drop-shadow(0 0 6px var(--act-glow))}
+.bg3-journal .bj-corner-tl{top:3px;left:3px}
+.bg3-journal .bj-corner-tr{top:3px;right:3px;transform:scaleX(-1)}
+.bg3-journal .bj-corner-bl{bottom:3px;left:3px;transform:scaleY(-1)}
+.bg3-journal .bj-corner-br{bottom:3px;right:3px;transform:scale(-1,-1)}
+.bg3-journal .bj-corner-outer{fill:none;stroke:currentColor;stroke-width:1.45;opacity:.88}
+.bg3-journal .bj-corner-inner{fill:none;stroke:currentColor;stroke-width:.8;opacity:.45}
+.bg3-journal .bj-corner-gem{fill:currentColor;opacity:.88}
+/* 全幅动态画布舞台 */
 .bg3-journal .bj-art{
-  position:relative;display:block;width:100%;height:128px;margin-top:10px;
-  overflow:hidden;pointer-events:none;border-radius:6px;
-  border:1px solid rgba(232,196,130,.34);box-shadow:inset 0 0 18px rgba(0,0,0,.45);
+  grid-area:1 / 1;width:100%;height:100%;min-height:198px;pointer-events:none;
+  position:relative;z-index:0;overflow:hidden;background:transparent;
 }
 .bg3-journal[data-history=yes] .bj-art:not([data-requested]){display:none}
-.bg3-journal .bj-action-foot{display:flex;justify-content:flex-end;margin-top:9px}
-.bg3-journal .bj-replay{
-  min-height:30px;padding:3px 12px;border-radius:999px;font-size:12.5px;
-  border-color:#ddbb7f80;background:rgba(255,244,218,.08);color:#f2d8a4;
+/* 图字融合压底排版层 */
+.bg3-journal .bj-action-copy{
+  grid-area:1 / 1;position:relative;z-index:2;min-width:0;
+  display:flex;flex-direction:column;justify-content:center;gap:8px;
+  padding:20px 24px 20px 24px;
+  width:min(62%,430px);
+  background:linear-gradient(90deg,var(--act-scrim) 0%,var(--act-scrim-mid) 62%,transparent 100%);
 }
-.bg3-journal .bj-replay:hover{background:rgba(255,244,218,.18);border-color:#f5d698;color:#fff6de}
+.bg3-journal .bj-action:not(:has(.bj-art:not([data-fx-state=unavailable]))) .bj-action-copy,
+.bg3-journal[data-history=yes] .bj-action:not(:has(.bj-art[data-requested])) .bj-action-copy{
+  width:100%;padding-right:108px;background:none;
+}
+.bg3-journal .bj-action-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bg3-journal .bj-action-meta{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bg3-journal .bj-action-emblem{
+  width:24px;height:24px;flex:none;display:grid;place-items:center;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--act-accent) 26%,rgba(20,24,34,.85)),rgba(10,12,18,.9));
+  border:1px solid color-mix(in srgb,var(--act-accent) 68%,#cfa460);
+  box-shadow:0 0 10px color-mix(in srgb,var(--act-glow) 72%,transparent),inset 0 0 4px rgba(255,244,210,.16);
+}
+.bg3-journal .bj-action-emblem-svg{width:14px;height:14px}
+.bg3-journal .bj-act-glyph{
+  fill:none;stroke:var(--act-accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+}
+.bg3-journal .bj-action .bj-kicker{
+  color:color-mix(in srgb,#f4dfb0 58%,var(--act-accent));
+  font:600 12px/1.35 var(--bj-sans);letter-spacing:.11em;
+  text-shadow:0 1px 4px rgba(0,0,0,.78);
+}
+.bg3-journal .bj-action-pips{display:inline-flex;align-items:center;gap:2px;margin-left:2px}
+.bg3-journal .bj-action-pip{font-size:9px;line-height:1;color:rgba(240,224,188,.32)}
+.bg3-journal .bj-action-pip[data-lit=yes]{color:var(--act-accent);text-shadow:0 0 6px var(--act-glow)}
+.bg3-journal .bj-action-mid{display:flex;flex-direction:column;gap:5px}
+.bg3-journal .bj-action .bj-cardtitle{
+  font:700 clamp(21px,3.1cqi,26px)/1.25 var(--bj-serif);letter-spacing:.075em;margin:0;
+  color:#fff8e8;
+  text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 16px color-mix(in srgb,var(--act-glow) 85%,transparent);
+}
+.bg3-journal .bj-action[data-high=yes] .bj-cardtitle{
+  color:#fffdf2;
+  text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 18px color-mix(in srgb,#ffd878 65%,var(--act-accent)),0 0 30px var(--act-glow);
+}
+.bg3-journal .bj-action-rule{
+  display:block;width:min(138px,72%);height:1.5px;margin:2px 0 3px;
+  background:linear-gradient(90deg,var(--act-accent),color-mix(in srgb,var(--act-accent) 40%,transparent) 64%,transparent);
+  opacity:.82;
+}
+.bg3-journal .bj-action .bj-content{
+  color:#f0e7d6;margin:0;font-size:.94em;line-height:1.62;max-width:28ch;
+  text-shadow:0 1px 5px rgba(0,0,0,.86),0 0 12px rgba(0,0,0,.6);
+}
+/* 右上角金属印章式结果徽标 */
+.bg3-journal .bj-action-res{
+  position:absolute;top:14px;right:16px;z-index:4;
+  display:inline-flex;align-items:center;gap:4px;padding:3px 11px 3px 9px;border-radius:999px;
+  font:700 11.5px/1.4 var(--bj-sans);letter-spacing:.1em;
+  background:linear-gradient(135deg,rgba(32,26,18,.92),rgba(18,16,14,.92));
+  border:1px solid rgba(232,196,128,.65);color:#ffe8b4;
+  box-shadow:inset 0 0 0 1px rgba(255,240,198,.16),0 3px 12px rgba(0,0,0,.52);
+  backdrop-filter:blur(4px);
+}
+.bg3-journal .bj-res-pip{font-size:9px;opacity:.9}
+.bg3-journal .bj-action-res[data-result=crit]{
+  background:linear-gradient(135deg,rgba(128,74,10,.92),rgba(70,38,6,.94));
+  border-color:#ffe084;color:#fff5cc;
+  box-shadow:inset 0 0 0 1px rgba(255,238,170,.35),0 0 16px rgba(250,192,66,.52),0 3px 12px rgba(0,0,0,.56);
+}
+.bg3-journal .bj-action-res[data-result=block]{
+  background:linear-gradient(135deg,rgba(24,52,78,.92),rgba(14,30,48,.94));
+  border-color:#92d6fa;color:#dcf4ff;
+}
+.bg3-journal .bj-action-res[data-result=miss]{
+  background:linear-gradient(135deg,rgba(44,48,58,.9),rgba(24,27,34,.92));
+  border-color:rgba(180,192,208,.48);color:#d0dae6;
+}
+/* 右下角精致古铜低存在感重播胶囊 */
+.bg3-journal .bj-action-foot{
+  position:absolute;right:14px;bottom:13px;z-index:4;display:flex;margin:0;
+}
+.bg3-journal .bj-replay{
+  min-height:28px;padding:2px 11px;border-radius:999px;font-size:11.5px;letter-spacing:.06em;
+  border:1px solid color-mix(in srgb,var(--act-accent) 45%,rgba(222,188,128,.45));
+  background:rgba(12,14,20,.64);color:#efe0be;
+  box-shadow:0 2px 8px rgba(0,0,0,.44);backdrop-filter:blur(4px);
+}
+.bg3-journal .bj-replay:hover{
+  background:rgba(28,24,18,.86);border-color:#f6d998;color:#fff7e2;
+  box-shadow:0 0 12px color-mix(in srgb,var(--act-glow) 85%,transparent);
+}
 .bg3-journal .bj-figure{margin:0 auto;text-align:center;max-width:100%}
 .bg3-journal .bj-figure img{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;object-fit:contain;margin:0 auto;border-radius:6px}
 .bg3-journal .bj-fold{border-top:1px solid var(--bj-rule);padding-top:4px}
@@ -957,12 +1101,14 @@
 @keyframes bg3-seal-stamp{0%{opacity:0;transform:scale(1.22) rotate(-7deg)}70%{opacity:1;transform:scale(.97) rotate(-2deg)}100%{opacity:1;transform:rotate(-2.5deg)}}
 @keyframes bg3-seal-stamp-flat{0%{opacity:0;transform:scale(1.08)}70%{opacity:1;transform:scale(.99)}100%{opacity:1;transform:none}}
 @keyframes bg3-sheen-once{0%{opacity:0;transform:translateX(-110%)}22%{opacity:.75}78%{opacity:.45}100%{opacity:0;transform:translateX(115%)}}
+@keyframes bg3-action-breathe{0%,100%{opacity:.62;transform:scale(1)}50%{opacity:.95;transform:scale(1.035)}}
 @media(prefers-reduced-motion:no-preference){
   .bg3-journal[data-motion=on][data-history=no] :is(.bj-loot,.bj-quest,.bj-status,.bj-scene,.bj-time,.bj-paper){animation:bg3-journal-rise .48s ease-out both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check{animation:bg3-journal-rise .46s ease-out both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check .bj-d20-svg{animation:bg3-d20-settle .62s cubic-bezier(.22,1,.36,1) 1 both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check .bj-check-seal{animation:bg3-seal-stamp .46s cubic-bezier(.2,1,.3,1) .16s 1 both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check::after{animation:bg3-sheen-once .66s ease-out .06s 1 forwards}
+  .bg3-journal[data-motion=on] .bj-action .bj-action-aura{animation:bg3-action-breathe 4.6s ease-in-out infinite}
 }
 @media(prefers-reduced-motion:reduce){
   .bg3-journal,.bg3-journal *{transition:none!important;animation:none!important}
@@ -998,7 +1144,21 @@
   .bg3-journal .bj-quest-seal,.bg3-journal .bj-quest-svg{width:38px;height:38px}
   .bg3-journal .bj-loot{padding-left:56px}
   .bg3-journal .bj-glyph{left:10px;top:12px;width:36px;height:36px;font-size:18px}
-  .bg3-journal .bj-art{height:108px}
+  .bg3-journal .bj-action{min-height:0}
+  .bg3-journal .bj-art{grid-area:1 / 1;width:100%;height:152px;min-height:152px}
+  .bg3-journal .bj-action .bj-action-copy,
+  .bg3-journal .bj-action:has(.bj-art:not([data-fx-state=unavailable])) .bj-action-copy{
+    grid-area:2 / 1;width:100%;padding:13px 15px 46px 15px;
+    background:linear-gradient(180deg,var(--act-scrim-mid) 0%,var(--act-scrim) 28%,var(--act-bg-a) 100%);
+    border-top:1px solid color-mix(in srgb,var(--act-accent) 28%,transparent);
+  }
+  .bg3-journal[data-history=yes] .bj-action:not(:has(.bj-art[data-requested])) .bj-action-copy{
+    grid-area:1 / 1;padding:15px 15px 46px 15px;border-top:0;background:none;
+  }
+  .bg3-journal .bj-action .bj-content{max-width:none}
+  .bg3-journal .bj-action-res{top:10px;right:11px;padding:2px 9px;font-size:11px}
+  .bg3-journal .bj-action-foot{right:11px;bottom:10px}
+  .bg3-journal .bj-corner{width:19px;height:19px}
   .bg3-journal .bj-preview{flex-wrap:wrap}
   .bg3-journal .bj-tabs button{padding:5px}
   .bg3-journal .bj-flow{gap:.86em}
