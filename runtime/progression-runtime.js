@@ -4752,14 +4752,33 @@ function renderStoryReader(root, parsed, options = {}) {
     if (theme === 'obsidian' && value.toLowerCase() === defaults.parchment[key]) return defaults.obsidian[key];
     return value;
   }
-  function face(name, p, preview = false) {
+  function portraitUrls(name) {
+    const rawAvatar = Object.hasOwn(options.avatars || {}, name) ? options.avatars[name] : '';
+    const rawAnime = alternateAvatar(name);
+    return {
+      original: options.trustedAvatars ? rawAvatar : url(rawAvatar),
+      anime: options.trustedAvatars ? rawAnime : url(rawAnime),
+    };
+  }
+  function customImportSvg() {
+    const svg = svgEl('svg', { class: 'bj-portrait-upload-svg', viewBox: '0 0 28 28', 'aria-hidden': 'true' });
+    svg.append(svgEl('rect', { x: 4, y: 5, width: 20, height: 18, rx: 3.5, class: 'bj-up-frame' }));
+    svg.append(svgEl('path', { d: 'M14 17.5V10.5M10.5 13.5L14 10L17.5 13.5', class: 'bj-up-arrow' }));
+    svg.append(svgEl('path', { d: 'M9 20H19', class: 'bj-up-base' }));
+    return svg;
+  }
+  function emptyPortraitSvg() {
+    const svg = svgEl('svg', { class: 'bj-portrait-empty-svg', viewBox: '0 0 28 28', 'aria-hidden': 'true' });
+    svg.append(svgEl('circle', { cx: 14, cy: 11, r: 3.8, class: 'bj-empty-stroke' }));
+    svg.append(svgEl('path', { d: 'M7.5 22C8.3 18.4 10.9 16.8 14 16.8C17.1 16.8 19.7 18.4 20.5 22', class: 'bj-empty-stroke' }));
+    return svg;
+  }
+  function face(name, p, preview = false, theme = prefs.theme) {
     const mask = el('span', 'bj-mask', Array.from(name)[0] || '◇');
     mask.dataset.frame = p.frame;
-    mask.style.setProperty('--bj-accent', resolveColor(p.accent, 'accent', prefs.theme));
-    const avatar = Object.hasOwn(options.avatars || {}, name) ? options.avatars[name] : '';
-    const original = options.trustedAvatars ? avatar : url(avatar);
-    const alternate = p.portrait === 'anime' && alternateAvatar(name);
-    const anime = !p.image && (options.trustedAvatars ? alternate : url(alternate));
+    mask.style.setProperty('--bj-accent', resolveColor(p.accent, 'accent', theme));
+    const { original, anime: animeUrl } = portraitUrls(name);
+    const anime = !p.image && p.portrait === 'anime' && animeUrl;
     const src = p.image || anime || original;
     if (anime) mask.dataset.portrait = 'anime';
     if (src) {
@@ -5058,17 +5077,18 @@ function renderStoryReader(root, parsed, options = {}) {
     closeEditor(); setToolsOpen(false);
     const generation = editorSeq;
     const draft = sanitize(prefs); let who = person || members[0] || '';
+    const sourceModeByPerson = Object.create(null), stashedCustom = Object.create(null);
     panel = el('section', 'bj-panel'); panel.setAttribute('aria-label', '阅读与人物装扮');
     const top = el('div', 'bj-top'), body = el('div', 'bj-options'), status = el('span', 'bj-note'), tabs = el('div', 'bj-tabs');
     status.setAttribute('role', 'status');
     const pick = select('人物', Object.fromEntries(members.map(x => [x, x])), who, v => { who = v; show(page); });
-    const title = el('strong', '', '阅读与装扮'); top.append(title, button('关闭', closeEditor));
+    const title = el('strong', '', '阅读与装扮'); top.append(title, button('关闭', closeEditor, 'bj-close-btn'));
     let page = who ? (initialPage || '人物样式') : '阅读';
     const sections = who ? ['人物样式', '头像', '阅读'] : ['阅读'];
-    for (const key of sections) tabs.append(button(key, () => show(key)));
-    function field(label, input, wide = false) {
+    for (const key of sections) tabs.append(button(key, () => show(key), 'bj-tab-btn'));
+    function field(label, input, wide = false, container = body) {
       const row = el('label', wide ? 'bj-wide' : ''); row.append(el('span', '', label), input);
-      input.setAttribute('aria-label', label); body.append(row); return input;
+      input.setAttribute('aria-label', label); container.append(row); return input;
     }
     function control(label, target, key, type, ...args) {
       const input = el('input'); input.type = type;
@@ -5079,6 +5099,44 @@ function renderStoryReader(root, parsed, options = {}) {
     }
     function choose(label, target, key, dict) {
       field(label, select(label, dict, target[key], value => { target[key] = value; preview(); }));
+    }
+    function resolveSourceMode(name, p) {
+      const { original, anime } = portraitUrls(name);
+      if (Object.hasOwn(sourceModeByPerson, name)) {
+        const chosen = sourceModeByPerson[name];
+        if (chosen === 'original' && original) return 'original';
+        if (chosen === 'anime' && anime) return 'anime';
+        if (chosen === 'custom') return 'custom';
+      }
+      if (p.image) return 'custom';
+      if (p.portrait === 'anime' && anime) return 'anime';
+      if (original) return 'original';
+      if (anime) return 'anime';
+      return 'custom';
+    }
+    function buildModeThumb(src, kind) {
+      const thumb = el('span', 'bj-portrait-thumb');
+      thumb.dataset.kind = kind;
+      if (src) {
+        const img = el('img'); img.alt = ''; img.referrerPolicy = 'no-referrer';
+        img.loading = 'eager'; img.decoding = 'async'; img.draggable = false;
+        if (kind === 'anime') {
+          img.style.objectPosition = '50% 18%';
+          img.style.transformOrigin = '50% 0%';
+          img.style.transform = 'scale(1.28)';
+        } else if (kind === 'original') {
+          img.style.objectPosition = '50% 18%';
+        }
+        img.addEventListener('error', () => {
+          img.remove();
+          thumb.replaceChildren(kind === 'custom' ? customImportSvg() : emptyPortraitSvg());
+        }, { once: true });
+        img.src = src;
+        thumb.append(img);
+      } else {
+        thumb.append(kind === 'custom' ? customImportSvg() : emptyPortraitSvg());
+      }
+      return thumb;
     }
     const previewBox = el('div', 'bj-preview');
     function preview() {
@@ -5094,7 +5152,7 @@ function renderStoryReader(root, parsed, options = {}) {
       caption.append(el('span', 'bj-speech', (b?.text || '').slice(0, 100)));
       sample.append(caption); stylePerson(sample, who, p, draft.theme);
       if (p.font === 'inherit') sample.style.setProperty('--bj-type', fonts[draft.font]);
-      previewBox.replaceChildren(face(who, p, true), sample);
+      previewBox.replaceChildren(face(who, p, true, draft.theme), sample);
     }
     // Rasterize only explicit local user inputs. Never dereference a URL from story text.
     async function picture(src) {
@@ -5120,8 +5178,11 @@ function renderStoryReader(root, parsed, options = {}) {
           const canvas = el('canvas'), size = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
           canvas.width = Math.max(1, Math.round(bmp.width * size)); canvas.height = Math.max(1, Math.round(bmp.height * size));
           canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-          Object.assign(draft.people[who], { image: canvas.toDataURL('image/webp', .86), x: 50, y: 50, zoom: 1 });
-          show('头像'); status.textContent = '拖动头像调整取景，保存后生效。';
+          const dataUrl = canvas.toDataURL('image/webp', .86);
+          Object.assign(draft.people[who], { image: dataUrl, x: 50, y: 50, zoom: 1 });
+          stashedCustom[who] = dataUrl;
+          sourceModeByPerson[who] = 'custom';
+          show('头像'); status.textContent = '已载入自定义头像，拖动上方预览调整取景，保存后生效。';
         } finally { bmp.close(); }
       } catch (e) { if (editorSeq === generation && target === who) status.textContent = '读取失败：' + e.message; }
     }
@@ -5151,7 +5212,7 @@ function renderStoryReader(root, parsed, options = {}) {
         control('行距', draft, 'leading', 'range', 1.4, 2.6, .05);
         const backup = el('input'); backup.type = 'file'; backup.accept = '.json'; backup.hidden = true;
         backup.addEventListener('change', () => importPrefs(backup.files?.[0]));
-        body.append(button('导出已保存装扮', exportPrefs), button('导入装扮包', () => backup.click()), backup);
+        body.append(button('导出已保存装扮', exportPrefs, 'bj-action-btn'), button('导入装扮包', () => backup.click(), 'bj-action-btn'), backup);
       } else {
         const p = draft.people[who] ??= entry();
         if (key === '人物样式') {
@@ -5159,15 +5220,106 @@ function renderStoryReader(root, parsed, options = {}) {
           choose('头像框', p, 'frame', frames);
           control('对白字号', p, 'size', 'range', 14, 32, 1);
           for (const [label, k] of [['姓名', 'nameColor'], ['中文', 'textColor'], ['译文', 'translationColor'], ['边框', 'accent']]) control(label, p, k, 'color');
+          body.append(button('恢复此人物默认', () => {
+            cancelImage?.(); delete stashedCustom[who]; delete sourceModeByPerson[who];
+            draft.people[who] = entry(); show(key);
+          }, 'bj-action-btn bj-wide'));
         } else {
-          if (alternateAvatar(who)) {
-            choose('头像来源', p, 'portrait', portraits);
-            if (p.image) body.append(el('span', 'bj-note bj-wide', '当前使用你上传的头像。'));
-          }
+          const { original, anime } = portraitUrls(who);
+          const activeMode = resolveSourceMode(who, p);
+          sourceModeByPerson[who] = activeMode;
+          const customPreview = p.image || stashedCustom[who] || '';
+
+          const section = el('div', 'bj-portrait-section bj-wide');
+          const secHead = el('div', 'bj-portrait-section-head');
+          secHead.append(el('span', 'bj-portrait-section-title', '头像来源'), el('span', 'bj-portrait-section-hint', '点选即刻切换预览'));
+          const modesGrid = el('div', 'bj-portrait-modes');
+          modesGrid.setAttribute('role', 'group');
+          modesGrid.setAttribute('aria-label', '头像来源');
+
+          const makeModeCard = ({ id, titleText, subText, thumbSrc, disabled, onSelect }) => {
+            const btn = el('button', 'bj-portrait-mode-btn');
+            btn.type = 'button';
+            btn.dataset.source = id;
+            const pressed = activeMode === id && !disabled;
+            btn.setAttribute('aria-pressed', String(pressed));
+            if (disabled) {
+              btn.disabled = true;
+              btn.setAttribute('aria-disabled', 'true');
+            }
+            const badge = el('span', 'bj-portrait-mode-badge', '✓ 当前');
+            badge.setAttribute('aria-hidden', String(!pressed));
+            const thumb = buildModeThumb(thumbSrc, id);
+            const titleEl = el('span', 'bj-portrait-mode-title', titleText);
+            const subEl = el('span', 'bj-portrait-mode-sub', subText);
+            btn.append(badge, thumb, titleEl, subEl);
+            btn.addEventListener('click', () => { if (!disabled) onSelect(); });
+            return btn;
+          };
+
+          modesGrid.append(
+            makeModeCard({
+              id: 'original',
+              titleText: '游戏头像',
+              subText: original ? '内置原画' : '无内置',
+              thumbSrc: original,
+              disabled: !original,
+              onSelect: () => {
+                if (p.image) stashedCustom[who] = p.image;
+                p.image = '';
+                p.portrait = 'original';
+                sourceModeByPerson[who] = 'original';
+                show(key);
+              },
+            }),
+            makeModeCard({
+              id: 'anime',
+              titleText: '二次元头像',
+              subText: anime ? '水彩立绘' : '暂未收录',
+              thumbSrc: anime,
+              disabled: !anime,
+              onSelect: () => {
+                if (p.image) stashedCustom[who] = p.image;
+                p.image = '';
+                p.portrait = 'anime';
+                sourceModeByPerson[who] = 'anime';
+                show(key);
+              },
+            }),
+            makeModeCard({
+              id: 'custom',
+              titleText: '自选导入',
+              subText: customPreview ? '已载入自选图' : '本地图 / 链接',
+              thumbSrc: customPreview,
+              disabled: false,
+              onSelect: () => {
+                if (!p.image && stashedCustom[who]) p.image = stashedCustom[who];
+                sourceModeByPerson[who] = 'custom';
+                show(key);
+              },
+            }),
+          );
+          section.append(secHead, modesGrid);
+          body.append(section);
+
+          const customBox = el('div', 'bj-portrait-custom bj-wide');
+          customBox.hidden = activeMode !== 'custom';
+          customBox.append(el('div', 'bj-portrait-custom-tip', p.image
+            ? '✓ 已载入自定义头像，可继续替换或拖动上方预览调整取景。'
+            : '上传本地图片（PNG / JPG / WebP / GIF）或粘贴 HTTPS 图片链接即可替换头像。'));
           const photo = el('input'); photo.type = 'file'; photo.accept = 'image/png,image/jpeg,image/webp,image/gif'; photo.hidden = true;
           photo.addEventListener('change', () => { if (photo.files?.[0]) picture(photo.files[0]); });
-          const link = el('input'); link.type = 'url'; link.placeholder = 'https://'; link.autocomplete = 'off'; field('图片链接', link, true);
-          body.append(photo, button('本地上传', () => photo.click()), button('读取链接', () => picture(link.value.trim())));
+          const link = el('input'); link.type = 'url'; link.placeholder='https://'; link.autocomplete = 'off';
+          field('图片链接', link, true, customBox);
+          const customActions = el('div', 'bj-portrait-custom-actions');
+          customActions.append(
+            photo,
+            button('本地上传', () => photo.click(), 'bj-action-btn bj-action-btn-primary'),
+            button('读取链接', () => picture(link.value.trim()), 'bj-action-btn'),
+          );
+          customBox.append(customActions);
+          body.append(customBox);
+
           const x = control('横向取景', p, 'x', 'range', 0, 100, 1), y = control('纵向取景', p, 'y', 'range', 0, 100, 1);
           control('缩放', p, 'zoom', 'range', 1, 4, .05);
           let grip;
@@ -5182,12 +5334,22 @@ function renderStoryReader(root, parsed, options = {}) {
             x.dispatchEvent(new win.Event('input')); y.dispatchEvent(new win.Event('input'));
           };
           previewBox.onpointerup = previewBox.onpointercancel = previewBox.onlostpointercapture = () => { grip = null; };
-          body.append(
-            button('重置取景', () => { Object.assign(p, { x: 50, y: 50, zoom: 1 }); show(key); }),
-            button('恢复内置头像', () => { cancelImage?.(); Object.assign(p, { image: '', portrait: 'original', x: 50, y: 50, zoom: 1 }); show(key); }),
+          const utilRow = el('div', 'bj-portrait-util-row bj-wide');
+          utilRow.append(
+            button('重置取景', () => { Object.assign(p, { x: 50, y: 50, zoom: 1 }); show(key); }, 'bj-action-btn'),
+            button('恢复内置头像', () => {
+              cancelImage?.(); delete stashedCustom[who];
+              Object.assign(p, { image: '', portrait: 'original', x: 50, y: 50, zoom: 1 });
+              sourceModeByPerson[who] = original ? 'original' : (anime ? 'anime' : 'custom');
+              show(key);
+            }, 'bj-action-btn'),
+            button('恢复此人物默认', () => {
+              cancelImage?.(); delete stashedCustom[who]; delete sourceModeByPerson[who];
+              draft.people[who] = entry(); show(key);
+            }, 'bj-action-btn'),
           );
+          body.append(utilRow);
         }
-        body.append(button('恢复此人物默认', () => { cancelImage?.(); draft.people[who] = entry(); show(key); }));
       }
       preview();
     }
@@ -5222,7 +5384,7 @@ function renderStoryReader(root, parsed, options = {}) {
     return n;
   }
 
-  // Faceted D20 geometric emblem SVG (pure DOM/SVG, zero innerHTML).
+  // Faceted D20 geometric emblem SVG (pure DOM/SVG, zero HTML-string injection).
   function d20Emblem(numText, outcomeKey) {
     const wrap = el('div', 'bj-d20-wrap');
     wrap.setAttribute('aria-hidden', 'true');
@@ -5536,7 +5698,7 @@ function renderStoryReader(root, parsed, options = {}) {
     return n;
   }
 
-  // 18 bespoke heraldic attribute emblems + antique bronze corner filigree (pure SVG, zero innerHTML).
+  // 18 bespoke heraldic attribute emblems + antique bronze corner filigree (pure SVG, zero HTML-string injection).
   const actionGlyphPaths = {
     sword: 'M17.5 4.5L7.5 14.5M14.5 4.5H17.5V7.5M5.5 12.5L9.5 16.5M4.5 17.5L7.5 14.5',
     bow: 'M7 4.5C12.5 7 12.5 15 7 17.5M7 4.5L7 17.5M4.5 11H17.5M14.5 8.5L17.5 11L14.5 13.5',
