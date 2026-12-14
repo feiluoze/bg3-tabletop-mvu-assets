@@ -168,6 +168,315 @@ function displayBg3Term(value) {
   }).join('');
 }
 
+// Authoritative ancestry parser, mechanical racial rules, and DM/HUD projections.
+// Derived purely from canonical actor fields (actor.种族 / 等级 / 六维属性) so old saves need no migration.
+
+let configuredRaceCatalog = [];
+
+function compactRaceCatalog(raceGroups) {
+  if (!Array.isArray(raceGroups)) return [];
+  if (raceGroups.length && !Array.isArray(raceGroups[0]?.items)) {
+    return raceGroups.filter(item => item && typeof item.name === 'string');
+  }
+  return raceGroups.flatMap(group => (group?.items ?? []).map(item => ({
+    name: item.name,
+    source: item.source ?? '',
+    summary: item.summary ?? '',
+    subraces: Array.isArray(item.subraces) ? item.subraces : [],
+    subraceDetails: item.subraceDetails && typeof item.subraceDetails === 'object' ? item.subraceDetails : {},
+  })));
+}
+
+function configureRaceCatalog(raceGroups) {
+  configuredRaceCatalog = compactRaceCatalog(raceGroups);
+  return configuredRaceCatalog;
+}
+
+function racialShortKey(value) {
+  return String(value ?? '').split(/[（(]/u)[0].trim();
+}
+
+function splitTrailingParen(text) {
+  const str = String(text ?? '').trim();
+  if (!str || !/[）)]$/u.test(str)) return null;
+  let depth = 0;
+  for (let i = str.length - 1; i >= 0; i--) {
+    const ch = str[i];
+    if (ch === '）' || ch === ')') depth++;
+    else if (ch === '（' || ch === '(') {
+      depth--;
+      if (depth === 0) {
+        const head = str.slice(0, i).trim();
+        const inner = str.slice(i + 1, -1).trim();
+        return head ? { head, inner } : null;
+      }
+    }
+  }
+  return null;
+}
+
+const isSourceTag = inner => !/^[\u4e00-\u9fff]/u.test(inner);
+
+function parseAncestry(raceValue, subraceValue = '', raceCatalog = configuredRaceCatalog) {
+  const catalog = raceCatalog?.length ? compactRaceCatalog(raceCatalog) : configuredRaceCatalog;
+  const rawRace = String(raceValue ?? '').trim();
+  const explicitSub = String(subraceValue ?? '').trim();
+  let race = rawRace;
+  let subrace = explicitSub;
+  if (!subrace && rawRace) {
+    const exactRace = catalog.find(entry => entry.name === rawRace);
+    if (!exactRace) {
+      const split = splitTrailingParen(rawRace);
+      if (split) {
+        const headKnown = catalog.some(entry => entry.name === split.head || racialShortKey(entry.name) === split.head);
+        const innerIsSub = catalog.some(entry => entry.subraces?.includes(split.inner));
+        if (headKnown || innerIsSub || !isSourceTag(split.inner)) {
+          race = split.head;
+          subrace = split.inner;
+        }
+      }
+    }
+  }
+  const baseRace = racialShortKey(race);
+  const baseSubrace = racialShortKey(subrace);
+  const tags = new Set([rawRace, race, baseRace, subrace, baseSubrace].filter(Boolean));
+  return { rawRace, race, subrace, baseRace, baseSubrace, tags };
+}
+
+function resolveRacialCatalogEntry(raceValue, subraceValue = '', raceCatalog = configuredRaceCatalog) {
+  const catalog = raceCatalog?.length ? compactRaceCatalog(raceCatalog) : configuredRaceCatalog;
+  const parsed = parseAncestry(raceValue, subraceValue, catalog);
+  if (!parsed.rawRace && !parsed.subrace) return null;
+  const byExactRace = catalog.find(entry => entry.name === parsed.race || entry.name === parsed.rawRace);
+  if (byExactRace) {
+    const matchedSub = parsed.subrace
+      ? (byExactRace.subraces.find(name => name === parsed.subrace || racialShortKey(name) === parsed.baseSubrace) ?? '')
+      : '';
+    return {
+      raceEntry: byExactRace,
+      raceName: byExactRace.name,
+      subraceName: matchedSub,
+      source: byExactRace.source,
+      summary: byExactRace.summary,
+      subraceDetail: matchedSub ? (byExactRace.subraceDetails?.[matchedSub] ?? '') : '',
+    };
+  }
+  const bySubrace = catalog.find(entry =>
+    entry.subraces.some(name => name === parsed.rawRace || racialShortKey(name) === parsed.baseRace));
+  if (bySubrace) {
+    const matchedSub = bySubrace.subraces.find(name => name === parsed.rawRace || racialShortKey(name) === parsed.baseRace) ?? '';
+    return {
+      raceEntry: bySubrace,
+      raceName: bySubrace.name,
+      subraceName: matchedSub,
+      source: bySubrace.source,
+      summary: bySubrace.summary,
+      subraceDetail: matchedSub ? (bySubrace.subraceDetails?.[matchedSub] ?? '') : '',
+    };
+  }
+  const byShortRace = catalog.find(entry => racialShortKey(entry.name) === parsed.baseRace);
+  if (byShortRace) {
+    const matchedSub = parsed.subrace
+      ? (byShortRace.subraces.find(name => name === parsed.subrace || racialShortKey(name) === parsed.baseSubrace) ?? '')
+      : '';
+    return {
+      raceEntry: byShortRace,
+      raceName: byShortRace.name,
+      subraceName: matchedSub,
+      source: byShortRace.source,
+      summary: byShortRace.summary,
+      subraceDetail: matchedSub ? (byShortRace.subraceDetails?.[matchedSub] ?? '') : '',
+    };
+  }
+  return null;
+}
+
+function racialAcRules(raceValue) {
+  const { tags } = parseAncestry(raceValue);
+  if (tags.has('龟人')) {
+    return { fixedUnarmored: 17, bonus: 0, label: '龟人天生龟壳（未穿甲固定 AC 17，可持盾）' };
+  }
+  if (tags.has('机关人')) {
+    return { bonus: 1, label: '机关人战锻构装体（天生护甲 AC +1）' };
+  }
+  if (tags.has('蜥蜴人') || tags.has('自动人偶') || tags.has('螳螂人')) {
+    return { naturalUnarmoredBase: 13, naturalAbility: '敏捷', bonus: 0, label: '天生自然护甲（未穿甲 AC 13 + 敏捷修正）' };
+  }
+  if (tags.has('象人')) {
+    return { naturalUnarmoredBase: 12, naturalAbility: '体质', bonus: 0, label: '象人厚皮护甲（未穿甲 AC 12 + 体质修正）' };
+  }
+  return { bonus: 0 };
+}
+
+function racialHpPerLevel(raceValue) {
+  const { tags } = parseAncestry(raceValue);
+  return tags.has('黄金矮人') ? 1 : 0;
+}
+
+function racialInitiativeBonus(actor) {
+  const { tags } = parseAncestry(actor?.种族 ?? actor?.race, actor?.subrace);
+  if (!tags.has('兔人')) return 0;
+  return 2 + Math.floor(((actor?.等级 ?? 1) - 1) / 4);
+}
+
+function hasHalflingLucky(raceValue) {
+  const { tags } = parseAncestry(raceValue);
+  return ['半身人', '轻足半身人', '壮心半身人', '鬼智半身人'].some(name => tags.has(name));
+}
+
+function applyHalflingLucky(actor, dieValue, roll) {
+  if (dieValue !== 1 || !hasHalflingLucky(actor?.种族)) {
+    return { value: dieValue, rerolled: false };
+  }
+  const reroll = roll(20);
+  return { value: reroll, rerolled: true, from: 1 };
+}
+
+const poisonResistAncestries = ['矮人', '黄金矮人', '盾矮人', '灰矮人', '壮心半身人', '机关人', '重生者', '蛇人', '土灵'];
+
+function racialCheckAdvantage(raceValue, check) {
+  if (!raceValue || !check) return null;
+  const { tags } = parseAncestry(raceValue);
+  if (check === '隐匿') {
+    if (tags.has('轻足半身人')) return '轻足半身人隐匿优势';
+    if (tags.has('螳螂人') && tags.has('星界猎手')) return '螳螂人变色甲壳隐匿优势';
+  }
+  if (check === '毒素豁免' && poisonResistAncestries.some(name => tags.has(name))) {
+    return '种族毒素豁免优势';
+  }
+  if (check === '死亡豁免' && tags.has('重生者')) {
+    return '重生者死亡豁免优势';
+  }
+  return null;
+}
+
+function hasVariantHumanFreeFeat(raceValue, subraceValue = '') {
+  const { tags } = parseAncestry(raceValue, subraceValue);
+  return tags.has('变体人类');
+}
+
+function racialRecommendedSkills(raceValue, subraceValue = '') {
+  const { tags } = parseAncestry(raceValue, subraceValue);
+  const picks = [];
+  const add = (...skills) => { for (const s of skills) if (!picks.includes(s)) picks.push(s); };
+  if (tags.has('木精灵')) add('察觉', '隐匿');
+  else if (tags.has('精灵') || tags.has('卓尔') || tags.has('高精灵') || tags.has('海精灵') || tags.has('雅灵') || tags.has('影灵') || tags.has('星界精灵')) add('察觉');
+  if (tags.has('半木精灵')) add('隐匿');
+  if (tags.has('半兽人')) add('威吓');
+  if (tags.has('斑猫人')) add('察觉', '隐匿');
+  if (tags.has('兔人')) add('察觉');
+  if (tags.has('枭人') || tags.has('熊地精') || tags.has('地精')) add('隐匿');
+  if (tags.has('歌利亚')) add('运动');
+  if (tags.has('狮人')) add('运动', '威吓', '察觉', '求生');
+  if (tags.has('科尔族')) add('运动', '体操');
+  if (tags.has('龟人')) add('求生');
+  if (tags.has('蜥蜴人')) add('察觉', '隐匿', '自然', '求生', '驯兽');
+  if (tags.has('人马')) add('驯兽', '医药', '自然', '求生');
+  if (tags.has('半羊人')) add('表演', '游说');
+  if (tags.has('以太裔')) add('威吓');
+  return picks;
+}
+
+function racialCantripHint(raceValue, subraceValue = '') {
+  const { tags } = parseAncestry(raceValue, subraceValue);
+  if (tags.has('高精灵') || tags.has('半高精灵')) return '自带 1 个法师戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('卓尔') || tags.has('席德瑞恩卓尔') || tags.has('罗丝誓约卓尔') || tags.has('半卓尔')) return '自带舞光术/光系戏法（切至「戏法」分类可挑选）';
+  if (tags.has('阿斯蒙蒂斯提夫林') || tags.has('扎瑞尔提夫林')) return '自带奇术戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('梅菲斯特提夫林') || tags.has('吉斯洋基人') || tags.has('吉斯泽莱人')) return '自带法师之手戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('森林侏儒')) return '自带初级幻影戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('妖精')) return '自带德鲁伊伎俩戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('提夫林')) return '提夫林血脉自带 1 个种族戏法（如奇术或法师之手，切至「戏法」分类挑选）';
+  if (tags.has('星界精灵')) return '自带 1 个光系戏法（切至「戏法」分类可挑选）';
+  if (tags.has('狗头人')) return '龙血狗头人可选 1 个额外术士戏法（切至「戏法」分类挑选）';
+  if (tags.has('狐人')) return '沙海行商队可选 1 个应急伤害戏法（切至「戏法」分类挑选）';
+  return '当前种族含额外 1 个种族戏法名额（切至「戏法」分类可挑选）';
+}
+
+function racialProficiencyGrants(raceValue) {
+  const { baseRace, baseSubrace, tags } = parseAncestry(raceValue);
+  const weapons = new Set();
+  const armor = new Set();
+  const has = (...names) => names.some(name => tags.has(name));
+  if (has('半精灵', '半高精灵', '半木精灵', '半卓尔') || (baseRace === '人类' && (!baseSubrace || baseSubrace === '标准人类')) || has('标准人类')) {
+    ['矛', '长矛', '长柄刀', '戟', '长戟', '长柄斧', '战戟'].forEach(name => weapons.add(name));
+    ['轻甲', '盾牌'].forEach(name => armor.add(name));
+  }
+  if (has('高精灵', '木精灵') || (baseRace === '精灵' && !baseSubrace)) {
+    ['长剑', '短剑', '短弓', '长弓'].forEach(name => weapons.add(name));
+  }
+  if (has('卓尔', '席德瑞恩卓尔', '罗丝誓约卓尔')) {
+    ['细剑', '短剑', '手弩'].forEach(name => weapons.add(name));
+  }
+  if (has('矮人', '盾矮人', '黄金矮人', '灰矮人')) {
+    ['战斧', '手斧', '轻锤', '战锤'].forEach(name => weapons.add(name));
+  }
+  if (has('盾矮人')) {
+    ['轻甲', '中甲'].forEach(name => armor.add(name));
+  }
+  if (baseRace === '吉斯洋基人' && (!baseSubrace || baseSubrace === '吉斯洋基人')) {
+    ['短剑', '长剑', '巨剑'].forEach(name => weapons.add(name));
+    ['轻甲', '中甲'].forEach(name => armor.add(name));
+  }
+  if (baseRace === '吉夫河马人') {
+    weapons.add('火器');
+  }
+  return { weapons: [...weapons], armor: [...armor] };
+}
+
+function racialMechanicalHighlights(actor) {
+  const raceValue = actor?.种族;
+  if (!raceValue || /^(?:待定|未知)$/.test(String(raceValue).trim())) return [];
+  const items = [];
+  const { weapons, armor } = racialProficiencyGrants(raceValue);
+  if (armor.length) items.push('护甲熟练：' + armor.join('、'));
+  if (weapons.length) items.push('武器熟练：' + weapons.join('、'));
+  const ac = racialAcRules(raceValue);
+  if (ac.label) items.push(ac.label);
+  const hp = racialHpPerLevel(raceValue);
+  if (hp) items.push(`矮人韧性（每级生命上限 +${hp}）`);
+  const init = racialInitiativeBonus(actor);
+  if (init) items.push(`野兔扳机（先攻 +${init}）`);
+  if (hasHalflingLucky(raceValue)) items.push('半身人幸运（检定掷出自然 1 自动重掷）');
+  const stealthAdv = racialCheckAdvantage(raceValue, '隐匿');
+  if (stealthAdv) items.push(stealthAdv);
+  const poisonAdv = racialCheckAdvantage(raceValue, '毒素豁免');
+  if (poisonAdv) items.push(poisonAdv);
+  const deathAdv = racialCheckAdvantage(raceValue, '死亡豁免');
+  if (deathAdv) items.push(deathAdv);
+  return items;
+}
+
+function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
+  const raceValue = String(actor?.种族 ?? '').trim();
+  if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return '';
+  const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
+  const textParts = [];
+  if (resolved?.summary) textParts.push(resolved.summary);
+  if (resolved?.subraceDetail && resolved.subraceDetail !== resolved.summary) textParts.push(resolved.subraceDetail);
+  const mechanical = racialMechanicalHighlights(actor);
+  const parts = [
+    raceValue,
+    ...textParts,
+    mechanical.length ? '程序已联动：' + mechanical.join('；') : '',
+  ].filter(Boolean);
+  return parts.length > 1 ? parts.join(' ｜ ') : '';
+}
+
+function racialHudDetail(actor, raceCatalog = configuredRaceCatalog) {
+  const raceValue = String(actor?.种族 ?? '').trim();
+  if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return null;
+  const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
+  const mechanical = racialMechanicalHighlights(actor);
+  return {
+    title: raceValue,
+    source: resolved?.source ?? '',
+    summary: resolved?.summary ?? '',
+    subraceDetail: resolved?.subraceDetail ?? '',
+    mechanical,
+  };
+}
+
+
 const legacyHitPoints = { 健康:10, 轻伤:7, 重伤:3, 濒死:0, 未知:10 };
 const pactPrefix = '契约法术位';
 
@@ -220,16 +529,20 @@ function withCombatHealth(actor, statusKey) {
     [statusKey]:hp && status !== '未知' ? combatHealthStatus(hp) : status };
 }
 
-function openingArmorClass(className, ability, gearIds) {
+function openingArmorClass(className, ability, gearIds, race = '') {
   const dex = combatAbilityModifier(ability.敏捷);
   const shield = gearIds.some(id => shieldIds.has(id));
   const armor = gearIds.map(id => armorTypes[id]).filter(Boolean);
-  const unarmored = 10 + dex + (className === '野蛮人' ? combatAbilityModifier(ability.体质) :
+  const raceAc = racialAcRules(race);
+  const classUnarmored = 10 + dex + (className === '野蛮人' ? combatAbilityModifier(ability.体质) :
     className === '武僧' && !shield ? combatAbilityModifier(ability.感知) : 0);
+  const racialUnarmored = raceAc.fixedUnarmored ?? (raceAc.naturalUnarmoredBase
+    ? raceAc.naturalUnarmoredBase + combatAbilityModifier(ability[raceAc.naturalAbility]) : 0);
+  const unarmored = Math.max(classUnarmored, racialUnarmored);
   const base = armor.length ? Math.max(...armor.map(({ type, base: value }) =>
     value + (type === 'light' ? dex : type === 'medium' ? Math.min(2,dex) : 0))) : unarmored;
   const wardBonus = gearIds.filter(id => acBonusIds.has(id)).length;
-  return Math.max(10, base + (shield ? 2 : 0) + wardBonus);
+  return Math.max(10, base + (shield ? 2 : 0) + wardBonus + (raceAc.bonus ?? 0));
 }
 
 function castingTrack(name, career, rules) {
@@ -304,9 +617,9 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name))), ...职业资源 } };
 }
 
-function initialCombatStats(className, classes, abilities, feats, gearIds, rules) {
-  const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0));
-  return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds),
+function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
+  const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0) + racialHpPerLevel(race));
+  return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds,race),
     ...combatPools(classes,abilities,rules,{},feats) };
 }
 
@@ -314,7 +627,7 @@ function upgradedCombatStats(actor, className, classes, abilities, feat, rules) 
   const previous = actor.生命值 ?? combatHpFromStatus(actor.生命状态 ?? actor.状态);
   const oldCon = combatAbilityModifier(actor.六维属性.体质);
   const newCon = combatAbilityModifier(abilities.体质);
-  const growth = Math.max(1, Math.floor(combatHitDie(className,rules)/2) + 1 + newCon + (hasTough(actor.已选专长) ? 2 : 0));
+  const growth = Math.max(1, Math.floor(combatHitDie(className,rules)/2) + 1 + newCon + (hasTough(actor.已选专长) ? 2 : 0) + racialHpPerLevel(actor.种族));
   const retroactive = (newCon - oldCon) * actor.等级 + (hasTough([feat]) ? 2 * (actor.等级 + 1) : 0);
   const gain = growth + retroactive;
   return { 生命值:{ ...previous, 当前:previous.当前 + gain, 最大:previous.最大 + gain },
@@ -626,29 +939,13 @@ const gearSubclassTraining = {
   奇械师:{装甲师:[3,[],['重甲']], 战地匠师:[3,martialTraining,[]]},
   地狱骑士:{痛苦骑士:[3,[],['重甲']]},
 };
-const militiaWeapons = ['矛','长矛','长柄刀','戟','长戟','长柄斧','战戟'];
-const elvenWeapons = ['长剑','短剑','短弓','长弓'];
 function gearRuleKey(value) {
   return String(value ?? '').split(/[（(]/u)[0].trim();
 }
 function applyAncestryTraining(value, weapons, protection) {
-  const race = gearRuleKey(value);
-  const subrace = gearRuleKey(String(value ?? '').match(/^[^（(]*[（(](.*)[）)]$/u)?.[1]);
-  const tags = new Set([race,subrace]);
-  const has = (...names) => names.some(name => tags.has(name));
-  if (has('半精灵','半高精灵','半木精灵','半卓尔') || (race === '人类' && (!subrace || subrace === '标准人类')) || has('标准人类')) {
-    militiaWeapons.forEach(name=>weapons.add(name));
-    ['轻甲','盾牌'].forEach(name=>protection.add(name));
-  }
-  if (has('高精灵','木精灵') || (race === '精灵' && !subrace)) elvenWeapons.forEach(name=>weapons.add(name));
-  if (has('卓尔','席德瑞恩卓尔','罗丝誓约卓尔')) ['细剑','短剑','手弩'].forEach(name=>weapons.add(name));
-  if (has('矮人','盾矮人','黄金矮人','灰矮人')) ['战斧','手斧','轻锤','战锤'].forEach(name=>weapons.add(name));
-  if (has('盾矮人')) mediumProtection.forEach(name=>protection.add(name));
-  if (race === '吉斯洋基人' && (!subrace || subrace === '吉斯洋基人')) {
-    ['短剑','长剑','巨剑'].forEach(name=>weapons.add(name));
-    mediumProtection.forEach(name=>protection.add(name));
-  }
-  if (race === '吉夫河马人') weapons.add('火器');
+  const grants = racialProficiencyGrants(value);
+  grants.weapons.forEach(name=>weapons.add(name));
+  grants.armor.forEach(name=>protection.add(name));
 }
 
 // Derived from canonical MVU actor fields; old saves need no write or migration.
@@ -751,8 +1048,9 @@ function equippedBonuses(actor) {
 function gearCheckMode(actor,check,mode,ability = check?.replace(/豁免$/u,'')) {
   if (fixedTraitFlaw(actor,check)) return '劣势';
   const stealth = check === '隐匿' ? equippedBonuses(actor).stealth : 0;
+  const racialAdv = Boolean(racialCheckAdvantage(actor?.种族,check));
   const armored = ['力量','敏捷'].includes(ability) && armorTrainingState(actor).untrained.length > 0;
-  const advantage = mode === '优势' || stealth > 0;
+  const advantage = mode === '优势' || stealth > 0 || racialAdv;
   const disadvantage = mode === '劣势' || armored || stealth < 0;
   return advantage === disadvantage ? '常规' : advantage ? '优势' : '劣势';
 }
@@ -871,7 +1169,7 @@ function resetTraitRewardAfterLongRest(state) {
 function actorInitiativeLabel(actor) {
   const dexterity = Math.floor(((actor?.六维属性?.敏捷 ?? 10)-10)/2);
   const alert = (actor.已选专长 ?? []).some(name=>/^警觉(?:$|[（(])/.test(name)) ? 5 : 0;
-  const value = dexterity+alert+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0);
+  const value = dexterity+alert+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0)+racialInitiativeBonus(actor);
   return value>=0 ? '+'+value : String(value);
 }
 
@@ -1026,7 +1324,7 @@ function equipmentAc(actor, gear, worn) {
   const entries = Object.values(worn).map(row => inventoryEquipment(gear,row));
   if (entries.some(item => !item)) return null;
   // Narrative equipment has no authoritative numeric rule. Only catalog entries change AC.
-  return openingArmorClass(Object.keys(actor.职业等级 ?? {})[0],actor.六维属性 ?? {},[...new Set(entries.filter(item=>!item.narrativeGear).map(item => item.id))]);
+  return openingArmorClass(Object.keys(actor.职业等级 ?? {})[0],actor.六维属性 ?? {},[...new Set(entries.filter(item=>!item.narrativeGear).map(item => item.id))],actor.种族);
 }
 
 function openingEquipment(inventory, gear, selectedIds, actor) {

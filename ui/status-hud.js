@@ -1,12 +1,12 @@
 export async function mount(ctx, showArchive = false) {
-const { traitData, portraitPaths, npcAliases, npcPaths, mapTerrain, mapPaths, hudGlyphs, levelCatalog, levelRules, adventureGear, adventureEquipment, carriedGoods, adventureStock, mapCopy } = await ctx.read("data/hud-bundle.json");
+const { traitData, raceCatalog, portraitPaths, npcAliases, npcPaths, mapTerrain, mapPaths, hudGlyphs, levelCatalog, levelRules, adventureGear, adventureEquipment, carriedGoods, adventureStock, mapCopy } = await ctx.read("data/hud-bundle.json");
 const portraits = Object.fromEntries(Object.entries(portraitPaths).map(([name,path]) => [name,ctx.url(path)]));
 const officialDarkUrgePortrait = portraits['dark-urge'];
 const npcImages = Object.fromEntries(Object.entries(npcPaths).map(([id,[path,...metadata]]) => [id,[ctx.url(path),...metadata]]));
 const mapTerrainImages = Object.fromEntries(Object.entries(mapPaths).map(([id,path]) => [id,ctx.url(path)]));
 const loadAdventureLore = () => ctx.read('data/lore-cards.json');
 
-const template = new DOMParser().parseFromString("\n  <section id=\"bg3-status-hud\" aria-label=\"跑团队伍状态\">\n    <header class=\"hud-top\">\n<svg class=\"starfall\" viewBox=\"0 0 1120 192\" aria-hidden=\"true\" preserveAspectRatio=\"xMidYMid slice\">\n  <defs>\n    <linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"var(--zenith)\"/><stop offset=\".47\" stop-color=\"var(--dusk)\"/><stop offset=\".8\" stop-color=\"var(--dawn)\"/></linearGradient>\n    <radialGradient id=\"aureole\"><stop stop-color=\"#fff9cf\"/><stop offset=\".27\" stop-color=\"var(--dawn)\"/><stop offset=\"1\" stop-color=\"var(--dawn)\" stop-opacity=\"0\"/></radialGradient>\n    <linearGradient id=\"mist\"><stop stop-color=\"#12101e\"/><stop offset=\".4\" stop-color=\"#191426\" stop-opacity=\".8\"/><stop offset=\".61\" stop-color=\"#271730\" stop-opacity=\"0\"/><stop offset=\".76\" stop-color=\"#171121\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#151021\" stop-opacity=\".88\"/></linearGradient>\n    <path id=\"spark\" d=\"M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z\"/>\n    <path id=\"fir\" d=\"M0 0h-16l9-11-5 1 7-10-6 2 7-12-4 1 6-11-4 3 6-22 6 22-4-3 6 11-4-1 7 12-6-2 7 10-5-1 9 11Z\"/>\n    <g id=\"spire\"><path d=\"M-9 0v-39l-3-5h4l2-8 6-29 6 29 2 8h4l-3 5V0Z\"/><path d=\"M-8-44 0-81-3-44ZM-9-39h3V0h-3\" fill=\"#98566b\" opacity=\".73\"/><path stroke=\"#ffdf9f\" stroke-width=\"2\" d=\"M-3-34v6m6-6v6m-6 9v4m6-4v4\"/><path stroke=\"currentColor\" d=\"M0-79v-12\"/><path d=\"M0-91q6-2 11 1l9-1-8 4-12 1Z\"/></g>\n    <g id=\"wood\"><use href=\"#fir\" transform=\"translate(0 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(12 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(24 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(36 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(48 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(60 0) scale(0.8)\"/><use href=\"#fir\" transform=\"translate(72 0) scale(0.45)\"/><use href=\"#fir\" transform=\"translate(84 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(96 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(108 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(120 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(132 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(144 0) scale(0.8)\"/></g>\n  </defs>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#sky)\"/>\n  <ellipse cx=\"690\" cy=\"105\" rx=\"246\" ry=\"170\" fill=\"url(#aureole)\"/>\n  <g fill=\"#fff3c3\"><circle cx=\"49\" cy=\"5\" r=\"1\"/><circle cx=\"230\" cy=\"22\" r=\"0.6\"/><circle cx=\"411\" cy=\"73\" r=\"0.6\"/><circle cx=\"592\" cy=\"41\" r=\"1\"/><circle cx=\"773\" cy=\"43\" r=\"0.6\"/><circle cx=\"954\" cy=\"79\" r=\"0.6\"/><circle cx=\"35\" cy=\"32\" r=\"1\"/><circle cx=\"216\" cy=\"19\" r=\"0.6\"/><circle cx=\"397\" cy=\"40\" r=\"0.6\"/><circle cx=\"578\" cy=\"95\" r=\"1\"/><circle cx=\"759\" cy=\"67\" r=\"0.6\"/><circle cx=\"940\" cy=\"73\" r=\"0.6\"/><circle cx=\"21\" cy=\"113\" r=\"1\"/><circle cx=\"202\" cy=\"70\" r=\"0.6\"/><circle cx=\"383\" cy=\"61\" r=\"0.6\"/><circle cx=\"564\" cy=\"86\" r=\"1\"/><circle cx=\"745\" cy=\"28\" r=\"0.6\"/><circle cx=\"926\" cy=\"4\" r=\"0.6\"/><circle cx=\"7\" cy=\"14\" r=\"1\"/><circle cx=\"188\" cy=\"58\" r=\"0.6\"/><circle cx=\"369\" cy=\"19\" r=\"0.6\"/><circle cx=\"550\" cy=\"14\" r=\"1\"/><circle cx=\"731\" cy=\"43\" r=\"0.6\"/><circle cx=\"912\" cy=\"106\" r=\"0.6\"/><circle cx=\"1093\" cy=\"86\" r=\"1\"/><circle cx=\"174\" cy=\"100\" r=\"0.6\"/><circle cx=\"355\" cy=\"31\" r=\"0.6\"/><circle cx=\"536\" cy=\"113\" r=\"1\"/><circle cx=\"717\" cy=\"112\" r=\"0.6\"/><circle cx=\"898\" cy=\"28\" r=\"0.6\"/><circle cx=\"1079\" cy=\"95\" r=\"1\"/><circle cx=\"160\" cy=\"79\" r=\"0.6\"/><circle cx=\"341\" cy=\"97\" r=\"0.6\"/><circle cx=\"522\" cy=\"32\" r=\"1\"/><circle cx=\"703\" cy=\"1\" r=\"0.6\"/><circle cx=\"884\" cy=\"4\" r=\"0.6\"/><circle cx=\"1065\" cy=\"41\" r=\"1\"/><circle cx=\"146\" cy=\"112\" r=\"0.6\"/><circle cx=\"327\" cy=\"100\" r=\"0.6\"/><circle cx=\"508\" cy=\"5\" r=\"1\"/><circle cx=\"689\" cy=\"61\" r=\"0.6\"/><circle cx=\"870\" cy=\"34\" r=\"0.6\"/></g>\n  <g class=\"glints\" fill=\"#ffefbf\"><use href=\"#spark\" x=\"454\" y=\"32\"/><use href=\"#spark\" x=\"594\" y=\"62\"/><use href=\"#spark\" x=\"863\" y=\"28\"/><use href=\"#spark\" x=\"970\" y=\"63\"/><use href=\"#spark\" x=\"300\" y=\"20\"/></g>\n  <circle cx=\"690\" cy=\"99\" r=\"51\" fill=\"#fff7cd\"/>\n  <g transform=\"translate(690 99)\" fill=\"none\" stroke=\"#fff2b6\">\n    <circle r=\"58\"/><circle r=\"86\" stroke-width=\".6\"/>\n    <g class=\"orrery\"><circle r=\"65\" stroke-width=\"4\" stroke-dasharray=\"1 5\"/><circle r=\"77\" stroke-dasharray=\"42 6 2 10\"/>\n    <path transform=\"rotate(0)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(45)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(90)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(135)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(180)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(225)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(270)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(315)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/></g>\n  </g>\n  <path fill=\"var(--dusk)\" opacity=\".52\" d=\"M0 100 346 65 448 93 480 68 492 76 530 52 567 91 578 85 627 117 690 97 710 100 780 64 820 86 890 49 950 83 1000 39 1120 91V192H0Z\"/>\n  <path fill=\"#473651\" opacity=\".66\" d=\"M0 126 285 45 452 122 484 97 504 107 568 75 590 101 637 129 685 113 739 129 833 103 858 67 906 98 998 68 1120 127V192H0Z\"/>\n  <path fill=\"#31263f\" d=\"M0 124 325 88 412 111 466 126 514 110 548 130 582 121 633 145 697 149 774 120 889 134 952 98 1120 116V192H0Z\"/>\n  <g fill=\"#211b31\" color=\"#211b31\">\n    <path d=\"M619 192 648 157 682 149 709 132 724 132V98h15v-8h13V70h14v14h18V69h18v21h17v12h12v22l20 7 4 7 53 12 81 42Z\"/>\n    <use href=\"#spire\" transform=\"translate(781 112) scale(1.14)\"/><use href=\"#spire\" transform=\"translate(753 120) scale(.9)\"/>\n    <use href=\"#spire\" transform=\"translate(804 115) scale(.76)\"/><use href=\"#spire\" transform=\"translate(731 126) scale(.56)\"/>\n    <use href=\"#spire\" transform=\"translate(828 129) scale(.69)\"/><use href=\"#spire\" transform=\"translate(766 136) scale(.69)\"/>\n    <path d=\"M657 140Q688 149 728 113v9q-36 30-71 22Z\"/><path stroke=\"#211b31\" fill=\"none\" d=\"M656 131q34 13 70-30m-62 33v8m13-9v9m14-14v10m15-18v9\"/>\n    <path stroke=\"#fbd490\" stroke-width=\"2\" d=\"M746 106v5m40-15v8m5-8v8m-2 7v5m21-12v5m4-5v5m-84 9v6\"/>\n    <use href=\"#wood\" transform=\"translate(405 156) scale(.75)\"/><use href=\"#wood\" transform=\"translate(843 150) scale(.64)\"/>\n  </g>\n  <path fill=\"#151321\" d=\"M0 127 266 99 383 123 481 140 604 151 630 162 699 177 843 136 932 111 1120 127V192H0Z\"/>\n  <g fill=\"#151321\"><use href=\"#wood\" transform=\"translate(279 147) scale(1.55)\"/><use href=\"#wood\" transform=\"translate(898 139) scale(1.3)\"/><use href=\"#wood\" transform=\"translate(517 166) scale(.67)\"/></g>\n  <path fill=\"none\" stroke=\"#372843\" stroke-width=\"1.6\" d=\"M610 77q7-2 11 5 2-7 12-9m-56-25q6 0 9 4 3-5 8-5m39 12q6 0 10 5 2-6 9-6\"/>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#mist)\"/>\n</svg>\n      <div class=\"hud-location\"><svg class=\"compass\" viewBox=\"-55 -55 110 110\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\">\n <circle r=\"44\"/><circle r=\"40\" stroke-dasharray=\"1 3\" stroke-width=\"3\"/><circle r=\"33\"/>\n <path d=\"M0-53 9-13 31-31 15-7 48 0 15 7 31 31 9 13 0 53-9 13-31 31-15 7-48 0-15-7-31-31-9-13Z\" fill=\"#2b1e39\"/>\n <path d=\"M0-51V0L9-13ZM46 0H0l15 7ZM0 51V0l-9 13ZM-46 0H0l-15-7Z\" fill=\"currentColor\"/>\n <path d=\"M0-17 12 0 0 17-12 0Z\" fill=\"#893f40\"/><path d=\"M0-10 6 0 0 10-6 0Z\" fill=\"#ffdea5\"/>\n</svg><div class=\"campaign\">剑湾跑团录</div>\n      <h2 id=\"location\">队伍状态</h2>\n      <p id=\"scene\" class=\"sr-only\" role=\"status\">等待本楼层的变量</p>\n      <p id=\"hud-area\"></p>\n      </div>\n      <div class=\"hud-actions hud-tools\"><button id=\"lore-open\" type=\"button\" aria-label=\"费伦百科\">百科</button><button id=\"hud-theme\" type=\"button\" aria-label=\"切换到羊皮昼\">夜间</button></div>\n      <div class=\"scene-chips\"><span id=\"hud-time\" class=\"hud-badge\" data-tone=\"violet\"></span><span id=\"hud-day\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"rest\" class=\"hud-badge\" data-tone=\"green\"></span><span id=\"hud-supplies\" class=\"hud-badge\" data-tone=\"blue\"></span><span id=\"hud-scene-tone\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"hud-combat-chip\" class=\"hud-badge\" data-tone=\"red\" hidden></span><span id=\"hud-recent-action\" class=\"hud-badge\" data-tone=\"blue\"></span></div>\n    </header>\n    <div class=\"hud-tabs\" role=\"group\" aria-label=\"状态栏栏目\">\n      <button id=\"hud-tab-player\" type=\"button\" aria-controls=\"hud-player\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-4 3-6 7-6s7 2 7 6Z\"/></svg>主角</button>\n      <button id=\"hud-tab-team\" type=\"button\" aria-controls=\"hud-team\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 7c0-3 2-5 6-5s6 2 6 5ZM16 6a3 3 0 0 1 0 6m1 2c3 0 4 2 4 5\"/></svg>队伍</button>\n      <button id=\"hud-tab-camp\" type=\"button\" aria-controls=\"hud-camp\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m12 4 9 16H3L12 4Zm0 6-3 10h6l-3-10Z\"/></svg>营地</button>\n      <button id=\"hud-tab-quests\" type=\"button\" aria-controls=\"hud-quests\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 4h14v16H5Zm3 4h8m-8 4h8m-8 4h4\"/></svg>任务</button>\n      <button id=\"hud-tab-map\" type=\"button\" aria-controls=\"hud-map\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15\"/></svg>地图</button>\n      <button id=\"hud-tab-world\" type=\"button\" aria-controls=\"hud-world\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 6C9 4 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-1-9 1Zm0 0v14\"/></svg>世界</button>\n    </div>\n    <div class=\"quick-roster\">\n      <div id=\"hud-quick-combat\"></div>\n      <div id=\"hud-quick-party\"></div>\n    </div>\n    <section id=\"hud-encounter\" class=\"hud-panel\" aria-labelledby=\"encounter-title\" hidden>\n      <h3 id=\"encounter-title\"></h3><p id=\"encounter-result\" role=\"status\"></p>\n      <div id=\"encounter-units\" class=\"hud-cards\"></div>\n      <p id=\"encounter-focus\"></p>\n    </section>\n    <p id=\"hud-sync\" class=\"hud-sync\" role=\"status\" hidden>正在将本轮战况与消耗记入剑湾手札…</p>\n    <section id=\"hud-turn-brief\" class=\"turn-brief-card\" aria-label=\"本轮检定与回合简报\" hidden>\n      <header class=\"turn-brief-head\"><strong id=\"brief-title\"></strong><span id=\"brief-mode\"></span><span id=\"brief-source\"></span></header>\n      <div id=\"brief-roll-row\" class=\"turn-brief-roll\" hidden><span id=\"brief-die\" class=\"brief-die\"></span><span id=\"brief-math\"></span><strong id=\"brief-seal\" class=\"brief-seal\"></strong></div>\n      <p id=\"brief-summary\" hidden></p><p id=\"brief-encounter\" hidden></p>\n      <ul id=\"hud-turn-lines\"></ul>\n      <details id=\"brief-more\" hidden><summary id=\"brief-more-title\"></summary><ul id=\"brief-more-lines\"></ul></details>\n    </section>\n      <aside id=\"hud-roll\" hidden><details id=\"roll-record\"><summary><span class=\"record-label\">最近检定　</span><span id=\"roll-caption\"></span></summary>\n        <div class=\"roll\" id=\"roll-card\"><div id=\"roll-face\"><svg viewBox=\"0 0 72 72\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M36 5 62 20 62 51 36 67 10 51 10 20Z\"/><path d=\"M36 5 16 43 56 43Z M16 43 36 67 56 43 M10 20 26 23 M46 23 62 20 M10 51 16 43 M56 43 62 51\"/></svg><strong id=\"roll-number\"></strong></div><div><h3>最近检定</h3><p id=\"roll\"></p><p id=\"outcome\"></p><p id=\"roll-meta\" class=\"hud-badge\"></p></div></div>\n        </details><div id=\"roll-actions\" class=\"hud-actions\" hidden><button id=\"dice-inspiration\" type=\"button\" hidden>激励重骰</button><button id=\"dice-lucky\" type=\"button\" hidden>幸运改命</button><div id=\"roll-trait-actions\" class=\"hud-actions\"></div></div>\n      </aside>\n    <details id=\"hud-shortcuts\" class=\"hud-shortcuts\" hidden>\n      <summary>剑湾快捷入口 <span id=\"hud-shortcut-hp\"></span></summary>\n      <div class=\"hud-actions\">\n        <button type=\"button\" data-shortcut=\"player\">主角状态</button>\n        <button type=\"button\" data-shortcut=\"encounter\">当前战局</button>\n        <button type=\"button\" data-shortcut=\"map\">剑湾舆图</button>\n        <button type=\"button\" data-shortcut=\"correct\">纠正本轮</button>\n      </div>\n    </details>\n\n    <div id=\"summary\" class=\"summary\" hidden>\n      <div id=\"hud-player\" class=\"hud-panel\">\n        <div class=\"hud-player-header\">\n          <span id=\"player-portrait\" hidden></span><span class=\"portrait-seal\" aria-hidden=\"true\"><svg class=\"compass\" viewBox=\"0 0 90 104\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\">\n  <path d=\"M45 7 75 23v28Q74 72 45 94 16 72 15 51V23Z\" fill=\"#1c182a\"/>\n  <path d=\"M45 13 70 26v25Q68 70 45 87 22 70 20 51V26Z\" stroke-opacity=\".55\"/>\n  <path d=\"M45 70 38 49 13 33 5 18 30 31 45 46 60 31 85 18 77 33 52 49Z\" fill=\"#b98649\"/>\n  <path d=\"M32 50 8 36 16 49 35 58ZM58 50 82 36 74 49 55 58ZM45 24 52 36 45 46 38 36Z\" fill=\"#f2d08e\"/>\n  <path d=\"M45 44 52 54 45 78 38 54Z\" fill=\"#98354c\"/><path d=\"M45 46v25\" stroke=\"#faba87\"/>\n</svg></span>\n          <div><h3 id=\"player\"></h3><p id=\"player-career\" class=\"hud-career\"></p><p id=\"hero-background\" hidden></p></div>\n          <button id=\"hud-correct-open\" type=\"button\">纠正本轮</button>\n        </div>\n        <p id=\"hud-correct-status\" role=\"status\"></p>\n        <div class=\"player-overview\">\n          <section class=\"player-card\">\n            <h4>生命与战力</h4><div id=\"player-combat\"></div><p id=\"player-inspiration\"></p>\n            <div id=\"player-effects\"></div>\n          </section>\n          <section class=\"player-card\">\n            <h4>穿戴装备</h4><dl id=\"player-worn\"></dl>\n            <button id=\"player-equipment\" type=\"button\" aria-haspopup=\"dialog\">随身行囊</button>\n          </section>\n        </div>\n        <h4 class=\"folio-title\">六维属性</h4><div id=\"player-abilities\" class=\"ability-bars\" aria-label=\"六维属性\"></div>\n        <div id=\"player-xp\"></div>\n        <details class=\"hud-dossier player-dossier\">\n          <summary>角色详情与其他能力</summary>\n          <div id=\"player-milestone\"></div>\n          <div class=\"player-detail-grid\">\n            <section id=\"player-background-detail\" hidden><h4>人物笔记与背景</h4><div id=\"player-background-notes\" class=\"player-notes\"></div></section>\n            <section id=\"player-trait-detail\" hidden></section>\n            <section id=\"player-effect-detail\" hidden><h4>状态与专注详情</h4><div id=\"player-effect-full\"></div></section>\n            <section><h4>法表与特性</h4><pre id=\"player-build\"></pre></section>\n            <section><h4>寄生虫异能</h4><div id=\"hud-tadpole\"></div></section>\n            <section><h4>剑湾资产</h4><div id=\"player-assets\" class=\"hud-cards\"></div><div id=\"player-asset-actions\"><section id=\"hud-act1-asset\" class=\"act1-asset\" aria-label=\"剑湾实用资产\" hidden></section></div></section>\n          </div>\n        </details>\n      </div>\n      <div id=\"hud-team\" class=\"hud-panel\" hidden><h3>随行队伍</h3><p id=\"party-reserve\"></p><div id=\"party\" class=\"hud-cards\"></div><h3>临时友方</h3><div id=\"hud-temporary-allies\" class=\"hud-cards\"></div><h3>营地待命</h3><div id=\"party-reserves\" class=\"hud-cards\"></div><h3>远方亲友</h3><div id=\"hud-relations\" class=\"hud-cards\"></div></div>\n      <div id=\"hud-camp\" class=\"hud-panel\" hidden>\n        <section class=\"hud-section\"><h3>营地整备</h3><p id=\"camp-budget\"></p><p id=\"camp-traits\" hidden></p>\n          <div class=\"hud-actions\"><button id=\"camp-short\" type=\"button\">短休</button><button id=\"camp-long\" type=\"button\">长休（耗 40 补给）</button></div>\n        </section>\n        <section class=\"hud-section\">\n          <div class=\"hud-section-heading\"><h3>炼金与涂油</h3><button id=\"camp-recipe-open\" type=\"button\" aria-haspopup=\"dialog\">查看全部配方</button></div>\n          <p id=\"camp-recipes-empty\">材料不足，暂时没有可炼制的配方。</p>\n          <div id=\"camp-recipes\" class=\"hud-cards recipe-cards\"></div>\n        </section>\n        <section id=\"camp-roster\" class=\"hud-section\"><h3>驻营同伴</h3><p id=\"camp-names\"></p></section><div id=\"camp-asset-actions\"></div>\n      </div>\n      <div id=\"hud-quests\" class=\"hud-panel\" hidden><h3>活跃任务</h3><div id=\"hud-tasks\" class=\"hud-cards\"></div><details><summary>已完结归档任务</summary><div id=\"hud-task-archive\" class=\"hud-cards\"></div></details><h3>章节关键抉择</h3><ol id=\"hud-decisions\"></ol></div>\n\n      <section id=\"hud-map\" class=\"hud-panel\" aria-label=\"旅途地图\" hidden><div id=\"act1-map\"></div></section>\n    </div>\n    <div id=\"hud-world\" class=\"worldbook-controls hud-panel\" role=\"group\" aria-label=\"模型设置\" hidden>\n      <h3>势力暗涌</h3><div id=\"hud-factions\" class=\"hud-cards\"></div><h3>剑湾传闻</h3><div id=\"hud-rumors\" class=\"hud-cards\"></div><p id=\"hud-tone\"></p>\n      <div class=\"worldbook-switches\">\n        <button id=\"projection-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0\"/></svg>状态投影<span>未读取</span></button>\n        <button id=\"updates-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 6a8 8 0 0 1-14 4l-2-2m0 5v-5h5\"/></svg>变量更新<span>未读取</span></button>\n        <button id=\"choices-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21v-7L5 7m0 5V7h5m2 7 7-7m-5 0h5v5\"/></svg>行动抉择栏<span>未读取</span></button>\n      </div>\n      <fieldset class=\"hud-update-channel\">\n        <legend>变量更新方式</legend>\n        <div class=\"worldbook-switches\">\n          <button id=\"mvu-inline-channel\" type=\"button\" aria-pressed=\"false\" disabled>随正文 API 更新</button>\n          <button id=\"mvu-extra-channel\" type=\"button\" aria-pressed=\"false\" disabled>额外 API 更新</button>\n        </div>\n        <p>按当前角色绑定的主世界书生效。同一张卡的多个聊天共用。额外 API 的接口与触发条件沿用 MVU 设置。</p>\n        <p id=\"mvu-channel-status\" role=\"status\"></p>\n      </fieldset>\n      <p id=\"worldbook-status\" role=\"status\">正在读取角色世界书…</p>\n      <button id=\"review-worldbook\" type=\"button\">查看世界书版本</button>\n      <p>若全局预设已带选项栏，可在此关闭本卡抉择栏。</p>\n    </div>\n  </section>\n  <dialog id=\"hud-correct\" class=\"hud-sheet\" aria-label=\"更正这条回复的记录\"><div id=\"hud-correct-body\"></div></dialog>\n  <dialog id=\"hud-equipment\" class=\"hud-sheet\" aria-labelledby=\"equipment-heading\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"equipment-heading\">随身行囊</h3><button id=\"equipment-close\" type=\"button\">关闭</button></header>\n    <p id=\"equipment-detail\"></p><div id=\"player-pack\"></div>\n  </dialog>\n  <dialog id=\"camp-recipe-book\" class=\"hud-sheet\" aria-labelledby=\"camp-recipe-title\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"camp-recipe-title\">全部配方</h3><button id=\"camp-recipe-close\" type=\"button\">关闭</button></header>\n    <div id=\"camp-recipe-list\" class=\"hud-cards recipe-cards\"></div>\n  </dialog>\n  <p id=\"adventure-feedback\" role=\"status\"></p><p id=\"level-inline-status\" role=\"status\"></p>\n  <dialog id=\"bg3-level-workshop\" aria-labelledby=\"level-title\">\n    <h2 id=\"level-title\">升级工坊</h2>\n    <label class=\"level-field\">角色<select id=\"level-actor\"></select></label>\n    <p id=\"level-caption\"></p>\n    <button id=\"level-recommend\" type=\"button\">按推荐加点</button>\n    <nav id=\"level-stages\" aria-label=\"升级步骤\"></nav>\n    <div id=\"level-content\" tabindex=\"-1\"></div>\n    <p id=\"level-feedback\" role=\"status\" aria-live=\"polite\"></p>\n    <footer>\n      <button id=\"level-close\" type=\"button\">关闭</button>\n      <button id=\"level-confirm\" type=\"button\">确认完成升级</button>\n    </footer>\n  </dialog>\n  <dialog id=\"hud-lore\" aria-labelledby=\"lore-title\"><h2 id=\"lore-title\">费伦百科</h2><label class=\"level-field\">搜索规则、职业或法术<input id=\"lore-query\" type=\"search\" maxlength=\"400\"></label><div id=\"lore-results\" class=\"hud-cards\"></div><div class=\"hud-actions\"><button id=\"lore-deep\" type=\"button\">请费伦学者深答（不进主聊）</button><button id=\"lore-close\" type=\"button\">关闭</button></div><p id=\"lore-answer\" role=\"status\"></p></dialog>","text/html");
+const template = new DOMParser().parseFromString("\n  <section id=\"bg3-status-hud\" aria-label=\"跑团队伍状态\">\n    <header class=\"hud-top\">\n<svg class=\"starfall\" viewBox=\"0 0 1120 192\" aria-hidden=\"true\" preserveAspectRatio=\"xMidYMid slice\">\n  <defs>\n    <linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"var(--zenith)\"/><stop offset=\".47\" stop-color=\"var(--dusk)\"/><stop offset=\".8\" stop-color=\"var(--dawn)\"/></linearGradient>\n    <radialGradient id=\"aureole\"><stop stop-color=\"#fff9cf\"/><stop offset=\".27\" stop-color=\"var(--dawn)\"/><stop offset=\"1\" stop-color=\"var(--dawn)\" stop-opacity=\"0\"/></radialGradient>\n    <linearGradient id=\"mist\"><stop stop-color=\"#12101e\"/><stop offset=\".4\" stop-color=\"#191426\" stop-opacity=\".8\"/><stop offset=\".61\" stop-color=\"#271730\" stop-opacity=\"0\"/><stop offset=\".76\" stop-color=\"#171121\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#151021\" stop-opacity=\".88\"/></linearGradient>\n    <path id=\"spark\" d=\"M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z\"/>\n    <path id=\"fir\" d=\"M0 0h-16l9-11-5 1 7-10-6 2 7-12-4 1 6-11-4 3 6-22 6 22-4-3 6 11-4-1 7 12-6-2 7 10-5-1 9 11Z\"/>\n    <g id=\"spire\"><path d=\"M-9 0v-39l-3-5h4l2-8 6-29 6 29 2 8h4l-3 5V0Z\"/><path d=\"M-8-44 0-81-3-44ZM-9-39h3V0h-3\" fill=\"#98566b\" opacity=\".73\"/><path stroke=\"#ffdf9f\" stroke-width=\"2\" d=\"M-3-34v6m6-6v6m-6 9v4m6-4v4\"/><path stroke=\"currentColor\" d=\"M0-79v-12\"/><path d=\"M0-91q6-2 11 1l9-1-8 4-12 1Z\"/></g>\n    <g id=\"wood\"><use href=\"#fir\" transform=\"translate(0 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(12 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(24 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(36 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(48 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(60 0) scale(0.8)\"/><use href=\"#fir\" transform=\"translate(72 0) scale(0.45)\"/><use href=\"#fir\" transform=\"translate(84 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(96 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(108 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(120 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(132 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(144 0) scale(0.8)\"/></g>\n  </defs>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#sky)\"/>\n  <ellipse cx=\"690\" cy=\"105\" rx=\"246\" ry=\"170\" fill=\"url(#aureole)\"/>\n  <g fill=\"#fff3c3\"><circle cx=\"49\" cy=\"5\" r=\"1\"/><circle cx=\"230\" cy=\"22\" r=\"0.6\"/><circle cx=\"411\" cy=\"73\" r=\"0.6\"/><circle cx=\"592\" cy=\"41\" r=\"1\"/><circle cx=\"773\" cy=\"43\" r=\"0.6\"/><circle cx=\"954\" cy=\"79\" r=\"0.6\"/><circle cx=\"35\" cy=\"32\" r=\"1\"/><circle cx=\"216\" cy=\"19\" r=\"0.6\"/><circle cx=\"397\" cy=\"40\" r=\"0.6\"/><circle cx=\"578\" cy=\"95\" r=\"1\"/><circle cx=\"759\" cy=\"67\" r=\"0.6\"/><circle cx=\"940\" cy=\"73\" r=\"0.6\"/><circle cx=\"21\" cy=\"113\" r=\"1\"/><circle cx=\"202\" cy=\"70\" r=\"0.6\"/><circle cx=\"383\" cy=\"61\" r=\"0.6\"/><circle cx=\"564\" cy=\"86\" r=\"1\"/><circle cx=\"745\" cy=\"28\" r=\"0.6\"/><circle cx=\"926\" cy=\"4\" r=\"0.6\"/><circle cx=\"7\" cy=\"14\" r=\"1\"/><circle cx=\"188\" cy=\"58\" r=\"0.6\"/><circle cx=\"369\" cy=\"19\" r=\"0.6\"/><circle cx=\"550\" cy=\"14\" r=\"1\"/><circle cx=\"731\" cy=\"43\" r=\"0.6\"/><circle cx=\"912\" cy=\"106\" r=\"0.6\"/><circle cx=\"1093\" cy=\"86\" r=\"1\"/><circle cx=\"174\" cy=\"100\" r=\"0.6\"/><circle cx=\"355\" cy=\"31\" r=\"0.6\"/><circle cx=\"536\" cy=\"113\" r=\"1\"/><circle cx=\"717\" cy=\"112\" r=\"0.6\"/><circle cx=\"898\" cy=\"28\" r=\"0.6\"/><circle cx=\"1079\" cy=\"95\" r=\"1\"/><circle cx=\"160\" cy=\"79\" r=\"0.6\"/><circle cx=\"341\" cy=\"97\" r=\"0.6\"/><circle cx=\"522\" cy=\"32\" r=\"1\"/><circle cx=\"703\" cy=\"1\" r=\"0.6\"/><circle cx=\"884\" cy=\"4\" r=\"0.6\"/><circle cx=\"1065\" cy=\"41\" r=\"1\"/><circle cx=\"146\" cy=\"112\" r=\"0.6\"/><circle cx=\"327\" cy=\"100\" r=\"0.6\"/><circle cx=\"508\" cy=\"5\" r=\"1\"/><circle cx=\"689\" cy=\"61\" r=\"0.6\"/><circle cx=\"870\" cy=\"34\" r=\"0.6\"/></g>\n  <g class=\"glints\" fill=\"#ffefbf\"><use href=\"#spark\" x=\"454\" y=\"32\"/><use href=\"#spark\" x=\"594\" y=\"62\"/><use href=\"#spark\" x=\"863\" y=\"28\"/><use href=\"#spark\" x=\"970\" y=\"63\"/><use href=\"#spark\" x=\"300\" y=\"20\"/></g>\n  <circle cx=\"690\" cy=\"99\" r=\"51\" fill=\"#fff7cd\"/>\n  <g transform=\"translate(690 99)\" fill=\"none\" stroke=\"#fff2b6\">\n    <circle r=\"58\"/><circle r=\"86\" stroke-width=\".6\"/>\n    <g class=\"orrery\"><circle r=\"65\" stroke-width=\"4\" stroke-dasharray=\"1 5\"/><circle r=\"77\" stroke-dasharray=\"42 6 2 10\"/>\n    <path transform=\"rotate(0)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(45)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(90)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(135)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(180)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(225)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(270)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(315)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/></g>\n  </g>\n  <path fill=\"var(--dusk)\" opacity=\".52\" d=\"M0 100 346 65 448 93 480 68 492 76 530 52 567 91 578 85 627 117 690 97 710 100 780 64 820 86 890 49 950 83 1000 39 1120 91V192H0Z\"/>\n  <path fill=\"#473651\" opacity=\".66\" d=\"M0 126 285 45 452 122 484 97 504 107 568 75 590 101 637 129 685 113 739 129 833 103 858 67 906 98 998 68 1120 127V192H0Z\"/>\n  <path fill=\"#31263f\" d=\"M0 124 325 88 412 111 466 126 514 110 548 130 582 121 633 145 697 149 774 120 889 134 952 98 1120 116V192H0Z\"/>\n  <g fill=\"#211b31\" color=\"#211b31\">\n    <path d=\"M619 192 648 157 682 149 709 132 724 132V98h15v-8h13V70h14v14h18V69h18v21h17v12h12v22l20 7 4 7 53 12 81 42Z\"/>\n    <use href=\"#spire\" transform=\"translate(781 112) scale(1.14)\"/><use href=\"#spire\" transform=\"translate(753 120) scale(.9)\"/>\n    <use href=\"#spire\" transform=\"translate(804 115) scale(.76)\"/><use href=\"#spire\" transform=\"translate(731 126) scale(.56)\"/>\n    <use href=\"#spire\" transform=\"translate(828 129) scale(.69)\"/><use href=\"#spire\" transform=\"translate(766 136) scale(.69)\"/>\n    <path d=\"M657 140Q688 149 728 113v9q-36 30-71 22Z\"/><path stroke=\"#211b31\" fill=\"none\" d=\"M656 131q34 13 70-30m-62 33v8m13-9v9m14-14v10m15-18v9\"/>\n    <path stroke=\"#fbd490\" stroke-width=\"2\" d=\"M746 106v5m40-15v8m5-8v8m-2 7v5m21-12v5m4-5v5m-84 9v6\"/>\n    <use href=\"#wood\" transform=\"translate(405 156) scale(.75)\"/><use href=\"#wood\" transform=\"translate(843 150) scale(.64)\"/>\n  </g>\n  <path fill=\"#151321\" d=\"M0 127 266 99 383 123 481 140 604 151 630 162 699 177 843 136 932 111 1120 127V192H0Z\"/>\n  <g fill=\"#151321\"><use href=\"#wood\" transform=\"translate(279 147) scale(1.55)\"/><use href=\"#wood\" transform=\"translate(898 139) scale(1.3)\"/><use href=\"#wood\" transform=\"translate(517 166) scale(.67)\"/></g>\n  <path fill=\"none\" stroke=\"#372843\" stroke-width=\"1.6\" d=\"M610 77q7-2 11 5 2-7 12-9m-56-25q6 0 9 4 3-5 8-5m39 12q6 0 10 5 2-6 9-6\"/>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#mist)\"/>\n</svg>\n      <div class=\"hud-location\"><svg class=\"compass\" viewBox=\"-55 -55 110 110\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\">\n <circle r=\"44\"/><circle r=\"40\" stroke-dasharray=\"1 3\" stroke-width=\"3\"/><circle r=\"33\"/>\n <path d=\"M0-53 9-13 31-31 15-7 48 0 15 7 31 31 9 13 0 53-9 13-31 31-15 7-48 0-15-7-31-31-9-13Z\" fill=\"#2b1e39\"/>\n <path d=\"M0-51V0L9-13ZM46 0H0l15 7ZM0 51V0l-9 13ZM-46 0H0l-15-7Z\" fill=\"currentColor\"/>\n <path d=\"M0-17 12 0 0 17-12 0Z\" fill=\"#893f40\"/><path d=\"M0-10 6 0 0 10-6 0Z\" fill=\"#ffdea5\"/>\n</svg><div class=\"campaign\">博德之门3</div>\n      <h2 id=\"location\">队伍状态</h2>\n      <p id=\"scene\" class=\"sr-only\" role=\"status\">等待本楼层的变量</p>\n      <p id=\"hud-area\"></p>\n      </div>\n      <div class=\"hud-actions hud-tools\"><button id=\"lore-open\" type=\"button\" aria-label=\"费伦百科\">百科</button><button id=\"hud-theme\" type=\"button\" aria-label=\"切换到羊皮昼\">夜间</button></div>\n      <div class=\"scene-chips\"><span id=\"hud-time\" class=\"hud-badge\" data-tone=\"violet\"></span><span id=\"hud-day\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"rest\" class=\"hud-badge\" data-tone=\"green\"></span><span id=\"hud-supplies\" class=\"hud-badge\" data-tone=\"blue\"></span><span id=\"hud-scene-tone\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"hud-combat-chip\" class=\"hud-badge\" data-tone=\"red\" hidden></span><span id=\"hud-recent-action\" class=\"hud-badge\" data-tone=\"blue\"></span></div>\n    </header>\n    <div class=\"hud-tabs\" role=\"group\" aria-label=\"状态栏栏目\">\n      <button id=\"hud-tab-player\" type=\"button\" aria-controls=\"hud-player\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-4 3-6 7-6s7 2 7 6Z\"/></svg>主角</button>\n      <button id=\"hud-tab-team\" type=\"button\" aria-controls=\"hud-team\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 7c0-3 2-5 6-5s6 2 6 5ZM16 6a3 3 0 0 1 0 6m1 2c3 0 4 2 4 5\"/></svg>队伍</button>\n      <button id=\"hud-tab-camp\" type=\"button\" aria-controls=\"hud-camp\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m12 4 9 16H3L12 4Zm0 6-3 10h6l-3-10Z\"/></svg>营地</button>\n      <button id=\"hud-tab-quests\" type=\"button\" aria-controls=\"hud-quests\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 4h14v16H5Zm3 4h8m-8 4h8m-8 4h4\"/></svg>任务</button>\n      <button id=\"hud-tab-map\" type=\"button\" aria-controls=\"hud-map\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15\"/></svg>地图</button>\n      <button id=\"hud-tab-world\" type=\"button\" aria-controls=\"hud-world\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 6C9 4 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-1-9 1Zm0 0v14\"/></svg>世界</button>\n    </div>\n    <div class=\"quick-roster\">\n      <div id=\"hud-quick-combat\"></div>\n      <div id=\"hud-quick-party\"></div>\n    </div>\n    <section id=\"hud-encounter\" class=\"hud-panel\" aria-labelledby=\"encounter-title\" hidden>\n      <h3 id=\"encounter-title\"></h3><p id=\"encounter-result\" role=\"status\"></p>\n      <div id=\"encounter-units\" class=\"hud-cards\"></div>\n      <p id=\"encounter-focus\"></p>\n    </section>\n    <p id=\"hud-sync\" class=\"hud-sync\" role=\"status\" hidden>正在将本轮战况与消耗记入剑湾手札…</p>\n    <section id=\"hud-turn-brief\" class=\"turn-brief-card\" aria-label=\"本轮检定与回合简报\" hidden>\n      <header class=\"turn-brief-head\"><strong id=\"brief-title\"></strong><span id=\"brief-mode\"></span><span id=\"brief-source\"></span></header>\n      <div id=\"brief-roll-row\" class=\"turn-brief-roll\" hidden><span id=\"brief-die\" class=\"brief-die\"></span><span id=\"brief-math\"></span><strong id=\"brief-seal\" class=\"brief-seal\"></strong></div>\n      <p id=\"brief-summary\" hidden></p><p id=\"brief-encounter\" hidden></p>\n      <ul id=\"hud-turn-lines\"></ul>\n      <details id=\"brief-more\" hidden><summary id=\"brief-more-title\"></summary><ul id=\"brief-more-lines\"></ul></details>\n    </section>\n      <aside id=\"hud-roll\" hidden><details id=\"roll-record\"><summary><span class=\"record-label\">最近检定　</span><span id=\"roll-caption\"></span></summary>\n        <div class=\"roll\" id=\"roll-card\"><div id=\"roll-face\"><svg viewBox=\"0 0 72 72\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M36 5 62 20 62 51 36 67 10 51 10 20Z\"/><path d=\"M36 5 16 43 56 43Z M16 43 36 67 56 43 M10 20 26 23 M46 23 62 20 M10 51 16 43 M56 43 62 51\"/></svg><strong id=\"roll-number\"></strong></div><div><h3>最近检定</h3><p id=\"roll\"></p><p id=\"outcome\"></p><p id=\"roll-meta\" class=\"hud-badge\"></p></div></div>\n        </details><div id=\"roll-actions\" class=\"hud-actions\" hidden><button id=\"dice-inspiration\" type=\"button\" hidden>激励重骰</button><button id=\"dice-lucky\" type=\"button\" hidden>幸运改命</button><div id=\"roll-trait-actions\" class=\"hud-actions\"></div></div>\n      </aside>\n    <details id=\"hud-shortcuts\" class=\"hud-shortcuts\" hidden>\n      <summary>剑湾快捷入口 <span id=\"hud-shortcut-hp\"></span></summary>\n      <div class=\"hud-actions\">\n        <button type=\"button\" data-shortcut=\"player\">主角状态</button>\n        <button type=\"button\" data-shortcut=\"encounter\">当前战局</button>\n        <button type=\"button\" data-shortcut=\"map\">剑湾舆图</button>\n        <button type=\"button\" data-shortcut=\"correct\">纠正本轮</button>\n      </div>\n    </details>\n\n    <div id=\"summary\" class=\"summary\" hidden>\n      <div id=\"hud-player\" class=\"hud-panel\">\n        <div class=\"hud-player-header\">\n          <span id=\"player-portrait\" hidden></span><span class=\"portrait-seal\" aria-hidden=\"true\"><svg class=\"compass\" viewBox=\"0 0 90 104\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\">\n  <path d=\"M45 7 75 23v28Q74 72 45 94 16 72 15 51V23Z\" fill=\"#1c182a\"/>\n  <path d=\"M45 13 70 26v25Q68 70 45 87 22 70 20 51V26Z\" stroke-opacity=\".55\"/>\n  <path d=\"M45 70 38 49 13 33 5 18 30 31 45 46 60 31 85 18 77 33 52 49Z\" fill=\"#b98649\"/>\n  <path d=\"M32 50 8 36 16 49 35 58ZM58 50 82 36 74 49 55 58ZM45 24 52 36 45 46 38 36Z\" fill=\"#f2d08e\"/>\n  <path d=\"M45 44 52 54 45 78 38 54Z\" fill=\"#98354c\"/><path d=\"M45 46v25\" stroke=\"#faba87\"/>\n</svg></span>\n          <div><h3 id=\"player\"></h3><p id=\"player-career\" class=\"hud-career\"></p><p id=\"hero-background\" hidden></p></div>\n          <button id=\"hud-correct-open\" type=\"button\">纠正本轮</button>\n        </div>\n        <p id=\"hud-correct-status\" role=\"status\"></p>\n        <div class=\"player-overview\">\n          <section class=\"player-card\">\n            <h4>生命与战力</h4><div id=\"player-combat\"></div><p id=\"player-inspiration\"></p>\n            <div id=\"player-effects\"></div>\n          </section>\n          <section class=\"player-card\">\n            <h4>穿戴装备</h4><dl id=\"player-worn\"></dl>\n            <button id=\"player-equipment\" type=\"button\" aria-haspopup=\"dialog\">随身行囊</button>\n          </section>\n        </div>\n        <h4 class=\"folio-title\">六维属性</h4><div id=\"player-abilities\" class=\"ability-bars\" aria-label=\"六维属性\"></div>\n        <div id=\"player-xp\"></div>\n        <details class=\"hud-dossier player-dossier\">\n          <summary>角色详情与其他能力</summary>\n          <div id=\"player-milestone\"></div>\n          <div class=\"player-detail-grid\">\n            <section id=\"player-race-detail\" hidden><h4>种族天赋与熟练</h4><div id=\"player-race-summary\" class=\"player-notes\"></div></section>\n            <section id=\"player-background-detail\" hidden><h4>人物笔记与背景</h4><div id=\"player-background-notes\" class=\"player-notes\"></div></section>\n            <section id=\"player-trait-detail\" hidden></section>\n            <section id=\"player-effect-detail\" hidden><h4>状态与专注详情</h4><div id=\"player-effect-full\"></div></section>\n            <section><h4>法表与特性</h4><pre id=\"player-build\"></pre></section>\n            <section><h4>寄生虫异能</h4><div id=\"hud-tadpole\"></div></section>\n            <section><h4>剑湾资产</h4><div id=\"player-assets\" class=\"hud-cards\"></div><div id=\"player-asset-actions\"><section id=\"hud-act1-asset\" class=\"act1-asset\" aria-label=\"剑湾实用资产\" hidden></section></div></section>\n          </div>\n        </details>\n      </div>\n      <div id=\"hud-team\" class=\"hud-panel\" hidden><h3>随行队伍</h3><p id=\"party-reserve\"></p><div id=\"party\" class=\"hud-cards\"></div><h3>临时友方</h3><div id=\"hud-temporary-allies\" class=\"hud-cards\"></div><h3>营地待命</h3><div id=\"party-reserves\" class=\"hud-cards\"></div><h3>远方亲友</h3><div id=\"hud-relations\" class=\"hud-cards\"></div></div>\n      <div id=\"hud-camp\" class=\"hud-panel\" hidden>\n        <section class=\"hud-section\"><h3>营地整备</h3><p id=\"camp-budget\"></p><p id=\"camp-traits\" hidden></p>\n          <div class=\"hud-actions\"><button id=\"camp-short\" type=\"button\">短休</button><button id=\"camp-long\" type=\"button\">长休（耗 40 补给）</button></div>\n        </section>\n        <section class=\"hud-section\">\n          <div class=\"hud-section-heading\"><h3>炼金与涂油</h3><button id=\"camp-recipe-open\" type=\"button\" aria-haspopup=\"dialog\">查看全部配方</button></div>\n          <p id=\"camp-recipes-empty\">材料不足，暂时没有可炼制的配方。</p>\n          <div id=\"camp-recipes\" class=\"hud-cards recipe-cards\"></div>\n        </section>\n        <section id=\"camp-roster\" class=\"hud-section\"><h3>驻营同伴</h3><p id=\"camp-names\"></p></section><div id=\"camp-asset-actions\"></div>\n      </div>\n      <div id=\"hud-quests\" class=\"hud-panel\" hidden><h3>活跃任务</h3><div id=\"hud-tasks\" class=\"hud-cards\"></div><details><summary>已完结归档任务</summary><div id=\"hud-task-archive\" class=\"hud-cards\"></div></details><h3>章节关键抉择</h3><ol id=\"hud-decisions\"></ol></div>\n\n      <section id=\"hud-map\" class=\"hud-panel\" aria-label=\"旅途地图\" hidden><div id=\"act1-map\"></div></section>\n    </div>\n    <div id=\"hud-world\" class=\"worldbook-controls hud-panel\" role=\"group\" aria-label=\"模型设置\" hidden>\n      <h3>势力暗涌</h3><div id=\"hud-factions\" class=\"hud-cards\"></div><h3>剑湾传闻</h3><div id=\"hud-rumors\" class=\"hud-cards\"></div><p id=\"hud-tone\"></p>\n      <div class=\"worldbook-switches\">\n        <button id=\"projection-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0\"/></svg>状态投影<span>未读取</span></button>\n        <button id=\"updates-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 6a8 8 0 0 1-14 4l-2-2m0 5v-5h5\"/></svg>变量更新<span>未读取</span></button>\n        <button id=\"choices-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21v-7L5 7m0 5V7h5m2 7 7-7m-5 0h5v5\"/></svg>行动抉择栏<span>未读取</span></button>\n      </div>\n      <fieldset class=\"hud-update-channel\">\n        <legend>变量更新方式</legend>\n        <div class=\"worldbook-switches\">\n          <button id=\"mvu-inline-channel\" type=\"button\" aria-pressed=\"false\" disabled>随正文 API 更新</button>\n          <button id=\"mvu-extra-channel\" type=\"button\" aria-pressed=\"false\" disabled>额外 API 更新</button>\n        </div>\n        <p>按当前角色绑定的主世界书生效。同一张卡的多个聊天共用。额外 API 的接口与触发条件沿用 MVU 设置。</p>\n        <p id=\"mvu-channel-status\" role=\"status\"></p>\n      </fieldset>\n      <p id=\"worldbook-status\" role=\"status\">正在读取角色世界书…</p>\n      <button id=\"review-worldbook\" type=\"button\">查看世界书版本</button>\n      <p>若全局预设已带选项栏，可在此关闭本卡抉择栏。</p>\n    </div>\n  </section>\n  <dialog id=\"hud-correct\" class=\"hud-sheet\" aria-label=\"更正这条回复的记录\"><div id=\"hud-correct-body\"></div></dialog>\n  <dialog id=\"hud-equipment\" class=\"hud-sheet\" aria-labelledby=\"equipment-heading\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"equipment-heading\">随身行囊</h3><button id=\"equipment-close\" type=\"button\">关闭</button></header>\n    <p id=\"equipment-detail\"></p><div id=\"player-pack\"></div>\n  </dialog>\n  <dialog id=\"camp-recipe-book\" class=\"hud-sheet\" aria-labelledby=\"camp-recipe-title\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"camp-recipe-title\">全部配方</h3><button id=\"camp-recipe-close\" type=\"button\">关闭</button></header>\n    <div id=\"camp-recipe-list\" class=\"hud-cards recipe-cards\"></div>\n  </dialog>\n  <p id=\"adventure-feedback\" role=\"status\"></p><p id=\"level-inline-status\" role=\"status\"></p>\n  <dialog id=\"bg3-level-workshop\" aria-labelledby=\"level-title\">\n    <h2 id=\"level-title\">升级工坊</h2>\n    <label class=\"level-field\">角色<select id=\"level-actor\"></select></label>\n    <p id=\"level-caption\"></p>\n    <button id=\"level-recommend\" type=\"button\">按推荐加点</button>\n    <nav id=\"level-stages\" aria-label=\"升级步骤\"></nav>\n    <div id=\"level-content\" tabindex=\"-1\"></div>\n    <p id=\"level-feedback\" role=\"status\" aria-live=\"polite\"></p>\n    <footer>\n      <button id=\"level-close\" type=\"button\">关闭</button>\n      <button id=\"level-confirm\" type=\"button\">确认完成升级</button>\n    </footer>\n  </dialog>\n  <dialog id=\"hud-lore\" aria-labelledby=\"lore-title\"><h2 id=\"lore-title\">费伦百科</h2><label class=\"level-field\">搜索规则、职业或法术<input id=\"lore-query\" type=\"search\" maxlength=\"400\"></label><div id=\"lore-results\" class=\"hud-cards\"></div><div class=\"hud-actions\"><button id=\"lore-deep\" type=\"button\">请费伦学者深答（不进主聊）</button><button id=\"lore-close\" type=\"button\">关闭</button></div><p id=\"lore-answer\" role=\"status\"></p></dialog>","text/html");
 ctx.root.replaceChildren(...template.body.childNodes);
 const openingWorldbookEntries = [
   { button: 'projection-switch', id: 'WB-CORE-03', title: '[状态投影] 当前跑团状态', label: '状态投影' },
@@ -828,6 +828,315 @@ function advanceFactionsAfterUpdate(state, before) {
   return updateFirstActClocks(state, clockEdited ? 0 : Math.max(0, days));
 }
 
+// Authoritative ancestry parser, mechanical racial rules, and DM/HUD projections.
+// Derived purely from canonical actor fields (actor.种族 / 等级 / 六维属性) so old saves need no migration.
+
+let configuredRaceCatalog = [];
+
+function compactRaceCatalog(raceGroups) {
+  if (!Array.isArray(raceGroups)) return [];
+  if (raceGroups.length && !Array.isArray(raceGroups[0]?.items)) {
+    return raceGroups.filter(item => item && typeof item.name === 'string');
+  }
+  return raceGroups.flatMap(group => (group?.items ?? []).map(item => ({
+    name: item.name,
+    source: item.source ?? '',
+    summary: item.summary ?? '',
+    subraces: Array.isArray(item.subraces) ? item.subraces : [],
+    subraceDetails: item.subraceDetails && typeof item.subraceDetails === 'object' ? item.subraceDetails : {},
+  })));
+}
+
+function configureRaceCatalog(raceGroups) {
+  configuredRaceCatalog = compactRaceCatalog(raceGroups);
+  return configuredRaceCatalog;
+}
+
+function racialShortKey(value) {
+  return String(value ?? '').split(/[（(]/u)[0].trim();
+}
+
+function splitTrailingParen(text) {
+  const str = String(text ?? '').trim();
+  if (!str || !/[）)]$/u.test(str)) return null;
+  let depth = 0;
+  for (let i = str.length - 1; i >= 0; i--) {
+    const ch = str[i];
+    if (ch === '）' || ch === ')') depth++;
+    else if (ch === '（' || ch === '(') {
+      depth--;
+      if (depth === 0) {
+        const head = str.slice(0, i).trim();
+        const inner = str.slice(i + 1, -1).trim();
+        return head ? { head, inner } : null;
+      }
+    }
+  }
+  return null;
+}
+
+const isSourceTag = inner => !/^[\u4e00-\u9fff]/u.test(inner);
+
+function parseAncestry(raceValue, subraceValue = '', raceCatalog = configuredRaceCatalog) {
+  const catalog = raceCatalog?.length ? compactRaceCatalog(raceCatalog) : configuredRaceCatalog;
+  const rawRace = String(raceValue ?? '').trim();
+  const explicitSub = String(subraceValue ?? '').trim();
+  let race = rawRace;
+  let subrace = explicitSub;
+  if (!subrace && rawRace) {
+    const exactRace = catalog.find(entry => entry.name === rawRace);
+    if (!exactRace) {
+      const split = splitTrailingParen(rawRace);
+      if (split) {
+        const headKnown = catalog.some(entry => entry.name === split.head || racialShortKey(entry.name) === split.head);
+        const innerIsSub = catalog.some(entry => entry.subraces?.includes(split.inner));
+        if (headKnown || innerIsSub || !isSourceTag(split.inner)) {
+          race = split.head;
+          subrace = split.inner;
+        }
+      }
+    }
+  }
+  const baseRace = racialShortKey(race);
+  const baseSubrace = racialShortKey(subrace);
+  const tags = new Set([rawRace, race, baseRace, subrace, baseSubrace].filter(Boolean));
+  return { rawRace, race, subrace, baseRace, baseSubrace, tags };
+}
+
+function resolveRacialCatalogEntry(raceValue, subraceValue = '', raceCatalog = configuredRaceCatalog) {
+  const catalog = raceCatalog?.length ? compactRaceCatalog(raceCatalog) : configuredRaceCatalog;
+  const parsed = parseAncestry(raceValue, subraceValue, catalog);
+  if (!parsed.rawRace && !parsed.subrace) return null;
+  const byExactRace = catalog.find(entry => entry.name === parsed.race || entry.name === parsed.rawRace);
+  if (byExactRace) {
+    const matchedSub = parsed.subrace
+      ? (byExactRace.subraces.find(name => name === parsed.subrace || racialShortKey(name) === parsed.baseSubrace) ?? '')
+      : '';
+    return {
+      raceEntry: byExactRace,
+      raceName: byExactRace.name,
+      subraceName: matchedSub,
+      source: byExactRace.source,
+      summary: byExactRace.summary,
+      subraceDetail: matchedSub ? (byExactRace.subraceDetails?.[matchedSub] ?? '') : '',
+    };
+  }
+  const bySubrace = catalog.find(entry =>
+    entry.subraces.some(name => name === parsed.rawRace || racialShortKey(name) === parsed.baseRace));
+  if (bySubrace) {
+    const matchedSub = bySubrace.subraces.find(name => name === parsed.rawRace || racialShortKey(name) === parsed.baseRace) ?? '';
+    return {
+      raceEntry: bySubrace,
+      raceName: bySubrace.name,
+      subraceName: matchedSub,
+      source: bySubrace.source,
+      summary: bySubrace.summary,
+      subraceDetail: matchedSub ? (bySubrace.subraceDetails?.[matchedSub] ?? '') : '',
+    };
+  }
+  const byShortRace = catalog.find(entry => racialShortKey(entry.name) === parsed.baseRace);
+  if (byShortRace) {
+    const matchedSub = parsed.subrace
+      ? (byShortRace.subraces.find(name => name === parsed.subrace || racialShortKey(name) === parsed.baseSubrace) ?? '')
+      : '';
+    return {
+      raceEntry: byShortRace,
+      raceName: byShortRace.name,
+      subraceName: matchedSub,
+      source: byShortRace.source,
+      summary: byShortRace.summary,
+      subraceDetail: matchedSub ? (byShortRace.subraceDetails?.[matchedSub] ?? '') : '',
+    };
+  }
+  return null;
+}
+
+function racialAcRules(raceValue) {
+  const { tags } = parseAncestry(raceValue);
+  if (tags.has('龟人')) {
+    return { fixedUnarmored: 17, bonus: 0, label: '龟人天生龟壳（未穿甲固定 AC 17，可持盾）' };
+  }
+  if (tags.has('机关人')) {
+    return { bonus: 1, label: '机关人战锻构装体（天生护甲 AC +1）' };
+  }
+  if (tags.has('蜥蜴人') || tags.has('自动人偶') || tags.has('螳螂人')) {
+    return { naturalUnarmoredBase: 13, naturalAbility: '敏捷', bonus: 0, label: '天生自然护甲（未穿甲 AC 13 + 敏捷修正）' };
+  }
+  if (tags.has('象人')) {
+    return { naturalUnarmoredBase: 12, naturalAbility: '体质', bonus: 0, label: '象人厚皮护甲（未穿甲 AC 12 + 体质修正）' };
+  }
+  return { bonus: 0 };
+}
+
+function racialHpPerLevel(raceValue) {
+  const { tags } = parseAncestry(raceValue);
+  return tags.has('黄金矮人') ? 1 : 0;
+}
+
+function racialInitiativeBonus(actor) {
+  const { tags } = parseAncestry(actor?.种族 ?? actor?.race, actor?.subrace);
+  if (!tags.has('兔人')) return 0;
+  return 2 + Math.floor(((actor?.等级 ?? 1) - 1) / 4);
+}
+
+function hasHalflingLucky(raceValue) {
+  const { tags } = parseAncestry(raceValue);
+  return ['半身人', '轻足半身人', '壮心半身人', '鬼智半身人'].some(name => tags.has(name));
+}
+
+function applyHalflingLucky(actor, dieValue, roll) {
+  if (dieValue !== 1 || !hasHalflingLucky(actor?.种族)) {
+    return { value: dieValue, rerolled: false };
+  }
+  const reroll = roll(20);
+  return { value: reroll, rerolled: true, from: 1 };
+}
+
+const poisonResistAncestries = ['矮人', '黄金矮人', '盾矮人', '灰矮人', '壮心半身人', '机关人', '重生者', '蛇人', '土灵'];
+
+function racialCheckAdvantage(raceValue, check) {
+  if (!raceValue || !check) return null;
+  const { tags } = parseAncestry(raceValue);
+  if (check === '隐匿') {
+    if (tags.has('轻足半身人')) return '轻足半身人隐匿优势';
+    if (tags.has('螳螂人') && tags.has('星界猎手')) return '螳螂人变色甲壳隐匿优势';
+  }
+  if (check === '毒素豁免' && poisonResistAncestries.some(name => tags.has(name))) {
+    return '种族毒素豁免优势';
+  }
+  if (check === '死亡豁免' && tags.has('重生者')) {
+    return '重生者死亡豁免优势';
+  }
+  return null;
+}
+
+function hasVariantHumanFreeFeat(raceValue, subraceValue = '') {
+  const { tags } = parseAncestry(raceValue, subraceValue);
+  return tags.has('变体人类');
+}
+
+function racialRecommendedSkills(raceValue, subraceValue = '') {
+  const { tags } = parseAncestry(raceValue, subraceValue);
+  const picks = [];
+  const add = (...skills) => { for (const s of skills) if (!picks.includes(s)) picks.push(s); };
+  if (tags.has('木精灵')) add('察觉', '隐匿');
+  else if (tags.has('精灵') || tags.has('卓尔') || tags.has('高精灵') || tags.has('海精灵') || tags.has('雅灵') || tags.has('影灵') || tags.has('星界精灵')) add('察觉');
+  if (tags.has('半木精灵')) add('隐匿');
+  if (tags.has('半兽人')) add('威吓');
+  if (tags.has('斑猫人')) add('察觉', '隐匿');
+  if (tags.has('兔人')) add('察觉');
+  if (tags.has('枭人') || tags.has('熊地精') || tags.has('地精')) add('隐匿');
+  if (tags.has('歌利亚')) add('运动');
+  if (tags.has('狮人')) add('运动', '威吓', '察觉', '求生');
+  if (tags.has('科尔族')) add('运动', '体操');
+  if (tags.has('龟人')) add('求生');
+  if (tags.has('蜥蜴人')) add('察觉', '隐匿', '自然', '求生', '驯兽');
+  if (tags.has('人马')) add('驯兽', '医药', '自然', '求生');
+  if (tags.has('半羊人')) add('表演', '游说');
+  if (tags.has('以太裔')) add('威吓');
+  return picks;
+}
+
+function racialCantripHint(raceValue, subraceValue = '') {
+  const { tags } = parseAncestry(raceValue, subraceValue);
+  if (tags.has('高精灵') || tags.has('半高精灵')) return '自带 1 个法师戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('卓尔') || tags.has('席德瑞恩卓尔') || tags.has('罗丝誓约卓尔') || tags.has('半卓尔')) return '自带舞光术/光系戏法（切至「戏法」分类可挑选）';
+  if (tags.has('阿斯蒙蒂斯提夫林') || tags.has('扎瑞尔提夫林')) return '自带奇术戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('梅菲斯特提夫林') || tags.has('吉斯洋基人') || tags.has('吉斯泽莱人')) return '自带法师之手戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('森林侏儒')) return '自带初级幻影戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('妖精')) return '自带德鲁伊伎俩戏法（切至「戏法」分类可直接挑选）';
+  if (tags.has('提夫林')) return '提夫林血脉自带 1 个种族戏法（如奇术或法师之手，切至「戏法」分类挑选）';
+  if (tags.has('星界精灵')) return '自带 1 个光系戏法（切至「戏法」分类可挑选）';
+  if (tags.has('狗头人')) return '龙血狗头人可选 1 个额外术士戏法（切至「戏法」分类挑选）';
+  if (tags.has('狐人')) return '沙海行商队可选 1 个应急伤害戏法（切至「戏法」分类挑选）';
+  return '当前种族含额外 1 个种族戏法名额（切至「戏法」分类可挑选）';
+}
+
+function racialProficiencyGrants(raceValue) {
+  const { baseRace, baseSubrace, tags } = parseAncestry(raceValue);
+  const weapons = new Set();
+  const armor = new Set();
+  const has = (...names) => names.some(name => tags.has(name));
+  if (has('半精灵', '半高精灵', '半木精灵', '半卓尔') || (baseRace === '人类' && (!baseSubrace || baseSubrace === '标准人类')) || has('标准人类')) {
+    ['矛', '长矛', '长柄刀', '戟', '长戟', '长柄斧', '战戟'].forEach(name => weapons.add(name));
+    ['轻甲', '盾牌'].forEach(name => armor.add(name));
+  }
+  if (has('高精灵', '木精灵') || (baseRace === '精灵' && !baseSubrace)) {
+    ['长剑', '短剑', '短弓', '长弓'].forEach(name => weapons.add(name));
+  }
+  if (has('卓尔', '席德瑞恩卓尔', '罗丝誓约卓尔')) {
+    ['细剑', '短剑', '手弩'].forEach(name => weapons.add(name));
+  }
+  if (has('矮人', '盾矮人', '黄金矮人', '灰矮人')) {
+    ['战斧', '手斧', '轻锤', '战锤'].forEach(name => weapons.add(name));
+  }
+  if (has('盾矮人')) {
+    ['轻甲', '中甲'].forEach(name => armor.add(name));
+  }
+  if (baseRace === '吉斯洋基人' && (!baseSubrace || baseSubrace === '吉斯洋基人')) {
+    ['短剑', '长剑', '巨剑'].forEach(name => weapons.add(name));
+    ['轻甲', '中甲'].forEach(name => armor.add(name));
+  }
+  if (baseRace === '吉夫河马人') {
+    weapons.add('火器');
+  }
+  return { weapons: [...weapons], armor: [...armor] };
+}
+
+function racialMechanicalHighlights(actor) {
+  const raceValue = actor?.种族;
+  if (!raceValue || /^(?:待定|未知)$/.test(String(raceValue).trim())) return [];
+  const items = [];
+  const { weapons, armor } = racialProficiencyGrants(raceValue);
+  if (armor.length) items.push('护甲熟练：' + armor.join('、'));
+  if (weapons.length) items.push('武器熟练：' + weapons.join('、'));
+  const ac = racialAcRules(raceValue);
+  if (ac.label) items.push(ac.label);
+  const hp = racialHpPerLevel(raceValue);
+  if (hp) items.push(`矮人韧性（每级生命上限 +${hp}）`);
+  const init = racialInitiativeBonus(actor);
+  if (init) items.push(`野兔扳机（先攻 +${init}）`);
+  if (hasHalflingLucky(raceValue)) items.push('半身人幸运（检定掷出自然 1 自动重掷）');
+  const stealthAdv = racialCheckAdvantage(raceValue, '隐匿');
+  if (stealthAdv) items.push(stealthAdv);
+  const poisonAdv = racialCheckAdvantage(raceValue, '毒素豁免');
+  if (poisonAdv) items.push(poisonAdv);
+  const deathAdv = racialCheckAdvantage(raceValue, '死亡豁免');
+  if (deathAdv) items.push(deathAdv);
+  return items;
+}
+
+function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
+  const raceValue = String(actor?.种族 ?? '').trim();
+  if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return '';
+  const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
+  const textParts = [];
+  if (resolved?.summary) textParts.push(resolved.summary);
+  if (resolved?.subraceDetail && resolved.subraceDetail !== resolved.summary) textParts.push(resolved.subraceDetail);
+  const mechanical = racialMechanicalHighlights(actor);
+  const parts = [
+    raceValue,
+    ...textParts,
+    mechanical.length ? '程序已联动：' + mechanical.join('；') : '',
+  ].filter(Boolean);
+  return parts.length > 1 ? parts.join(' ｜ ') : '';
+}
+
+function racialHudDetail(actor, raceCatalog = configuredRaceCatalog) {
+  const raceValue = String(actor?.种族 ?? '').trim();
+  if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return null;
+  const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
+  const mechanical = racialMechanicalHighlights(actor);
+  return {
+    title: raceValue,
+    source: resolved?.source ?? '',
+    summary: resolved?.summary ?? '',
+    subraceDetail: resolved?.subraceDetail ?? '',
+    mechanical,
+  };
+}
+
+
 const legacyHitPoints = { 健康:10, 轻伤:7, 重伤:3, 濒死:0, 未知:10 };
 const pactPrefix = '契约法术位';
 
@@ -880,16 +1189,20 @@ function withCombatHealth(actor, statusKey) {
     [statusKey]:hp && status !== '未知' ? combatHealthStatus(hp) : status };
 }
 
-function openingArmorClass(className, ability, gearIds) {
+function openingArmorClass(className, ability, gearIds, race = '') {
   const dex = combatAbilityModifier(ability.敏捷);
   const shield = gearIds.some(id => shieldIds.has(id));
   const armor = gearIds.map(id => armorTypes[id]).filter(Boolean);
-  const unarmored = 10 + dex + (className === '野蛮人' ? combatAbilityModifier(ability.体质) :
+  const raceAc = racialAcRules(race);
+  const classUnarmored = 10 + dex + (className === '野蛮人' ? combatAbilityModifier(ability.体质) :
     className === '武僧' && !shield ? combatAbilityModifier(ability.感知) : 0);
+  const racialUnarmored = raceAc.fixedUnarmored ?? (raceAc.naturalUnarmoredBase
+    ? raceAc.naturalUnarmoredBase + combatAbilityModifier(ability[raceAc.naturalAbility]) : 0);
+  const unarmored = Math.max(classUnarmored, racialUnarmored);
   const base = armor.length ? Math.max(...armor.map(({ type, base: value }) =>
     value + (type === 'light' ? dex : type === 'medium' ? Math.min(2,dex) : 0))) : unarmored;
   const wardBonus = gearIds.filter(id => acBonusIds.has(id)).length;
-  return Math.max(10, base + (shield ? 2 : 0) + wardBonus);
+  return Math.max(10, base + (shield ? 2 : 0) + wardBonus + (raceAc.bonus ?? 0));
 }
 
 function castingTrack(name, career, rules) {
@@ -964,9 +1277,9 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name))), ...职业资源 } };
 }
 
-function initialCombatStats(className, classes, abilities, feats, gearIds, rules) {
-  const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0));
-  return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds),
+function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
+  const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0) + racialHpPerLevel(race));
+  return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds,race),
     ...combatPools(classes,abilities,rules,{},feats) };
 }
 
@@ -974,7 +1287,7 @@ function upgradedCombatStats(actor, className, classes, abilities, feat, rules) 
   const previous = actor.生命值 ?? combatHpFromStatus(actor.生命状态 ?? actor.状态);
   const oldCon = combatAbilityModifier(actor.六维属性.体质);
   const newCon = combatAbilityModifier(abilities.体质);
-  const growth = Math.max(1, Math.floor(combatHitDie(className,rules)/2) + 1 + newCon + (hasTough(actor.已选专长) ? 2 : 0));
+  const growth = Math.max(1, Math.floor(combatHitDie(className,rules)/2) + 1 + newCon + (hasTough(actor.已选专长) ? 2 : 0) + racialHpPerLevel(actor.种族));
   const retroactive = (newCon - oldCon) * actor.等级 + (hasTough([feat]) ? 2 * (actor.等级 + 1) : 0);
   const gain = growth + retroactive;
   return { 生命值:{ ...previous, 当前:previous.当前 + gain, 最大:previous.最大 + gain },
@@ -1286,29 +1599,13 @@ const gearSubclassTraining = {
   奇械师:{装甲师:[3,[],['重甲']], 战地匠师:[3,martialTraining,[]]},
   地狱骑士:{痛苦骑士:[3,[],['重甲']]},
 };
-const militiaWeapons = ['矛','长矛','长柄刀','戟','长戟','长柄斧','战戟'];
-const elvenWeapons = ['长剑','短剑','短弓','长弓'];
 function gearRuleKey(value) {
   return String(value ?? '').split(/[（(]/u)[0].trim();
 }
 function applyAncestryTraining(value, weapons, protection) {
-  const race = gearRuleKey(value);
-  const subrace = gearRuleKey(String(value ?? '').match(/^[^（(]*[（(](.*)[）)]$/u)?.[1]);
-  const tags = new Set([race,subrace]);
-  const has = (...names) => names.some(name => tags.has(name));
-  if (has('半精灵','半高精灵','半木精灵','半卓尔') || (race === '人类' && (!subrace || subrace === '标准人类')) || has('标准人类')) {
-    militiaWeapons.forEach(name=>weapons.add(name));
-    ['轻甲','盾牌'].forEach(name=>protection.add(name));
-  }
-  if (has('高精灵','木精灵') || (race === '精灵' && !subrace)) elvenWeapons.forEach(name=>weapons.add(name));
-  if (has('卓尔','席德瑞恩卓尔','罗丝誓约卓尔')) ['细剑','短剑','手弩'].forEach(name=>weapons.add(name));
-  if (has('矮人','盾矮人','黄金矮人','灰矮人')) ['战斧','手斧','轻锤','战锤'].forEach(name=>weapons.add(name));
-  if (has('盾矮人')) mediumProtection.forEach(name=>protection.add(name));
-  if (race === '吉斯洋基人' && (!subrace || subrace === '吉斯洋基人')) {
-    ['短剑','长剑','巨剑'].forEach(name=>weapons.add(name));
-    mediumProtection.forEach(name=>protection.add(name));
-  }
-  if (race === '吉夫河马人') weapons.add('火器');
+  const grants = racialProficiencyGrants(value);
+  grants.weapons.forEach(name=>weapons.add(name));
+  grants.armor.forEach(name=>protection.add(name));
 }
 
 // Derived from canonical MVU actor fields; old saves need no write or migration.
@@ -1411,8 +1708,9 @@ function equippedBonuses(actor) {
 function gearCheckMode(actor,check,mode,ability = check?.replace(/豁免$/u,'')) {
   if (fixedTraitFlaw(actor,check)) return '劣势';
   const stealth = check === '隐匿' ? equippedBonuses(actor).stealth : 0;
+  const racialAdv = Boolean(racialCheckAdvantage(actor?.种族,check));
   const armored = ['力量','敏捷'].includes(ability) && armorTrainingState(actor).untrained.length > 0;
-  const advantage = mode === '优势' || stealth > 0;
+  const advantage = mode === '优势' || stealth > 0 || racialAdv;
   const disadvantage = mode === '劣势' || armored || stealth < 0;
   return advantage === disadvantage ? '常规' : advantage ? '优势' : '劣势';
 }
@@ -1531,7 +1829,7 @@ function resetTraitRewardAfterLongRest(state) {
 function actorInitiativeLabel(actor) {
   const dexterity = Math.floor(((actor?.六维属性?.敏捷 ?? 10)-10)/2);
   const alert = (actor.已选专长 ?? []).some(name=>/^警觉(?:$|[（(])/.test(name)) ? 5 : 0;
-  const value = dexterity+alert+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0);
+  const value = dexterity+alert+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0)+racialInitiativeBonus(actor);
   return value>=0 ? '+'+value : String(value);
 }
 
@@ -2034,7 +2332,7 @@ function equipmentAc(actor, gear, worn) {
   const entries = Object.values(worn).map(row => inventoryEquipment(gear,row));
   if (entries.some(item => !item)) return null;
   // Narrative equipment has no authoritative numeric rule. Only catalog entries change AC.
-  return openingArmorClass(Object.keys(actor.职业等级 ?? {})[0],actor.六维属性 ?? {},[...new Set(entries.filter(item=>!item.narrativeGear).map(item => item.id))]);
+  return openingArmorClass(Object.keys(actor.职业等级 ?? {})[0],actor.六维属性 ?? {},[...new Set(entries.filter(item=>!item.narrativeGear).map(item => item.id))],actor.种族);
 }
 
 function openingEquipment(inventory, gear, selectedIds, actor) {
@@ -2603,7 +2901,8 @@ function clearLostConcentrationEffects(state) {
 function adventureStatePrompt(state,catalog,action = '') {
   const lines = [['主角',state.主角],...Object.entries(state.同伴档案 ?? {}).filter(([,actor]) => actor.位置 === '在队')]
     .map(([name,actor]) => {
-      const initiative = hasActorTrait(actor,'trait_battle_scarred') ? '先攻修正 '+actorInitiativeLabel(actor) : '';
+      const racial = racialPromptSummary(actor);
+      const initiative = hasActorTrait(actor,'trait_battle_scarred') || racialInitiativeBonus(actor) > 0 ? '先攻修正 '+actorInitiativeLabel(actor) : '';
       const equipment = Object.entries(actor.穿戴 ?? {}).filter(([,row]) => !catalog || !catalogItem(catalog.weaponsAndArmor,row.名称)).map(([slot,item]) => slot+' '+item.名称).join('、');
       const rules = catalog ? loadoutLines(actor,catalog,name) : [];
       let remaining = action;
@@ -2616,8 +2915,8 @@ function adventureStatePrompt(state,catalog,action = '') {
       const applied = rules.length ? '装备依据（AC 已含，按对应动作结算一次，同名不叠加，按合计修正检定；攻击与技能分开，不重复加值）'+rules.join('；') : '';
       const effects = (actor.状况 ?? []).map(item => [item.名称,item.来源,item.结束,item.回合,item.说明].filter(Boolean).join(' / ')).join('、');
       const focus = actor.专注 && [actor.专注.名称,actor.专注.结束条件,actor.专注.待豁免DC && '待体质豁免 DC '+actor.专注.待豁免DC].filter(Boolean).join(' / ');
-      return [initiative,equipment && '穿戴 '+equipment,applied,effects && '状态 '+effects,focus && '专注 '+focus].some(Boolean)
-        ? name+'：'+[initiative,equipment && '穿戴 '+equipment,applied,effects && '状态 '+effects,focus && '专注 '+focus].filter(Boolean).join('；') : '';
+      const segments = [racial && '种族天赋 '+racial,initiative,equipment && '穿戴 '+equipment,applied,effects && '状态 '+effects,focus && '专注 '+focus].filter(Boolean);
+      return segments.length ? name+'：'+segments.join('；') : '';
     }).filter(Boolean);
   const map = campaignMap(state);
   const marks = Object.entries(map.地点 ?? {}).map(([id,known]) => id+' '+known.状态);
@@ -3853,13 +4152,16 @@ function rollCheck(actor, name, input, skillList, roll = rollDie) {
   const bonus = actorCheckBonus(actor,check,skillList,input.ability);
   const mode = gearCheckMode(actor,canonicalBg3Term(check),input.mode,bonus.ability);
   const modifier = bonus.value + (guidance ? roll(4) : 0) + (input.powerBonus ?? 0);
-  const first = roll(20);
-  const second = mode === '常规' ? null : roll(20);
+  const firstRoll = applyHalflingLucky(actor,roll(20),roll);
+  const first = firstRoll.value;
+  const secondRoll = mode === '常规' ? null : applyHalflingLucky(actor,roll(20),roll);
+  const second = secondRoll ? secondRoll.value : null;
+  const luckyNotes = [firstRoll,secondRoll].filter(item => item?.rerolled).map(item => '半身人幸运重掷自然 1（1→'+item.value+'）');
   const score = checkDie(first,second,mode);
   const total = score + modifier;
   const result = checkOutcome(score,total,dc,actor);
   return { 发起人:name, 检定项:check, 难度DC:dc, 掷骰d20:score, 修正值:modifier, 总值:total,
-    判定:result, 后果摘要:[second === null ? '' : '骰面 '+first+' / '+second,guidance ? '含神导术' : '',
+    判定:result, 后果摘要:[second === null ? '' : '骰面 '+first+' / '+second,...luckyNotes,guidance ? '含神导术' : '',
       input.powerBonus ? '幸运的彼界 +' + input.powerBonus : '',input.inspired ? '使用激励重骰' : ''].filter(Boolean).join(' · '),
     来源:'HUD亲手掷骰', 模式:mode };
 }
@@ -5460,7 +5762,7 @@ function combatHud(actor, compact = false) {
   };
   addRow('',[hp ? hudHpBadge(hp) : ['生命未确认','gold'],
     [actor.护甲等级 === undefined ? '护甲未确认' : `护甲 ${currentAC}`,'gold'],
-    ...(!compact && hasActorTrait(actor,'trait_battle_scarred') ? [['先攻 '+actorInitiativeLabel(actor),'blue']] : [])],Boolean(hp));
+    ...(!compact && (hasActorTrait(actor,'trait_battle_scarred') || racialInitiativeBonus(actor) > 0) ? [['先攻 '+actorInitiativeLabel(actor),'blue']] : [])],Boolean(hp));
   const slots = Object.entries(actor.法术位 ?? {}).map(([name,pool]) =>
     [`${name.replace(/^契约法术位（/,'契约（')} ${pool.剩余}/${pool.上限}`,'blue',pool]);
   const resources = Object.entries(actor.职业资源 ?? {}).filter(([name]) =>
@@ -5728,6 +6030,22 @@ function render() {
     bgDetail.hidden = !heroBg.notes.length;
     bgNotes.replaceChildren(...heroBg.notes.map(line => levelNode('p', line)));
   }
+  const raceDetail = document.getElementById('player-race-detail');
+  const raceSummary = document.getElementById('player-race-summary');
+  if (raceDetail && raceSummary && document.createElement && raceSummary.replaceChildren) {
+    const info = player ? racialHudDetail(player) : null;
+    raceDetail.hidden = !info;
+    if (info) {
+      const rows = [
+        info.title + (info.source ? `（${info.source}）` : ''),
+        info.summary,
+        info.subraceDetail && info.subraceDetail !== info.summary ? info.subraceDetail : '',
+        info.mechanical.length ? '程序已生效：' + info.mechanical.join('；') : '',
+        '规则裁决：上述种族天赋与感官/抗性已同步至每轮状态投影，由 DM 按规则执行。',
+      ].filter(Boolean);
+      raceSummary.replaceChildren(...rows.map(line => levelNode('p', line)));
+    } else raceSummary.replaceChildren();
+  }
   const heroOriginTag = player?.出身类型 === '自建邪念' ? '邪念' : player?.出身类型 === '原作起源' ? '起源' : '';
   const heroFaith = player?.信仰 && !String(player.信仰).startsWith('无特定信仰')
     ? `信仰：${compactHeroLabel(player.信仰).split(/[（(]/)[0].trim()}` : '';
@@ -5882,7 +6200,7 @@ function showMvuChannel(book) {
     if (book && isBg3MvuBook(book)) {
       selected = bookMvuChannel(book,host.extensionSettings?.mvu_settings);
       block = sharedMvuWorldbook(host,channelApi,bookName);
-    } else block = '当前绑定书没有可识别的《剑湾跑团录》版本标记。';
+    } else block = '当前绑定书没有可识别的《博德之门3》版本标记。';
   } catch (error) { block = error.message; }
   for (const [mode,button] of channelButtons) {
     button.disabled = saving || Boolean(block);
@@ -6113,6 +6431,7 @@ window.addEventListener('pagehide', () => {
   for (const listener of listeners) listener?.stop?.();
 }, { once: true });
 configureAct1Map(mapCopy);
+if (typeof raceCatalog !== 'undefined') configureRaceCatalog(raceCatalog);
 if (document.createElement) {
   mountLevelWorkshop();
   mountAdventure();
