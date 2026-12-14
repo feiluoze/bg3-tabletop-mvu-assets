@@ -871,14 +871,14 @@
 .bg3-journal .bj-line>div{grid-column:2}
 .bg3-journal .bj-money{color:var(--bj-accent-text);font-weight:650}
 
-/* ══ 演出 4C：施法与武技动作演出卡（暗金蚀刻画框 · 18类全幅融合舞台） ══ */
+/* ══ 演出 4C：施法与武技动作演出卡（暗金蚀刻画框 · 18类实画宽幅演出舞台） ══ */
 .bg3-journal .bj-action{
   --act-accent:#deb46e;--act-accent2:#8a622e;--act-glow:rgba(218,170,92,.26);
   --act-bg-a:#11131d;--act-bg-b:#191d2b;--act-bg-c:#131622;
-  --act-scrim:rgba(10,12,19,.84);--act-scrim-mid:rgba(12,14,22,.56);
+  --act-scrim:rgba(10,8,12,.82);--act-scrim-mid:rgba(10,8,12,.52);
   container-type:inline-size;
   position:relative;isolation:isolate;display:grid;align-items:stretch;
-  min-height:198px;color:#f6eedc;padding:0;overflow:hidden;border-radius:10px;
+  min-height:212px;color:#f6eedc;padding:0;overflow:hidden;border-radius:10px;
   border:1.5px solid color-mix(in srgb,var(--act-accent) 62%,#8c6936);
   background:
     radial-gradient(66% 120% at 78% 48%,var(--act-glow),transparent 72%),
@@ -935,14 +935,39 @@
     0 0 32px var(--act-glow),
     inset 0 0 34px color-mix(in srgb,var(--act-glow) 60%,transparent);
 }
+.bg3-journal .bj-action-scrim{
+  grid-area:1 / 1;position:relative;z-index:1;pointer-events:none;
+  background:none;
+}
+.bg3-journal .bj-action[data-has-art=yes] .bj-action-scrim{
+  background:
+    linear-gradient(90deg,rgba(10,8,12,.82) 0%,rgba(10,8,12,.52) 34%,rgba(10,8,12,.10) 58%,rgba(10,8,12,0) 78%),
+    linear-gradient(180deg,rgba(8,6,10,.24) 0%,transparent 22%,transparent 78%,rgba(8,6,10,.30) 100%);
+}
 .bg3-journal .bj-action-aura{
   position:absolute;inset:0;z-index:1;pointer-events:none;
   background:
     radial-gradient(58% 90% at 72% 46%,var(--act-glow),transparent 72%),
-    radial-gradient(96% 100% at 50% 50%,transparent 56%,rgba(3,5,10,.52) 100%);
+    radial-gradient(96% 100% at 50% 50%,transparent 56%,rgba(3,5,10,.46) 100%);
   opacity:.72;
 }
-.bg3-journal .bj-action[data-high=yes] .bj-action-aura{opacity:.95}
+.bg3-journal .bj-action[data-high=yes] .bj-action-aura{opacity:.92}
+.bg3-journal .bj-action[data-has-art=yes] .bj-action-aura{
+  background:radial-gradient(96% 100% at 50% 50%,transparent 62%,rgba(4,5,10,.36) 100%);
+  opacity:.55;
+}
+.bg3-journal .bj-action[data-has-art=yes][data-high=yes] .bj-action-aura{
+  background:
+    radial-gradient(48% 84% at 96% 10%,color-mix(in srgb,#ffd878 24%,transparent),transparent 70%),
+    radial-gradient(96% 100% at 50% 50%,transparent 62%,rgba(4,5,10,.36) 100%);
+  opacity:.78;
+}
+/* 滚入视口时的柔和鎏金流光扫掠（仅播放一次） */
+.bg3-journal .bj-action-sheen{
+  position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(105deg,transparent 24%,color-mix(in srgb,#ffe7a8 36%,var(--act-accent)) 49%,rgba(255,252,238,.52) 52%,transparent 74%);
+  transform:translateX(-115%) skewX(-18deg);
+}
 /* 内嵌古铜双线 + 四角蚀刻纹饰 */
 .bg3-journal .bj-action-frame{
   position:absolute;inset:0;z-index:3;pointer-events:none;
@@ -969,23 +994,27 @@
 .bg3-journal .bj-corner-outer{fill:none;stroke:currentColor;stroke-width:1.45;opacity:.88}
 .bg3-journal .bj-corner-inner{fill:none;stroke:currentColor;stroke-width:.8;opacity:.45}
 .bg3-journal .bj-corner-gem{fill:currentColor;opacity:.88}
-/* 全幅动态画布舞台 */
+/* 全幅 16:9 实画美图舞台 */
 .bg3-journal .bj-art{
-  grid-area:1 / 1;width:100%;height:100%;min-height:198px;pointer-events:none;
+  grid-area:1 / 1;width:100%;height:100%;min-height:212px;pointer-events:none;
   position:relative;z-index:0;overflow:hidden;background:transparent;
 }
-.bg3-journal[data-history=yes] .bj-art:not([data-requested]){display:none}
-/* 图字融合压底排版层 */
+.bg3-journal .bj-fx-art{
+  position:absolute;inset:0;display:block;width:100%;height:100%;
+  max-width:none;max-height:none;margin:0;padding:0;border-radius:0;
+  object-fit:cover;object-position:right center;
+  transform:scale(1.01);transform-origin:68% 50%;
+}
+/* 左侧克制压字层（右侧 62% 画面完全通透） */
 .bg3-journal .bj-action-copy{
   grid-area:1 / 1;position:relative;z-index:2;min-width:0;
   display:flex;flex-direction:column;justify-content:center;gap:8px;
-  padding:20px 24px 20px 24px;
-  width:min(62%,430px);
-  background:linear-gradient(90deg,var(--act-scrim) 0%,var(--act-scrim-mid) 62%,transparent 100%);
+  padding:22px 24px;
+  width:min(56%,415px);
+  background:none;
 }
-.bg3-journal .bj-action:not(:has(.bj-art:not([data-fx-state=unavailable]))) .bj-action-copy,
-.bg3-journal[data-history=yes] .bj-action:not(:has(.bj-art[data-requested])) .bj-action-copy{
-  width:100%;padding-right:108px;background:none;
+.bg3-journal .bj-action[data-has-art=no] .bj-action-copy{
+  width:100%;padding-right:112px;
 }
 .bg3-journal .bj-action-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bg3-journal .bj-action-meta{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -1023,8 +1052,8 @@
   opacity:.82;
 }
 .bg3-journal .bj-action .bj-content{
-  color:#f0e7d6;margin:0;font-size:.94em;line-height:1.62;max-width:28ch;
-  text-shadow:0 1px 5px rgba(0,0,0,.86),0 0 12px rgba(0,0,0,.6);
+  color:#f4ecdc;margin:0;font-size:.94em;line-height:1.62;max-width:26ch;
+  text-shadow:0 1px 6px rgba(0,0,0,.92),0 0 14px rgba(0,0,0,.68);
 }
 /* 右上角金属印章式结果徽标 */
 .bg3-journal .bj-action-res{
@@ -1049,20 +1078,6 @@
 .bg3-journal .bj-action-res[data-result=miss]{
   background:linear-gradient(135deg,rgba(44,48,58,.9),rgba(24,27,34,.92));
   border-color:rgba(180,192,208,.48);color:#d0dae6;
-}
-/* 右下角精致古铜低存在感重播胶囊 */
-.bg3-journal .bj-action-foot{
-  position:absolute;right:14px;bottom:13px;z-index:4;display:flex;margin:0;
-}
-.bg3-journal .bj-replay{
-  min-height:28px;padding:2px 11px;border-radius:999px;font-size:11.5px;letter-spacing:.06em;
-  border:1px solid color-mix(in srgb,var(--act-accent) 45%,rgba(222,188,128,.45));
-  background:rgba(12,14,20,.64);color:#efe0be;
-  box-shadow:0 2px 8px rgba(0,0,0,.44);backdrop-filter:blur(4px);
-}
-.bg3-journal .bj-replay:hover{
-  background:rgba(28,24,18,.86);border-color:#f6d998;color:#fff7e2;
-  box-shadow:0 0 12px color-mix(in srgb,var(--act-glow) 85%,transparent);
 }
 .bg3-journal .bj-figure{margin:0 auto;text-align:center;max-width:100%}
 .bg3-journal .bj-figure img{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;object-fit:contain;margin:0 auto;border-radius:6px}
@@ -1101,17 +1116,33 @@
 @keyframes bg3-seal-stamp{0%{opacity:0;transform:scale(1.22) rotate(-7deg)}70%{opacity:1;transform:scale(.97) rotate(-2deg)}100%{opacity:1;transform:rotate(-2.5deg)}}
 @keyframes bg3-seal-stamp-flat{0%{opacity:0;transform:scale(1.08)}70%{opacity:1;transform:scale(.99)}100%{opacity:1;transform:none}}
 @keyframes bg3-sheen-once{0%{opacity:0;transform:translateX(-110%)}22%{opacity:.75}78%{opacity:.45}100%{opacity:0;transform:translateX(115%)}}
-@keyframes bg3-action-breathe{0%,100%{opacity:.62;transform:scale(1)}50%{opacity:.95;transform:scale(1.035)}}
+@keyframes bg3-art-reveal{0%{transform:scale(1.06)}100%{transform:scale(1.01)}}
+@keyframes bg3-art-breathe{0%,100%{transform:scale(1.01)}50%{transform:scale(1.035)}}
+@keyframes bg3-frame-sheen{0%{opacity:0;transform:translateX(-115%) skewX(-18deg)}25%{opacity:.58}75%{opacity:.34}100%{opacity:0;transform:translateX(125%) skewX(-18deg)}}
+@keyframes bg3-frame-sheen-crit{0%{opacity:0;transform:translateX(-115%) skewX(-18deg)}24%{opacity:.92}74%{opacity:.54}100%{opacity:0;transform:translateX(125%) skewX(-18deg)}}
 @media(prefers-reduced-motion:no-preference){
   .bg3-journal[data-motion=on][data-history=no] :is(.bj-loot,.bj-quest,.bj-status,.bj-scene,.bj-time,.bj-paper){animation:bg3-journal-rise .48s ease-out both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check{animation:bg3-journal-rise .46s ease-out both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check .bj-d20-svg{animation:bg3-d20-settle .62s cubic-bezier(.22,1,.36,1) 1 both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check .bj-check-seal{animation:bg3-seal-stamp .46s cubic-bezier(.2,1,.3,1) .16s 1 both}
   .bg3-journal[data-motion=on][data-history=no] .bj-check::after{animation:bg3-sheen-once .66s ease-out .06s 1 forwards}
-  .bg3-journal[data-motion=on] .bj-action .bj-action-aura{animation:bg3-action-breathe 4.6s ease-in-out infinite}
+  .bg3-journal[data-motion=on][data-history=no] .bj-action:has(.bj-art[data-fx-state=revealed]) .bj-fx-art{
+    animation:bg3-art-reveal 1.2s cubic-bezier(.22,1,.36,1) 1 both,bg3-art-breathe 14s ease-in-out 1.2s infinite;
+  }
+  .bg3-journal[data-motion=on][data-history=no][data-quality=lite] .bj-action:has(.bj-art[data-fx-state=revealed]) .bj-fx-art{
+    animation:bg3-art-reveal 1.2s cubic-bezier(.22,1,.36,1) 1 both;
+  }
+  .bg3-journal[data-motion=on][data-history=no] .bj-action:has(.bj-art[data-fx-state=revealed]) .bj-action-sheen{
+    animation:bg3-frame-sheen 1.15s cubic-bezier(.22,1,.36,1) .08s 1 forwards;
+  }
+  .bg3-journal[data-motion=on][data-history=no] .bj-action[data-high=yes]:has(.bj-art[data-fx-state=revealed]) .bj-action-sheen{
+    animation:bg3-frame-sheen-crit 1.22s cubic-bezier(.22,1,.36,1) .06s 1 forwards;
+  }
 }
+.bg3-journal:is([data-motion=off],[data-quality=static],[data-history=yes]) .bj-fx-art{transform:scale(1);animation:none}
 @media(prefers-reduced-motion:reduce){
   .bg3-journal,.bg3-journal *{transition:none!important;animation:none!important}
+  .bg3-journal .bj-fx-art{transform:scale(1)!important}
 }
 @container(max-width:440px){
   .bg3-journal{border-radius:8px}
@@ -1145,19 +1176,27 @@
   .bg3-journal .bj-loot{padding-left:56px}
   .bg3-journal .bj-glyph{left:10px;top:12px;width:36px;height:36px;font-size:18px}
   .bg3-journal .bj-action{min-height:0}
-  .bg3-journal .bj-art{grid-area:1 / 1;width:100%;height:152px;min-height:152px}
-  .bg3-journal .bj-action .bj-action-copy,
-  .bg3-journal .bj-action:has(.bj-art:not([data-fx-state=unavailable])) .bj-action-copy{
-    grid-area:2 / 1;width:100%;padding:13px 15px 46px 15px;
-    background:linear-gradient(180deg,var(--act-scrim-mid) 0%,var(--act-scrim) 28%,var(--act-bg-a) 100%);
+  .bg3-journal .bj-action[data-has-art=yes] .bj-art{
+    grid-area:1 / 1;width:100%;height:auto;min-height:0;aspect-ratio:16 / 9;
+  }
+  .bg3-journal .bj-action[data-has-art=yes] .bj-fx-art{
+    object-position:65% center;transform-origin:56% 50%;
+  }
+  .bg3-journal .bj-action[data-has-art=yes] .bj-action-scrim{
+    grid-area:1 / 1;
+    background:linear-gradient(180deg,rgba(10,8,12,.14) 0%,transparent 24%,rgba(10,8,12,0) 60%,rgba(10,8,12,.56) 86%,var(--act-bg-a) 100%);
+  }
+  .bg3-journal .bj-action[data-has-art=yes] .bj-action-copy{
+    grid-area:2 / 1;width:100%;padding:13px 15px 16px 15px;
+    background:linear-gradient(180deg,var(--act-bg-a) 0%,var(--act-bg-b) 100%);
     border-top:1px solid color-mix(in srgb,var(--act-accent) 28%,transparent);
   }
-  .bg3-journal[data-history=yes] .bj-action:not(:has(.bj-art[data-requested])) .bj-action-copy{
-    grid-area:1 / 1;padding:15px 15px 46px 15px;border-top:0;background:none;
+  .bg3-journal .bj-action[data-has-art=no] .bj-art{display:none}
+  .bg3-journal .bj-action[data-has-art=no] .bj-action-copy{
+    grid-area:1 / 1;width:100%;padding:15px 15px 16px 15px;border-top:0;background:none;
   }
   .bg3-journal .bj-action .bj-content{max-width:none}
   .bg3-journal .bj-action-res{top:10px;right:11px;padding:2px 9px;font-size:11px}
-  .bg3-journal .bj-action-foot{right:11px;bottom:10px}
   .bg3-journal .bj-corner{width:19px;height:19px}
   .bg3-journal .bj-preview{flex-wrap:wrap}
   .bg3-journal .bj-tabs button{padding:5px}

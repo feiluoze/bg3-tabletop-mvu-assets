@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.0-cdn.9",
+  "releaseTag": "v1.0.0-cdn.10",
   "cardVersion": "1.0.0",
   "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-clean4",
-  "builtAt": "2026-12-14T05:58:12.638Z",
-  "bytes": 11651214,
+  "builtAt": "2026-12-14T07:31:30.421Z",
+  "bytes": 13850762,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -358,6 +358,78 @@
       "bytes": 551340,
       "sha256": "e41a1e653d3ab7a973c74255ffb110b055a429ba0e55fca0adc4a5eae1a53278"
     },
+    "assets/skill-banners/artifact.webp": {
+      "bytes": 131890,
+      "sha256": "fe35cd9ac023c5c41c26a1d1f1b35d3e8a886d1b9693ab04a59f6e0356650d13"
+    },
+    "assets/skill-banners/barrier.webp": {
+      "bytes": 139716,
+      "sha256": "bc1f7da84046b5f84350688d5b2b8ff832e4164311c2fc002587968de1f7d5e7"
+    },
+    "assets/skill-banners/bow.webp": {
+      "bytes": 103374,
+      "sha256": "33e73a96939878b255d58b1a86536dd238f5653be24c87d60d33013bb53c4419"
+    },
+    "assets/skill-banners/detox.webp": {
+      "bytes": 137804,
+      "sha256": "b398c9ec1fcd0c8f7b4f7074ce262effdf7346f940ef216d85fd2f58e2231bcb"
+    },
+    "assets/skill-banners/earth.webp": {
+      "bytes": 125492,
+      "sha256": "03c41a2030e9a5553ff6721191f09066163df5cabfc60fb010ac7204d95ba61d"
+    },
+    "assets/skill-banners/fire.webp": {
+      "bytes": 129496,
+      "sha256": "abedc09e5bae8ff0f0d76c7bc1f4b31e2ce5780325893ad2f4ed8c792d015520"
+    },
+    "assets/skill-banners/heal.webp": {
+      "bytes": 105616,
+      "sha256": "326ef6f1988d062cda2b59d7b4ad432b8494112b5712202dfe68a09e9ef882c6"
+    },
+    "assets/skill-banners/holy.webp": {
+      "bytes": 133704,
+      "sha256": "cfb281587dc2480a3e8adb38c3d37ce04a5cfe6e3f1ce396b64904e54c506de2"
+    },
+    "assets/skill-banners/ice.webp": {
+      "bytes": 131700,
+      "sha256": "b781e8b3dff4d03f5bc9d48c03cf5db6a0a71a60932d4bc8111b3f7996b871eb"
+    },
+    "assets/skill-banners/magic.webp": {
+      "bytes": 145768,
+      "sha256": "2bcefb60abc527c2cb08bd08e447386579d92d5f53a59ca3535d81bdbad860bf"
+    },
+    "assets/skill-banners/martial.webp": {
+      "bytes": 122402,
+      "sha256": "891414919f76b832e4cff9d0ce084e0638407e5489cfd25d6729c1f1edd1d267"
+    },
+    "assets/skill-banners/poison.webp": {
+      "bytes": 127400,
+      "sha256": "6f4ae87967815b1154aac7555db0c6ea8d47d5f5309e3b70386603772dc4089c"
+    },
+    "assets/skill-banners/shadow.webp": {
+      "bytes": 129446,
+      "sha256": "255f609588fb17f3af486ccbaad86847bfe505d53299a290dfd19b6bb35ce2c2"
+    },
+    "assets/skill-banners/summon.webp": {
+      "bytes": 133818,
+      "sha256": "eab1ffab293e425d73d0158458d2790f0e843025349eaa8d401c4f0427cdfbd3"
+    },
+    "assets/skill-banners/sword.webp": {
+      "bytes": 93474,
+      "sha256": "a9a3b64101f42fba8c72a6852c7c074639f46b582e07a6e3ff09b2048ee17e82"
+    },
+    "assets/skill-banners/thunder.webp": {
+      "bytes": 123724,
+      "sha256": "c4abb4b4af4d25e31106984b41d6737e48fb4bc91a811d08f6ecfdf6d32f2788"
+    },
+    "assets/skill-banners/water.webp": {
+      "bytes": 131010,
+      "sha256": "bb3ccb4952c0ed9c1a96d2d44d1433b029a85e2a12239dcbb8dc399a7b087dcd"
+    },
+    "assets/skill-banners/wind.webp": {
+      "bytes": 118756,
+      "sha256": "4928af3d69c95ce4a215f6721d3e3c7643f71d40127d282b3f057684cba3dec5"
+    },
     "data/choice-bundle.json": {
       "bytes": 46455,
       "sha256": "81300180b85efa725d2e9083e474c9c6f1be0631152b1767d7589be5fb7a1b66"
@@ -375,16 +447,16 @@
       "sha256": "7415c8374bfdae666be1caf4753e89d1e3cd7a0ca02c9329195f84f325c34e48"
     },
     "data/progression-rules.json": {
-      "bytes": 76261,
-      "sha256": "be70f0028557e600691b1ddc8c74499f374cfaa428158e7db9b24c21f55c0aa9"
+      "bytes": 77042,
+      "sha256": "49200d11b447997adc79108eceb645275af3f379b49fd177c0111547333785a3"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 462900,
-      "sha256": "2f85206c4bb6f7d9db7f3a706abca535f10f084349f79e5c6826407d680772c8"
+      "bytes": 394918,
+      "sha256": "c5889a540674f5145bdc50c80649a879a34849f89fc0f098f3d20860a832edf5"
     },
     "runtime/story-reader.css": {
-      "bytes": 69327,
-      "sha256": "f02f8ad0210d5d740151de3873e30206d535617bd84b49200813d618c6d06ab2"
+      "bytes": 71486,
+      "sha256": "6501bdda00e0f0a65992393c27575d6a813e0dd67122c3ecf9d26ff92640a65c"
     },
     "ui/choice-bar.css": {
       "bytes": 3912,
