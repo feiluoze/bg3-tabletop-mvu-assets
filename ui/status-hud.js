@@ -5994,7 +5994,7 @@ function render() {
     let text = String(value ?? '').trim();
     if (!text) return '';
     while (/[（(][^()（）]*[（(][^()（）]*[）)]/.test(text)) {
-      text = text.replace(/([（(][^()（）]*?)\s*[（(][^()（）]*[）)]\s*([^()（）]*[）)])/g, '$1$2');
+      text = text.replace(/([（(][^()（）]*?)\s*[（(][^()（）]*[）)]\s*([^()（）]*[）)])/g, (_match, before, after) => before + after);
     }
     return text.replace(heroSourceTag, '').replace(/[（(]\s*[）)]/g, '').replace(/\s{2,}/g, ' ').trim();
   };

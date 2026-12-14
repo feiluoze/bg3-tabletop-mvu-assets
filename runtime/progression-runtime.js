@@ -4414,7 +4414,7 @@ function storyRegions(raw) {
       if (['updatevariable','jsonpatch','bg3_choices','bg3checkrequest','bg3checkresult','statusplaceholderimpl'].includes(name)) kind = 'machine';
     }
     token.lastIndex = end;
-    events.push({start,end,kind});
+    events.push({start,end,kind,name});
   }
   return events;
 }
@@ -4573,8 +4573,17 @@ function parseStoryReader(raw) {
   const roots = events.filter(x=>['open','close','invalid'].includes(x.kind));
   const open = roots[0], close = roots[1];
   const valid = roots.length === 2 && open.kind === 'open' && close.kind === 'close';
-  const mixed = valid && events.some(x=>x.kind === 'machine' && x.start >= open.end && x.start < close.start);
-  const start = valid ? open.end : 0, end = valid ? close.start : raw.length;
+  const machines = valid ? events.filter(x=>x.kind === 'machine' && x.start >= open.end && x.start < close.start) : [];
+  const only = machines[0];
+  const tailChoices = machines.length === 1 && only.name === 'bg3_choices' && only.end <= close.start &&
+    !raw.slice(only.end,close.start).trim() && events.filter(x=>x.name === 'bg3_choices').length === 1;
+  const choicesText = tailChoices ?
+    /^<bg3_choices\s*>([\s\S]*?)<\/bg3_choices\s*>$/i.exec(raw.slice(only.start,only.end))?.[1] : '';
+  if (choicesText?.trim() && !/<\s*\/?\s*(?:bg3-story|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl)\b/i.test(choicesText)) {
+    parsed.inlineChoices = {start:only.start,end:only.end};
+  }
+  const mixed = machines.length > 0 && !parsed.inlineChoices;
+  const start = valid ? open.end : 0, end = valid ? parsed.inlineChoices?.start ?? close.start : raw.length;
   if (valid) {
     parsed.start = open.start;
     parsed.end = close.end;
@@ -4632,7 +4641,7 @@ const BG3_STORY_READER_PROMPT = [
   '关键招式实际发动才写 <bg3-action type="fire" name="火焰箭" actor="盖尔" power="2" result="hit">换行、真实动作正文、换行</bg3-action>。类型：sword/bow/martial/water/fire/ice/earth/wind/thunder/shadow/poison/heal/detox/holy/barrier/summon/artifact/magic；力度1/2/3，攻击结果hit/crit/block/miss，拿不准省略，不因演出假造结果。每条至多三段。检定仅在程序已有当前行动裁决时，在尝试和后果之间独立写空标记 <bg3-check-display/>，不重复骰点。',
   '物品 <bg3-item>内写独立一行 JSON：{"name":"旧短剑","kind":"sword","quality":"unknown","status":"discovered","quantity":1,"description":"缺了一角"}，也可用数组，独立行闭合。状态 obtained/discovered/identified；未鉴定不得泄露品阶、真名或属性。交易 <bg3-trade> 内写 {"with":"商人","give":"6 金币","get":[{"name":"治疗药水","quantity":1}],"note":"已议价"}，独立行闭合；不写推测余额。两种标签都不能作为 MVU 入账证据；实际拾取、交易须用普通旁白明确写出角色与动作。',
   '状态 <bg3-status>角色|受伤/恢复/异常/增益/消耗/成长|结果</bg3-status>，任务 <bg3-quest>接取/更新/完成/失败|任务名|说明</bg3-quest>；只写实际事件。书面原文放 <bg3-letter from="署名" to="收信人"> 或 <bg3-notice title="标题" from="发布者"> 的独立开闭行之间。已有插件插图标记保留在正文段落之间，不发明 URL；只使用已经启用的插件要求的格式。',
-  '不要输出任意 HTML、脚本、代码围栏或模板宏。先关闭 </bg3-story>，再按本卡既有机制处理 <BG3CheckRequest>（如果等待裁决，它是正文后唯一请求，不给结果、选项和更新）、<bg3_choices>、状态栏占位与 <UpdateVariable>（仅由当前通道规定是否输出、置于末尾）。正文标签不改剧情约束、MVU 或 D20 优先级。',
+  '不要输出任意 HTML、脚本、代码围栏或模板宏。最后一段正文结束后，单独一行写 </bg3-story>。闭合后才另起一行写 <bg3_choices>，整块抉择栏留在正文外。等待裁决时按本卡规则，只在正文后给 <BG3CheckRequest>，不给结果、选项和变量更新。状态栏占位与 <UpdateVariable> 也放在正文外，变量更新由当前通道决定是否输出并置于末尾。正文标签不改剧情约束、MVU 或 D20 优先级。',
 ].join('\n');
 
 
@@ -4641,6 +4650,8 @@ const storyReaderBundle = (() => {
 // Read-only interface to the host. Message and MVU content are never edited here.
 const readerStart = '.bg3-story-edge-start,.custom-bg3-story-edge-start';
 const readerEnd = '.bg3-story-edge-end,.custom-bg3-story-edge-end';
+const readerChoiceStart = '.bg3-reader-choice-edge-start,.custom-bg3-reader-choice-edge-start';
+const readerChoiceEnd = '.bg3-reader-choice-edge-end,.custom-bg3-reader-choice-edge-end';
 const readerName = value => typeof value === 'string' ? value.normalize('NFKC').trim() : '';
 const readerCount = (actor,name) => (Array.isArray(actor?.关键物品) ? actor.关键物品 : [])
   .reduce((n,item) => n + (readerName(item?.名称) === name && Number.isSafeInteger(item.数量) ? item.数量 : 0),0);
@@ -4744,14 +4755,25 @@ function readerSection(marker, box) {
   while (element.parentElement && element.parentElement !== box) element = element.parentElement;
   return element.parentElement === box ? element : null;
 }
-function readerBounds(box) {
+function readerBounds(box, inlineChoices) {
   const starts = box.querySelectorAll(readerStart), ends = box.querySelectorAll(readerEnd);
   if (starts.length !== 1 || ends.length !== 1 || starts[0].closest('pre,code') || ends[0].closest('pre,code')) return null;
   const start = readerSection(starts[0],box), end = readerSection(ends[0],box);
   if (!start || !end || start === end || !start.contains(starts[0]) || !end.contains(ends[0])) return null;
   const nodes = [];
   for (let n=start.nextSibling; n; n=n.nextSibling) {
-    if (n===end) return {start,end,nodes};
+    if (n===end) {
+      if (!inlineChoices) return {start,end,nodes};
+      const first = box.querySelectorAll(readerChoiceStart), last = box.querySelectorAll(readerChoiceEnd);
+      if (first.length !== 1 || last.length !== 1) return null;
+      const beforeChoice = nodes.indexOf(readerSection(first[0],box));
+      const afterChoice = nodes.indexOf(readerSection(last[0],box));
+      if (beforeChoice < 0 || afterChoice <= beforeChoice + 1 ||
+          nodes.slice(afterChoice + 1).some(node => node.nodeType !== 3 || node.textContent.trim())) return null;
+      // Leave the card's rendered choice where the host created it. Reparenting
+      // the choice iframe can reload it and clear its pending interaction.
+      return {start,end,nodes:nodes.slice(0,beforeChoice)};
+    }
     nodes.push(n);
   }
   return null;
@@ -4845,7 +4867,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const parsed=records.get(box)?.text===text ? records.get(box).parsed : parse(text);
     if (!parsed.ok) {reset(box);return;}
     const rootOld=records.get(box);
-    const bounds=readerBounds(box);
+    const bounds=readerBounds(box,parsed.inlineChoices);
     if (!bounds) {reset(box);return;}
     const candidates=readerNativeImages(rootOld?.native ? [...rootOld.native.childNodes] : bounds.nodes,win);
     const imageSlots=parsed.blocks.filter(block=>block.type==='image').length;
@@ -4870,7 +4892,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     // On late commit retain the nodes that the host originally rendered;
     // disabling or changing card scripts can always restore the native view.
     reset(box);
-    const live=readerBounds(box);
+    const live=readerBounds(box,parsed.inlineChoices);
     if (!live) return;
     localStyle();
     const root=doc.createElement('div'),native=doc.createElement('div');
