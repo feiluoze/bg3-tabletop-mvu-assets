@@ -1,7 +1,7 @@
 export async function mount(ctx, showArchive = false) {
 const { traitData, config, choiceEquipment, choiceSpells, skills } = await ctx.read("data/choice-bundle.json");
 
-const template = new DOMParser().parseFromString("\n  <details id=\"choice-panel\" open>\n    <summary><span id=\"choice-title\"></span></summary>\n    <div class=\"choice-content\">\n      <ol id=\"choice-list\"></ol>\n      <div id=\"choice-tools\" hidden>\n        <button id=\"choice-copy\" type=\"button\">复制</button>\n        <button id=\"choice-send\" type=\"button\">直接发送</button>\n      </div>\n      <p id=\"choice-hint\"></p>\n      <p id=\"choice-feedback\" role=\"status\"></p>\n      <textarea id=\"choice-manual\" aria-label=\"可手动复制的行动\" readonly hidden></textarea>\n    </div>\n  </details>\n  <pre id=\"choice-raw\" hidden></pre>\n  ","text/html");
+const template = new DOMParser().parseFromString("\n  <details id=\"choice-panel\" data-submit-mode=\"fill\" open>\n    <span class=\"cb-corner cb-corner-tl\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-tr\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-bl\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-br\" aria-hidden=\"true\"></span>\n    <summary>\n      <span class=\"cb-title-wrap\">\n        <svg class=\"cb-title-sigil\" viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n          <path d=\"M8 1L9.9 6.1L15 8L9.9 9.9L8 15L6.1 9.9L1 8L6.1 6.1Z\" fill=\"currentColor\" fill-opacity=\"0.24\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linejoin=\"round\"></path>\n          <circle cx=\"8\" cy=\"8\" r=\"1.6\" fill=\"currentColor\"></circle>\n        </svg>\n        <span id=\"choice-title\"></span>\n      </span>\n      <span class=\"cb-collapse-pill\" aria-hidden=\"true\"></span>\n    </summary>\n    <div class=\"choice-content\">\n      <div class=\"cb-seam\" aria-hidden=\"true\"><span class=\"cb-seam-gem\">◆</span></div>\n      <div class=\"cb-toolbar\" id=\"choice-mode-bar\" role=\"group\" aria-label=\"点击选项后的行为\">\n        <div class=\"cb-mode-seg\">\n          <button id=\"choice-mode-fill\" class=\"cb-mode-btn\" type=\"button\" data-mode=\"fill\" aria-pressed=\"true\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n              <path d=\"M11.6 2.2L13.8 4.4L5.8 12.4L2.6 13.4L3.6 10.2Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.35\" stroke-linejoin=\"round\"></path>\n              <path d=\"M9.7 4.1L11.9 6.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"></path>\n            </svg>\n            <span>填入对话框</span>\n          </button>\n          <button id=\"choice-mode-send\" class=\"cb-mode-btn\" type=\"button\" data-mode=\"send\" aria-pressed=\"false\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n              <path d=\"M9.2 1.6L3.4 9H7.6L6.6 14.4L12.6 7H8.4Z\" fill=\"currentColor\" fill-opacity=\"0.22\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linejoin=\"round\"></path>\n            </svg>\n            <span>直接发送</span>\n          </button>\n        </div>\n      </div>\n      <ol id=\"choice-list\"></ol>\n      <div id=\"choice-tools\" hidden>\n        <button id=\"choice-copy\" type=\"button\">复制行动</button>\n      </div>\n      <p id=\"choice-feedback\" role=\"status\"></p>\n      <textarea id=\"choice-manual\" aria-label=\"可手动复制的行动\" readonly hidden></textarea>\n    </div>\n  </details>\n  <svg id=\"choice-svg-ns\" hidden aria-hidden=\"true\"></svg>\n  <pre id=\"choice-raw\" hidden></pre>\n  ","text/html");
 ctx.root.replaceChildren(...template.body.childNodes);
 document.getElementById('choice-raw').textContent = ctx.raw;
 const originSkins = new Map([
@@ -1338,7 +1338,11 @@ const manual = get('choice-manual');
 const panel = get('choice-panel');
 const list = get('choice-list');
 const choiceTools = get('choice-tools');
-const sendButton = get('choice-send');
+const fillMode = get('choice-mode-fill');
+const sendMode = get('choice-mode-send');
+const modeKey = 'bg3_choice_bar_submit_mode';
+const cooldownMs = 900;
+let mode = 'fill';
 const rows = [];
 let selected;
 let filled = '';
@@ -1351,9 +1355,9 @@ function node(tag, text, className) {
   return element;
 }
 
+
 function report(message) {
   manual.hidden = true;
-  get("choice-hint").hidden = Boolean(message);
   feedback.textContent = message;
 }
 
@@ -1362,7 +1366,6 @@ async function copy(text, reason = '') {
     await navigator.clipboard.writeText(text);
     report(reason + '已复制行动。');
   } catch {
-    get('choice-hint').hidden = true;
     feedback.textContent = reason + '请选择下方文字手动复制。';
     manual.value = text;
     manual.hidden = false;
@@ -1371,45 +1374,71 @@ async function copy(text, reason = '') {
   }
 }
 
-function fill(text, focusComposer) {
-  const input = composer();
-  if (!input || input.disabled || input.readOnly) return copy(text, '酒馆输入框不可用。');
-  if (input.value && input.value !== filled && input.value !== text) return report('已保留输入框里的草稿。可用下方按钮复制所选行动。');
-  input.value = text;
-  filled = text;
-  input.dispatchEvent(new parentWindow.Event('input', {bubbles:true}));
-  if (focusComposer) input.focus();
-  report('已填入输入框，可修改后发送。');
+const usableInput = input => input && !input.disabled && !input.readOnly;
+const hasDraft = (input,text) => Boolean(input.value.trim() && input.value !== filled && input.value !== text);
+function updateComposer(input,value) {
+  input.value = value;
+  filled = value;
+  for (const event of ['input','change']) input.dispatchEvent(new parentWindow.Event(event,{bubbles:true}));
 }
 
-async function send(text) {
+function fill(text, focusComposer, message = '已填入输入框，可修改后发送。') {
+  const input = composer();
+  if (!usableInput(input)) return copy(text,'酒馆输入框不可用。');
+  if (hasDraft(input,text)) {
+    choiceTools.hidden = false;
+    return report('已保留输入框里的草稿，可用下方按钮复制所选行动。');
+  }
+  updateComposer(input,text);
+  if (focusComposer) input.focus();
+  choiceTools.hidden = true;
+  report(message);
+}
+
+async function send(text,focusComposer) {
   if (pending) return;
   const host = context();
   const input = composer();
-  if (!latest(host) || !input || input.disabled || input.readOnly || (input.value && input.value !== text) ||
-      typeof helper.createChatMessages !== 'function' || typeof host?.generate !== 'function' ||
-      host.onlineStatus === 'no_connection' || generating()) {
-    return copy(text,'当前无法快捷发送。');
+  const fallback = message => fill(text,focusComposer,message);
+  if (!latest(host)) return fallback('当前为历史楼层，已填入输入框，请手动发送。');
+  if (generating()) return fallback('正在生成回复，已填入输入框，请稍候手动发送。');
+  if (host.onlineStatus === 'no_connection') return fallback('当前未连接模型服务，已填入输入框。');
+  if (!usableInput(input) || hasDraft(input,text)) return fallback();
+  const nativeSend = typeof helper.createChatMessages === 'function' && typeof host.generate === 'function';
+  const button = parentWindow.document.querySelector('#send_but');
+  if (!nativeSend && (!button || button.disabled || !button.getClientRects().length || button.classList.contains('displayNone'))) {
+    return fallback('当前无法直发，已填入输入框，请手动发送。');
   }
   const sends = parentWindow[Symbol.for('bg3-tabletop-mvu.choice-sends')] ??= new Set();
-  if (sends.has(chatId)) return;
+  const cooldowns = parentWindow[Symbol.for('bg3-tabletop-mvu.choice-cooldowns')] ??= new Map();
+  const now = Date.now();
+  if (sends.has(chatId) || now - (cooldowns.get(chatId) ?? -Infinity) < cooldownMs) return;
   sends.add(chatId);
+  cooldowns.set(chatId,now);
+  parentWindow.setTimeout(() => {
+    if (cooldowns.get(chatId) === now) cooldowns.delete(chatId);
+  },cooldownMs);
   pending = true;
+  report('正在发送行动…');
   refresh();
+  const confirmed = current => current?.getCurrentChatId?.() === chatId &&
+    current.chat?.[floor + 1]?.is_user && current.chat[floor + 1].mes === text;
   let inserted = false;
   try {
-    await helper.createChatMessages([{role:'user',message:text}], {insert_before:'end',refresh:'affected'});
+    if (!nativeSend) {
+      updateComposer(input,text);
+      button.click();
+      report('已提交行动。');
+      return;
+    }
+    await helper.createChatMessages([{role:'user',message:text}],{insert_before:'end',refresh:'affected'});
     const current = context();
-    if (current?.getCurrentChatId?.() !== chatId ||
-        !current.chat?.[floor + 1]?.is_user || current.chat[floor + 1].mes !== text) {
-      throw new Error('Unconfirmed player message');
+    if (!confirmed(current)) {
+      report('未能确认发送，请先查看聊天记录。');
+      return;
     }
     inserted = true;
-    if (input.value === text) {
-      input.value = '';
-      filled = '';
-      input.dispatchEvent(new parentWindow.Event('input', {bubbles:true}));
-    }
+    if (input.value === text || input.value === filled) updateComposer(input,'');
     if (input.value || generating() || current.chat.length !== floor + 2) {
       report('行动已发送，请回到酒馆继续。');
       return;
@@ -1417,8 +1446,10 @@ async function send(text) {
     await current.generate('normal',{automatic_trigger:true});
     report('行动已发送。');
   } catch {
-    if (inserted) report('行动已发送，DM 回复未确认，请回到酒馆继续。');
-    else await copy(text,'未能确认发送，请先查看聊天记录。');
+    const current = context();
+    if (inserted || confirmed(current)) report('行动已发送，DM 回复未确认，请回到酒馆继续。');
+    else if (latest(current)) fallback('当前无法直发，已填入输入框，请手动发送。');
+    else report('未能确认发送，请先查看聊天记录。');
   } finally {
     pending = false;
     sends.delete(chatId);
@@ -1438,15 +1469,17 @@ function refresh() {
   const quickSend = latest(context());
   panel.dataset.originSkin = originSkin(actor?.出身类型, actor?.原作起源ID);
   const name = actor?.姓名?.trim();
-  get('choice-title').textContent = name && !/^(?:待命名|待定|待选|未知)$/.test(name) && config.panelTitleWithActor ?
+  const title = name && !/^(?:待命名|待定|待选|未知)$/.test(name) && config.panelTitleWithActor ?
     config.panelTitleWithActor.replace('{name}',name) : config.panelTitle;
+  get('choice-title').textContent = title.replace(/^[✦✧◆]\s*/u,'');
   const availableSpells = actor ? usableChoiceSpellNames(actor,choiceSpells) : [];
   for (const {choice, action, bonus, restriction} of rows) {
     const value = formatActorCheckBonus(choice,actor,skills);
     bonus.textContent = value ? '我方 ' + value : '';
     const issue = choiceSpellIssue(choice,actor,choiceSpells,availableSpells);
     restriction.textContent = issue;
-    action.setAttribute('aria-disabled',String(Boolean(issue)));
+    action.setAttribute('aria-disabled',String(Boolean(issue) || pending));
+    action.disabled = pending;
     if (issue && selected?.action === action) {
       action.setAttribute('aria-pressed','false');
       action.parentElement.removeAttribute('data-selected');
@@ -1454,30 +1487,101 @@ function refresh() {
       selected = undefined;
     }
   }
-  sendButton.hidden = !quickSend;
-  sendButton.disabled = pending;
+  const effectiveMode = quickSend ? mode : 'fill';
+  panel.dataset.submitMode = effectiveMode;
+  panel.dataset.sending = String(pending);
+  fillMode.setAttribute('aria-pressed',String(effectiveMode === 'fill'));
+  sendMode.setAttribute('aria-pressed',String(effectiveMode === 'send'));
+  fillMode.disabled = pending;
+  sendMode.disabled = pending || !quickSend;
+  sendMode.title = quickSend ? '' : '仅最新楼层支持直接发送，历史楼层自动填入输入框';
 }
 
 function readTheme() {
   try { document.documentElement.dataset.theme = localStorage.getItem('bg3-hud-theme') ?? 'day'; } catch {}
 }
+function readMode() {
+  try { mode = localStorage.getItem(modeKey) === 'send' ? 'send' : 'fill'; } catch {}
+}
+function setMode(value) {
+  mode = value;
+  try { localStorage.setItem(modeKey,value); } catch {}
+  report('');
+  refresh();
+}
 readTheme();
-window.addEventListener('storage',readTheme);
+readMode();
+fillMode.addEventListener('click',() => setMode('fill'));
+sendMode.addEventListener('click',() => setMode('send'));
+window.addEventListener('storage',event => {
+  if (!event.key || event.key === 'bg3-hud-theme') readTheme();
+  if (!event.key || event.key === modeKey) { readMode(); refresh(); }
+});
 const initialChat = context();
 panel.open = !chatId || latest(initialChat);
 const sourceMessage = initialChat?.chat?.[floor]?.mes;
 // Characters unsafe in a regex replacement travel through the original message, straight to textContent.
 const payload = get('choice-raw').textContent || (typeof sourceMessage === 'string' ? readChoicePayload(sourceMessage) : '');
 const choices = parseChoiceBlock(payload,skills,config.tagStyles);
-get('choice-hint').textContent = config.panelHint.replace('{count}',String(choices.length));
+// Use the namespace assigned by the browser to the template SVG.
+const SVG_NS = get('choice-svg-ns')?.namespaceURI;
+
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
+}
+
+function makeToneIcon(tone) {
+  if (!SVG_NS) return null;
+  const svg = svgEl('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+  if (tone === 'blue') {
+    // D20 二十面骰
+    svg.append(
+      svgEl('polygon', { points: '8,1.3 13.8,4.6 13.8,11.4 8,14.7 2.2,11.4 2.2,4.6', fill: 'currentColor', 'fill-opacity': '0.14', stroke: 'currentColor', 'stroke-width': '1.25', 'stroke-linejoin': 'round' }),
+      svgEl('polygon', { points: '8,4.2 11.4,10.2 4.6,10.2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.05', 'stroke-linejoin': 'round' }),
+      svgEl('path', { d: 'M8 1.3V4.2M13.8 4.6L11.4 10.2M2.2 4.6L4.6 10.2M8 14.7L11.4 10.2M8 14.7L4.6 10.2', fill: 'none', stroke: 'currentColor', 'stroke-width': '0.85', opacity: '0.78' })
+    );
+  } else if (tone === 'gold') {
+    // 职业四芒星徽
+    svg.append(
+      svgEl('path', { d: 'M8 1.2L10 6L14.8 8L10 10L8 14.8L6 10L1.2 8L6 6Z', fill: 'currentColor', 'fill-opacity': '0.24', stroke: 'currentColor', 'stroke-width': '1.15', 'stroke-linejoin': 'round' }),
+      svgEl('path', { d: 'M8 5.2L9.4 8L8 10.8L6.6 8Z', fill: 'currentColor' })
+    );
+  } else if (tone === 'violet') {
+    // 夺心魔灵能符眼
+    svg.append(
+      svgEl('path', { d: 'M1.6 8C3.2 4.6 5.5 3.2 8 3.2C10.5 3.2 12.8 4.6 14.4 8C12.8 11.4 10.5 12.8 8 12.8C5.5 12.8 3.2 11.4 1.6 8Z', fill: 'currentColor', 'fill-opacity': '0.16', stroke: 'currentColor', 'stroke-width': '1.2', 'stroke-linejoin': 'round' }),
+      svgEl('circle', { cx: '8', cy: '8', r: '2.2', fill: 'currentColor' }),
+      svgEl('path', { d: 'M8 1.2V2.6M8 13.4V14.8', stroke: 'currentColor', 'stroke-width': '1.1', 'stroke-linecap': 'round' })
+    );
+  } else if (tone === 'red') {
+    // 邪念/起源暗绯印
+    svg.append(
+      svgEl('path', { d: 'M8 1.8C8 1.8 12.6 6.8 12.6 10.1C12.6 12.6 10.5 14.4 8 14.4C5.5 14.4 3.4 12.6 3.4 10.1C3.4 6.8 8 1.8 8 1.8Z', fill: 'currentColor', 'fill-opacity': '0.22', stroke: 'currentColor', 'stroke-width': '1.2' })
+    );
+  } else {
+    // 种族/背景菱切徽
+    svg.append(
+      svgEl('polygon', { points: '8,1.8 13.8,8 8,14.2 2.2,8', fill: 'currentColor', 'fill-opacity': '0.2', stroke: 'currentColor', 'stroke-width': '1.2' })
+    );
+  }
+  return svg;
+}
 for (const [index, choice] of choices.entries()) {
   const row = node('li','');
   const action = node('button','','choice-action');
   const label = node('span','','choice-label');
   const ordinal = node('span',String(index + 1),'choice-ordinal');
   ordinal.setAttribute('aria-hidden','true');
-  action.dataset.tone = choice.tone;
-  const badge = node('span',displayBg3Term(choice.badgeText),'choice-badge');
+  row.dataset.tone = action.dataset.tone = choice.tone;
+  const badge = node('span','','choice-badge');
+  const icon = makeToneIcon(choice.tone);
+  if (icon) badge.append(icon);
+  badge.append(node('span',displayBg3Term(choice.badgeText)));
+  const foot = node('span','','choice-foot-row');
+  const cue = node('span','','choice-cue');
+  cue.setAttribute('aria-hidden','true');
   const bonus = node('span','','choice-bonus');
   const restriction = node('span','','choice-restriction');
   label.append(node('span',choice.body,'choice-text'));
@@ -1486,14 +1590,16 @@ for (const [index, choice] of choices.entries()) {
     meta.append(badge);
     if (choice.dc) meta.append(node('span',choice.dc,'choice-dc'));
     meta.append(bonus);
-    label.append(meta);
-  }
-  label.append(restriction);
+    foot.append(meta);
+  } else foot.dataset.plain = 'true';
+  foot.append(cue);
+  label.append(restriction,foot);
   action.type = 'button';
   action.setAttribute('aria-pressed','false');
   action.append(ordinal,label);
   const text = formatChoiceInputText(choice);
   action.addEventListener('click',event => {
+    if (pending) return;
     if (restriction.textContent) return report(restriction.textContent);
     selected?.action.setAttribute('aria-pressed','false');
     selected?.action.parentElement.removeAttribute('data-selected');
@@ -1501,16 +1607,16 @@ for (const [index, choice] of choices.entries()) {
     action.setAttribute('aria-pressed','true');
     row.dataset.selected = '';
     row.append(choiceTools);
-    choiceTools.hidden = false;
-    fill(text,event.detail > 0);
+    choiceTools.hidden = true;
+    if (mode === 'send') void send(text,event.detail > 0);
+    else fill(text,event.detail > 0);
     refresh();
   });
   row.append(action);
   list.append(row);
   rows.push({choice,action,bonus,restriction});
 }
-get('choice-copy').addEventListener('click',() => copy(selected.text));
-sendButton.addEventListener('click',() => send(selected.text));
+get('choice-copy').addEventListener('click',() => { if (selected) void copy(selected.text); });
 if (!rows.length) report('本轮无推荐选项，请直接输入行动。');
 refresh();
 const listen = globalThis.eventOn ?? helper.eventOn;
