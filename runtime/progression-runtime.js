@@ -3038,14 +3038,35 @@ const gateAliases = new Map(Object.entries({
 const gateFallback = ['运动','体操 巧手 隐匿','','奥秘 历史 调查 自然 宗教','驯兽 洞悉 医药 察觉 求生','欺瞒 威吓 表演 游说']
   .flatMap((row,i) => row ? row.split(' ').map(name => ({name,ability:gateAbilities[i]})) : []);
 
-function gateSkill(value, skills = gateFallback) {
-  if (typeof value !== 'string') return null;
-  const name = gateAliases.get(value) || canonicalBg3Term(value);
+function gateResolveSingle(raw, skills) {
+  const name = gateAliases.get(raw) || canonicalBg3Term(raw);
   if (gateAbilities.includes(name)) return {name,ability:name};
   if (['专注豁免','毒素豁免'].includes(name)) return {name,ability:'体质'};
   const save = name.endsWith('豁免') && name.slice(0,-2);
   if (gateAbilities.includes(save)) return {name,ability:save};
-  return skills.find(item => item.name === name && gateAbilities.includes(item.ability));
+  return skills.find(item => item.name === name && gateAbilities.includes(item.ability)) ?? null;
+}
+
+function gateSkill(value, skills = gateFallback) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.endsWith('检定') && trimmed.length > 2 ? trimmed.slice(0,-2).trim() : trimmed;
+  const direct = gateResolveSingle(normalized,skills) ?? (normalized !== trimmed ? gateResolveSingle(trimmed,skills) : null);
+  if (direct) return direct;
+  const pair = normalized.match(/^([^\s()（）/·]+)\s*[（(]\s*([^\s()（）/·]+)\s*[）)]$/) ||
+    normalized.match(/^([^\s()（）/·]+)\s*[/·]\s*([^\s()（）/·]+)$/);
+  if (!pair) return null;
+  const [, left, right] = pair;
+  if (gateAbilities.includes(left)) {
+    const skill = gateResolveSingle(right,skills);
+    return skill && skill.ability === left && !skill.name.endsWith('豁免') && skill.name !== left ? skill : null;
+  }
+  if (gateAbilities.includes(right)) {
+    const skill = gateResolveSingle(left,skills);
+    return skill && skill.ability === right && !skill.name.endsWith('豁免') && skill.name !== right ? skill : null;
+  }
+  return null;
 }
 
 function gateLabel(value, limit) {
@@ -3064,45 +3085,204 @@ function gatePremature(text) {
   return /(?:检定|判定|掷骰|结果|结论|隐匿|游说|说服|潜行)[】\]：:\s·]*(?:大?成功|大?失败|通过|未通过)|(?:d20|掷出|骰点|总值)\s*[：:=＋+（(]?\s*\d|(?:你|主角)(?:已经|已|成功地?|顺利)(?:说服|潜入|溜过|绕过|打开|撬开|解开)|(?:守卫|卫兵)(?:已经|终于|同意|点头)?(?:放行|让你通过)|(?:门锁|箱锁)(?:已经|被你|应声)?(?:打开|解开)|<BG3CheckResult\b/i.test(text);
 }
 
-function parseCheckRequest(text, {partyNames = [], skills} = {}) {
+const gateVoidTags = new Set(['hr','br','img','input','meta','link','wbr']);
+const gateStripTags = /^(?:pre|code|example|summary|comment|bbs_start|bbs_end|(?:think(?:ing)?|reasoning|analysis)(?:[_-][\w-]+)?)$/i;
+const gateEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+
+function gateFindTagClose(text, start, tagName, skipComments) {
+  const bound = new RegExp((skipComments ? '<!--|' : '') + '<\\s*(\\/?)\\s*' + gateEscape(tagName) + '(?=[\\s/>])[^<>\\n]{0,200}>','gi');
+  bound.lastIndex = start;
+  let pair, depth = 1;
+  while ((pair = bound.exec(text))) {
+    if (pair[0] === '<!--') {
+      const close = text.indexOf('-->',bound.lastIndex);
+      bound.lastIndex = close < 0 ? text.length : close + 3;
+      continue;
+    }
+    if (pair[1]) depth--;
+    else if (!/\/\s*>$/.test(pair[0])) depth++;
+    if (!depth) return bound.lastIndex;
+  }
+  return -1;
+}
+
+function gateVisible(raw) {
+  const scan = /^[ \t]{0,3}(\x60{3,}|~{3,})[^\r\n]*|<!--|<(\/?)([a-zA-Z][\w:-]*)(?=[\s/>])[^<>\n]{0,200}>|\x60+/gm;
+  const parts = [];
+  let cursor = 0, m;
+  while ((m = scan.exec(raw))) {
+    parts.push(raw.slice(cursor,m.index));
+    if (m[1]) {
+      const ch = m[1][0], len = m[1].length;
+      const closeFence = new RegExp('^[ \\t]{0,3}' + gateEscape(ch) + '{' + len + ',}[ \\t]*$','gm');
+      closeFence.lastIndex = scan.lastIndex;
+      const endMatch = closeFence.exec(raw);
+      cursor = endMatch ? closeFence.lastIndex : raw.length;
+      scan.lastIndex = cursor;
+      continue;
+    }
+    if (m[0][0] === '\x60') {
+      const len = m[0].length;
+      const eol = raw.indexOf('\n',scan.lastIndex);
+      const limit = eol < 0 ? raw.length : (raw[eol - 1] === '\r' ? eol - 1 : eol);
+      let pos = scan.lastIndex, found = -1;
+      while (pos <= limit - len) {
+        const hit = raw.indexOf(m[0],pos);
+        if (hit < 0 || hit > limit - len) break;
+        if (raw[hit - 1] !== '\x60' && raw[hit + len] !== '\x60') { found = hit + len; break; }
+        pos = hit + 1;
+      }
+      if (found >= 0) {
+        cursor = scan.lastIndex = found;
+      } else {
+        parts.push(m[0]);
+        cursor = scan.lastIndex;
+      }
+      continue;
+    }
+    if (m[0] === '<!--') {
+      const close = raw.indexOf('-->',scan.lastIndex);
+      cursor = scan.lastIndex = close < 0 ? raw.length : close + 3;
+      continue;
+    }
+    const closing = Boolean(m[2]), name = m[3];
+    if (!closing && gateStripTags.test(name)) {
+      if (/\/\s*>$/.test(m[0])) {
+        cursor = scan.lastIndex;
+      } else {
+        const skipComments = !/^(?:pre|code|example)$/i.test(name);
+        const end = gateFindTagClose(raw,scan.lastIndex,name,skipComments);
+        cursor = scan.lastIndex = end >= 0 ? end : raw.length;
+      }
+      continue;
+    }
+    parts.push(m[0]);
+    cursor = scan.lastIndex;
+  }
+  parts.push(raw.slice(cursor));
+  return parts.join('');
+}
+
+function gateIsBg3ProtocolTag(name) {
+  return /^bg3(?:[-_]|check)/i.test(name) || ['updatevariable','jsonpatch','statusplaceholderimpl'].includes(name.toLowerCase());
+}
+
+function gateCheckBeforeStory(before, after) {
+  if (/<\s*\/?\s*bg3-story\b/i.test(after)) return {ok:false,hasStory:false};
+  const tagRe = /<\s*(\/?)\s*bg3-story\b([^<>\n]*)>/gi;
+  let depth = 0, seen = false, m;
+  while ((m = tagRe.exec(before))) {
+    if (m[2].trim()) return {ok:false,hasStory:false};
+    if (m[1]) {
+      if (!depth) return {ok:false,hasStory:false};
+      depth--;
+    } else {
+      seen = true;
+      depth++;
+    }
+  }
+  return {ok:depth === 0,hasStory:seen && depth === 0};
+}
+
+function gateTrailingOk(after, allowHrFooter) {
+  let i = 0;
+  const len = after.length;
+  const hrLine = /^(?: {0,3})(?:[-*_]{3,}|={3,}|(?:[-*_] ){2,}[-*_]?|─{3,}|━{3,})[ \t]*(?:\r?\n|$)/;
+  while (i < len) {
+    while (i < len && /\s/.test(after[i])) i++;
+    if (i >= len) break;
+    const rest = after.slice(i);
+    let m = rest.match(/^<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>/i) ||
+      rest.match(/^<StatusPlaceHolderImpl\s*\/>/i) ||
+      rest.match(/^<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)/i);
+    if (m) { i += m[0].length; continue; }
+    if ((m = rest.match(/^<\/([a-zA-Z][\w:-]*)\s*>/))) {
+      if (gateIsBg3ProtocolTag(m[1])) return false;
+      i += m[0].length;
+      continue;
+    }
+    if ((m = rest.match(/^<([a-zA-Z][\w:-]*)(?=[\s/>])[^<>\n]{0,200}>/))) {
+      const tagName = m[1];
+      if (gateIsBg3ProtocolTag(tagName)) return false;
+      const lower = tagName.toLowerCase();
+      if (lower === 'hr' && !allowHrFooter) return false;
+      if (/\/\s*>$/.test(m[0]) || gateVoidTags.has(lower)) {
+        i += m[0].length;
+        continue;
+      }
+      const end = gateFindTagClose(after,i + m[0].length,tagName,false);
+      if (end < 0) return false;
+      const inner = after.slice(i + m[0].length,end);
+      if (/<\s*\/?\s*bg3-story\b|<BG3CheckResult\b/i.test(inner)) return false;
+      i = end;
+      continue;
+    }
+    if (allowHrFooter && hrLine.test(rest)) {
+      const hr = rest.match(hrLine)[0];
+      let end = i + hr.length;
+      while (end < len) {
+        const tail = after.slice(end);
+        const ws = tail.match(/^[ \t]*(?:\r?\n|$)/);
+        if (ws && ws[0].length) { end += ws[0].length; continue; }
+        if (/^(?:<UpdateVariable\b|<bg3_choices\b|<StatusPlaceHolderImpl\b|<\/[a-zA-Z][\w:-]*\s*>|<([a-zA-Z][\w:-]*)(?=[\s/>]))/i.test(tail)) break;
+        const lineEnd = after.indexOf('\n',end);
+        end = lineEnd < 0 ? len : lineEnd + 1;
+      }
+      const footer = after.slice(i,end);
+      if (gatePremature(footer) || /<\s*\/?\s*bg3-story\b|<BG3CheckResult\b/i.test(footer)) return false;
+      i = end;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+function parseCheckRequest(text, {partyNames = [], playerName = '', companionAliases = {}, skills} = {}) {
   const raw = String(text ?? '');
-  const visible = raw
-    .replace(/^(?: {0,3})(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm,'')
-    .replace(/(`+)[^\r\n]*?\1/g,'')
-    .replace(/<(think(?:ing)?|reasoning|analysis)((?:[_-][\w-]+)?)\b[^>]*>[\s\S]*?<\/\1\2\s*>/gi,'')
-    .replace(/<(summary|comment|bbs_start|bbs_end|pre|code)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+  const visible = gateVisible(raw);
   const markers = visible.match(/<\s*\/?\s*BG3CheckRequest\b/gi);
   if (!markers) return {ok:false,found:false,request:null,error:'',text:raw};
   // Remove non-narrative trailers only for validation. The caller must inspect
   // the ORIGINAL message separately and block any same-floor MVU writes.
-  const body = visible.replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>|<StatusPlaceHolderImpl\s*\/>|<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)/gi,'')
-    .replace(/(?:\s*<\/[a-z][\w:-]*\s*>)+\s*$/i, tail => {
-      const boundary = tail.match(/^\s*<\/BG3CheckRequest\s*>/i)?.[0];
-      return boundary ?? '';
-    }).trim();
-  const clean = stripCheckRequests(body);
-  const fail = error => ({ok:false,found:true,request:null,error,text:clean});
-  const match = body.match(/<BG3CheckRequest>([^<>]*)<\/BG3CheckRequest>$/);
+  const stripControls = s => s.replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>|<StatusPlaceHolderImpl\s*\/>|<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)/gi,'');
+  const cleanFallback = stripCheckRequests(stripControls(visible)).trim();
+  const fail = (error, cleanText = cleanFallback) => ({ok:false,found:true,request:null,error,text:cleanText});
+  const match = visible.match(/<BG3CheckRequest\s*>([^<>]*)<\/BG3CheckRequest\s*>/);
   if (markers.length !== 2 || !match || !raw.includes(match[0])) return fail('检定请求须为正文末尾唯一完整的标签');
-  if (gatePremature(clean)) return fail('请求检定前已写出结果，请停在行动发生前');
+  const before = visible.slice(0,match.index);
+  const after = visible.slice(match.index + match[0].length);
+  const storyCheck = gateCheckBeforeStory(before,after);
+  const beforeStripped = stripControls(before);
+  if (!storyCheck.ok || /<\s*(?:bg3_choices|UpdateVariable)\b/i.test(beforeStripped) ||
+    !gateTrailingOk(after,storyCheck.hasStory)) return fail('检定请求须为正文末尾唯一完整的标签');
+  const clean = stripCheckRequests(beforeStripped).trim();
+  if (gatePremature(clean)) return fail('请求检定前已写出结果，请停在行动发生前',clean);
   const payload = match[1];
-  if (payload.length > 1024) return fail('检定请求过长');
+  if (payload.length > 1024) return fail('检定请求过长',clean);
   let value;
-  try { value = JSON.parse(payload); } catch { return fail('检定请求不是合法 JSON'); }
+  try { value = JSON.parse(payload); } catch { return fail('检定请求不是合法 JSON',clean); }
   // JSON.parse silently accepts duplicate keys. Count all key tokens as well;
   // a valid flat request contains exactly five, even with escaped key names.
   const keys = ['actor','check','target','dc','mode'];
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
     Object.keys(value).length !== keys.length || !keys.every(key => Object.hasOwn(value,key)) ||
-    payload.match(/"(?:[^"\\]|\\.)*"\s*:/g)?.length !== keys.length) return fail('检定请求字段缺失、重复或多余');
+    payload.match(/"(?:[^"\\]|\\.)*"\s*:/g)?.length !== keys.length) return fail('检定请求字段缺失、重复或多余',clean);
   const {actor,check,target,dc,mode} = value;
-  if (!gateLabel(actor,64) || (actor !== '主角' && !new Set(partyNames).has(actor))) return fail('发起人须为主角或在队同伴');
+  if (!gateLabel(actor,64)) return fail('发起人须为主角或在队同伴',clean);
+  const playerTrim = typeof playerName === 'string' ? playerName.trim() : '';
+  const partySet = new Set(partyNames);
+  let resolvedActor = '';
+  if (actor === '主角' || (playerTrim && actor === playerTrim)) resolvedActor = '主角';
+  else if (companionAliases && Object.hasOwn(companionAliases,actor)) resolvedActor = companionAliases[actor];
+  else if (partySet.has(actor)) resolvedActor = actor;
+  if (!resolvedActor) return fail('发起人须为主角或在队同伴',clean);
   const skill = gateSkill(check,skills);
-  if (!skill) return fail('检定项不是有效技能、属性或豁免');
-  if (!gateLabel(target,160)) return fail('请填写明确、简短的检定目标');
-  if (!Number.isInteger(dc) || dc < 1 || dc > 35) return fail('DC 须为 1 至 35 的整数');
-  if (!diceModes.includes(mode)) return fail('检定模式须为常规、优势或劣势');
-  return {ok:true,found:true,request:{actor,check:skill.name,target,dc,mode},error:'',text:clean};
+  if (!skill) return fail('检定项不是有效技能、属性或豁免',clean);
+  if (!gateLabel(target,160)) return fail('请填写明确、简短的检定目标',clean);
+  if (!Number.isInteger(dc) || dc < 1 || dc > 35) return fail('DC 须为 1 至 35 的整数',clean);
+  if (!diceModes.includes(mode)) return fail('检定模式须为常规、优势或劣势',clean);
+  return {ok:true,found:true,request:{actor:resolvedActor,check:skill.name,target,dc,mode},error:'',text:clean};
 }
 
 function parseCheckIntent(text, {skills} = {}) {
@@ -3145,9 +3325,25 @@ function voluntaryD20(state,message) {
     !/^\s*【(?:资产请求|上路|蝌蚪异能|夺心魔权威)[：:】]|拔剑迎击|发起攻击|进入战斗|立刻开战/u.test(message ?? ''));
 }
 
+function resolveD20Actor(state, actorName) {
+  const name = typeof actorName === 'string' ? actorName.trim() : '';
+  if (!name) return null;
+  const player = state?.主角;
+  const playerName = typeof player?.姓名 === 'string' ? player.姓名.trim() : '';
+  const directComp = state?.同伴档案?.[name];
+  if (name === '主角' || (player && playerName && name === playerName && (!directComp || directComp.位置 === '玩家扮演'))) {
+    return player ? {isPlayer:true, key:'主角', raw:player} : null;
+  }
+  if (directComp) return {isPlayer:false, key:name, raw:directComp};
+  const matched = Object.entries(state?.同伴档案 ?? {}).find(([, comp]) =>
+    comp?.位置 === '在队' && typeof comp?.姓名 === 'string' && comp.姓名.trim() === name);
+  return matched ? {isPlayer:false, key:matched[0], raw:matched[1]} : null;
+}
+
 function localD20Record(state,request,skills,gear,roll = rollDie, evidence = {}) {
-  const raw = request.actor === '主角' ? state.主角 : state.同伴档案?.[request.actor];
-  if (!raw || (request.actor !== '主角' && raw.位置 !== '在队') || raw.生命值?.当前 === 0) return null;
+  const resolved = resolveD20Actor(state,request.actor);
+  if (!resolved || (!resolved.isPlayer && resolved.raw.位置 !== '在队') || resolved.raw.生命值?.当前 === 0) return null;
+  const raw = resolved.raw;
   const actor = {...raw,...equipmentView(raw,gear ?? [])};
   const {value,score,ability} = actorCheckBonus(actor,request.check,skills);
   if (!Number.isInteger(score) || !Number.isInteger(value)) return null;
@@ -3166,19 +3362,20 @@ function localD20Record(state,request,skills,gear,roll = rollDie, evidence = {})
     !/(?:不|别|无需|不要)(?:施放|施展|使用|加上|加个|施以)神导术/u.test(evidence.player ?? '') &&
     party.some(x => x.生命值?.当前 !== 0 && (x.已掌握法术与特性 ?? []).some(name=>/^神导术(?:$|[（(])/u.test(name)));
   if (useGuidance) values.unshift(roll(4));
-  const target = !evidence.direct && request.actor === '主角' && typeof request.target === 'string' ?
+  const target = !evidence.direct && resolved.isPlayer && typeof request.target === 'string' ?
     favourableTargetKey(request.target) : '';
   const specific = target.length > 1 && !/^(?:守卫|目标|当前目标|该目标|对方|敌人|某人|某物)$/u.test(target) &&
     favourableTargetKey(evidence.player ?? '').includes(target) && favourableTargetKey(evidence.reply ?? '').includes(target);
   const powerBonus = specific ? favourableBonus(state,target) : 0;
   const modifier = value + (useGuidance ? values[0] : 0) + powerBonus;
   const total = face+modifier;
-  const result = {发起人:request.actor === '主角' ? actor.姓名 || '主角' : request.actor,检定项:request.check,
+  const displayActor = resolved.isPlayer ? actor.姓名 || '主角' : (actor.姓名 || resolved.key);
+  const result = {发起人:displayActor,检定项:request.check,
     难度DC:request.dc,掷骰d20:face,修正值:modifier,总值:total,判定:checkOutcome(face,total,request.dc,actor),
     来源:'暗骰队列',模式:mode,后果摘要:['程序在叙事结果前结算',powerBonus ? '幸运的彼界 +'+powerBonus : '',...luckyNotes].filter(Boolean).join(' · '),
     ...(specific ? {目标:request.target} : {}), ...(useGuidance ? {神导术:true} : {})};
   const traitBurden = checkTraitBurden(actor,result);
-  return {request,result,values,traitBurden,...(powerBonus ? {luckyTarget:target,powerBonus} : {}),actorId:request.actor === '主角' ? 'player' : 'companion:'+request.actor};
+  return {request:{...request,actor:resolved.key},result,values,traitBurden,...(powerBonus ? {luckyTarget:target,powerBonus} : {}),actorId:resolved.isPlayer ? 'player' : 'companion:'+resolved.key};
 }
 
 function checkTraitBurden(actor,result) {
@@ -3566,6 +3763,22 @@ function pendingD20Reply(chat,state,options) {
     voluntaryD20(state,chat.at(-2)?.mes) && parseCheckRequest(last.mes ?? '',options).found);
 }
 
+function buildCheckRequestOptions(state, skills = []) {
+  const companions = Object.entries(state?.同伴档案 ?? {}).filter(([, actor]) => actor?.位置 === '在队');
+  const companionAliases = Object.create(null);
+  const partyNames = [];
+  for (const [id, actor] of companions) {
+    partyNames.push(id);
+    const displayName = typeof actor?.姓名 === 'string' ? actor.姓名.trim() : '';
+    if (displayName && displayName !== id) {
+      partyNames.push(displayName);
+      companionAliases[displayName] = id;
+    }
+  }
+  const playerName = typeof state?.主角?.姓名 === 'string' ? state.主角.姓名.trim() : '';
+  return { skills, partyNames, playerName, companionAliases };
+}
+
 function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel, journalEnabled = () => true }) {
   const provisions = new WeakMap();
   const checkWrites = new WeakMap();
@@ -3578,10 +3791,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
   const scope = {type:'chat'};
   const directRollKey = 'bg3_d20_action_by_branch';
   const directRolls = new WeakMap();
-  const requestOptions = state => ({
-    skills:rules.skills ?? [],
-    partyNames:Object.entries(state?.同伴档案 ?? {}).filter(([,actor])=>actor.位置 === '在队').map(([id])=>id),
-  });
+  const requestOptions = state => buildCheckRequestOptions(state,rules.skills ?? []);
   const matchesTurn = (chat,index,turn) => turn?.chat === chat && turn.player && chat[index-1] === turn.player &&
     chat[index] && !chat[index].is_user && !chat[index].is_system && index === chat.length-1 &&
     (!turn.reply || (turn.reply.row === chat[index] && turn.reply.swipe === (chat[index].swipe_id ?? 0)));
@@ -3711,8 +3921,9 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
     ...(events?.MESSAGE_DELETED ? [on(events.MESSAGE_DELETED, () => {
       const chat = host()?.chat;
       if (!Array.isArray(chat) || !helper.updateVariablesWith) return;
-      const existing = helper.getVariables?.(scope)?.[directRollKey];
-      if (!existing || !Object.keys(existing).length) return;
+      const varsNow = helper.getVariables?.(scope);
+      const existing = varsNow?.[directRollKey];
+      const existingPending = varsNow?.[d20PendingKey];
       const keep = ([id,entry]) => {
         const match = /^(\d+):\d+:[0-9a-z]+:(\d+)$/.exec(id);
         if (!match) return false;
@@ -3725,17 +3936,40 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         if (!userRow?.is_user || userRow.is_system) return false;
         return userRow.mes === entry?.input && (userRow.send_date ?? null) === (entry?.date ?? null);
       };
-      if (Object.entries(existing).every(keep)) return;
+      const keepPending = ([id]) => {
+        const match = /^(\d+):(\d+):[0-9a-z]+$/.exec(id);
+        if (!match) return false;
+        const idx = Number(match[1]);
+        const swipe = Number(match[2]);
+        if (idx >= chat.length) return false;
+        const row = chat[idx];
+        if (!row || row.is_user || row.is_system) return false;
+        return (row.swipe_id ?? 0) !== swipe || d20Branch(chat,idx) === id;
+      };
+      const directStale = existing && !Object.entries(existing).every(keep);
+      const pendingStale = existingPending && !Object.entries(existingPending).every(keepPending);
+      if (!directStale && !pendingStale) return;
       try {
         helper.updateVariablesWith(vars => {
-          const map = vars?.[directRollKey];
-          if (!map) return vars;
-          const kept = Object.entries(map).filter(keep);
-          if (kept.length === Object.keys(map).length) return vars;
           const next = {...vars};
-          if (kept.length) next[directRollKey] = Object.fromEntries(kept);
-          else delete next[directRollKey];
-          return next;
+          let changed = false;
+          if (vars?.[directRollKey]) {
+            const kept = Object.entries(vars[directRollKey]).filter(keep);
+            if (kept.length !== Object.keys(vars[directRollKey]).length) {
+              if (kept.length) next[directRollKey] = Object.fromEntries(kept);
+              else delete next[directRollKey];
+              changed = true;
+            }
+          }
+          if (vars?.[d20PendingKey]) {
+            const kept = Object.entries(vars[d20PendingKey]).filter(keepPending);
+            if (kept.length !== Object.keys(vars[d20PendingKey]).length) {
+              if (kept.length) next[d20PendingKey] = Object.fromEntries(kept);
+              else delete next[d20PendingKey];
+              changed = true;
+            }
+          }
+          return changed ? next : vars;
         },scope);
       } catch {}
     })] : []),
@@ -3749,12 +3983,18 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         if (trial.review && parsed.ok && voluntaryD20(trial.before,trial.player.mes)) {
           const key = d20Branch(chat,id);
           if (key && helper.getVariables && helper.updateVariablesWith && !mixedStory(chat)) {
-            helper.updateVariablesWith(vars => {
-              if (vars[d20PendingKey]?.[key]) return vars;
-              const record = localD20Record(trial.before,parsed.request,rules.skills ?? [],rules.effectCatalog?.weaponsAndArmor,
-                undefined,{player:trial.player.mes,reply:parsed.text});
-              return record ? pendingD20Values(vars,key,record) : vars;
-            },scope);
+            let savedRecord = helper.getVariables(scope)?.[d20PendingKey]?.[key];
+            if (!savedRecord) {
+              helper.updateVariablesWith(vars => {
+                if (vars[d20PendingKey]?.[key]) { savedRecord = vars[d20PendingKey][key]; return vars; }
+                const record = localD20Record(trial.before,parsed.request,rules.skills ?? [],rules.effectCatalog?.weaponsAndArmor,
+                  undefined,{player:trial.player.mes,reply:parsed.text});
+                if (!record) return vars;
+                savedRecord = record;
+                return pendingD20Values(vars,key,record);
+              },scope);
+            }
+            if (savedRecord) trial.pending = {key,record:savedRecord};
           }
         }
       }
@@ -3768,7 +4008,34 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
     ...(events?.GENERATION_ENDED ? [on(events.GENERATION_ENDED, async (length) => {
       const chat = host()?.chat;
       const index = length-1;
+      const row = chat?.[index];
       const trial = activeTrial(chat,index);
+      if (trial && row && !row.is_user && !row.is_system && row.mes?.length > 4) {
+        trial.reply ??= {row,swipe:row.swipe_id ?? 0};
+        if (trial.review && voluntaryD20(trial.before,trial.player?.mes) && !mixedStory(chat) &&
+            helper.getVariables && helper.updateVariablesWith) {
+          const key = d20Branch(chat,index);
+          const existing = key && helper.getVariables(scope)?.[d20PendingKey]?.[key];
+          if (key && !existing) {
+            const parsed = parseCheckRequest(row.mes ?? '',requestOptions(trial.before));
+            if (parsed.ok) {
+              helper.updateVariablesWith(vars => {
+                if (vars[d20PendingKey]?.[key]) return vars;
+                const record = trial.pending?.record ?? localD20Record(trial.before,parsed.request,rules.skills ?? [],
+                  rules.effectCatalog?.weaponsAndArmor,undefined,{player:trial.player.mes,reply:parsed.text});
+                if (!record) return vars;
+                const next = pendingD20Values(vars,key,record);
+                if (trial.pending?.key && trial.pending.key !== key && next[d20PendingKey]) {
+                  const map = {...next[d20PendingKey]};
+                  delete map[trial.pending.key];
+                  next[d20PendingKey] = map;
+                }
+                return next;
+              },scope);
+            }
+          }
+        }
+      }
       const api = mvu();
       if (!trial?.record || !trial.reply || !api?.replaceMvuData || !api?.getMvuData ||
           waitingReply(chat,trial.before)) return;
@@ -3826,14 +4093,19 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if (events.MESSAGE_SENT && events.MESSAGE_RECEIVED && type !== 'continue' && chat) {
         const pendingKey = d20Branch(chat,index);
         const storedRoll = pendingKey && stored?.[d20PendingKey]?.[pendingKey];
-        const pendingText = parseCheckRequest(chat[index]?.mes ?? '',requestOptions(state)).found;
+        const pendingCheck = parseCheckRequest(chat[index]?.mes ?? '',requestOptions(state));
+        const pendingText = pendingCheck.found;
         const sharedDice = prompts.find(prompt=>prompt.id === 'bg3-v7-dice-queue');
         prompts = prompts.filter(prompt=>prompt !== sharedDice);
         const prepare = row => {
           let prompt = sharedDice;
-          if (!isFirstOpeningTurn(chat) && (pendingText || voluntaryD20(state,row?.mes))) {
+          const continuation = isD20ContinuationInput(row?.mes);
+          const hasStoredPending = Boolean(pendingText && storedRoll);
+          const blockingPending = hasStoredPending || (pendingText && continuation);
+          if (!isFirstOpeningTurn(chat) && (blockingPending || voluntaryD20(state,row?.mes))) {
             const ownTrait = linesOf(queues[pendingRollNote]).length > 0;
-            const priorChoice = !pendingText && !ownTrait && row && parseCheckIntent(row.mes,requestOptions(state));
+            const ready = hasStoredPending && continuation ? storedRoll : null;
+            const priorChoice = !ready && !ownTrait && row && parseCheckIntent(row.mes,requestOptions(state));
             const fromCard = priorChoice &&
               parseChoiceBlock(readChoicePayload(chat[index]?.mes ?? ''),rules.skills ?? [])
                 .some(choice=>choice.kind === '检定' && formatChoiceInputText(choice) === row.mes.trim());
@@ -3861,16 +4133,15 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
                 }
               }
             }
-            const ready = pendingText && storedRoll && isD20ContinuationInput(row?.mes) ? storedRoll : null;
             const record = ticket || ready;
-            d20Turn = {chat,player:row,before:state,review:!pendingText && !ticket && !ownTrait,
-              record:record || undefined,hold:Boolean(pendingText && !ready)};
+            d20Turn = {chat,player:row,before:state,review:!blockingPending && !ticket && !ownTrait,
+              record:record || undefined,hold:Boolean(blockingPending && !record)};
             if (record) prompt = d20Prompt(buildCheckContinuation(record.request,record.result)+
               ' 本回合以已锁定结果为准，不能重掷或再次提交检定。'+
               (extraUpdate ? '' : ' 保留常规结算；即使没有其他变量变化，也按本次确认结果提交一笔最近检定 replace，程序会换成本地记录。'));
-            else if (pendingText) prompt = d20Prompt(storedRoll ?
+            else if (blockingPending) prompt = d20Prompt(hasStoredPending ?
               '上一条裁决待落实。不要叙述此次结果或变动状态；请提醒玩家发送“继续”。' :
-              '上一条检定请求无有效程序骰据。不可编写成功或失败，也不要改状态；请提示重新生成上一条检定请求。');
+              '上一条检定请求无有效程序骰据。不可编写成功或失败，也不要改状态；请提示重新生成上一条检定请求，或直接输入新行动继续。');
             else if (ownTrait) prompt = d20Prompt('本轮玩家已有确认的检定结果；对该行动只写对应后果，不再次要求检定或掷骰。');
             else prompt = d20Prompt(D20_GATE_PROMPT+'本提示优先于旧式暗骰、选择栏和结算协议。');
           } else d20Turn = undefined;
@@ -4738,7 +5009,7 @@ function parseStoryReaderImpl(raw, evidence = null) {
       .map(x=>/^<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>$/i.exec(raw.slice(x.start,x.end))?.[2])
       .filter(Boolean).map(storyWithoutComments);
     parsed.pendingCheck = events.some(x=>x.start >= close.end && x.kind === 'machine' &&
-      x.name === 'bg3checkrequest' && /^<BG3CheckRequest>/i.test(raw.slice(x.start,x.start+17)) &&
+      x.name === 'bg3checkrequest' && /^<BG3CheckRequest\s*>/i.test(raw.slice(x.start,x.end)) &&
       /^[\t ]*$/.test(raw.slice(Math.max(close.end,raw.lastIndexOf('\n',x.start-1)+1),x.start)));
     parsed.ok = !mixed;
     parsed.reason = mixed ? 'machine-inside' : '';
@@ -5048,7 +5319,7 @@ function storyPortraitOptions(catalog, originals, blocks, state, chapter) {
   return {avatars,alternateAvatars};
 }
 
-function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,avatars,alternatePortraits={},skillBanners={},trustedAvatars,branchKey,checkBranches}) {
+function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,avatars,alternatePortraits={},skillBanners={},trustedAvatars,branchKey,checkBranches,pendingCheckStatus}) {
   const doc=win.document;
   const records=new Map(), pending=new Set(), retryTimers=new Set();
   let alive=true, style, observer, observed, job, currentChat, currentId, currentScope, all=true;
@@ -5062,6 +5333,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const old=records.get(box);
     if (!old) return;
     records.delete(box);
+    for (const note of old.hiddenNotes??[]) note.hidden=false;
     for (const {ui,root,native} of old.parts) {
       try { ui?.destroy?.(); } catch {}
       readerUnwrap(native);
@@ -5109,7 +5381,16 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
       first=end+1;
     }
     const scope=bg3JournalScopeKey(ctx).slice('bg3.journal.v1:'.length);
-    const waiting=parsed.pendingCheck===true;
+    const hasPendingTag=parsed.pendingCheck===true;
+    const isGenerating=!history && doc.body?.dataset?.generating==='true';
+    const pendingInfo=hasPendingTag && pendingCheckStatus ? pendingCheckStatus(chat,id,snapshot??before) : null;
+    const waiting=hasPendingTag;
+    let pendingMode=false, pendingError='';
+    if (hasPendingTag) {
+      if (!pendingInfo || pendingInfo.state==='ready') pendingMode=true;
+      else if (isGenerating && pendingInfo.state==='missing') pendingMode='checking';
+      else pendingError=pendingInfo.error || '尚未生成有效程序骰据';
+    }
     const keyForBranch=branchKey?.(chat,id);
     const checkDetail=keyForBranch && checkBranches?.()?.[keyForBranch]===true ? storyCheckDetail(snapshot,id,swipe) : undefined;
     const check=checkDetail?.text;
@@ -5121,7 +5402,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),
       waiting,...portraits,skillBanners,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true)};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,cuts,portraits]);
+    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,cuts,portraits,pendingMode,pendingError]);
     if (!force && rootOld?.text===text && rootOld.key===key &&
         nodes.length===rootOld.nodes.length && nodes.every((n,i)=>n===rootOld.nodes[i]) &&
         spans.every(({images},i)=>images.length===parts[i].images.length && images.every((s,j)=>s===parts[i].images[j]))) return;
@@ -5130,7 +5411,9 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     if (!live || live.nodes.length!==nodes.length || live.nodes.some((n,i)=>n!==nodes[i])) return;
     localStyle();
     const islands=cuts.flatMap(([,a,b])=>nodes.slice(a,b+1));
-    const record={parts:[],nodes,text,key,parsed,islands},dropProgress={used:false};
+    const hiddenNotes=hasPendingTag ? [...(box.querySelectorAll?.('.bg3-check-pending-note')??[])] : [];
+    for (const note of hiddenNotes) note.hidden=true;
+    const record={parts:[],nodes,text,key,parsed,islands,hiddenNotes},dropProgress={used:false};
     const checkAt=spans.findIndex(s=>s.blocks.some(b=>b.type==='check'));
     records.set(box,record);
     try {
@@ -5145,7 +5428,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
         const last=segment===spans.length-1,showCheck=checkAt<0?last:segment===checkAt;
         part.ui=render(root,{...parsed,blocks,body:segment?'':parsed.body,env:{...parsed.env,place:displayMapLocation(parsed.env.place)}},
           {...options,segment,headless:segment>0,last,dropProgress,images,
-            ...(showCheck?{check,checkDetail,pending:waiting}:{}),thoughts:segment?[]:parsed.thoughts??[],
+            ...(showCheck?{check,checkDetail,pending:pendingMode,pendingError}:{}),thoughts:segment?[]:parsed.thoughts??[],
             confirmed:(_block,index)=>ok[from+index]===true});
       });
     } catch (e) {
@@ -6104,6 +6387,28 @@ function renderStoryReader(root, parsed, options = {}) {
 
   function buildCheckCard() {
     const n = el('section', 'bj-card bj-check'); n.dataset.kind = 'check';
+    if (options.pendingError) {
+      n.dataset.outcome = 'invalid';
+      const main = el('div', 'bj-check-main');
+      const headRow = el('div', 'bj-check-head');
+      headRow.append(el('strong', 'bj-cardtitle', '检定请求未生效'));
+      main.append(headRow, el('div', 'bj-check-sub', clean(options.pendingError) + ' · 请重新生成上条回复或改用新行动推进'));
+      const seal = el('div', 'bj-check-seal');
+      seal.append(el('span', 'bj-seal-pip', '✕'), el('strong', 'bj-seal-word', '未生效'), el('span', 'bj-seal-pip', '✕'));
+      n.append(d20Emblem('!', 'invalid'), main, seal);
+      return n;
+    }
+    if (options.pending === 'checking') {
+      n.dataset.outcome = 'pending';
+      const main = el('div', 'bj-check-main');
+      const headRow = el('div', 'bj-check-head');
+      headRow.append(el('strong', 'bj-cardtitle', '正在确认骰据'));
+      main.append(headRow, el('div', 'bj-check-sub', '正在生成程序暗骰，请稍候…'));
+      const seal = el('div', 'bj-check-seal');
+      seal.append(el('span', 'bj-seal-pip', '✦'), el('strong', 'bj-seal-word', '锁定中'), el('span', 'bj-seal-pip', '✦'));
+      n.append(d20Emblem('…', 'pending'), main, seal);
+      return n;
+    }
     if (waiting) {
       n.dataset.outcome = 'pending';
       const main = el('div', 'bj-check-main');
@@ -6534,7 +6839,7 @@ function renderStoryReader(root, parsed, options = {}) {
         default: if (b.text) frag.append(el('div', 'bj-prose', b.text));
       }
     });
-    if (!checks && options.last !== false && (options.pending || options.check)) check();
+    if (!checks && options.last !== false && (options.pending || options.pendingError || options.check)) check();
     for (const text of (headless ? [] : (options.thoughts || []))) {
       if (typeof text !== 'string' || !text.trim()) continue;
       const folded = el('details', 'bj-fold'); folded.append(el('summary', '', '附注 · 展开查看'), el('pre', 'bj-raw', text)); frag.append(folded);
@@ -7307,6 +7612,15 @@ const bg3ReaderRuntime = (() => {
       parse:parseStoryReader,render:storyReaderBundle.renderStoryReader,mountFx:storyReaderBundle.mountStoryFx,
       css:storyReaderCss,avatars:storyReaderPortraits,trustedAvatars:true,alternatePortraits:storyReaderAlternates,skillBanners:storyReaderSkillBanners,branchKey:d20Branch,
       checkBranches:()=>progressionApi.getVariables?.({type:'chat'})?.bg3_story_d20_branches,
+      pendingCheckStatus:(chat,id,state)=>{
+        const row=chat?.[id];
+        if (!row || row.is_user || row.is_system) return {state:'invalid',error:'检定楼层无效'};
+        const gate=parseCheckRequest(row.mes ?? '',buildCheckRequestOptions(state,progressionRules.skills ?? []));
+        if (!gate.found || !gate.ok) return {state:'invalid',error:gate.error || '检定请求未通过校验'};
+        const key=d20Branch(chat,id);
+        const stored=key && progressionApi.getVariables?.({type:'chat'})?.[d20PendingKey]?.[key];
+        return stored ? {state:'ready'} : {state:'missing',error:'尚未生成有效程序骰据'};
+      },
     });
   } catch (error) { console.warn('[剑湾旅记] 保留原文',error?.message); }
 })();

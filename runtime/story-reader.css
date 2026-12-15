@@ -435,7 +435,7 @@
   --ck-die-fill:#4a2b09;--ck-die-core:#683d0d;--ck-die-stroke:#ffe08a;--ck-die-num:#fffbef;
   --ck-seal-ink:#874c06;--ck-seal-bg:#fff5d6;--ck-seal-line:rgba(186,122,22,.82);
 }
-.bg3-journal .bj-check[data-outcome=fail]{
+.bg3-journal .bj-check[data-outcome=fail],.bg3-journal .bj-check[data-outcome=invalid]{
   --ck-accent:#963529;--ck-accent-soft:rgba(156,56,42,.14);--ck-accent-line:rgba(154,64,50,.48);
   --ck-bg-a:#faf0e7;--ck-bg-b:#f0ddd2;--ck-glow:rgba(176,66,48,.18);
   --ck-die-fill:#341816;--ck-die-core:#49211d;--ck-die-stroke:#d89c78;--ck-die-num:#ffece6;
@@ -472,7 +472,7 @@
   --ck-die-fill:#3c2508;--ck-die-core:#58360b;--ck-die-stroke:#ffe494;--ck-die-num:#fffcf0;
   --ck-seal-ink:#ffe084;--ck-seal-bg:#2b1f0d;--ck-seal-line:rgba(246,198,92,.82);
 }
-.bg3-journal[data-theme=obsidian] .bj-check[data-outcome=fail]{
+.bg3-journal[data-theme=obsidian] .bj-check[data-outcome=fail],.bg3-journal[data-theme=obsidian] .bj-check[data-outcome=invalid]{
   --ck-bg-a:#28191a;--ck-bg-b:#1b1519;--ck-accent:#db6e5c;--ck-accent-line:rgba(218,108,90,.48);
   --ck-accent-soft:rgba(214,98,80,.16);--ck-glow:rgba(214,88,68,.22);
   --ck-die-fill:#2d1414;--ck-die-core:#431c1b;--ck-die-stroke:#e2a282;--ck-die-num:#ffebe6;
