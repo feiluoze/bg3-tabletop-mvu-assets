@@ -120,7 +120,7 @@ function reconcileSceneClock(scene, before, reply = '') {
   return {...scene,经过天数:day,时间段:period,具体时间:clock};
 }
 
-const sceneClockUpdateRule = '【具体时间】只记正文已发生的时间变化。用 add /世界与场景/具体时间 写入 {"日期":"","钟点":"HH:mm","原文":""}，钟点用 24 小时制，日期填正文已有的日期，原文保留外部时间写法。只有「晨曦四刻」这类未定义时刻时照录原文，钟点留空。跨日同时更新 /世界与场景/经过天数 并给出已知的新日期，跨几个日夜便加几天。旧时间段仍可独立记录；普通对话不自动加时。';
+const sceneClockUpdateRule = '【具体时间】正文时间变才用add /世界与场景/具体时间 {"日期":"","钟点":"HH:mm","原文":""}。日期据正文，钟点24小时制，照录外部原文；晨曦四刻等未定义时刻，钟点留空。跨日按日数累加经过天数，同填已知新日期。时间段可独记；普通对话不自动加时。';
 
 const temporaryAllyStatuses=['随行','离队','死亡','失散'];
 const usName = /噬脑怪[「『“"]?我们[」』”"]?|[「『“"]我们[」』”"]/;
@@ -176,7 +176,7 @@ function reconcileTemporaryAllies(state,before,reply) {
   return {...state,临时友方:allies,当前遭遇:{...encounter,参战单位:units}};
 }
 
-const temporaryAllyUpdateRule = '【临时友方】只在正文明确已经同行时登记，例如救出噬脑怪「我们」并写明它已经跟上。提及、被救、请求同行和战斗中顺手援助都不足以入栏。用冒险事件 {"类型":"临时友方","事件":"us_join_1","姓名":"我们","状态":"随行","备注":"噬脑怪","依据":"直接摘录本轮正文中的动作"}，事件编号每次不同，后续按实记离队、死亡、失散或重逢归队。临时友方不占正式名额；确实参战时在当前遭遇登记同名友军和已有数值。';
+const temporaryAllyUpdateRule = '【临时友方】正文明确已同行才记，提及,获救,请求同行,临时助战均不算。/冒险事件 {"类型":"临时友方","事件":"us_1","姓名":"我们","状态":"随行","备注":"噬脑怪","依据":"「我们」跟上你"}。编号唯一，依据直摘本轮正文动作；据实记离队,死亡,失散,重逢归队。不占正式名额；参战时当前遭遇记同名友军及已有数值。';
 
 const freeMulticlass = '自由兼职（BG3 原版）';
 const strictMulticlass = '5e 严格兼职（主属性 ≥ 13）';
@@ -3450,7 +3450,13 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
   for (const [index,entry] of (lores.characterLore ?? []).entries()) {
     if (entry.world === book && !entry.disable && entry.comment === '[mvu_update][mvu_plot] 变量最小更新核心' &&
         typeof entry.content === 'string') {
-      const additions = [itemAcquisitionPrompt,sceneClockUpdateRule,temporaryAllyUpdateRule].filter(rule => !entry.content.includes(rule));
+      // 已绑定的 1.0.2 旧书包含完整旧版规则；避免每轮再追加同义短版。
+      const additions = [itemAcquisitionPrompt,sceneClockUpdateRule,temporaryAllyUpdateRule].filter(rule => {
+        if (entry.content.includes(rule)) return false;
+        if (rule === sceneClockUpdateRule) return !/【具体时间】只记正文已发生的时间变化。[^\n]+旧时间段仍可独立记录；普通对话不自动加时。/.test(entry.content);
+        if (rule === temporaryAllyUpdateRule) return !/【临时友方】只在正文明确已经同行时登记[^\n]+确实参战时在当前遭遇登记同名友军和已有数值。/.test(entry.content);
+        return true;
+      });
       if (additions.length) lores.characterLore[index] = {...entry,content:[entry.content,...additions].join('\n\n')};
     }
     if (extra && entry.world === book && !entry.disable && typeof entry.content === 'string' &&
@@ -4859,16 +4865,19 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     if (box.closest('.mes')!==floor || floor.querySelector('.edit_textarea') || box.closest('.is-editing')) {reset(box);return;}
     const old=records.get(box);
     if (old&&!old.root.isConnected) reset(box);
-    if (!box.querySelector(readerStart) && !box.querySelector(readerEnd)) {reset(box);return;}
+    // The original view stays in place until both rendered markers and a valid story exist.
+    if (!box.querySelector(readerStart) || !box.querySelector(readerEnd)) {reset(box);return;}
     const text=String(row.mes??'');
-    const swipe=row.swipe_id??0,history=id!==latestId(chat);
-    const floorData=stat(id), snapshot=floorData?.stat_data;
-    const priorId=chat.slice(0,id).findLastIndex(x=>!x.is_user&&!x.is_system), before=stat(priorId)?.stat_data;
-    const parsed=records.get(box)?.text===text ? records.get(box).parsed : parse(text);
-    if (!parsed.ok) {reset(box);return;}
     const rootOld=records.get(box);
+    const parsed=rootOld?.text===text ? rootOld.parsed : parse(text);
+    if (!parsed.ok) {reset(box);return;}
     const bounds=readerBounds(box,parsed.inlineChoices);
     if (!bounds) {reset(box);return;}
+    const swipe=row.swipe_id??0,history=id!==latestId(chat);
+    const snapshot=stat(id)?.stat_data;
+    let priorId=id-1;
+    while (priorId>=0 && (chat[priorId].is_user || chat[priorId].is_system)) priorId--;
+    const before=stat(priorId)?.stat_data;
     const candidates=readerNativeImages(rootOld?.native ? [...rootOld.native.childNodes] : bounds.nodes,win);
     const imageSlots=parsed.blocks.filter(block=>block.type==='image').length;
     const images=candidates.length===imageSlots ? candidates : [];
@@ -6824,7 +6833,7 @@ function bindTerminalHistory({win,host,mvu,listen,events}) {
     if (stopped || paused || doc.hidden) return;
     const root=doc.getElementById('chat'),ctx=host(),chat=ctx?.chat;
     if (!root || !Array.isArray(chat)) {reset();return;}
-    const key=JSON.stringify([ctx.chatId,ctx.characterId,ctx.groupId]);
+    const key=JSON.stringify([ctx.getCurrentChatId?.() ?? ctx.chatId,ctx.characterId,ctx.groupId]);
     if (chatRef!==chat || key!==chatKey || chatRoot!==root) {
       reset();
       revisions=new WeakMap();
@@ -6888,7 +6897,16 @@ function bindTerminalHistory({win,host,mvu,listen,events}) {
          node.querySelector('.mes,.mes_text,.TH-render,iframe,.edit_textarea')))) {refresh();break;}
     }
   }) : null;
-  const onLoad=e=>{if (e.target?.matches?.('.TH-render > iframe')) refresh();};
+  const onLoad=e=>{
+    const el=e.target;
+    if (!el?.matches?.('.TH-render > iframe')) return;
+    // Same wrapper, new document: retire the prior HUD's hidden marker before reclassifying.
+    const rec=records.get(el.closest('.mes'));
+    if (rec) for (const mount of [el,el.parentElement]) {
+      if (rec.hidden.delete(mount)) mount.removeAttribute(hiddenKey);
+    }
+    refresh();
+  };
   const visibilityChange=()=>{if (doc.hidden) cancel();else delayed();};
   const changeChat=()=>{cancel();reset();chatRef=undefined;delayed();};
   const stop=()=>{

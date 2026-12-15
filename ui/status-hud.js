@@ -745,7 +745,7 @@ function reconcileSceneClock(scene, before, reply = '') {
   return {...scene,经过天数:day,时间段:period,具体时间:clock};
 }
 
-const sceneClockUpdateRule = '【具体时间】只记正文已发生的时间变化。用 add /世界与场景/具体时间 写入 {"日期":"","钟点":"HH:mm","原文":""}，钟点用 24 小时制，日期填正文已有的日期，原文保留外部时间写法。只有「晨曦四刻」这类未定义时刻时照录原文，钟点留空。跨日同时更新 /世界与场景/经过天数 并给出已知的新日期，跨几个日夜便加几天。旧时间段仍可独立记录；普通对话不自动加时。';
+const sceneClockUpdateRule = '【具体时间】正文时间变才用add /世界与场景/具体时间 {"日期":"","钟点":"HH:mm","原文":""}。日期据正文，钟点24小时制，照录外部原文；晨曦四刻等未定义时刻，钟点留空。跨日按日数累加经过天数，同填已知新日期。时间段可独记；普通对话不自动加时。';
 
 const pendingRollNote = 'bg3_pending_roll_note';
 const pendingCampNote = 'bg3_pending_camp_note';
@@ -5853,6 +5853,8 @@ function renderEncounter(encounter, chapter, result) {
 }
 
 function render() {
+  const ctx = hudContext();
+  if (disposed || (window.frameElement && mountedChatId != null && !hudSessionCurrent(ctx))) return;
   hudGenerating = hudNativeGenerating(hudGenerating);
   const variables = getVariables({ type: 'message', message_id: messageId });
   const state = variables.stat_data;
@@ -5860,7 +5862,7 @@ function render() {
   document.getElementById('bg3-status-hud').setAttribute('data-origin-skin', originSkin(player?.出身类型, player?.原作起源ID));
   levelRefreshState = state;
   paintTabs();
-  const prior = host?.chat?.findLastIndex((row,index) => index < messageId && !row.is_system && !row.is_user) ?? -1;
+  const prior = ctx?.chat?.findLastIndex((row,index) => index < messageId && !row.is_system && !row.is_user) ?? -1;
   const previous = prior < 0 ? null : getVariables({ type:'message',message_id:prior })?.stat_data;
   const closing = renderTurnBrief(variables,previous);
   renderEncounter(state?.世界与场景 && state.当前遭遇, state?.世界与场景?.章节,closing);
@@ -6390,23 +6392,89 @@ const listeners = [tavern_events.MESSAGE_UPDATED, tavern_events.MESSAGE_SWIPED, 
       render();
     }
   }));
+// A sleeping frame watches only its own mount. Never observe the whole chat per HUD.
+const historyKey = 'data-bg3-history-hidden';
+const mountedChat = host?.chat, mountedCharacter = host?.characterId, mountedGroup = host?.groupId;
+const mountedChatId = hudChatId ?? host?.chatId;
+let sleepingHud;
+function hudContext() {
+  return window.parent?.SillyTavern?.getContext?.() ?? host;
+}
+function hudSessionCurrent(ctx = hudContext()) {
+  return ctx?.characterId === mountedCharacter &&
+    ctx?.groupId === mountedGroup && (ctx?.getCurrentChatId?.() ?? ctx?.chatId) === mountedChatId;
+}
+function hudFloorCurrent(el) {
+  const row = hudContext()?.chat?.[messageId];
+  return el?.isConnected && row && !row.is_user && !row.is_system &&
+    el.closest('.mes')?.getAttribute('mesid') === String(messageId) && hudSessionCurrent();
+}
+function privateHistoryMount(el) {
+  const wrapper = el?.parentElement;
+  if (el?.getAttribute?.(historyKey) === '1') return el;
+  if (wrapper?.matches?.('.TH-render') && wrapper.getAttribute(historyKey) === '1') return wrapper;
+}
+function wakeHistoryHud(repaint) {
+  const previous = sleepingHud;
+  sleepingHud = undefined;
+  previous?.observer.disconnect();
+  const el = window.frameElement;
+  previous?.mount.removeAttribute(historyKey);
+  privateHistoryMount(el)?.removeAttribute(historyKey);
+  if (repaint && !disposed && hudFloorCurrent(el)) render();
+}
+function deferHistoryGeneration() {
+  const el = window.frameElement;
+  const mount = privateHistoryMount(el);
+  if (!mount || mountedChatId == null || hudContext()?.chat !== mountedChat ||
+      !hudFloorCurrent(el) || releaseDock ||
+      el.dataset.bg3StatusHud !== '1' || el.classList.contains('bg3-live-owner') ||
+      el.classList.contains('bg3-live-open') || document.querySelector('dialog[open]') ||
+      mountedChat.findLastIndex(row => row && !row.is_user && !row.is_system) <= messageId ||
+      typeof MutationObserver !== 'function') return false;
+  const parent = el.parentElement;
+  if (sleepingHud) return sleepingHud.mount === mount && sleepingHud.parent === parent;
+  const observer = new MutationObserver(() => {
+    if (sleepingHud?.observer !== observer) return;
+    if (privateHistoryMount(el) !== mount || parent !== el.parentElement ||
+        !parent.matches('.TH-render') || hudContext()?.chat !== mountedChat || !hudFloorCurrent(el)) wakeHistoryHud(true);
+  });
+  observer.observe(el,{attributes:true,attributeFilter:[historyKey]});
+  observer.observe(parent,{attributes:true,attributeFilter:[historyKey,'class'],childList:true});
+  sleepingHud = {observer,mount,parent};
+  return true;
+}
+// Teardown must reveal the mount but never render a retired frame. A live
+// same-session remount instead repaints through the observer or new HUD init.
+handlers.signal.addEventListener('abort', () => wakeHistoryHud(false), {once:true});
 for (const [event,generating] of [[tavern_events.GENERATION_STARTED,true],[tavern_events.GENERATION_ENDED,false],
   [tavern_events.GENERATION_STOPPED,false]]) {
-  if (event) listeners.push(eventOn(event,() => { hudGenerating = generating; render(); }));
+  if (event) listeners.push(eventOn(event,() => {
+    hudGenerating = generating;
+    if (disposed || deferHistoryGeneration()) return;
+    if (sleepingHud) wakeHistoryHud(false);
+    render();
+  }));
 }
 let pendingRender;
 let dockRetry;
 function refreshTerminalAfterCommit() {
   clearTimeout(dockRetry);
   dockRetry = setTimeout(() => {
-    if (!disposed && messageId === host?.chat?.findLastIndex(row => !row.is_system && !row.is_user)) render();
+    if (!disposed && messageId === hudContext()?.chat?.findLastIndex(row => row && !row.is_system && !row.is_user)) render();
   },350);
 }
 for (const event of [tavern_events.MESSAGE_DELETED,tavern_events.MESSAGE_SENT,tavern_events.MESSAGE_RECEIVED,
   tavern_events.CHAT_CHANGED,tavern_events.GENERATION_ENDED,tavern_events.GENERATION_STOPPED]) {
   if (event) listeners.push(eventOn(event,() => {
-    if (event === tavern_events.CHAT_CHANGED) releaseDock?.destroy();
-    else refreshTerminalAfterCommit();
+    if (event === tavern_events.CHAT_CHANGED) {
+      releaseDock?.destroy();
+      wakeHistoryHud(true);
+    } else if (event === tavern_events.MESSAGE_DELETED && hudFloorCurrent(window.frameElement) &&
+        messageId === hudContext()?.chat?.findLastIndex(row => row && !row.is_user && !row.is_system)) {
+      wakeHistoryHud(true);
+      refreshTerminalAfterCommit();
+    } else refreshTerminalAfterCommit();
   }));
 }
 const mvuUpdated = globalThis.Mvu?.events?.VARIABLE_UPDATE_ENDED ?? 'mag_variable_update_ended';

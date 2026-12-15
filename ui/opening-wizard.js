@@ -3630,7 +3630,7 @@ function buildOpeningMessage(draft, catalog, written = []) {
     draft.personality.trim() && `性格与处事方式：${draft.personality.trim()}`,
     background && `背景与特长：${background}`,
     traitStatus,
-    written.includes('base') && narrative.length && '性格与风味标签：'+narrative.map(item=>
+    narrative.length && '性格与风味标签：'+narrative.map(item=>
       [item.name,item.summary].filter(Boolean).join('：')).join('；'),
     `夺心魔蝌蚪态度：${plan.base.主角.灵吸怪蝌蚪.态度倾向}`,
     `章节：${chapter}`,
