@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card",
-  "release": "v1.0.2-cdn.4",
-  "componentsPath": "updater/releases/v1.0.2-cdn.4/components.json",
-  "componentsSha256": "429efa4a54a928ac367bf09b249338d9b98d68e2d2963696627878d4e1c7f5db",
+  "release": "v1.0.2-cdn.5",
+  "componentsPath": "updater/releases/v1.0.2-cdn.5/components.json",
+  "componentsSha256": "ce7e68296caf7cb533a913d5bc6f5285e46721f8635e6a196ea2b33704ea8989",
   "releases": {
     "v1.0.0-cdn.13": {
       "componentsPath": "updater/releases/v1.0.0-cdn.13/components.json",
@@ -28,6 +28,10 @@
     "v1.0.2-cdn.4": {
       "componentsPath": "updater/releases/v1.0.2-cdn.4/components.json",
       "componentsSha256": "429efa4a54a928ac367bf09b249338d9b98d68e2d2963696627878d4e1c7f5db"
+    },
+    "v1.0.2-cdn.5": {
+      "componentsPath": "updater/releases/v1.0.2-cdn.5/components.json",
+      "componentsSha256": "ce7e68296caf7cb533a913d5bc6f5285e46721f8635e6a196ea2b33704ea8989"
     }
   }
 }

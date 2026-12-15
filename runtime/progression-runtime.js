@@ -4400,9 +4400,10 @@ const storyQualities = new Set('unknown common fine rare precious legendary'.spl
 // region remains private through EOF. No host template expansion occurs here.
 function storyRegions(raw) {
   const events = [];
-  const token = /<!--|<\s*(\/?)\s*(bg3-story|(?:thinking|think|reasoning|analysis)(?:[_-][\w-]+)?|summary|comment|bbs_start|bbs_end|imgthink|image|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl|details|example|pre|code)\b[^<>\n]{0,200}>|\x60{1,}|~{3,}|image###/gi;
+  const token = storyScan(/<!--|<\s*(\/?)\s*(bg3-story|(?:thinking|think|reasoning|analysis)(?:[_-][\w-]+)?|summary|comment|bbs_start|bbs_end|imgthink|image|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl|details|example|pre|code)\b[^<>\n]{0,200}>|\x60{1,}|~{3,}|image###/);
   let match;
-  while ((match = token.exec(raw))) {
+  while ((match = storyNext(token,raw))) {
+    if (/^(?:!\[|<img\s)/i.test(match[0])) continue;
     let end = token.lastIndex;
     const start = match.index, name = (match[2] || '').toLowerCase();
     if (match[0] === '<!--') {
@@ -4509,6 +4510,57 @@ function storyProse(text, literal = false) {
   return {type:'prose',text,style,inline:literal ? [{type:'text',text}] : storyInline(text),literal};
 }
 
+// Only the ordinary prose stream supplies image slots. Never execute attributes,
+// treat alt text as evidence, or mine a prompt/quoted example for a URL.
+const storyWritten = /<img[ \t]|!\[[^\[\]\r\n]*\]\(([^<>()\s]+(?:\([^()\s]*\)[^<>()\s]*)?)(?:[ \t]+"[^"\r\n]*")?\)/gi;
+function storyScan(pattern) {
+  return new RegExp(pattern.source+'|'+storyWritten.source,'gi');
+}
+function storyNext(re,text) {
+  let m;
+  while ((m=re.exec(text))) {
+    if (!/^<img\s/i.test(m[0])) return m;
+    // Quotes in a tag can contain '>' and even a displayed protocol example.
+    let quote='';
+    for (let i=re.lastIndex;i<text.length;i++) {
+      const c=text[i];
+      if (c==='\n'||c==='\r') break;
+      if (quote) { if (c===quote) quote=''; }
+      else if (c==='"'||c==="'") quote=c;
+      else if (c==='<') break;
+      else if (c==='>') {
+        re.lastIndex=i+1;
+        m[0]=text.slice(m.index,re.lastIndex);
+        return m;
+      }
+    }
+  }
+}
+function storyWithoutImages(text) {
+  const re=new RegExp(storyWritten);
+  let cursor=0,m,s='';
+  while ((m=storyNext(re,text))) {
+    s+=text.slice(cursor,m.index)+'\n';
+    cursor=re.lastIndex;
+  }
+  return s+text.slice(cursor);
+}
+function storyIllustrated(text,blocks) {
+  const re=new RegExp(storyWritten);
+  let cursor=0,m;
+  while ((m=storyNext(re,text))) {
+    const prior=text.slice(cursor,m.index);
+    if (/[「『“《][^」』”》]*$|\\$/u.test(prior) || prior.split('"').length%2===0) continue;
+    if (prior.trim()) blocks.push(storyProse(prior.trim()));
+    const tag=m[0];
+    const attr=!m[1] && Array.from(tag.matchAll(/\s([^\s=<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/g))
+      .find(a=>a[1].toLowerCase()==='src');
+    const src=m[1] || (attr && (attr[2] ?? attr[3] ?? attr[4])) || '';
+    blocks.push({type:'image',src:src.replace(/&amp;/gi,'&'),text:'插图'});
+    cursor=m.index+tag.length;
+  }
+  if (text.slice(cursor).trim()) blocks.push(storyProse(text.slice(cursor).trim()));
+}
 function storyPlain(lines, blocks) {
   for (const raw of lines.split(/\r\n?|\n/u)) {
     const text = raw.trim();
@@ -4516,10 +4568,10 @@ function storyPlain(lines, blocks) {
     const m = text.match(/^(?:\{([^{}<>\n]{1,64})\}|【([^【】<>\n]{1,64})】)\s*(?:（([^（）\n]{1,80})）)?\s*[:：]?\s*(?:「(.*?)」|『(.*?)』|“(.*?)”|"([^"]*?)")(.*)$/u);
     if (m && (m[1] || m[2]).trim()) {
       blocks.push({type:'dialogue',name:(m[1] || m[2]).trim(),text:m[4]||m[5]||m[6]||m[7]||'',note:m[3]||'',translation:'',lang:''});
-      if (m[8].trim()) blocks.push(storyProse(m[8].trim()));
+      if (m[8].trim()) storyIllustrated(m[8].trim(),blocks);
     } else if (/^\*{3}(?:\s|[·・•]|$)/u.test(text)) {
       blocks.push({type:'separator',text:text.slice(3).replace(/^\s*[·・•]?\s*/u,'')});
-    } else blocks.push(storyProse(text));
+    } else storyIllustrated(text,blocks);
   }
 }
 
@@ -4606,7 +4658,7 @@ function storyCard(type,text,attrs,parsed) {
 // Walk sibling tags in order. Never pair an opening tag across another card.
 // A broken card is preserved as literal text instead of swallowing later prose.
 function storyParseSegment(segment, parsed, cleanPlain) {
-  const tag = /<(\/?)bg3-(env|tone|translation|action|item|trade|status|scene|time|quest|letter|notice|check-display)\b([^<>\n]{0,800})>/gi;
+  const tag = storyScan(/<(\/?)bg3-(env|tone|translation|action|item|trade|status|scene|time|quest|letter|notice|check-display)\b([^<>\n]{0,800})>/);
   const {blocks} = parsed;
   let cursor = 0, pending = null, m;
   const visible = [];
@@ -4614,7 +4666,8 @@ function storyParseSegment(segment, parsed, cleanPlain) {
     parsed.degraded = true;
     if (s.trim()) blocks.push(storyProse(s.trim(),true));
   }
-  while ((m = tag.exec(segment))) {
+  while ((m = storyNext(tag,segment))) {
+    if (!m[2]) continue;
     const name = m[2].toLowerCase();
     const rawValue = segment.slice(cursor,m.index);
     const value = pending ? rawValue : cleanPlain(rawValue);
@@ -4737,9 +4790,9 @@ function storyReaderNarrative(raw) {
   const evidence = [];
   const parsed = parseStoryReaderImpl(raw,evidence);
   if (!parsed.ok) return parsed.reason === 'missing' && !/<\s*\/?bg3-/i.test(parsed.body) ?
-    evidence.join('').trim().replace(/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>/gi,'') : '';
+    storyWithoutImages(evidence.join('')).trim().replace(/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>/gi,'') : '';
   return parsed.blocks.filter(b => b.type === 'action' || (b.type === 'prose' && !b.literal && !b.style))
-    .map(b=>b.text).join('\n');
+    .map(b=>storyWithoutImages(b.text)).join('\n');
 }
 
 // Rendering instructions only; this is not an MVU rule or a second model.
@@ -4887,22 +4940,79 @@ function readerBounds(box, inlineChoices) {
   }
   return null;
 }
-function readerNativeImages(nodes,window) {
-  const images=[];
-  for (const node of nodes) {
-    if (node.nodeType!==1) continue;
-    for (const el of [...(node.matches('img')?[node]:[]),...node.querySelectorAll('img')]) {
-      const src = el.getAttribute('src');
-      if (!src) continue;
-      // Included-file and plugin-returned images only. Never auto-fetch a URL
-      // emitted as an instruction in a model's story tag.
-      try {
-        const u = new URL(src,window.location.href);
-        if (u.origin === window.location.origin && /^\/(?:user\/images|images|files)\/[^?#]+/i.test(u.pathname)) images.push(u.pathname);
-      } catch {}
-    }
+const readerControl='iframe,button,form,input,select,textarea,details,summary,canvas,svg,video,audio,object,embed,progress,[role],[tabindex],[contenteditable],[onclick]';
+function readerHas(node,selector) {
+  return node.nodeType===1 && (node.matches(selector) || node.querySelector(selector));
+}
+
+// Align monotone prose anchors, not the number of images. A card can own many
+// nodes, or just a loading label. Uncertain interactive spans stay native.
+function readerCuts(nodes,{blocks,body}) {
+  if (!blocks.some(b=>b.type==='image')) {
+    const index=nodes.findIndex(n=>readerHas(n,readerControl));
+    if (index<0) return [];
+    return index && nodes.slice(index).every(n=>readerHas(n,readerControl)||!n.textContent.trim()) ?
+      [[blocks.length,index,nodes.length-1]] : null;
   }
-  return images;
+  const plain=s=>s.replace(/[\s*_"「」“”]/gu,'');
+  const source=plain(body);
+  const rows=nodes.map(n=>{
+    const text=n.nodeType===8?'':n.textContent.trim();
+    const control=readerHas(n,readerControl);
+    const raw=!control && !readerHas(n,'img[src],img[srcset]') && /image###|^<image\b|^<img\s|^!\[/i.test(text);
+    const label=plain(text);
+    const widget=control || !raw && (readerHas(n,'img[src],img[srcset],picture,[style],div[class],span[class]') ||
+      label && !source.includes(label) && !n.matches?.('pre,code'));
+    return {control,raw,label,widget};
+  });
+  const cuts=[];
+  let start=0, slots=[];
+  for (let i=0;i<=blocks.length;i++) {
+    const block=blocks[i];
+    if (block?.type==='image') { slots.push(i); continue; }
+    let end=rows.length;
+    if (block) {
+      const anchor=plain(block.text||'');
+      if (!anchor) continue;
+      end=start;
+      while (end<rows.length && !rows[end].label.includes(anchor)) end++;
+      if (end===rows.length) continue;
+      if (rows[end].control) return null;
+    }
+    if (slots.length) {
+      const group=[];
+      for (let j=start;j<end;j++) if (rows[j].widget || rows[j].raw) group.push(j);
+      if (slots.length===1) {
+        const live=group.filter(j=>rows[j].widget);
+        if (live.length) {
+          if (group.some(j=>rows[j].raw && j>live[0] && j<live.at(-1))) return null;
+          cuts.push([slots[0],live[0],live.at(-1)]);
+        }
+      } else if (group.some(j=>rows[j].widget)) {
+        if (group.length!==slots.length) return null;
+        group.forEach((j,k)=>{ if (rows[j].widget) cuts.push([slots[k],j,j]); });
+      }
+      slots=[];
+    }
+    start=end+1;
+  }
+  if (rows.some((r,i)=>r.control && !cuts.some(([,a,b])=>a<=i && i<=b))) return null;
+  return cuts;
+}
+
+// A plugin can hydrate inside our hidden wrapper. Only the browser's state-
+// preserving move is safe for a connected frame. Older hosts can instead keep
+// that synthetic parent as a transparent container.
+function readerUnwrap(native) {
+  if (!native.parentNode) return;
+  const parent=native.parentNode;
+  if (!native.querySelector('iframe')) return native.replaceWith(...native.childNodes);
+  native.hidden=false;
+  native.removeAttribute('class');
+  native.style.display='contents';
+  if (!parent.moveBefore || !native.isConnected) return;
+  while (native.firstChild) parent.moveBefore(native.firstChild,native);
+  native.remove();
 }
 
 function storyPortraitOptions(catalog, originals, blocks, state, chapter) {
@@ -4952,9 +5062,11 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const old=records.get(box);
     if (!old) return;
     records.delete(box);
-    try { old.ui?.destroy?.(); } catch {}
-    if (old.native?.isConnected) old.native.replaceWith(...old.native.childNodes);
-    old.root?.remove();
+    for (const {ui,root,native} of old.parts) {
+      try { ui?.destroy?.(); } catch {}
+      readerUnwrap(native);
+      root.remove();
+    }
   };
   const latestId=chat=>chat?.findLastIndex(row=>!row.is_user&&!row.is_system) ?? -1;
   const stat=id=>{
@@ -4968,7 +5080,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     if (!row || row.is_user || row.is_system || !box) return;
     if (box.closest('.mes')!==floor || floor.querySelector('.edit_textarea') || box.closest('.is-editing')) {reset(box);return;}
     const old=records.get(box);
-    if (old&&!old.root.isConnected) reset(box);
+    if (old?.parts.some(p=>p.root.parentNode!==box || p.native.parentNode!==box)) reset(box);
     // The original view stays in place until both rendered markers and a valid story exist.
     if (!box.querySelector(readerStart) || !box.querySelector(readerEnd)) {reset(box);return;}
     const text=String(row.mes??'');
@@ -4982,9 +5094,20 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     let priorId=id-1;
     while (priorId>=0 && (chat[priorId].is_user || chat[priorId].is_system)) priorId--;
     const before=stat(priorId)?.stat_data;
-    const candidates=readerNativeImages(rootOld?.native ? [...rootOld.native.childNodes] : bounds.nodes,win);
-    const imageSlots=parsed.blocks.filter(block=>block.type==='image').length;
-    const images=candidates.length===imageSlots ? candidates : [];
+    const parts=rootOld?.parts??[];
+    const nodes=bounds.nodes.flatMap(n=>parts.some(p=>p.root===n)?[]:parts.some(p=>p.native===n)?[...n.childNodes]:[n]);
+    const cuts=readerCuts(nodes,parsed);
+    if (!cuts) {reset(box);return;}
+    const spans=[];
+    let from=0,first=0;
+    for (const [to,start,end] of [...cuts,[parsed.blocks.length,nodes.length,nodes.length]]) {
+      if (from>parsed.blocks.length) break;
+      const blocks=parsed.blocks.slice(from,to),children=nodes.slice(first,start);
+      const images=blocks.some(b=>b.type==='image') ? readerNativeImages(children,win) : [];
+      spans.push({blocks,children,images,from,first});
+      from=to+1;
+      first=end+1;
+    }
     const scope=bg3JournalScopeKey(ctx).slice('bg3.journal.v1:'.length);
     const waiting=parsed.pendingCheck===true;
     const keyForBranch=branchKey?.(chat,id);
@@ -4997,27 +5120,36 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const options={history,scope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),
-      check,checkDetail,pending:waiting,images,...portraits,skillBanners,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
-      thoughts:parsed.thoughts??[],
-      confirmed:(_block,index)=>ok[index]===true};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,images,portraits]);
-    if (!force && rootOld?.text===text && rootOld.key===key) return;
-    // On late commit retain the nodes that the host originally rendered;
-    // disabling or changing card scripts can always restore the native view.
+      waiting,...portraits,skillBanners,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true)};
+    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,cuts,portraits]);
+    if (!force && rootOld?.text===text && rootOld.key===key &&
+        nodes.length===rootOld.nodes.length && nodes.every((n,i)=>n===rootOld.nodes[i]) &&
+        spans.every(({images},i)=>images.length===parts[i].images.length && images.every((s,j)=>s===parts[i].images[j]))) return;
     reset(box);
     const live=readerBounds(box,parsed.inlineChoices);
-    if (!live) return;
+    if (!live || live.nodes.length!==nodes.length || live.nodes.some((n,i)=>n!==nodes[i])) return;
     localStyle();
-    const root=doc.createElement('div'),native=doc.createElement('div');
-    native.className='bg3-story-native'; native.hidden=true;
-    root.className='bg3-story-mount';
-    live.start.after(root,native);
-    for (const child of live.nodes) native.append(child);
+    const islands=cuts.flatMap(([,a,b])=>nodes.slice(a,b+1));
+    const record={parts:[],nodes,text,key,parsed,islands},dropProgress={used:false};
+    const checkAt=spans.findIndex(s=>s.blocks.some(b=>b.type==='check'));
+    records.set(box,record);
     try {
-      const ui=render(root,{...parsed,env:{...parsed.env,place:displayMapLocation(parsed.env.place)}},options);
-      records.set(box,{ui,root,native,text,key,parsed});
+      spans.forEach(({blocks,children,images,from,first},segment)=>{
+        const root=doc.createElement('div'),native=doc.createElement('div');
+        const part={root,native,images};
+        record.parts.push(part);
+        native.className='bg3-story-native'; native.hidden=true;
+        root.className='bg3-story-mount';
+        (first?nodes[first-1]:live.start).after(root,native);
+        for (const child of children) native.append(child);
+        const last=segment===spans.length-1,showCheck=checkAt<0?last:segment===checkAt;
+        part.ui=render(root,{...parsed,blocks,body:segment?'':parsed.body,env:{...parsed.env,place:displayMapLocation(parsed.env.place)}},
+          {...options,segment,headless:segment>0,last,dropProgress,images,
+            ...(showCheck?{check,checkDetail,pending:waiting}:{}),thoughts:segment?[]:parsed.thoughts??[],
+            confirmed:(_block,index)=>ok[from+index]===true});
+      });
     } catch (e) {
-      native.replaceWith(...native.childNodes);root.remove();
+      reset(box);
       win.console?.warn?.('[剑湾旅记] 已回退到正文原文',e?.message);
     }
   };
@@ -5027,7 +5159,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const chatRoot=doc.querySelector('#chat');
     if (chatRoot!==observed) {
       observer?.disconnect();observed=chatRoot;all=true;
-      if (observed) observer?.observe(observed,{childList:true,subtree:true,attributes:true,attributeFilter:['src','mesid'],characterData:true});
+      if (observed) observer?.observe(observed,{childList:true,subtree:true,attributes:true,attributeFilter:['src','srcset','class','style','mesid'],characterData:true});
     }
     const ctx=host();
     if (!ctx?.chat || !observed) return;
@@ -5052,8 +5184,11 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   };
   observer=typeof win.MutationObserver==='function' ? new win.MutationObserver(changes=>{
     for (const change of changes) {
-      const node=change.target.nodeType===1 ? change.target : change.target.parentElement;
+      const target=change.target,node=target.nodeType===1 ? target : target.parentElement;
       if (node?.closest('.bg3-story-mount')) continue;
+      const box=node?.closest('.mes_text');
+      if (change.type==='attributes' && !box && !node?.matches('.mes')) continue;
+      if (records.get(box)?.islands.some(el=>el.contains(target))) continue;
       const floor=node?.closest('.mes[mesid]');
       schedule(floor ? Number(floor.getAttribute('mesid')) : undefined);
     }
@@ -5104,6 +5239,42 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
 }
 
 
+// Narrow allowlist for story illustrations; portrait assets keep their own policy.
+function storyImageUrl(value, view) {
+  if (typeof value !== 'string') return '';
+  const src = value.trim();
+  if (src.startsWith('data:')) {
+    if(src.length > 8388608 || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(src)) return '';
+    return src;
+  }
+  if (src.length > 4096 || !/^(?:https:\/\/|blob:|\/(?![\/\\]))/i.test(src) || /[\x00-\x20\\]/.test(src)) return '';
+  try {
+    const origin=view.location?.origin, u=new URL(src,view.location?.href);
+    if (u.username || u.password) return '';
+    if (u.protocol==='blob:') return origin && origin!=='null' && u.origin===origin ? u.href : '';
+    if (u.origin===origin && /^\/(?:user\/images|images|files)\/[^/]/i.test(u.pathname)) return u.href;
+    if (u.protocol==='https:' && u.origin!==origin) return u.href;
+  } catch {}
+  return '';
+}
+
+function readerNativeImages(nodes, win) {
+  const found = new Set(), images=[];
+  for (const node of nodes) {
+    if (node.nodeType!==1) continue;
+    for (const image of [...(node.matches('img')?[node]:[]),...node.querySelectorAll('img')]) {
+      if (found.has(image) || image.closest('button,[role="button"]')) continue;
+      found.add(image);
+      const width=image.naturalWidth || Number(image.getAttribute('width'));
+      const height=image.naturalHeight || Number(image.getAttribute('height'));
+      if ((width>0 && width<=48) || (height>0 && height<=48)) continue;
+      const src=storyImageUrl(image.currentSrc || image.getAttribute('src'),win);
+      if(src)images.push(src);
+    }
+  }
+  return images;
+}
+
 // Read-only story projection. Only caller-provided receipts/URLs are trusted.
 // This module deliberately has no chat, network, dice, variable or prompt API.
 function renderStoryReader(root, parsed, options = {}) {
@@ -5111,7 +5282,10 @@ function renderStoryReader(root, parsed, options = {}) {
   const article = el('article', 'bg3-journal'), flow = el('div', 'bj-flow');
   let alive = true, fx, panel, showRaw = false, toolsOpen = false, cancelImage, prefs, editorSeq = 0;
   const scope = 'bg3.journal.v1:' + String(options.scope || 'local');
-  const waiting = !!(options.pending || options.check?.pending);
+  const headless = options.headless === true || options.segment > 0;
+  const drop = options.dropProgress;
+  const allowInitial = options.dropCap !== false && !drop?.used;
+  const waiting = !!(options.waiting || options.pending || options.check?.pending);
   const fonts = {
     serif: '"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif',
     sans: 'system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
@@ -5473,7 +5647,7 @@ function renderStoryReader(root, parsed, options = {}) {
   const bar = el('div', 'bj-bar'), raw = el('pre', 'bj-raw', parsed.body || '');
   raw.hidden = true;
   function mountFx() {
-    if (!options.mountFx || !alive || showRaw) return;
+    if (headless || !options.mountFx || !alive || showRaw) return;
     try { fx = options.mountFx(article, { quality: prefs.quality, motion: prefs.motion && !reduced?.matches, history: !!options.history }); }
     catch { notice.textContent = '动态效果暂不可用，已切换为文字。'; }
   }
@@ -5510,7 +5684,13 @@ function renderStoryReader(root, parsed, options = {}) {
 
   article.dataset.history = options.history ? 'yes' : 'no';
   article.dataset.realm = info.realm;
-  article.append(head, weather, tools, seam, notice, flow, raw);
+  if (headless) {
+    article.dataset.segment='continuation';
+    article.append(flow);
+  } else {
+    if (options.last === false) article.dataset.segment='opening';
+    article.append(head, weather, tools, seam, notice, flow, raw);
+  }
 
   function apply() {
     article.dataset.theme = prefs.theme;
@@ -6201,7 +6381,7 @@ function renderStoryReader(root, parsed, options = {}) {
   }
 
   function draw() {
-    const frag = d.createDocumentFragment(); let speaker = '', words, initial = true, checks = 0, pictures = 0;
+    const frag = d.createDocumentFragment(); let speaker = '', words, initial = allowInitial, checks = 0, pictures = 0;
     function check() {
       if (checks++) return;
       const cardEl = buildCheckCard();
@@ -6237,7 +6417,7 @@ function renderStoryReader(root, parsed, options = {}) {
         case 'separator': frag.append(el('div', 'bj-separator', b.text || '✧')); break;
         case 'prose': {
           const n = el('div', 'bj-prose'); n.dataset.style = b.style || '';
-          if (initial && !b.style && !b.literal && b.text.length >= 26) { n.dataset.initial = 'yes'; initial = false; }
+          if (initial && !b.style && !b.literal && b.text.length >= 26) { n.dataset.initial = 'yes'; initial = false; if(drop)drop.used=true; }
           for (const part of b.inline || [{ type: 'text', text: b.text }]) {
             const tag = part.type === 'strong' ? 'strong' : part.type === 'em' ? 'em' : 'span';
             n.append(el(tag, 'bj-' + part.type, part.text));
@@ -6342,18 +6522,20 @@ function renderStoryReader(root, parsed, options = {}) {
           frag.append(n); break;
         }
         case 'image': {
-          const image = options.images?.[pictures++], src = url(image?.url || image);
-          if (!src) break;
-          const figure = el('figure', 'bj-figure'), img = el('img'); img.alt = image?.alt || '旅途插图';
+          const image = options.images?.[pictures++];
+          const src = storyImageUrl(b.src,win) || storyImageUrl(image?.url || image,win);
+          const placeholder = () => el('div','bj-image-placeholder','旅途插图 · 暂无图像');
+          if (!src) { frag.append(placeholder()); break; }
+          const figure = el('figure', 'bj-figure'), img = el('img'); img.alt = b.alt || image?.alt || '旅途插图';
           img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
-          img.addEventListener('error', () => figure.remove(), { once: true });
+          img.addEventListener('error', () => figure.replaceWith(placeholder()), { once: true });
           img.src = src; figure.append(img); frag.append(figure); break;
         }
         default: if (b.text) frag.append(el('div', 'bj-prose', b.text));
       }
     });
-    if (!checks && (options.pending || options.check)) check();
-    for (const text of options.thoughts || []) {
+    if (!checks && options.last !== false && (options.pending || options.check)) check();
+    for (const text of (headless ? [] : (options.thoughts || []))) {
       if (typeof text !== 'string' || !text.trim()) continue;
       const folded = el('details', 'bj-fold'); folded.append(el('summary', '', '附注 · 展开查看'), el('pre', 'bj-raw', text)); frag.append(folded);
     }

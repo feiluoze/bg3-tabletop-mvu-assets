@@ -1419,3 +1419,9 @@
   .bg3-journal .bj-flow{gap:.86em}
   .bg3-journal .bj-prose[data-initial=yes]::first-letter{font-size:inherit;float:none;padding:0;font-weight:inherit;color:inherit}
 }
+
+/* Segments decorate only our reader surfaces; neighboring native slots stay untouched. */
+.bg3-journal[data-segment="opening"] {border-end-start-radius:4px;border-end-end-radius:4px}
+.bg3-journal[data-segment="continuation"] {margin-block:8px 12px;border-start-start-radius:4px;border-start-end-radius:4px}
+.bg3-journal[data-segment="continuation"] .bj-flow {padding-block-start:14px}
+.bg3-journal .bj-image-placeholder {margin:12px auto;padding:8px 12px;border:1px dashed currentColor;border-radius:5px;text-align:center;font-size:.9em;opacity:.78}
