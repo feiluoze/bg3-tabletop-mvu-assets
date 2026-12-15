@@ -20,7 +20,7 @@ if (savedPlayer && !showArchive) {
   ctx.root.replaceChildren(archive);
   return;
 }
-const { catalog, rules, equipment, prologue, companionBuilderCopy, darkUrgeTasks, darkUrgeCopy, traitData, portraitPaths } = await ctx.read("data/opening-bundle.json");
+const { catalog, rules, equipment, prologue, companionBuilderCopy, darkUrgeTasks, darkUrgeCopy, traitData, portraitPaths, BG3_CLASS_CARD_ART } = await ctx.read("data/opening-bundle.json");
 const portraits = Object.fromEntries(Object.entries(portraitPaths).map(([name,path]) => [name,ctx.url(path)]));
 const officialDarkUrgePortrait = portraits['dark-urge'];
 Object.assign(catalog,{rules,equipment,prologue,darkUrgeTasks});
@@ -5755,6 +5755,203 @@ function mountV5() {
 }
 
 
+// Stable art keys are presentation metadata, never draft or MVU values.
+const openingClassArtKeys=Object.freeze({
+  邪术师:'warlock',战士:'fighter',圣武士:'paladin',法师:'wizard',牧师:'cleric',游荡者:'rogue',
+  野蛮人:'barbarian',游侠:'ranger',吟游诗人:'bard',术士:'sorcerer',德鲁伊:'druid',武僧:'monk',
+  奇械师:'artificer',血猎手:'blood_hunter',灵能师:'psion',地狱骑士:'hell_knight',
+  魔剑士:'spellsword',死灵领主:'necromancer',枪手:'gunslinger'
+});
+function openingClassArtKey(name,isCustom=false) {
+  if(isCustom)return 'homebrew';
+  const head=String(name??'').split(/[（(]/,1)[0].trim();
+  return Object.hasOwn(openingClassArtKeys,head)?openingClassArtKeys[head]:'';
+}
+function renderOpeningClassTileArt(doc,key,artMap) {
+  const src=Object.hasOwn(artMap??{},key)?artMap[key]:null;
+  if(typeof src!=='string'||src.length>20700||!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(src))return null;
+  const img=doc.createElement('img');
+  img.className='class-tile-cover';
+  img.alt='';
+  img.width=180;
+  img.height=240;
+  img.decoding='async';
+  img.draggable=false;
+  img.src=src;
+  return img;
+}
+
+let subclassPickerSerial=0;
+
+function splitSubclassLabel(label) {
+  const text=String(label ?? '').trim();
+  const suffix=text.match(/^(.*?)(?:（([^（）]+)）|\(([^()]+)\))$/u);
+  const source=suffix?.[2] ?? suffix?.[3] ?? '';
+  const kind=/\b(?:UA|Arcana Unleashed)\b/i.test(source) ? 'playtest' :
+    /Grim Hollow|Crooked Moon|Valda|Griffon|第三方|三方/i.test(source) ? 'third-party' :
+      (!source || /\b(?:PHB|XGE|TCE|SCAG|VRGR|BG3|DMG|FTD|BGG|DSDQ|EGW|ERLW|AI|MOT|SCC|BMT|MPMM|TYP|MToF|VGM)\b|官方|核心|费伦英雄|鸦阁/i.test(source)) ? 'official' : 'third-party';
+  return {name:suffix?.[1].trim() || text,source,kind};
+}
+
+function enhanceSubclassPicker(select,labelText='子职选择') {
+  const doc=select.ownerDocument, win=doc?.defaultView;
+  if (!win?.MutationObserver || !select.after || !doc.createElementNS) return null;
+  const node=(tag,part,text)=>{const el=doc.createElement(tag);if(part)el.className='bg3-subpick-'+part;if(text)el.textContent=text;return el;};
+  const btn=(part,text)=>{const el=node('button',part,text);el.type='button';return el;};
+  const key='bg3-subpick-'+(++subclassPickerSerial);
+  const wrapper=node('div');wrapper.className='bg3-subpick';
+  const trigger=btn('trigger'), value=node('span','value');
+  const svgNs='http://www.w3.org/2000/svg', arrow=doc.createElementNS(svgNs,'svg');
+  arrow.setAttribute('class','bg3-subpick-arrow');arrow.setAttribute('viewBox','0 0 18 18');
+  const mark=doc.createElementNS(svgNs,'path');
+  for(const [k,v] of Object.entries({d:'M9 3 15 8 9 15 3 8Z M6 8l3 3 3-3',fill:'none',stroke:'currentColor','stroke-width':'1.15'}))mark.setAttribute(k,v);
+  arrow.append(mark);
+  trigger.id=select.id+'-picker';
+  trigger.setAttribute('aria-haspopup','listbox');
+  trigger.setAttribute('aria-controls',key);
+  trigger.setAttribute('aria-expanded','false');
+  arrow.setAttribute('aria-hidden','true');
+  select.hidden=true;
+  select.tabIndex=-1;
+  select.after(wrapper);
+  trigger.append(value,arrow);wrapper.append(trigger);
+  const pop=node('div','pop');pop.hidden=true;
+  pop.setAttribute('popover','manual');
+  const head=node('div','head'), search=node('input','search'), clear=btn('clear','清空'), count=node('span','count');
+  search.type='search';search.placeholder='搜索子职或来源';
+  search.setAttribute('role','combobox');
+  search.setAttribute('aria-label','搜索子职或来源');
+  search.setAttribute('aria-controls',key);
+  search.setAttribute('aria-expanded','false');
+  search.setAttribute('aria-autocomplete','list');
+  count.setAttribute('aria-live','polite');
+  const list=node('div','list');list.id=key;list.setAttribute('role','listbox');list.setAttribute('aria-label',labelText);
+  head.append(search,clear,count);pop.append(head,list);
+  const view=win.visualViewport;
+  let open=false, rows=[], others=[], active=-1, listeners, observer;
+  function paint(el,label,placeholder=false){
+    const info=splitSubclassLabel(label);
+    const name=node('span','name',placeholder?'请选择子职':info.name);
+    el.replaceChildren(name);
+    if(info.source){
+      const badge=node('span','badge',info.source);badge.dataset.source=info.kind;el.append(badge);
+    }
+  }
+  function disabled(){ return select.matches(':disabled'); }
+  function theme(){
+    const explicit=select.closest('[data-theme]')?.dataset.theme;
+    let picked=explicit;
+    if(!picked)try {picked=win.localStorage.getItem('bg3-hud-theme');} catch {}
+    if(picked){wrapper.dataset.theme=picked;pop.dataset.theme=picked;}
+    else {delete wrapper.dataset.theme;delete pop.dataset.theme;}
+  }
+  function sync(){ theme();trigger.disabled=disabled();value.toggleAttribute('data-placeholder',!select.value);paint(value,select.selectedOptions[0]?.textContent,!select.value);trigger.setAttribute('aria-label',labelText+'：'+value.textContent); }
+  function opts(){
+    return Array.from(select.options).filter(o=>!o.hidden&&!o.closest('optgroup[hidden]'))
+      .map(o=>({o,label:o.textContent,disabled:o.disabled||o.closest('optgroup')?.disabled}));
+  }
+  function setActive(i,scroll=false){
+    active=i;
+    rows.forEach((r,j)=>{r.dataset.active=String(i===j);});
+    if(i>=0){
+      search.setAttribute('aria-activedescendant',rows[i].id);
+      if(scroll)rows[i].scrollIntoView({block:'nearest'});
+    }else search.removeAttribute('aria-activedescendant');
+  }
+  const normalize=s=>String(s).normalize('NFKC').toLowerCase().trim();
+  function draw(){
+    const q=normalize(search.value), words=q.split(/\s+/).filter(Boolean);
+    others=opts().filter(({label})=>words.every(word=>normalize(label).includes(word)));
+    const f=doc.createDocumentFragment();
+    rows=others.map(({o,label,disabled},i)=>{
+      const r=node('div','option');r.id=key+'-'+i;r.setAttribute('role','option');
+      r.setAttribute('aria-selected',String(o.selected));
+      if(disabled)r.setAttribute('aria-disabled','true');
+      paint(r,label,!o.value);
+      r.addEventListener('pointermove',()=>{if(!disabled)setActive(i);});
+      r.addEventListener('click',e=>{e.preventDefault();commit(i);});
+      f.append(r);return r;
+    });
+    if(!rows.length)f.append(node('div','empty','未找到匹配子职'));
+    list.replaceChildren(f);
+    count.textContent=(q?'匹配 ':'')+others.length+' 项';
+    clear.disabled=!search.value;
+    const selected=others.findIndex(x=>!x.disabled&&x.o.selected);
+    setActive(selected>=0?selected:others.findIndex(x=>!x.disabled));
+  }
+  function close(focus=false){
+    if(!open)return;
+    open=false;listeners.abort();observer.disconnect();
+    try { pop.hidePopover?.(); } catch {}
+    pop.hidden=true;pop.remove();
+    trigger.setAttribute('aria-expanded','false');search.setAttribute('aria-expanded','false');
+    if(focus&&trigger.isConnected)trigger.focus({preventScroll:true});
+  }
+  function commit(i){
+    const item=others[i];
+    if(!item||item.disabled||disabled())return;
+    const value=item.o.value;
+    close(true);
+    if(value!==select.value){select.value=value;select.dispatchEvent(new win.Event('change',{bubbles:true}));}
+  }
+  function place(){
+    if(!trigger.isConnected||disabled()){close();return;}
+    theme();
+    const vv=win.visualViewport, pad=8, gap=5;
+    const left=vv?.offsetLeft??0, top=vv?.offsetTop??0;
+    const width=vv?.width??doc.documentElement.clientWidth, height=vv?.height??win.innerHeight;
+    const bounds=trigger.getBoundingClientRect();
+    const w=Math.max(1,Math.min(Math.max(bounds.width,280),width-pad*2));
+    const x=Math.max(left+pad,Math.min(bounds.left,left+width-pad-w));
+    pop.style.position='fixed';pop.style.margin='0';pop.style.inset='auto';pop.style.left=x+'px';pop.style.width=w+'px';
+    const below=top+height-bounds.bottom-pad-gap, above=bounds.top-top-pad-gap;
+    const up=below<260&&above>below;
+    const room=Math.max(0,up?above:below);
+    const available=Math.max(72,Math.min(room,height-pad*2));
+    pop.style.maxHeight=available+'px';
+    list.style.maxHeight=Math.max(0,available-head.getBoundingClientRect().height-12)+'px';
+    const measured=pop.getBoundingClientRect().height;
+    pop.style.top=Math.max(top+pad,Math.min(up?bounds.top-gap-measured:bounds.bottom+gap,top+height-pad-measured))+'px';
+    pop.dataset.placement=up?'above':'below';
+  }
+  function show(){
+    sync();if(disabled()||open)return;
+    open=true;search.value='';pop.hidden=false;doc.body.append(pop);
+    try { pop.showPopover?.(); } catch {}
+    trigger.setAttribute('aria-expanded','true');search.setAttribute('aria-expanded','true');draw();place();
+    listeners=new win.AbortController();
+    const opts={signal:listeners.signal};
+    doc.addEventListener('pointerdown',e=>{if(!wrapper.contains(e.target)&&!pop.contains(e.target))close();},{...opts,capture:true});
+    doc.addEventListener('focusin',e=>{if(!wrapper.contains(e.target)&&!pop.contains(e.target))close();},opts);
+    win.addEventListener('resize',place,opts);win.addEventListener('scroll',place,{...opts,capture:true});
+    win.addEventListener('pagehide',()=>close(),opts);
+    view?.addEventListener('resize',place,opts);view?.addEventListener('scroll',place,opts);
+    observer=new win.MutationObserver(()=>{if(!trigger.isConnected||disabled())close();});observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
+    search.focus({preventScroll:true});
+  }
+  function keydown(e){
+    if(e.isComposing)return;
+    if(e.key==='Escape'){if(open){e.preventDefault();e.stopPropagation();close(true);}return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      if(!open){show();if(!open)return;}
+      const step=e.key==='ArrowDown'?1:-1;
+      for(let j=1;j<=rows.length;j++){
+        const n=((active<0&&step<0?0:active)+j*step+rows.length)%rows.length;
+        if(!others[n].disabled){setActive(n,true);break;}
+      }
+    }else if(e.key==='Enter'&&open&&e.target===search){e.preventDefault();commit(active);}
+  }
+  trigger.addEventListener('click',()=>open?close(true):show());trigger.addEventListener('keydown',keydown);
+  pop.addEventListener('keydown',keydown);
+  search.addEventListener('input',()=>{draw();place();});
+  clear.addEventListener('click',()=>{search.value='';draw();place();search.focus();});
+  select.addEventListener('change',sync);
+  new win.MutationObserver(()=>{sync();if(open){if(disabled())close();else {search.value='';draw();place();}}}).observe(select,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','hidden','label','selected']});
+  sync();
+  return wrapper;
+}
+
 let editingCompanionId = '';
 let companionGearTab = 0;
 let companionSerial = 0;
@@ -6251,6 +6448,7 @@ function fieldSelect(title, key, values, value, change, disabled = false) {
   select.value = values.flatMap(item => item.options ?? [item]).some(item => (item.id ?? item) === value) ? value : '';
   on(select, 'change', () => rememberFocus(() => change(select.value)));
   const label = field(title, select);
+  if (key === 'subclass' || key === 'companion-subclass') enhanceSubclassPicker(select,title);
   if (key.endsWith('-worldbookMode')) label.className = 'field worldbook-mode';
   return label;
 }
@@ -6501,9 +6699,18 @@ function renderClassPicker(target, draft, classInfo) {
     control.value = name;
     control.checked = isCustom ? custom : !custom && name === classInfo?.name;
     const text = isCustom ? '自定义房规职业' : classShortName(name);
-    const glyph = createClassIcon(isCustom ? '' : name);
+    const artKey = typeof openingClassArtKey === 'function' ? openingClassArtKey(name,isCustom) : '';
+    const cover = artKey && grid.classList && tile.dataset && typeof BG3_CLASS_CARD_ART !== 'undefined'
+      ? renderOpeningClassTileArt(document,artKey,BG3_CLASS_CARD_ART) : null;
     tile.title = isCustom ? text : name;
-    tile.append(control, glyph, make('span', text));
+    const plate = make('span',text);
+    if (cover) {
+      grid.classList.add('class-gallery');
+      tile.classList.add('class-tile-art');
+      tile.dataset.classArt = artKey;
+      plate.className = 'class-tile-plate';
+      tile.append(control,cover,plate);
+    } else tile.append(control,createClassIcon(isCustom ? '' : name),plate);
     grid.append(tile);
     on(control, 'change', () => {
       if (!control.checked) return;
