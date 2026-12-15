@@ -1162,3 +1162,123 @@ dialog { background: var(--coast-seam) top / 100% 1px no-repeat, var(--coast-sla
 .trait-badges { display:flex; flex-wrap:wrap; gap:.25rem; }
 .trait-effect { padding:.45rem; background:#a5794b21; border-radius:.25rem; }
 .trait-choice:has(input:disabled) { opacity:.65; }
+
+/* 子职：视觉层独立，原生表单控件仍保留原始选项值。 */
+:is(.bg3-subpick,.bg3-subpick-pop) {
+  --sp-bg:#141116; --sp-top:#221d22; --sp-well:#0e0c10; --sp-text:#efe2c7;
+  --sp-muted:#baaa92; --sp-gold:#d6b276; --sp-edge:#937448; --sp-line:#70593777;
+  --sp-focus:#c79b5140; --sp-shadow:#000b; --sp-blue:#b6c9e2; --sp-rose:#e5b7cc;
+  color:var(--sp-text); min-width:0;
+}
+:is([data-theme="day"],[data-theme="parchment"]) :is(.bg3-subpick,.bg3-subpick-pop),
+:is(.bg3-subpick,.bg3-subpick-pop):is([data-theme="day"],[data-theme="parchment"]) {
+  --sp-bg:#efe0bf; --sp-top:#fff3da; --sp-well:#f7ecd4; --sp-text:#302219;
+  --sp-muted:#68513b; --sp-gold:#815221; --sp-edge:#967249; --sp-line:#9c71436e;
+  --sp-focus:#c08b4540; --sp-shadow:#3922126b; --sp-blue:#344966; --sp-rose:#62334b;
+  color-scheme:light;
+}
+.bg3-subpick .bg3-subpick-trigger {
+  display:flex; width:100%; min-height:44px; align-items:center; justify-content:space-between;
+  gap:12px; padding:8px 12px; border:1px solid var(--sp-edge); border-radius:5px;
+  background:linear-gradient(170deg,var(--sp-well),var(--sp-top)); color:var(--sp-text);
+  box-shadow:inset 0 0 0 2px var(--sp-bg),inset 0 0 0 3px var(--sp-line),inset 0 2px 10px var(--sp-shadow);
+  text-align:left; transition:border-color .16s,box-shadow .16s;
+}
+.bg3-subpick .bg3-subpick-trigger:is(:hover,[aria-expanded="true"]):not(:disabled) {
+  border-color:var(--sp-gold); box-shadow:inset 0 0 0 2px var(--sp-bg),inset 0 0 0 3px var(--sp-line),0 0 12px var(--sp-focus);
+}
+.bg3-subpick-trigger:focus-visible,.bg3-subpick-pop button:focus-visible {outline:2px solid var(--sp-gold);outline-offset:2px}
+.bg3-subpick-trigger:disabled {opacity:.57;cursor:not-allowed}
+.bg3-subpick-arrow {width:18px;height:18px;flex:none;color:var(--sp-gold);transition:transform .18s ease}
+.bg3-subpick-trigger[aria-expanded="true"] .bg3-subpick-arrow {transform:rotate(180deg)}
+.bg3-subpick-value {display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}
+.bg3-subpick-name {min-width:0;overflow-wrap:anywhere;font-weight:650}
+.bg3-subpick-trigger[data-placeholder] .bg3-subpick-name,.bg3-subpick-value[data-placeholder] {color:var(--sp-muted);font-weight:400}
+.bg3-subpick-badge {
+  padding:2px 8px;border:1px solid color-mix(in srgb,currentColor 39%,transparent);border-radius:999px;
+  background:color-mix(in srgb,currentColor 9%,transparent);color:var(--sp-gold);
+  font:650 .71rem/1.4 system-ui,sans-serif;max-width:100%;overflow-wrap:anywhere;
+}
+.bg3-subpick-badge[data-source="playtest"] {color:var(--sp-blue)}
+.bg3-subpick-badge[data-source="third-party"] {color:var(--sp-rose)}
+.bg3-subpick-pop {
+  position:fixed;inset:auto;margin:0;z-index:2147483000;box-sizing:border-box;
+  display:flex;flex-direction:column;max-width:calc(100% - 16px);padding:5px;
+  border:1px solid var(--sp-edge);border-radius:6px;overflow:hidden;overscroll-behavior:contain;
+  background:
+    linear-gradient(var(--sp-gold),var(--sp-gold)) left 3px top 3px/12px 1px no-repeat,
+    linear-gradient(var(--sp-gold),var(--sp-gold)) right 3px top 3px/12px 1px no-repeat,
+    linear-gradient(var(--sp-gold),var(--sp-gold)) left 3px bottom 3px/12px 1px no-repeat,
+    linear-gradient(var(--sp-gold),var(--sp-gold)) right 3px bottom 3px/12px 1px no-repeat,
+    linear-gradient(145deg,var(--sp-top),var(--sp-bg));
+  box-shadow:inset 0 0 0 2px var(--sp-bg),inset 0 0 0 3px var(--sp-line),0 12px 27px var(--sp-shadow);
+}
+.bg3-subpick-pop[popover]:not(:popover-open) {display:none}
+.bg3-subpick-head {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:4px 5px 5px;border-bottom:1px solid var(--sp-line)}
+.bg3-subpick-pop input.bg3-subpick-search {
+  width:100%;min-height:44px;padding:6px 9px;border:1px solid var(--sp-line);border-radius:4px;
+  background:var(--sp-well);color:var(--sp-text);box-shadow:none;
+}
+.bg3-subpick-pop input.bg3-subpick-search:focus {border-color:var(--sp-gold)}
+.bg3-subpick-search::placeholder {color:var(--sp-muted)}
+.bg3-subpick-pop .bg3-subpick-clear {min-width:44px;min-height:44px;padding:0 6px;background:var(--sp-well);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:4px}
+.bg3-subpick-count {grid-column:1/-1;padding-inline:2px;color:var(--sp-muted);font-size:.74rem}
+.bg3-subpick-list {min-height:0;margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--sp-edge) var(--sp-well)}
+.bg3-subpick-list .bg3-subpick-option {
+  position:relative;display:flex;width:100%;min-height:44px;align-items:center;gap:6px;justify-content:space-between;
+  padding:7px 25px 7px 9px;border:1px solid transparent;border-radius:4px;background:transparent;
+  color:var(--sp-text);text-align:left;cursor:pointer;line-height:1.35;
+}
+.bg3-subpick-option .bg3-subpick-badge {max-width:58%;flex:none;text-align:center}
+.bg3-subpick-list .bg3-subpick-option:is(:hover,[data-active="true"],[data-active=""],[aria-selected="true"]) {background:var(--sp-focus);border-color:var(--sp-line)}
+.bg3-subpick-list .bg3-subpick-option[aria-selected="true"] {border-color:var(--sp-gold);box-shadow:inset 3px 0 var(--sp-gold)}
+.bg3-subpick-option[aria-selected="true"]::after {content:"";width:7px;height:7px;position:absolute;right:9px;top:50%;transform:translateY(-50%) rotate(45deg);background:var(--sp-gold)}
+.bg3-subpick-option[aria-disabled="true"] {opacity:.55;cursor:not-allowed}
+.bg3-subpick-empty {padding:12px 8px;color:var(--sp-muted)}
+@media (prefers-reduced-motion:reduce) {
+  .bg3-subpick .bg3-subpick-trigger,.bg3-subpick-arrow {transition:none}
+}
+
+
+.bg3-subpick-search::-webkit-search-cancel-button {appearance:none}
+
+/* Illustrated codeces are an optional presentation layer over the native radios. */
+.class-picker-grid.class-gallery {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.class-gallery .class-tile-art {
+  isolation:isolate;display:block;aspect-ratio:3 / 4;min-height:44px;padding:0;
+  background:#191510;border:1px solid #8e7048;border-radius:4px;
+  color:#f9e8c4;box-shadow:0 3px 10px #0008;
+}
+.class-tile-art .class-tile-cover {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  border-radius:inherit;display:block;pointer-events:none;
+}
+.class-gallery .class-tile-art::before {
+  position:absolute;z-index:1;inset:3px;pointer-events:none;content:"";
+  border:1px solid #d6ad709c;border-radius:2px;
+  background:linear-gradient(120deg,#fff0d429, transparent 24%,transparent 85%,#dfb46916);
+}
+.class-gallery .class-tile-plate {
+  position:absolute;z-index:2;inset:auto 6px 6px;min-width:0;min-height:max(27px,21%);display:grid;place-items:center;
+  padding:3px 2px;background:linear-gradient(160deg,#291e15,#17130f);
+  border-block:1px solid #bd995c;color:#fbeac9;box-shadow:inset 0 2px #392719,0 2px 5px #000a;
+  text-shadow:0 1px #000;line-height:1.2;overflow-wrap:anywhere;
+  font-size:clamp(.70rem,1.55vw,.86rem);font-weight:750;letter-spacing:.04em;
+}
+:is([data-theme="day"],[data-theme="parchment"]) .class-gallery .class-tile-plate {
+  background:linear-gradient(160deg,#f3e0ba,#d6b684);
+  color:#3b2514;border-color:#87603a;text-shadow:0 1px #fff3da;
+  box-shadow:inset 0 2px #f8eccc,0 2px 5px #321a1870;
+}
+.class-gallery .class-tile-art:hover,.class-gallery .class-tile-art:focus-within,.class-gallery .class-tile-art:has(:checked) {
+  border-color:#fbd08b;box-shadow:0 0 0 1px #fbd08b88,0 0 11px #d8983770;
+}
+.class-gallery .class-tile-art:has(:checked)::before {border-color:#f8d392}
+.class-gallery .class-tile-art:has(:checked)::after {
+  z-index:2;inset:7px 7px auto auto;display:grid;place-items:center;
+  width:19px;height:19px;border-radius:50%;color:#352111;background:#f8d392;
+  box-shadow:0 0 7px #f6bf6299;
+}
+@media(min-width:600px) {.class-picker-grid.class-gallery {grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:830px) {.class-picker-grid.class-gallery {grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.class-gallery .class-tile-art {transition:none;transform:none}}
