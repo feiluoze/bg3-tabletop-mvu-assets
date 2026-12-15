@@ -1518,7 +1518,7 @@ function choiceSpellIssue(choice, actor, catalog, usable) {
   if (!Array.isArray(actor?.已掌握法术与特性) || choice.kind !== '职业') return '';
   const names = [...new Set(catalog.filter(({name}) => choice.body.includes(name)).map(({name}) => name))];
   const alternatives = names.filter(name => !names.some(other => other !== name && other.includes(name)));
-  if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '一项里有多个法术，请在输入框里选一个可用动作。';
+  if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '此项有多个法术。点此填入草稿，再选一个。';
   const [spell] = alternatives;
   if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => choice.body.includes(verb+spell) ||
       choice.body.includes(verb+'「'+spell))) return '';
@@ -1755,19 +1755,23 @@ function updateComposer(input,value) {
   for (const event of ['input','change']) input.dispatchEvent(new parentWindow.Event(event,{bubbles:true}));
 }
 
-function fill(choice,text, focusComposer, message = '已填入输入框，可修改后发送。') {
+function fill(choice,text, focusComposer, message = '已填入输入框，可修改后发送。', draftOnly = false) {
   const input = composer();
-  if (!usableInput(input)) return copy(text,'酒馆输入框不可用。');
+  if (!usableInput(input)) {
+    choiceTools.hidden = false;
+    return report('酒馆输入框不可用，可用下方按钮复制所选行动。');
+  }
   if (hasDraft(input,text)) {
     choiceTools.hidden = false;
     return report('已保留输入框里的草稿，可用下方按钮复制所选行动。');
   }
+  if (draftOnly) clearChoiceDraft(input);
   updateComposer(input,text);
   // A synchronous composer formatter can remove the visible check descriptor.
   // Only restore it when the action itself is untouched; do not undo user edits.
-  if (choice.dc && text!==choice.body && input.value===choice.body) input.value=text;
+  if (!draftOnly && choice.dc && text!==choice.body && input.value===choice.body) input.value=text;
   const current=context();
-  if (latest(current)) rememberChoiceDraft(input,current.chat,floor,choice,text);
+  if (!draftOnly && latest(current)) rememberChoiceDraft(input,current.chat,floor,choice,text);
   if (focusComposer) input.focus();
   choiceTools.hidden = true;
   report(message);
@@ -1856,14 +1860,9 @@ function refresh() {
     bonus.textContent = value ? '我方 ' + value : '';
     const issue = choiceSpellIssue(choice,actor,choiceSpells,availableSpells);
     restriction.textContent = issue;
-    action.setAttribute('aria-disabled',String(Boolean(issue) || pending));
+    action.toggleAttribute('data-edit-only',Boolean(issue));
+    action.setAttribute('aria-disabled',String(pending));
     action.disabled = pending;
-    if (issue && selected?.action === action) {
-      action.setAttribute('aria-pressed','false');
-      action.parentElement.removeAttribute('data-selected');
-      choiceTools.hidden = true;
-      selected = undefined;
-    }
   }
   const effectiveMode = quickSend ? mode : 'fill';
   panel.dataset.submitMode = effectiveMode;
@@ -1979,15 +1978,18 @@ for (const [index, choice] of choices.entries()) {
   const text = formatChoiceInputText(choice);
   action.addEventListener('click',event => {
     if (pending) return;
-    if (restriction.textContent) return report(restriction.textContent);
+    refresh();
+    const draftOnly = action.hasAttribute('data-edit-only');
+    const inputText = draftOnly ? choice.body : text;
     selected?.action.setAttribute('aria-pressed','false');
     selected?.action.parentElement.removeAttribute('data-selected');
-    selected = {action,text};
+    selected = {action,text:inputText};
     action.setAttribute('aria-pressed','true');
     row.dataset.selected = '';
     row.append(choiceTools);
     choiceTools.hidden = true;
-    if (mode === 'send') void send(choice,text,event.detail > 0);
+    if (draftOnly) fill(choice,inputText,true,'已填入草稿，请改成可用的行动后手动发送。',true);
+    else if (mode === 'send') void send(choice,text,event.detail > 0);
     else fill(choice,text,event.detail > 0);
     refresh();
   });

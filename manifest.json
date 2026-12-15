@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.3-cdn.3",
+  "releaseTag": "v1.0.3-cdn.4",
   "cardVersion": "1.0.3",
   "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-clean4",
-  "builtAt": "2026-12-15T16:55:49.237Z",
-  "bytes": 16588515,
+  "builtAt": "2026-12-15T17:17:37.168Z",
+  "bytes": 16589678,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -451,20 +451,20 @@
       "sha256": "3f02831bb8a2233b0badfb9cbce284a6824d9054979dc7edf3d1e3f03b049c31"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 457678,
-      "sha256": "dedfcbcb7da9fe1d62d195ea0694f35cfbe6f1b18832db4c5a8418a1abe91ce1"
+      "bytes": 457669,
+      "sha256": "84acfeef44d2103f8574eac06ff3a1903a7c27684206c164803c3fef6d55e4f5"
     },
     "runtime/story-reader.css": {
       "bytes": 85348,
       "sha256": "f9af7aa3211494903274149c30d4abced2553ff5a45a11392d46fc9c399bb3c2"
     },
     "ui/choice-bar.css": {
-      "bytes": 25221,
-      "sha256": "1afcec9c49d292cb6d9ea21731791ec687084f8434de74274a8284c51723dcc9"
+      "bytes": 25420,
+      "sha256": "d85fff2c4d7dffa56559d8c08dc38b17ba1e856b77ddd43ce15a52d5b0f0a9ba"
     },
     "ui/choice-bar.js": {
-      "bytes": 108636,
-      "sha256": "e6c8c523943833d1393c2baed5b3a69e4f751784c2e3182fe59aa19d82f905a4"
+      "bytes": 108798,
+      "sha256": "a6df3f89157ecba59d54182642abb2bffb190a4c0447f1b64407271367f5c4f4"
     },
     "ui/opening-wizard.css": {
       "bytes": 53941,
@@ -487,12 +487,12 @@
       "sha256": "dd4546ce9eb42260967ade5aa9ad4da804bba46d403b61080cb8014c7546e691"
     },
     "updater/latest.json": {
-      "bytes": 2608,
-      "sha256": "d3a4d17275b71a2b2d83fc504938b1d831ad05fbc38379811354e5c1eec08976"
+      "bytes": 2803,
+      "sha256": "939d4211caf2f0ed1a91826078804dc71ac921bf856bf20ea623a4522d52a3c1"
     },
-    "updater/releases/v1.0.3-cdn.3/components.json": {
-      "bytes": 2233173,
-      "sha256": "022362fc943b235f52fe68fac92d4096f58da176511dd7088bcc9db3cbf16328"
+    "updater/releases/v1.0.3-cdn.4/components.json": {
+      "bytes": 2233789,
+      "sha256": "2fe9edef67ef90977b948270f9ede285ca098a60c381784ac7688a0af454c745"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 1987412,

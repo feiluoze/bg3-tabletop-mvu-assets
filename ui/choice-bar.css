@@ -802,7 +802,9 @@ body {
   transition: opacity 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 .choice-cue::after { content: "填入"; }
-#choice-panel[data-submit-mode="send"] .choice-cue::after { content: "直接发送 ↵"; }
+#choice-panel[data-submit-mode="send"] .choice-action:not([data-edit-only]) .choice-cue::after { content: "直接发送 ↵"; }
+.choice-action[data-edit-only] .choice-cue { opacity: 1; color: var(--cb-title); }
+.choice-action[data-edit-only] .choice-cue::after { content: "填入修改"; }
 
 #choice-list li:hover .choice-cue,
 #choice-list li[data-selected] .choice-cue {

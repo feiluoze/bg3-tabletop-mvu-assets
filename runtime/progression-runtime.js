@@ -2944,7 +2944,7 @@ function choiceSpellIssue(choice, actor, catalog, usable) {
   if (!Array.isArray(actor?.已掌握法术与特性) || choice.kind !== '职业') return '';
   const names = [...new Set(catalog.filter(({name}) => choice.body.includes(name)).map(({name}) => name))];
   const alternatives = names.filter(name => !names.some(other => other !== name && other.includes(name)));
-  if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '一项里有多个法术，请在输入框里选一个可用动作。';
+  if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '此项有多个法术。点此填入草稿，再选一个。';
   const [spell] = alternatives;
   if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => choice.body.includes(verb+spell) ||
       choice.body.includes(verb+'「'+spell))) return '';
