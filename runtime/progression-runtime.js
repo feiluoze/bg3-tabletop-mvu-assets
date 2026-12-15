@@ -3053,6 +3053,46 @@ function formatChoiceInputText(choice) {
   return `【${badgeText}】${body}`;
 }
 
+const bg3ChoiceDraftKey = Symbol.for('bg3.choice-draft.v1');
+
+function clearChoiceDraft(input) {
+  const draft=input?.[bg3ChoiceDraftKey];
+  if (draft) {
+    draft.cancelled=true;
+    delete input[bg3ChoiceDraftKey];
+    input.removeEventListener('input',draft.validate);
+    input.removeEventListener('change',draft.validate);
+  }
+}
+
+function rememberChoiceDraft(input, chat, index, choice, text) {
+  clearChoiceDraft(input);
+  const row=chat?.[index];
+  if (input.value!==text || !row || index!==chat.length-1 || row.is_user || row.is_system ||
+      !choice.dc || !['检定','蝌蚪'].includes(choice.kind)) return;
+  const draft={chat,index,row,swipe:row.swipe_id??0,mes:row.mes,text,body:choice.body,
+    validate:event=>{
+      // ST clears the composer via a synthetic input event after reading it.
+      // Other changes (including trusted deletes) revoke the choice.
+      if (draft.claimed && !draft.nativeRead && !input.value && !event.isTrusted) draft.nativeRead=true;
+      else if (input.value!==text || draft.nativeRead) clearChoiceDraft(input);
+    }};
+  input[bg3ChoiceDraftKey]=draft;
+  input.addEventListener('input',draft.validate);
+  input.addEventListener('change',draft.validate);
+}
+
+function takeChoiceDraft(input, chat) {
+  const draft=input?.[bg3ChoiceDraftKey];
+  if (!draft) return;
+  if (draft.claimed || chat!==draft.chat || chat.length!==draft.index+1 || input.value!==draft.text)
+    return clearChoiceDraft(input);
+  const row=chat[draft.index];
+  if (row!==draft.row || (row.swipe_id??0)!==draft.swipe || row.mes!==draft.mes) return clearChoiceDraft(input);
+  draft.claimed=true;
+  return draft;
+}
+
 
 
 const gateAbilities = ['力量','敏捷','体质','智力','感知','魅力'];
@@ -3885,7 +3925,7 @@ function buildCheckRequestOptions(state, skills = []) {
   return { skills, partyNames, playerName, companionAliases };
 }
 
-function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel, journalEnabled = () => true }) {
+function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel, choiceInput, journalEnabled = () => true }) {
   const provisions = new WeakMap();
   const checkWrites = new WeakMap();
   const processed = new WeakSet();
@@ -4014,6 +4054,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         checkWrites.delete(variables);
       }
     }),
+    ...(events?.CHAT_CHANGED && choiceInput ? [on(events.CHAT_CHANGED,()=>clearChoiceDraft(choiceInput()))] : []),
     ...(events?.MESSAGE_SENT ? [on(events.MESSAGE_SENT, id => {
       const chat = host()?.chat;
       if (diceTurn?.chat === chat && !diceTurn.player && chat?.[id]?.is_user) diceTurn.player = chat[id];
@@ -4164,6 +4205,9 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if (!helper.injectPrompts) return;
       const journalHost = host();
       const chat = journalHost?.chat;
+      // Native Generate has not yet read/cleared the composer or applied
+      // USER_INPUT regex. Capture only an unedited current choice, not its die.
+      const draft = type==='normal' && !options?.automatic_trigger ? takeChoiceDraft(choiceInput?.(),chat) : undefined;
       const readerPromptId = 'bg3-story-reader-protocol';
       const readerInitiallyEnabled = type !== 'continue' && journalEnabled(journalHost);
       if (!readerInitiallyEnabled) helper.uninjectPrompts?.([readerPromptId]);
@@ -4211,13 +4255,18 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           if (!isFirstOpeningTurn(chat) && (blockingPending || voluntaryD20(state,row?.mes))) {
             const ownTrait = linesOf(queues[pendingRollNote]).length > 0;
             const ready = hasStoredPending && continuation ? storedRoll : null;
-            const priorChoice = !ready && !ownTrait && row && parseCheckIntent(row.mes,requestOptions(state));
+            const actionText = row?.mes?.trim();
+            const fromDraft = draft?.nativeRead && !draft.cancelled && draft.index===index && chat[index]===draft.row &&
+              (chat[index].swipe_id??0)===draft.swipe && chat[index].mes===draft.mes &&
+              chat[index+1]===row && actionText===draft.body;
+            const candidate = fromDraft ? draft.text : actionText;
+            const priorChoice = !ready && !ownTrait && row && parseCheckIntent(candidate,requestOptions(state));
             const fromCard = priorChoice &&
               parseChoiceBlock(readChoicePayload(chat[index]?.mes ?? ''),rules.skills ?? [])
                 .some(choice=>(choice.kind === '检定' || (choice.kind === '蝌蚪' && Boolean(choice.dc))) &&
-                  formatChoiceInputText(choice) === row.mes.trim());
+                  formatChoiceInputText(choice) === candidate);
             let ticket;
-            if (fromCard) {
+            if (!ready && !ownTrait && row && pendingKey) {
               const key = pendingKey+':'+chat.indexOf(row);
               const input = row.mes;
               const date = row.send_date ?? null;
@@ -4227,7 +4276,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
                 ticket = saved.record;
                 if (cached !== saved) directRolls.set(row,saved);
               }
-              if (!ticket) {
+              if (!ticket && fromCard) {
                 ticket = localD20Record(state,priorChoice,rules.skills ?? [],rules.effectCatalog?.weaponsAndArmor,
                   undefined,{direct:true,player:input});
                 if (ticket) {
@@ -4252,6 +4301,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
             else if (ownTrait) prompt = d20Prompt('本轮玩家已有确认的检定结果；对该行动只写对应后果，不再次要求检定或掷骰。');
             else prompt = d20Prompt(D20_GATE_PROMPT+'本提示优先于旧式暗骰、选择栏和结算协议。');
           } else d20Turn = undefined;
+          if (draft) clearChoiceDraft(choiceInput?.());
           gatePrompt?.uninject();
           gatePrompt = helper.injectPrompts([prompt],{once:true});
         };
@@ -7692,6 +7742,7 @@ const progressionSubscriptions = bindProgression({
   mvu: currentMvu,
   rules: progressionRules,
   events: globalThis.tavern_events,
+  choiceInput: () => window.parent.document?.getElementById('send_textarea'),
   journalEnabled: context => bg3JournalEnabled(window.parent,context),
   readChannel: () => progressionChannel(progressionApi.getCharWorldbookNames?.('current')?.primary),
 });

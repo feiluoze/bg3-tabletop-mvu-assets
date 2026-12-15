@@ -1646,6 +1646,46 @@ function formatChoiceInputText(choice) {
   return `【${badgeText}】${body}`;
 }
 
+const bg3ChoiceDraftKey = Symbol.for('bg3.choice-draft.v1');
+
+function clearChoiceDraft(input) {
+  const draft=input?.[bg3ChoiceDraftKey];
+  if (draft) {
+    draft.cancelled=true;
+    delete input[bg3ChoiceDraftKey];
+    input.removeEventListener('input',draft.validate);
+    input.removeEventListener('change',draft.validate);
+  }
+}
+
+function rememberChoiceDraft(input, chat, index, choice, text) {
+  clearChoiceDraft(input);
+  const row=chat?.[index];
+  if (input.value!==text || !row || index!==chat.length-1 || row.is_user || row.is_system ||
+      !choice.dc || !['检定','蝌蚪'].includes(choice.kind)) return;
+  const draft={chat,index,row,swipe:row.swipe_id??0,mes:row.mes,text,body:choice.body,
+    validate:event=>{
+      // ST clears the composer via a synthetic input event after reading it.
+      // Other changes (including trusted deletes) revoke the choice.
+      if (draft.claimed && !draft.nativeRead && !input.value && !event.isTrusted) draft.nativeRead=true;
+      else if (input.value!==text || draft.nativeRead) clearChoiceDraft(input);
+    }};
+  input[bg3ChoiceDraftKey]=draft;
+  input.addEventListener('input',draft.validate);
+  input.addEventListener('change',draft.validate);
+}
+
+function takeChoiceDraft(input, chat) {
+  const draft=input?.[bg3ChoiceDraftKey];
+  if (!draft) return;
+  if (draft.claimed || chat!==draft.chat || chat.length!==draft.index+1 || input.value!==draft.text)
+    return clearChoiceDraft(input);
+  const row=chat[draft.index];
+  if (row!==draft.row || (row.swipe_id??0)!==draft.swipe || row.mes!==draft.mes) return clearChoiceDraft(input);
+  draft.claimed=true;
+  return draft;
+}
+
 
 const parentWindow = window.parent;
 const get = id => document.getElementById(id);
@@ -1706,7 +1746,7 @@ function updateComposer(input,value) {
   for (const event of ['input','change']) input.dispatchEvent(new parentWindow.Event(event,{bubbles:true}));
 }
 
-function fill(text, focusComposer, message = '已填入输入框，可修改后发送。') {
+function fill(choice,text, focusComposer, message = '已填入输入框，可修改后发送。') {
   const input = composer();
   if (!usableInput(input)) return copy(text,'酒馆输入框不可用。');
   if (hasDraft(input,text)) {
@@ -1714,16 +1754,21 @@ function fill(text, focusComposer, message = '已填入输入框，可修改后�
     return report('已保留输入框里的草稿，可用下方按钮复制所选行动。');
   }
   updateComposer(input,text);
+  // A synchronous composer formatter can remove the visible check descriptor.
+  // Only restore it when the action itself is untouched; do not undo user edits.
+  if (choice.dc && text!==choice.body && input.value===choice.body) input.value=text;
+  const current=context();
+  if (latest(current)) rememberChoiceDraft(input,current.chat,floor,choice,text);
   if (focusComposer) input.focus();
   choiceTools.hidden = true;
   report(message);
 }
 
-async function send(text,focusComposer) {
+async function send(choice,text,focusComposer) {
   if (pending) return;
   const host = context();
   const input = composer();
-  const fallback = message => fill(text,focusComposer,message);
+  const fallback = message => fill(choice,text,focusComposer,message);
   if (!latest(host)) return fallback('当前为历史楼层，已填入输入框，请手动发送。');
   if (generating()) return fallback('正在生成回复，已填入输入框，请稍候手动发送。');
   if (host.onlineStatus === 'no_connection') return fallback('当前未连接模型服务，已填入输入框。');
@@ -1750,7 +1795,7 @@ async function send(text,focusComposer) {
   let inserted = false;
   try {
     if (!nativeSend) {
-      updateComposer(input,text);
+      fill(choice,text,false);
       button.click();
       report('已提交行动。');
       return;
@@ -1932,8 +1977,8 @@ for (const [index, choice] of choices.entries()) {
     row.dataset.selected = '';
     row.append(choiceTools);
     choiceTools.hidden = true;
-    if (mode === 'send') void send(text,event.detail > 0);
-    else fill(text,event.detail > 0);
+    if (mode === 'send') void send(choice,text,event.detail > 0);
+    else fill(choice,text,event.detail > 0);
     refresh();
   });
   row.append(action);
