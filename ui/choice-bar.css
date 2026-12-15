@@ -896,3 +896,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.cb-custom-action{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin:8px 0 3px}
+.cb-custom-action :is(textarea,select,button){min-height:44px;min-width:0;max-width:100%;font:inherit;font-size:13px;color:inherit;background:#86703e12;border:1px solid #9e805885;border-radius:5px;padding:5px 7px}
+.cb-custom-action textarea{width:100%;box-sizing:border-box;resize:vertical;background:#86703e0c}
+.cb-custom-action :is(textarea,select,button):focus-visible{outline:1px solid #b79a6e;outline-offset:1px}
+.cb-custom-action button{cursor:pointer;white-space:nowrap}
+.cb-custom-action button:disabled{opacity:.5;cursor:default}

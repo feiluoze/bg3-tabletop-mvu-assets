@@ -1,7 +1,7 @@
 export async function mount(ctx, showArchive = false) {
 const { traitData, config, choiceEquipment, choiceSpells, skills } = await ctx.read("data/choice-bundle.json");
 
-const template = new DOMParser().parseFromString("\n  <details id=\"choice-panel\" data-submit-mode=\"fill\" open>\n    <span class=\"cb-corner cb-corner-tl\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-tr\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-bl\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-br\" aria-hidden=\"true\"></span>\n    <summary>\n      <span class=\"cb-title-wrap\">\n        <svg class=\"cb-title-sigil\" viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n          <path d=\"M8 1L9.9 6.1L15 8L9.9 9.9L8 15L6.1 9.9L1 8L6.1 6.1Z\" fill=\"currentColor\" fill-opacity=\"0.24\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linejoin=\"round\"></path>\n          <circle cx=\"8\" cy=\"8\" r=\"1.6\" fill=\"currentColor\"></circle>\n        </svg>\n        <span id=\"choice-title\"></span>\n      </span>\n      <span class=\"cb-collapse-pill\" aria-hidden=\"true\"></span>\n    </summary>\n    <div class=\"choice-content\">\n      <div class=\"cb-seam\" aria-hidden=\"true\"><span class=\"cb-seam-gem\">◆</span></div>\n      <div class=\"cb-toolbar\" id=\"choice-mode-bar\" role=\"group\" aria-label=\"点击选项后的行为\">\n        <div class=\"cb-mode-seg\">\n          <button id=\"choice-mode-fill\" class=\"cb-mode-btn\" type=\"button\" data-mode=\"fill\" aria-pressed=\"true\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n              <path d=\"M11.6 2.2L13.8 4.4L5.8 12.4L2.6 13.4L3.6 10.2Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.35\" stroke-linejoin=\"round\"></path>\n              <path d=\"M9.7 4.1L11.9 6.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"></path>\n            </svg>\n            <span>填入对话框</span>\n          </button>\n          <button id=\"choice-mode-send\" class=\"cb-mode-btn\" type=\"button\" data-mode=\"send\" aria-pressed=\"false\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n              <path d=\"M9.2 1.6L3.4 9H7.6L6.6 14.4L12.6 7H8.4Z\" fill=\"currentColor\" fill-opacity=\"0.22\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linejoin=\"round\"></path>\n            </svg>\n            <span>直接发送</span>\n          </button>\n        </div>\n      </div>\n      <ol id=\"choice-list\"></ol>\n      <div id=\"choice-tools\" hidden>\n        <button id=\"choice-copy\" type=\"button\">复制行动</button>\n      </div>\n      <p id=\"choice-feedback\" role=\"status\"></p>\n      <textarea id=\"choice-manual\" aria-label=\"可手动复制的行动\" readonly hidden></textarea>\n    </div>\n  </details>\n  <svg id=\"choice-svg-ns\" hidden aria-hidden=\"true\"></svg>\n  <pre id=\"choice-raw\" hidden></pre>\n  ","text/html");
+const template = new DOMParser().parseFromString("\n  <details id=\"choice-panel\" data-submit-mode=\"fill\" open>\n    <span class=\"cb-corner cb-corner-tl\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-tr\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-bl\" aria-hidden=\"true\"></span>\n    <span class=\"cb-corner cb-corner-br\" aria-hidden=\"true\"></span>\n    <summary>\n      <span class=\"cb-title-wrap\">\n        <svg class=\"cb-title-sigil\" viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n          <path d=\"M8 1L9.9 6.1L15 8L9.9 9.9L8 15L6.1 9.9L1 8L6.1 6.1Z\" fill=\"currentColor\" fill-opacity=\"0.24\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linejoin=\"round\"></path>\n          <circle cx=\"8\" cy=\"8\" r=\"1.6\" fill=\"currentColor\"></circle>\n        </svg>\n        <span id=\"choice-title\"></span>\n      </span>\n      <span class=\"cb-collapse-pill\" aria-hidden=\"true\"></span>\n    </summary>\n    <div class=\"choice-content\">\n      <div class=\"cb-seam\" aria-hidden=\"true\"><span class=\"cb-seam-gem\">◆</span></div>\n      <div class=\"cb-toolbar\" id=\"choice-mode-bar\" role=\"group\" aria-label=\"点击选项后的行为\">\n        <div class=\"cb-mode-seg\">\n          <button id=\"choice-mode-fill\" class=\"cb-mode-btn\" type=\"button\" data-mode=\"fill\" aria-pressed=\"true\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n              <path d=\"M11.6 2.2L13.8 4.4L5.8 12.4L2.6 13.4L3.6 10.2Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.35\" stroke-linejoin=\"round\"></path>\n              <path d=\"M9.7 4.1L11.9 6.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\"></path>\n            </svg>\n            <span>填入对话框</span>\n          </button>\n          <button id=\"choice-mode-send\" class=\"cb-mode-btn\" type=\"button\" data-mode=\"send\" aria-pressed=\"false\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">\n              <path d=\"M9.2 1.6L3.4 9H7.6L6.6 14.4L12.6 7H8.4Z\" fill=\"currentColor\" fill-opacity=\"0.22\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linejoin=\"round\"></path>\n            </svg>\n            <span>直接发送</span>\n          </button>\n        </div>\n      </div>\n      <ol id=\"choice-list\"></ol>\n      <div class=\"cb-custom-action\">\n        <textarea id=\"choice-custom-action\" rows=\"1\" maxlength=\"3000\" aria-label=\"自定义行动\" placeholder=\"输入自定义行动\"></textarea>\n        <select id=\"choice-custom-ability\" aria-label=\"建议检定属性\">\n          <option value=\"\">不指定</option><option>力量</option><option>敏捷</option><option>体质</option><option>智力</option><option>感知</option><option>魅力</option>\n        </select>\n        <button id=\"choice-custom-fill\" type=\"button\" disabled>填入对话框</button>\n      </div>\n      <div id=\"choice-tools\" hidden>\n        <button id=\"choice-copy\" type=\"button\">复制行动</button>\n      </div>\n      <p id=\"choice-feedback\" role=\"status\"></p>\n      <textarea id=\"choice-manual\" aria-label=\"可手动复制的行动\" readonly hidden></textarea>\n    </div>\n  </details>\n  <svg id=\"choice-svg-ns\" hidden aria-hidden=\"true\"></svg>\n  <pre id=\"choice-raw\" hidden></pre>\n  ","text/html");
 ctx.root.replaceChildren(...template.body.childNodes);
 document.getElementById('choice-raw').textContent = ctx.raw;
 const originSkins = new Map([
@@ -1687,6 +1687,14 @@ function takeChoiceDraft(input, chat) {
 }
 
 
+function formatCustomChoiceText(raw, ability) {
+  const action=String(raw??'').trim();
+  if(!action)return '';
+  const valid=['力量','敏捷','体质','智力','感知','魅力'].includes(ability);
+  if(!valid)return action;
+  return '（如需检定，尝试使用【'+ability+'】；由 DM 裁定）'+action;
+}
+
 const parentWindow = window.parent;
 const get = id => document.getElementById(id);
 const helper = globalThis.TavernHelper ?? globalThis;
@@ -1704,6 +1712,7 @@ const list = get('choice-list');
 const choiceTools = get('choice-tools');
 const fillMode = get('choice-mode-fill');
 const sendMode = get('choice-mode-send');
+const customAction=get('choice-custom-action'), customAbility=get('choice-custom-ability'), customFill=get('choice-custom-fill');
 const modeKey = 'bg3_choice_bar_submit_mode';
 const cooldownMs = 900;
 let mode = 'fill';
@@ -1862,6 +1871,7 @@ function refresh() {
   fillMode.setAttribute('aria-pressed',String(effectiveMode === 'fill'));
   sendMode.setAttribute('aria-pressed',String(effectiveMode === 'send'));
   fillMode.disabled = pending;
+  if(customFill) customFill.disabled=pending||!customAction.value.trim();
   sendMode.disabled = pending || !quickSend;
   sendMode.title = quickSend ? '' : '仅最新楼层支持直接发送，历史楼层自动填入输入框';
 }
@@ -1985,8 +1995,35 @@ for (const [index, choice] of choices.entries()) {
   list.append(row);
   rows.push({choice,action,bonus,restriction});
 }
+function fillCustom() {
+  if(pending)return;
+  const text=formatCustomChoiceText(customAction.value,customAbility.value);
+  if(!text)return;
+  if(selected?.action){
+    selected.action.setAttribute('aria-pressed','false');
+    selected.action.parentElement.removeAttribute('data-selected');
+  }
+  selected={text};
+  const input=composer();
+  if(!usableInput(input) || (input.value.trim() && input.value!==text)){
+    choiceTools.hidden=false;
+    report(usableInput(input)?'已保留输入框里的草稿，可手动复制本次行动。':'酒馆输入框不可用，可手动复制本次行动。');
+    return;
+  }
+  clearChoiceDraft(input);
+  if(input.value!==text)updateComposer(input,text);
+  input.focus();
+  choiceTools.hidden=true;
+  report('已填入输入框，可修改后发送。');
+}
+customAction?.addEventListener('input',()=>{customFill.disabled=pending||!customAction.value.trim();});
+customAction?.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||!(e.ctrlKey||e.metaKey))return;
+  e.preventDefault();fillCustom();
+});
+customFill?.addEventListener('click',fillCustom);
 get('choice-copy').addEventListener('click',() => { if (selected) void copy(selected.text); });
-if (!rows.length) report('本轮无推荐选项，请直接输入行动。');
+if (!rows.length) report('本轮无推荐选项，可填写自定义行动。');
 refresh();
 const listen = globalThis.eventOn ?? helper.eventOn;
 const events = globalThis.tavern_events ?? helper.tavern_events;

@@ -3094,6 +3094,14 @@ function takeChoiceDraft(input, chat) {
 }
 
 
+function formatCustomChoiceText(raw, ability) {
+  const action=String(raw??'').trim();
+  if(!action)return '';
+  const valid=['力量','敏捷','体质','智力','感知','魅力'].includes(ability);
+  if(!valid)return action;
+  return '（如需检定，尝试使用【'+ability+'】；由 DM 裁定）'+action;
+}
+
 
 const gateAbilities = ['力量','敏捷','体质','智力','感知','魅力'];
 const gateAliases = new Map(Object.entries({
