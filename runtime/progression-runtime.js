@@ -3566,7 +3566,7 @@ function pendingD20Reply(chat,state,options) {
     voluntaryD20(state,chat.at(-2)?.mes) && parseCheckRequest(last.mes ?? '',options).found);
 }
 
-function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel }) {
+function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel, journalEnabled = () => true }) {
   const provisions = new WeakMap();
   const checkWrites = new WeakMap();
   const processed = new WeakSet();
@@ -3789,12 +3789,18 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if (dryRun || options?.signal?.aborted || options?.skipWIAN || type === 'quiet' || type === 'impersonate') return;
       if (mvu()?.isDuringExtraAnalysis?.()) return;
       if (!helper.injectPrompts) return;
-      const chat = host()?.chat;
+      const journalHost = host();
+      const chat = journalHost?.chat;
+      const readerPromptId = 'bg3-story-reader-protocol';
+      const readerInitiallyEnabled = type !== 'continue' && journalEnabled(journalHost);
+      if (!readerInitiallyEnabled) helper.uninjectPrompts?.([readerPromptId]);
       const replacing = ['regenerate','swipe'].includes(type);
       d20Turn = undefined;
       diceTurn = undefined;
       const extraUpdate = readChannel && await readChannel() === '额外模型解析';
       if (host()?.chat !== chat || options?.signal?.aborted) return;
+      const readerEnabled = type !== 'continue' && journalEnabled(host());
+      if (readerInitiallyEnabled && !readerEnabled) helper.uninjectPrompts?.([readerPromptId]);
       const player = chat?.findLast(item => !item.is_system && item.is_user);
       const playerReady = replacing || chat?.at(-1)?.is_user ? player : null;
       const playerIndex = playerReady ? chat.lastIndexOf(playerReady) : chat?.length ?? 0;
@@ -3812,7 +3818,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       diceTurn = !chat || type === 'continue' ? undefined : { chat, dice,
         player:playerReady };
       let prompts = progressionPrompts(state,queues,() => dice,player?.mes,rules.effectCatalog,rules.choiceSpells,extraUpdate).filter(prompt => prompt.id !== 'bg3-act1-assets');
-      if (type !== 'continue') prompts.push({id:'bg3-story-reader-protocol',role:'system',position:'in_chat',depth:0,
+      if (readerEnabled) prompts.push({id:readerPromptId,role:'system',position:'in_chat',depth:0,
         should_scan:false,content:BG3_STORY_READER_PROMPT});
       const d20Prompt = content => ({id:'bg3-d20-adjudication',role:'system',position:'in_chat',depth:0,should_scan:false,content});
       gatePrompt?.uninject();
@@ -4371,6 +4377,16 @@ function normalizeBg3MvuReply(message, channel) {
   return message.replace(updates,(block,body,offset) => offset === keep.index ? block : '').trimEnd();
 }
 
+function bg3JournalScopeKey(ctx) {
+  const scope = String(ctx?.groupId ?? ctx?.characters?.[ctx?.characterId]?.avatar ?? 'bg3');
+  return 'bg3.journal.v1:bg3:' + scope;
+}
+
+function bg3JournalEnabled(win,ctx) {
+  try { return JSON.parse(win.localStorage.getItem(bg3JournalScopeKey(ctx)))?.enabled !== false; }
+  catch { return true; }
+}
+
 // Presentation only: no host access, markup evaluation, dice or variable writes.
 // Offsets refer to the original UTF-16 string, including any CRLFs. Consumers must
 // treat prefix/suffix as opaque host data and render all fields as TEXT.
@@ -4384,11 +4400,18 @@ const storyQualities = new Set('unknown common fine rare precious legendary'.spl
 // region remains private through EOF. No host template expansion occurs here.
 function storyRegions(raw) {
   const events = [];
-  const token = /<\s*(\/?)\s*(bg3-story|(?:thinking|think|reasoning|analysis)(?:[_-][\w-]+)?|summary|comment|bbs_start|bbs_end|imgthink|image|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl|details|example|pre|code)\b[^<>\n]{0,200}>|\x60{1,}|~{3,}|image###/gi;
+  const token = /<!--|<\s*(\/?)\s*(bg3-story|(?:thinking|think|reasoning|analysis)(?:[_-][\w-]+)?|summary|comment|bbs_start|bbs_end|imgthink|image|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl|details|example|pre|code)\b[^<>\n]{0,200}>|\x60{1,}|~{3,}|image###/gi;
   let match;
   while ((match = token.exec(raw))) {
     let end = token.lastIndex;
     const start = match.index, name = (match[2] || '').toLowerCase();
+    if (match[0] === '<!--') {
+      const close = raw.indexOf('-->', end);
+      end = close < 0 ? raw.length : close + 3;
+      events.push({start,end,kind:'html-comment'});
+      token.lastIndex = end;
+      continue;
+    }
     if (name === 'bg3-story') {
       const exact = /^<\/?bg3-story\s*>$/i.test(match[0]);
       events.push({start,end,kind:!exact?'invalid':match[1]?'close':'open'});
@@ -4407,10 +4430,15 @@ function storyRegions(raw) {
       if (['example','pre','code','details'].includes(name)) kind = 'example';
       if (!match[1] && name !== 'statusplaceholderimpl' && !/\/\s*>$/.test(match[0])) {
         // Match the same closing name, not just the first unrelated closing tag.
-        const bound = new RegExp('<\\s*(/?)\\s*' + name + '\\b[^<>\\n]{0,200}>','gi');
+        const bound = new RegExp((['example','pre','code'].includes(name) ? '' : '<!--|') + '<\\s*(/?)\\s*' + name + '\\b[^<>\\n]{0,200}>','gi');
         bound.lastIndex = end;
         let pair, depth = 1;
         while ((pair = bound.exec(raw))) {
+          if (pair[0] === '<!--') {
+            const close = raw.indexOf('-->', bound.lastIndex);
+            bound.lastIndex = close < 0 ? raw.length : close + 3;
+            continue;
+          }
           if (pair[1]) depth--;
           else if (!/\/\s*>$/.test(pair[0])) depth++;
           if (!depth) break;
@@ -4425,6 +4453,44 @@ function storyRegions(raw) {
   return events;
 }
 
+// Details and optional folded previews may contain displayed code samples.
+function storyWithoutComments(text) {
+  const scan=/<!--|<(pre|code|example)\b[^<>\n]*>|\x60+|~{3,}/gi;
+  const parts=[];
+  let cursor=0,m;
+  while((m=scan.exec(text))) {
+    const start=scan.lastIndex;
+    if(m[0]==='<!--') {
+      parts.push(text.slice(cursor,m.index));
+      const close=text.indexOf('-->',start);
+      scan.lastIndex=cursor=close<0?text.length:close+3;
+    } else if(m[1]) {
+      const close=new RegExp('</'+m[1]+'\\s*>','gi');
+      close.lastIndex=start;
+      scan.lastIndex=close.test(text)?close.lastIndex:text.length;
+    } else {
+      const close=text.indexOf(m[0],start);
+      if(close>=0) scan.lastIndex=close+m[0].length;
+      else if(m[0].length>=3) scan.lastIndex=text.length;
+    }
+  }
+  parts.push(text.slice(cursor));
+  return parts.join('');
+}
+
+// An exact lower-case, unpaired and attribute-free element internal to uninterrupted
+// prose is treated as a transparent writer anchor. Ambiguous quoted/escaped text,
+// reserved HTML/protocol tags and line-boundary markers remain literal. This is a
+// presentation policy, not proof that the writer did not intend literal angle text.
+const storyReserved = new Set('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite col colgroup content data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form game h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p picture portal pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup table tbody td template textarea tfoot th thead time title tr track u ul var video wbr svg math'.split(' '));
+
+function storyTransparentAnchors(text, closed) {
+  return text.split(/(\r\n?|\n)/u).map(line => {
+    if (/[「」『』《》〈〉“”‘’«»"'\\]/u.test(line)) return line;
+    return line.replace(/(?<=\p{Script=Han})<([a-z][a-z0-9-]{0,31})>(?=\p{Script=Han})/gu, (all, key) =>
+      storyReserved.has(key) || key.startsWith('bg3-') || closed.has(key) ? all : '');
+  }).join('');
+}
 function storyInline(text) {
   const tokens = [], pattern = /\*\*([^*\n]{1,320})\*\*|\*([^*\n]{1,320})\*|(「[^「」\n]{1,600}」|『[^『』\n]{1,600}』|“[^“”\n]{1,600}”)|(（[^（）\n]{1,320}）)/gu;
   let m, first = 0;
@@ -4539,17 +4605,20 @@ function storyCard(type,text,attrs,parsed) {
 
 // Walk sibling tags in order. Never pair an opening tag across another card.
 // A broken card is preserved as literal text instead of swallowing later prose.
-function storyParseSegment(segment, parsed) {
+function storyParseSegment(segment, parsed, cleanPlain) {
   const tag = /<(\/?)bg3-(env|tone|translation|action|item|trade|status|scene|time|quest|letter|notice|check-display)\b([^<>\n]{0,800})>/gi;
   const {blocks} = parsed;
   let cursor = 0, pending = null, m;
+  const visible = [];
   function literal(s) {
     parsed.degraded = true;
     if (s.trim()) blocks.push(storyProse(s.trim(),true));
   }
   while ((m = tag.exec(segment))) {
     const name = m[2].toLowerCase();
-    const value = segment.slice(cursor,m.index);
+    const rawValue = segment.slice(cursor,m.index);
+    const value = pending ? rawValue : cleanPlain(rawValue);
+    visible.push(value,m[0]);
     if (pending && m[1] && pending.type === name && !m[3].trim()) {
       const text = value.trim();
       if ((!text && name !== 'check-display') || !storyCard(name,text,pending.attrs,parsed)) {
@@ -4567,11 +4636,14 @@ function storyParseSegment(segment, parsed) {
     }
     cursor = tag.lastIndex;
   }
-  if (pending) literal(pending.raw + segment.slice(cursor));
-  else storyPlain(segment.slice(cursor),blocks);
+  const tail = pending ? segment.slice(cursor) : cleanPlain(segment.slice(cursor));
+  if (pending) literal(pending.raw + tail);
+  else storyPlain(tail,blocks);
+  visible.push(tail);
+  return visible.join('');
 }
 
-function parseStoryReader(raw) {
+function parseStoryReaderImpl(raw, evidence = null) {
   raw = typeof raw === 'string' ? raw : '';
   const parsed = {ok:false,reason:'missing',body:'',prefix:'',suffix:'',start:-1,end:-1,
     env:{place:'',time:'',weather:''},tone:'',blocks:[],degraded:false};
@@ -4581,8 +4653,19 @@ function parseStoryReader(raw) {
   const valid = roots.length === 2 && open.kind === 'open' && close.kind === 'close';
   const machines = valid ? events.filter(x=>x.kind === 'machine' && x.start >= open.end && x.start < close.start) : [];
   const only = machines[0];
+  // An invisible comment after a tail choice does not turn it into prose.
+  let afterChoices = only?.end ?? 0;
+  const tailGap = [];
+  if (valid && only) {
+    for (const event of events) {
+      if (event.kind !== 'html-comment' || event.start < afterChoices || event.end > close.start) continue;
+      tailGap.push(raw.slice(afterChoices,event.start));
+      afterChoices = event.end;
+    }
+    tailGap.push(raw.slice(afterChoices,close.start));
+  }
   const tailChoices = machines.length === 1 && only.name === 'bg3_choices' && only.end <= close.start &&
-    !raw.slice(only.end,close.start).trim() && events.filter(x=>x.name === 'bg3_choices').length === 1;
+    !tailGap.join('').trim() && events.filter(x=>x.name === 'bg3_choices').length === 1;
   const choicesText = tailChoices ?
     /^<bg3_choices\s*>([\s\S]*?)<\/bg3_choices\s*>$/i.exec(raw.slice(only.start,only.end))?.[1] : '';
   if (choicesText?.trim() && !/<\s*\/?\s*(?:bg3-story|bg3_choices|BG3CheckRequest|BG3CheckResult|UpdateVariable|JSONPatch|StatusPlaceHolderImpl)\b/i.test(choicesText)) {
@@ -4595,14 +4678,27 @@ function parseStoryReader(raw) {
     parsed.end = close.end;
     parsed.prefix = raw.slice(0,open.start);
     parsed.suffix = raw.slice(close.end);
+    // UI affordances use the same scanner as the story envelope; otherwise markers
+    // inside a hidden comment could independently reopen a preview or flag a roll.
+    parsed.thoughts = events.filter(x=>x.end <= open.start &&
+      x.kind === 'private' && /^(?:think|thinking|reasoning)$/.test(x.name)).slice(0,2)
+      .map(x=>/^<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>$/i.exec(raw.slice(x.start,x.end))?.[2])
+      .filter(Boolean).map(storyWithoutComments);
+    parsed.pendingCheck = events.some(x=>x.start >= close.end && x.kind === 'machine' &&
+      x.name === 'bg3checkrequest' && /^<BG3CheckRequest>/i.test(raw.slice(x.start,x.start+17)) &&
+      /^[\t ]*$/.test(raw.slice(Math.max(close.end,raw.lastIndexOf('\n',x.start-1)+1),x.start)));
     parsed.ok = !mixed;
     parsed.reason = mixed ? 'machine-inside' : '';
   } else if (roots.length) parsed.reason = roots.length > 2 ? 'ambiguous' : 'malformed';
   let cursor = start;
   const pieces = [];
+  const closed = new Set(Array.from(raw.matchAll(/<\s*\/\s*([a-z][a-z0-9-]*)\s*>/gi), m => m[1].toLowerCase()));
+  // Do not use presentation cleanup to manufacture evidence, repair a malformed
+  // card payload, or alter the raw fallback. Raw source offsets are unchanged.
+  const cleanPlain = evidence ? (s=>s) : (s=>storyTransparentAnchors(s,closed));
   function normal(s) {
-    pieces.push(s);
-    if (parsed.ok) storyParseSegment(s,parsed);
+    if (evidence) evidence.push(s);
+    pieces.push(parsed.ok ? storyParseSegment(s,parsed,cleanPlain) : s);
   }
   for (const event of events) {
     if (event.start < start || event.start >= end) continue;
@@ -4613,9 +4709,11 @@ function parseStoryReader(raw) {
       pieces.push(marker);
       if (parsed.ok) parsed.blocks.push({type:'image',marker,text:'插图'});
     } else if (event.kind === 'example') {
-      pieces.push(marker);
-      if (parsed.ok) parsed.blocks.push(storyProse(marker,true));
+      const visible=event.name==='details'?storyWithoutComments(marker):marker;
+      pieces.push(visible);
+      if (parsed.ok) parsed.blocks.push(storyProse(visible,true));
     } else pieces.push('\n');
+    if (evidence) evidence.push('\n');
     cursor = event.end;
   }
   normal(raw.slice(cursor,end));
@@ -4628,20 +4726,25 @@ function parseStoryReader(raw) {
   return parsed;
 }
 
+function parseStoryReader(raw) {
+  return parseStoryReaderImpl(raw);
+}
+
 // For legacy evidence checks only: an item/trade sticker, a quotation or a
 // displayed die is never by itself evidence of what happened in the story.
 // The original message must remain the source for control/patch processing.
 function storyReaderNarrative(raw) {
-  const parsed = parseStoryReader(raw);
+  const evidence = [];
+  const parsed = parseStoryReaderImpl(raw,evidence);
   if (!parsed.ok) return parsed.reason === 'missing' && !/<\s*\/?bg3-/i.test(parsed.body) ?
-    parsed.body.replace(/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>/gi,'') : '';
+    evidence.join('').trim().replace(/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>/gi,'') : '';
   return parsed.blocks.filter(b => b.type === 'action' || (b.type === 'prose' && !b.literal && !b.style))
     .map(b=>b.text).join('\n');
 }
 
 // Rendering instructions only; this is not an MVU rule or a second model.
 const BG3_STORY_READER_PROMPT = [
-  '【剑湾旅记 · 正文显示协议】剧情回复使用一对独占行的 <bg3-story> 与 </bg3-story>。开局表单、纯设置和指令问答不包裹。预设如有 game/content 外壳，正文根块可位于其内，但不得重复包裹。正文仍按现有 DM 规则，不替玩家决定。',
+  '【博德之门3 · 正文显示协议】剧情回复使用一对独占行的 <bg3-story> 与 </bg3-story>。开局表单、纯设置和指令问答不包裹。预设如有 game/content 外壳，正文根块可位于其内，但不得重复包裹。预设要求的写作锚点、HTML 注释或其他侧栏、状态块放在 <bg3-story> 外，不穿插在正文段落之间。正文仍按现有 DM 规则，不替玩家决定。',
   '自然段写旁白；角色对话独占一行：{影心}「先看看门锁。」；同一角色用一致的已知称呼。玩家确实已说出的台词才可显示。仅在玩家要求双语时，于该对白后附 <bg3-translation lang="en">译文</bg3-translation>（en/ja/ko/de）。心理独白用全角括号；不额外输出思考链。',
   '以下均可缺省，只有发生才用，每个标签独占一行，禁止嵌套：<bg3-env>地点类型|时间|天气</bg3-env>（时间沿用 stat_data.世界与场景.具体时间，未记录时回退到 stat_data.世界与场景.时间段；露天地表天气可用晴/阴/雨/雷雨/雪/雾/沙尘/大风，阿弗纳斯/螺壳舰/幽暗地域/墓穴等非露天地表场景填写实际气氛如火烬/幽暗或留空，不要硬写晴），<bg3-tone>短气氛</bg3-tone>；小转场用 *** · 场景名；重要转场用 <bg3-scene>地点|说明</bg3-scene>。实际发生的时间跳转可用 <bg3-time>日期和24小时钟点|说明</bg3-time>，未知的部分留空；跨日从正文交代并同步日数。',
   '关键招式实际发动才写 <bg3-action type="fire" name="火焰箭" actor="盖尔" power="2" result="hit">换行、真实动作正文、换行</bg3-action>。类型：sword/bow/martial/water/fire/ice/earth/wind/thunder/shadow/poison/heal/detox/holy/barrier/summon/artifact/magic；力度1/2/3，攻击结果hit/crit/block/miss，拿不准省略，不因演出假造结果。每条至多三段。检定仅在程序已有当前行动裁决时，在尝试和后果之间独立写空标记 <bg3-check-display/>，不重复骰点。',
@@ -4848,10 +4951,10 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   const reset=(box)=>{
     const old=records.get(box);
     if (!old) return;
-    old.ui?.destroy?.();
+    records.delete(box);
+    try { old.ui?.destroy?.(); } catch {}
     if (old.native?.isConnected) old.native.replaceWith(...old.native.childNodes);
     old.root?.remove();
-    records.delete(box);
   };
   const latestId=chat=>chat?.findLastIndex(row=>!row.is_user&&!row.is_system) ?? -1;
   const stat=id=>{
@@ -4860,6 +4963,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     } catch {}
   };
   const go=(ctx,id,force=false)=>{
+    if (!bg3JournalEnabled(win,ctx)) return;
     const chat=ctx?.chat,row=chat?.[id],floor=observed?.querySelector('.mes[mesid="'+id+'"]'),box=floor?.querySelector('.mes_text');
     if (!row || row.is_user || row.is_system || !box) return;
     if (box.closest('.mes')!==floor || floor.querySelector('.edit_textarea') || box.closest('.is-editing')) {reset(box);return;}
@@ -4881,8 +4985,8 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const candidates=readerNativeImages(rootOld?.native ? [...rootOld.native.childNodes] : bounds.nodes,win);
     const imageSlots=parsed.blocks.filter(block=>block.type==='image').length;
     const images=candidates.length===imageSlots ? candidates : [];
-    const safeScope=String(ctx.groupId??ctx.characters?.[ctx.characterId]?.avatar??'bg3');
-    const waiting=/^\s*<BG3CheckRequest>/im.test(parsed.suffix??'');
+    const scope=bg3JournalScopeKey(ctx).slice('bg3.journal.v1:'.length);
+    const waiting=parsed.pendingCheck===true;
     const keyForBranch=branchKey?.(chat,id);
     const checkDetail=keyForBranch && checkBranches?.()?.[keyForBranch]===true ? storyCheckDetail(snapshot,id,swipe) : undefined;
     const check=checkDetail?.text;
@@ -4890,11 +4994,11 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const scene=snapshot?.世界与场景??before?.世界与场景;
     const portraitState=snapshot??before;
     const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节);
-    const options={history,scope:'bg3:'+safeScope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
+    const options={history,scope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),
       check,checkDetail,pending:waiting,images,...portraits,skillBanners,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true),
-      thoughts:[...String(parsed.prefix??'').matchAll(/<(think|thinking|reasoning)\b[^>]*>([\s\S]{0,30000}?)<\/\1\s*>/gi)].slice(0,2).map(match=>match[2]),
+      thoughts:parsed.thoughts??[],
       confirmed:(_block,index)=>ok[index]===true};
     const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,images,portraits]);
     if (!force && rootOld?.text===text && rootOld.key===key) return;
@@ -4932,6 +5036,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
       for (const box of records.keys()) reset(box);
       currentChat=ctx.chat;currentId=id;currentScope=scope;all=true;
     }
+    if (!bg3JournalEnabled(win,ctx)) { unwrapAll(); return; }
     for (const box of records.keys()) if (!box.isConnected) reset(box);
     if (all) for (const floor of observed.querySelectorAll('.mes[mesid]')) {
       const id=Number(floor.getAttribute('mesid')); if (Number.isInteger(id)) pending.add(id);
@@ -4953,6 +5058,19 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
       schedule(floor ? Number(floor.getAttribute('mesid')) : undefined);
     }
   }) : null;
+  function unwrapAll() {
+    for (const box of records.keys()) reset(box);
+    pending.clear();
+    all=true;
+  }
+  function prefsChanged(event) {
+    const ctx=host(), key=event.type==='storage' ? event.key : event.detail;
+    if (key != null && key !== bg3JournalScopeKey(ctx)) return;
+    if (!bg3JournalEnabled(win,ctx)) unwrapAll();
+    else schedule();
+  }
+  win.addEventListener?.('storage',prefsChanged);
+  win.addEventListener?.('bg3-journal-prefs',prefsChanged);
   const eventKeys=['CHARACTER_MESSAGE_RENDERED','MESSAGE_RECEIVED','MESSAGE_UPDATED','MESSAGE_EDITED','MESSAGE_SWIPED',
     'MESSAGE_DELETED','CHAT_CHANGED','MORE_MESSAGES_LOADED','GENERATION_ENDED','GENERATION_STOPPED'];
   const listeners=[];
@@ -4975,6 +5093,8 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   return {stop(){
     if (!alive) return;
     alive=false;observer?.disconnect();
+    win.removeEventListener?.('storage',prefsChanged);
+    win.removeEventListener?.('bg3-journal-prefs',prefsChanged);
     if (job!==undefined) win.cancelAnimationFrame(job);
     for (const t of retryTimers) win.clearTimeout(t);
     for (const listener of listeners) listener?.stop?.();
@@ -5064,6 +5184,7 @@ function renderStoryReader(root, parsed, options = {}) {
       language: valid(languages, v?.language, 'both'),
       quality: valid(modes, v?.quality, 'standard'),
       motion: v?.motion !== false,
+      enabled: v?.enabled !== false,
     };
   }
   function load() { try { return sanitize(JSON.parse(win.localStorage.getItem(scope))); } catch { return sanitize(); } }
@@ -5071,13 +5192,15 @@ function renderStoryReader(root, parsed, options = {}) {
   const notice = el('div', 'bj-note'); notice.setAttribute('role', 'status');
   function save() {
     try {
+      // Visual editors, including imported presets, never own the mount toggle.
+      prefs.enabled = load().enabled;
       win.localStorage.setItem(scope, JSON.stringify(prefs)); notice.textContent = '';
       win.dispatchEvent(new win.CustomEvent('bg3-journal-prefs', { detail: scope })); return true;
     } catch { notice.textContent = '浏览器未能保存设置，本页仍可用。请导出装扮包。'; return false; }
   }
   function sync() { if (!alive || panel) return; prefs = load(); apply(); }
   function syncEvent(e) { if (e.detail === scope) sync(); }
-  function storage(e) { if (e.key === scope) sync(); }
+  function storage(e) { if (e.key === scope || e.key === null) sync(); }
   const members = [...new Set((parsed.blocks || []).filter(b => b.type === 'dialogue').map(b => b.name).filter(Boolean))];
   const alternateAvatar = name => Object.hasOwn(options.alternateAvatars || {}, name) ? options.alternateAvatars[name] : '';
   function skillBannerSrc(effect) {
@@ -6955,6 +7078,7 @@ const progressionSubscriptions = bindProgression({
   mvu: currentMvu,
   rules: progressionRules,
   events: globalThis.tavern_events,
+  journalEnabled: context => bg3JournalEnabled(window.parent,context),
   readChannel: () => progressionChannel(progressionApi.getCharWorldbookNames?.('current')?.primary),
 });
 if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_ENTRIES_LOADED) {
