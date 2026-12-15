@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.2-cdn.6",
+  "releaseTag": "v1.0.2-cdn.7",
   "cardVersion": "1.0.2",
   "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-clean4",
-  "builtAt": "2026-12-15T14:45:19.535Z",
-  "bytes": 16312802,
+  "builtAt": "2026-12-15T16:13:47.056Z",
+  "bytes": 16321096,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -451,8 +451,8 @@
       "sha256": "3f02831bb8a2233b0badfb9cbce284a6824d9054979dc7edf3d1e3f03b049c31"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 448141,
-      "sha256": "93092db93cb78373b9c8280142b8c97d0acfcb00f7c875aef05853398b89de28"
+      "bytes": 454764,
+      "sha256": "b7c54203e4c8a2f7da404010567434b8553c7b76e0546d540667f8bcfc78e1f3"
     },
     "runtime/story-reader.css": {
       "bytes": 85348,
@@ -463,8 +463,8 @@
       "sha256": "e013bca49a6aa53019998de519a282e01fa1103656c204b72e9bb20c540da39b"
     },
     "ui/choice-bar.js": {
-      "bytes": 102918,
-      "sha256": "755a950cbf548de8d1cece8d32e65b49c055c5feee7cb3d44ebe3df49777b48c"
+      "bytes": 104394,
+      "sha256": "565d82813824ed24ae1ccf53fa1b1fe7537acc8119ec98eda5373d4d5d081f9c"
     },
     "ui/opening-wizard.css": {
       "bytes": 45932,
@@ -487,12 +487,12 @@
       "sha256": "dd4546ce9eb42260967ade5aa9ad4da804bba46d403b61080cb8014c7546e691"
     },
     "updater/latest.json": {
-      "bytes": 1828,
-      "sha256": "5ef2c451c74704d88eb2030c9022dd82fa176c147c29e93ebd5861fc520ad9a4"
+      "bytes": 2023,
+      "sha256": "f47da14a2f0ca4ccfe50e49c85ea7345899c0a71df4728673fcc074251ec797d"
     },
-    "updater/releases/v1.0.2-cdn.6/components.json": {
+    "updater/releases/v1.0.2-cdn.7/components.json": {
       "bytes": 2233173,
-      "sha256": "d267ff9f8a9251bed23493a024b0ec68362c41cb14117bfd5d222e43d3fb9b81"
+      "sha256": "cba1a40c972defdd6b42b7b1c56d18778bc77b26865823066d298f1bb59a799d"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 1987412,

@@ -2959,6 +2959,10 @@ const choiceStyles = {
   背景:['bronze','❖','背景'], 邪念:['red','🩸','邪念'], 起源:['red','🩸','起源'], 蝌蚪:['violet','✦','蝌蚪共鸣'],
 };
 const choiceAbilities = ['力量','敏捷','体质','智力','感知','魅力'];
+const choiceAliases = new Map(Object.entries({
+  潜行:'隐匿', 说服:'游说', 欺骗:'欺瞒', 威胁:'威吓', 洞察:'洞悉', 医疗:'医药',
+  生存:'求生', 侦查:'察觉', 动物驯服:'驯兽', 驯养动物:'驯兽',
+}));
 const choiceLimit = 7;
 
 function readChoicePayload(message) {
@@ -3002,9 +3006,26 @@ function parseChoiceBlock(raw, skills = [], styles = []) {
     } else if (kind === '蝌蚪') {
       authority = fields.includes('夺心魔权威') || fields.includes('权威') ||
         /^(?:【夺心魔权威】|夺心魔权威[。！!：:\s]*$)|(?:^|[，。、；\s])(?:使用|发动|施展|动用|以|用)夺心魔权威/u.test(body);
-      ability = fields.find(field => choiceAbilities.includes(field)) ?? '';
       dc = fields.map(choiceDc).find(Boolean) ?? '';
-      badgeText = authority ? '夺心魔权威' : [label,ability].filter(Boolean).join(' · ');
+      mode = dc && fields.find(field => ['优势','劣势'].includes(field));
+      const checkFields = fields.filter(field =>
+        field && field !== '夺心魔权威' && field !== '权威' && !choiceDc(field) && !['优势','劣势'].includes(field));
+      const abilityFields = checkFields.filter(field => choiceAbilities.includes(field));
+      const rawSkill = checkFields.find(field => !choiceAbilities.includes(field)) ?? '';
+      if (rawSkill) {
+        skill = choiceAliases.get(rawSkill) || canonicalBg3Term(rawSkill);
+        ability = abilityFields[0] || skills.find(item => item.name === skill)?.ability || '';
+      } else if (abilityFields.length > 1) {
+        [skill, ability] = abilityFields;
+      } else if (abilityFields.length === 1) {
+        skill = abilityFields[0];
+        ability = abilityFields[0];
+      } else if (dc) {
+        skill = '感知';
+        ability = '感知';
+      }
+      badgeText = authority ? '夺心魔权威' :
+        [label, skill && skill !== ability ? skill : '', ability].filter(Boolean).join(' · ');
     } else if (['职业','种族','背景','起源'].includes(kind)) badgeText = fields[0] || semanticLabel;
     return [{ kind, tone, icon, badgeText, body, skill, ability, dc, authority, ...(mode && {mode}) }];
   }).slice(0,choiceLimit);
@@ -3023,7 +3044,12 @@ function formatChoiceInputText(choice) {
   const { kind, skill, ability, dc, body, badgeText, authority, mode } = choice;
   if (kind === '常规') return body;
   if (kind === '检定') return `（尝试【${[...new Set([skill,ability].filter(Boolean))].join(' / ')}】检定${dc ? '，参考 ' + dc + (mode ? ' · '+mode : '') : ''}）${body}`;
-  if (kind === '蝌蚪') return authority ? `【夺心魔权威${dc ? ' · ' + dc : ''}】${body}` : body;
+  if (kind === '蝌蚪') {
+    const check = [...new Set([skill,ability].filter(Boolean))].join(' / ');
+    if (check && dc) return `（${authority ? '夺心魔权威' : '蝌蚪共鸣'} · 尝试【${check}】检定，参考 ${dc}${mode ? ' · ' + mode : ''}）${body}`;
+    if (check) return `（${authority ? '夺心魔权威' : '蝌蚪共鸣'} · 尝试【${check}】检定）${body}`;
+    return authority ? `【夺心魔权威】${body}` : body;
+  }
   return `【${badgeText}】${body}`;
 }
 
@@ -3086,11 +3112,33 @@ function gatePremature(text) {
 }
 
 const gateVoidTags = new Set(['hr','br','img','input','meta','link','wbr']);
-const gateStripTags = /^(?:pre|code|example|summary|comment|bbs_start|bbs_end|(?:think(?:ing)?|reasoning|analysis)(?:[_-][\w-]+)?)$/i;
+const gateStripTags = /^(?:pre|code|example|style|summary|comment|bbs_start|bbs_end|(?:think(?:ing)?|reasoning|analysis)(?:[_-][\w-]+)?)$/i;
 const gateEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
+function gateScanTagEnd(text, start) {
+  const limit = Math.min(text.length, start + 16384);
+  let quote = '';
+  for (let i = start; i < limit; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+      else if (ch === '\n' && (text[i - 1] === '\n' || (text[i - 1] === '\r' && text[i - 2] === '\n'))) return -1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '<') return -1;
+    else if (ch === '>') return i + 1;
+  }
+  return -1;
+}
+
 function gateFindTagClose(text, start, tagName, skipComments) {
-  const bound = new RegExp((skipComments ? '<!--|' : '') + '<\\s*(\\/?)\\s*' + gateEscape(tagName) + '(?=[\\s/>])[^<>\\n]{0,200}>','gi');
+  if (/^(?:style|script)$/i.test(tagName)) {
+    const close = new RegExp('<\\s*\\/\\s*' + gateEscape(tagName) + '\\s*>', 'gi');
+    close.lastIndex = start;
+    return close.test(text) ? close.lastIndex : -1;
+  }
+  const bound = new RegExp((skipComments ? '<!--|' : '') + '<\\s*(\\/?)\\s*' + gateEscape(tagName) + '(?=[\\s/>])','gi');
   bound.lastIndex = start;
   let pair, depth = 1;
   while ((pair = bound.exec(text))) {
@@ -3099,15 +3147,20 @@ function gateFindTagClose(text, start, tagName, skipComments) {
       bound.lastIndex = close < 0 ? text.length : close + 3;
       continue;
     }
-    if (pair[1]) depth--;
-    else if (!/\/\s*>$/.test(pair[0])) depth++;
-    if (!depth) return bound.lastIndex;
+    const tagEnd = gateScanTagEnd(text, bound.lastIndex);
+    if (tagEnd < 0) continue;
+    bound.lastIndex = tagEnd;
+    const rawTag = text.slice(pair.index, tagEnd);
+    if (pair[1]) {
+      if (/^<\s*\/\s*[^\s>]+\s*>$/.test(rawTag)) depth--;
+    } else if (!/\/\s*>$/.test(rawTag)) depth++;
+    if (!depth) return tagEnd;
   }
   return -1;
 }
 
 function gateVisible(raw) {
-  const scan = /^[ \t]{0,3}(\x60{3,}|~{3,})[^\r\n]*|<!--|<(\/?)([a-zA-Z][\w:-]*)(?=[\s/>])[^<>\n]{0,200}>|\x60+/gm;
+  const scan = /^[ \t]{0,3}(\x60{3,}|~{3,})[^\r\n]*|<!--|<(\/?)([a-zA-Z][\w:-]*)(?=[\s/>])|\x60+/gm;
   const parts = [];
   let cursor = 0, m;
   while ((m = scan.exec(raw))) {
@@ -3145,19 +3198,26 @@ function gateVisible(raw) {
       cursor = scan.lastIndex = close < 0 ? raw.length : close + 3;
       continue;
     }
+    const tagEnd = gateScanTagEnd(raw, scan.lastIndex);
+    if (tagEnd < 0) {
+      parts.push(m[0]);
+      cursor = scan.lastIndex;
+      continue;
+    }
+    const fullTag = raw.slice(m.index, tagEnd);
     const closing = Boolean(m[2]), name = m[3];
     if (!closing && gateStripTags.test(name)) {
-      if (/\/\s*>$/.test(m[0])) {
-        cursor = scan.lastIndex;
+      if (/\/\s*>$/.test(fullTag)) {
+        cursor = scan.lastIndex = tagEnd;
       } else {
-        const skipComments = !/^(?:pre|code|example)$/i.test(name);
-        const end = gateFindTagClose(raw,scan.lastIndex,name,skipComments);
+        const skipComments = !/^(?:pre|code|example|style|script)$/i.test(name);
+        const end = gateFindTagClose(raw,tagEnd,name,skipComments);
         cursor = scan.lastIndex = end >= 0 ? end : raw.length;
       }
       continue;
     }
-    parts.push(m[0]);
-    cursor = scan.lastIndex;
+    parts.push(fullTag);
+    cursor = scan.lastIndex = tagEnd;
   }
   parts.push(raw.slice(cursor));
   return parts.join('');
@@ -3184,47 +3244,62 @@ function gateCheckBeforeStory(before, after) {
   return {ok:depth === 0,hasStory:seen && depth === 0};
 }
 
-function gateTrailingOk(after, allowHrFooter) {
+function gateTrailingOk(after, allowTailBlocks) {
   let i = 0;
   const len = after.length;
   const hrLine = /^(?: {0,3})(?:[-*_]{3,}|={3,}|(?:[-*_] ){2,}[-*_]?|─{3,}|━{3,})[ \t]*(?:\r?\n|$)/;
+  const tailBarLine = /^(?:>[ \t]?|\[\/\/\]:\s*#|【[^】\r\n]{1,40}】|\[[^\]\r\n]{1,60}\]|〔[^〕\r\n]{1,40}〕|（(?:注|提示|备注|摘要|统计|状态|字数|耗时|模型|系统|记忆)[^）\r\n]{0,80}）|\((?:Note|Tip|Meta|Summary|Stats|Status|Time|Cost|Tokens?|Model)[^)\r\n]{0,80}\)|[✦✧◆◇❖◈•·⚙️📊⏱️📝💡📌🔗🏷️]|(?:Words?|Chars?|Tokens?|Time|Duration|Latency|Cost|Model|Turn|Status|字数|字符|耗时|用时|模型|时间|轮次|回合|状态|备注|附注)\s*[:：]|(?: {0,3})[─━═~～·•✦✧◆◇\-*_= \t]{2,}(?:\r?\n|$))/iu;
+  const openTagRe = /^<([a-zA-Z][\w:-]*)(?=[\s/>])/;
+  const closeTagRe = /^<\/([a-zA-Z][\w:-]*)\s*>/;
+  const nextTagBoundary = /^(?:<UpdateVariable\b|<bg3_choices\b|<StatusPlaceHolderImpl\b|<\/[a-zA-Z][\w:-]*\s*>|<[a-zA-Z][\w:-]*(?=[\s/>]))/i;
   while (i < len) {
+    const wsStart = i;
     while (i < len && /\s/.test(after[i])) i++;
     if (i >= len) break;
+    const onNewLine = /[\r\n]/.test(after.slice(wsStart,i)) || (wsStart > 0 && /[\r\n]/.test(after[wsStart - 1]));
     const rest = after.slice(i);
     let m = rest.match(/^<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>/i) ||
       rest.match(/^<StatusPlaceHolderImpl\s*\/>/i) ||
       rest.match(/^<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)/i);
     if (m) { i += m[0].length; continue; }
-    if ((m = rest.match(/^<\/([a-zA-Z][\w:-]*)\s*>/))) {
+    if ((m = rest.match(closeTagRe))) {
       if (gateIsBg3ProtocolTag(m[1])) return false;
       i += m[0].length;
       continue;
     }
-    if ((m = rest.match(/^<([a-zA-Z][\w:-]*)(?=[\s/>])[^<>\n]{0,200}>/))) {
+    if ((m = rest.match(openTagRe))) {
+      const tagEnd = gateScanTagEnd(after, i + m[0].length);
+      if (tagEnd < 0) return false;
+      const openTag = after.slice(i, tagEnd);
       const tagName = m[1];
       if (gateIsBg3ProtocolTag(tagName)) return false;
       const lower = tagName.toLowerCase();
-      if (lower === 'hr' && !allowHrFooter) return false;
-      if (/\/\s*>$/.test(m[0]) || gateVoidTags.has(lower)) {
-        i += m[0].length;
+      if (lower === 'hr' && !allowTailBlocks) return false;
+      if (/\/\s*>$/.test(openTag) || gateVoidTags.has(lower)) {
+        i = tagEnd;
         continue;
       }
-      const end = gateFindTagClose(after,i + m[0].length,tagName,false);
+      const end = gateFindTagClose(after,tagEnd,tagName,false);
       if (end < 0) return false;
-      const inner = after.slice(i + m[0].length,end);
+      const inner = after.slice(tagEnd,end);
       if (/<\s*\/?\s*bg3-story\b|<BG3CheckResult\b/i.test(inner)) return false;
       i = end;
       continue;
     }
-    if (allowHrFooter && hrLine.test(rest)) {
-      const hr = rest.match(hrLine)[0];
-      let end = i + hr.length;
+    if (allowTailBlocks && (hrLine.test(rest) || (onNewLine && tailBarLine.test(rest)))) {
+      const hr = rest.match(hrLine)?.[0];
+      let end = hr ? i + hr.length : (() => {
+        const lineEnd = after.indexOf('\n',i);
+        return lineEnd < 0 ? len : lineEnd + 1;
+      })();
+      const isQuote = !hr && rest.startsWith('>');
       while (end < len) {
         const tail = after.slice(end);
         const ws = tail.match(/^[ \t]*(?:\r?\n|$)/);
         if (ws && ws[0].length) { end += ws[0].length; continue; }
-        if (/^(?:<UpdateVariable\b|<bg3_choices\b|<StatusPlaceHolderImpl\b|<\/[a-zA-Z][\w:-]*\s*>|<([a-zA-Z][\w:-]*)(?=[\s/>]))/i.test(tail)) break;
+        if (nextTagBoundary.test(tail)) break;
+        if (!hr && !isQuote && !tailBarLine.test(tail)) break;
+        if (isQuote && !tail.startsWith('>')) break;
         const lineEnd = after.indexOf('\n',end);
         end = lineEnd < 0 ? len : lineEnd + 1;
       }
@@ -3238,26 +3313,47 @@ function gateTrailingOk(after, allowHrFooter) {
   return true;
 }
 
-function parseCheckRequest(text, {partyNames = [], playerName = '', companionAliases = {}, skills} = {}) {
+function gateTrailingHardViolation(after, allowTailBlocks) {
+  if (/<\s*\/?\s*(?:bg3-story|BG3CheckRequest|BG3CheckResult|bg3-(?!choices\b)[\w:-]*|JSONPatch|StatusPlaceHolderImpl)\b/i.test(after)) {
+    return true;
+  }
+  const trimmed = after.trim();
+  if (!trimmed) return false;
+  if (/^[^\r\n<]/.test(after)) return true;
+  const plain = after
+    .replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>/gi,'')
+    .replace(/<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable\s*>/gi,'')
+    .replace(/<([a-zA-Z][\w:-]*)(?=[\s/>])[\s\S]*?<\/\1\s*>/g,'')
+    .replace(/<\/[a-zA-Z][\w:-]*\s*>/g,'');
+  const unclosed = plain.search(/<[a-zA-Z][\w:-]*/);
+  if (unclosed < 0) return true;
+  const beforeUnclosed = plain.slice(0,unclosed);
+  return gatePremature(beforeUnclosed) || (beforeUnclosed.trim() !== '' && !gateTrailingOk(beforeUnclosed,allowTailBlocks));
+}
+
+function validateCheckRequest(text, {partyNames = [], playerName = '', companionAliases = {}, skills} = {}) {
   const raw = String(text ?? '');
   const visible = gateVisible(raw);
   const markers = visible.match(/<\s*\/?\s*BG3CheckRequest\b/gi);
-  if (!markers) return {ok:false,found:false,request:null,error:'',text:raw};
+  if (!markers) return {ok:false,found:false,request:null,error:'',text:raw,hard:false};
   // Remove non-narrative trailers only for validation. The caller must inspect
   // the ORIGINAL message separately and block any same-floor MVU writes.
   const stripControls = s => s.replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>|<StatusPlaceHolderImpl\s*\/>|<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)/gi,'');
+  const stripClosedControls = s => s.replace(/<bg3_choices\b[^>]*>[\s\S]*?<\/bg3_choices\s*>|<StatusPlaceHolderImpl\s*\/>|<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable\s*>/gi,'');
   const cleanFallback = stripCheckRequests(stripControls(visible)).trim();
-  const fail = (error, cleanText = cleanFallback) => ({ok:false,found:true,request:null,error,text:cleanText});
+  const fail = (error, cleanText = cleanFallback, hard = true) => ({ok:false,found:true,request:null,error,text:cleanText,hard});
   const match = visible.match(/<BG3CheckRequest\s*>([^<>]*)<\/BG3CheckRequest\s*>/);
   if (markers.length !== 2 || !match || !raw.includes(match[0])) return fail('检定请求须为正文末尾唯一完整的标签');
   const before = visible.slice(0,match.index);
   const after = visible.slice(match.index + match[0].length);
   const storyCheck = gateCheckBeforeStory(before,after);
-  const beforeStripped = stripControls(before);
-  if (!storyCheck.ok || /<\s*(?:bg3_choices|UpdateVariable)\b/i.test(beforeStripped) ||
-    !gateTrailingOk(after,storyCheck.hasStory)) return fail('检定请求须为正文末尾唯一完整的标签');
+  const beforeStripped = stripClosedControls(before);
+  if (!storyCheck.ok || /<\s*(?:bg3_choices|UpdateVariable)\b/i.test(beforeStripped)) {
+    return fail('检定请求须为正文末尾唯一完整的标签');
+  }
   const clean = stripCheckRequests(beforeStripped).trim();
   if (gatePremature(clean)) return fail('请求检定前已写出结果，请停在行动发生前',clean);
+  const trailingOk = gateTrailingOk(after,storyCheck.hasStory);
   const payload = match[1];
   if (payload.length > 1024) return fail('检定请求过长',clean);
   let value;
@@ -3282,17 +3378,27 @@ function parseCheckRequest(text, {partyNames = [], playerName = '', companionAli
   if (!gateLabel(target,160)) return fail('请填写明确、简短的检定目标',clean);
   if (!Number.isInteger(dc) || dc < 1 || dc > 35) return fail('DC 须为 1 至 35 的整数',clean);
   if (!diceModes.includes(mode)) return fail('检定模式须为常规、优势或劣势',clean);
-  return {ok:true,found:true,request:{actor:resolvedActor,check:skill.name,target,dc,mode},error:'',text:clean};
+  if (!trailingOk) return fail('检定请求须为正文末尾唯一完整的标签',cleanFallback,gateTrailingHardViolation(after,storyCheck.hasStory));
+  return {ok:true,found:true,request:{actor:resolvedActor,check:skill.name,target,dc,mode},error:'',text:clean,hard:false};
+}
+
+function parseCheckRequest(text, options = {}) {
+  const {ok, found, request, error, text:cleanText} = validateCheckRequest(text, options);
+  return {ok, found, request, error, text:cleanText};
+}
+
+function isHardCheckViolation(text, options = {}) {
+  return validateCheckRequest(text, options).hard;
 }
 
 function parseCheckIntent(text, {skills} = {}) {
-  const match = String(text ?? '').trim().match(/^（尝试【([^【】/]+?)(?:\s*\/\s*([^【】/]+))?】检定，参考 DC ([1-9]\d?)(?: · (优势|劣势))?）(.+)$/u);
+  const match = String(text ?? '').trim().match(/^（(?:(?:蝌蚪共鸣|夺心魔权威) · )?尝试【([^【】/]+?)(?:\s*\/\s*([^【】/]+))?】检定，参考 DC ([1-9]\d?)(?: · (优势|劣势))?）(.+)$/u);
   if (!match) return null;
   const [,name,ability,number,mode='常规',body] = match;
   const skill = gateSkill(name,skills);
   const target = body.trim();
   if (!skill || (ability && ability !== skill.ability) || Number(number) > 35 ||
-    !gateLabel(target,160) || target.includes('（尝试【')) return null;
+    !gateLabel(target,160) || /（(?:(?:蝌蚪共鸣|夺心魔权威) · )?尝试【/u.test(target)) return null;
   // Body is the action, never an inferred NPC identity for a once-per-target bonus.
   return {actor:'主角',check:skill.name,target,dc:Number(number),mode};
 }
@@ -4108,7 +4214,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
             const priorChoice = !ready && !ownTrait && row && parseCheckIntent(row.mes,requestOptions(state));
             const fromCard = priorChoice &&
               parseChoiceBlock(readChoicePayload(chat[index]?.mes ?? ''),rules.skills ?? [])
-                .some(choice=>choice.kind === '检定' && formatChoiceInputText(choice) === row.mes.trim());
+                .some(choice=>(choice.kind === '检定' || (choice.kind === '蝌蚪' && Boolean(choice.dc))) &&
+                  formatChoiceInputText(choice) === row.mes.trim());
             let ticket;
             if (fromCard) {
               const key = pendingKey+':'+chat.indexOf(row);
@@ -5326,14 +5433,31 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   const localStyle=()=>{
     if (style?.isConnected) return;
     style=doc.createElement('style');
-    style.textContent=css+'\n.bg3-story-native[hidden]{display:none!important}.bg3-story-edge-start,.bg3-story-edge-end{display:none!important}';
+    style.textContent=css+'\n.bg3-story-native[hidden],.bg3-check-pending-note[hidden],.bg3-story-pending-hidden[hidden]{display:none!important}.bg3-story-edge-start,.bg3-story-edge-end{display:none!important}';
     doc.head.append(style);
+  };
+  const collectPendingNotes=box=>{
+    const found=[];
+    const inside=el=>Boolean(el?.closest?.('.bg3-story-mount,.bg3-story-native'));
+    for (const el of box.querySelectorAll?.('.bg3-check-pending-note')??[]) {
+      if (!inside(el)) found.push(el);
+    }
+    for (const el of box.querySelectorAll?.('p,div,blockquote,aside,span,strong')??[]) {
+      if (inside(el) || found.some(item=>item===el || item.contains?.(el))) continue;
+      if (el.getAttribute?.('class')?.trim()) continue;
+      const text=(el.textContent??'').trim();
+      if (/^🎲\s*本次行动待裁决.{0,80}$/u.test(text)) found.push(el);
+    }
+    return found;
   };
   const reset=(box)=>{
     const old=records.get(box);
     if (!old) return;
     records.delete(box);
-    for (const note of old.hiddenNotes??[]) note.hidden=false;
+    for (const note of old.hiddenNotes??[]) {
+      note.hidden=false;
+      note.classList?.remove('bg3-story-pending-hidden');
+    }
     for (const {ui,root,native} of old.parts) {
       try { ui?.destroy?.(); } catch {}
       readerUnwrap(native);
@@ -5388,7 +5512,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     let pendingMode=false, pendingError='';
     if (hasPendingTag) {
       if (!pendingInfo || pendingInfo.state==='ready') pendingMode=true;
-      else if (isGenerating && pendingInfo.state==='missing') pendingMode='checking';
+      else if (isGenerating && (pendingInfo.state==='missing' || (pendingInfo.state==='invalid' && !pendingInfo.hard))) pendingMode='checking';
       else pendingError=pendingInfo.error || '尚未生成有效程序骰据';
     }
     const keyForBranch=branchKey?.(chat,id);
@@ -5402,7 +5526,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),
       waiting,...portraits,skillBanners,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true)};
-    const key=JSON.stringify([swipe,history,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,cuts,portraits,pendingMode,pendingError]);
+    const key=JSON.stringify([swipe,history,isGenerating,options.playerName,options.chapter,options.region,options.location,options.time,options.period,options.date,checkDetail,ok,cuts,portraits,pendingMode,pendingError]);
     if (!force && rootOld?.text===text && rootOld.key===key &&
         nodes.length===rootOld.nodes.length && nodes.every((n,i)=>n===rootOld.nodes[i]) &&
         spans.every(({images},i)=>images.length===parts[i].images.length && images.every((s,j)=>s===parts[i].images[j]))) return;
@@ -5411,8 +5535,11 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     if (!live || live.nodes.length!==nodes.length || live.nodes.some((n,i)=>n!==nodes[i])) return;
     localStyle();
     const islands=cuts.flatMap(([,a,b])=>nodes.slice(a,b+1));
-    const hiddenNotes=hasPendingTag ? [...(box.querySelectorAll?.('.bg3-check-pending-note')??[])] : [];
-    for (const note of hiddenNotes) note.hidden=true;
+    const hiddenNotes=hasPendingTag ? collectPendingNotes(box) : [];
+    for (const note of hiddenNotes) {
+      note.hidden=true;
+      note.classList?.add('bg3-story-pending-hidden');
+    }
     const record={parts:[],nodes,text,key,parsed,islands,hiddenNotes},dropProgress={used:false};
     const checkAt=spans.findIndex(s=>s.blocks.some(b=>b.type==='check'));
     records.set(box,record);
@@ -5495,7 +5622,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   for (const key of eventKeys) if (events?.[key]) listeners.push(listen(events[key],id=>{
     const target=/^MESSAGE_|^CHARACTER_MESSAGE/.test(key) && Number.isInteger(id) ? id : undefined;
     schedule(target);
-    if (/GENERATION_ENDED|MESSAGE_RECEIVED|MESSAGE_SWIPED/.test(key)) delayed(target);
+    if (/GENERATION_ENDED|GENERATION_STOPPED|MESSAGE_RECEIVED|MESSAGE_SWIPED/.test(key)) delayed(target);
   }));
   function delayed(id) {
     for (const ms of [180,850,2300]) {
@@ -7614,9 +7741,11 @@ const bg3ReaderRuntime = (() => {
       checkBranches:()=>progressionApi.getVariables?.({type:'chat'})?.bg3_story_d20_branches,
       pendingCheckStatus:(chat,id,state)=>{
         const row=chat?.[id];
-        if (!row || row.is_user || row.is_system) return {state:'invalid',error:'检定楼层无效'};
-        const gate=parseCheckRequest(row.mes ?? '',buildCheckRequestOptions(state,progressionRules.skills ?? []));
-        if (!gate.found || !gate.ok) return {state:'invalid',error:gate.error || '检定请求未通过校验'};
+        if (!row || row.is_user || row.is_system) return {state:'invalid',error:'检定楼层无效',hard:true};
+        const raw=row.mes ?? '';
+        const opts=buildCheckRequestOptions(state,progressionRules.skills ?? []);
+        const gate=parseCheckRequest(raw,opts);
+        if (!gate.found || !gate.ok) return {state:'invalid',error:gate.error || '检定请求未通过校验',hard:isHardCheckViolation(raw,opts)};
         const key=d20Branch(chat,id);
         const stored=key && progressionApi.getVariables?.({type:'chat'})?.[d20PendingKey]?.[key];
         return stored ? {state:'ready'} : {state:'missing',error:'尚未生成有效程序骰据'};

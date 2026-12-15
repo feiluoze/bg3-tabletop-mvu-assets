@@ -1552,6 +1552,10 @@ const choiceStyles = {
   背景:['bronze','❖','背景'], 邪念:['red','🩸','邪念'], 起源:['red','🩸','起源'], 蝌蚪:['violet','✦','蝌蚪共鸣'],
 };
 const choiceAbilities = ['力量','敏捷','体质','智力','感知','魅力'];
+const choiceAliases = new Map(Object.entries({
+  潜行:'隐匿', 说服:'游说', 欺骗:'欺瞒', 威胁:'威吓', 洞察:'洞悉', 医疗:'医药',
+  生存:'求生', 侦查:'察觉', 动物驯服:'驯兽', 驯养动物:'驯兽',
+}));
 const choiceLimit = 7;
 
 function readChoicePayload(message) {
@@ -1595,9 +1599,26 @@ function parseChoiceBlock(raw, skills = [], styles = []) {
     } else if (kind === '蝌蚪') {
       authority = fields.includes('夺心魔权威') || fields.includes('权威') ||
         /^(?:【夺心魔权威】|夺心魔权威[。！!：:\s]*$)|(?:^|[，。、；\s])(?:使用|发动|施展|动用|以|用)夺心魔权威/u.test(body);
-      ability = fields.find(field => choiceAbilities.includes(field)) ?? '';
       dc = fields.map(choiceDc).find(Boolean) ?? '';
-      badgeText = authority ? '夺心魔权威' : [label,ability].filter(Boolean).join(' · ');
+      mode = dc && fields.find(field => ['优势','劣势'].includes(field));
+      const checkFields = fields.filter(field =>
+        field && field !== '夺心魔权威' && field !== '权威' && !choiceDc(field) && !['优势','劣势'].includes(field));
+      const abilityFields = checkFields.filter(field => choiceAbilities.includes(field));
+      const rawSkill = checkFields.find(field => !choiceAbilities.includes(field)) ?? '';
+      if (rawSkill) {
+        skill = choiceAliases.get(rawSkill) || canonicalBg3Term(rawSkill);
+        ability = abilityFields[0] || skills.find(item => item.name === skill)?.ability || '';
+      } else if (abilityFields.length > 1) {
+        [skill, ability] = abilityFields;
+      } else if (abilityFields.length === 1) {
+        skill = abilityFields[0];
+        ability = abilityFields[0];
+      } else if (dc) {
+        skill = '感知';
+        ability = '感知';
+      }
+      badgeText = authority ? '夺心魔权威' :
+        [label, skill && skill !== ability ? skill : '', ability].filter(Boolean).join(' · ');
     } else if (['职业','种族','背景','起源'].includes(kind)) badgeText = fields[0] || semanticLabel;
     return [{ kind, tone, icon, badgeText, body, skill, ability, dc, authority, ...(mode && {mode}) }];
   }).slice(0,choiceLimit);
@@ -1616,7 +1637,12 @@ function formatChoiceInputText(choice) {
   const { kind, skill, ability, dc, body, badgeText, authority, mode } = choice;
   if (kind === '常规') return body;
   if (kind === '检定') return `（尝试【${[...new Set([skill,ability].filter(Boolean))].join(' / ')}】检定${dc ? '，参考 ' + dc + (mode ? ' · '+mode : '') : ''}）${body}`;
-  if (kind === '蝌蚪') return authority ? `【夺心魔权威${dc ? ' · ' + dc : ''}】${body}` : body;
+  if (kind === '蝌蚪') {
+    const check = [...new Set([skill,ability].filter(Boolean))].join(' / ');
+    if (check && dc) return `（${authority ? '夺心魔权威' : '蝌蚪共鸣'} · 尝试【${check}】检定，参考 ${dc}${mode ? ' · ' + mode : ''}）${body}`;
+    if (check) return `（${authority ? '夺心魔权威' : '蝌蚪共鸣'} · 尝试【${check}】检定）${body}`;
+    return authority ? `【夺心魔权威】${body}` : body;
+  }
   return `【${badgeText}】${body}`;
 }
 
