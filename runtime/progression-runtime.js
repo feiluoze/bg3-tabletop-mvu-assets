@@ -1,4 +1,146 @@
 export function mount(ctx) {
+function createAct2PortraitIndex(entries, imageById) {
+  const norm=v=>typeof v==='string'?v.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase():'';
+  const alias=new Map(),byKey=new Map();
+  for(const e of entries){
+    byKey.set(e.key,e);
+    for(const n of [e.label,...e.aliases]){
+      const k=norm(n);
+      if(!k)continue;
+      if(alias.has(k)&&alias.get(k)!==e.key)throw new Error('duplicate portrait alias: '+n);
+      alias.set(k,e.key);
+    }
+  }
+  const longest=[...alias.keys()].sort((a,b)=>b.length-a.length);
+  const symbols=/假冒|假扮|冒牌|替身|二重身|变形怪|伪装|幻影|画像|梦境|投影|尚未|未曾|从未|未见|未认|没见|不认得|身份不明|身份未知|素未谋面|传闻|据说|听说|曾听|据传|或许|如果|可能|猜想|假如|相似|同名/u;
+  const stages=['陵墓已通','冥界已入','冥界已定','已回试炼','屋顶已破','已入殖民地','使徒已败','已获耐色石','已返月出','已抵官道','第三幕已接续'];
+  const get=(s,k)=>s?.任务与剧情标记?.关键抉择?.['第二幕·'+k];
+  const current=s=>s?.世界与场景?.章节==='第二幕';
+  const nameKey=n=>alias.get(norm(n))??'';
+  const has=(names,key)=>names.some(n=>nameKey(n)===key);
+  const quote=/[「『“"][^」』”"\r\n]{0,500}[」』”"]/gu;
+  const speakerSignal=/(?:队伍|你们?|一行人|我们|小队).{0,18}(?:见到|认出|看见|目睹|遇见|面对|找到|接触|会见|交谈|相遇|走到)/u;
+  const actorSignal=/(?:站在|走来|来到|开口|抬起|转身|迎上|从.{0,15}走出|出现|自报姓名|向.{0,8}介绍自己|掀开|朝.{0,10}走来)/u;
+  function evidence(rows){
+    const witnessed=[];
+    if(!Array.isArray(rows))return witnessed;
+    for(let i=Math.max(0,rows.length-14);i<rows.length;i++){
+      const row=rows[i];if(!row||row.is_user||row.is_system||typeof row.mes!=='string'||row.mes.length>200000)continue;
+      const block=row.mes.replace(/\x60{3}[\s\S]*?(?:\x60{3}|$)|<!--[^]*?(?:-->|$)|<(?:think|thinking|analysis|reasoning|UpdateVariable)\b[^>]*>[^]*?<\/(?:think|thinking|analysis|reasoning|UpdateVariable)>/gi,'').match(/<bg3-story(?:\s[^>]*)?>([\s\S]{0,90000}?)<\/bg3-story>/i)?.[1];
+      if(!block)continue;
+      for(const raw of block.split(/[。！？；\r\n]+/u)){
+        const line=raw.replace(quote,'').trim();
+        if(line.length<6||line.length>240||/[{}<>]/u.test(line)||symbols.test(line))continue;
+        if(speakerSignal.test(line)||actorSignal.test(line)&&/面前|眼前|队伍|一行人|此时|门口|迎面|从阴影/u.test(line))witnessed.push(norm(line));
+      }
+    }
+    return witnessed.slice(-160);
+  }
+  function confirmedNarration(rows,e){
+    return Array.isArray(rows)&&rows.some(normalized=>typeof normalized==='string'&&e.aliases.some(a=>{
+      const n=norm(a);
+      if(n.length<2)return false;
+      let at=-1;
+      const roman=/^[a-z '.·-]+$/i.test(n);
+      while((at=normalized.indexOf(n,at+1))>=0){
+        if(roman&&(/[a-z]/u.test(normalized[at-1]??'')||/[a-z]/u.test(normalized[at+n.length]??'')))continue;
+        const moreSpecific=longest.some(long=>{
+          if(long.length<=n.length||alias.get(long)===e.key||!long.includes(n))return false;
+          const begin=Math.max(0,at-long.length+n.length);
+          const inside=normalized.indexOf(long,begin);
+          return inside>=0&&inside<=at&&inside+long.length>=at+n.length;
+        });
+        if(!moreSpecific)return true;
+      }
+      return false;
+    }));
+  }
+  function identityRow(s,e,rows){
+    // Never infer an identity from a catalogue alias, map marker, task title, hearsay, or the selected chapter alone.
+    if(!current(s)||!e)return false;
+    const f=s.任务与剧情标记?.关键抉择??{};
+    const aliases=[e.label,...e.aliases];
+    const p=s.同伴档案??{};
+    for(const [n,x] of Object.entries(p))if(has([n],e.key)&&
+      ['在队','营地','玩家扮演'].includes(x?.位置)&&!symbols.test(x?.当前状态??''))return true;
+    for(const field of ['人际与家人','临时友方']){
+      for(const [n,x] of Object.entries(s[field]??{})){
+        if(!has([n],e.key))continue;
+        const v=String(x?.当前状态??x?.状态??'');
+        if(v&&!symbols.test(v)&&/(?:见过|相遇|熟识|已认识|相识|见面|随行|待命|在场|幸存|脱险|撤离|受伤|阵亡|交谈|获救|被掳|关押|离散)/u.test(v))return true;
+      }
+    }
+    for(const n of aliases){
+      for(const type of ['NPC：','旅店在场：','在押：','救援：','殖民地：','幕末见证：','幕末会谈：','畸变：']){
+        const v=f['第二幕·'+type+n];
+        if(typeof v==='string'&&!symbols.test(v)&&v!=='未知'&&v!=='未触发')return true;
+      }
+    }
+    const units=s.当前遭遇?.战斗中?s.当前遭遇.参战单位:undefined;
+    if(Array.isArray(units)&&units.some(u=>has([u?.名称],e.key)&&
+      u?.可见!==false&&u?.已识别!==false&&u?.已现身!==false&&
+      !symbols.test([u?.名称,u?.身份,u?.备注].filter(Boolean).join(' '))))return true;
+    if(e.key==='karniss'&&get(s,'卡尔尼斯灯线')==='已携灯撤离')return true;
+    if(e.key==='thaniel'&&(get(s,'护门结果')==='成功'||get(s,'精魂合体')==='合体'))return true;
+    if(e.key==='oliver'&&get(s,'精魂合体'))return true;
+    if(e.key==='elminster'&&get(s,'伊尔明斯特遗诏')==='已转达')return true;
+    return confirmedNarration(rows,e);
+  }
+  function choose(s,e,rows){
+    if(!current(s)||!e)return null;
+    const loc=String(s.世界与场景.当前地点??'');
+    const step=stages.indexOf(get(s,'主线阶段'));
+    if(e.key==='ravengard'&&get(s,'公爵辨认')!=='已识别'&&get(s,'殖民地：雷文加德')!=='已目击')return null;
+    if(e.key==='aylin'){
+      if(step<1&&get(s,'冥界入境')!=='已进入')return null;
+      const status=get(s,'NPC：艾琳'), fate=get(s,'艾琳命运'), freedom=get(s,'艾琳终局脱困');
+      if(status==='阵亡'||fate==='被杀'||!identityRow(s,e,rows))return null;
+      if(status==='获释'||(fate==='获释'&&!['被俘','受缚'].includes(status))||freedom){
+        return {e,asset:e.freeAsset??'',form:'已解缚'};
+      }
+      if(['被俘','受缚'].includes(status)||fate==='交出'||(step===1&&/堕影冥界|a2_shadowfell/u.test(loc))){
+        return {e,asset:e.captiveAsset??'',form:'囚禁态'};
+      }
+      return {e,asset:'',form:''};
+    }
+    if(e.key==='apostle-of-myrkul'){
+      if(get(s,'终战阶段')!=='米尔寇使徒'||step!==5||!/殖民地|骨坛|深渊|神经升降机|a2_colony/u.test(loc))return null;
+      return {e,asset:e.asset??'',form:'使徒'};
+    }
+    if(e.key==='ravengard')return {e,asset:e.asset??'',form:''};
+    if(!identityRow(s,e,rows))return null;
+    return {e,asset:e.asset??'',form:''};
+  }
+  function resolve(name,s,rows,custom=''){
+    const e=byKey.get(nameKey(name)), info=choose(s,e,rows);
+    if(!info)return null;
+    const override=typeof custom==='string'&&custom.length<=2097152&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(custom)?custom:'';
+    return {id:info.e.key,name:info.e.label,form:info.form,src:override||imageById[info.asset]||'',asset:info.asset};
+  }
+  function roster(s,rows){
+    const out=[];for(const e of entries){const r=choose(s,e,rows);if(r)out.push({id:e.key,name:e.label,form:r.form});}
+    return out;
+  }
+  function userPortraits(win,ctx){
+    try {
+      const scope=String(ctx?.groupId??ctx?.characters?.[ctx?.characterId]?.avatar??'bg3');
+      const people=JSON.parse(win.localStorage.getItem('bg3.journal.v1:bg3:'+scope)??'null')?.people;
+      if(!people||typeof people!=='object')return () => '';
+      return name=>{
+      const who=nameKey(name);
+      if(!who)return '';
+      const exact=Object.hasOwn(people,name)?people[name]?.image:'';
+      return exact||Object.entries(people).find(([n,v])=>nameKey(n)===who&&typeof v?.image==='string'&&v.image)?.[1]?.image||'';
+      };
+    } catch {return () => '';}
+  }
+  return Object.freeze({nameKey,resolve,roster,userPortraits,evidence});
+}
+const bg3Act2PortraitKey=Symbol.for("bg3.act2NpcPortraits.7318.v1");
+const bg3Act2PortraitParent=window.parent;
+const bg3Act2Index=bg3Act2PortraitParent[bg3Act2PortraitKey]??createAct2PortraitIndex(ctx.rules.act2NpcEntries,Object.fromEntries(Object.entries(ctx.rules.act2NpcPaths).map(([id,path])=>[id,ctx.url(path)])));
+if(!bg3Act2PortraitParent[bg3Act2PortraitKey]){bg3Act2PortraitParent[bg3Act2PortraitKey]=bg3Act2Index;bg3Act2PortraitParent.dispatchEvent(new Event("bg3:act2-npc-portraits-ready"));}
+
 const handlers = new Map();
 const register = (event, handler, first) => {
   if (!handlers.has(event)) handlers.set(event,[]);
@@ -7,7 +149,913 @@ const register = (event, handler, first) => {
 const registerOn = (event,handler) => register(event,handler,false);
 const registerFirst = (event,handler) => register(event,handler,true);
 const { progressionRules, traitData } = ctx.rules;
-const bg3WorldbookArchive = {version:ctx.rules.worldbookVersion, count:ctx.rules.worldbookCount, load:() => ctx.request('worldbook/worldbook-bundle.json').then(response => response.json())};
+const bg3WorldbookArchive = {version:ctx.rules.worldbookVersion, count:ctx.rules.worldbookCount, load:()=>ctx.request('worldbook/worldbook-bundle.json').then(r=>r.json())};
+function act1ExitSettled(value) {
+const exit = String(value ?? '').trim();
+return !/未|待确认|折返|打算|如果|尚未|取消|拒绝|？|\?/.test(exit) &&
+/^(?:已结算|已确认(?:离开第一幕|越界)|已踏入(?:幽影|暗影|阴影)诅咒之地|第一[章幕](?:出口)?已结算)(?:$|[；;，,。·：:])/.test(exit);
+}
+
+function updateFirstActClocks(state, days) {
+const factions = state.势力与传闻;
+if (!factions) return state;
+const scene = state.世界与场景;
+if (scene.章节 === '序章') return state;
+const choices = state.任务与剧情标记?.关键抉择 ?? {};
+const exit = choices.第一章出口结算?.trim();
+const exited = act1ExitSettled(exit);
+if (scene.章节 !== '第一幕' && !exited) return state;
+const afterDay = scene.经过天数;
+const firstDay = afterDay - days + 1;
+const changes = {};
+for (const [name, clock] of firstActClocks) {
+const item = factions.势力暗涌[name];
+if (!item || item.已冻结) continue;
+const decision = clock.decision && choices[clock.decision]?.trim();
+const freeze = exited || Boolean(decision && !decision.includes('未决'));
+const increase = freeze ? 0 : clock.rates.reduce((total, [start, end, rate]) =>
+total + Math.max(0, Math.min(afterDay, end) - Math.max(firstDay, start) + 1) * rate, 0);
+if (!freeze && !increase) continue;
+const next = { ...item, 进度: Math.min(100, item.进度 + increase), 已冻结: freeze };
+changes[name] = { ...next, 状态: factionStatus(next) };
+}
+if (!Object.keys(changes).length) return state;
+return { ...state, 势力与传闻: { ...factions, 势力暗涌: { ...factions.势力暗涌, ...changes } } };
+}
+
+function advanceFactions(state, days) {
+return days > 0 && state.世界与场景.章节 === '第一幕' ? updateFirstActClocks(state, days) : state;
+}
+function advanceFactionsAfterUpdate(state, before) {
+if (!before) return state;
+const previous = before.势力与传闻?.势力暗涌 ?? {};
+const current = state.势力与传闻?.势力暗涌 ?? {};
+const clockEdited = Object.keys(previous).length !== Object.keys(current).length ||
+Object.entries(current).some(([name, item]) =>
+['进度', '已冻结', '摘要'].some(key => previous[name]?.[key] !== item[key]));
+const days = state.世界与场景.经过天数 - before.世界与场景.经过天数;
+return updateFirstActClocks(state, clockEdited ? 0 : Math.max(0, days));
+}
+
+function inspectAct2Handoff(state, evidence = {}) {
+const scene = state.世界与场景;
+const choices = state.任务与剧情标记?.关键抉择 ?? {};
+const exit = choices.第一章出口结算?.trim();
+const settled = evidence.settled === true && act1ExitSettled(exit);
+const route = ['幽暗地域','山隘'].includes(evidence.enteredVia) ? evidence.enteredVia : null;
+const phase = scene.章节 === '第二幕' ? 'resume'
+: scene.章节 !== '第一幕' ? 'outside'
+: !settled ? 'await-settlement'
+: !route ? 'await-crossing' : 'ready';
+const people = Object.entries(state.同伴档案 ?? {}).map(([name, actor]) =>
+[name, {位置:actor.位置, 状态:actor.状态, 个人线阶段:actor.个人线阶段}]);
+return {
+phase, chapter:scene.章节, day:scene.经过天数,
+route: phase === 'ready' ? route : null,
+decisions:{...choices}, companions:Object.fromEntries(people),
+};
+}
+
+
+const act2Matters = ['山隘入境','幽暗地域入境','浅影照明','浅光熄灭','月亮提灯','精魂祝福','深影失护','旅店屏障','旅店失守','抵达月出','撤出月出',"卡尔尼斯携灯撤离","补给灯现身","取得月灯备用"];
+const act2Own = '第二幕·';
+const act2Deep = ['月亮提灯','精魂祝福'];
+
+const act2Entered = /(?:穿过|走进|踏入|进入|抵达|来到|跨入|走入|走出|迈入|已到|越过)/;
+const act2Cross = /(?:幽影|暗影|阴影)诅咒之地/;
+const act2Light = /(?:点燃|举起|亮起|照亮|点亮|护住|驱开|抵住|驱散|撑住)/;
+const act2IntentNo = /(?:只是问|只问|打听|询问路线|考虑是否|暂不|暂且不|我不|不想|先不|如果|假如|可否|能否|是否|？|\?)/;
+
+const act2Methods = {
+  山隘入境: [/(?:山隘|山口|山道)/, act2Cross, act2Entered],
+  幽暗地域入境: [/(?:幽暗地域|复仇之炉|格里姆熔炉|升降机)/, act2Cross, act2Entered],
+  浅影照明: [/(?:火把|光亮术|光源|火光|洛山达之血|洛山达的鲜血|塞伦涅(?:的)?(?:祝福|庇佑)|月之祝福)/,act2Light],
+  浅光熄灭:[/(?:火把|光亮术|光源|火光|洛山达之血|洛山达的鲜血)/,/(?:熄灭|熄了|消散|丢失|放下)/],
+  月亮提灯: [/(?:提灯|月灯)/,/(?:燃亮|点亮|亮起|照亮|护住|撑开|驱开|驱散|逼退|笼罩)/],
+  精魂祝福: [/(?:精魂|妖精|皮克精|小仙子|小妖精|多莉)/,/(?:赐予|赐下|施加|获得|得到|蒙受|降下|笼罩|护住|生效)/,/(?:祝福|庇佑|护佑)/],
+  深影失护: [/(?:月亮提灯|月灯|精魂祝福|妖精祝福|庇佑)/,/(?:熄灭|失效|丢失|消散|破碎|被夺走|已经离开灯光|离开了灯光)/],
+  旅店屏障: [/(?:终焉光芒|终末光芒|最后的曙光|旅店|旅馆)/,/(?:屏障|结界)/,/(?:亮起|笼罩|护住|穿过|踏进|走进|已在|进入)/],
+  旅店失守: [/(?:终焉光芒|终末光芒|最后的曙光|旅店|旅馆)/,/(?:屏障|结界)/,/(?:崩溃|破碎|消散|熄灭|瓦解|破裂)/],
+  抵达月出: [/(?:月出之塔|月出塔)/,act2Entered],
+  月出调查: [/(?:查实|核实|抄下|查清|确认|查明|找到|读到|发现|记下|看清)/,/(?:名册|轮岗|牢房|巡逻|口令|交班|守卫|囚犯|囚徒|监牢|账册|地图)/],
+  核实囚徒: [/(?:亲眼|认出|核对|核实|确认|看清|见到|找到)/,/(?:被囚|在押|关押|关在|被关|牢房里的|牢中|关在牢里|囚禁)/],
+  撤出月出: [/(?:月出之塔|月出塔)/,/(?:撤出|退出|逃出|离开|撤离)/],
+  救出囚徒: [/(?:逃出|撤出|脱险|抵达安全|安全抵达|登上.{0,6}船.{0,6}离岸)/],
+};
+// Hypothesis, hearsay and process do not constitute a resolved result.
+const act2Unreal = /(?:打算|计划|试图|试着|如果|假如|若(?:能|要|想|你|他们|队伍|月亮提灯|月灯)|要是|一旦|据说|听说|传闻|似乎|声称|以为|梦见|想象|差点|险些|也许|可能|还待|尚待|考虑|决定(?:(?:先|立即|试着|暂且)?(?:进入|踏入|穿过|离开|撤出|照亮|点亮|点燃|救出))|即将|准备(?:出发|进入|抵达|点亮|救出)|(?:想|希望)(?:要|能|可以|把|去|进入|抵达|救出)|有人说|[？?])/u;
+// Negation must govern the resolution, not an adverse consequence after a success.
+const act2Outcome = /(?:穿过|走进|踏入|进入|抵达|来到|跨入|走入|走出|迈入|越过|继续前往|点燃|燃亮|点亮|亮起|照亮|生效|获得|得到|护住|撑开|驱开|驱散|逼退|笼罩|撤出|退出|逃出|离开|撤离|脱险|救(?:出|下)|解救|查实|核实|抄下|查清|确认|查明|找到|读到|发现|记下|看清|认出|见到|核对|熄灭|失效|丢失|消散|破碎|被夺走|崩溃|瓦解|破裂)/u;
+const act2Negative = /(?:未能|没能|无法|不能|不曾|未曾|并未|还没|尚未|仍未|没有|未|并不|没有成功|未成功)(?:(?:真正|成功|顺利|如愿|及时|最终|确实|能|再|把|将|让){0,2})(?:[^，,。！？!?；;：:\n]{0,10})/gu;
+const act2BenefitAbsence = /^(?:再|已(?:经)?)?(?:没有|不再|未再)(?:受到?|有|见)?(?:任何|一点|一丝|更多|新的)?(?:暗影|阴影|黑雾|浓雾|诅咒|影诅)/u;
+const act2Observer = /(?:看见|望见|目送|注视|看着|听见|转述|目睹|旁观)/u;
+const act2Move = /(?:山隘入境|幽暗地域入境|抵达月出|撤出月出)/u;
+const act2Topic = /(?:浅影|深影|影诅|幽影|暗影|黑雾|浓雾|诅咒)/u;
+const act2IsobelBlessing = /(?:伊索贝尔[^。！？!?；;\n]{0,30}(?:祝福|庇佑|护佑)|塞伦涅(?:的)?(?:祝福|庇佑|护佑)|月之祝福)/u;
+
+// Insert separators, not empty strings: adjacent fragments must not form invented evidence.
+function act2NarrativeSentences(story) {
+  return story
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, '\n')
+    .replace(/[\x60~]{3,}[\s\S]*?(?:[\x60~]{3,}|$)|\x60[^\x60\n]*(?:\x60|$)/g, '\n')
+    .replace(/^\s*>\s.*$/gm, '\n')
+    .replace(/<([\w:-]+)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '\n')
+    .replace(/<(?:think|thinking|reasoning|pre|code|example|details)\b[^>]*>[\s\S]*$/gi, '\n')
+    .replace(/[“‘「『"][^”’」』"\n]*(?:[”’」』"]|(?=\n|$))/gu, '\n')
+    .split(/(?<=[。！？!?；;])|\n/u);
+}
+function act2DeniedOutcome(sentence) {
+  for (const clause of sentence.split(/[，,：:]/u)) {
+    for (const match of clause.matchAll(act2Negative)) {
+      const todo=clause.slice(match.index);
+      if (!act2BenefitAbsence.test(todo) && act2Outcome.test(todo.replace(/^(?:未能|没能|无法|不能|不曾|未曾|并未|还没|尚未|仍未|没有|未|并不)/u,''))) return true;
+    }
+    if (/(?:失败|未果|落空|止步)(?:[。；;！!]|$)/u.test(clause.trim())) return true;
+  }
+  return false;
+}
+function act2Acted(sentence) {
+  if (act2Observer.test(sentence)) return false;
+  const move=/(?:穿过|走进|踏入|进入|抵达|来到|跨入|走入|走出|迈入|越过|撤出|退出|逃出|离开|撤离|已到)/u;
+  let own=true;
+  let acted=false;
+  for(const raw of sentence.split(/[，,：:]/u)){
+    const clause=raw.trim(), verb=move.exec(clause);
+    const subject=/^(?:随即|随后|终于|接着|此时|不久|片刻后|这时)*(?:你的队伍|你们?|队伍|队友们|一行人|冒险者们|小队|众人|我们|主角|[你您]的同伴)/u;
+    const third=/^(?:这时|随后|接着|随即|终于)*(?:他们|她们|他|她|那一队|敌方|敌军|商队|车队|守卫|斥候|竖琴手|卡尔尼斯|卓尔|马库斯|几名|一群|另一队)/u;
+    if(subject.test(clause)) own=true;
+    else if(third.test(clause)) own=false;
+    if(!verb) continue;
+    const prefix=clause.slice(0,verb.index);
+    const implied=/^(?:随即|随后|终于|接着|此时|不久|片刻后|一路上|这时|在片刻之后|在[^，,。！？!?；;：:\n]{1,15}之后)*(?:(?:从|由|沿着|沿)[^，,。！？!?；;：:\n]{1,18})?$/u;
+    if(own && implied.test(prefix)) acted=true;
+    else if(subject.test(prefix) && !/(?:等着|让|送|等到)[^，,。！？!?；;]{0,12}$/u.test(prefix)) acted=true;
+    else own=false;
+  }
+  return acted;
+}
+function act2ProtectionInScope(sentence, matter) {
+  const own=/(?:队伍|小队|一行人|众人|你们?|主角|我们|在队|脚下|身边|周围)/u;
+  const distant=/(?:守卫|囚徒|其他人|陌生人|敌人|敌方|路人|另一队|他们|远处|远方|卡尔尼斯|马库斯|车队|巡逻队)/u;
+  const blessing=/向|为|给|赐予|笼罩|护住|罩住|庇护|护佑/u;
+  if (matter === '精魂祝福' && distant.test(sentence) && !own.test(sentence)) return false;
+  if (matter === '月亮提灯' || matter === '浅影照明') {
+    const clauses=sentence.split(/[，,：:]/u);
+    const foreign=clauses[0].trim().match(/^(?:远处的?)?(?:卡尔尼斯|马库斯|守卫|敌人|车队|巡逻队|他们|另一队|路人)/u);
+    if(foreign && !clauses.some(part=>own.test(part)&&/(?:护住|罩住|笼罩|照亮|跟进|跟随|走进|取得|接过|撑开|驱散|逼退|不再)/u.test(part))) return false;
+  }
+  return !(matter === '精魂祝福' && blessing.test(sentence) && /(?:给|赐予|护住|庇护)(?:那群|那些|那队|远处的)?(?:守卫|囚徒|敌人|路人|另一队|车队|巡逻队)/u.test(sentence) && !own.test(sentence));
+}
+function act2Fact(event, story) {
+  if(typeof event?.依据!=='string'||typeof story!=='string'||!story||!Object.hasOwn(act2Methods,event.事项)) return '';
+  const normal=s=>s.normalize('NFC').replace(/[ \t\u00a0]+/gu,' ').replace(/[。！？!?；;。]\s*$/u,'').trim();
+  const quote=normal(event.依据);
+  if(quote.length<4||quote.length>160||/[<>“”「」『』"\r\n]/u.test(quote)) return '';
+  for(const original of act2NarrativeSentences(story)){
+    const sentence=normal(original);
+    if(!sentence.includes(quote) || act2Unreal.test(original) || act2DeniedOutcome(sentence)) continue;
+    if(act2Move.test(event.事项) && !act2Acted(sentence)) continue;
+    if(!act2ProtectionInScope(sentence,event.事项)) continue;
+    if(!act2Methods[event.事项].some(re=>re.test(quote)) && !act2BenefitAbsence.test(quote.replace(/^(?:周围|身边|而且|此后|从此|我们|你们?|队伍)[，, ]*/u,'')) && !act2IsobelBlessing.test(quote) && !(event.事项==='浅影照明' && /祝福|庇佑|护佑/.test(quote))) continue;
+    if(event.事项==='浅影照明' && act2IsobelBlessing.test(sentence) &&
+       /(?:赐予|降下|赐下|施加|得到|获得|笼罩|覆盖|护住|抵住|庇护|生效|护着|散开)/u.test(sentence)) return sentence;
+    const namedLantern=/(?:月亮提灯|月灯)/u.test(sentence);
+    const immediateLantern=/提灯(?:里|中|的|内)?[^，,。！？!?；;]{0,14}(?:绿光|银光|月光)/u.test(sentence) &&
+       act2Topic.test(sentence) && /(?:撑开|驱开|驱散|逼退|再没有|不再)/u.test(sentence);
+    if(event.事项==='月亮提灯' && !namedLantern && !immediateLantern) continue;
+    if(act2Methods[event.事项].every(re=>re.test(sentence))) return sentence;
+  }
+  return '';
+}
+
+const a2BranchEvents=['卡尔尼斯携灯撤离','补给灯现身','取得月灯备用'];
+const a2ShallowFallback=/^(?:浅影(?:区)?[·・ ]*)?(?:(?:东侧|东面|东边|东部)河(?:滩|岸|渡口)|(?:河岸)?渡口(?:东侧|东边|东面)(?:荒路)?|(?:山隘)?南(?:面|边|侧)?(?:山道|山路|浅影)?(?:废墟|遗迹|残垣))$/u;
+const a2BranchRumor=/(?:只说|只提|听见|转述|未(?:能|曾|取得|看见|得到|抵达|靠近|进入|点亮)|没(?:有|能)|不(?:会|能|曾)|图上|画着|也许|如果)/u;
+const a2BranchMoonLamp=/(?:备用月亮提灯|备用月灯|月亮提灯|月灯)/u;
+const a2BranchSupply=/(?:教团|至上真神|真魂者)(?:的?)(?:外勤)?(?:补给(?:小)?队|运补小队|运补队|物资小队)|补给巡逻队/u;
+const a2BranchPickup=/(?:接过|收下|取下|拾起|捡起|拿到|拿走|拿起|取得|交(?:到|给)(?:你们?|队伍)|接到手|纳入|从[^，。]{1,14}取出|搜出了?)/u;
+const a2BranchReceive=/(?:^|[，。；])(?:随后|接着|然后|此时|随即|这时|最终)?(?:队伍|你们?|小队|主角|一行人|众人|我们)[^，。]{0,42}(?:接过|收下|取下|拾起|捡起|拿到|拿走|拿起|取得|接到手|纳入|取出|搜出了?)|交(?:到|给)(?:你们?|队伍)/u;
+const a2BranchLight=/(?:燃亮|点亮|亮起|照亮|护住|撑开|驱开|驱散|逼退|笼罩)/u;
+const a2BranchGroup=/(?:队伍|你们?|小队|主角|一行人|众人|我们)/u;
+const a2BranchSpare=/(?:备用(?:的)?(?:月亮)?提灯|备用月灯|补给(?:队|车|箱|物资)|巴尔萨泽.{0,10}(?:密室|房间|密间))/u;
+const a2BranchHall=/^(?:月出之塔|月出塔)(?:[·・ ]?(?:门厅|主厅|大殿|战后大厅|大门内|密室|巴尔萨泽(?:的)?(?:房间|密室)))?$/u;
+const a2BranchBalth=/巴尔萨泽.{0,10}(?:密室|房间|密间)|(?:密室|房间|密间).{0,10}巴尔萨泽/u;
+const a2ShallowAnchor=new Set(['a2_pass_entry','a2_ud_entry','a2_inn','a2_lakeside']);
+const a2BranchDeepSites=new Set(['a2_reithwin','a2_mausoleum','a2_house_healing','a2_waning_moon','a2_tollhouse','a2_oliver','a2_moonrise']);
+const a2BranchSiteLabel=/(?:浅影(?:区)?[·・ ]*)?(?:东(?:侧|面|边|部)河(?:滩|岸|渡口)|(?:河岸)?渡口(?:东侧|东边|东面)(?:荒路)?|(?:山隘)?南(?:面|边|侧)?(?:山道|山路|浅影)?(?:废墟|遗迹|残垣))/u;
+function a2BranchWording(get){
+ const owned=Boolean(get('月灯补给来源')), absent=get('卡尔尼斯灯线')==='已携灯撤离'&&!act2Deep.includes(get('深影防护'))&&!owned;
+ return (get('旅店屏障')==='失守'?'旅店已经失守，无屏障可穿，不能重复领伊索贝尔祝福；可调查废墟、撤离或沿真实地形前行。':'')+
+ (absent?'卡尔尼斯已带原灯撤回月出。若玩家仍在浅影东侧河滩或南面山道废墟，可让实际可见的教团补给队携可用备用月灯路过；交涉、伏击或搜获都须写清具体拿到。未带防护不要去深影，可撤往本入口或旅店外围。':'')+
+ (owned?'备用月灯已到手；写明实际开启并护住队伍才计深影防护。':'')+
+ ' 新事项：卡尔尼斯携灯撤离（看见卡尔尼斯带原灯退回月出）；补给灯现身（浅影站点与实际可见补给队携完好备用灯）；取得月灯备用（写清队伍拿到的动作，目标只能是补给队或巴尔萨泽密室，后者必须已进塔）。';
+}
+function a2BranchFact(e,story){
+ if(typeof e.依据!=='string'||typeof story!=='string')return '';
+ const norm=s=>s.normalize('NFC').replace(/[ \t\u00a0]+/gu,' ').replace(/[。！？!?；;]/gu,'').trim();
+ const q=norm(e.依据);
+ if(q.length<4||q.length>160||/[<>“”「」『』"\r\n]/u.test(q))return '';
+ for(const raw of act2NarrativeSentences(story)){
+  const line=norm(raw);
+  if(!line.includes(q)||act2Unreal.test(raw)||a2BranchRumor.test(line)||act2DeniedOutcome(line)||!a2BranchMoonLamp.test(line))continue;
+  if(e.事项==='卡尔尼斯携灯撤离'&&/卡尔尼斯/u.test(line)&&/月出之塔|月出塔/u.test(line)&&/(?:带着|带走|携带|携着|提着|拎着|拿着|仍在.{0,8}手里)/u.test(line)&&/(?:退回|撤回|撤向|逃回|逃往|逃入|撤退|逃走|遁走)/u.test(line)&&/退|逃|携|灯/u.test(q))return line;
+  if(e.事项==='补给灯现身'&&a2BranchSupply.test(line)&&/(?:备用|替换)/u.test(line)&&/(?:完好|可用|运转|发出|灯芯|亮光|完完整整|无损)/u.test(line)&&/(?:出现|抵达|走过|经过|走近|驻扎|现身|走来|站着|走出|行经|碰见|眼前|看到|看见)/u.test(line)&&/补给|备用|灯/u.test(q))return line;
+  if(e.事项==='取得月灯备用'&&a2BranchReceive.test(line)&&a2BranchPickup.test(q)&&/(?:备用|完好|可用)/u.test(line)&&
+     (e.目标==='补给队'&&a2BranchSupply.test(line)||e.目标==='巴尔萨泽密室'&&a2BranchBalth.test(line)))return line;
+ }
+ return '';
+}
+function a2BranchSite(parts){
+ for(const text of parts){
+  const m=String(text??'').match(a2BranchSiteLabel);
+  if(m)return /河|渡口/u.test(m[0])?'浅影东侧河滩':'南面山道废墟';
+ }
+ return '';
+}
+function a2BranchSettle(e,story,player,past,placeKey,get,set){
+ const line=a2BranchFact(e,story);
+ if(!line)return;
+ const blocked=act2IntentNo.test(player);
+ if(e.事项==='卡尔尼斯携灯撤离'){
+  if(a2ShallowAnchor.has(placeKey)&&get('深影防护')!=='月亮提灯')set('卡尔尼斯灯线','已携灯撤离');
+  return;
+ }
+ const source=e.目标, hold=get('月灯补给来源'), deep=act2Deep.includes(get('深影防护'));
+ const usable=hold&&get('月灯状态')!=='损坏'&&get('月灯状态')!=='遗失';
+ const site=a2BranchSite([past.当前地点,line]);
+ if(e.事项==='补给灯现身'){
+  if(!deep&&!usable&&a2ShallowAnchor.has(placeKey)&&site&&get('卡尔尼斯灯线')==='已携灯撤离'){
+   set('补给月灯地点',site);set('月灯地点',placeKey);
+  }
+  return;
+ }
+ if(blocked||usable||!/(?:取|接|收|捡|带走|夺|拿|交涉|换|交易|伏击|搜|拾|征调|要.{0,4}灯|提灯)/u.test(player))return;
+ const supply=source==='补给队'&&!deep&&a2ShallowAnchor.has(placeKey)&&get('卡尔尼斯灯线')==='已携灯撤离'&&get('月灯地点')===placeKey&&get('补给月灯地点')&&(!site||get('补给月灯地点')===site);
+ const balth=source==='巴尔萨泽密室'&&placeKey==='a2_moonrise'&&get('月出行踪')==='塔内'&&a2BranchBalth.test(line);
+ if(supply||balth){set('月灯补给来源',source);set('月灯状态','已取得');set('月灯使用来源','未启用');}
+}
+function a2BranchCanLight(line,player,get,past){
+ const source=get('月灯补给来源'), status=get('月灯状态');
+ const hand=/(?:举|用|点|提|持|拿|带|照|打开|燃)/u.test(player)&&!act2IntentNo.test(player);
+ if(source){
+  return !['损坏','遗失'].includes(status)&&hand&&a2BranchGroup.test(line)&&a2BranchLight.test(line)&&
+    (status==='有效'||!a2BranchRumor.test(line))&&
+    !(a2BranchBalth.test(line)&&source!=='巴尔萨泽密室'||a2BranchSupply.test(line)&&source!=='补给队');
+ }
+ if(a2BranchSpare.test(line)||a2BranchBalth.test(past?.当前地点??'')||get('卡尔尼斯灯线')==='已携灯撤离')return false;
+ return true;
+}
+
+function act2OpeningPrompt(state,player='',extra=false) {
+  const chapter=state?.世界与场景?.章节;
+  if (chapter!=='第二幕' && !(chapter==='第一幕' && /山隘|升降机|前往.{0,10}诅咒之地|进入.{0,10}诅咒之地|通过.{0,10}出口/.test(player ?? ''))) return '';
+  const prefix='切幕只发生于玩家真的越界。火把、光亮术、洛山达之血与伊索贝尔的塞伦涅祝福只护浅影；旅店屏障只护本地。深影要用点亮的月亮提灯或已生效的皮克精祝福。';
+  if(extra) return prefix+' 交代真正发生的行动和后果。';
+  const common='只把已发生事项作为 replace /冒险事件 数组内的 {类型:"第二幕进展",事项:"事项名",依据:"正文中一段连续叙述"}；依据取自本轮正文中的肯定结果，可摘取叙述子句；不要摘对白、传闻、拟议行动。跨幕或进出月出要确实是玩家一行。';
+  return (chapter==='第一幕' ? prefix+' 玩家明确越界时，先结算第一章出口；入境事项为山隘入境或幽暗地域入境，正文写明从哪一路真正进入幽影诅咒之地。' :
+    prefix+' 本批可记录浅影照明（含伊索贝尔祝福）、浅光熄灭、月亮提灯、精魂祝福、深影失护、旅店屏障、旅店失守、抵达月出及撤出月出。深影与月出入离使用本协议，中后段剧情结算使用单独的第二幕结算事件。')+common+(chapter==="第二幕" ? a2BranchWording(k=>state.任务与剧情标记?.关键抉择?.[act2Own+k]) : "");
+}
+function settleAct2Opening(candidate, before, events, player, story, failed=false) {
+  if(!before?.世界与场景 || !candidate?.世界与场景) return candidate;
+  const prev=before.任务与剧情标记?.关键抉择 ?? {};
+  let choices={...(candidate.任务与剧情标记?.关键抉择 ?? {})};
+  for(const k of Object.keys(choices)) if(k.startsWith(act2Own)) delete choices[k];
+  for(const [k,v] of Object.entries(prev)) if(k.startsWith(act2Own)) choices[k]=v;
+  const get=k=>choices[act2Own+k], set=(k,v)=>{choices[act2Own+k]=v;};
+  let scene={...candidate.世界与场景};
+  const past=before.世界与场景, was=past.章节;
+  if(!['第一幕','第二幕'].includes(was) && scene.章节!=='第二幕') return candidate;
+  if(was!=='第二幕' && scene.章节==='第二幕' || was==='第二幕' && scene.章节!==was)
+    scene={...scene,章节:was,当前地点:past.当前地点,当前区域:past.当前区域};
+  let chapter=was, crossed=false;
+  const a2LockedPast=act1PlaceId(past);
+  if(was==="第二幕" && a2ShallowAnchor.has(a2LockedPast))set("最近浅影地点",a2LockedPast);
+  function prisoner(e) {
+    const n=e.目标;
+    if(typeof n!=='string'||!/^\p{L}[\p{L}·]{1,23}$/u.test(n) || /全部|全体|大家|囚徒|囚犯|侏儒|难民|提夫林|队伍|你们|主角/.test(n)) return false;
+    const companion=before.同伴档案?.[n];
+    return !['阵亡','在队','营地','玩家扮演'].includes(companion?.位置) && companion?.状态!=='阵亡';
+  }
+  const hasExit=act1ExitSettled(prev.第一章出口结算) && !/待玩家|停幕|自由续跑|已抵.*边界/.test(prev.第一章出口结算??'');
+  if(was==='第一幕'&&!hasExit && act1ExitSettled(choices.第一章出口结算)) {
+    if(Object.hasOwn(prev,'第一章出口结算')) choices.第一章出口结算=prev.第一章出口结算; else delete choices.第一章出口结算;
+  }
+  for(const e of (player?.trim() && Array.isArray(events) ? events : [])){
+    if(e?.类型!=='第二幕进展'||!act2Matters.includes(e.事项)) continue;
+    if(a2BranchEvents.includes(e.事项)){if(chapter==="第二幕"&&!failed)a2BranchSettle(e,story,player,past,a2LockedPast,get,set);continue;}
+    const narrativeFact=act2Fact(e,story);
+    if(!narrativeFact) continue;
+    const a=e.事项, q=e.依据;
+    if(failed && !['浅光熄灭','深影失护','旅店失守','撤出月出'].includes(a)) continue;
+    if(a.endsWith('入境')){
+      const route=a.replace('入境','');
+      const intent=/(?:进入|出发|穿过|通过|走进|沿|前往|乘|搭|越过|踏入|走出|走向|跨过|穿越)/.test(player) && !act2IntentNo.test(player);
+      const explicit=route==='山隘' ? /山隘|山口|山道/.test(player) : /幽暗地域|升降机|复仇之炉|格里姆熔炉/.test(player);
+      const site=act1PlaceId(past);
+      const near=site?site===(route==='山隘'?'a1_pass':'ud_grymforge'):(route==='山隘'?/山隘|山地隘口|瑰晨修道院/:/复仇之炉|格里姆熔炉|升降机/).test(past.当前地点??'');
+      if(!near || before.当前遭遇?.战斗中 || /看见|望见|目送|注视|看着|听见|转述/.test(q)) continue;
+      // A genuine passage can settle the exit in this same engine transaction.
+      if(intent && explicit && !hasExit) choices.第一章出口结算='已结算';
+      const handoff=inspectAct2Handoff({...before,任务与剧情标记:{...before.任务与剧情标记,关键抉择:choices}},{settled:true,enteredVia:route});
+      if(!crossed && intent && explicit && handoff.phase==='ready'){
+        chapter='第二幕'; crossed=true;
+        for(const [name,value] of Object.entries(prev)) if(!name.startsWith(act2Own) && name!=='第一章出口结算' && !/未决|未结算/.test(String(value))) choices[name]=value; set('入口',route);scene={...scene,章节:chapter,当前区域:'幽影诅咒之地',当前地点:route==='山隘'?'幽影诅咒之地·山隘入口':'幽影诅咒之地·升降机入口'};
+      }
+      continue;
+    }
+    if(chapter!=='第二幕') continue;
+    if(a==='浅影照明') {
+      if(act2IsobelBlessing.test(narrativeFact)){
+        if(get('旅店屏障')!=='失守'&&!(Array.isArray(events)&&events.some(x=>x?.类型==='第二幕进展'&&x.事项==='旅店失守'&&act2Fact(x,story))))set('浅影祝福','有效');
+      } else set('浅影照明','有效');
+    }
+    if(a==='浅光熄灭') set('浅影照明','失效');
+    if(a==='精魂祝福') set('深影防护',a);
+    if(a==='月亮提灯'&&get('深影防护')!=='精魂祝福'&&a2BranchCanLight(narrativeFact,player,get,past)&&
+       !(get('深影防护')==='月亮提灯'&&get('月灯状态')==='已取得'&&!a2BranchSpare.test(narrativeFact)&&!a2BranchSpare.test(player))){
+      set('深影防护',a);
+      if(get('月灯补给来源')){set('月灯状态','有效');set('月灯使用来源',get('月灯补给来源'));}
+    }
+    if(a==='深影失护'){
+      const lamp=/提灯|月灯/u.test(narrativeFact), fairy=/精魂|妖精|皮克精|多莉|祝福|庇佑/u.test(narrativeFact);
+      if(lamp&&get('月灯补给来源')&&(get('月灯使用来源')===get('月灯补给来源')||a2BranchSpare.test(narrativeFact)))set('月灯状态',/破碎|损坏/u.test(narrativeFact)?'损坏':/丢失|被夺走/u.test(narrativeFact)?'遗失':'熄灭');
+      if(lamp&&get('深影防护')==='月亮提灯'||fairy&&get('深影防护')==='精魂祝福')set('深影防护','失效');
+    }
+    if(a==='旅店屏障' && get('旅店屏障')!=='失守') set('旅店屏障','有效');
+    if(a==='旅店失守') set('旅店屏障','失守');
+    if(a==='抵达月出' && act2Deep.includes(get('深影防护')) && !act2IntentNo.test(player)) {set('月出行踪','塔内'); if(!/月出之塔|月出塔/.test(scene.当前地点))scene.当前地点='月出之塔·门厅';}
+    if(a==='撤出月出' && get('月出行踪')==='塔内') {set('月出行踪','已撤离'); if(/月出之塔|月出塔/.test(scene.当前地点))scene.当前地点='幽影诅咒之地·塔外';}
+  }
+  const hasMoon=/(?:月出之塔|月出塔)/;
+  if((was==='第一幕' && !crossed && (act2Cross.test(scene.当前地点)||act2Cross.test(scene.当前区域)||hasMoon.test(scene.当前地点))) ||
+    (chapter==='第二幕' && get('月出行踪')!=='塔内' && hasMoon.test(scene.当前地点) && !hasMoon.test(past.当前地点))) {
+    scene.当前地点=past.当前地点;scene.当前区域=past.当前区域;
+  }
+  const stageBefore=before.任务与剧情标记 ?? {};
+  const stageAfter=candidate.任务与剧情标记 ?? {};
+  const stageTasks=crossed?{...(stageAfter.活跃任务??{}),...(stageBefore.活跃任务??{})}:stageAfter.活跃任务;
+  const companions=crossed?{...candidate.同伴档案,...before.同伴档案}:candidate.同伴档案;
+  return {...candidate,同伴档案:companions,世界与场景:scene,任务与剧情标记:{...stageAfter,...(stageTasks && {活跃任务:stageTasks}),关键抉择:choices}};
+}
+
+
+const act2FullResults = {
+  '雷文斯畸变':['交涉自毁','击败'], '雷文斯证据':['已核实'], '鲁特琴':['已取得'], '遗书':['已阅读'],
+  '赛尼尔线索':['唤醒阿尔特','询问遗体','查阅信件','发现奥利弗'], '湖畔护门':['成功','失败'], '精魂合体':['合体','奥利弗死亡'],
+  '塔内调查':['局部戒备','全塔戒备','发现陵墓线索','目击不死','接下差事','削弱守军'],
+  '陵墓通路':['已开启'], '巴尔萨泽':['死亡'], '尤格':['已击杀','已破契','未介入'], '暗夜之矛':['已取得'],
+  '冥界越界':['已进入'], '艾琳命运':['获释','被杀','交出'], '冥界撤离':['已离开'], '攻塔路线':['竖琴手正攻','提前肃清','侧翼绕顶','孤军潜袭','教团内应'],
+  '屋顶决战':['击退'], '凯瑟里克劝降':['已动摇','已劝降'], '殖民地入口':['已进入','密道护送','触手卷入'],
+  '殖民地援救':['已脱险','死亡','已释放','已处决','协议已定'], '殖民地真相':['已目击'], '艾琳终局脱困':['已释放'], '灵魂枷锁传送印记':['已取得'], '祭坛重缚':['已重缚'], '凯瑟里克人形':['已击败'], '殖民地辨认':['已目击'], '公爵遭遇':['已目击'], '公爵见证':['已识别','已获转述'], '摩尔遭掳':['已目击'], '幕末会谈':['已会面','致歉获接纳','接受同行','已重逢'], '伊尔明斯特遗诏':['已转达'], '盖尔宝珠':['已劝止'],
+  '米尔寇终战':['使徒已败','盖尔自爆','全灭'], '耐色石':['已取得'], '返塔':['已抵达'], '幕末出发':['已抵官道'], '第三幕离境':['已越界'],
+  '地牢在押':['已核实'], '地牢营救':['已脱险','死亡','受控'], '据点命运':['安全','被掳','死亡','失守','已获救'],
+  '据点目击':['已在旅店'], '人物命运':['阵亡','失散','出发','在队','营地','离队','已获救'],
+  '同伴抉择':['叛离莎尔','黑暗法官','决裂离队','知晓飞升','拒绝血脉交易','接受血脉交易','王冠野心','救父目标','引擎已修复','引擎失去修复','反抗维拉基斯','仍忠诚'],
+};
+const act2FullStage = ['陵墓已通','冥界已入','冥界已定','已回试炼','屋顶已破','已入殖民地','使徒已败','已获耐色石','已返月出','已抵官道','第三幕已接续'];
+const act2FullTerminal = new Set(['盖尔自爆','全灭','第三幕已接续']);
+const act2FullPrefix='第二幕·';
+const act2FullRes = /(?:在队|营地|阵亡|离队)/;
+const act2FullNamed = [
+  '卡尔尼斯','多莉','贾希拉','伊索贝尔','马库斯','阿尔特·库拉','戴摩','罗兰','卡尔','莉娅','摩尔','阿尔菲拉','拉克拉','丹尼斯','贝克斯','莱克丽莎','提夫林囚徒',
+  '巴克斯','乌尔布伦','明萨拉','赛夫洛','我们','米佐拉','阿拉吉·欧布罗达','尤格','泽瑞尔','地牢典狱长','巴尔萨泽','艾琳','奥利弗','赛尼尔','凯瑟里克·索姆','戈塔什','奥林','雷文加德',
+  '哈尔辛','影心','阿斯代伦','盖尔','威尔','卡菈克','莱埃泽尔',
+];
+const act2FullPrisoners = ['乌尔布伦','莱克丽莎','丹尼斯','贝克斯','卡尔','莉娅','拉克拉','明萨拉'];
+const act2FullThorm = ['马鲁斯','西奥巴德','格灵哥斯'];
+const act2FullKnownChecks = ['治疗院','残月酒馆','征收所','广场地下室'];
+const act2FullNPCDeath = /阵亡|已死|死亡|丧命|处决|身亡|杀死|尸体/;
+const act2FullFatal = /(?:已死|死亡|阵亡|丧命|击毙|击杀|身亡|杀死|被杀|处决|咽下最后一口气|陨落)/u;
+const act2FullNo = /(?:如果|假如|若[能你队想是]|据说|听说|传闻|计划|试图|想要|打算|准备|险些|差点|未能|未曾|并未|没有成功|没能|无法|并没有|并不是|吗[？?]|[？?])/u;
+const act2FullChoose = /(?:穿|越|进|踏|走|出发|离开|前往|跃|乘|搭|回到|返回|返塔|带队)/u;
+const act2FullMovement = /(?:队伍|你们?|小队|一行人|主角|众人|我们)[^，。！？；\n]{0,30}(?:实际|终于|真正)?(?:抵达|到达|回到|返抵|踏入|进入|越过|穿过|跃入|跳入|落到|走出|跨入|跨过|踏出|踏上|返回|回到)/u;
+const act2FullLoc = {
+ '雷文斯小镇':/(?:雷文斯|雷斯文|治疗院|残月酒馆|征收所)/u,
+ '索姆大陵墓':/(?:索姆大陵墓|大陵墓|家族陵墓)/u,
+ '莎尔试炼':/(?:莎尔试炼|莎尔神殿|寂静图书馆)/u,
+ '堕影冥界':/(?:堕影冥界|暗夜之歌祭坛)/u,
+ '月出之塔屋顶':/(?:月出之塔.{0,2}屋顶|月出塔.{0,2}屋顶|月出.{0,4}塔顶|塔顶|屋顶)/u,
+ '夺心魔殖民地':/(?:夺心魔殖民地|血肉深渊|神经囚舱|深渊骨坛)/u,
+ '月出之塔·战后大厅':/(?:月出之塔.{0,2}战后大厅|月出塔.{0,2}大厅|月出.{0,4}大厅)/u,
+ '博德之门官道':/(?:博德之门官道|西侧官道|幽影边界)/u,
+ '利文顿前哨营地':/(?:利文顿|龙息路口)/u,
+};
+const act2FullRouteSubjects = {
+ '陵墓通路':/(?:索姆大陵墓|大陵墓|门扉|莎尔试炼|壁画机关)/u,
+ '冥界越界':/(?:堕影冥界|莎尔.{0,4}水池|银蓝水池)/u,
+ '冥界撤离':/(?:堕影冥界|暗夜之歌祭坛)/u,
+ '屋顶决战':/(?:凯瑟里克|索姆)/u,
+ '殖民地入口':/(?:夺心魔殖民地|殖民地|血肉深渊|血肉裂口|塔底裂口|肉巢|肉洞|神经密道|神经通道|神经秘道|神经升降)/u,
+ '米尔寇终战':/(?:米尔寇|使徒|盖尔|宝珠|队伍|众人)/u,
+ '耐色石':/(?:米尔寇耐色石|耐色石)/u,
+ '返塔':/(?:月出之塔|月出塔|月出大厅)/u,
+ '幕末出发':/(?:博德之门官道|西侧官道|月出之塔西侧|月出之塔西门)/u,
+ '第三幕离境':/(?:利文顿|博德之门|龙息路口|幽影边界)/u,
+};
+const act2FullSideProof = {
+ '雷文斯畸变': { '交涉自毁':/(?:自裁|自尽|自毁|自戕|撑爆|崩溃炸裂)/u,'击败':/(?:击败|杀死|被杀|已死|伏诛|击杀|斩杀)/u},
+ '雷文斯证据': { '已核实':/(?:读到|阅读|取得|搜出|搜得|发现|拼出|核实|看清|找到).{0,25}(?:病历|账册|书信|手记|档案|信件|证据|残页)|(?:病历|账册|书信|手记|档案|信件|证据|残页).{0,25}(?:到手|已经取出|落在手中|证实|证据确凿)/u },
+ '鲁特琴': { '已取得':/(?:拿到|拿起|拾起|取得|找到|收入|带走|收好|夺取|取回|鲁特琴.{0,10}到手)/u },
+ '遗书': { '已阅读':/(?:读完|阅读|看完|翻看|读到|读过|看见.{0,10}字迹|看清)/u },
+ '赛尼尔线索': { '唤醒阿尔特':/(?:唤醒|醒来|清醒|睁开眼)/u,'询问遗体':/(?:死者交谈|遗体.{0,18}说出|尸体.{0,18}说出)/u,'查阅信件':/(?:读到|读完|展开|阅读|翻开|看完)/u,'发现奥利弗':/(?:找到|发现|遇到|认出|相遇)/u },
+ '湖畔护门': { '成功':/(?:哈尔辛.{0,20}(?:带出|抱着|带着).{0,15}赛尼尔|赛尼尔.{0,20}(?:返回|归来|脱险)|门.{0,20}(?:撑到|一直撑住|成功守住))/u,'失败':/(?:门扉|传送门).{0,15}(?:被毁|崩塌|坍塌|碎裂)|哈尔辛.{0,12}(?:迷失|失踪|重伤退场)/u },
+ '精魂合体': { '合体':/(?:合一|合体|合二为一|重归一体|精魂融合|融为一体)/u,'奥利弗死亡':act2FullFatal },
+ '塔内调查': { '局部戒备':/(?:局部戒备|岗哨.{0,10}(?:封锁|戒严)|此层.{0,10}戒严)/u, '全塔戒备':/(?:全塔.{0,10}(?:戒备|戒严|封锁)|全面戒严)/u,'发现陵墓线索':/(?:找到|读到|发现|指明|读出|标明|写明)/u,'目击不死':/(?:伤口.{0,15}(?:合拢|闭合)|毫发无伤|伤.{0,12}愈合)/u,'接下差事':/(?:接下|应下|接受|已委任|差事已定)/u,'削弱守军':/(?:拔除|击溃|清剿|肃清|击败|消灭|瓦解)/u },
+ '巴尔萨泽': { '死亡':act2FullFatal },
+ '尤格': { '已击杀':act2FullFatal, '已破契':/(?:契约|契书).{0,16}(?:破解|破除|瓦解|失效|撕毁|解除)/u,'未介入':/(?:离开|放弃|绕过|不接|拒绝)/u },
+ '暗夜之矛': { '已取得':/(?:拿到|握住|取得|收起|拔出|到手|带走|拿起)/u },
+ '殖民地援救': { '已脱险':/(?:安全|脱险|脱困|离开囚笼|走出牢笼|已获救)/u,'死亡':act2FullFatal,'已释放':/(?:释放|解救|脱离|离开囚舱|走出囚舱)/u,'已处决':/(?:湮灭|处决|死亡|灰飞烟灭|化作飞灰)/u,'协议已定':/(?:签下|签字|写入|达成协议|协议成立).{0,22}(?:解约|解除契约|半年)|(?:解约|解除契约|半年).{0,22}(?:签下|签字|写入|达成协议|协议成立)/u },
+ '殖民地真相': { '已目击':/(?:亲眼|看见|目睹|看清|确认)/u },
+ '盖尔宝珠': { '已劝止':/(?:放弃|劝止|作罢|压下|收起|停下|未引爆)/u },
+ '地牢在押': { '已核实':/(?:关押|在押|关在|囚禁|囚徒名册|牢房里|被关|牢笼中)/u },
+ '地牢营救': { '已脱险':/(?:脱险|安全抵达|安全撤离|成功撤离|离开险境|已经安全|驶离[^，。]{0,15}靠岸)/u,'死亡':act2FullFatal,'受控':/(?:洗脑|心灵控制|失去自主|精神被控制)/u },
+ '据点命运': { '安全':/(?:守住|击退|脱险|安全|未被抓走)/u,'被掳':/(?:劫走|带走|掳走|掳去|抓走|俘获|被掳)/u,'死亡':act2FullFatal,'失守':/(?:崩毁|瓦解|崩溃|失守|碎裂|彻底破碎|坍塌)/u,'已获救':/(?:救出|救醒|解救|脱离|清醒|脱险|恢复自主|摆脱控制|获救)/u },
+ '人物命运': { '阵亡':act2FullFatal,'失散':/(?:失踪|失散|离散|失联)/u,'出发':/(?:出发|启程|离开|踏上|前往|走向)/u,'在队':/(?:入队|加入队伍|随队同行|编入队伍|并肩同行)/u,'营地':/(?:前往营地|驻扎营地|留在营地|回到营地|安置在营地)/u,'离队':/(?:离队|告别队伍|离开小队|与队伍决裂|不再同行)/u,'已获救':/(?:安全|脱险|脱困|离开囚笼|已获救)/u },
+};
+function act2FullEvidence(story, excerpt) {
+  if(typeof story!=='string'||typeof excerpt!=='string'||story.length>500000||excerpt.length>200) return '';
+  const normal=s=>s.normalize('NFC').trim().replace(/[ \t]+/gu,' ').replace(/[。！？!?；;]\s*$/u,'');
+  const q=normal(excerpt);
+  if(q.length<4 || /[<>\r\n“”「」『』"]/u.test(q)) return '';
+  const plain=story.replace(/<!--[\s\S]*?(?:-->|$)/g,'\n')
+    .replace(/[\x60~]{3,}[\s\S]*?(?:[\x60~]{3,}|$)|\x60[^\x60\n]*(?:\x60|$)/g,'\n')
+    .replace(/^\s*>\s.*$/gm,'\n')
+    .replace(/<([\w:-]+)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'\n')
+    .replace(/<(?:think|thinking|reasoning|pre|code|example|details)\b[^>]*>[\s\S]*$/gi,'\n')
+    .replace(/[“‘「『"][^”’」』"\n]*(?:[”’」』"]|(?=\n|$))/gu,'\n');
+  for(const raw of plain.split(/[。！？!?；;\n]/u)){
+    const line=normal(raw);
+    if(line.includes(q)&&!act2FullNo.test(raw)&&!/(?:未|没有|不曾|没)(?:被)?(?:死亡|阵亡|击败|杀死|入内|取得|脱险|获得|进入|抵达)/u.test(line))return line;
+  }
+  return '';
+}
+function act2FullPrompt(state,player='') {
+  const f=state?.任务与剧情标记?.关键抉择??{};
+  if(state?.世界与场景?.章节==='第三幕'&&f['第二幕·交接']==='已完成'){
+    const keep=Object.fromEntries(Object.entries(f).filter(([k])=>
+       /(?:第二幕·(?:诅咒结局|艾琳命运|米尔寇结局|耐色石|旅店屏障|NPC：|同伴：|殖民地：|尤格|贾希拉态度|同伴起点|幕末会谈：|幕末随行：|艾琳终局脱困|摩尔掳走|雷文加德情报|大公爵押送|公爵(?:客观遭遇|目击|辨认)|威尔(?:公爵见证|见证身份))|^第三幕·第二幕)/u.test(k)));
+    return '【第三幕接续】仅使用已确认的第二幕落点，未知不视为存活或死亡；不重演第二幕。公爵客观遭遇为程序记录，公爵辨认未识别时不泄露贵人身份，也不替未目击且未听转述的威尔反应。'+JSON.stringify(keep);
+  }
+  if(state?.世界与场景?.章节!=='第二幕') return '';
+  const snapshot=Object.fromEntries(Object.entries(f).filter(([k])=>k.startsWith('第二幕·')));
+  if(act2FullTerminal.has(f['第二幕·主线阶段'])) return '【终局已结算】'+JSON.stringify(snapshot)+'；停止推进，不再发结算事件。';
+  return '【第二幕结算】以下是本楼前已有事实，未触发不是失败：'+JSON.stringify(snapshot)+
+   '。把本轮真实结局写在普通旁白，随后在 /冒险事件 数组附 {类型:"第二幕结算",事项:"下列键",结果:"该键的值",依据:"正文连续短句",目标:"确知的具名人物或地点（需要时）"}；勿引用对白、猜测、计划或奖励栏。'+
+   '进入堕影冥界前如实提示分水岭，但警告不等于入境；独立结算艾琳、屋顶、殖民地、使徒、耐色石、返塔、实际离境；交出艾琳须在已知未敌对月出线由在场巴尔萨泽实际接手，或用死后取得的传送印记在祭坛送交泽瑞尔。交付后由大厅的明确护送或触手入殖民地，不上屋顶。人形阶段必须区分圣女是否受缚；真正击败人形或符合条件的劝降才会转入使徒。全灭及盖尔自爆不可继续。酌情绕开缺席支线 NPC，绝不补造其生死。殖民地实际押送并亲见受控人物才发“公爵遭遇”；若起源威尔或实际随队威尔在场，会认出父亲。其他人对未识别者不直呼其名；只在出现过去已证实线索或现场可证身份时用“公爵见证／已识别”。战后向仍在营地的活威尔确实转述，才发“公爵见证／已获转述”。知情不等于救出。'+JSON.stringify(act2FullResults);
+}
+function act2FullTrustedMove(before,state) {
+  const bf=before?.任务与剧情标记?.关键抉择??{}, sf=state?.任务与剧情标记?.关键抉择??{};
+  const phase=sf['第二幕·主线阶段'];
+  if(!phase||phase===bf['第二幕·主线阶段']||!act2FullStage.includes(phase))return false;
+  const target={'陵墓已通':'索姆大陵墓','冥界已入':'堕影冥界','已回试炼':'莎尔试炼场','屋顶已破':'月出之塔屋顶','已入殖民地':'夺心魔殖民地','已返月出':'月出之塔·战后大厅','已抵官道':'博德之门官道','第三幕已接续':'利文顿前哨营地'}[phase];
+  return Boolean(target===state?.世界与场景?.当前地点 && before?.世界与场景?.当前地点!==target);
+}
+function settleAct2Full(candidate,before,events,player,story,failed=false) {
+  if(!candidate?.世界与场景||!before?.世界与场景)return candidate;
+  const previous=before.任务与剧情标记?.关键抉择??{}, staged=candidate.任务与剧情标记?.关键抉择??{};
+  const choices={...staged}; let scene={...candidate.世界与场景}, party={...candidate.同伴档案};
+  const stateTask=candidate.任务与剧情标记??{}, priorTask=before.任务与剧情标记??{};
+  const tasks={...(stateTask.活跃任务??{})};
+  const oldScene=before.世界与场景;
+  const key=k=>act2FullPrefix+k, get=k=>choices[key(k)], set=(k,v)=>{choices[key(k)]=v;};
+  const prior=k=>previous[key(k)];
+  // Restore these program-owned variables when called outside opening settlement or in Act III.
+  const openNames=new Set(['入口','浅影照明','浅影祝福','深影防护','旅店屏障','月出行踪','卡尔尼斯灯线','补给月灯地点','月灯补给来源','月灯地点','最近浅影地点','月灯状态','月灯使用来源']);
+  for(const k of Object.keys(choices)){
+    if(k.startsWith(act2FullPrefix)&&!openNames.has(k.slice(act2FullPrefix.length))&&!Object.hasOwn(previous,k)) delete choices[k];
+    if(k.startsWith('第三幕·第二幕')&&!Object.hasOwn(previous,k)) delete choices[k];
+  }
+  for(const [k,v] of Object.entries(previous)){
+    if(k.startsWith(act2FullPrefix)&&!openNames.has(k.slice(act2FullPrefix.length))||k.startsWith('第三幕·第二幕'))choices[k]=v;
+  }
+  if(oldScene.章节==='第三幕') {
+    for(const k of Object.keys(choices))if(k.startsWith(act2FullPrefix)&&!Object.hasOwn(previous,k))delete choices[k];
+    for(const [k,v] of Object.entries(previous))if(k.startsWith(act2FullPrefix))choices[k]=v;
+    if(scene.章节==='第二幕')scene={...oldScene};
+    return {...candidate,世界与场景:scene,任务与剧情标记:{...stateTask,关键抉择:choices}};
+  }
+  if(oldScene.章节!=='第二幕'||scene.章节!=='第二幕')return candidate;
+  const out=()=>({...candidate,同伴档案:party,世界与场景:scene,任务与剧情标记:{...stateTask,...(Object.keys(tasks).length?{活跃任务:tasks}:{}),关键抉择:choices}});
+  function place(name,chapter='第二幕'){
+    scene={...scene,章节:chapter,当前地点:name,当前区域:chapter==='第三幕'?'博德之门外围':'幽影诅咒之地'};
+  }
+  function blockScene(){scene={...scene,章节:oldScene.章节,当前地点:oldScene.当前地点,当前区域:oldScene.当前区域};}
+  const at=(loc)=>act2FullLoc[loc]?.test(oldScene.当前地点??'');
+  const nearby=pattern=>pattern.test(oldScene.当前地点??'')||pattern.test(scene.当前地点??'');
+  const deep=()=>['月亮提灯','精魂祝福'].includes(get('深影防护'));
+  const stage=()=>get('主线阶段');
+  const rank=()=>act2FullStage.indexOf(stage());
+  const named=n=>act2FullNamed.includes(n);
+  const sg=name=>act2FullStage.indexOf(name);
+  const reached=name=>rank()>=sg(name);
+  const inColony=()=>reached('已入殖民地')&&!reached('已返月出')&&at('夺心魔殖民地');
+  const companion=n=>before.同伴档案?.[n];
+  const mort=n=>act2FullNPCDeath.test(String(get('NPC：'+n)??''))||act2FullNPCDeath.test(String(companion(n)?.位置??''))||act2FullNPCDeath.test(String(companion(n)?.状态??''));
+  const isAbsent=n=>mort(n)||['离队','未招募','玩家扮演'].includes(companion(n)?.位置);
+  const active=n=>!isAbsent(n)&&['在队','营地'].includes(companion(n)?.位置);
+  for(const [n,a] of Object.entries(before.同伴档案??{})){
+    if(mort(n)&&!['阵亡','死亡'].includes(String(party[n]?.位置))) party[n]=a;
+  }
+  if(reached('已返月出'))for(const n of ['哈尔辛','贾希拉']){
+    if(companion(n)&&party[n]&&['在队','营地'].includes(party[n].位置)&&!['在队','营地'].includes(companion(n).位置))party[n]={...party[n],位置:companion(n).位置};
+  }
+  if(/终焉光芒|旅店/u.test(oldScene.当前地点??'')&&get('旅店屏障')==='失守')for(const [n,a] of Object.entries(before.同伴档案??{})){
+    if(party[n]&&party[n].位置!==a.位置)party[n]={...party[n],位置:a.位置,状态:a.状态};
+  }
+  const wyllIdentity=()=>{
+    const pc=before.主角??{}, wyll=companion('威尔');
+    const explicitOrigin=pc.出身类型==='原作起源'&&pc.原作起源ID==='威尔';
+    const priorOrigin=wyll?.位置==='玩家扮演'&&(!pc.原作起源ID||pc.原作起源ID==='威尔');
+    if(explicitOrigin||priorOrigin)return !act2FullNPCDeath.test(String(pc.状态??''))?'原作起源':'';
+    if(mort('威尔'))return '';
+    return ['在队','营地'].includes(wyll?.位置)?wyll.位置:'';
+  };
+  const chained=()=>['被俘','受缚'].includes(get('NPC：艾琳'));
+  const hall=()=>at('月出之塔·战后大厅')||/(?:月出(?:之)?塔.{0,5}(?:大殿|接见厅|主厅)|审判大厅)/u.test(oldScene.当前地点??'')||/^月出(?:之)?塔$/u.test(oldScene.当前地点??'')&&/(?:大殿|接见厅|主厅|审判大厅)/u.test(line);
+  const hostile=()=>Boolean(get('塔内：全塔戒备'))||/敌对|全塔戒备/u.test(get('月出行踪')??'');
+  const link=(subject,verb)=>new RegExp(subject+'.{0,26}(?:'+verb+')|(?:'+verb+').{0,26}'+subject,'u').test(line);
+  const cleanPlayer=typeof player==='string'&&!act2FullNo.test(player)&&!/(?:只是|仅仅|只想)(?:问|打听)|(?:先不|不要|暂不)(?:进入|离开|走|跨|去)/u.test(player);
+  const moveLine=pattern=>cleanPlayer&&act2FullChoose.test(player)&&act2FullMovement.test(line)&&pattern.test(line);
+  let line='', moved=false, didPhase=false;
+  // Preserve already terminal tasks even on a terminal re-generation.
+  for(const [name,task] of Object.entries(priorTask.活跃任务??{}))if(['已完成','失败'].includes(task?.状态))tasks[name]=task;
+  if(prior('旅店屏障')==='失守')set('旅店屏障','失守');
+  if(act2FullTerminal.has(stage())) {blockScene(); return out();}
+  for(const [k,v] of Object.entries(previous)){
+    if(k.startsWith(act2FullPrefix)||typeof v!=='string')continue;
+    if(k.includes('摩尔')&&/(?:存活|幸存|已逃脱|活着)/u.test(v)&&!act2FullNPCDeath.test(v))set('摩尔一幕存活','已经证实');
+    if(/雷文加德|威尔.*父|弗洛[瑞里]克/.test(k)&&/(?:确认|救出|亲耳|亲眼|委托|已知|已听|已见)/u.test(v)&&!/(?:未|没|传闻|据说|听说|猜测|怀疑|似乎|大概|可能)/u.test(v))set('雷文加德一幕线索','已经证实');
+  }
+  if(!get('雷文加德一幕线索'))for(const [name,task] of Object.entries(priorTask.活跃任务??{})){
+    const note=[name,task?.当前节点,task?.进展,task?.进度].filter(x=>typeof x==='string').join(' ');
+    if(/(?:弗洛[瑞里]克|威尔).{0,38}(?:已透露|已证实|救出后告知|确认|委托).{0,25}(?:雷文加德|父亲|公爵)/u.test(note)&&!/尚未|并未|未能|如果|据说/u.test(note))set('雷文加德一幕线索','已经证实');
+  }
+  for(const e of (Array.isArray(events)&&cleanPlayer?events.slice(0,24):[])){
+    if(e?.类型!=='第二幕结算'||!Object.hasOwn(act2FullResults,e.事项)||!act2FullResults[e.事项].includes(e.结果))continue;
+    const {事项:t,结果:v,目标:n}=e;
+    line=act2FullEvidence(story,e.依据);
+    if(!line || failed&&!['失败','阵亡','死亡','失守','全灭','被掳'].includes(v)&&!(t==='殖民地入口'&&v==='触手卷入'))continue;
+    if(act2FullRouteSubjects[t]&&!act2FullRouteSubjects[t].test(line))continue;
+    if(act2FullSideProof[t]&&!act2FullSideProof[t][v].test(line))continue;
+    const target=(specific=act2FullNamed)=>specific.includes(n)&&line.includes(n);
+    const saveOnce=(name,value)=>{if(!get(name)){set(name,value);return true;}return false;};
+    const advance=(name,loc,chapter)=>{if(didPhase)return false;set('主线阶段',name);didPhase=true;if(loc){moved=true;place(loc,chapter);}return true;};
+    if(didPhase&&['陵墓通路','冥界越界','艾琳命运','冥界撤离','屋顶决战','殖民地入口','米尔寇终战','耐色石','返塔','幕末出发','第三幕离境'].includes(t))continue;
+    switch(t) {
+      case '雷文斯畸变':
+        if(deep()&&at('雷文斯小镇')&&target(act2FullThorm))saveOnce('畸变：'+n,v);
+        break;
+      case '雷文斯证据':
+        if(deep()&&at('雷文斯小镇')&&target(act2FullKnownChecks))saveOnce('证据：'+n,v);
+        break;
+      case '鲁特琴':
+        if(at('雷文斯小镇')&&/鲁特琴/.test(line))saveOnce(t,v);
+        break;
+      case '遗书':
+        if((at('雷文斯小镇')||nearby(/月出(?:之)?塔|寝室/))&&/(?:亡妻遗书|梅洛迪亚|家族档案)/u.test(line))saveOnce(t,v);
+        break;
+      case '赛尼尔线索':
+        if(!get('护门结果')&&/赛尼尔|奥利弗/u.test(line)&&(
+          v==='唤醒阿尔特'&&get('鲁特琴')&&nearby(/终焉光芒|旅店/u)&&!mort('阿尔特·库拉')&&/阿尔特/.test(line)||
+          v==='询问遗体'&&nearby(/终焉光芒|旅店/u)&&/阿尔特/.test(line)||
+          v==='查阅信件'&&/(?:阿尔特|治疗院|湖畔)/.test(line)||
+          v==='发现奥利弗'&&nearby(/雷文斯|奥利弗|阴郁小屋/)&&!mort('奥利弗')))
+          saveOnce('赛尼尔线索',v);
+        break;
+      case '湖畔护门':
+        if(get('赛尼尔线索')&&active('哈尔辛')&&nearby(/湖畔|旅店|传送门/)&&/哈尔辛|赛尼尔|传送门/u.test(line))
+          saveOnce('护门结果',v);
+        break;
+      case '精魂合体':
+        if(active('哈尔辛')&&get('护门结果')==='成功'&&/奥利弗/.test(line)&&
+          (v==='合体'&&!mort('奥利弗')&&/赛尼尔/.test(line)||v==='奥利弗死亡')){
+          if(saveOnce('精魂合体',v)&&v==='奥利弗死亡')set('NPC：奥利弗','阵亡');
+        }
+        break;
+      case '塔内调查':
+        if(get('月出行踪')==='塔内'&&!get('冥界入境')&&
+          (v!=='发现陵墓线索'||/大陵墓|陵墓|巴尔萨泽/u.test(line))&&
+          (v!=='接下差事'||!mort('泽瑞尔')&&/泽瑞尔/.test(line)))saveOnce('塔内：'+v,'已确认');
+        break;
+      case '陵墓通路':
+        if(!stage()&&deep()&&(at('雷文斯小镇')||at('索姆大陵墓'))&&cleanPlayer&&act2FullChoose.test(player)&&
+          /(?:机关|壁画|门|入口).{0,21}(?:开启|打开|洞开|解锁|打开了)|(?:进入|踏入|走进)(?:索姆)?大陵墓/u.test(line))
+          advance('陵墓已通','索姆大陵墓');
+        break;
+      case '巴尔萨泽':
+        if(reached('陵墓已通')&&!reached('已入殖民地')&&/巴尔萨泽/.test(line)&&saveOnce(t,v))set('NPC：巴尔萨泽','阵亡');
+        break;
+      case '尤格':
+        if(reached('陵墓已通')&&!reached('已入殖民地')&&/尤格/.test(line)&&saveOnce(t,v)&&v==='已击杀')set('NPC：尤格','阵亡');
+        break;
+      case '暗夜之矛':
+        if(reached('陵墓已通')&&!reached('屋顶已破')&&/暗夜之矛/.test(line))saveOnce(t,v);
+        break;
+      case '地牢在押':
+        if(!get('冥界入境')&&get('月出行踪')==='塔内'&&target(act2FullPrisoners)&&!mort(n)&&
+           !['在队','营地','玩家扮演'].includes(companion(n)?.位置)&&
+           (n!=='明萨拉'||companion(n)&&!['阵亡','离队'].includes(companion(n).位置))) saveOnce('在押：'+n,v);
+        break;
+      case '地牢营救':
+        if(!get('冥界入境')&&target(act2FullPrisoners)&&get('在押：'+n)==='已核实'&&!mort(n)&&
+           (v!=='已脱险'||/(?:救|带|护送|撤离|逃|船|接应)/.test(player)&&
+           (!/(?:小船|水路|暗河)/u.test(line)||/(?:登船|登上小船|驶离|靠岸|乘船|划船)/u.test(line)))){
+          if(!get('救援：'+n)||get('救援：'+n)==='受控'&&v!=='受控'){set('救援：'+n,v);set('NPC：'+n,v==='死亡'?'阵亡':v==='已脱险'?'已获救':'受控');}
+        }
+        break;
+      case '据点命运': {
+        const priest=get('NPC：伊索贝尔');
+        const inn=/终焉光芒|旅店/u.test(oldScene.当前地点??'');
+        if(n==='伊索贝尔'&&target()&&!mort(n)){
+          if(v==='已获救'&&inColony()&&priest==='被掳'&&/(?:救|放|解除|唤醒)/u.test(player)){
+            set('NPC：伊索贝尔','已获救');
+          }else if(inn&&v==='安全'&&!['被掳','已获救'].includes(priest)&&get('旅店屏障')!=='失守'){
+            set('NPC：伊索贝尔','安全');
+          }else if((inn||inColony()&&priest==='被掳')&&v==='死亡'){
+            set('NPC：伊索贝尔','阵亡');set('旅店屏障','失守');
+          }else if(inn&&v==='被掳'&&!['被掳','已获救'].includes(priest)){
+            set('NPC：伊索贝尔','被掳');set('旅店屏障','失守');
+          }
+        }
+        if(n==='终焉光芒旅店'&&v==='失守'&&/(?:屏障|结界)/.test(line)&&/(?:旅店|终焉光芒)/.test(line)&&inn)set('旅店屏障','失守');
+        if(get('旅店屏障')==='失守'&&/(?:伊索贝尔|终焉光芒旅店|旅店)/u.test(line)&&['被掳','死亡','失守'].includes(v))
+          saveOnce('旅店失守原因',v==='被掳'?'伊索贝尔被掳':v==='死亡'?'伊索贝尔阵亡':'结界崩溃');
+        break;
+      }
+      case '据点目击':
+        if(target()&&!mort(n)&&/终焉光芒|旅店/u.test(oldScene.当前地点??'')&&get('旅店屏障')!=='失守'&&
+          link(n,'就在|坐在|倚在|正在|站在|走进|在旅店|来到旅店')&&/终焉光芒|旅店/u.test(line))saveOnce('旅店在场：'+n,v);
+        break;
+      case '人物命运':
+        if(!target()||mort(n)||n==='伊索贝尔'||['艾琳','凯瑟里克·索姆','巴尔萨泽','尤格','奥利弗','米佐拉'].includes(n))break;
+        if(n==='明萨拉'&&['已获救','在队','营地'].includes(v)&&get('救援：明萨拉')!=='已脱险')break;
+        if(['在队','营地'].includes(v)&&reached('已返月出')&&['哈尔辛','贾希拉'].includes(n)&&get('幕末会谈：'+n)!=='接受同行')break;
+        if(v==='阵亡'&&/(?:旅店|终焉光芒|暗影诅咒)/u.test(line)&&(!/终焉光芒|旅店/u.test(oldScene.当前地点??'')||
+          (get('旅店在场：'+n)!=='已在旅店'&&companion(n)?.位置!=='在队')))break;
+        if(['在队','营地'].includes(v)&&companion(n)&&!/(?:邀请|欢迎|答应|同意|接纳|让.{0,10}(?:加入|同行|回营)|收留|组队|编入|招募|加入队伍|一起去|带上)/u.test(player))break;
+        if(['在队','营地'].includes(v)&&companion(n)?.位置==='玩家扮演')break;
+        set('NPC：'+n,v);
+        if(act2FullRes.test(v)&&companion(n)&&party[n])party[n]={...party[n],位置:v,...(v==='阵亡'&&{状态:'阵亡'})};
+        break;
+      case '同伴抉择':{
+        if(!target()||!active(n))break;
+        const spec={
+          '影心':{'叛离莎尔':/拒绝莎尔|背叛莎尔|叛离莎尔|放弃莎尔/u,'黑暗法官':/黑暗法官/u,'决裂离队':/离队|决裂/u},
+          '阿斯代伦':{'知晓飞升':/飞升仪式/u,'接受血脉交易':/接受|同意|咬|成交/u,'拒绝血脉交易':/拒绝|不咬|反对/u},
+          '盖尔':{'王冠野心':/王冠.*(?:想要|夺取|据为己有)|(?:想要|夺取|据为己有).*王冠/u},
+          '威尔':{'救父目标':/救父|营救.{0,8}(?:父亲|大公爵)/u},
+          '卡菈克':{'引擎已修复':/(?:引擎.{0,12}(?:修好|修复完成)|完成.{0,8}修复)/u,'引擎失去修复':/修复.{0,15}(?:无望|失败|无从着手)/u},
+          '莱埃泽尔':{'反抗维拉基斯':/反抗|背离|不再效忠/u,'仍忠诚':/仍.*(?:女王|维拉基斯)|继续效忠/u},
+        };
+        if(!spec[n]?.[v]?.test(line))break;
+        if(n==='影心'&&(v==='叛离莎尔'&&get('艾琳命运')!=='获释'||v==='黑暗法官'&&get('艾琳命运')!=='被杀'))break;
+        if(n==='卡菈克'&&v==='引擎已修复'&&(mort('戴摩')||act2FullNPCDeath.test(String(choices['戴摩与卡菈克引擎']??''))||!/(?:戴摩|地狱铁)/u.test(line)))break;
+        const group=n==='阿斯代伦'&&v.includes('交易')?'血脉交易':'个人线';
+        if(saveOnce('同伴：'+n+'：'+group,v)&&n==='影心'&&v==='决裂离队'&&party[n])party[n]={...party[n],位置:'离队'};
+        break;
+      }
+      case '冥界越界':
+        if(stage()==='陵墓已通'&&at('莎尔试炼')&&moveLine(act2FullRouteSubjects[t])){
+          if(advance('冥界已入','堕影冥界')){
+            set('冥界入境','已进入');
+            for(const n of act2FullPrisoners)if(get('在押：'+n)==='已核实'&&!['已脱险','死亡'].includes(get('救援：'+n))&&!mort(n)){
+              set('救援：'+n,'死亡');set('NPC：'+n,'阵亡');
+            }
+          }
+        }
+        break;
+      case '灵魂枷锁传送印记':
+        if(mort('巴尔萨泽')&&reached('陵墓已通')&&!reached('冥界已定')&&
+          (at('索姆大陵墓')||at('莎尔试炼')||at('堕影冥界'))&&/巴尔萨泽/.test(line)&&
+          link('灵魂枷锁传送印记','取得|拿到|到手|拾起|搜得|搜出|收起|取走'))saveOnce(t,v);
+        break;
+      case '艾琳命运':
+        if(stage()==='冥界已入'&&at('堕影冥界')&&/(?:艾琳|暗夜之歌)/u.test(line)&&(
+            v==='获释'&&/(?:解开|挣脱|斩断|解除|自由|获释|释放|挣开)/u.test(line)||
+            v==='被杀'&&get('暗夜之矛')&&active('影心')&&/影心/.test(line)&&act2FullFatal.test(line)||
+            v==='交出'&&!hostile()&&/(?:交出|交给|交予|移交|押送|献上|交付)/u.test(player)&&(
+              !mort('巴尔萨泽')&&link('巴尔萨泽','接手|押走|带走|被押|交给|交予|接过')||
+              mort('巴尔萨泽')&&get('灵魂枷锁传送印记')==='已取得'&&!mort('泽瑞尔')&&!/(?:离队|缺席|失踪|失散|离散|被俘|被囚|昏迷|失能|敌对|拒绝|不可用|无法接收)/u.test(get('NPC：泽瑞尔')??'')&&
+              /祭坛/u.test(line)&&link('(?:灵魂枷锁传送印记|印记)','激活|启动|发动|点亮')&&link('泽瑞尔','接收|接管|接过|交给|交予')
+            ))){
+          if(advance('冥界已定')){
+            set(t,v);set('NPC：艾琳',v==='被杀'?'阵亡':v==='交出'?'被俘':'获释');
+            if(v==='被杀'){set('旅店屏障','失守');saveOnce('旅店失守原因','艾琳阵亡');}
+          }
+        }
+        break;
+      case '冥界撤离':
+        if(stage()==='冥界已定'&&at('堕影冥界')&&cleanPlayer&&act2FullChoose.test(player)&&
+           /(?:队伍|小队|你们?|主角|众人|一行人|我们).{0,24}(?:离开|返回|回到|上岸|踏出|走出)/u.test(line)&&
+           /莎尔试炼|莎尔神殿|水池.{0,6}外/u.test(line)&&advance('已回试炼','莎尔试炼场'))set('冥界出境',v);
+        break;
+      case '攻塔路线':
+        if(reached('已回试炼')&&!reached('已入殖民地')&&cleanPlayer&&/攻|塔|绕|潜|混入|发难/.test(player)&&
+          (v==='竖琴手正攻'&&get('旅店屏障')==='有效'&&get('艾琳命运')==='获释'&&!isAbsent('贾希拉')&&/(?:竖琴手|贾希拉).{0,15}(?:攻|集结|突入)/u.test(line)||
+           v==='提前肃清'&&get('塔内：削弱守军')&&/(?:清空|空虚|提前肃清|守军.{0,9}溃散)/u.test(line)||
+           v==='侧翼绕顶'&&/(?:外墙|侧翼|破窗|攀援|藤蔓).{0,15}(?:屋顶|塔顶|绕过)/u.test(line)||
+           v==='孤军潜袭'&&(get('旅店屏障')==='失守'||isAbsent('贾希拉')||get('艾琳命运')!=='获释'||!get('旅店屏障'))&&/(?:孤军|潜袭|绕后|伪装|没有援军)/u.test(line)||
+           v==='教团内应'&&get('艾琳命运')==='交出'&&/(?:内应|真魂者|放行|引荐)/u.test(line)))saveOnce(t,v);
+        break;
+      case '屋顶决战':
+        if(stage()==='已回试炼'&&at('月出之塔屋顶')&&
+           v==='击退'&&get('艾琳命运')!=='交出'&&/(?:坠入|败退|击溃|击退|退入|卷走)/u.test(line)&&/屋顶|塔顶|裂口/u.test(line))
+          advance('屋顶已破','月出之塔屋顶');
+        break;
+      case '凯瑟里克劝降':
+        if(!get('遗书')||!/凯瑟里克|索姆/u.test(line))break;
+        if(v==='已动摇'&&reached('已回试炼')&&!reached('已入殖民地')&&at('月出之塔屋顶')&&/(?:动摇|迟疑|痛悔)/u.test(line))saveOnce('屋顶动摇',v);
+        if(v==='已劝降'&&inColony()&&!get('终战阶段')&&get('屋顶动摇')&&get('遗书')==='已阅读'&&get('艾琳命运')!=='交出'&&
+          /(?:放下武器|主动投降|接受劝降|自我坠入|自行坠入|主动退入|主动坠入)/u.test(line)&&
+          /(?:劝|遗书|梅洛迪亚|求饶|说服)/u.test(player)){
+          set('殖民地劝降',v);set('终战阶段','米尔寇使徒');set('凯瑟里克人形','劝降跳过');
+        }
+        break;
+      case '殖民地入口':
+        if(v==='已进入'&&stage()==='屋顶已破'&&at('月出之塔屋顶')&&moveLine(act2FullRouteSubjects[t])&&
+          advance('已入殖民地','夺心魔殖民地'))set('殖民地入场','屋顶追击');
+        if(v!=='已进入'&&stage()==='已回试炼'&&get('艾琳命运')==='交出'&&hall()&&
+          (v==='密道护送'&&!hostile()&&/(?:跟|前往|接受|随|进)/u.test(player)&&
+            link('凯瑟里克','下令|授权|许可|命令|吩咐')&&/(?:神经密道|神经通道|神经秘道|神经升降)/u.test(line)&&
+            link('(?:神经密道|神经通道|神经秘道|神经升降|殖民地)','护送|押送|带入|抵达|踏入|进入|穿过')||
+           v==='触手卷入'&&link('(?:卷须|触手)','卷走|拖入|拽入|卷入|拽下|拖下')&&
+            /殖民地|血肉裂口|血肉深渊/u.test(line))&&advance('已入殖民地','夺心魔殖民地'))set('殖民地入场',v);
+        break;
+      case '祭坛重缚':
+        if(inColony()&&!get('终战阶段')&&get('艾琳命运')==='获释'&&!mort('艾琳')&&/祭坛|骨坛/u.test(line)&&
+          link('艾琳','重缚|重新束缚|重新锁住|重新缚住|再度受缚|再次绑住|重新囚禁')&&saveOnce(t,v))set('NPC：艾琳','受缚');
+        break;
+      case '凯瑟里克人形':
+        if(inColony()&&!get('终战阶段')&&!chained()&&get('艾琳命运')&&
+          link('凯瑟里克','被击败|倒下|被击倒|倒地不起|坠入骨坛|坠入祭坛|被斩杀|被击杀')&&
+          /攻击|进攻|对付|击败|出手|反击|交战|斩杀|围攻|刺|砍|法术|射/u.test(player)){
+          set(t,v);set('终战阶段','米尔寇使徒');
+        }
+        break;
+      case '摩尔遭掳':
+        if(get('摩尔一幕存活')==='已经证实'&&/终焉光芒|旅店/.test(oldScene.当前地点??'')&&target(['摩尔'])&&
+          link('摩尔','被掳|劫走|掳走|抓走')&&/亲眼|目击|目睹|看见/u.test(line))saveOnce('摩尔掳走',v);
+        break;
+      case '殖民地辨认':
+        if(inColony()&&target(['摩尔'])&&/(?:亲眼|目睹|认出|看见|看清)/u.test(line)&&get('摩尔一幕存活')==='已经证实'&&get('摩尔掳走')==='已目击')saveOnce('殖民地：摩尔',v);
+        // Older models may still emit this event for the duke. The same evidence gate applies.
+        if(n!=='雷文加德')break;
+        /* falls through */
+      case '公爵遭遇': {
+        if((!inColony()&&!(reached('已入殖民地')&&!reached('已返月出')&&/^(?:神经升降机|深渊核心|骨坛|三选民会晤|a2_colony_core)$/u.test(oldScene.当前地点??'')))||get('大公爵押送')||n&&!['雷文加德','大公爵','受控贵人'].includes(n))break;
+        const core=/(?:神经升降机|深渊核心|骨坛|三选民会晤|a2_colony_core)/u.test(oldScene.当前地点??'')||/(?:神经升降机|深渊核心|骨坛|三选民会晤|三选民)/u.test(line);
+        const sight=/(?:亲眼|目睹|看见|看清|认出|眼前|亲见|瞧见)/u.test(line);
+        const person=/(?:雷文加德|大公爵|受控贵人|[老年中]+贵人|受控男子|受控俘虏|(?:衣着|衣袍|衣饰).{0,12}(?:华贵|显贵)|(?:华服|贵族|贵人|贵胄|俘虏|囚徒))/u.test(line);
+        const escort=/(?:被押送|被押走|押送|押走|押进|押过|押着|被看押|被带走|被带入|被押离|傀儡般.{0,18}(?:走入|离去))/u.test(line);
+        const puppet=/(?:受控|被控制|遭控制|被操控|目光呆滞|眼神空洞|失去自主|至上真神的.{0,12}意志|蝌蚪.{0,14}(?:操控|迫使|支配))/u.test(line);
+        if(!core||!sight||!person||!escort||!puppet)break;
+        const role=wyllIdentity(), firsthand=['原作起源','在队'].includes(role);
+        set('大公爵押送','受控现身');set('公爵客观遭遇','受控现身');set('公爵目击','已目击');
+        const doc=/(?:从|凭|辨认|认出|看清|确认|标明|证实|核实|刻有|写有)/u.test(line)&&/(?:印玺|家徽|徽记|信物|签印|姓名)/u.test(line)&&/(?:雷文加德|大公爵)/u.test(line);
+        const recognized=firsthand||doc||get('雷文加德一幕线索')==='已经证实'&&/(?:雷文加德|大公爵)/u.test(line);
+        set('公爵辨认',recognized?'已识别':'未识别');
+        if(recognized)set('殖民地：雷文加德','已目击');
+        if(firsthand){set('威尔公爵见证','亲眼见证');set('威尔见证身份',role);}
+        break;
+      }
+      case '公爵见证': {
+        if(get('公爵目击')!=='已目击'||!/(?:雷文加德|大公爵|威尔.{0,12}父亲)/u.test(line))break;
+        if(v==='已识别'&&['雷文加德','大公爵'].includes(n)&&!reached('已抵官道')&&get('公爵辨认')==='未识别'){
+          const comparison=/(?:认出|确认|辨认|辨识|证实|核实|对照|明确标明)/u.test(line);
+          const sourced=get('雷文加德一幕线索')==='已经证实'||/(?:印玺|家徽|徽记|信物|署名|签印|亲认|本人证实|身份文书|雷文加德家纹)/u.test(line);
+          if(comparison&&sourced){set('公爵辨认','已识别');set('殖民地：雷文加德','已目击');}
+        }
+        if(v==='已获转述'&&n==='威尔'&&wyllIdentity()==='营地'&&get('公爵辨认')==='已识别'&&!get('威尔公爵见证')&&
+          stage()==='已返月出'&&(hall()||/营地/u.test(oldScene.当前地点??''))&&
+          /(?:对威尔|向威尔|告诉威尔|和威尔|找威尔).{0,20}(?:说|转述|讲|谈|告知|告诉)|(?:转述|告知|告诉).{0,10}威尔/u.test(player)&&
+          /(?:对|向)威尔.{0,10}(?:转述|讲明|告知|说起|讲述)|(?:转述|告诉|告知).{0,10}威尔/u.test(line)&&
+          /(?:受控|被控制|押送|押走|带走|被操控)/u.test(line)){
+          set('威尔公爵见证','战后获转述');set('威尔见证身份','营地');
+        }
+        break;
+      }
+      case '殖民地援救':
+        if(!inColony()||!target(['赛夫洛','我们','米佐拉']))break;
+        if(n==='我们'&&act2FullNPCDeath.test(String(previous['序章螺壳舰经历']??'').match(/我们.{0,14}(?:阵亡|被杀|死亡|已死)/u)?.[0]??''))break;
+        if(n==='米佐拉'&&v==='协议已定'){
+          if(get('殖民地：米佐拉')==='已释放'&&active('威尔'))saveOnce('威尔解约','半年协议');
+        }else if(!mort(n)&& (n==='米佐拉'&&['已释放','已处决'].includes(v)||n!=='米佐拉'&&['已脱险','死亡'].includes(v))&&saveOnce('殖民地：'+n,v)){
+          set('NPC：'+n,['死亡','已处决'].includes(v)?'阵亡':'已获救');
+          if(n==='米佐拉'&&v==='已处决'&&active('威尔')&&party.威尔){
+            set('威尔契约','反噬坠入阿弗纳斯');set('NPC：威尔','离队');party.威尔={...party.威尔,位置:'离队'};
+          }
+        }
+        break;
+      case '殖民地真相':
+        if(inColony()&&/(?:三选民|戈塔什和奥林|戈塔什与奥林)/u.test(line)&&/主脑|耐色石/u.test(line))saveOnce(t,v);
+        break;
+      case '艾琳终局脱困':
+        if(inColony()&&chained()&&!mort('艾琳')&&/艾琳/u.test(line)&&
+          /(?:松开|解开|解除|斩断|挣脱|切断|破除).{0,16}(?:枷锁|锁链|束缚|禁锢|法阵|囚锁|牢笼)|(?:枷锁|锁链|束缚|禁锢|法阵|囚锁|牢笼).{0,12}(?:碎裂|被毁|解除|断开)/u.test(line)&&
+          /(?:释放|脱困|脱身|挣脱|重获自由)/u.test(line)&&/(?:救|放|解开|斩断|解除|破除)/u.test(player)&&
+          saveOnce(t,v))set('NPC：艾琳','获释');
+        break;
+      case '伊尔明斯特遗诏':
+        if(!reached('已入殖民地')&&active('盖尔')&&/伊尔明斯特/u.test(line)&&/盖尔/u.test(line)&&
+           /(?:密斯特拉|魔法女神).{0,19}(?:遗诏|命令|意旨|要求|神谕)/u.test(line)&&/(?:转达|传达|告知|交给|转述)/u.test(line))saveOnce(t,v);
+        break;
+      case '盖尔宝珠':
+        if(inColony()&&active('盖尔')&&/盖尔/.test(line)&&/宝珠/.test(line))saveOnce(t,v);
+        break;
+      case '米尔寇终战':
+        if(stage()!=='已入殖民地'||!inColony())break;
+        if(v==='全灭'&&/(?:队伍|全队|众人).{0,14}(?:全灭|无一生还|尽数阵亡)/u.test(line)&&advance(v)){set('米尔寇结局','全灭');break;}
+        if(v==='盖尔自爆'&&companion('盖尔')?.位置==='在队'&&get('殖民地真相')&&get('伊尔明斯特遗诏')==='已转达'&&
+          /盖尔.*宝珠/.test(line)&&/(?:引爆|爆炸|自爆)/u.test(line)&&/(?:要求|让|同意|允许|支持).{0,15}(?:盖尔|自爆|引爆)/u.test(player)&&advance(v)){set('米尔寇结局','盖尔自爆');break;}
+        if(v==='使徒已败'&&/(?:米尔寇使徒|死神使徒)/u.test(line)&&/(?:击败|击碎|陨落|被毁|被击碎|崩解|倒下)/u.test(line)&&
+           get('终战阶段')==='米尔寇使徒'&&advance(v)){
+          set('米尔寇结局',v);set('NPC：凯瑟里克·索姆','阵亡');set('终战阶段','使徒已败');
+          if(chained()&&!mort('艾琳')){set('NPC：艾琳','获释');saveOnce('艾琳终局脱困','使徒战后脱困');}
+        }
+        break;
+      case '耐色石':
+        if(stage()==='使徒已败'&&inColony()&&/(?:拿到|拿起|拾起|取得|取走|收入|带走|接过|耐色石.{0,10}到手)/u.test(line)&&advance('已获耐色石'))
+          set('耐色石',v);
+        break;
+      case '返塔':
+        if(stage()==='已获耐色石'&&inColony()&&/(?:传送门|传送裂口)/u.test(line)&&moveLine(act2FullRouteSubjects[t])&&advance('已返月出','月出之塔·战后大厅')){
+          set('幕末','已收束');set('月出行踪','塔内');
+        }
+        break;
+      case '幕末会谈':
+        if(stage()!=='已返月出'||!hall()||!target(['艾琳','伊索贝尔','贾希拉','哈尔辛'])||mort(n))break;
+        if(v==='已会面'&&link(n,'见到|见面|交谈|谈起|会面|来见|碰面|走来|开口')&&
+          (n!=='伊索贝尔'||['安全','已获救'].includes(get('NPC：伊索贝尔')))){
+          saveOnce('幕末见证：'+n,v);
+        }
+        if(v==='已重逢'&&n==='艾琳'&&get('NPC：艾琳')==='获释'&&!mort('伊索贝尔')&&
+          get('NPC：伊索贝尔')!=='被掳'&&/伊索贝尔/u.test(line)&&/(?:重逢|相认|相拥)/u.test(line)){
+          saveOnce('幕末重逢','已确认');
+          saveOnce('幕末见证：艾琳','已会面');saveOnce('幕末见证：伊索贝尔','已会面');
+          if(!get('NPC：伊索贝尔'))set('NPC：伊索贝尔','安全');
+        }
+        if(v==='致歉获接纳'&&n==='艾琳'&&get('艾琳命运')==='交出'&&get('NPC：艾琳')==='获释'&&
+          /(?:道歉|致歉|对不起|原谅)/u.test(player)&&link(n,'接受道歉|接纳|原谅|愿意交谈'))set('幕末会谈：'+n,v);
+        if(v==='接受同行'&&get('幕末见证：'+n)==='已会面'&&/邀请|同行|回营|加入|招募|我.{0,4}(?:同意|接受|答应)/u.test(player)&&link(n,'同意|接受|愿意|答应|提出.{0,8}(?:同行|加入)')&&
+          (n!=='艾琳'||get('艾琳命运')!=='交出'||get('幕末会谈：艾琳')==='致歉获接纳')&&
+          (n!=='哈尔辛'||get('精魂合体')==='合体'&&!isAbsent(n))&&
+          (n!=='贾希拉'||!/(?:敌对|失散|离队|拒绝)/u.test(get('NPC：贾希拉')??''))&&
+          (n!=='艾琳'||get('NPC：艾琳')==='获释'&&(mort('伊索贝尔')||get('幕末重逢')==='已确认'))&&
+          (n!=='伊索贝尔'||['安全','已获救'].includes(get('NPC：伊索贝尔')))){
+          set('幕末会谈：'+n,v);
+          if(['艾琳','伊索贝尔'].includes(n)&&get('幕末会谈：艾琳')==='接受同行'&&
+             (mort('伊索贝尔')||get('幕末重逢')==='已确认'&&get('幕末会谈：伊索贝尔')==='接受同行')){
+            set('幕末随行：艾琳','营地');
+            if(!mort('伊索贝尔'))set('幕末随行：伊索贝尔','营地');
+          }
+          if(['哈尔辛','贾希拉'].includes(n)&&party[n]&&party[n].位置!=='玩家扮演'){
+            party[n]={...party[n],位置:'在队'};set('NPC：'+n,'在队');set('幕末随行：'+n,'在队');
+          }
+        }
+        break;
+      case '幕末出发':
+        if(stage()==='已返月出'&&at('月出之塔·战后大厅')&&moveLine(act2FullRouteSubjects[t])&&
+          advance('已抵官道','博德之门官道'))set('幕末出发',v);
+        break;
+      case '第三幕离境':
+        if(stage()==='已抵官道'&&get('耐色石')==='已取得'&&get('幕末')==='已收束'&&
+          at('博德之门官道')&&moveLine(act2FullRouteSubjects[t])&&
+          /(?:越过|穿过|踏出|离开|真正抵达).{0,20}(?:边界|幽影|诅咒之地|利文顿|龙息路口)/u.test(line)&&
+          advance('第三幕已接续','利文顿前哨营地','第三幕')){
+          const curse=get('精魂合体')==='合体'&&get('米尔寇结局')==='使徒已败'?'已解除':'未解除';
+          set('诅咒结局',curse);set('交接','已完成');set('月出行踪','已撤离');
+          choices['第三幕·第二幕交接']='已完成';
+          choices['第三幕·第二幕耐色石']=get('耐色石');
+          choices['第三幕·第二幕诅咒']=curse;
+          if((curse==='未解除'||get('幕末随行：哈尔辛')!=='在队')&&active('哈尔辛')&&party.哈尔辛){
+            party.哈尔辛={...party.哈尔辛,位置:'离队'};set('NPC：哈尔辛',curse==='未解除'?'留守':'未确认同行');
+          }
+        }
+        break;
+    }
+    if(act2FullTerminal.has(stage()))break;
+  }
+  // Protect source task terminals and never infer the completion of skipped plot branches.
+  for(const [name,task] of Object.entries(priorTask.活跃任务??{})){
+    if(['已完成','失败'].includes(task?.状态))tasks[name]=task;
+  }
+  if(!moved && (scene.章节!=='第二幕'||
+    at('夺心魔殖民地')&&!reached('已返月出')&&!act2FullLoc['夺心魔殖民地'].test(scene.当前地点??'')||
+    at('堕影冥界')&&!get('冥界出境')&&!act2FullLoc['堕影冥界'].test(scene.当前地点??'')||
+    act2FullLoc['利文顿前哨营地'].test(scene.当前地点??'')||
+    act2FullLoc['博德之门官道'].test(scene.当前地点??'')&&!reached('已返月出')||
+    act2FullLoc['月出之塔·战后大厅'].test(scene.当前地点??'')&&!reached('已返月出')||
+    act2FullLoc['夺心魔殖民地'].test(scene.当前地点??'')&&!reached('已入殖民地')||
+    act2FullLoc['月出之塔屋顶'].test(scene.当前地点??'')&&!reached('已回试炼')||
+    act2FullLoc['堕影冥界'].test(scene.当前地点??'')&&!reached('冥界已入')||
+    act2FullLoc['莎尔试炼'].test(scene.当前地点??'')&&rank()<0||
+    (act2FullLoc['索姆大陵墓'].test(scene.当前地点??'')||act2FullLoc['雷文斯小镇'].test(scene.当前地点??''))&&
+      !deep()&&oldScene.当前地点!==scene.当前地点)){
+    blockScene();
+  }
+  return out();
+}
+
 const scenePeriods = ['清晨','午后','黄昏','夜晚','营地长休'];
 const sceneClockPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const datePattern = /^(?:戴尔历\s*)?(?:\d{3,4}年(?:\s*\d{1,2}月\s*\d{1,2}[日号])?|\d{4}-\d{2}-\d{2})/;
@@ -1993,7 +3041,7 @@ function configureAct1Map(copy) {
   act1MapLayers = Object.fromEntries(copy.layers.map(layer => [layer.id,layer]));
   act1MapPlaces = Object.fromEntries(copy.nodes.map(node => [node.id,node]));
   act1MapRoutes = Object.fromEntries(copy.nodes.flatMap(node =>
-    node.neighbors.filter(edge => act1MapLayers[node.layer].act === act1MapLayers[act1MapPlaces[edge.to].layer].act)
+    node.neighbors.filter(edge => edge.needs === "act2-cross" || edge.needs === "story-third" || act1MapLayers[node.layer].act === act1MapLayers[act1MapPlaces[edge.to].layer].act)
       .map(edge => [node.id+'___'+edge.to,{ ...edge,from:node.id }])));
 }
 
@@ -2019,11 +3067,32 @@ function campaignMap(state) {
     名称:displayMapLocation(previousName || scene.当前地点) } } : stored.地点,路线:stored.路线 };
 }
 
+const act2Stages = ['陵墓已通','冥界已入','冥界已定','已回试炼','屋顶已破','已入殖民地','使徒已败','已获耐色石','已返月出','已抵官道','第三幕已接续'];
+function a2StageIndex(c) { return act2Stages.indexOf(c['第二幕·主线阶段']); }
+function act2StoryRoute(route) {return typeof route?.needs === 'string' && route.needs.startsWith('story-');}
+function act2RouteAvailable(state,route) {
+  const c=state.任务与剧情标记?.关键抉择 ?? {};
+  const stage=a2StageIndex(c);
+  const atLeast=name=>stage>=act2Stages.indexOf(name);
+  const hasDeep=["月亮提灯","精魂祝福"].includes(c["第二幕·深影防护"]);
+  if(route.needs==="act2-cross" || act2StoryRoute(route)) return false;
+  if(route.needs==="deep") return hasDeep;
+  if(route.needs==="tower") return c["第二幕·月出行踪"]==="塔内" &&
+    (route.to!=='a2_dungeon' || !atLeast('冥界已入'));
+  if(route.needs==="boat") return stage<1;
+  if(route.needs==="shore") return c["第二幕·旅店屏障"]==="有效" || hasDeep || c["第二幕·浅影照明"]==="有效" || c["第二幕·浅影祝福"]==="有效";
+  if(route.needs==="trial") return atLeast('陵墓已通') && !atLeast('冥界已入') || atLeast('已回试炼');
+  if(route.needs==="trial-return") return stage<1 || atLeast('已回试炼');
+  if(route.needs==="assault") return stage>=3 && !atLeast('已入殖民地');
+  if(route.needs==="roof-return") return stage>=3 && stage<=4;
+  if(route.needs==="post-return") return atLeast('已抵官道');
+  return true;
+}
 function mapTravelChoices(state) {
   const map = campaignMap(state);
   return Object.entries(act1MapRoutes).flatMap(([id,route]) => {
     if (route.from !== map.current || !map.地点[route.to]) return [];
-    const availability = map.路线[id] ?? '未确认';
+    const availability = !act2RouteAvailable(state,route) ? "封锁" : map.路线[id] ?? "未确认";
     return [{ ...route,id,availability,ready:availability === '可通行' && !state.当前遭遇?.战斗中 }];
   });
 }
@@ -2044,7 +3113,7 @@ const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏�
 const mapPassage = /可通行|畅通|放行|走得通|能(?:够)?(?:走|通|穿过|过去)|可以(?:沿|走|通|过去|穿过)|(?:阶梯|小路|通道|栈桥|廊道|走廊|坡道|道路|石径).*通(?:向|往)|穿过|越过/u;
 const mapBlocked = /封[锁死闭住]|堵[住死塞]|挡住|阻断|坍塌|坍方|无路可走|过不去|不可通行|不能(?:通过|过去|走)|不让(?:过去|通行)|无法(?:通过|前进|抵达|登上|进入)|未能(?:通过|抵达|走完|进入)|(?:路|前方|前路)有阻/u;
 const mapAnticipated = /尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
-const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索/u;
+const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索|折返|退回|回到|返回|返塔/u;
 const mapClauses = text => text.split(/[。！？!?；;\n]+/u).map(line=>line.trim()).filter(Boolean);
 const plainMapEvidence = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu,'');
 
@@ -2070,7 +3139,8 @@ function mapArrivalEvidence(node,reply,evidence,message) {
   if (!mapMovement.test(message ?? '') || /(?:不|别|不要|先不)(?:上路|前往|前进|出发|走|进|踏上)|(?:原地|留在).*(?:等待|不动)/u.test(message)) return false;
   const clauses = mapClauses(reply);
   if (clauses.some(line=>mapBlocked.test(line))) return false;
-  return clauses.some(line=>disclosedPlaceName(node,line) && mapArrival.test(line) &&
+  return clauses.some(line=>disclosedPlaceName(node,line) &&
+    (node.layer==='act2_shadow' ? (mapArrival.test(line)||/走进|走入|跨入/u.test(line)) && act2Acted(line) : mapArrival.test(line)) &&
     !mapAnticipated.test(line) && (!evidence || matchesMapEvidence(line,evidence)));
 }
 
@@ -2084,7 +3154,9 @@ function applyMapEvent(state,event,reply,before = state,requested) {
     map.地点 = { ...map.地点,[event.地点]:{ 状态:'已知',名称:name } };
   } else {
     const route = Object.hasOwn(act1MapRoutes,event.路线) && act1MapRoutes[event.路线];
-    if (!route || !map.地点[route.from] || !map.地点[route.to]) return state;
+    if (!route || !map.地点[route.from] || !map.地点[route.to] || route.needs === "act2-cross" || act2StoryRoute(route) ||
+        act1MapLayers[act1MapPlaces[route.from].layer].act !== state.世界与场景.章节 ||
+        event.通行 === "可通行" && !act2RouteAvailable(state,route)) return state;
     const origin = campaignMap(before).current;
     const from = act1MapPlaces[route.from], to = act1MapPlaces[route.to];
     const clauses = mapClauses(reply);
@@ -2112,7 +3184,7 @@ function mapProtocol() {
   return places + '\n路线 ID 使用 起点ID___终点ID，限以下方向：' + Object.keys(act1MapRoutes).join('、');
 }
 
-configureAct1Map({"schemaVersion":1,"layers":[{"id":"prologue","title":"序章 · 燃烧的螺壳舰","shortTitle":"螺壳舰","subtitle":"阿弗纳斯上空突围动线","act":"序章"},{"id":"act1_surface","title":"第一幕 · 剑湾地表","shortTitle":"剑湾地表","subtitle":"荒野、林地、商道与山隘","act":"第一幕"},{"id":"act1_underdark","title":"第一幕 · 幽暗地域","shortTitle":"幽暗地域","subtitle":"地底菌林、黑檀湖与古熔炉","act":"第一幕"}],"nodes":[{"id":"pro_pod","layer":"prologue","name":"夺心魔孵化舱","worldbookId":"WB-LOC-PROLOGUE","aliases":["夺心魔孵化舱","孵化舱","阿弗纳斯·燃烧的螺壳舰"],"x":16,"y":64,"neighbors":[{"to":"pro_balcony","travelTime":"片刻攀行","crossLayer":false,"openCondition":"挣脱孵化舱苏醒后即可沿舱壁坡道登上高台。"}],"heardHint":"船体剧烈震颤，焦烟与暗紫微光从破裂的肉质舱壁间不断涌入。","visitedSummary":"布满紫色脉络的破损舱室，你刚刚从中挣脱跌落。","travelAction":"我折返查看夺心魔孵化舱四周，确认是否还有遗漏的物品或脱险线索。"},{"id":"pro_balcony","layer":"prologue","name":"孵化舱高台","worldbookId":"WB-LOC-PROLOGUE","aliases":["孵化舱高台","孵化舱上层高台","手术高台","螺壳舰高台"],"x":38,"y":36,"neighbors":[{"to":"pro_pod","travelTime":"片刻下行","crossLayer":false,"openCondition":"沿坡道原路返回孵化舱底层。"},{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"穿过高台尽头撕裂的舱门即可踏上外舷甲板。"}],"heardHint":"上方血肉斜坡通往一处高台，隐约传来细碎而奇异的震动与低语。","visitedSummary":"俯瞰孵化舱的血肉手术台，尽头豁口直通翻涌烈焰的船外。","travelAction":"我沿着倾斜的肉质坡道登上孵化舱高台，先留神查看高台上的动静。"},{"id":"pro_deck","layer":"prologue","name":"螺壳舰外舷甲板","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰外舷甲板","外舷甲板","外甲板","船体外甲板"],"x":62,"y":58,"neighbors":[{"to":"pro_balcony","travelTime":"急行片刻","crossLayer":false,"openCondition":"退回高台内舱。"},{"to":"pro_helm","travelTime":"急行片刻","crossLayer":false,"openCondition":"摆脱或击退外甲板魔鬼阻截后，穿过前舱破口即可冲向主舱与舵室。"}],"heardHint":"热浪与硫磺气息从前方破口倒灌而来，烈焰映红了整片天穹。","visitedSummary":"在炼狱火海上空疾坠的外露骨甲，飞龙烈焰与登船魔鬼随时逼近。","travelAction":"我压低身形穿过破口踏上螺壳舰外舷甲板，一边戒备空中烈焰一边寻找前舱通道。"},{"id":"pro_helm","layer":"prologue","name":"螺壳舰主舱与舵室","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰主舱与舵室","主舱","控制室","舵室","螺壳舰舵室","神经应答器"],"x":84,"y":34,"neighbors":[{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"可暂退外甲板重整。"},{"to":"a1_beach","travelTime":"位面跃迁坠毁（单向切入第一幕）","crossLayer":true,"oneWay":true,"openCondition":"仅在舵室成功接通神经应答器并完成坠毁结算后单向切入剑湾海滩，不可逆向返回序章。"}],"heardHint":"船首方向传来激烈的金铁交鸣与异界低喝，飞船的操控中枢就在前头。","visitedSummary":"通往船首中枢的主舱与舵室，接通神经应答器是逃离炼狱的唯一生路。","travelAction":"我趁势穿过主舱直奔螺壳舰舵室，先看清舱内战局与神经应答器的位置。"},{"id":"a1_beach","layer":"act1_surface","name":"螺壳舰坠毁海滩","worldbookId":"WB-LOC-A1-CRASH","aliases":["荒野·螺壳舰坠毁海滩","螺壳舰坠毁海滩","残骸南侧浅滩","残骸北侧坡道","坠毁海滩","坠毁海滩外围","悬崖路标石","螺壳舰残骸","荒野海滩"],"x":82,"y":84,"neighbors":[{"to":"a1_crypt","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿东侧海岸礁石小路即可抵达古老礼拜堂外墙。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北越过残骸北坡与林间小径，沿大道前行即抵林地门前。"}],"heardHint":"海岸线南侧冒起冲天黑烟，扭曲的异界飞船残骸半埋在浅滩与碎岩之间。","visitedSummary":"螺壳舰坠毁后的焦黑浅滩与北侧荒野林道，散落着幸存者足迹与异界碎片。","travelAction":"我沿着海岸坡道返回螺壳舰坠毁海滩一带，留意沿途残骸与未探明的岔路。"},{"id":"a1_crypt","layer":"act1_surface","name":"阴暗墓穴与古老礼拜堂","worldbookId":"WB-LOC-A1-CRASH","aliases":["阴暗墓穴与古老礼拜堂","阴暗墓穴","古老礼拜堂","礼拜堂遗迹","荒废礼拜堂"],"x":88,"y":60,"neighbors":[{"to":"a1_beach","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿礁石海岸返回浅滩。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"从礼拜堂北侧土路折入林道即可前往翠绿林地。"}],"heardHint":"海滩东侧悬崖下藏着一座爬满藤蔓的古老石门与破败礼拜堂，隐约有人声晃动。","visitedSummary":"海崖边的风化古礼拜堂与深邃石棺墓穴，常有拾荒盗墓者出没。","travelAction":"我沿东侧礁石小路前往阴暗墓穴与古老礼拜堂，先观察石门与外墙周遭的动静。"},{"id":"a1_grove","layer":"act1_surface","name":"翠绿林地","worldbookId":"WB-LOC-A1-GROVE","aliases":["翠绿林地","荒野·翠绿林地外围营地","林间河畔营火旁","翠绿林地外围","翠绿林地门前","林地大门外","德鲁伊内殿","提夫林营地","西凡纳斯林地"],"x":68,"y":56,"neighbors":[{"to":"a1_beach","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿南侧林道返回坠毁海滩。"},{"to":"a1_crypt","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东南林间土路前往古老礼拜堂。"},{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"出林地石门沿西行大道跨过溪桥即可抵达村口（途径林间溪洞）。"},{"to":"a1_risen_road","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"由林地北侧林坡绕经河谷涉水可通往晋升之路。"}],"heardHint":"北面山谷中坐落着德鲁伊守望的翠绿林地，眼下挤满了南下避难的提夫林与紧张对峙的哨卫。","visitedSummary":"被高大石门护住的山谷庇护所，内设提夫林难民营地与德鲁伊圣坛内殿。","travelAction":"我收拾行装启程前往翠绿林地，临近石门前先留意周边哨卫与难民动向。"},{"id":"a1_village","layer":"act1_surface","name":"染疫村落","worldbookId":"WB-LOC-A1-GROVE","aliases":["染疫村落","荒野·染疫村落","染疫村落外围","染疫村落安全处","染疫村落外围营地","风车","铁匠地下室","药剂师地下室","低语深渊","染疫村落水井"],"x":48,"y":58,"neighbors":[{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧石桥大道返回翠绿林地。"},{"to":"a1_swamp","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿村落南侧碎石荒坡下行即入湿地边缘。"},{"to":"a1_goblin","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"穿过村西破损石拱门，沿官道过桥即抵营地外哨。"},{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北跃过断桥裂隙或绕溪涉水可登上晋升之路。"},{"to":"ud_selune","travelTime":"跨层下行（低语深渊直降）","crossLayer":true,"openCondition":"须先下入村中水井穿过蜘蛛洞穴，并借助羽落术或安全缓降手段方可活着直降幽暗地域。"}],"heardHint":"林地以西的旧村落早已残破荒废，近来常有成群地精在残垣与风车间游荡埋伏。","visitedSummary":"荒废破败的石砌旧村，包含高耸风车、铁匠铺与药房地下室，村中水井深不见底。","travelAction":"我启程前往染疫村落，进村前先在断墙外围观察屋顶与街口的埋伏。"},{"id":"a1_swamp","layer":"act1_surface","name":"日光湿地与河边茶室","worldbookId":"WB-LOC-A1-SIDES","aliases":["日光湿地与河边茶室","日光湿地","日照湿地","河边茶室","茶室","埃赛尔婶婶茶室","埃塞尔婶婶茶室","沼泽茶室","腐败沼泽"],"x":46,"y":84,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北侧缓坡返回染疫村落。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿湿地西北泥泞小径绕行荒原通往地精营地外围。"},{"to":"ud_selune","travelTime":"跨层传送（地下蘑菇环）","crossLayer":true,"openCondition":"须深入茶室后方暗道并找到、打通隐藏的地下蘑菇传送环。"}],"heardHint":"村落南边有一片阳光温柔得略显怪异的湿地水洼，据说岸边住着一位自称会配偏方的老妇人。","visitedSummary":"表象宁静却暗藏瘴气与陷阱的南部湿地，水畔木屋与沼泽深处藏着不止一桩秘辛。","travelAction":"我沿村南小坡前往日光湿地与河边茶室，一路留神脚下泥沼与四周异样。"},{"id":"a1_goblin","layer":"act1_surface","name":"地精营地与破碎圣所","worldbookId":"WB-LOC-A1-GROVE","aliases":["地精营地与破碎圣所","地精营地","荒野·地精营地","地精营地外围","地精营地外院","破碎圣所","破碎圣所商路","地精兽栏"],"x":22,"y":66,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧官道返回染疫村落。"},{"to":"a1_swamp","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"绕经东南荒草坡前往日光湿地。"},{"to":"a1_patrol","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿西侧崖下荒路北上接近高架桥路口。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"可经营地西北峡口直入山地隘口；跨入前须先结清仍为未决的林地与渥金火场局势。"},{"to":"ud_selune","travelTime":"跨层下行（圣所暗道）","crossLayer":true,"openCondition":"须进入破碎圣所深处密室，解开地板月盘机关或强行破锁方可下行至塞伦涅哨站。"}],"heardHint":"西面废墟神殿已被大群地精改作营盘，旗帜下汇聚着崇拜神秘「至上真神」的劫掠者。","visitedSummary":"喧嚣混乱的地精外院与破损神殿内厅，三方领袖与战鼓哨位盘踞其间。","travelAction":"我启程前往地精营地与破碎圣所，在桥头哨卡外先停步探查守卫与地形。"},{"id":"a1_risen_road","layer":"act1_surface","name":"晋升之路","worldbookId":"WB-LOC-A1-GROVE","aliases":["晋升之路","荒野·晋升之路","晋升之路溪畔","晋升之路安全营地","晋升之路散塔林接头处","晋升之路豺狼人伏击洞穴","溪畔","收费站"],"x":58,"y":32,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向南折返跨溪回到染疫村落。"},{"to":"a1_grove","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿东南溪谷小径返回翠绿林地外围。"},{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北岸商道向西上坡即达旅店外围。"}],"heardHint":"北面的剑湾主商道近来极不安生，有逃散商旅传言溪畔与山坡洞穴附近屡遭豺狼人伏击。","visitedSummary":"贯通南北的剑湾碎石商道，串联起湍急溪畔、旧收费站与崖边伏击洞窟。","travelAction":"我启程前往晋升之路，沿河谷商道前行时先留意高坡与车辙旁的埋伏迹象。"},{"id":"a1_waukeen","layer":"act1_surface","name":"渥金的休眠地","worldbookId":"WB-LOC-A1-SIDES","aliases":["渥金的休眠地","沃金休眠地","渥金火场","沃金火场","渥金火场外","渥金的休眠地外围","渥金的休眠地地下库","散塔林藏身处","散塔林会藏身处","散塔林暗库","布雷姆摊位"],"x":38,"y":22,"neighbors":[{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿商道向东退回晋升之路。"},{"to":"a1_patrol","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"顺商道继续向西行进即望见高架石桥。"},{"to":"ud_selune","travelTime":"跨层下行（地下货梯）","crossLayer":true,"openCondition":"须先进入马厩地下的散塔林藏身处，识破幻象石墙并解锁隐藏货梯方可下行。"}],"heardHint":"晋升之路西端有一座商旅常歇脚的驿站旅店，远远望去北面天际似乎飘着不寻常的浓烟。","visitedSummary":"剑湾商路上的石木驿站与马厩庭院，其地下深处另藏着隐蔽的走私暗库。","travelAction":"我沿商道西行前往渥金的休眠地，临近旅店庭院前先看清现场状况与退路。"},{"id":"a1_patrol","layer":"act1_surface","name":"西侧路口与吉斯洋基巡逻点","worldbookId":"WB-LOC-A1-CRECHE","aliases":["西侧路口与吉斯洋基巡逻点","西侧路口","吉斯洋基巡逻点","山隘高架桥","隘口哨桥"],"x":18,"y":36,"neighbors":[{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧商道返回渥金的休眠地。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿南侧荒原土路前往地精营地外围。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"通过或绕开高架石桥巡逻队即可进入山地隘口；跨入前须结清仍为未决的林地与渥金火场局势。"}],"heardHint":"渥金以西的高架断桥附近有人目击披挂奇异星界甲胄的战士出没，盘查来往行人。","visitedSummary":"扼守西行山道入口的残破石桥路口，桥下地势开阔、极易暴露在视野之下。","travelAction":"我启程前往西侧路口与吉斯洋基巡逻点，靠近高架桥前先寻高处遮挡观察敌情。"},{"id":"a1_pass","layer":"act1_surface","name":"山地隘口与瑰晨修道院","worldbookId":"WB-LOC-A1-CRECHE","aliases":["山地隘口与瑰晨修道院","山地隘口","山隘","山地隘口安全营地","瑰晨修道院","瑰晨修道院外围","养育间外围","伊雷珂养育间","养育间","伊雷珂","伊莱克"],"x":14,"y":14,"actExitBoundary":"西侧山路通往第一幕陆路出口边界（抵达时先触发第一章阶段收尾与停幕询问）","neighbors":[{"to":"a1_patrol","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可随时沿东侧山道折返剑湾荒野继续清完第一幕未尽支线。"},{"to":"a1_goblin","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可经东南峡道折返地精营地外围。"}],"heardHint":"翻过西侧高岭是一条陡峭荒凉的山路，传闻山崖尽头矗立着一座早已倾颓的古老修道院。","visitedSummary":"寒风呼啸的高山峡道与残破的瑰晨修道院建筑群，地底隐约延展着神秘据点，西侧山路直抵第一章出口边界。","travelAction":"我踏上西行山路前往山地隘口与瑰晨修道院，沿途警惕山坡伏击并先勘察修道院外围。"},{"id":"ud_selune","layer":"act1_underdark","name":"塞伦涅哨站与幽暗地域入口","worldbookId":"WB-LOC-A1-DEEP","aliases":["塞伦涅哨站与幽暗地域入口","塞伦涅信徒哨站","塞伦涅哨站","幽暗地域入口","幽暗地域"],"x":24,"y":26,"neighbors":[{"to":"a1_goblin","travelTime":"跨层返回（圣所暗道）","crossLayer":true,"openCondition":"仅当已打通破碎圣所密道时可原路折返地表。"},{"to":"a1_waukeen","travelTime":"跨层返回（散塔林货梯）","crossLayer":true,"openCondition":"仅当已解锁散塔林藏身处隐藏货梯时可乘梯返上地表。"},{"to":"a1_swamp","travelTime":"跨层返回（蘑菇传送环）","crossLayer":true,"openCondition":"仅当已开启茶室地下蘑菇环时可由此折返地表。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"穿过哨站石门北行，穿行发光菌林并规避沿途地底凶兽即可抵达。"},{"to":"ud_tower_lake","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿南侧幽暗岩径与悬崖斜坡下行可通往湖岸与高塔外围。"}],"heardHint":"地表之下隐藏着幽深的地底石廊与废弃的月神旧哨站，是通往幽暗地域的入口之一。","visitedSummary":"残存月光结界的古老塞伦涅哨站，石门之外便是荧光菌丛与凶险莫测的地底世界。","travelAction":"我动身前往塞伦涅哨站与幽暗地域入口，沿途留心石门守望雕像与四周暗影。"},{"id":"ud_myconid","layer":"act1_underdark","name":"蕈人栖息地","worldbookId":"WB-LOC-A1-DEEP","aliases":["蕈人栖息地","幽暗地域·蕈人栖息地","蕈人村落","孢子栖息地"],"x":68,"y":24,"neighbors":[{"to":"ud_selune","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿南侧菌林小径返回塞伦涅哨站。"},{"to":"ud_tower_lake","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿西南岩阶下行通往幽暗地域湖岸与奥法高塔方向。"}],"heardHint":"据说幽暗地域北侧荧光巨菇林深处有一座相对安宁的蕈人聚落，可供过客歇脚交易。","visitedSummary":"发光巨菇环抱的地下避风港，蕈人族群与零星学者行商在此往来。","travelAction":"我绕开躁动的野生菌群启程前往蕈人栖息地，靠近哨岗时保持平和姿态。"},{"id":"ud_tower_lake","layer":"act1_underdark","name":"奥术塔与幽暗地域湖岸","worldbookId":"WB-LOC-A1-DEEP","aliases":["奥术塔与幽暗地域湖岸","奥术塔","奥法高塔","幽暗地域湖岸","黑檀湖","黑檀湖渡口","衰败村落"],"x":34,"y":74,"neighbors":[{"to":"ud_selune","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿北侧岩径返回塞伦涅哨站。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿东北菌林高坡返回蕈人栖息地。"},{"to":"ud_grymforge","travelTime":"乘船横渡黑檀湖","crossLayer":false,"openCondition":"须先处理或说服湖岸渡口守卫并登上渡船，方可横渡漆黑暗湖抵达对岸。"}],"heardHint":"幽暗地域南侧濒临漆黑的地下湖泊，湖岸残村停泊着渡船，远方峭壁上矗立着一座被法阵封锁的废塔。","visitedSummary":"静谧凶险的黑檀湖岸渡口与西南峭壁上的废弃奥法高塔，水路可通往地底更深处。","travelAction":"我启程前往奥术塔与幽暗地域湖岸，先在遮蔽处观察渡口哨位与高塔外围法阵。"},{"id":"ud_grymforge","layer":"act1_underdark","name":"复仇之炉与精金熔炉","worldbookId":"WB-LOC-A1-DEEP","aliases":["复仇之炉与精金熔炉","复仇之炉","精金熔炉","精金铸炉","复仇之炉码头","复仇之炉升降机"],"x":78,"y":72,"actExitBoundary":"复仇之炉升降机通往第一幕地底出口边界（抵达时先触发第一章阶段收尾与停幕询问）","neighbors":[{"to":"ud_tower_lake","travelTime":"乘船返航黑檀湖岸","crossLayer":false,"openCondition":"可随时乘渡船返回幽暗地域湖岸继续探索第一幕。"}],"heardHint":"黑檀湖彼岸盘踞着一座古旧阴沉的地下石堡废墟，传闻灰矮人正强迫奴工在塌方深处挖掘。","visitedSummary":"灰矮人驻守的黑曜石古堡遗址与沉睡着熔岩锻炉的精金工坊，升降机直抵第一章出口边界。","travelAction":"我整理行装前往复仇之炉与精金熔炉，靠岸与深入回廊前先留意灰矮人守卫与地形。"}]});
+configureAct1Map({"schemaVersion":1,"layers":[{"id":"prologue","title":"序章 · 燃烧的螺壳舰","shortTitle":"螺壳舰","subtitle":"阿弗纳斯上空突围动线","act":"序章"},{"id":"act1_surface","title":"第一幕 · 剑湾地表","shortTitle":"剑湾地表","subtitle":"荒野、林地、商道与山隘","act":"第一幕"},{"id":"act1_underdark","title":"第一幕 · 幽暗地域","shortTitle":"幽暗地域","subtitle":"地底菌林、黑檀湖与古熔炉","act":"第一幕"},{"id":"act2_shadow","title":"第二幕 · 幽影诅咒之地","shortTitle":"幽影诅咒之地","subtitle":"两处入口、终焉光芒与月出之塔","act":"第二幕"},{"id":"act3_rivington","title":"第三幕 · 利文顿","shortTitle":"利文顿","subtitle":"第三幕交接记录","act":"第三幕"}],"nodes":[{"id":"pro_pod","layer":"prologue","name":"夺心魔孵化舱","worldbookId":"WB-LOC-PROLOGUE","aliases":["夺心魔孵化舱","孵化舱","阿弗纳斯·燃烧的螺壳舰"],"x":16,"y":64,"neighbors":[{"to":"pro_balcony","travelTime":"片刻攀行","crossLayer":false,"openCondition":"挣脱孵化舱苏醒后即可沿舱壁坡道登上高台。"}],"heardHint":"船体剧烈震颤，焦烟与暗紫微光从破裂的肉质舱壁间不断涌入。","visitedSummary":"布满紫色脉络的破损舱室，你刚刚从中挣脱跌落。","travelAction":"我折返查看夺心魔孵化舱四周，确认是否还有遗漏的物品或脱险线索。"},{"id":"pro_balcony","layer":"prologue","name":"孵化舱高台","worldbookId":"WB-LOC-PROLOGUE","aliases":["孵化舱高台","孵化舱上层高台","手术高台","螺壳舰高台"],"x":38,"y":36,"neighbors":[{"to":"pro_pod","travelTime":"片刻下行","crossLayer":false,"openCondition":"沿坡道原路返回孵化舱底层。"},{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"穿过高台尽头撕裂的舱门即可踏上外舷甲板。"}],"heardHint":"上方血肉斜坡通往一处高台，隐约传来细碎而奇异的震动与低语。","visitedSummary":"俯瞰孵化舱的血肉手术台，尽头豁口直通翻涌烈焰的船外。","travelAction":"我沿着倾斜的肉质坡道登上孵化舱高台，先留神查看高台上的动静。"},{"id":"pro_deck","layer":"prologue","name":"螺壳舰外舷甲板","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰外舷甲板","外舷甲板","外甲板","船体外甲板"],"x":62,"y":58,"neighbors":[{"to":"pro_balcony","travelTime":"急行片刻","crossLayer":false,"openCondition":"退回高台内舱。"},{"to":"pro_helm","travelTime":"急行片刻","crossLayer":false,"openCondition":"摆脱或击退外甲板魔鬼阻截后，穿过前舱破口即可冲向主舱与舵室。"}],"heardHint":"热浪与硫磺气息从前方破口倒灌而来，烈焰映红了整片天穹。","visitedSummary":"在炼狱火海上空疾坠的外露骨甲，飞龙烈焰与登船魔鬼随时逼近。","travelAction":"我压低身形穿过破口踏上螺壳舰外舷甲板，一边戒备空中烈焰一边寻找前舱通道。"},{"id":"pro_helm","layer":"prologue","name":"螺壳舰主舱与舵室","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰主舱与舵室","主舱","控制室","舵室","螺壳舰舵室","神经应答器"],"x":84,"y":34,"neighbors":[{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"可暂退外甲板重整。"},{"to":"a1_beach","travelTime":"位面跃迁坠毁（单向切入第一幕）","crossLayer":true,"oneWay":true,"openCondition":"仅在舵室成功接通神经应答器并完成坠毁结算后单向切入剑湾海滩，不可逆向返回序章。"}],"heardHint":"船首方向传来激烈的金铁交鸣与异界低喝，飞船的操控中枢就在前头。","visitedSummary":"通往船首中枢的主舱与舵室，接通神经应答器是逃离炼狱的唯一生路。","travelAction":"我趁势穿过主舱直奔螺壳舰舵室，先看清舱内战局与神经应答器的位置。"},{"id":"a1_beach","layer":"act1_surface","name":"螺壳舰坠毁海滩","worldbookId":"WB-LOC-A1-CRASH","aliases":["荒野·螺壳舰坠毁海滩","螺壳舰坠毁海滩","残骸南侧浅滩","残骸北侧坡道","坠毁海滩","坠毁海滩外围","悬崖路标石","螺壳舰残骸","荒野海滩"],"x":82,"y":84,"neighbors":[{"to":"a1_crypt","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿东侧海岸礁石小路即可抵达古老礼拜堂外墙。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北越过残骸北坡与林间小径，沿大道前行即抵林地门前。"}],"heardHint":"海岸线南侧冒起冲天黑烟，扭曲的异界飞船残骸半埋在浅滩与碎岩之间。","visitedSummary":"螺壳舰坠毁后的焦黑浅滩与北侧荒野林道，散落着幸存者足迹与异界碎片。","travelAction":"我沿着海岸坡道返回螺壳舰坠毁海滩一带，留意沿途残骸与未探明的岔路。"},{"id":"a1_crypt","layer":"act1_surface","name":"阴暗墓穴与古老礼拜堂","worldbookId":"WB-LOC-A1-CRASH","aliases":["阴暗墓穴与古老礼拜堂","阴暗墓穴","古老礼拜堂","礼拜堂遗迹","荒废礼拜堂"],"x":88,"y":60,"neighbors":[{"to":"a1_beach","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿礁石海岸返回浅滩。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"从礼拜堂北侧土路折入林道即可前往翠绿林地。"}],"heardHint":"海滩东侧悬崖下藏着一座爬满藤蔓的古老石门与破败礼拜堂，隐约有人声晃动。","visitedSummary":"海崖边的风化古礼拜堂与深邃石棺墓穴，常有拾荒盗墓者出没。","travelAction":"我沿东侧礁石小路前往阴暗墓穴与古老礼拜堂，先观察石门与外墙周遭的动静。"},{"id":"a1_grove","layer":"act1_surface","name":"翠绿林地","worldbookId":"WB-LOC-A1-GROVE","aliases":["翠绿林地","荒野·翠绿林地外围营地","林间河畔营火旁","翠绿林地外围","翠绿林地门前","林地大门外","德鲁伊内殿","提夫林营地","西凡纳斯林地"],"x":68,"y":56,"neighbors":[{"to":"a1_beach","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿南侧林道返回坠毁海滩。"},{"to":"a1_crypt","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东南林间土路前往古老礼拜堂。"},{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"出林地石门沿西行大道跨过溪桥即可抵达村口（途径林间溪洞）。"},{"to":"a1_risen_road","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"由林地北侧林坡绕经河谷涉水可通往晋升之路。"}],"heardHint":"北面山谷中坐落着德鲁伊守望的翠绿林地，眼下挤满了南下避难的提夫林与紧张对峙的哨卫。","visitedSummary":"被高大石门护住的山谷庇护所，内设提夫林难民营地与德鲁伊圣坛内殿。","travelAction":"我收拾行装启程前往翠绿林地，临近石门前先留意周边哨卫与难民动向。"},{"id":"a1_village","layer":"act1_surface","name":"染疫村落","worldbookId":"WB-LOC-A1-GROVE","aliases":["染疫村落","荒野·染疫村落","染疫村落外围","染疫村落安全处","染疫村落外围营地","风车","铁匠地下室","药剂师地下室","低语深渊","染疫村落水井"],"x":48,"y":58,"neighbors":[{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧石桥大道返回翠绿林地。"},{"to":"a1_swamp","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿村落南侧碎石荒坡下行即入湿地边缘。"},{"to":"a1_goblin","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"穿过村西破损石拱门，沿官道过桥即抵营地外哨。"},{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北跃过断桥裂隙或绕溪涉水可登上晋升之路。"},{"to":"ud_selune","travelTime":"跨层下行（低语深渊直降）","crossLayer":true,"openCondition":"须先下入村中水井穿过蜘蛛洞穴，并借助羽落术或安全缓降手段方可活着直降幽暗地域。"}],"heardHint":"林地以西的旧村落早已残破荒废，近来常有成群地精在残垣与风车间游荡埋伏。","visitedSummary":"荒废破败的石砌旧村，包含高耸风车、铁匠铺与药房地下室，村中水井深不见底。","travelAction":"我启程前往染疫村落，进村前先在断墙外围观察屋顶与街口的埋伏。"},{"id":"a1_swamp","layer":"act1_surface","name":"日光湿地与河边茶室","worldbookId":"WB-LOC-A1-SIDES","aliases":["日光湿地与河边茶室","日光湿地","日照湿地","河边茶室","茶室","埃赛尔婶婶茶室","埃塞尔婶婶茶室","沼泽茶室","腐败沼泽"],"x":46,"y":84,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北侧缓坡返回染疫村落。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿湿地西北泥泞小径绕行荒原通往地精营地外围。"},{"to":"ud_selune","travelTime":"跨层传送（地下蘑菇环）","crossLayer":true,"openCondition":"须深入茶室后方暗道并找到、打通隐藏的地下蘑菇传送环。"}],"heardHint":"村落南边有一片阳光温柔得略显怪异的湿地水洼，据说岸边住着一位自称会配偏方的老妇人。","visitedSummary":"表象宁静却暗藏瘴气与陷阱的南部湿地，水畔木屋与沼泽深处藏着不止一桩秘辛。","travelAction":"我沿村南小坡前往日光湿地与河边茶室，一路留神脚下泥沼与四周异样。"},{"id":"a1_goblin","layer":"act1_surface","name":"地精营地与破碎圣所","worldbookId":"WB-LOC-A1-GROVE","aliases":["地精营地与破碎圣所","地精营地","荒野·地精营地","地精营地外围","地精营地外院","破碎圣所","破碎圣所商路","地精兽栏"],"x":22,"y":66,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧官道返回染疫村落。"},{"to":"a1_swamp","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"绕经东南荒草坡前往日光湿地。"},{"to":"a1_patrol","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿西侧崖下荒路北上接近高架桥路口。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"可经营地西北峡口直入山地隘口；跨入前须先结清仍为未决的林地与渥金火场局势。"},{"to":"ud_selune","travelTime":"跨层下行（圣所暗道）","crossLayer":true,"openCondition":"须进入破碎圣所深处密室，解开地板月盘机关或强行破锁方可下行至塞伦涅哨站。"}],"heardHint":"西面废墟神殿已被大群地精改作营盘，旗帜下汇聚着崇拜神秘「至上真神」的劫掠者。","visitedSummary":"喧嚣混乱的地精外院与破损神殿内厅，三方领袖与战鼓哨位盘踞其间。","travelAction":"我启程前往地精营地与破碎圣所，在桥头哨卡外先停步探查守卫与地形。"},{"id":"a1_risen_road","layer":"act1_surface","name":"晋升之路","worldbookId":"WB-LOC-A1-GROVE","aliases":["晋升之路","荒野·晋升之路","晋升之路溪畔","晋升之路安全营地","晋升之路散塔林接头处","晋升之路豺狼人伏击洞穴","溪畔","收费站"],"x":58,"y":32,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向南折返跨溪回到染疫村落。"},{"to":"a1_grove","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿东南溪谷小径返回翠绿林地外围。"},{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北岸商道向西上坡即达旅店外围。"}],"heardHint":"北面的剑湾主商道近来极不安生，有逃散商旅传言溪畔与山坡洞穴附近屡遭豺狼人伏击。","visitedSummary":"贯通南北的剑湾碎石商道，串联起湍急溪畔、旧收费站与崖边伏击洞窟。","travelAction":"我启程前往晋升之路，沿河谷商道前行时先留意高坡与车辙旁的埋伏迹象。"},{"id":"a1_waukeen","layer":"act1_surface","name":"渥金的休眠地","worldbookId":"WB-LOC-A1-SIDES","aliases":["渥金的休眠地","沃金休眠地","渥金火场","沃金火场","渥金火场外","渥金的休眠地外围","渥金的休眠地地下库","散塔林藏身处","散塔林会藏身处","散塔林暗库","布雷姆摊位"],"x":38,"y":22,"neighbors":[{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿商道向东退回晋升之路。"},{"to":"a1_patrol","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"顺商道继续向西行进即望见高架石桥。"},{"to":"ud_selune","travelTime":"跨层下行（地下货梯）","crossLayer":true,"openCondition":"须先进入马厩地下的散塔林藏身处，识破幻象石墙并解锁隐藏货梯方可下行。"}],"heardHint":"晋升之路西端有一座商旅常歇脚的驿站旅店，远远望去北面天际似乎飘着不寻常的浓烟。","visitedSummary":"剑湾商路上的石木驿站与马厩庭院，其地下深处另藏着隐蔽的走私暗库。","travelAction":"我沿商道西行前往渥金的休眠地，临近旅店庭院前先看清现场状况与退路。"},{"id":"a1_patrol","layer":"act1_surface","name":"西侧路口与吉斯洋基巡逻点","worldbookId":"WB-LOC-A1-CRECHE","aliases":["西侧路口与吉斯洋基巡逻点","西侧路口","吉斯洋基巡逻点","山隘高架桥","隘口哨桥"],"x":18,"y":36,"neighbors":[{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧商道返回渥金的休眠地。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿南侧荒原土路前往地精营地外围。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"通过或绕开高架石桥巡逻队即可进入山地隘口；跨入前须结清仍为未决的林地与渥金火场局势。"}],"heardHint":"渥金以西的高架断桥附近有人目击披挂奇异星界甲胄的战士出没，盘查来往行人。","visitedSummary":"扼守西行山道入口的残破石桥路口，桥下地势开阔、极易暴露在视野之下。","travelAction":"我启程前往西侧路口与吉斯洋基巡逻点，靠近高架桥前先寻高处遮挡观察敌情。"},{"id":"a1_pass","layer":"act1_surface","name":"山地隘口与瑰晨修道院","worldbookId":"WB-LOC-A1-CRECHE","aliases":["山地隘口与瑰晨修道院","山地隘口","山隘","山地隘口安全营地","瑰晨修道院","瑰晨修道院外围","养育间外围","伊雷珂养育间","养育间","伊雷珂","伊莱克"],"x":14,"y":14,"actExitBoundary":"实际越过山路边界后抵达。","neighbors":[{"to":"a1_patrol","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可随时沿东侧山道折返剑湾荒野继续清完第一幕未尽支线。"},{"to":"a1_goblin","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可经东南峡道折返地精营地外围。"},{"to":"a2_pass_entry","travelTime":"越过山隘","crossLayer":true,"openCondition":"实际越过山路边界后抵达。","needs":"act2-cross"}],"heardHint":"翻过西侧高岭是一条陡峭荒凉的山路，传闻山崖尽头矗立着一座早已倾颓的古老修道院。","visitedSummary":"寒风呼啸的高山峡道与残破的瑰晨修道院建筑群，地底隐约延展着神秘据点，西侧山路直抵第一章出口边界。","travelAction":"我踏上西行山路前往山地隘口与瑰晨修道院，沿途警惕山坡伏击并先勘察修道院外围。"},{"id":"ud_selune","layer":"act1_underdark","name":"塞伦涅哨站与幽暗地域入口","worldbookId":"WB-LOC-A1-DEEP","aliases":["塞伦涅哨站与幽暗地域入口","塞伦涅信徒哨站","塞伦涅哨站","幽暗地域入口","幽暗地域"],"x":24,"y":26,"neighbors":[{"to":"a1_goblin","travelTime":"跨层返回（圣所暗道）","crossLayer":true,"openCondition":"仅当已打通破碎圣所密道时可原路折返地表。"},{"to":"a1_waukeen","travelTime":"跨层返回（散塔林货梯）","crossLayer":true,"openCondition":"仅当已解锁散塔林藏身处隐藏货梯时可乘梯返上地表。"},{"to":"a1_swamp","travelTime":"跨层返回（蘑菇传送环）","crossLayer":true,"openCondition":"仅当已开启茶室地下蘑菇环时可由此折返地表。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"穿过哨站石门北行，穿行发光菌林并规避沿途地底凶兽即可抵达。"},{"to":"ud_tower_lake","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿南侧幽暗岩径与悬崖斜坡下行可通往湖岸与高塔外围。"}],"heardHint":"地表之下隐藏着幽深的地底石廊与废弃的月神旧哨站，是通往幽暗地域的入口之一。","visitedSummary":"残存月光结界的古老塞伦涅哨站，石门之外便是荧光菌丛与凶险莫测的地底世界。","travelAction":"我动身前往塞伦涅哨站与幽暗地域入口，沿途留心石门守望雕像与四周暗影。"},{"id":"ud_myconid","layer":"act1_underdark","name":"蕈人栖息地","worldbookId":"WB-LOC-A1-DEEP","aliases":["蕈人栖息地","幽暗地域·蕈人栖息地","蕈人村落","孢子栖息地"],"x":68,"y":24,"neighbors":[{"to":"ud_selune","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿南侧菌林小径返回塞伦涅哨站。"},{"to":"ud_tower_lake","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿西南岩阶下行通往幽暗地域湖岸与奥法高塔方向。"}],"heardHint":"据说幽暗地域北侧荧光巨菇林深处有一座相对安宁的蕈人聚落，可供过客歇脚交易。","visitedSummary":"发光巨菇环抱的地下避风港，蕈人族群与零星学者行商在此往来。","travelAction":"我绕开躁动的野生菌群启程前往蕈人栖息地，靠近哨岗时保持平和姿态。"},{"id":"ud_tower_lake","layer":"act1_underdark","name":"奥术塔与幽暗地域湖岸","worldbookId":"WB-LOC-A1-DEEP","aliases":["奥术塔与幽暗地域湖岸","奥术塔","奥法高塔","幽暗地域湖岸","黑檀湖","黑檀湖渡口","衰败村落"],"x":34,"y":74,"neighbors":[{"to":"ud_selune","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿北侧岩径返回塞伦涅哨站。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿东北菌林高坡返回蕈人栖息地。"},{"to":"ud_grymforge","travelTime":"乘船横渡黑檀湖","crossLayer":false,"openCondition":"须先处理或说服湖岸渡口守卫并登上渡船，方可横渡漆黑暗湖抵达对岸。"}],"heardHint":"幽暗地域南侧濒临漆黑的地下湖泊，湖岸残村停泊着渡船，远方峭壁上矗立着一座被法阵封锁的废塔。","visitedSummary":"静谧凶险的黑檀湖岸渡口与西南峭壁上的废弃奥法高塔，水路可通往地底更深处。","travelAction":"我启程前往奥术塔与幽暗地域湖岸，先在遮蔽处观察渡口哨位与高塔外围法阵。"},{"id":"ud_grymforge","layer":"act1_underdark","name":"复仇之炉与精金熔炉","worldbookId":"WB-LOC-A1-DEEP","aliases":["复仇之炉与精金熔炉","复仇之炉","精金熔炉","精金铸炉","复仇之炉码头","复仇之炉升降机"],"x":78,"y":72,"actExitBoundary":"队伍乘升降机实际抵达地面后进入第二幕。","neighbors":[{"to":"ud_tower_lake","travelTime":"乘船返航黑檀湖岸","crossLayer":false,"openCondition":"可随时乘渡船返回幽暗地域湖岸继续探索第一幕。"},{"to":"a2_ud_entry","travelTime":"搭乘复仇之炉升降机","crossLayer":true,"openCondition":"队伍乘升降机实际抵达地面后进入第二幕。","needs":"act2-cross"}],"heardHint":"黑檀湖彼岸盘踞着一座古旧阴沉的地下石堡废墟，传闻灰矮人正强迫奴工在塌方深处挖掘。","visitedSummary":"灰矮人驻守的黑曜石古堡遗址与沉睡着熔岩锻炉的精金工坊，升降机直抵第一章出口边界。","travelAction":"我整理行装前往复仇之炉与精金熔炉，靠岸与深入回廊前先留意灰矮人守卫与地形。"},{"id":"a2_pass_entry","layer":"act2_shadow","name":"幽影诅咒之地·山隘入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·山隘入口","影诅之地·山隘入口","山隘入口","幽影诅咒之地山隘入口"],"x":82,"y":34,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向西穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·山隘入口","travelAction":"我前往幽影诅咒之地·山隘入口，留意沿途阻碍。"},{"id":"a2_ud_entry","layer":"act2_shadow","name":"幽影诅咒之地·升降机入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·升降机入口","影诅之地·升降机入口","升降机入口","幽暗地域升降机入口","幽影诅咒之地升降机入口"],"x":43,"y":18,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向南穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·升降机入口","travelAction":"我前往幽影诅咒之地·升降机入口，留意沿途阻碍。"},{"id":"a2_inn","layer":"act2_shadow","name":"终焉光芒旅店","worldbookId":"WB-LOC-A2-SHADOW","aliases":["终焉光芒旅店","终焉光芒","最后的曙光旅店","终末光芒旅店","终焉光芒旅店·门口","终焉光芒旅店·庭院","终焉光芒旅店·码头","终焉光芒旅店码头"],"x":37,"y":34,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_ud_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"经渡口与废墟进入深影","crossLayer":false,"openCondition":"离开屏障，进入雷文斯前另备深影防护。","needs":"deep"},{"to":"a2_lakeside","travelTime":"沿旅店湖岸查看","crossLayer":false,"openCondition":"沿旅店湖岸查看，以现场为准。","needs":"shore"}],"heardHint":"标注来自已知情报。","visitedSummary":"终焉光芒旅店","travelAction":"我前往终焉光芒旅店，留意沿途阻碍。"},{"id":"a2_reithwin","layer":"act2_shadow","name":"雷文斯小镇","worldbookId":"WB-LOC-A2-SHADOW","aliases":["雷文斯小镇","雷文斯","雷文斯镇","雷斯文","雷斯文小镇","雷斯文镇","里斯文","里斯文小镇","里斯文镇"],"x":42,"y":59,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_ud_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_inn","travelTime":"退往终焉光芒旅店","crossLayer":false,"openCondition":"屏障仍在时可依托旅店避难。"},{"to":"a2_moonrise","travelTime":"循道路抵达塔门","crossLayer":false,"openCondition":"先有有效深影防护；是否放行取决于塔门现场。","needs":"deep"},{"to":"a2_house_healing","travelTime":"穿巷至治疗院","crossLayer":false,"openCondition":"穿巷至治疗院，以现场为准。","needs":"deep"},{"to":"a2_waning_moon","travelTime":"深入残月酒馆","crossLayer":false,"openCondition":"深入残月酒馆，以现场为准。","needs":"deep"},{"to":"a2_tollhouse","travelTime":"前往征收所","crossLayer":false,"openCondition":"前往征收所，以现场为准。","needs":"deep"},{"to":"a2_oliver","travelTime":"查探阴郁小屋","crossLayer":false,"openCondition":"查探阴郁小屋，以现场为准。","needs":"deep"},{"to":"a2_mausoleum","travelTime":"沿荒冢路到大陵墓","crossLayer":false,"openCondition":"沿荒冢路到大陵墓，以现场为准。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"雷文斯小镇","travelAction":"我前往雷文斯小镇，留意沿途阻碍。"},{"id":"a2_moonrise","layer":"act2_shadow","name":"月出之塔","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔","月出塔","月出之塔·门厅","月出之塔·塔门","月出之塔门厅","月出之塔塔门","月出之塔·大殿","月出之塔大殿","月出之塔·战后大厅","月出之塔战后大厅","月出塔·主厅","月出之塔接见厅","月出之塔·接见厅","审判大厅","月出之塔审判大厅","月出之塔·审判大厅","月出之塔巴尔萨泽密室","月出之塔·巴尔萨泽密室","月出之塔·巴尔萨泽房间","主厅","接见厅","巴尔萨泽密室","巴尔萨泽房间"],"x":37,"y":77,"neighbors":[{"to":"a2_reithwin","travelTime":"撤回雷文斯方向","crossLayer":false,"openCondition":"队伍离塔后仍需留意深影。"},{"to":"a2_dungeon","travelTime":"塔内下行阶梯","crossLayer":false,"openCondition":"先进入月出之塔，再处理通往地牢的通行权限。","needs":"tower"},{"to":"a2_rooftop","travelTime":"沿高塔推进至屋顶","crossLayer":false,"openCondition":"沿高塔推进至屋顶，以现场为准。","needs":"assault"},{"to":"a2_exit","travelTime":"沿西行官道至边界","crossLayer":false,"openCondition":"殖民地终战返塔后，沿西行官道前往边界；还未进入第三幕。","needs":"story-road","oneWay":true},{"to":"a2_colony","travelTime":"由大厅沿神经通道进入","crossLayer":false,"openCondition":"仅交付艾琳分支，由剧情核实护送或触手卷入后结算；不可选普通通行。","needs":"story-hall-colony","oneWay":true}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔","travelAction":"我前往月出之塔，留意沿途阻碍。"},{"id":"a2_dungeon","layer":"act2_shadow","name":"月出之塔地牢","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢"],"x":63,"y":83,"neighbors":[{"to":"a2_moonrise","travelTime":"沿地牢阶梯返回","crossLayer":false,"openCondition":"原路可回塔内，若有封锁以现场为准。","needs":"tower"},{"to":"a2_inn","travelTime":"经地牢水道乘船","crossLayer":false,"openCondition":"水路与小船实际可用时，才可乘船撤往旅店码头。","needs":"boat"}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔地牢","travelAction":"我前往月出之塔地牢，留意沿途阻碍。"},{"id":"a2_house_healing","layer":"act2_shadow","name":"治疗院","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["治疗院","疗愈之屋","雷文斯治疗院","治疗院·手术室","马鲁斯的手术室"],"x":29,"y":55,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"治疗院","travelAction":"我前往治疗院，先确认路况并留意队伍的安全。"},{"id":"a2_waning_moon","layer":"act2_shadow","name":"残月酒馆","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["残月酒馆","残月酒馆酒窖","雷文斯酒馆","雷文斯小镇·残月酒馆"],"x":45,"y":65,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"残月酒馆","travelAction":"我前往残月酒馆，先确认路况并留意队伍的安全。"},{"id":"a2_tollhouse","layer":"act2_shadow","name":"雷文斯征收所","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["雷文斯征收所","雷文斯收费站","征收所","征收所·金库"],"x":55,"y":61,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"雷文斯征收所","travelAction":"我前往雷文斯征收所，先确认路况并留意队伍的安全。"},{"id":"a2_lakeside","layer":"act2_shadow","name":"湖畔传送门","worldbookId":"WB-QST-A2-CURSE","aliases":["湖畔传送门","终焉光芒旅店·湖畔","传送门湖岸","湖畔守门处","湖畔"],"x":26,"y":42,"neighbors":[{"to":"a2_inn","travelTime":"沿湖岸返回旅店","crossLayer":false,"openCondition":"沿湖岸返回旅店，以现场为准。","needs":"shallow"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"湖畔传送门","travelAction":"我前往湖畔传送门，先确认路况并留意队伍的安全。"},{"id":"a2_oliver","layer":"act2_shadow","name":"奥利弗小屋","worldbookId":"WB-QST-A2-CURSE","aliases":["奥利弗小屋","阴郁小屋","奥利弗的阴郁小屋","阴影裂隙小屋"],"x":58,"y":47,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"奥利弗小屋","travelAction":"我前往奥利弗小屋，先确认路况并留意队伍的安全。"},{"id":"a2_mausoleum","layer":"act2_shadow","name":"索姆大陵墓","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["索姆大陵墓","大陵墓","索姆大陵墓入口","索姆家族陵墓","索姆大陵墓·壁画门"],"x":40,"y":47,"neighbors":[{"to":"a2_reithwin","travelTime":"退回雷文斯","crossLayer":false,"openCondition":"退回雷文斯，以现场为准。","needs":"deep"},{"to":"a2_gauntlet","travelTime":"沿大陵墓机关暗道下行","crossLayer":false,"openCondition":"沿大陵墓机关暗道下行，以现场为准。","needs":"trial"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"索姆大陵墓","travelAction":"我前往索姆大陵墓，先确认路况并留意队伍的安全。"},{"id":"a2_gauntlet","layer":"act2_shadow","name":"莎尔试炼场","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["莎尔试炼场","莎尔神殿","莎尔试炼","莎尔试炼·银蓝水池","莎尔试炼场·银蓝水池","寂静图书馆","莎尔试炼场·寂静图书馆","神殿西侧密室","莎尔神殿东翼"],"x":48,"y":43,"neighbors":[{"to":"a2_mausoleum","travelTime":"沿壁画门原路返回","crossLayer":false,"openCondition":"沿壁画门原路返回，以现场为准。","needs":"trial-return"},{"to":"a2_shadowfell","travelTime":"真正越过银蓝水池","crossLayer":false,"openCondition":"不可逆；先明确确认入池，正式结算后更新地图。","needs":"story-pool","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"莎尔试炼场","travelAction":"我前往莎尔试炼场，先确认路况并留意队伍的安全。"},{"id":"a2_shadowfell","layer":"act2_shadow","name":"堕影冥界","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["堕影冥界","暗影之地·牢笼祭坛","堕影冥界·暗夜之歌祭坛","影界祭坛","堕影冥界祭坛"],"x":53,"y":33,"neighbors":[{"to":"a2_gauntlet","travelTime":"离开堕影冥界","crossLayer":false,"openCondition":"艾琳命运确定后由剧情结算原路返回。","needs":"story-pool-return","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"堕影冥界","travelAction":"我前往堕影冥界，先确认路况并留意队伍的安全。"},{"id":"a2_rooftop","layer":"act2_shadow","name":"月出之塔屋顶","worldbookId":"WB-LOC-A2-ASSAULT","aliases":["月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口"],"x":30,"y":74,"neighbors":[{"to":"a2_moonrise","travelTime":"退回月出之塔","crossLayer":false,"openCondition":"退回月出之塔，以现场为准。","needs":"roof-return"},{"to":"a2_colony","travelTime":"跃入血肉裂口","crossLayer":false,"openCondition":"屋顶战已结算；由剧情确认实际跃入，不可原路退场。","needs":"story-colony","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"月出之塔屋顶","travelAction":"我前往月出之塔屋顶，先确认路况并留意队伍的安全。"},{"id":"a2_colony","layer":"act2_shadow","name":"夺心魔殖民地","worldbookId":"WB-LOC-A2-COLONY","aliases":["夺心魔殖民地","殖民地","月出塔底血肉深渊","夺心魔殖民地·血肉深渊","夺心魔殖民地·神经囚舱区","夺心魔殖民地·骨坛","深渊骨坛","夺心魔殖民地骨坛","夺心魔殖民地神经囚舱区"],"x":40,"y":89,"neighbors":[{"to":"a2_moonrise","travelTime":"通过返塔传送门","crossLayer":false,"openCondition":"使徒已败且第一枚耐色石入手，实际穿过返塔门后结算。","needs":"story-return","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"夺心魔殖民地","travelAction":"我前往夺心魔殖民地，先确认路况并留意队伍的安全。"},{"id":"a2_exit","layer":"act2_shadow","name":"通往博德之门的官道","worldbookId":"WB-END-A2-HANDOFF","aliases":["通往博德之门的官道","博德之门官道","月出之塔西侧大道","月出之塔西侧官道","幽影诅咒之地·西侧边界","幽影诅咒之地西侧边界","第二幕西侧出口"],"x":15,"y":66,"neighbors":[{"to":"a2_moonrise","travelTime":"回月出之塔战后整备","crossLayer":false,"openCondition":"未真正跨幕时，可沿官道回到月出之塔。","needs":"post-return"},{"to":"a3_rivington","travelTime":"真正越过西侧边界","crossLayer":true,"openCondition":"完成第二幕收束；剧情确认走过西侧边界进入利文顿。","needs":"story-third","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"通往博德之门的官道","travelAction":"我前往通往博德之门的官道，先确认路况并留意队伍的安全。"},{"id":"a3_rivington","layer":"act3_rivington","name":"利文顿","worldbookId":"WB-END-A2-HANDOFF","aliases":["利文顿","利文顿前哨","利文顿前哨营地","利文顿·前哨营地","龙息路口","利文顿入口"],"x":40,"y":48,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"利文顿","travelAction":"我前往利文顿，先确认路况并留意队伍的安全。"}]});
 
 const tadpolePowers = {
   favourable:{ name:'幸运的彼界', type:'检定' },
@@ -2320,12 +3392,52 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
   }
   const map = campaignMap(state);
   const prior = before && campaignMap(before);
+  const act2Before=before?.任务与剧情标记?.关键抉择 ?? {};
+  const act2After=state.任务与剧情标记?.关键抉择 ?? {};
+  const a2ProposedRoute=prior?.current && map.current && act1MapRoutes[prior.current+'___'+map.current];
+  const a2OldStage=act2Before['第二幕·主线阶段'];
+  const a2NewStage=act2After['第二幕·主线阶段'];
+  const a2VerifiedStory=Boolean(a2ProposedRoute) && (
+    prior.current==='a2_reithwin' && map.current==='a2_mausoleum' && !act2Stages.includes(a2OldStage) && a2NewStage==='陵墓已通' && act2RouteAvailable(state,a2ProposedRoute) ||
+    a2ProposedRoute.needs==='assault' && a2OldStage==='已回试炼' && a2NewStage==='屋顶已破' ||
+    a2ProposedRoute.needs==='story-pool' && a2OldStage==='陵墓已通' && a2NewStage==='冥界已入' ||
+    a2ProposedRoute.needs==='story-pool-return' && a2OldStage==='冥界已定' && a2NewStage==='已回试炼' &&
+      act2Before['第二幕·冥界出境']!=='已离开' && act2After['第二幕·冥界出境']==='已离开' ||
+    a2ProposedRoute.needs==='story-hall-colony' && a2OldStage==='已回试炼' && a2NewStage==='已入殖民地' &&
+      act2Before['第二幕·艾琳命运']==='交出' && ['密道护送','触手卷入'].includes(act2After['第二幕·殖民地入场']) ||
+    a2ProposedRoute.needs==='story-colony' && a2OldStage==='屋顶已破' && a2NewStage==='已入殖民地' ||
+    a2ProposedRoute.needs==='story-return' && a2OldStage==='已获耐色石' && a2NewStage==='已返月出' ||
+    a2ProposedRoute.needs==='story-road' && a2OldStage==='已返月出' && a2NewStage==='已抵官道' ||
+    a2ProposedRoute.needs==='story-third' && a2OldStage==='已抵官道' && a2NewStage==='第三幕已接续' && act2After['第二幕·交接']==='已完成');
+  const a2Retreat=before?.世界与场景?.章节==='第二幕' && state.世界与场景.章节==='第二幕' &&
+    a2BranchDeepSites.has(prior?.current) && !act2RouteAvailable(state,{needs:'deep'}) && a2ShallowAnchor.has(map.current) &&
+    (map.current===act2Before['第二幕·最近浅影地点'] || map.current==='a2_inn' || map.current==='a2_lakeside' ||
+       map.current===(act2Before['第二幕·入口']==='山隘'?'a2_pass_entry':'a2_ud_entry')) &&
+    /退回|退去|撤退|撤回|撤往|折返|原路撤|返回|逃回/u.test(message??'') && !act2IntentNo.test(message??'') &&
+    act2NarrativeSentences(reply).some(line=>a2BranchGroup.test(line) && !act2Unreal.test(line)&&!act2DeniedOutcome(line)&&
+       /(?:退回|撤回|退至|撤到|折返|逃回|返回|回到|退到了|撤到了|抵达)/u.test(line)&&disclosedPlaceName(act1MapPlaces[map.current],line));
+  const a2TravelState=before && before.世界与场景.章节==="第二幕" ? {...before,任务与剧情标记:state.任务与剧情标记} : before;
+  const a2Departure=before?.世界与场景?.章节==="第一幕" && state.世界与场景.章节==="第二幕" &&
+    (prior?.current==="a1_pass" && map.current==="a2_pass_entry" && act2After["第二幕·入口"]==="山隘" ||
+     prior?.current==="ud_grymforge" && map.current==="a2_ud_entry" && act2After["第二幕·入口"]==="幽暗地域");
+  const a2TowerArrival=before?.世界与场景?.章节==="第二幕" && state.世界与场景.章节==="第二幕" && map.current==="a2_moonrise" &&
+    act2Before["第二幕·月出行踪"]!=="塔内" && act2After["第二幕·月出行踪"]==="塔内";
+  const a2TowerDeparture=before?.世界与场景?.章节==="第二幕" && state.世界与场景.章节==="第二幕" &&
+    act2Before["第二幕·月出行踪"]==="塔内" && act2After["第二幕·月出行踪"]==="已撤离";
   const requested = /^【上路：([a-z0-9_]+)】/.exec(message ?? '')?.[1];
   if (map.current || state.旅途地图 || prior?.current) {
-    if (prior?.current && map.current !== prior.current && (requested ||
+    const a2GateFailure=!a2Retreat && before?.世界与场景?.章节==='第二幕' && map.current!==prior?.current &&
+  (!a2VerifiedStory && (act2StoryRoute(a2ProposedRoute) || state.世界与场景.章节==='第三幕' ||
+       !a2ProposedRoute && (act1MapPlaces[prior?.current]?.layer==='act2_shadow' || act1MapPlaces[map.current]?.layer==='act2_shadow') ||
+       a2ProposedRoute && !act2RouteAvailable(state,a2ProposedRoute)) ||
+    !a2VerifiedStory && state.世界与场景.章节==='第二幕' && ((map.current==="a2_reithwin"||map.current==="a2_moonrise"&&prior?.current!=="a2_dungeon") && !act2RouteAvailable(state,{needs:"deep"}) ||
+   map.current==="a2_dungeon" && !(prior?.current==="a2_moonrise" && act2After["第二幕·月出行踪"]==="塔内") ||
+   prior?.current==="a2_dungeon" && map.current==="a2_inn" && !/(?:乘|搭|划|登上|驾|启航).{0,12}(?:船|舟)|(?:船|舟).{0,12}(?:离岸|启航|载|靠岸)/.test(reply)));
+if (a2GateFailure) state={...state,世界与场景:{...state.世界与场景,章节:before?.世界与场景?.章节??state.世界与场景.章节,当前地点:before?.世界与场景?.当前地点??state.世界与场景.当前地点,当前区域:before?.世界与场景?.当前区域??state.世界与场景.当前区域}};
+else if (!a2Retreat && !a2VerifiedStory && !a2Departure && !a2TowerArrival && !a2TowerDeparture && prior?.current && map.current !== prior.current && (requested ||
         (map.current && state.世界与场景.章节 === before.世界与场景.章节 && !firstOpening))) {
       const routeId = prior.current+'___'+map.current;
-      const route = mapTravelChoices(requested ? before : {...before,旅途地图:{
+      const route = mapTravelChoices(requested ? a2TravelState : {...a2TravelState,旅途地图:{
         地点:{...prior.地点,[map.current]:map.地点[map.current]},路线:prior.路线,
       }}).find(item => item.id === routeId);
       const arrival = route && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
@@ -2339,13 +3451,13 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
     }
     const next = campaignMap(state);
     const traversed = Object.hasOwn(act1MapPlaces,next.current) && prior?.current && prior.current+'___'+next.current;
-    const connected = traversed && mapTravelChoices({...before,旅途地图:{
+    const connected = traversed && mapTravelChoices({...a2TravelState,旅途地图:{
       地点:{ ...prior.地点,[next.current]:next.地点[next.current] },路线:prior.路线,
     }}).find(route => route.id === traversed);
     const opened = connected && mapArrivalEvidence(act1MapPlaces[next.current],reply,undefined,message) && !before.当前遭遇?.战斗中 &&
       connected.availability !== '封锁';
     state = { ...state,旅途地图:{ 地点:{ ...prior?.地点,...next.地点 },路线:next.路线 } };
-    if (opened) state.旅途地图.路线 = { ...next.路线,[traversed]:'可通行' };
+    if (opened || (a2VerifiedStory || a2Departure) && traversed) state.旅途地图.路线 = { ...next.路线,[traversed]:'可通行' };
   }
   for (const event of events) {
     if (event.类型 === '地点已知') {
@@ -3815,6 +4927,8 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
       const active = lores.characterLore[index];
       lores.characterLore[index] = { ...active,...(pendingCheck && {constant:true}),content:active.content+
         '\n【检定记账】只判断最新一条助手正文。若本楼停笔并等待 BG3CheckRequest 裁决，JSONPatch 必须是空数组 []。本楼不写最近检定、不推进冒险事件，也不写其他状态。下一楼实际写出结果后再结算。记录已完成的暗骰时，正文实用了神导术就填神导术:true，明确同一对象才填目标；不得猜骰面或补写剧情。'+
+        (act2OpeningPrompt(state,playerMessage,false)? '\n'+act2OpeningPrompt(state,playerMessage,false):'') +
+        (act2FullPrompt(state,playerMessage,false)? '\n'+act2FullPrompt(state,playerMessage,false):'') +
         (actorTraitCharge(state?.主角,'trait_divine_favor')?.剩余 && state.主角.生命值?.当前 > 0 ?
           '\n【神眷微光】若本轮正文明确主角挨了会使生命降至 0 的伤害，并因神眷庇佑稳住，提交主角当前生命 0，由程序结算为 1 并扣充能。此轮没有倒地、死亡或死亡豁免。' : '') +
         (pendingCheck ? '\n【本楼正在等待检定】只输出空 JSONPatch：<UpdateVariable><JSONPatch>[]</JSONPatch></UpdateVariable>。' : '') };
@@ -3867,6 +4981,8 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
         scene && '[本轮场景] '+[sceneDayText(scene),sceneClockText(scene)].filter(Boolean).join(' · '),
         allySummary && '[已记录的临时友方] '+allySummary,
         scene && '叙事沿当前时间和实际同行者继续。明确发生的跨日、临时友方加入或离开须写进正文，只有叙事确实推进时才给新时间。',
+        act2OpeningPrompt(state,playerMessage,extraUpdate),
+        act2FullPrompt(state,playerMessage,extraUpdate),
         extraUpdate ? '【本卡更新通道】本次由额外 API 同步变量。此处写剧情、行动栏和预设要求的其他内容，省略所有 UpdateVariable 和 JSONPatch 更新块，包括套在其他结算标签内的更新块。' :
           '【本卡更新通道】随正文同步变量。整个回复至多一个 UpdateVariable 块，其中放一组 JSONPatch。若外层预设也列了变量块，将实际更新合在同一块，不重复写。',
         '启用行动栏时遵循以下规则。'+choiceActionRules,
@@ -4030,7 +5146,10 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const timingReply=rawReply.replace(/<(think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
         const timed = {...accepted,世界与场景:reconcileSceneClock(accepted.世界与场景,before?.stat_data?.世界与场景,timingReply)};
         const withAllies = reconcileTemporaryAllies(timed,before?.stat_data,reply);
-        variables.stat_data = reconcilePartyAdventure(advanceFactionsAfterUpdate(withAllies,before?.stat_data),
+        const a2Result=activeTrial(chat,(chat?.length??0)-1)?.record?.result ?? checkWrites.get(variables);
+        const openingA2 = settleAct2Opening(withAllies,before?.stat_data,withAllies.冒险事件,message,reply,['失败','大失败'].includes(a2Result?.判定));
+        const a2 = settleAct2Full(openingA2,before?.stat_data,withAllies.冒险事件,message,reply,['失败','大失败'].includes(a2Result?.判定));
+        variables.stat_data = reconcilePartyAdventure(advanceFactionsAfterUpdate(a2,before?.stat_data),
           before?.stat_data,message,reply,isFirstOpeningTurn(chat));
         const declared = checkWrites.get(variables);
         const actual = variables.stat_data.跑团检定?.最近检定;
@@ -5451,7 +6570,7 @@ function readerUnwrap(native) {
   native.remove();
 }
 
-function storyPortraitOptions(catalog, originals, blocks, state, chapter) {
+function storyPortraitOptions(catalog, originals, blocks, state, chapter, visualEvidence) {
   const alternateAvatars = Object.create(null), avatars = Object.create(null);
   const player = state?.主角;
   for (const {type,name} of blocks) {
@@ -5468,6 +6587,11 @@ function storyPortraitOptions(catalog, originals, blocks, state, chapter) {
       if (actor?.来源 !== '起源同伴' || actor.种族 !== '龙裔（白色龙裔）' ||
           !actor.当前顾虑或秘密?.includes('路线：官方默认')) continue;
       avatars[name] = originals?.['dark-urge'] || '';
+    }
+    if (!isPlayer && chapter === '第二幕' && bg3Act2Index.nameKey(speaker)) {
+      const npc = bg3Act2Index.resolve(speaker,state,visualEvidence);
+      avatars[name] = npc?.src || '';
+      if (!npc) continue;
     }
     if (!Object.hasOwn(catalog,identity)) continue;
     const variants = catalog[identity];
@@ -5579,7 +6703,8 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     const ok=parsed.blocks.map(block=>!waiting && confirmStoryBlock(block,snapshot,before));
     const scene=snapshot?.世界与场景??before?.世界与场景;
     const portraitState=snapshot??before;
-    const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节);
+    const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节,
+      portraitState?.世界与场景?.章节==='第二幕' ? bg3Act2Index.evidence(chat.slice(Math.max(0,id-13), isGenerating?id:id+1)) : []);
     const options={history,scope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),

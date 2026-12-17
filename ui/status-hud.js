@@ -2516,7 +2516,7 @@ function configureAct1Map(copy) {
   act1MapLayers = Object.fromEntries(copy.layers.map(layer => [layer.id,layer]));
   act1MapPlaces = Object.fromEntries(copy.nodes.map(node => [node.id,node]));
   act1MapRoutes = Object.fromEntries(copy.nodes.flatMap(node =>
-    node.neighbors.filter(edge => act1MapLayers[node.layer].act === act1MapLayers[act1MapPlaces[edge.to].layer].act)
+    node.neighbors.filter(edge => edge.needs === "act2-cross" || edge.needs === "story-third" || act1MapLayers[node.layer].act === act1MapLayers[act1MapPlaces[edge.to].layer].act)
       .map(edge => [node.id+'___'+edge.to,{ ...edge,from:node.id }])));
 }
 
@@ -2542,11 +2542,32 @@ function campaignMap(state) {
     名称:displayMapLocation(previousName || scene.当前地点) } } : stored.地点,路线:stored.路线 };
 }
 
+const act2Stages = ['陵墓已通','冥界已入','冥界已定','已回试炼','屋顶已破','已入殖民地','使徒已败','已获耐色石','已返月出','已抵官道','第三幕已接续'];
+function a2StageIndex(c) { return act2Stages.indexOf(c['第二幕·主线阶段']); }
+function act2StoryRoute(route) {return typeof route?.needs === 'string' && route.needs.startsWith('story-');}
+function act2RouteAvailable(state,route) {
+  const c=state.任务与剧情标记?.关键抉择 ?? {};
+  const stage=a2StageIndex(c);
+  const atLeast=name=>stage>=act2Stages.indexOf(name);
+  const hasDeep=["月亮提灯","精魂祝福"].includes(c["第二幕·深影防护"]);
+  if(route.needs==="act2-cross" || act2StoryRoute(route)) return false;
+  if(route.needs==="deep") return hasDeep;
+  if(route.needs==="tower") return c["第二幕·月出行踪"]==="塔内" &&
+    (route.to!=='a2_dungeon' || !atLeast('冥界已入'));
+  if(route.needs==="boat") return stage<1;
+  if(route.needs==="shore") return c["第二幕·旅店屏障"]==="有效" || hasDeep || c["第二幕·浅影照明"]==="有效" || c["第二幕·浅影祝福"]==="有效";
+  if(route.needs==="trial") return atLeast('陵墓已通') && !atLeast('冥界已入') || atLeast('已回试炼');
+  if(route.needs==="trial-return") return stage<1 || atLeast('已回试炼');
+  if(route.needs==="assault") return stage>=3 && !atLeast('已入殖民地');
+  if(route.needs==="roof-return") return stage>=3 && stage<=4;
+  if(route.needs==="post-return") return atLeast('已抵官道');
+  return true;
+}
 function mapTravelChoices(state) {
   const map = campaignMap(state);
   return Object.entries(act1MapRoutes).flatMap(([id,route]) => {
     if (route.from !== map.current || !map.地点[route.to]) return [];
-    const availability = map.路线[id] ?? '未确认';
+    const availability = !act2RouteAvailable(state,route) ? "封锁" : map.路线[id] ?? "未确认";
     return [{ ...route,id,availability,ready:availability === '可通行' && !state.当前遭遇?.战斗中 }];
   });
 }
@@ -2607,7 +2628,9 @@ function applyMapEvent(state,event,reply,before = state,requested) {
     map.地点 = { ...map.地点,[event.地点]:{ 状态:'已知',名称:name } };
   } else {
     const route = Object.hasOwn(act1MapRoutes,event.路线) && act1MapRoutes[event.路线];
-    if (!route || !map.地点[route.from] || !map.地点[route.to]) return state;
+    if (!route || !map.地点[route.from] || !map.地点[route.to] || route.needs === "act2-cross" || act2StoryRoute(route) ||
+        act1MapLayers[act1MapPlaces[route.from].layer].act !== state.世界与场景.章节 ||
+        event.通行 === "可通行" && !act2RouteAvailable(state,route)) return state;
     const origin = campaignMap(before).current;
     const from = act1MapPlaces[route.from], to = act1MapPlaces[route.to];
     const clauses = mapClauses(reply);
@@ -5183,7 +5206,7 @@ function renderAct1Map(state) {
   heading.append(levelNode('h3','剑湾舆图'),levelNode('p',scene.章节+' · '+displayMapLocation(scene.当前地点)));
   box.replaceChildren(heading);
   if (!ids.length) {
-    box.append(levelNode('p',['序章','第一幕'].includes(scene.章节) ? '此处尚未接入已知路线。' : '这张图绘到第一幕。'));
+    box.append(levelNode('p',['序章','第一幕'].includes(scene.章节) ? '此处尚未接入已知路线。' : '此处尚未登记已知路线。'));
     return;
   }
   if (!ids.includes(selectedMapPlace)) selectedMapPlace = map.current ?? ids[0];
@@ -5620,7 +5643,12 @@ function hudPhoto(source) {
   return image;
 }
 
+let act2NpcView = null;
 function hudNpcPortrait(name, chapter, encounter = false) {
+  const v=act2NpcView;
+  if(chapter === '第二幕' && v?.index?.nameKey(name)) {
+    return v.index.resolve(name,v.state,v.evidence,v.custom(name))?.src || '';
+  }
   const alias = name.trim().normalize('NFKC').toLowerCase();
   if (!Object.hasOwn(npcAliases, alias)) return '';
   const [image, revealedChapter, encounterOnly] = npcImages[npcAliases[alias]];
@@ -5652,6 +5680,10 @@ function hudCompanionPortrait(name, actor, draft, chapter) {
     const knownOfficial = name === '邪念' && (savedRoute === 'white_dragonborn' ||
       (actor.当前顾虑或秘密 ?? '').includes('路线：官方默认'));
     if (knownOfficial) return (savedRoute === 'white_dragonborn' && cleanPortrait(durge.avatarDataUrl)) || officialDarkUrgePortrait;
+  }
+  if (chapter==='第二幕' && act2NpcView?.index?.nameKey(name)) {
+    const ext=act2NpcView.index.resolve(name,act2NpcView.state,act2NpcView.evidence,act2NpcView.custom(name));
+    return ext?.src || '';
   }
   return companionPortrait(name) || hudNpcPortrait(name, chapter);
 }
@@ -5848,7 +5880,9 @@ function renderEncounter(encounter, chapter, result) {
     unit.状态与专注 && unit.状态与专注 !== '正常' ? [unit.状态与专注,'violet'] : null,
     unit.备注,
   ]), active ? '暂无临时参战单位' : '',
-    name => companionPortrait(name) || hudNpcPortrait(name, chapter, true),
+    name => chapter==='第二幕'&&act2NpcView?.index?.nameKey(name)
+      ? hudNpcPortrait(name,chapter,true)
+      : companionPortrait(name) || hudNpcPortrait(name, chapter, true),
     name => [hpMeter(units.find(unit => unit.名称 === name).生命值)]);
 }
 
@@ -5858,6 +5892,11 @@ function render() {
   hudGenerating = hudNativeGenerating(hudGenerating);
   const variables = getVariables({ type: 'message', message_id: messageId });
   const state = variables.stat_data;
+  const shared=window.parent[Symbol.for('bg3.act2NpcPortraits.7318.v1')];
+  act2NpcView=state?.世界与场景?.章节==='第二幕'&&shared ? {
+    index:shared,state,custom:shared.userPortraits(window.parent,ctx),
+    evidence:shared.evidence(ctx?.chat?.slice(Math.max(0,messageId-13),hudGenerating?messageId:messageId+1)??[])
+  } : null;
   const player = state?.主角;
   document.getElementById('bg3-status-hud').setAttribute('data-origin-skin', originSkin(player?.出身类型, player?.原作起源ID));
   levelRefreshState = state;
@@ -6111,7 +6150,8 @@ function render() {
     const unit=state.当前遭遇?.战斗中 && state.当前遭遇.参战单位.find(row => row.名称 === name && row.阵营 === '友军');
     const hp=unit?.生命值;
     return [name,[ally.状态,ally.状态 === '随行' ? 'mint' : 'gold'],hp && `战斗友军 · 生命 ${hp.当前}/${hp.最大}`,ally.备注].filter(Boolean);
-  }), '暂无临时友方');
+  }), '暂无临时友方', name => scene.章节==='第二幕'&&activeHudTab==='team'
+    ? hudNpcPortrait(name,scene.章节) : '');
   tileList('hud-relations', Object.entries(state.人际与家人 ?? {}).map(([name,item]) =>
     [name,attitudeBadge(item.态度阶位),[item.类别,item.关系称谓,item.所在地].filter(Boolean).join(' · '),item.当前状态]),
     '暂无亲友档案', name => {
@@ -6119,7 +6159,9 @@ function render() {
       const custom = portraitDraft?.relations?.find(person => name === person.name.trim());
       if (custom) return cleanPortrait(custom.avatarDataUrl);
       if (/尚未相遇|素未谋面|尚未见面/.test(state.人际与家人[name].当前状态)) return '';
-      return companionPortrait(name) || hudNpcPortrait(name, scene.章节);
+      return scene.章节==='第二幕'&&act2NpcView?.index?.nameKey(name)
+        ? hudNpcPortrait(name,scene.章节)
+        : companionPortrait(name) || hudNpcPortrait(name, scene.章节);
     });
   const quests = state.任务与剧情标记;
   const taskGroups = orderedTasks(quests?.活跃任务);
@@ -6498,13 +6540,22 @@ window.addEventListener('pagehide', () => {
   clearTimeout(dockRetry);
   for (const listener of listeners) listener?.stop?.();
 }, { once: true });
-configureAct1Map(mapCopy);
+const act2MapLayer={"id":"act2_shadow","title":"第二幕 · 幽影诅咒之地","shortTitle":"幽影诅咒之地","subtitle":"两处入口、终焉光芒与月出之塔","act":"第二幕"};
+const openingNodes=[{"id":"a2_pass_entry","layer":"act2_shadow","name":"幽影诅咒之地·山隘入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·山隘入口","影诅之地·山隘入口","山隘入口","幽影诅咒之地山隘入口"],"x":82,"y":34,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向西穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·山隘入口","travelAction":"我前往幽影诅咒之地·山隘入口，留意沿途阻碍。"},{"id":"a2_ud_entry","layer":"act2_shadow","name":"幽影诅咒之地·升降机入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·升降机入口","影诅之地·升降机入口","升降机入口","幽暗地域升降机入口","幽影诅咒之地升降机入口"],"x":43,"y":18,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向南穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·升降机入口","travelAction":"我前往幽影诅咒之地·升降机入口，留意沿途阻碍。"},{"id":"a2_inn","layer":"act2_shadow","name":"终焉光芒旅店","worldbookId":"WB-LOC-A2-SHADOW","aliases":["终焉光芒旅店","终焉光芒","最后的曙光旅店","终末光芒旅店","终焉光芒旅店·门口","终焉光芒旅店·庭院","终焉光芒旅店·码头","终焉光芒旅店码头"],"x":37,"y":34,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_ud_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"经渡口与废墟进入深影","crossLayer":false,"openCondition":"离开屏障，进入雷文斯前另备深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"终焉光芒旅店","travelAction":"我前往终焉光芒旅店，留意沿途阻碍。"},{"id":"a2_reithwin","layer":"act2_shadow","name":"雷文斯小镇","worldbookId":"WB-LOC-A2-SHADOW","aliases":["雷文斯小镇","雷文斯","雷文斯镇","雷斯文","雷斯文小镇","雷斯文镇","里斯文","里斯文小镇","里斯文镇"],"x":42,"y":59,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_ud_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_inn","travelTime":"退往终焉光芒旅店","crossLayer":false,"openCondition":"屏障仍在时可依托旅店避难。"},{"to":"a2_moonrise","travelTime":"循道路抵达塔门","crossLayer":false,"openCondition":"先有有效深影防护；是否放行取决于塔门现场。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"雷文斯小镇","travelAction":"我前往雷文斯小镇，留意沿途阻碍。"},{"id":"a2_moonrise","layer":"act2_shadow","name":"月出之塔","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔","月出塔","月出之塔·门厅","月出之塔·塔门","月出之塔门厅","月出之塔塔门","月出之塔·大殿","月出之塔大殿"],"x":37,"y":77,"neighbors":[{"to":"a2_reithwin","travelTime":"撤回雷文斯方向","crossLayer":false,"openCondition":"队伍离塔后仍需留意深影。"},{"to":"a2_dungeon","travelTime":"塔内下行阶梯","crossLayer":false,"openCondition":"先进入月出之塔，再处理通往地牢的通行权限。","needs":"tower"}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔","travelAction":"我前往月出之塔，留意沿途阻碍。"},{"id":"a2_dungeon","layer":"act2_shadow","name":"月出之塔地牢","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢"],"x":63,"y":83,"neighbors":[{"to":"a2_moonrise","travelTime":"沿地牢阶梯返回","crossLayer":false,"openCondition":"原路可回塔内，若有封锁以现场为准。","needs":"tower"},{"to":"a2_inn","travelTime":"经地牢水道乘船","crossLayer":false,"openCondition":"水路与小船实际可用时，才可乘船撤往旅店码头。","needs":"boat"}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔地牢","travelAction":"我前往月出之塔地牢，留意沿途阻碍。"}];
+const openingCrossroads=[["a1_pass",{"to":"a2_pass_entry","travelTime":"越过山隘","crossLayer":true,"openCondition":"实际越过山路边界后抵达。","needs":"act2-cross"}],["ud_grymforge",{"to":"a2_ud_entry","travelTime":"搭乘复仇之炉升降机","crossLayer":true,"openCondition":"队伍乘升降机实际抵达地面后进入第二幕。","needs":"act2-cross"}]];
+const fullNodes=[{"id":"a2_house_healing","layer":"act2_shadow","name":"治疗院","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["治疗院","疗愈之屋","雷文斯治疗院","治疗院·手术室","马鲁斯的手术室"],"x":29,"y":55,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"治疗院","travelAction":"我前往治疗院，先确认路况并留意队伍的安全。"},{"id":"a2_waning_moon","layer":"act2_shadow","name":"残月酒馆","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["残月酒馆","残月酒馆酒窖","雷文斯酒馆","雷文斯小镇·残月酒馆"],"x":45,"y":65,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"残月酒馆","travelAction":"我前往残月酒馆，先确认路况并留意队伍的安全。"},{"id":"a2_tollhouse","layer":"act2_shadow","name":"雷文斯征收所","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["雷文斯征收所","雷文斯收费站","征收所","征收所·金库"],"x":55,"y":61,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"雷文斯征收所","travelAction":"我前往雷文斯征收所，先确认路况并留意队伍的安全。"},{"id":"a2_lakeside","layer":"act2_shadow","name":"湖畔传送门","worldbookId":"WB-QST-A2-CURSE","aliases":["湖畔传送门","终焉光芒旅店·湖畔","传送门湖岸","湖畔守门处","湖畔"],"x":26,"y":42,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"湖畔传送门","travelAction":"我前往湖畔传送门，先确认路况并留意队伍的安全。"},{"id":"a2_oliver","layer":"act2_shadow","name":"奥利弗小屋","worldbookId":"WB-QST-A2-CURSE","aliases":["奥利弗小屋","阴郁小屋","奥利弗的阴郁小屋","阴影裂隙小屋"],"x":58,"y":47,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"奥利弗小屋","travelAction":"我前往奥利弗小屋，先确认路况并留意队伍的安全。"},{"id":"a2_mausoleum","layer":"act2_shadow","name":"索姆大陵墓","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["索姆大陵墓","大陵墓","索姆大陵墓入口","索姆家族陵墓","索姆大陵墓·壁画门"],"x":40,"y":47,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"索姆大陵墓","travelAction":"我前往索姆大陵墓，先确认路况并留意队伍的安全。"},{"id":"a2_gauntlet","layer":"act2_shadow","name":"莎尔试炼场","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["莎尔试炼场","莎尔神殿","莎尔试炼","莎尔试炼·银蓝水池","莎尔试炼场·银蓝水池","寂静图书馆","莎尔试炼场·寂静图书馆","神殿西侧密室","莎尔神殿东翼"],"x":48,"y":43,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"莎尔试炼场","travelAction":"我前往莎尔试炼场，先确认路况并留意队伍的安全。"},{"id":"a2_shadowfell","layer":"act2_shadow","name":"堕影冥界","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["堕影冥界","暗影之地·牢笼祭坛","堕影冥界·暗夜之歌祭坛","影界祭坛","堕影冥界祭坛"],"x":53,"y":33,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"堕影冥界","travelAction":"我前往堕影冥界，先确认路况并留意队伍的安全。"},{"id":"a2_rooftop","layer":"act2_shadow","name":"月出之塔屋顶","worldbookId":"WB-LOC-A2-ASSAULT","aliases":["月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口"],"x":30,"y":74,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"月出之塔屋顶","travelAction":"我前往月出之塔屋顶，先确认路况并留意队伍的安全。"},{"id":"a2_colony","layer":"act2_shadow","name":"夺心魔殖民地","worldbookId":"WB-LOC-A2-COLONY","aliases":["夺心魔殖民地","殖民地","月出塔底血肉深渊","夺心魔殖民地·血肉深渊","夺心魔殖民地·神经囚舱区","夺心魔殖民地·骨坛","深渊骨坛","夺心魔殖民地骨坛","夺心魔殖民地神经囚舱区"],"x":40,"y":89,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"夺心魔殖民地","travelAction":"我前往夺心魔殖民地，先确认路况并留意队伍的安全。"},{"id":"a2_exit","layer":"act2_shadow","name":"通往博德之门的官道","worldbookId":"WB-END-A2-HANDOFF","aliases":["通往博德之门的官道","博德之门官道","月出之塔西侧大道","月出之塔西侧官道","幽影诅咒之地·西侧边界","幽影诅咒之地西侧边界","第二幕西侧出口"],"x":15,"y":66,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"通往博德之门的官道","travelAction":"我前往通往博德之门的官道，先确认路况并留意队伍的安全。"},{"id":"a3_rivington","layer":"act3_rivington","name":"利文顿","worldbookId":"WB-END-A2-HANDOFF","aliases":["利文顿","利文顿前哨","利文顿前哨营地","利文顿·前哨营地","龙息路口","利文顿入口"],"x":40,"y":48,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"利文顿","travelAction":"我前往利文顿，先确认路况并留意队伍的安全。"}];
+const fullEdges=[["a2_reithwin",{"to":"a2_house_healing","travelTime":"穿巷至治疗院","crossLayer":false,"openCondition":"穿巷至治疗院，以现场为准。","needs":"deep"}],["a2_house_healing",{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],["a2_reithwin",{"to":"a2_waning_moon","travelTime":"深入残月酒馆","crossLayer":false,"openCondition":"深入残月酒馆，以现场为准。","needs":"deep"}],["a2_waning_moon",{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],["a2_reithwin",{"to":"a2_tollhouse","travelTime":"前往征收所","crossLayer":false,"openCondition":"前往征收所，以现场为准。","needs":"deep"}],["a2_tollhouse",{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],["a2_inn",{"to":"a2_lakeside","travelTime":"沿旅店湖岸查看","crossLayer":false,"openCondition":"沿旅店湖岸查看，以现场为准。","needs":"shore"}],["a2_lakeside",{"to":"a2_inn","travelTime":"沿湖岸返回旅店","crossLayer":false,"openCondition":"沿湖岸返回旅店，以现场为准。","needs":"shallow"}],["a2_reithwin",{"to":"a2_oliver","travelTime":"查探阴郁小屋","crossLayer":false,"openCondition":"查探阴郁小屋，以现场为准。","needs":"deep"}],["a2_oliver",{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],["a2_reithwin",{"to":"a2_mausoleum","travelTime":"沿荒冢路到大陵墓","crossLayer":false,"openCondition":"沿荒冢路到大陵墓，以现场为准。","needs":"deep"}],["a2_mausoleum",{"to":"a2_reithwin","travelTime":"退回雷文斯","crossLayer":false,"openCondition":"退回雷文斯，以现场为准。","needs":"deep"}],["a2_mausoleum",{"to":"a2_gauntlet","travelTime":"沿大陵墓机关暗道下行","crossLayer":false,"openCondition":"沿大陵墓机关暗道下行，以现场为准。","needs":"trial"}],["a2_gauntlet",{"to":"a2_mausoleum","travelTime":"沿壁画门原路返回","crossLayer":false,"openCondition":"沿壁画门原路返回，以现场为准。","needs":"trial-return"}],["a2_gauntlet",{"to":"a2_shadowfell","travelTime":"真正越过银蓝水池","crossLayer":false,"openCondition":"不可逆；先明确确认入池，正式结算后更新地图。","needs":"story-pool","oneWay":true}],["a2_shadowfell",{"to":"a2_gauntlet","travelTime":"离开堕影冥界","crossLayer":false,"openCondition":"艾琳命运确定后由剧情结算原路返回。","needs":"story-pool-return","oneWay":true}],["a2_moonrise",{"to":"a2_rooftop","travelTime":"沿高塔推进至屋顶","crossLayer":false,"openCondition":"沿高塔推进至屋顶，以现场为准。","needs":"assault"}],["a2_rooftop",{"to":"a2_moonrise","travelTime":"退回月出之塔","crossLayer":false,"openCondition":"退回月出之塔，以现场为准。","needs":"roof-return"}],["a2_rooftop",{"to":"a2_colony","travelTime":"跃入血肉裂口","crossLayer":false,"openCondition":"屋顶战已结算；由剧情确认实际跃入，不可原路退场。","needs":"story-colony","oneWay":true}],["a2_colony",{"to":"a2_moonrise","travelTime":"通过返塔传送门","crossLayer":false,"openCondition":"使徒已败且第一枚耐色石入手，实际穿过返塔门后结算。","needs":"story-return","oneWay":true}],["a2_moonrise",{"to":"a2_exit","travelTime":"沿西行官道至边界","crossLayer":false,"openCondition":"殖民地终战返塔后，沿西行官道前往边界；还未进入第三幕。","needs":"story-road","oneWay":true}],["a2_exit",{"to":"a2_moonrise","travelTime":"回月出之塔战后整备","crossLayer":false,"openCondition":"未真正跨幕时，可沿官道回到月出之塔。","needs":"post-return"}],["a2_exit",{"to":"a3_rivington","travelTime":"真正越过西侧边界","crossLayer":true,"openCondition":"完成第二幕收束；剧情确认走过西侧边界进入利文顿。","needs":"story-third","oneWay":true}]];
+fullEdges.push(["a2_moonrise",{"to":"a2_colony","travelTime":"由大厅沿神经通道进入","crossLayer":false,"openCondition":"仅交付艾琳分支，由剧情核实护送或触手卷入后结算；不可选普通通行。","needs":"story-hall-colony","oneWay":true}]);
+const extraAliases={"a2_moonrise":["月出之塔·战后大厅","月出之塔战后大厅","月出之塔·大殿","月出塔·主厅","月出之塔大殿","月出之塔接见厅","月出之塔·接见厅","审判大厅","月出之塔审判大厅","月出之塔·审判大厅","月出之塔门厅","月出之塔巴尔萨泽密室","月出之塔·巴尔萨泽密室","月出之塔·巴尔萨泽房间","主厅","接见厅","巴尔萨泽密室","巴尔萨泽房间"]};
+configureAct1Map({...mapCopy,layers:[...mapCopy.layers,act2MapLayer,{"id":"act3_rivington","title":"第三幕 · 利文顿","shortTitle":"利文顿","subtitle":"第三幕交接记录","act":"第三幕"}],nodes:[...mapCopy.nodes.map(node=>{const edge=openingCrossroads.find(([id])=>id===node.id)?.[1];return edge?{...node,neighbors:[...node.neighbors,edge],actExitBoundary:edge.openCondition}:node;}),...openingNodes,...fullNodes].map(n=>({...n,aliases:[...(n.aliases??[]),...(extraAliases[n.id]??[])],neighbors:[...n.neighbors,...fullEdges.filter(([id])=>id===n.id).map(([,e])=>e)]}))});
 if (typeof raceCatalog !== 'undefined') configureRaceCatalog(raceCatalog);
 if (document.createElement) {
   mountLevelWorkshop();
   mountAdventure();
   getLevel('review-worldbook').onclick = () => window.parent.dispatchEvent(new CustomEvent('bg3-worldbook:review'));
 }
+window.parent.addEventListener('bg3:act2-npc-portraits-ready',()=>{if(!disposed)render();},{signal:handlers.signal});
+window.parent.addEventListener('bg3-journal-prefs',()=>{if(!disposed&&act2NpcView)render();},{signal:handlers.signal});
 render();
 loadControls();
 

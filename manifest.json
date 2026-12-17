@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.3-cdn.6",
-  "cardVersion": "1.0.3",
-  "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-clean4",
-  "builtAt": "2026-12-15T18:13:47.305Z",
-  "bytes": 16596923,
+  "releaseTag": "v1.0.4-cdn.1",
+  "cardVersion": "1.0.4",
+  "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-clean4-act2",
+  "builtAt": "2026-12-17T17:15:45.503Z",
+  "bytes": 19569412,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -41,6 +41,10 @@
     "assets/maps/wilderness.webp": {
       "bytes": 155840,
       "sha256": "4b0c1a31b98e5f2fad9d0960d855da316ca6a476d92298bec46d0d380e7d9530"
+    },
+    "assets/portraits/act2-sources.jsonl": {
+      "bytes": 32764,
+      "sha256": "6a437d324c064459dd6bb5ac53e88dabb65aa8efe9efb4907850a4b20ea8dbf1"
     },
     "assets/portraits/companions-index.json": {
       "bytes": 601,
@@ -91,20 +95,36 @@
       "sha256": "4250b93e321d313c02683a12e3a87ca20d90571fbaed84d1f0e5e8770ca9c2f9"
     },
     "assets/portraits/npc-index.json": {
-      "bytes": 27346,
-      "sha256": "d7de293612436b955e4fd67fa53c7a361c21223b4f04b31281418475bc8f63d1"
+      "bytes": 82326,
+      "sha256": "228a422cbabb52517f685536f55e64e3e43f3a67780a15f463ec1d7bf655b5c6"
     },
     "assets/portraits/npc/alfira.webp": {
       "bytes": 4654,
       "sha256": "aac1d8dedb80be5d078191e28ae617f5a35d5e2e8a912502b313ef7d2c3704a6"
     },
+    "assets/portraits/npc/apostle-of-myrkul.webp": {
+      "bytes": 10568,
+      "sha256": "51c0e220a3415861328121ad8d80e693cb016514d752fab1f9e5665f71763caa"
+    },
     "assets/portraits/npc/arabella.webp": {
       "bytes": 3694,
       "sha256": "153293a7132fa72556442e091f0ae302da34ba2f73dc1e83a75ee51308ac757c"
     },
+    "assets/portraits/npc/araj.webp": {
+      "bytes": 7002,
+      "sha256": "993cd87be0fb6c2a09661db1956c006cadcddb798ad5bd8c7fc6d09dd44b6b15"
+    },
     "assets/portraits/npc/arron.webp": {
       "bytes": 6986,
       "sha256": "3237faf6447cca758a89a74c53a4702f72f1794b8231c22289cb7e64a720079a"
+    },
+    "assets/portraits/npc/aylin-captive.webp": {
+      "bytes": 9232,
+      "sha256": "24278846f0f57e4f8ba9b83de6a26edce470ab84e98a2028c823062f5620c91e"
+    },
+    "assets/portraits/npc/balthazar.webp": {
+      "bytes": 10700,
+      "sha256": "bd95d9483ed91f94adfebc7d155ac59c1c0bc8096e3d77cdd00cce56aca4f54f"
     },
     "assets/portraits/npc/barcus.webp": {
       "bytes": 2784,
@@ -113,6 +133,10 @@
     "assets/portraits/npc/bernard.webp": {
       "bytes": 5626,
       "sha256": "a80b6e9f0ec0afa8a1d06fbd5ddf9d85aa3f95a03a0beae183c638c1e33a4aa4"
+    },
+    "assets/portraits/npc/bex.webp": {
+      "bytes": 8944,
+      "sha256": "3a25591499e618dd3f4eeec3f9af0e12d0e0d13914531595db3bed90427e4cc5"
     },
     "assets/portraits/npc/blurg.webp": {
       "bytes": 5414,
@@ -126,6 +150,10 @@
       "bytes": 4460,
       "sha256": "f1d6d372c8963bdd9b4a0ec5a48de3b5f44d2ade1ca3ffc7dff804ffee93147c"
     },
+    "assets/portraits/npc/cal.webp": {
+      "bytes": 4032,
+      "sha256": "bc49eb25ae816089aad781fec92a6ce34f3bd69014eba2dbcaf79947f4138c7a"
+    },
     "assets/portraits/npc/cazador.webp": {
       "bytes": 6672,
       "sha256": "58e949c6a097d381f8cbb0f0ea92f03cdf88eb6cea239832bd1e2a91766b59a0"
@@ -134,6 +162,10 @@
       "bytes": 4758,
       "sha256": "c222c671d8109120f5ce35d620d13184467d836840ea22c11ad693dea0299e02"
     },
+    "assets/portraits/npc/danis.webp": {
+      "bytes": 7964,
+      "sha256": "74cc1164e78324b807ede1a6e17f9128ae13d4300f7c1c91eae9c688b8d122e0"
+    },
     "assets/portraits/npc/derryth.webp": {
       "bytes": 3554,
       "sha256": "40d109a3222b45059a4a39a6be5d7f10579e5d851e3185c2cada6f2dda4940ff"
@@ -141,6 +173,10 @@
     "assets/portraits/npc/dror-ragzlin.webp": {
       "bytes": 5318,
       "sha256": "a4e807fcef4fa48fb16e110b504a35205a09433d0584ffa45890b8395932ea0e"
+    },
+    "assets/portraits/npc/elminster.webp": {
+      "bytes": 7942,
+      "sha256": "de4df96267684f0f8afb5d55c14ae778f6aaa8ee0fe2b01f7be3d5328d5a5a31"
     },
     "assets/portraits/npc/esther.webp": {
       "bytes": 4808,
@@ -153,6 +189,10 @@
     "assets/portraits/npc/florrick.webp": {
       "bytes": 5578,
       "sha256": "151605036e35a38fda07d51b036b24a8fea0b3b346efed824a26db5ca19418a6"
+    },
+    "assets/portraits/npc/gerringothe-thorm.webp": {
+      "bytes": 13466,
+      "sha256": "ee967ffe5bddb357e72024250a1b8251305704b0cf8c1eeb3425c183c3c3440d"
     },
     "assets/portraits/npc/giant-eagle.webp": {
       "bytes": 6376,
@@ -190,9 +230,21 @@
       "bytes": 8722,
       "sha256": "88fae585a9e31f6bdb336c78ff6ee7c8fe0b5b3c08dad1a9508c04b02eda07d2"
     },
+    "assets/portraits/npc/isobel.webp": {
+      "bytes": 10058,
+      "sha256": "a476fd60f52daca9d30803982a0edbeb50b782a6c2b9d919d3fca3b911f887e4"
+    },
+    "assets/portraits/npc/justiciar-crusader.webp": {
+      "bytes": 6140,
+      "sha256": "0476f72df6bc1ba6e10cedb282195263dccd1b56dd47f9d8ffd4c5f382cbba14"
+    },
     "assets/portraits/npc/kagha.webp": {
       "bytes": 7028,
       "sha256": "75dfd68b9edb6f646c006325c523dcead87acbf7bb62f664dd1e5cdd7b0926a4"
+    },
+    "assets/portraits/npc/karniss.webp": {
+      "bytes": 8590,
+      "sha256": "1055e13c1e4f80c6fdbd4f22ecf4b2d5c086c1f852786c56db833dff8ecb65e5"
     },
     "assets/portraits/npc/ketheric.webp": {
       "bytes": 8626,
@@ -201,6 +253,22 @@
     "assets/portraits/npc/kobold.webp": {
       "bytes": 10692,
       "sha256": "7b68bf11a9183a4699f88677cb9ae19cf972a9809af5c82f2bfa8ae99bb671af"
+    },
+    "assets/portraits/npc/lakrissa.webp": {
+      "bytes": 12378,
+      "sha256": "75b86e1f6fa07be22bcbb26496daf152a98ec6bc79f6d88c12058e68241e245c"
+    },
+    "assets/portraits/npc/lann-tarv.webp": {
+      "bytes": 6476,
+      "sha256": "7cc237032bafd09defa373fe44185dab8cc89f2fd9acba86886643aa693d85c4"
+    },
+    "assets/portraits/npc/malus-thorm.webp": {
+      "bytes": 5370,
+      "sha256": "a6512fac39c6e641b9d5310f63f8322856e5c63c4e6018903447ba21b84ace7d"
+    },
+    "assets/portraits/npc/marcus.webp": {
+      "bytes": 7206,
+      "sha256": "6cb9cb077d4c036d712c29d2fddfc5cd4182981936cc22ab4f301d2ec4737be5"
     },
     "assets/portraits/npc/mayrina.webp": {
       "bytes": 4376,
@@ -225,6 +293,10 @@
     "assets/portraits/npc/nere.webp": {
       "bytes": 6930,
       "sha256": "48060dc79a57e921ee298299cc06b5cfd84834d19e03958aaac455358c124587"
+    },
+    "assets/portraits/npc/nessa.webp": {
+      "bytes": 3090,
+      "sha256": "bbb33ca9b92169e3c96ac0b564ff6f7a60a5c129f42c4b27630f26851c6559ce"
     },
     "assets/portraits/npc/ogre.webp": {
       "bytes": 7588,
@@ -262,6 +334,10 @@
       "bytes": 7412,
       "sha256": "a7ecf7d443b4288e002da9d0b9af55216bea80274126e3e307a04c9f05ca8154"
     },
+    "assets/portraits/npc/roah-moonglow.webp": {
+      "bytes": 8332,
+      "sha256": "caf62ea69f5cae1f3423891775b9229ee618d43697b04afd447a6a13841dc9df"
+    },
     "assets/portraits/npc/sazza.webp": {
       "bytes": 3502,
       "sha256": "775f88cf228593158e166da5dfed64dd3ec368b8bc1dac7c866c7fcebb2aff0d"
@@ -274,6 +350,10 @@
       "bytes": 7356,
       "sha256": "21260d3d9998f5e594cf735b3a171df703c6c40c880fa52b680662c29660619e"
     },
+    "assets/portraits/npc/scrying-eye.webp": {
+      "bytes": 3654,
+      "sha256": "1e7fd6563a814bdb92f5fbdcdcb001a922d803fd92e7db87e3e0bc11e8619684"
+    },
     "assets/portraits/npc/sovereign-glut.webp": {
       "bytes": 6996,
       "sha256": "45c7e4619f563a02dd9baf71fd2905d07e738854bb654e4573709ba627c9f855"
@@ -285,6 +365,10 @@
     "assets/portraits/npc/spectator.webp": {
       "bytes": 4712,
       "sha256": "421ef9c013d37426cf16518ae99773b73c91ff4c1b71b5552c01f8c98763a059"
+    },
+    "assets/portraits/npc/thisobald-thorm.webp": {
+      "bytes": 13466,
+      "sha256": "4c51137ece3c430c4a3b112f74d71b0dd2826d32413f1203f3c01123d296d3a4"
     },
     "assets/portraits/npc/thulla.webp": {
       "bytes": 4196,
@@ -310,9 +394,17 @@
       "bytes": 3616,
       "sha256": "810219a25a07d86252fd420a55ac06b25539957f31d0721eed650b254a505927"
     },
+    "assets/portraits/npc/wulbren.webp": {
+      "bytes": 5400,
+      "sha256": "024080aa43aa63240b83641d014fabe4be467e1c80a4a48ac3411317b9b66b2c"
+    },
     "assets/portraits/npc/zevlor.webp": {
       "bytes": 9172,
       "sha256": "86577b1e8973d15c8d246afc7c33b0186e4a60b9f91753c6a61ecc93cdac2b7d"
+    },
+    "assets/portraits/npc/zrell.webp": {
+      "bytes": 9702,
+      "sha256": "8a2d1274d2bacb3fdabe228e2b0de8e8e78594fbc724b4f1689145b87a947948"
     },
     "assets/portraits/story/astarion.webp": {
       "bytes": 549018,
@@ -447,12 +539,12 @@
       "sha256": "0f66dc01a88c49c313fd9db5be587960dc8465b6619fdf79ac02bc2291d64e6f"
     },
     "data/progression-rules.json": {
-      "bytes": 119751,
-      "sha256": "3f02831bb8a2233b0badfb9cbce284a6824d9054979dc7edf3d1e3f03b049c31"
+      "bytes": 180314,
+      "sha256": "35e05f5fc378917929cc2f411c0a6f1733826ba946c1a24d57d0c9f30dec3b45"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 457669,
-      "sha256": "84acfeef44d2103f8574eac06ff3a1903a7c27684206c164803c3fef6d55e4f5"
+      "bytes": 567993,
+      "sha256": "dd9fd5c5608a196814911917b68a0b558e652f5aa4baf09a31dc7dac2dacebd5"
     },
     "runtime/story-reader.css": {
       "bytes": 85348,
@@ -483,20 +575,24 @@
       "sha256": "6848f2b65c39b1f3f60700a9a3522a26c9de892c9e1dd4c03a65886a3483d23d"
     },
     "ui/status-hud.js": {
-      "bytes": 380506,
-      "sha256": "dd4546ce9eb42260967ade5aa9ad4da804bba46d403b61080cb8014c7546e691"
+      "bytes": 400252,
+      "sha256": "ee20fac865011f486536b03e8458673b1b469ccfdea25728de6790d49eebf588"
     },
     "updater/latest.json": {
-      "bytes": 3193,
-      "sha256": "c2cfd144479cc03b33c08fb54f44c32d6563b6a4ead99885fa6ff42f905b9bae"
+      "bytes": 3388,
+      "sha256": "cff0d17230703805c67ace5dad134bfcaa144cf2c818e479e11263ccb9794719"
     },
     "updater/releases/v1.0.3-cdn.6/components.json": {
       "bytes": 2235525,
       "sha256": "6db11cffa9dd8188c5f6bc417f24455d5e8402f476e3367b4dd0462c35713e26"
     },
+    "updater/releases/v1.0.4-cdn.1/components.json": {
+      "bytes": 2313988,
+      "sha256": "3d196a70bb19b3bb3be0166abb54b3260cdae0f7da2edab65cc3ce74cca76155"
+    },
     "worldbook/worldbook-bundle.json": {
-      "bytes": 1989050,
-      "sha256": "6073a29d47b6bd48f59793b44429e91ce53b1e059ac1122ce6acc99a1b88c985"
+      "bytes": 2189267,
+      "sha256": "c78d8f1dcda892643404da0ce95c4f94ee4b7bb149b576240fc8374e4959b4fe"
     }
   }
 }
