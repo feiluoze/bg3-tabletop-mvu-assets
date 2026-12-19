@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.1.0-cdn.2",
+  "releaseTag": "v1.1.0-cdn.3",
   "cardVersion": "1.1.0",
   "worldbookVersion": "bg3-tabletop-mvu-1.1",
   "builtAt": "2026-12-19T08:27:00.000Z",
-  "bytes": 18827694,
+  "bytes": 18827718,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -688,11 +688,11 @@
     },
     "updater/latest.json": {
       "bytes": 463,
-      "sha256": "126f097ea197092380dc33d485c06de8a00dc21c2105503fcf70ec833a1be272"
+      "sha256": "1a918b158433e1e1a1cf849dc85fbd0ca6e405fc8aea0516ead32b6dd733d7e8"
     },
-    "updater/releases/v1.1.0-cdn.2/components.json": {
-      "bytes": 2420593,
-      "sha256": "4f431cb4a7e8f8d928b3f3efef9f208d9fcc7f42e3162b8895ad7557a9f16c9a"
+    "updater/releases/v1.1.0-cdn.3/components.json": {
+      "bytes": 2420617,
+      "sha256": "5f073ae68327d6c2703563c26ed74554493b9a46f1878ea3dcbc8e6d947e4d60"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 2298764,
