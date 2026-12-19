@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "project": "bg3-tabletop-mvu-card-1.1",
+  "release": "v1.1.0-cdn.4",
+  "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
+  "componentsSha256": "dc99745afb62e7234cb2b6b442f23fdbd36b2d3dfb841d7606123a9bc52514fa",
+  "releases": {
+    "v1.1.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
+      "componentsSha256": "dc99745afb62e7234cb2b6b442f23fdbd36b2d3dfb841d7606123a9bc52514fa"
+    }
+  }
+}
