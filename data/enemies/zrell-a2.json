@@ -1,0 +1,42 @@
+{
+  "id": "zrell-a2",
+  "name": "泽瑞尔",
+  "aliases": [
+    "门徒泽瑞尔",
+    "泽'瑞尔",
+    "门徒泽'瑞尔"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_moonrise",
+    "月出之塔",
+    "月出之塔大厅"
+  ],
+  "core": {
+    "hp": 145,
+    "ac": 15
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "灵能黑洞",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "寒冰锥",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "镜像术",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "火焰护盾：寒冰",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "法术反制",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

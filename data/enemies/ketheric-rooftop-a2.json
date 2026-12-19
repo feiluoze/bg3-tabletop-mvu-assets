@@ -1,0 +1,38 @@
+{
+  "id": "ketheric-rooftop-a2",
+  "name": "凯瑟里克·索姆",
+  "aliases": [
+    "凯瑟里克"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_rooftop",
+    "月出之塔屋顶",
+    "月出之塔·屋顶",
+    "月出塔屋顶",
+    "塔顶"
+  ],
+  "core": {
+    "hp": 230,
+    "ac": 22
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "守护光环",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "致命命令",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "孵化死亡",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "至圣斩",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

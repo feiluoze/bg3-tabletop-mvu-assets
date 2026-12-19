@@ -1,0 +1,28 @@
+{
+  "id": "mindflayer-colony-a2",
+  "name": "夺心魔奥术师",
+  "aliases": [
+    "骨坛夺心魔奥术师"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_colony_core",
+    "骨坛",
+    "夺心魔殖民地·骨坛"
+  ],
+  "core": {
+    "hp": 110,
+    "ac": 15
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "心灵震爆",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "支配类人",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

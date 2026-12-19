@@ -1,0 +1,1951 @@
+{
+  "calibration": {
+    "reason": "Supplement route levels did not use the selected 128k curve.",
+    "act1": 0.42,
+    "act2Core": 0.345,
+    "act2Optional": 2,
+    "act2FourDistinctAdditionalExplorations": 1800
+  },
+  "mode": "Compact",
+  "xpTable": [
+    {
+      "level": 1,
+      "totalXp": 0,
+      "nextXp": 300
+    },
+    {
+      "level": 2,
+      "totalXp": 300,
+      "nextXp": 600
+    },
+    {
+      "level": 3,
+      "totalXp": 900,
+      "nextXp": 1300
+    },
+    {
+      "level": 4,
+      "totalXp": 2200,
+      "nextXp": 2800
+    },
+    {
+      "level": 5,
+      "totalXp": 5000,
+      "nextXp": 3000
+    },
+    {
+      "level": 6,
+      "totalXp": 8000,
+      "nextXp": 3000
+    },
+    {
+      "level": 7,
+      "totalXp": 11000,
+      "nextXp": 3000
+    },
+    {
+      "level": 8,
+      "totalXp": 14000,
+      "nextXp": 4000
+    },
+    {
+      "level": 9,
+      "totalXp": 18000,
+      "nextXp": 5000
+    },
+    {
+      "level": 10,
+      "totalXp": 23000,
+      "nextXp": 7000
+    },
+    {
+      "level": 11,
+      "totalXp": 30000,
+      "nextXp": 7500
+    },
+    {
+      "level": 12,
+      "totalXp": 37500,
+      "nextXp": 7700
+    },
+    {
+      "level": 13,
+      "totalXp": 45200,
+      "nextXp": 8500
+    },
+    {
+      "level": 14,
+      "totalXp": 53700,
+      "nextXp": 9300
+    },
+    {
+      "level": 15,
+      "totalXp": 63000,
+      "nextXp": 11000
+    },
+    {
+      "level": 16,
+      "totalXp": 74000,
+      "nextXp": 12000
+    },
+    {
+      "level": 17,
+      "totalXp": 86000,
+      "nextXp": 13000
+    },
+    {
+      "level": 18,
+      "totalXp": 99000,
+      "nextXp": 14000
+    },
+    {
+      "level": 19,
+      "totalXp": 113000,
+      "nextXp": 15000
+    },
+    {
+      "level": 20,
+      "totalXp": 128000,
+      "nextXp": 0
+    }
+  ],
+  "legacy": [
+    {
+      "level": 1,
+      "totalXp": 0,
+      "nextXp": 300
+    },
+    {
+      "level": 2,
+      "totalXp": 300,
+      "nextXp": 600
+    },
+    {
+      "level": 3,
+      "totalXp": 900,
+      "nextXp": 1800
+    },
+    {
+      "level": 4,
+      "totalXp": 2700,
+      "nextXp": 3800
+    },
+    {
+      "level": 5,
+      "totalXp": 6500,
+      "nextXp": 7500
+    },
+    {
+      "level": 6,
+      "totalXp": 14000,
+      "nextXp": 9000
+    },
+    {
+      "level": 7,
+      "totalXp": 23000,
+      "nextXp": 11000
+    },
+    {
+      "level": 8,
+      "totalXp": 34000,
+      "nextXp": 14000
+    },
+    {
+      "level": 9,
+      "totalXp": 48000,
+      "nextXp": 16000
+    },
+    {
+      "level": 10,
+      "totalXp": 64000,
+      "nextXp": 21000
+    },
+    {
+      "level": 11,
+      "totalXp": 85000,
+      "nextXp": 15000
+    },
+    {
+      "level": 12,
+      "totalXp": 100000,
+      "nextXp": 4400
+    },
+    {
+      "level": 13,
+      "totalXp": 104400,
+      "nextXp": 5000
+    },
+    {
+      "level": 14,
+      "totalXp": 109400,
+      "nextXp": 5800
+    },
+    {
+      "level": 15,
+      "totalXp": 115200,
+      "nextXp": 6600
+    },
+    {
+      "level": 16,
+      "totalXp": 121800,
+      "nextXp": 7600
+    },
+    {
+      "level": 17,
+      "totalXp": 129400,
+      "nextXp": 8600
+    },
+    {
+      "level": 18,
+      "totalXp": 138000,
+      "nextXp": 9600
+    },
+    {
+      "level": 19,
+      "totalXp": 147600,
+      "nextXp": 11000
+    },
+    {
+      "level": 20,
+      "totalXp": 158600,
+      "nextXp": 0
+    }
+  ],
+  "events": [
+    {
+      "id": "A1-PRO-01",
+      "name": "逃离夺心魔孵化舱并结识莱埃泽尔/我们",
+      "chapter": "第一幕",
+      "places": [
+        "pro_pod",
+        "pro_balcony",
+        "pro_deck",
+        "pro_helm"
+      ],
+      "xp": 145,
+      "authorXp": 350,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "应答器",
+        "螺壳舰",
+        "孵化舱",
+        "我们",
+        "莱埃泽尔"
+      ],
+      "condition": "进入舵室前区域"
+    },
+    {
+      "id": "A1-PRO-02",
+      "name": "螺壳舰舵室脱险（可选击杀扎尔克指挥官）",
+      "chapter": "第一幕",
+      "places": [
+        "pro_helm",
+        "a1_beach"
+      ],
+      "xp": 230,
+      "authorXp": 550,
+      "weight": 5,
+      "category": "剧情里程碑",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "应答器",
+        "神经控制台",
+        "螺壳舰",
+        "迫降"
+      ],
+      "condition": "连接神经控制台迫降剑湾"
+    },
+    {
+      "id": "A1-BCH-01",
+      "name": "坠毁海滩探索与噬脑怪初战",
+      "chapter": "第一幕",
+      "places": [
+        "a1_beach"
+      ],
+      "xp": 210,
+      "authorXp": 500,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "噬脑怪",
+        "海滩残骸",
+        "崖壁"
+      ],
+      "condition": "击败3只噬脑怪或绕行悬崖"
+    },
+    {
+      "id": "A1-BCH-02",
+      "name": "招募早期起源同伴（影心/阿斯代伦/盖尔/莱埃泽尔）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_beach"
+      ],
+      "xp": 250,
+      "authorXp": 600,
+      "weight": 3,
+      "category": "同伴任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "影心",
+        "阿斯代伦",
+        "盖尔",
+        "莱埃泽尔"
+      ],
+      "condition": "完成招募或各自离开"
+    },
+    {
+      "id": "A1-CRY-01",
+      "name": "蔓生废墟与礼拜堂盗贼团（吉姆博克/安多恩）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_crypt"
+      ],
+      "xp": 275,
+      "authorXp": 650,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": "SH-A1-CRY-01",
+      "mutex": null,
+      "targets": [
+        "吉姆博克",
+        "安多恩",
+        "盗贼",
+        "礼拜堂"
+      ],
+      "condition": "劝离或击败盗贼团进入食厅"
+    },
+    {
+      "id": "A1-CRY-02",
+      "name": "探索阴暗墓穴并唤醒守墓人",
+      "chapter": "第一幕",
+      "places": [
+        "a1_crypt"
+      ],
+      "xp": 355,
+      "authorXp": 850,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "守墓人",
+        "石棺",
+        "阴暗墓穴"
+      ],
+      "condition": "击败墓穴抄写员并开启守墓人石棺"
+    },
+    {
+      "id": "A1-GRV-01",
+      "name": "翠绿林地大门保卫战（地精突袭）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_grove"
+      ],
+      "xp": 380,
+      "authorXp": 900,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "林地大门",
+        "地精突袭",
+        "守门地精"
+      ],
+      "condition": "击退门外地精与座狼小队"
+    },
+    {
+      "id": "A1-GRV-02",
+      "name": "林地内部探索与多线情报（赛夫洛/内蒂/卡哈/戴摩/摩尔）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_grove"
+      ],
+      "xp": 335,
+      "authorXp": 800,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "赛夫洛",
+        "内蒂",
+        "卡哈",
+        "摩尔",
+        "戴摩"
+      ],
+      "condition": "获知哈尔辛失踪、荆棘仪式与地精威胁"
+    },
+    {
+      "id": "A1-GRV-03",
+      "name": "林地海岸鸟妖伏击（营救米尔克）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_grove"
+      ],
+      "xp": 275,
+      "authorXp": 650,
+      "weight": 2.5,
+      "category": "营救",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "米尔克",
+        "米尔孔",
+        "鸟妖"
+      ],
+      "condition": "击杀鸟妖救下提夫林男孩米尔克"
+    },
+    {
+      "id": "A1-GRV-04",
+      "name": "调查卡哈与暗影德鲁伊阴谋",
+      "chapter": "第一幕",
+      "places": [
+        "a1_grove"
+      ],
+      "xp": 420,
+      "authorXp": 1000,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": "SH-A1-GRV-04",
+      "mutex": null,
+      "targets": [
+        "卡哈",
+        "暗影德鲁伊"
+      ],
+      "condition": "在林地揭发卡哈并说服其悔过或击杀暗影德鲁伊"
+    },
+    {
+      "id": "A1-GRV-05",
+      "name": "救出地精囚犯萨扎（可选潜行线）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_grove"
+      ],
+      "xp": 170,
+      "authorXp": 400,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": "MUTEX-A1-SAZZA",
+      "targets": [
+        "萨扎"
+      ],
+      "condition": "经地下密道护送萨扎离开林地"
+    },
+    {
+      "id": "A1-VIL-01",
+      "name": "染疫村落入口伏击化解",
+      "chapter": "第一幕",
+      "places": [
+        "a1_village"
+      ],
+      "xp": 230,
+      "authorXp": 550,
+      "weight": 1.5,
+      "category": "普通遭遇",
+      "route": "正常探索",
+      "shared": "SH-A1-VIL-01",
+      "mutex": null,
+      "targets": [
+        "染疫村落",
+        "村口伏兵",
+        "村口地精"
+      ],
+      "condition": "交涉通行或清剿埋伏地精"
+    },
+    {
+      "id": "A1-VIL-02",
+      "name": "风车地精与营救巴克斯·鲁特",
+      "chapter": "第一幕",
+      "places": [
+        "a1_village"
+      ],
+      "xp": 275,
+      "authorXp": 650,
+      "weight": 2.5,
+      "category": "营救",
+      "route": "正常探索",
+      "shared": "SH-A1-VIL-02",
+      "mutex": null,
+      "targets": [
+        "巴克斯",
+        "费泽克",
+        "风车"
+      ],
+      "condition": "驱离或击杀费泽克团伙并停下风车"
+    },
+    {
+      "id": "A1-VIL-03",
+      "name": "村落食人魔三人组（朗普）与铁匠铺/药剂师密室",
+      "chapter": "第一幕",
+      "places": [
+        "a1_village"
+      ],
+      "xp": 315,
+      "authorXp": 750,
+      "weight": 1.5,
+      "category": "隐藏区域",
+      "route": "正常探索",
+      "shared": "SH-A1-VIL-03",
+      "mutex": null,
+      "targets": [
+        "朗普",
+        "食人魔",
+        "药剂师密室"
+      ],
+      "condition": "招募或击杀朗普、解开魔镜谜题"
+    },
+    {
+      "id": "A1-VIL-04",
+      "name": "低语深渊与相位蜘蛛女王",
+      "chapter": "第一幕",
+      "places": [
+        "a1_village"
+      ],
+      "xp": 485,
+      "authorXp": 1150,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "蜘蛛女王",
+        "相位蜘蛛",
+        "低语深渊"
+      ],
+      "condition": "击杀相位蜘蛛女王并取得紫水晶"
+    },
+    {
+      "id": "A1-SWP-01",
+      "name": "日光湿地幻象识破与红帽/林地精怪遭遇",
+      "chapter": "第一幕",
+      "places": [
+        "a1_swamp"
+      ],
+      "xp": 275,
+      "authorXp": 650,
+      "weight": 1,
+      "category": "区域发现",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "红帽",
+        "湿地幻象"
+      ],
+      "condition": "识破幻象、遭遇根德莱尔并推进至河边茶室"
+    },
+    {
+      "id": "A1-SWP-02",
+      "name": "河边茶室与埃塞尔婶婶巢穴（拯救梅丽娜）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_swamp"
+      ],
+      "xp": 525,
+      "authorXp": 1250,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "梅丽娜",
+        "埃塞尔"
+      ],
+      "condition": "击杀鬼婆或接受头皮交易放走鬼婆"
+    },
+    {
+      "id": "A1-RSN-01",
+      "name": "晋升之路：招募卡菈克与提尔圣武士（安德斯）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_risen_road"
+      ],
+      "xp": 335,
+      "authorXp": 800,
+      "weight": 3,
+      "category": "同伴任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": "MUTEX-A1-KARLACH-ANDERS",
+      "targets": [
+        "卡菈克",
+        "安德斯"
+      ],
+      "condition": "击败安德斯小队或击杀卡菈克（互斥）"
+    },
+    {
+      "id": "A1-RSN-02",
+      "name": "豺狼人督军弗林德与山洞护卫（丢失的货物）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_risen_road"
+      ],
+      "xp": 355,
+      "authorXp": 850,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "弗林德",
+        "豺狼人",
+        "失落货物"
+      ],
+      "condition": "击败或利用蝌蚪控制弗林德解救鲁根与奥利"
+    },
+    {
+      "id": "A1-WAU-01",
+      "name": "渥金的休眠地火场救援（弗洛瑞克顾问与本里恩）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_waukeen"
+      ],
+      "xp": 295,
+      "authorXp": 700,
+      "weight": 2.5,
+      "category": "营救",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "弗洛瑞克",
+        "本里恩",
+        "火场"
+      ],
+      "condition": "破门救出弗洛瑞克并获知雷文加德大公爵被掳"
+    },
+    {
+      "id": "A1-WAU-02",
+      "name": "散塔林会地下藏身处交涉与货物归还",
+      "chapter": "第一幕",
+      "places": [
+        "a1_waukeen",
+        "a1_waukeen"
+      ],
+      "xp": 315,
+      "authorXp": 750,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "散塔林",
+        "货物"
+      ],
+      "condition": "归还密封箱获准入权、救出画师奥斯卡或清剿基地"
+    },
+    {
+      "id": "A1-GOB-01",
+      "name": "地精营地外庭渗透/瓦罗与枭熊幼崽/酒桶下毒",
+      "chapter": "第一幕",
+      "places": [
+        "a1_goblin"
+      ],
+      "xp": 380,
+      "authorXp": 900,
+      "weight": 2.5,
+      "category": "潜入解决",
+      "route": "主线直推",
+      "shared": "SH-A1-GOB-01",
+      "mutex": null,
+      "targets": [
+        "瓦罗",
+        "枭熊幼崽",
+        "地精营地",
+        "外庭"
+      ],
+      "condition": "潜入破碎圣所并可顺带救瓦罗、救枭熊或酒桶投毒"
+    },
+    {
+      "id": "A1-GOB-02",
+      "name": "破碎圣所：解决女祭司迦特",
+      "chapter": "第一幕",
+      "places": [
+        "a1_goblin"
+      ],
+      "xp": 460,
+      "authorXp": 1100,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "主线直推",
+      "shared": "SH-A1-GOB-02",
+      "mutex": "MUTEX-A1-GROVE-VS-GOBLIN",
+      "targets": [
+        "迦特"
+      ],
+      "condition": "击杀迦特或借科瑞拉剧情线除掉迦特"
+    },
+    {
+      "id": "A1-GOB-03",
+      "name": "破碎圣所：解决明萨拉（或非致命击晕）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_goblin"
+      ],
+      "xp": 590,
+      "authorXp": 1400,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "主线直推",
+      "shared": "SH-A1-GOB-03",
+      "mutex": "MUTEX-A1-GROVE-VS-GOBLIN",
+      "targets": [
+        "明萨拉"
+      ],
+      "condition": "击败/非致命击晕明萨拉"
+    },
+    {
+      "id": "A1-GOB-04",
+      "name": "破碎圣所：解决德罗尔·拉格兹林与营救哈尔辛",
+      "chapter": "第一幕",
+      "places": [
+        "a1_goblin"
+      ],
+      "xp": 630,
+      "authorXp": 1500,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "主线直推",
+      "shared": "SH-A1-GOB-04",
+      "mutex": "MUTEX-A1-GROVE-VS-GOBLIN",
+      "targets": [
+        "拉格兹林",
+        "哈尔辛"
+      ],
+      "condition": "击败拉格兹林并救出熊形态哈尔辛"
+    },
+    {
+      "id": "A1-GOB-05",
+      "name": "林地庆功夜（保卫林地线里程碑）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_goblin",
+        "a1_grove"
+      ],
+      "xp": 670,
+      "authorXp": 1600,
+      "weight": 4,
+      "category": "阵营冲突",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": "MUTEX-A1-GROVE-VS-GOBLIN",
+      "targets": [
+        "林地庆功",
+        "林地庆典"
+      ],
+      "condition": "举办提夫林庆功宴并确立哈尔辛同行"
+    },
+    {
+      "id": "A1-GOB-06",
+      "name": "协助明萨拉突袭翠绿林地（邪恶阵营线·互斥备选）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_goblin",
+        "a1_grove"
+      ],
+      "xp": 1890,
+      "authorXp": 4500,
+      "weight": 4,
+      "category": "阵营冲突",
+      "route": "互斥备选线",
+      "shared": null,
+      "mutex": "MUTEX-A1-GROVE-VS-GOBLIN",
+      "targets": [
+        "袭击林地",
+        "突袭林地",
+        "明萨拉",
+        "屠灭林地"
+      ],
+      "condition": "攻陷林地并举办地精庆功夜"
+    },
+    {
+      "id": "A1-UD-01",
+      "name": "幽暗地域入口：塞伦涅哨站、牛头人与眼魔",
+      "chapter": "第一幕",
+      "places": [
+        "ud_selune"
+      ],
+      "xp": 420,
+      "authorXp": 1000,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "塞伦涅哨站",
+        "牛头人",
+        "眼魔"
+      ],
+      "condition": "突破哨站防御并可清剿牛头人与石化眼魔"
+    },
+    {
+      "id": "A1-UD-02",
+      "name": "蕈人栖息地：斯伯任务（灰矮人清剿）与救贝伦",
+      "chapter": "第一幕",
+      "places": [
+        "ud_myconid"
+      ],
+      "xp": 420,
+      "authorXp": 1000,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": "MUTEX-A1-SPAW-VS-GLUT",
+      "targets": [
+        "斯伯",
+        "格拉特",
+        "贝伦",
+        "灰矮人"
+      ],
+      "condition": "清剿湖畔灰矮人小队、救出图拉与采菇矮人贝伦"
+    },
+    {
+      "id": "A1-UD-03",
+      "name": "奥米伦的寄生虫研究（采集幽暗地域菇类）",
+      "chapter": "第一幕",
+      "places": [
+        "ud_myconid"
+      ],
+      "xp": 250,
+      "authorXp": 600,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "奥米伦",
+        "寄生虫研究"
+      ],
+      "condition": "赴奥术塔采回提玛斯与舌头狂菇完成药剂测试"
+    },
+    {
+      "id": "A1-UD-04",
+      "name": "奥术塔探索与伯纳德谜题",
+      "chapter": "第一幕",
+      "places": [
+        "ud_tower_lake"
+      ],
+      "xp": 250,
+      "authorXp": 600,
+      "weight": 1.5,
+      "category": "谜题",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "伯纳德",
+        "奥术塔"
+      ],
+      "condition": "用轻语花重启能源并借诗句和平应对伯纳德或击杀"
+    },
+    {
+      "id": "A1-UD-05",
+      "name": "幽暗地域猎鲨魔（鲨蜥兽）与恐爪怪群",
+      "chapter": "第一幕",
+      "places": [
+        "ud_tower_lake"
+      ],
+      "xp": 275,
+      "authorXp": 650,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "鲨蜥兽",
+        "恐爪怪"
+      ],
+      "condition": "击杀鲨蜥兽、恐爪怪及菲尔罗"
+    },
+    {
+      "id": "A1-GRY-01",
+      "name": "乘船抵达复仇之炉（水上遭遇）与探索",
+      "chapter": "第一幕",
+      "places": [
+        "ud_grymforge"
+      ],
+      "xp": 275,
+      "authorXp": 650,
+      "weight": 1,
+      "category": "区域发现",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "船",
+        "复仇之炉"
+      ],
+      "condition": "过检定/交涉或击杀科尔赛尔船队登岸"
+    },
+    {
+      "id": "A1-GRY-02",
+      "name": "真魂者尼讷危机与拯救铁手侏儒（布里萨瓦尔策反）",
+      "chapter": "第一幕",
+      "places": [
+        "ud_grymforge"
+      ],
+      "xp": 545,
+      "authorXp": 1300,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "正常探索",
+      "shared": "SH-A1-GRY-02",
+      "mutex": "MUTEX-A1-NERE-VS-GNOMES",
+      "targets": [
+        "尼讷",
+        "涅雷",
+        "布里萨瓦尔"
+      ],
+      "condition": "炸开塌方击杀尼讷救出侏儒，或助尼讷屠杀侏儒"
+    },
+    {
+      "id": "A1-GRY-03",
+      "name": "复仇之炉支线：失落护符（狂笑僧侣）与暗夜法官遗迹",
+      "chapter": "第一幕",
+      "places": [
+        "ud_grymforge"
+      ],
+      "xp": 210,
+      "authorXp": 500,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "狂笑僧侣",
+        "失落护符"
+      ],
+      "condition": "击败岩浆元素/魔蝠并接受护符任务"
+    },
+    {
+      "id": "A1-GRY-04",
+      "name": "精金熔炉铸造与精金卫士格里姆",
+      "chapter": "第一幕",
+      "places": [
+        "ud_grymforge"
+      ],
+      "xp": 380,
+      "authorXp": 900,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "格里姆",
+        "精金卫士",
+        "精金熔炉"
+      ],
+      "condition": "利用过热状态与锻锤/钝击击败格里姆并铸造精金装备"
+    },
+    {
+      "id": "A1-PAT-01",
+      "name": "西侧路口吉斯洋基红龙巡逻队（百夫长沃斯）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_patrol"
+      ],
+      "xp": 230,
+      "authorXp": 550,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "全量探索",
+      "shared": "SH-A1-PAT-01",
+      "mutex": null,
+      "targets": [
+        "沃斯",
+        "吉斯洋基巡逻队"
+      ],
+      "condition": "交涉蒙混过关或击败萨尔塞扎小队"
+    },
+    {
+      "id": "A1-PAS-01",
+      "name": "瑰晨修道院外围解谜与洛山达之血前置",
+      "chapter": "第一幕",
+      "places": [
+        "a1_pass"
+      ],
+      "xp": 250,
+      "authorXp": 600,
+      "weight": 1.5,
+      "category": "谜题",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "瑰晨修道院",
+        "洛山达之血"
+      ],
+      "condition": "清剿狗头人与巨鹰并取得仪式武器与不朽徽记"
+    },
+    {
+      "id": "A1-PAS-02",
+      "name": "吉斯洋基养育间：医务室净化仪与孵化室（偷蛋/交涉）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_pass"
+      ],
+      "xp": 420,
+      "authorXp": 1000,
+      "weight": 3,
+      "category": "同伴任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "净化仪",
+        "吉斯洋基蛋",
+        "孵化室"
+      ],
+      "condition": "经历净化仪事件并决定吉斯洋基蛋去向"
+    },
+    {
+      "id": "A1-PAS-03",
+      "name": "审讯官瓦尔加兹、维拉基斯神谕与星界棱镜试炼",
+      "chapter": "第一幕",
+      "places": [
+        "a1_pass"
+      ],
+      "xp": 670,
+      "authorXp": 1600,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "瓦尔加兹",
+        "维拉基斯",
+        "星界棱镜"
+      ],
+      "condition": "面见维拉基斯进入棱镜并击败审讯官及养育间追兵"
+    },
+    {
+      "id": "A1-END-01",
+      "name": "第一章跨幕里程碑（经复仇之炉升降机或山隘进入幽影诅咒之地）",
+      "chapter": "第一幕",
+      "places": [
+        "a1_pass",
+        "ud_grymforge",
+        "a2_ud_entry",
+        "a2_pass_entry"
+      ],
+      "xp": 925,
+      "authorXp": 2200,
+      "weight": 5,
+      "category": "剧情里程碑",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "幽影诅咒之地",
+        "幽影诅咒地",
+        "幽影诅咒"
+      ],
+      "condition": "完成第一章收束并触发伊尔明斯特营地会面（盖尔线）"
+    },
+    {
+      "id": "A2-ENT-01",
+      "name": "踏入幽影诅咒之地与初遇竖琴手巡逻队",
+      "chapter": "第二幕",
+      "places": [
+        "a2_ud_entry",
+        "a2_pass_entry",
+        "a2_inn",
+        "a2_moonrise"
+      ],
+      "xp": 1210,
+      "authorXp": 3500,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": "SH-A2-ENT-01",
+      "mutex": null,
+      "targets": [
+        "幽影诅咒",
+        "竖琴手",
+        "卡尔尼斯",
+        "卡尼斯"
+      ],
+      "condition": "击败暗影怪物并随竖琴手前往终焉光芒旅店（或随教团前往月出之塔）"
+    },
+    {
+      "id": "A2-ENT-02",
+      "name": "蜘蛛向导卡尼斯与月亮提灯争夺战",
+      "chapter": "第二幕",
+      "places": [
+        "a2_pass_entry",
+        "a2_ud_entry",
+        "a2_oliver"
+      ],
+      "xp": 1550,
+      "authorXp": 4500,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "主线直推",
+      "shared": "SH-A2-ENT-02",
+      "mutex": null,
+      "targets": [
+        "卡尔尼斯",
+        "卡尼斯",
+        "多莉",
+        "月亮提灯"
+      ],
+      "condition": "取得月亮提灯并决定释放或囚禁小妖精多莉"
+    },
+    {
+      "id": "A2-INN-01",
+      "name": "终焉光芒旅店初访、贾希拉盘查与多线接取",
+      "chapter": "第二幕",
+      "places": [
+        "a2_inn"
+      ],
+      "xp": 1210,
+      "authorXp": 3500,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "贾希拉",
+        "终焉光芒旅店"
+      ],
+      "condition": "获贾希拉信任、拜访戴摩修卡菈克引擎、见巴克斯与提夫林"
+    },
+    {
+      "id": "A2-INN-02",
+      "name": "旅店二楼保卫战：伊索贝尔与焰拳马库斯",
+      "chapter": "第二幕",
+      "places": [
+        "a2_inn"
+      ],
+      "xp": 1795,
+      "authorXp": 5200,
+      "weight": 4,
+      "category": "阵营冲突",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": "MUTEX-A2-ISOBEL",
+      "targets": [
+        "伊索贝尔",
+        "马库斯",
+        "旅店屏障"
+      ],
+      "condition": "击杀马库斯与飞翼恐魔保住旅店屏障（或协助掳走伊索贝尔）"
+    },
+    {
+      "id": "A2-INN-03",
+      "name": "协助马库斯掳走伊索贝尔（旅店陷落线·互斥备选）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_inn"
+      ],
+      "xp": 1795,
+      "authorXp": 5200,
+      "weight": 4,
+      "category": "阵营冲突",
+      "route": "互斥备选线",
+      "shared": null,
+      "mutex": "MUTEX-A2-ISOBEL",
+      "targets": [
+        "伊索贝尔",
+        "马库斯",
+        "旅店屏障"
+      ],
+      "condition": "屏障崩塌并与全旅店堕影亡灵交战（含贾希拉保卫/阵亡）"
+    },
+    {
+      "id": "A2-INN-04",
+      "name": "旅店地下室魔蝠与隐藏密道/拉斐尔弈棋",
+      "chapter": "第二幕",
+      "places": [
+        "a2_inn"
+      ],
+      "xp": 2400,
+      "authorXp": 300,
+      "weight": 1.5,
+      "category": "隐藏区域",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "旅店密道",
+        "拉斐尔",
+        "魔蝠"
+      ],
+      "condition": "清剿魔蝠并承接阿斯代伦/拉斐尔尤格交易"
+    },
+    {
+      "id": "A2-CUR-01",
+      "name": "唤醒昏迷的阿尔特·库拉格（寻找赛尼尔线索）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_inn"
+      ],
+      "xp": 600,
+      "authorXp": 300,
+      "weight": 3,
+      "category": "同伴任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "阿尔特",
+        "阿特·库拉"
+      ],
+      "condition": "于治疗院取得磨损的鲁特琴唤醒阿尔特（或对其遗体施死者交谈）"
+    },
+    {
+      "id": "A2-CUR-02",
+      "name": "湖畔传送门守卫战（护送哈尔辛救回赛尼尔）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_lakeside"
+      ],
+      "xp": 800,
+      "authorXp": 400,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "赛尼尔",
+        "哈尔辛",
+        "湖畔传送门"
+      ],
+      "condition": "抵御4回合海量亡灵与暗影浪潮保住传送门"
+    },
+    {
+      "id": "A2-CUR-03",
+      "name": "奥利弗小屋捉迷藏与雷文斯广场精魂合体",
+      "chapter": "第二幕",
+      "places": [
+        "a2_oliver"
+      ],
+      "xp": 800,
+      "authorXp": 400,
+      "weight": 3,
+      "category": "同伴任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "奥利弗",
+        "赛尼尔"
+      ],
+      "condition": "打破暗影护盾说服奥利弗回归赛尼尔"
+    },
+    {
+      "id": "A2-RTH-01",
+      "name": "雷文斯小镇探索、阿拉贝拉寻亲与石匠行会地下室",
+      "chapter": "第二幕",
+      "places": [
+        "a2_reithwin"
+      ],
+      "xp": 600,
+      "authorXp": 300,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "阿拉贝拉",
+        "石匠行会",
+        "雷文斯",
+        "雷斯文"
+      ],
+      "condition": "护送阿拉贝拉入营、探索石匠行会与莎尔地下祭坛"
+    },
+    {
+      "id": "A2-RTH-02",
+      "name": "治疗院：外科医生马鲁斯·索姆与修女团",
+      "chapter": "第二幕",
+      "places": [
+        "a2_house_healing"
+      ],
+      "xp": 800,
+      "authorXp": 400,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "正常探索",
+      "shared": "SH-A2-RTH-02",
+      "mutex": null,
+      "targets": [
+        "马鲁斯"
+      ],
+      "condition": "击杀马鲁斯·索姆或通过高DC交涉令修女与马鲁斯自毁"
+    },
+    {
+      "id": "A2-RTH-03",
+      "name": "残月酒馆：酒保西奥博尔德·索姆",
+      "chapter": "第二幕",
+      "places": [
+        "a2_waning_moon"
+      ],
+      "xp": 2500,
+      "authorXp": 350,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "全量探索",
+      "shared": "SH-A2-RTH-03",
+      "mutex": null,
+      "targets": [
+        "西奥博尔德",
+        "西索博得"
+      ],
+      "condition": "击杀西奥博尔德或通过体质/巧手/表演检定令其爆裂自毁"
+    },
+    {
+      "id": "A2-RTH-04",
+      "name": "雷文斯征收所：税吏格灵哥斯·索姆",
+      "chapter": "第二幕",
+      "places": [
+        "a2_tollhouse"
+      ],
+      "xp": 2500,
+      "authorXp": 350,
+      "weight": 3,
+      "category": "精英遭遇",
+      "route": "全量探索",
+      "shared": "SH-A2-RTH-04",
+      "mutex": null,
+      "targets": [
+        "格灵哥斯"
+      ],
+      "condition": "击碎浮空头骨削甲击杀或交涉令其自我崩溃"
+    },
+    {
+      "id": "A2-RTH-05",
+      "name": "荒野探索事件（彼界之人审判/潜行枯萎树精/鱼人伏击）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_reithwin"
+      ],
+      "xp": 2500,
+      "authorXp": 350,
+      "weight": 2,
+      "category": "支线任务",
+      "route": "全量探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "彼界之人",
+        "树精",
+        "鱼人"
+      ],
+      "condition": "完成彼界之人审判、清剿枯萎树精首领与诅咒鱼人"
+    },
+    {
+      "id": "A2-MNR-01",
+      "name": "月出之塔初访：晋见凯瑟里克与明萨拉受审",
+      "chapter": "第二幕",
+      "places": [
+        "a2_moonrise"
+      ],
+      "xp": 1380,
+      "authorXp": 4000,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "凯瑟里克",
+        "明萨拉",
+        "月出之塔"
+      ],
+      "condition": "目击凯瑟里克不死之身、接下泽'瑞尔寻找巴萨扎尔的差事"
+    },
+    {
+      "id": "A2-MNR-02",
+      "name": "月出之塔地牢：营救明萨拉（若第一章存活）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_dungeon"
+      ],
+      "xp": 600,
+      "authorXp": 300,
+      "weight": 2.5,
+      "category": "营救",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "明萨拉"
+      ],
+      "condition": "欺瞒/击杀审讯官并将明萨拉安全护送出塔招募入队"
+    },
+    {
+      "id": "A2-MNR-03",
+      "name": "月出之塔地牢：营救铁手侏儒（乌尔布伦）与提夫林囚犯",
+      "chapter": "第二幕",
+      "places": [
+        "a2_dungeon"
+      ],
+      "xp": 900,
+      "authorXp": 450,
+      "weight": 2.5,
+      "category": "营救",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "乌尔布伦",
+        "铁手侏儒",
+        "提夫林"
+      ],
+      "condition": "击杀典狱长与探知之眼，或后墙凿洞乘船全部安全撤至旅店"
+    },
+    {
+      "id": "A2-MNR-04",
+      "name": "塔内情报收集（巴萨扎尔房间/凯瑟里克卧室信件/削弱守军）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_moonrise",
+        "a2_rooftop"
+      ],
+      "xp": 600,
+      "authorXp": 300,
+      "weight": 2.5,
+      "category": "潜入解决",
+      "route": "正常探索",
+      "shared": "SH-A2-MNR-PRECLEAR",
+      "mutex": null,
+      "targets": [
+        "凯瑟里克信件",
+        "巴萨扎尔",
+        "巴尔萨泽",
+        "月出之塔守军"
+      ],
+      "condition": "阅读《致凯瑟里克的信》解锁劝降前置、安抚侍从或暗杀孤立守卫"
+    },
+    {
+      "id": "A2-GAU-01",
+      "name": "索姆大陵墓解谜与进入莎尔试炼场",
+      "chapter": "第二幕",
+      "places": [
+        "a2_mausoleum"
+      ],
+      "xp": 1310,
+      "authorXp": 3800,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "索姆大陵墓",
+        "莎尔试炼场"
+      ],
+      "condition": "开启通往莎尔试炼场的石门"
+    },
+    {
+      "id": "A2-GAU-02",
+      "name": "莎尔试炼场：会面巴萨扎尔与三项莎尔试炼+静默图书馆",
+      "chapter": "第二幕",
+      "places": [
+        "a2_gauntlet"
+      ],
+      "xp": 2245,
+      "authorXp": 6500,
+      "weight": 4,
+      "category": "主线任务",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "莎尔试炼",
+        "静默图书馆"
+      ],
+      "condition": "完成轻步/同我/信仰跃步三试炼，并于静默图书馆击败黑暗法官取得暗夜之矛"
+    },
+    {
+      "id": "A2-GAU-03",
+      "name": "奥顿恶魔尤格与鼠群契约（拉斐尔/阿斯代伦线）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_gauntlet",
+        "a2_shadowfell"
+      ],
+      "xp": 800,
+      "authorXp": 400,
+      "weight": 3,
+      "category": "同伴任务",
+      "route": "正常探索",
+      "shared": "SH-A2-GAU-03",
+      "mutex": null,
+      "targets": [
+        "尤格",
+        "鼠群契约"
+      ],
+      "condition": "击杀尤格、说服尤格自尽，或杀光最后一只黑暗法官老鼠助其破契"
+    },
+    {
+      "id": "A2-SHF-01",
+      "name": "堕影冥界：巴萨扎尔决战（若此前存活）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_shadowfell",
+        "a2_gauntlet"
+      ],
+      "xp": 1895,
+      "authorXp": 5500,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": "MUTEX-A2-NIGHTSONG",
+      "targets": [
+        "巴萨扎尔",
+        "巴尔萨泽"
+      ],
+      "condition": "击败召唤大批不死生物的死灵法师巴萨扎尔（或交出艾琳）"
+    },
+    {
+      "id": "A2-SHF-02",
+      "name": "暗夜之歌终极抉择（释放艾琳女士 / 影心叛离莎尔）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_shadowfell"
+      ],
+      "xp": 2245,
+      "authorXp": 6500,
+      "weight": 5,
+      "category": "剧情里程碑",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": "MUTEX-A2-NIGHTSONG",
+      "targets": [
+        "艾琳",
+        "暗夜之歌"
+      ],
+      "condition": "释放艾琳女士破除凯瑟里克不死之身，触发艾琳飞向月出之塔"
+    },
+    {
+      "id": "A2-SHF-03",
+      "name": "暗夜之歌黑暗线（影心成为黑暗法官 / 交出艾琳·互斥备选）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_shadowfell",
+        "a2_moonrise"
+      ],
+      "xp": 2245,
+      "authorXp": 6500,
+      "weight": 5,
+      "category": "剧情里程碑",
+      "route": "互斥备选线",
+      "shared": null,
+      "mutex": "MUTEX-A2-NIGHTSONG",
+      "targets": [
+        "艾琳",
+        "暗夜之歌"
+      ],
+      "condition": "终焉光芒旅店屏障崩溃，触发黑暗法官或教团内应分支"
+    },
+    {
+      "id": "A2-AST-01",
+      "name": "强攻月出之塔一层大厅（泽'瑞尔与教团主力）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_moonrise"
+      ],
+      "xp": 2000,
+      "authorXp": 5800,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "主线直推",
+      "shared": "SH-A2-MNR-PRECLEAR",
+      "mutex": null,
+      "targets": [
+        "泽'瑞尔",
+        "泽瑞尔",
+        "教团主力"
+      ],
+      "condition": "击败门徒泽'瑞尔及大厅教团主力（若此前已提前暗杀清空则直接结算）"
+    },
+    {
+      "id": "A2-AST-02",
+      "name": "月出之塔屋顶初战：凯瑟里克·索姆",
+      "chapter": "第二幕",
+      "places": [
+        "a2_rooftop"
+      ],
+      "xp": 2140,
+      "authorXp": 6200,
+      "weight": 4.5,
+      "category": "首领战",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "凯瑟里克"
+      ],
+      "condition": "将凯瑟里克打至40%血量以下迫其召唤触手撤入空心塔"
+    },
+    {
+      "id": "A2-COL-01",
+      "name": "夺心魔殖民地探索与多方营救（米佐拉/泽夫洛/我们）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_colony"
+      ],
+      "xp": 900,
+      "authorXp": 450,
+      "weight": 2.5,
+      "category": "营救",
+      "route": "正常探索",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "米佐拉",
+        "泽夫洛",
+        "赛夫洛",
+        "噬脑怪"
+      ],
+      "condition": "清剿死灵实验室与营房，决定米佐拉命运并解救泽夫洛等孵化舱囚徒"
+    },
+    {
+      "id": "A2-COL-02",
+      "name": "殖民地骨坛：凯瑟里克人形阶段与解救艾琳",
+      "chapter": "第二幕",
+      "places": [
+        "a2_colony"
+      ],
+      "xp": 2000,
+      "authorXp": 5800,
+      "weight": 6,
+      "category": "章节首领",
+      "route": "主线直推",
+      "shared": "SH-A2-COL-02",
+      "mutex": null,
+      "targets": [
+        "凯瑟里克",
+        "艾琳"
+      ],
+      "condition": "解救灵魂牢笼中的艾琳破除无敌并击败凯瑟里克人形，或DC18劝降直接跳段"
+    },
+    {
+      "id": "A2-COL-03",
+      "name": "殖民地终战：米尔寇的使徒（神性化身）",
+      "chapter": "第二幕",
+      "places": [
+        "a2_colony"
+      ],
+      "xp": 2935,
+      "authorXp": 8500,
+      "weight": 6,
+      "category": "章节首领",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "米尔寇"
+      ],
+      "condition": "击败米尔寇使徒并拾取凯瑟里克的耐色石"
+    },
+    {
+      "id": "A2-END-01",
+      "name": "第二章收官：月出之塔战后集会、守墓人灵魂之问与启程官道",
+      "chapter": "第二幕",
+      "places": [
+        "a2_exit",
+        "a2_moonrise"
+      ],
+      "xp": 1795,
+      "authorXp": 5200,
+      "weight": 5,
+      "category": "剧情里程碑",
+      "route": "主线直推",
+      "shared": null,
+      "mutex": null,
+      "targets": [
+        "官道",
+        "博德之门",
+        "战后集会"
+      ],
+      "condition": "见证幽影诅咒消散（若完成哈尔辛线）、触发守墓人灵魂对话、向博德之门进发"
+    }
+  ],
+  "routeSummary": [
+    {
+      "id": "ROUTE-MAIN-A1",
+      "label": "主线直推路线（第一章）",
+      "type": "Compact路线试算",
+      "act": "第一幕",
+      "rawCount": "12条主线核心事件",
+      "rawActXp": "12400",
+      "rawTotal": "12400",
+      "claimedLevel": "Lv.5",
+      "compactLevel": 7,
+      "selectedActXp": 5205,
+      "grossSelectedXp": 5205,
+      "netSelectedXp": 5205,
+      "selectedLevel": 5,
+      "selectedCount": 12,
+      "notes": "仅走主线必经节点（林地→地精营地三首领→跨幕），跳过可选支线与双区域全清。"
+    },
+    {
+      "id": "ROUTE-MAIN-A2",
+      "label": "主线直推路线（第二章）",
+      "type": "Compact路线试算",
+      "act": "第二幕",
+      "rawCount": "14条主线核心事件",
+      "rawActXp": "74500",
+      "rawTotal": "86900",
+      "claimedLevel": "Lv.11",
+      "compactLevel": 17,
+      "selectedActXp": 25710,
+      "grossSelectedXp": 30915,
+      "netSelectedXp": 30915,
+      "selectedLevel": 11,
+      "selectedCount": 14,
+      "notes": "直推旅店→月出初访→莎尔试炼→暗夜之歌→攻塔屋顶→殖民地米尔寇使徒，为第三幕留出 Lv.11→19 空间。"
+    },
+    {
+      "id": "ROUTE-NORM-A1",
+      "label": "正常探索路线（第一章）",
+      "type": "Compact路线试算",
+      "act": "第一幕",
+      "rawCount": "33条常规探索事件（含单侧深区）",
+      "rawActXp": "30800",
+      "rawTotal": "30800",
+      "claimedLevel": "Lv.7",
+      "compactLevel": 11,
+      "selectedActXp": 12935,
+      "grossSelectedXp": 12935,
+      "netSelectedXp": 12935,
+      "selectedLevel": 7,
+      "selectedCount": 33,
+      "notes": "完成主线与多数地表/幽暗地域/养育间重点任务，所有互斥组仅计单线。"
+    },
+    {
+      "id": "ROUTE-NORM-A2",
+      "label": "正常探索路线（第二章）",
+      "type": "Compact路线试算",
+      "act": "第二幕",
+      "rawCount": "24条常规探索事件",
+      "rawActXp": "78200",
+      "rawTotal": "109000",
+      "claimedLevel": "Lv.13",
+      "compactLevel": 18,
+      "selectedActXp": 33110,
+      "grossSelectedXp": 46045,
+      "netSelectedXp": 45445,
+      "selectedLevel": 13,
+      "selectedCount": 24,
+      "notes": "含解除幽影诅咒、月出地牢营救、尤格与殖民地营救，严格控制在 Lv.13，避免第二章满级溢出。"
+    },
+    {
+      "id": "ROUTE-FULL-A1",
+      "label": "全量探索路线（第一章）",
+      "type": "Compact路线试算",
+      "act": "第一幕",
+      "rawCount": "40条非互斥事件（幽暗地域+山隘全清）",
+      "rawActXp": "35000",
+      "rawTotal": "35000",
+      "claimedLevel": "Lv.8",
+      "compactLevel": 11,
+      "selectedActXp": 14700,
+      "grossSelectedXp": 14700,
+      "netSelectedXp": 14700,
+      "selectedLevel": 8,
+      "selectedCount": 40,
+      "notes": "同时折返探索幽暗地域与山隘全事件，排除互斥备选线（A1-GOB-06）。"
+    },
+    {
+      "id": "ROUTE-FULL-A2",
+      "label": "全量探索路线（第二章）",
+      "type": "Compact路线试算",
+      "act": "第二幕",
+      "rawCount": "28条非互斥事件",
+      "rawActXp": "79550",
+      "rawTotal": "114550",
+      "claimedLevel": "Lv.14",
+      "compactLevel": 19,
+      "selectedActXp": 43010,
+      "grossSelectedXp": 57710,
+      "netSelectedXp": 57110,
+      "selectedLevel": 14,
+      "selectedCount": 28,
+      "notes": "全清雷文斯三索姆与荒野事件，排除互斥备选线（A2-INN-03、A2-SHF-03），精确落位 Lv.14。"
+    },
+    {
+      "id": "MUTEX-A1-GROVE-VS-GOBLIN",
+      "label": "翠绿林地保卫线 vs 协助明萨拉屠杀林地线",
+      "type": "永久互斥组",
+      "act": "第一幕",
+      "rawCount": "A1-GOB-02/03/04/05 vs A1-GOB-06",
+      "rawActXp": "二选一",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "同一周目仅可结算保卫林地线或屠杀林地线其一；若屠杀林地前已暗杀部分地精首领，仅按实际击杀项补差，不得双线全额叠加。"
+    },
+    {
+      "id": "MUTEX-A1-KARLACH-ANDERS",
+      "label": "助卡菈克杀安德斯 vs 替安德斯杀卡菈克",
+      "type": "永久互斥组",
+      "act": "第一幕",
+      "rawCount": "A1-RSN-01 vs A1-RSN-01B",
+      "rawActXp": "二选一",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "晋升之路二选一冲突，命中同一事件池仅发 1 次奖励。"
+    },
+    {
+      "id": "MUTEX-A1-SPAW-VS-GLUT",
+      "label": "蕈人王斯伯线 vs 格拉特夺权线",
+      "type": "永久互斥组",
+      "act": "第一幕",
+      "rawCount": "A1-UD-02 vs A1-UD-02B",
+      "rawActXp": "二选一",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "灰矮人清剿后若格拉特发动叛变，仅作单次分支结算，不重复发放双倍阵营任务XP。"
+    },
+    {
+      "id": "MUTEX-A2-ISOBEL",
+      "label": "保卫伊索贝尔 vs 协助马库斯掳走伊索贝尔",
+      "type": "永久互斥组",
+      "act": "第二幕",
+      "rawCount": "A2-INN-02 vs A2-INN-03",
+      "rawActXp": "二选一",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "旅店二楼冲突仅结算一次（保卫成功或陷落掳走二选一）。"
+    },
+    {
+      "id": "MUTEX-A2-NIGHTSONG",
+      "label": "释放艾琳女士 vs 黑暗法官击杀/交出艾琳",
+      "type": "永久互斥组",
+      "act": "第二幕",
+      "rawCount": "A2-SHF-01/02 vs A2-SHF-03",
+      "rawActXp": "二选一",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "堕影冥界终局抉择仅结算一条结果；若在试炼场已提前击杀巴萨扎尔，冥界内不再触发 A2-SHF-01。"
+    },
+    {
+      "id": "NON-MUTEX-UD-PASS",
+      "label": "幽暗地域与山隘双向折返探索",
+      "type": "非互斥折返声明",
+      "act": "第一幕",
+      "rawCount": "A1-UD-01~A1-GRY-04 与 A1-PAT-01~A1-PAS-03",
+      "rawActXp": "允许全拿",
+      "rawTotal": "可叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "【明确禁止设为永久互斥】玩家可先清幽暗地域与复仇之炉，再折返山隘探索养育间（或反之），直至进入堕影冥界前均可自由折返。"
+    },
+    {
+      "id": "SH-GLOBAL-NONCOMBAT-KILL",
+      "label": "交涉/潜行/非致命击晕后再补刀防重（含明萨拉击晕）",
+      "type": "共享防重池",
+      "act": "一至二幕",
+      "rawCount": "所有带 共享奖励ID 的事件（含 A1-GOB-03、A2-ENT-02、A2-RTH-02/03/04、A2-COL-02）",
+      "rawActXp": "单池单次",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "通过谈判、欺骗、潜入、劝降或非致命击晕解决目标时全额发放该事件奖励；事后回头补刀击杀同一批敌人/首领不再重复发放XP。"
+    },
+    {
+      "id": "SH-A2-MNR-PRECLEAR",
+      "label": "月出之塔提前暗杀削弱 vs 正面攻塔总攻防重",
+      "type": "共享防重池",
+      "act": "第二幕",
+      "rawCount": "A2-MNR-04 与 A2-AST-01",
+      "rawActXp": "按池扣减",
+      "rawTotal": "不叠加",
+      "claimedLevel": "-",
+      "compactLevel": null,
+      "selectedActXp": null,
+      "grossSelectedXp": null,
+      "netSelectedXp": null,
+      "selectedLevel": null,
+      "selectedCount": null,
+      "notes": "攻塔前逐间潜行清理的敌军与泽瑞尔直接计入月出之塔战斗池，攻塔战不再为已阵亡敌军重复发奖，同时完整保留玩家的提前削弱优势。"
+    }
+  ],
+  "source": [
+    {
+      "name": "03_第一二章经验事件正式表.json",
+      "sha256": "a85cde59813fcbbb5a0fa63d3fc3bffbc65ccdcdaada9bed2f38910b7578ce3f"
+    },
+    {
+      "name": "04_经验互斥与共享奖励.csv",
+      "sha256": "4396d8af91ceb01bda2d3f84728d691b6aa9c7d13ee42e0d850c000970825ffa"
+    }
+  ]
+}
