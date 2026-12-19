@@ -1,0 +1,45 @@
+{
+  "id": "nere-a1",
+  "name": "真魂者尼讷",
+  "aliases": [
+    "尼讷",
+    "True Soul Nere"
+  ],
+  "act": "第一幕",
+  "places": [
+    "ud_grymforge",
+    "复仇之炉"
+  ],
+  "form": "卓尔心灵术士",
+  "cr": 6,
+  "core": {
+    "hp": 105,
+    "ac": 16
+  },
+  "editorial": "Alpha3 user-adopted (2026-12-19): 105 HP / AC 16 (Alpha2 supplement 05 suggestion; bg3.wiki balanced note: 78 HP / AC 12)",
+  "type": "类人生物",
+  "size": "中型",
+  "actions": [
+    {
+      "name": "强迫反应",
+      "trigger": "DM裁定：每轮受击反制控心，防单点近战硬刚"
+    },
+    {
+      "name": "心灵震爆",
+      "trigger": "DM裁定：群控并配合推击将目标打入岩浆池"
+    },
+    {
+      "name": "迷踪步",
+      "trigger": "DM裁定：机动调整位置"
+    }
+  ],
+  "reward": {
+    "xp": "按章节投放（A1-GRY-02，MUTEX-A1-NERE-VS-GNOMES），勿按 CR 直发"
+  },
+  "phase": [
+    {
+      "when": "抵达复仇之炉后连续长休2次未破塌方",
+      "changes": "尼讷与被困侏儒窒息死亡，灰矮人撤离，不刷活人"
+    }
+  ]
+}

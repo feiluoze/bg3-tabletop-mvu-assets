@@ -1,0 +1,27 @@
+{
+  "id": "polma-a1",
+  "name": "波尔玛",
+  "aliases": [
+    "食人魔保镖波尔玛"
+  ],
+  "act": "第一幕",
+  "places": [
+    "a1_goblin",
+    "破碎圣所"
+  ],
+  "core": {
+    "hp": 97,
+    "ac": 14
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "目睹迦特死亡后狂怒",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "交涉免战",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

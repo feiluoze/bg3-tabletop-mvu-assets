@@ -1,0 +1,36 @@
+{
+  "id": "gut-a1",
+  "name": "女祭司迦特",
+  "aliases": [
+    "迦特",
+    "真魂者迦特"
+  ],
+  "act": "第一幕",
+  "places": [
+    "a1_goblin",
+    "破碎圣所"
+  ],
+  "core": {
+    "hp": 68,
+    "ac": 14
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "呼叫增援",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "虔诚护盾",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "护盾术",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "治愈真言",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

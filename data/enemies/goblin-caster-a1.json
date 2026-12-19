@@ -1,0 +1,32 @@
+{
+  "id": "goblin-caster-a1",
+  "name": "地精布亚格",
+  "aliases": [
+    "地精虔信徒",
+    "地精邪术师"
+  ],
+  "act": "第一幕",
+  "places": [
+    "a1_goblin",
+    "破碎圣所"
+  ],
+  "core": {
+    "hp": 30,
+    "ac": 14
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "祝福术",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "治疗支援",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "扰乱控场",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}
