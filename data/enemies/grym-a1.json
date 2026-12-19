@@ -1,0 +1,84 @@
+{
+  "id": "grym-a1",
+  "name": "格里姆",
+  "aliases": [],
+  "act": "第一幕",
+  "places": [
+    "ud_grymforge",
+    "古代熔炉",
+    "精金熔炉",
+    "复仇之炉"
+  ],
+  "form": "精金卫士",
+  "cr": 12,
+  "core": {
+    "hp": 300,
+    "ac": 20,
+    "initiative": -1,
+    "ability": [
+      22,
+      8,
+      20,
+      5,
+      10,
+      5
+    ],
+    "pb": 4,
+    "saves": {
+      "体质": 9
+    }
+  },
+  "editorial": "Alpha3 user-adopted (2026-12-19): upgraded from C2 196/20 to 300 HP, cold AC 20 / superheated AC 18 + bludgeoning vulnerability + Prime Target",
+  "type": "构装体",
+  "size": "大型",
+  "resist": [
+    "物理（冷态减半；过热态解除）"
+  ],
+  "immune": [
+    "毒素"
+  ],
+  "vulnerable": [
+    "钝击（仅过热态）"
+  ],
+  "actions": [
+    {
+      "name": "多重攻击",
+      "count": 2,
+      "attack": 10,
+      "dice": "2d10+6",
+      "damage": "钝击"
+    },
+    {
+      "name": "震地",
+      "dc": 17,
+      "dice": "3d8",
+      "damage": "雷鸣"
+    }
+  ],
+  "bonus": [],
+  "reactions": [],
+  "resources": {},
+  "legendary": {
+    "actions": [],
+    "resistance": 0
+  },
+  "lair": [],
+  "reward": {
+    "xp": "按章节投放，勿按 CR 直发"
+  },
+  "phase": [
+    {
+      "when": "冷态（常温未踏入熔岩）",
+      "changes": "AC 20，物理伤害减半；锁定最后造成伤害者为「首要目标」"
+    },
+    {
+      "when": "过热态（踏入流动熔岩）",
+      "changes": "AC 降至 18，取消冷态减伤，转为钝击易伤；离开熔岩后至下一自身回合结束冷却"
+    },
+    {
+      "when": "中央精金锻锤命中",
+      "changes": "基础 10d10 钝击（过热态易伤仅结算一次）；首次落锤震退岩浆并可能惊动熔岩魔蝠"
+    }
+  ],
+  "superheatedAc": 18
+}

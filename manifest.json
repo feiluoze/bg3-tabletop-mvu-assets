@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.0.4-cdn.1",
-  "cardVersion": "1.0.4",
-  "worldbookVersion": "bg3-tabletop-mvu-v2.0-phase2-clean4-act2",
-  "builtAt": "2026-12-17T17:15:45.503Z",
-  "bytes": 19569412,
+  "releaseTag": "v1.1.0-cdn.1",
+  "cardVersion": "1.1.0",
+  "worldbookVersion": "bg3-tabletop-mvu-1.1",
+  "builtAt": "2026-12-19T08:27:00.000Z",
+  "bytes": 18827694,
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -522,29 +522,137 @@
       "bytes": 118756,
       "sha256": "4928af3d69c95ce4a215f6721d3e3c7643f71d40127d282b3f057684cba3dec5"
     },
+    "data/campaign-encounters-r2.json": {
+      "bytes": 4278,
+      "sha256": "522844508c7f9f0e59c2d8b7750fedb741450b364bfdc4a5efdcacfb0e13359e"
+    },
+    "data/campaign-xp-candidates.json": {
+      "bytes": 11128,
+      "sha256": "9be843456de429660d6dc885c0c6a3c403ee8b00726cb1a3df4c32d3b9060c2b"
+    },
+    "data/campaign-xp-catalog.json": {
+      "bytes": 50732,
+      "sha256": "b8bbcf0d2e8fb0d05deb2d7f3c15dfa5aeeeda27d32d881842137234194e49f9"
+    },
     "data/choice-bundle.json": {
-      "bytes": 46465,
-      "sha256": "d5b40949cc6d1b64412936991dfb6ccc4a21cd754a6cf892df781132cefe8bdf"
+      "bytes": 69882,
+      "sha256": "584dd199e46cb9e9bd761c963e776babc14a9e32b6974279a1843c8e073d9acd"
+    },
+    "data/companion-approval-final.json": {
+      "bytes": 34365,
+      "sha256": "bfa814ea682199461cc748fb0efcedd61413b1591a05c7578bd222bfd0265f67"
+    },
+    "data/enemies/ethel-a1.json": {
+      "bytes": 1149,
+      "sha256": "28f2856c3c202863b09a10feb1308f5df9353aad8f0017b5d0e1670a008c83d3"
+    },
+    "data/enemies/goblin-caster-a1.json": {
+      "bytes": 713,
+      "sha256": "5929c38eee0b1fe0a49163e427b4723556b2d9d508992db3e52615c33d937e24"
+    },
+    "data/enemies/goblin-grunt-a1.json": {
+      "bytes": 709,
+      "sha256": "dad976ab3eed4a7c1fe2e8c82e1ed11a3d592e918028f2c5e465f1c50d397cd0"
+    },
+    "data/enemies/grym-a1.json": {
+      "bytes": 1794,
+      "sha256": "6abb89b38aa38d08697c7e3904a4810d1a771b2944b80e135fc943db72a49ab8"
+    },
+    "data/enemies/gut-a1.json": {
+      "bytes": 810,
+      "sha256": "c7cad59ad23e208cb4821547119e656d7252adb49612c0a852c56491ec2ae176"
+    },
+    "data/enemies/ketheric-a2.json": {
+      "bytes": 1904,
+      "sha256": "ed8ae21e562ffdabab1a47efbab49a05580c6b0c205956d5b79b9d73131ea8c9"
+    },
+    "data/enemies/ketheric-rooftop-a2.json": {
+      "bytes": 884,
+      "sha256": "6157fac9b37bf83ec8d5406c34c508d2c0c9914ec374677c0fc7611108a84441"
+    },
+    "data/enemies/mindflayer-colony-a2.json": {
+      "bytes": 627,
+      "sha256": "3e7ddd258d238616ccd1c3e84dc699adc130a5c692622460a0fd003a2ebf77d0"
+    },
+    "data/enemies/minthara-a1.json": {
+      "bytes": 1643,
+      "sha256": "da04a77085cdc7f7077db86125950ac62ed279a1a959a828b40f69cc07dce215"
+    },
+    "data/enemies/myrkul-apostle-a2.json": {
+      "bytes": 1834,
+      "sha256": "75c4154368a19462e527ab37771da872e87f79d9c6c8fa23e9b872230ad34fd6"
+    },
+    "data/enemies/necromite-a2.json": {
+      "bytes": 537,
+      "sha256": "3bdfea98ef94da24f128aaf2cd551c8bd890bef672812b06ae3fe61e636ff54b"
+    },
+    "data/enemies/nere-a1.json": {
+      "bytes": 1099,
+      "sha256": "a8922431341d7dfc35f0828b052910987fe375a37de8c5ca823080cb238c3dff"
+    },
+    "data/enemies/polma-a1.json": {
+      "bytes": 587,
+      "sha256": "9e910eb629d651832c9d860f996f0a9b97f14097bc386d931fe42711e02291be"
+    },
+    "data/enemies/ragzlin-a1.json": {
+      "bytes": 916,
+      "sha256": "f36865ecacd378a8605aab343df0c1760b76c2bd1eed53d12e533bdb84dfc56f"
+    },
+    "data/enemies/scrying-eye-a1.json": {
+      "bytes": 565,
+      "sha256": "d40da5e9282a0cd25b8b4db249f1e34cf2df01daf8cef00a344f37fc014e1503"
+    },
+    "data/enemies/scrying-eye-a2.json": {
+      "bytes": 604,
+      "sha256": "0a08689f3d1999f773d74c2ca72e81ee9c228a09d6952bcfb2704a8470f30f31"
+    },
+    "data/enemies/warden-a2.json": {
+      "bytes": 726,
+      "sha256": "ef98afa88aa207b803b7e8241e99e4922e5b0728fddbc1e87e86fe0ce375bdb3"
+    },
+    "data/enemies/wwargaz-a1.json": {
+      "bytes": 1537,
+      "sha256": "0b03a4123c9d4d060f2991180f2d8256befd38ca20664d393c2185e3d245ad7b"
+    },
+    "data/enemies/zealot-paladin-a2.json": {
+      "bytes": 679,
+      "sha256": "a323854fc3231d3112f50cddc048637bd24fb75efbad5dc2a4871a6bf2d81efc"
+    },
+    "data/enemies/zrell-a2.json": {
+      "bytes": 985,
+      "sha256": "b1cf548607212adb6ae628275aea581c40ff47f941d410a4a7ed99f98110d5c5"
     },
     "data/hud-bundle.json": {
-      "bytes": 285919,
-      "sha256": "f469fe82a713296346f201b8616b765a1623c82af238458bc180d5bdd207077b"
+      "bytes": 487084,
+      "sha256": "a856e6d11fbfcf339694c3c54a983db61f595cb67ba491c09f19bcf958ec47e8"
     },
     "data/lore-cards.json": {
       "bytes": 5087,
       "sha256": "5cdbdee4a726816c703df6ad3cadf30ec53667e14be46f3e1ab7a130bf089a44"
     },
     "data/opening-bundle.json": {
-      "bytes": 582569,
-      "sha256": "0f66dc01a88c49c313fd9db5be587960dc8465b6619fdf79ac02bc2291d64e6f"
+      "bytes": 788359,
+      "sha256": "69fa4408ae1074fda834f7e850addad8febf7c5a69ec351e82958e499154e719"
     },
     "data/progression-rules.json": {
-      "bytes": 180314,
-      "sha256": "35e05f5fc378917929cc2f411c0a6f1733826ba946c1a24d57d0c9f30dec3b45"
+      "bytes": 275734,
+      "sha256": "51876bd156f303f9b62670c743e0f3166b0671a5922cdb9ff43c81d2846b2229"
+    },
+    "data/r22a-provisional-rulings.json": {
+      "bytes": 10449,
+      "sha256": "f25ec7f9782204fe1eda0e59dfe94f5a3c889f7d09cf160264ff6acc865d8d1d"
+    },
+    "data/race-mechanics.json": {
+      "bytes": 66824,
+      "sha256": "322f288f82edcbc26ad1f0ca5725b445b0e224219be50f050eea179a2c51d04e"
+    },
+    "runtime/campaign-encounters-r2.js": {
+      "bytes": 5403,
+      "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 567993,
-      "sha256": "dd9fd5c5608a196814911917b68a0b558e652f5aa4baf09a31dc7dac2dacebd5"
+      "bytes": 932277,
+      "sha256": "884b7d0b33dd54c11b03ca0724aff69f28e7755f816236a5153ee82903776b3b"
     },
     "runtime/story-reader.css": {
       "bytes": 85348,
@@ -555,44 +663,40 @@
       "sha256": "79bdaf0c4374897e67c57eae497aa9eb9123d70f5af5625488d71acc49c87016"
     },
     "ui/choice-bar.js": {
-      "bytes": 110184,
-      "sha256": "fa951950a2956e0444b0066d5c74a1f33f7006dcd7788bf8aa782421e1601b77"
+      "bytes": 119041,
+      "sha256": "08720c36401b4e10d5cb604348c6dfd7b1e2521320d391a2bf9396e3675a704f"
     },
     "ui/opening-wizard.css": {
       "bytes": 53941,
       "sha256": "884a391ec297fe5cc49938147272eabe11bf858e141ea226bbf34c07e1b43944"
     },
     "ui/opening-wizard.js": {
-      "bytes": 427749,
-      "sha256": "df69a4db8bb21ed47c5ec315f192b9e55099bcd43cf494dd9cdc0c31697bb2e3"
+      "bytes": 464459,
+      "sha256": "2651578865f2f07c4a6f6fe190283853ca1963b402f6c8f3abdeaa794e44a7bb"
     },
     "ui/shared.css": {
       "bytes": 3920,
       "sha256": "b3a81a9fc9f0515dff2726ea26c8cea7612b090858eac59ee27f894d712cd1d2"
     },
     "ui/status-hud.css": {
-      "bytes": 55172,
-      "sha256": "6848f2b65c39b1f3f60700a9a3522a26c9de892c9e1dd4c03a65886a3483d23d"
+      "bytes": 55468,
+      "sha256": "1925d776e6c9e72f2cf6c0af58b177836302309770d7badff6aadb4c94f4f2fa"
     },
     "ui/status-hud.js": {
-      "bytes": 400252,
-      "sha256": "ee20fac865011f486536b03e8458673b1b469ccfdea25728de6790d49eebf588"
+      "bytes": 541462,
+      "sha256": "39dce589a370bfe2b175a5a3fa9b1a202b0d7c34d2439a47cac1c854f146a236"
     },
     "updater/latest.json": {
-      "bytes": 3388,
-      "sha256": "cff0d17230703805c67ace5dad134bfcaa144cf2c818e479e11263ccb9794719"
+      "bytes": 463,
+      "sha256": "da58f0f1a35b9f74b88eba8089b3ff49314a918073861474e81400b5e0ee1b82"
     },
-    "updater/releases/v1.0.3-cdn.6/components.json": {
-      "bytes": 2235525,
-      "sha256": "6db11cffa9dd8188c5f6bc417f24455d5e8402f476e3367b4dd0462c35713e26"
-    },
-    "updater/releases/v1.0.4-cdn.1/components.json": {
-      "bytes": 2313988,
-      "sha256": "3d196a70bb19b3bb3be0166abb54b3260cdae0f7da2edab65cc3ce74cca76155"
+    "updater/releases/v1.1.0-cdn.1/components.json": {
+      "bytes": 2420593,
+      "sha256": "5cbe474b82b164087fdf08dc3e0f0102c99be250ed4c19aa394e27ebbeabbcb8"
     },
     "worldbook/worldbook-bundle.json": {
-      "bytes": 2189267,
-      "sha256": "c78d8f1dcda892643404da0ce95c4f94ee4b7bb149b576240fc8374e4959b4fe"
+      "bytes": 2298764,
+      "sha256": "3cd2c548607daf0c55d09ebf22d907e2dfe6431b6c41dfd472fd08437efb9f6d"
     }
   }
 }

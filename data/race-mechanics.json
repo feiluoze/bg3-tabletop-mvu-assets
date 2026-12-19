@@ -1,0 +1,2151 @@
+{
+  "matrix": [
+    {
+      "race": "人类",
+      "subrace": "标准人类",
+      "ancestryId": "bg3:human",
+      "subraceId": "bg3:human:human",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米"
+      ]
+    },
+    {
+      "race": "人类",
+      "subrace": "变体人类（额外专长）",
+      "ancestryId": "bg3:human",
+      "subraceId": "bg3:human:ext-f25d4ba658663125",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "高精灵",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:high-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "木精灵",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:wood-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 10.5米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "雅灵（Eladrin · MPMM）",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:ext-764d0ead40987548",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "影灵（Shadar-kai · MPMM）",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:ext-e9b4f23eb12f2e81",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "海精灵（MPMM）",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:ext-fb65e14347e18f58",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "卓尔",
+      "subrace": "席德瑞恩卓尔",
+      "ancestryId": "bg3:drow",
+      "subraceId": "bg3:drow:seldarine",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "舞光术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "妖火",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "卓尔",
+      "subrace": "罗丝誓约卓尔",
+      "ancestryId": "bg3:drow",
+      "subraceId": "bg3:drow:lolth-sworn",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "舞光术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "妖火",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "半精灵",
+      "subrace": "半高精灵",
+      "ancestryId": "bg3:half-elf",
+      "subraceId": "bg3:half-elf:high-half-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "半精灵",
+      "subrace": "半木精灵",
+      "ancestryId": "bg3:half-elf",
+      "subraceId": "bg3:half-elf:wood-half-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 10.5米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "半精灵",
+      "subrace": "半卓尔",
+      "ancestryId": "bg3:half-elf",
+      "subraceId": "bg3:half-elf:drow-half-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "舞光术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "妖火",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "半兽人",
+      "subrace": "标准半兽人",
+      "ancestryId": "bg3:half-orc",
+      "subraceId": "bg3:half-orc:half-orc",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "坚韧不屈：非即死的归零伤害后剩1生命，长休一次；近战武器重击多投一枚武器伤害骰（DM裁决）"
+      ]
+    },
+    {
+      "race": "半身人",
+      "subrace": "轻足半身人",
+      "ancestryId": "bg3:halfling",
+      "subraceId": "bg3:halfling:lightfoot",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "对抗恐惧豁免优势"
+      ]
+    },
+    {
+      "race": "半身人",
+      "subrace": "壮心半身人",
+      "ancestryId": "bg3:halfling",
+      "subraceId": "bg3:halfling:strongheart",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "对抗恐惧豁免优势",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "半身人",
+      "subrace": "鬼智半身人（SCAG）",
+      "ancestryId": "bg3:halfling",
+      "subraceId": "bg3:halfling:ext-261e9993c71a530d",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "对抗恐惧豁免优势"
+      ]
+    },
+    {
+      "race": "矮人",
+      "subrace": "黄金矮人",
+      "ancestryId": "bg3:dwarf",
+      "subraceId": "bg3:dwarf:gold",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 7.5米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "矮人",
+      "subrace": "盾矮人",
+      "ancestryId": "bg3:dwarf",
+      "subraceId": "bg3:dwarf:shield",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 7.5米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "矮人",
+      "subrace": "灰矮人（杜尔加）",
+      "ancestryId": "bg3:dwarf",
+      "subraceId": "bg3:dwarf:duergar",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "变巨术",
+          "ability": "无",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "隐形术",
+          "ability": "无",
+          "level": 5,
+          "rest": null,
+          "mode": "DM裁定"
+        }
+      ],
+      "facts": [
+        "中型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "侏儒",
+      "subrace": "森林侏儒",
+      "ancestryId": "bg3:gnome",
+      "subraceId": "bg3:gnome:forest",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "动物交谈",
+          "ability": "无",
+          "level": 1,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "小型／移动 7.5米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势"
+      ]
+    },
+    {
+      "race": "侏儒",
+      "subrace": "岩侏儒",
+      "ancestryId": "bg3:gnome",
+      "subraceId": "bg3:gnome:rock",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势",
+        "历史检定按双倍熟练"
+      ]
+    },
+    {
+      "race": "侏儒",
+      "subrace": "地底侏儒（斯奈布力）",
+      "ancestryId": "bg3:gnome",
+      "subraceId": "bg3:gnome:deep",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势",
+        "隐匿检定优势"
+      ]
+    },
+    {
+      "race": "提夫林",
+      "subrace": "阿斯蒙蒂斯提夫林",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:asmodeus",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "奇术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "炼狱叱喝",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "火焰抗性"
+      ]
+    },
+    {
+      "race": "提夫林",
+      "subrace": "梅菲斯特提夫林",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:mephistopheles",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "法师之手",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "燃烧之手",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "火焰刀",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "火焰抗性"
+      ]
+    },
+    {
+      "race": "提夫林",
+      "subrace": "扎瑞尔提夫林",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:zariel",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "奇术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "炽焰斩",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "烙印斩",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "火焰抗性"
+      ]
+    },
+    {
+      "race": "提夫林",
+      "subrace": "格莱西雅/有翼提夫林（MToF/SCAG）",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:ext-5db7d3666eb7a238",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "火焰抗性"
+      ]
+    },
+    {
+      "race": "吉斯洋基人",
+      "subrace": "吉斯洋基人",
+      "ancestryId": "bg3:githyanki",
+      "subraceId": "bg3:githyanki:githyanki",
+      "source": "BG3 / MPMM",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "法师之手",
+          "ability": "智力",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "强化跳跃",
+          "ability": "智力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "迷踪步",
+          "ability": "智力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "星界知识",
+          "level": 1,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "星界知识选择一项属性，相关技能熟练至下次长休；法师之手无形"
+      ]
+    },
+    {
+      "race": "吉斯洋基人",
+      "subrace": "吉斯泽莱人（MPMM）",
+      "ancestryId": "bg3:githyanki",
+      "subraceId": "bg3:githyanki:ext-3d68245a45cd7276",
+      "source": "BG3 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙裔",
+      "subrace": "红龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:red",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "火焰抗性；锥形龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "金龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:gold",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "火焰抗性；锥形龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "银龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:silver",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "寒冷抗性；锥形龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "蓝龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:blue",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "闪电抗性；直线龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "黑龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:black",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "强酸抗性；直线龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "绿龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:green",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "毒素抗性；锥形龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "白龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:white",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "寒冷抗性；锥形龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "黄铜龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:brass",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "火焰抗性；直线龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "青铜龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:bronze",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "闪电抗性；直线龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "赤铜龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:copper",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9米",
+        "强酸抗性；直线龙息（动作，2d6，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）"
+      ]
+    },
+    {
+      "race": "龙裔",
+      "subrace": "宝石龙裔（费兹班 FTD）",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:ext-2a422763a226f2f3",
+      "source": "BG3 / FTD",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿斯莫（Aasimar）",
+      "subrace": "守护者阿斯莫",
+      "ancestryId": "ext:a8f8972bf15e6f1d",
+      "subraceId": "ext:a8f8972bf15e6f1d:ext-ae369792c390cd07",
+      "source": "MPMM / VGtM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿斯莫（Aasimar）",
+      "subrace": "天谴阿斯莫",
+      "ancestryId": "ext:a8f8972bf15e6f1d",
+      "subraceId": "ext:a8f8972bf15e6f1d:ext-379f126590c72974",
+      "source": "MPMM / VGtM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿斯莫（Aasimar）",
+      "subrace": "堕落阿斯莫",
+      "ancestryId": "ext:a8f8972bf15e6f1d",
+      "subraceId": "ext:a8f8972bf15e6f1d:ext-a7c14738d50eea24",
+      "source": "MPMM / VGtM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "风元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-76093cb1b5456374",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "土元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-4439b84626581336",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "火元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-618150c594268e9b",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "水元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-3d439a56227ead33",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "歌利亚（Goliath）",
+      "subrace": "高地歌利亚",
+      "ancestryId": "ext:a42e77e7e3eadb69",
+      "subraceId": "ext:a42e77e7e3eadb69:ext-85834b9da91f5bfa",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "斑猫人（Tabaxi）",
+      "subrace": "疾行猫人",
+      "ancestryId": "ext:6943e204c2ceedc1",
+      "subraceId": "ext:6943e204c2ceedc1:ext-efd131c621770173",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "变身人（Changeling）",
+      "subrace": "无面变身人",
+      "ancestryId": "ext:1d4a32ac4600d0a1",
+      "subraceId": "ext:1d4a32ac4600d0a1:ext-ea112843f4e7c1a8",
+      "source": "MPMM / 艾伯伦",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "机关人（Warforged）",
+      "subrace": "战锻构装体",
+      "ancestryId": "ext:14c47831c06ee4f4",
+      "subraceId": "ext:14c47831c06ee4f4:ext-dae376e6ff1dd061",
+      "source": "艾伯伦 ERftLW",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "半吸血鬼（Dhampir）",
+      "subrace": "渴血裔",
+      "ancestryId": "ext:b6e004fcb530cade",
+      "subraceId": "ext:b6e004fcb530cade:ext-68f2d81160da5903",
+      "source": "范里希滕 VRGR",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "重生者（Reborn）",
+      "subrace": "缝合/遗忘亡魂",
+      "ancestryId": "ext:5546514bbde375cb",
+      "subraceId": "ext:5546514bbde375cb:ext-c875b8f059e1bf43",
+      "source": "范里希滕 VRGR",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖精（Fairy）",
+      "subrace": "妖精荒野旅人",
+      "ancestryId": "ext:89baf1ed5e3fa2a9",
+      "subraceId": "ext:89baf1ed5e3fa2a9:ext-94b263b8f0ab1190",
+      "source": "MPMM / 妖精荒野",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "兔人（Harengon）",
+      "subrace": "跃行兔人",
+      "ancestryId": "ext:d92c2dfb9e9ad6f5",
+      "subraceId": "ext:d92c2dfb9e9ad6f5:ext-c0dc75eb0ef8665c",
+      "source": "MPMM / 妖精荒野",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "枭人 / 鸟羽人（Owlin / Aarakocra）",
+      "subrace": "枭人",
+      "ancestryId": "ext:b97b7a21feae465a",
+      "subraceId": "ext:b97b7a21feae465a:ext-7908b7962138dfd0",
+      "source": "斯翠海文 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "枭人 / 鸟羽人（Owlin / Aarakocra）",
+      "subrace": "鸟羽人",
+      "ancestryId": "ext:b97b7a21feae465a",
+      "subraceId": "ext:b97b7a21feae465a:ext-d54edb6c53dfab7f",
+      "source": "斯翠海文 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龟人（Tortle）",
+      "subrace": "漫游龟人",
+      "ancestryId": "ext:bb86f0a08153d23a",
+      "subraceId": "ext:bb86f0a08153d23a:ext-f297003cb7434193",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "蜥蜴人（Lizardfolk）",
+      "subrace": "沼泽蜥蜴人",
+      "ancestryId": "ext:56a5bc2423a00f67",
+      "subraceId": "ext:56a5bc2423a00f67:ext-87ec25c4806b6f3e",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "地精族（Goblinoid）",
+      "subrace": "地精",
+      "ancestryId": "ext:eb2bd0f7053c0dec",
+      "subraceId": "ext:eb2bd0f7053c0dec:ext-6a329926bc29bdaa",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "地精族（Goblinoid）",
+      "subrace": "大地精",
+      "ancestryId": "ext:eb2bd0f7053c0dec",
+      "subraceId": "ext:eb2bd0f7053c0dec:ext-6988a7b6f90fb36b",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "地精族（Goblinoid）",
+      "subrace": "熊地精",
+      "ancestryId": "ext:eb2bd0f7053c0dec",
+      "subraceId": "ext:eb2bd0f7053c0dec:ext-46a9bf62a2dd61fb",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狗头人（Kobold）",
+      "subrace": "龙血狗头人",
+      "ancestryId": "ext:8b47bb39fe1eec84",
+      "subraceId": "ext:8b47bb39fe1eec84:ext-0e65901b7b6cca7b",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "半羊人 / 人马（Satyr / Centaur）",
+      "subrace": "半羊人",
+      "ancestryId": "ext:50c8b4045e6a9e6d",
+      "subraceId": "ext:50c8b4045e6a9e6d:ext-62e65a7dc439830b",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "半羊人 / 人马（Satyr / Centaur）",
+      "subrace": "人马",
+      "ancestryId": "ext:50c8b4045e6a9e6d",
+      "subraceId": "ext:50c8b4045e6a9e6d:ext-40ade3164ef694de",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离梦人 / 化兽者（Kalashtar / Shifter）",
+      "subrace": "离梦人",
+      "ancestryId": "ext:059d1a52acfcf91d",
+      "subraceId": "ext:059d1a52acfcf91d:ext-3963d3e485329c10",
+      "source": "艾伯伦 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离梦人 / 化兽者（Kalashtar / Shifter）",
+      "subrace": "化兽者",
+      "ancestryId": "ext:059d1a52acfcf91d",
+      "subraceId": "ext:059d1a52acfcf91d:ext-dea9aff6f7938983",
+      "source": "艾伯伦 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖术血裔（Hexblood · VRGR）",
+      "subrace": "鬼婆诅咒血脉",
+      "ancestryId": "ext:57afe7767e4dc7b6",
+      "subraceId": "ext:57afe7767e4dc7b6:ext-c9af80c21abc90be",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖术血裔（Hexblood · VRGR）",
+      "subrace": "妖精契约血脉",
+      "ancestryId": "ext:57afe7767e4dc7b6",
+      "subraceId": "ext:57afe7767e4dc7b6:ext-02de4fcfc06566d0",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖术血裔（Hexblood · VRGR）",
+      "subrace": "沼泽秘仪血脉",
+      "ancestryId": "ext:57afe7767e4dc7b6",
+      "subraceId": "ext:57afe7767e4dc7b6:ext-80be83cd049fbb10",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉斯泽莱人（Githzerai · MPMM）",
+      "subrace": "混沌海修道院",
+      "ancestryId": "ext:08bc26e5f0613643",
+      "subraceId": "ext:08bc26e5f0613643:ext-cbc93c9e5cb6d9c4",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉斯泽莱人（Githzerai · MPMM）",
+      "subrace": "星界隐修者",
+      "ancestryId": "ext:08bc26e5f0613643",
+      "subraceId": "ext:08bc26e5f0613643:ext-0b67ded486f4f924",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "影灵（Shadar-kai · MPMM）",
+      "subrace": "渡鸦女王侍从",
+      "ancestryId": "ext:e9b4f23eb12f2e81",
+      "subraceId": "ext:e9b4f23eb12f2e81:ext-315248aa28783279",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "影灵（Shadar-kai · MPMM）",
+      "subrace": "堕影冥界行者",
+      "ancestryId": "ext:e9b4f23eb12f2e81",
+      "subraceId": "ext:e9b4f23eb12f2e81:ext-b568f824f2e3c02e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "春之欢愉",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-7c315004f1b7f996",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "夏之炽烈",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-6497047d4f65c939",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "秋之沉静",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-b03087ad9e42fae0",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "冬之冷冽",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-e494c250a58a9f5b",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "海精灵（Sea Elf · MPMM）",
+      "subrace": "剑湾深海氏族",
+      "ancestryId": "ext:dd90a66349c8c302",
+      "subraceId": "ext:dd90a66349c8c302:ext-51ac8c070d145cd1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "海精灵（Sea Elf · MPMM）",
+      "subrace": "海港游历者",
+      "ancestryId": "ext:dd90a66349c8c302",
+      "subraceId": "ext:dd90a66349c8c302:ext-415d2a17c3927795",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "灰矮人（Duergar · MPMM）",
+      "subrace": "幽暗地域流亡者",
+      "ancestryId": "ext:71b651d9d286ed6c",
+      "subraceId": "ext:71b651d9d286ed6c:ext-c35c103a63409500",
+      "source": null,
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "变巨术",
+          "ability": "无",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "隐形术",
+          "ability": "无",
+          "level": 5,
+          "rest": null,
+          "mode": "DM裁定"
+        }
+      ],
+      "facts": [
+        "中型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "灰矮人（Duergar · MPMM）",
+      "subrace": "复仇之炉逃奴",
+      "ancestryId": "ext:71b651d9d286ed6c",
+      "subraceId": "ext:71b651d9d286ed6c:ext-db4c509f6717c8e8",
+      "source": null,
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "变巨术",
+          "ability": "无",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "隐形术",
+          "ability": "无",
+          "level": 5,
+          "rest": null,
+          "mode": "DM裁定"
+        }
+      ],
+      "facts": [
+        "中型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "地底侏儒（Deep Gnome · MPMM）",
+      "subrace": "铁手氏族分支",
+      "ancestryId": "ext:5d89ba785d1130f0",
+      "subraceId": "ext:5d89ba785d1130f0:ext-32bd87f04c5ce5f7",
+      "source": null,
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势",
+        "隐匿检定优势"
+      ]
+    },
+    {
+      "race": "地底侏儒（Deep Gnome · MPMM）",
+      "subrace": "幽暗岩矿斥候",
+      "ancestryId": "ext:5d89ba785d1130f0",
+      "subraceId": "ext:5d89ba785d1130f0:ext-0722e19ee9d05fb5",
+      "source": null,
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势",
+        "隐匿检定优势"
+      ]
+    },
+    {
+      "race": "费尔伯格人（Firbolg · MPMM）",
+      "subrace": "深林守望者",
+      "ancestryId": "ext:e2adafcfb9f39e65",
+      "subraceId": "ext:e2adafcfb9f39e65:ext-37772f2ad763a919",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "费尔伯格人（Firbolg · MPMM）",
+      "subrace": "荒野隐士",
+      "ancestryId": "ext:e2adafcfb9f39e65",
+      "subraceId": "ext:e2adafcfb9f39e65:ext-47c1aea9ab2dd49e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "蛇人（Yuan-ti · MPMM）",
+      "subrace": "伪装混血种",
+      "ancestryId": "ext:9210656e3badf1e1",
+      "subraceId": "ext:9210656e3badf1e1:ext-e9e859bb87f9991e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "蛇人（Yuan-ti · MPMM）",
+      "subrace": "古老蛇神遗脉",
+      "ancestryId": "ext:9210656e3badf1e1",
+      "subraceId": "ext:9210656e3badf1e1:ext-a92dd028f0302a21",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯库鸦人（Kenku · MPMM）",
+      "subrace": "暗巷仿声盗",
+      "ancestryId": "ext:87feded1c1d95914",
+      "subraceId": "ext:87feded1c1d95914:ext-af38290ec2456761",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯库鸦人（Kenku · MPMM）",
+      "subrace": "游历抄书匠",
+      "ancestryId": "ext:87feded1c1d95914",
+      "subraceId": "ext:87feded1c1d95914:ext-92ce4414b1873b6b",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "梭螺鱼人（Triton · MPMM）",
+      "subrace": "深海守卫贵族",
+      "ancestryId": "ext:eb5ad47ee0ace5a6",
+      "subraceId": "ext:eb5ad47ee0ace5a6:ext-c7b0f28082f86073",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "梭螺鱼人（Triton · MPMM）",
+      "subrace": "陆上远征者",
+      "ancestryId": "ext:eb5ad47ee0ace5a6",
+      "subraceId": "ext:eb5ad47ee0ace5a6:ext-55d19d15a085ddaa",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "米诺陶牛头人（Minotaur · MPMM）",
+      "subrace": "迷宫角斗士",
+      "ancestryId": "ext:3eda35febd0dc47d",
+      "subraceId": "ext:3eda35febd0dc47d:ext-a5827f2a0d3bcb1f",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "米诺陶牛头人（Minotaur · MPMM）",
+      "subrace": "航海先锋",
+      "ancestryId": "ext:3eda35febd0dc47d",
+      "subraceId": "ext:3eda35febd0dc47d:ext-212302441af1920a",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "纯血兽人（Orc · 2024/MPMM）",
+      "subrace": "剑湾佣兵部族",
+      "ancestryId": "ext:73ea90c78707d301",
+      "subraceId": "ext:73ea90c78707d301:ext-7702b7049dca1517",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "纯血兽人（Orc · 2024/MPMM）",
+      "subrace": "北方流浪者",
+      "ancestryId": "ext:73ea90c78707d301",
+      "subraceId": "ext:73ea90c78707d301:ext-829fda92b9bd5eca",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "星界精灵（Astral Elf · AAG）",
+      "subrace": "星海漫游者",
+      "ancestryId": "ext:fe398e1a1c2852a2",
+      "subraceId": "ext:fe398e1a1c2852a2:ext-0faa377ed4e5439d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "星界精灵（Astral Elf · AAG）",
+      "subrace": "银海遗民",
+      "ancestryId": "ext:fe398e1a1c2852a2",
+      "subraceId": "ext:fe398e1a1c2852a2:ext-0706c21e7a73d60e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "自动人偶（Autognome · AAG）",
+      "subrace": "岩侏儒精工型",
+      "ancestryId": "ext:f6f50d9b1939edaa",
+      "subraceId": "ext:f6f50d9b1939edaa:ext-8c43c9cc3ae10f66",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "自动人偶（Autognome · AAG）",
+      "subrace": "失控星界机械",
+      "ancestryId": "ext:f6f50d9b1939edaa",
+      "subraceId": "ext:f6f50d9b1939edaa:ext-0a339b30bb16f37d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "螳螂人（Thri-kreen · AAG）",
+      "subrace": "星界猎手",
+      "ancestryId": "ext:1fd9fa47cf052108",
+      "subraceId": "ext:1fd9fa47cf052108:ext-65273af4497f2460",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "螳螂人（Thri-kreen · AAG）",
+      "subrace": "荒漠游群",
+      "ancestryId": "ext:1fd9fa47cf052108",
+      "subraceId": "ext:1fd9fa47cf052108:ext-fccbaf043da72d9d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "流浆体（Plasmoid · AAG）",
+      "subrace": "透明凝胶态",
+      "ancestryId": "ext:ef1c9e2f37ae29f8",
+      "subraceId": "ext:ef1c9e2f37ae29f8:ext-469694bf63021b68",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "流浆体（Plasmoid · AAG）",
+      "subrace": "炼金觉醒体",
+      "ancestryId": "ext:ef1c9e2f37ae29f8",
+      "subraceId": "ext:ef1c9e2f37ae29f8:ext-4229732678b3f4a1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉夫河马人（Giff · AAG）",
+      "subrace": "星界炮兵老兵",
+      "ancestryId": "ext:430a2f1b99338a6a",
+      "subraceId": "ext:430a2f1b99338a6a:ext-7bdac805c2f06885",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉夫河马人（Giff · AAG）",
+      "subrace": "贵族探险家",
+      "ancestryId": "ext:430a2f1b99338a6a",
+      "subraceId": "ext:430a2f1b99338a6a:ext-94302a6929390fac",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "鼯猴人（Hadozee · AAG）",
+      "subrace": "星舰水手",
+      "ancestryId": "ext:6366b2c4b11af46f",
+      "subraceId": "ext:6366b2c4b11af46f:ext-6211bce70d7884f1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "鼯猴人（Hadozee · AAG）",
+      "subrace": "林冠斥候",
+      "ancestryId": "ext:6366b2c4b11af46f",
+      "subraceId": "ext:6366b2c4b11af46f:ext-259dc411d36852f8",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙纹家族裔（Dragonmarked · ERLW）",
+      "subrace": "寻踪/哨兵纹",
+      "ancestryId": "ext:23886efda22f6ba1",
+      "subraceId": "ext:23886efda22f6ba1:ext-9336cdf590a36b3b",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙纹家族裔（Dragonmarked · ERLW）",
+      "subrace": "医疗/阴影纹",
+      "ancestryId": "ext:23886efda22f6ba1",
+      "subraceId": "ext:23886efda22f6ba1:ext-b3e6a8f9f9f2e67c",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙纹家族裔（Dragonmarked · ERLW）",
+      "subrace": "风暴/通道纹",
+      "ancestryId": "ext:23886efda22f6ba1",
+      "subraceId": "ext:23886efda22f6ba1:ext-7d32877869542764",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狮人（Leonin · MOT）",
+      "subrace": "荣耀猎群",
+      "ancestryId": "ext:3949efc8e20625d4",
+      "subraceId": "ext:3949efc8e20625d4:ext-301fca9cb3374c98",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狮人（Leonin · MOT）",
+      "subrace": "独行狮卫",
+      "ancestryId": "ext:3949efc8e20625d4",
+      "subraceId": "ext:3949efc8e20625d4:ext-6c5e5d66ab4be06d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "象人（Loxodon · GGR）",
+      "subrace": "沉稳石匠",
+      "ancestryId": "ext:40b08e6ac9bd7ab7",
+      "subraceId": "ext:40b08e6ac9bd7ab7:ext-fe2ad13b766384ad",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "象人（Loxodon · GGR）",
+      "subrace": "教团守护者",
+      "ancestryId": "ext:40b08e6ac9bd7ab7",
+      "subraceId": "ext:40b08e6ac9bd7ab7:ext-37719789020812ce",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维达肯人（Vedalken · GGR）",
+      "subrace": "理性学者",
+      "ancestryId": "ext:0e9b57bca6b6de61",
+      "subraceId": "ext:0e9b57bca6b6de61:ext-303d4668c5cf3099",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维达肯人（Vedalken · GGR）",
+      "subrace": "精密工匠",
+      "ancestryId": "ext:0e9b57bca6b6de61",
+      "subraceId": "ext:0e9b57bca6b6de61:ext-6fa68f3e67983a65",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "析米克混血（Simic Hybrid · GGR）",
+      "subrace": "滑翔蝠翼/攀爬吸盘",
+      "ancestryId": "ext:49ba6bc90e48acbc",
+      "subraceId": "ext:49ba6bc90e48acbc:ext-af96ebbd5b95c29e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "析米克混血（Simic Hybrid · GGR）",
+      "subrace": "甲壳护甲/酸液腺体",
+      "ancestryId": "ext:49ba6bc90e48acbc",
+      "subraceId": "ext:49ba6bc90e48acbc:ext-215825ab99ab45f1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯德人（Kender · DSDQ）",
+      "subrace": "天生好奇客",
+      "ancestryId": "ext:638deee4dabed11f",
+      "subraceId": "ext:638deee4dabed11f:ext-332223784865cc9e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯德人（Kender · DSDQ）",
+      "subrace": "无畏旅人",
+      "ancestryId": "ext:638deee4dabed11f",
+      "subraceId": "ext:638deee4dabed11f:ext-5edb978700bf4bda",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维丹人（Verdan · Acq Inc.）",
+      "subrace": "初生小体型",
+      "ancestryId": "ext:07f7e21b68986968",
+      "subraceId": "ext:07f7e21b68986968:ext-1eac08eff7002517",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维丹人（Verdan · Acq Inc.）",
+      "subrace": "成长中体型",
+      "ancestryId": "ext:07f7e21b68986968",
+      "subraceId": "ext:07f7e21b68986968:ext-c1642f74dac72d95",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "以太裔（Aetherborn · MTG 卡拉德许）",
+      "subrace": "夜宴雅士",
+      "ancestryId": "ext:4f738972d339f879",
+      "subraceId": "ext:4f738972d339f879:ext-0cdf7bb5a8ebdbe9",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "以太裔（Aetherborn · MTG 卡拉德许）",
+      "subrace": "以太汲取者",
+      "ancestryId": "ext:4f738972d339f879",
+      "subraceId": "ext:4f738972d339f879:ext-6bb906407b35b7d7",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "科尔族（Kor · MTG 赞迪卡）",
+      "subrace": "空中索桥旅人",
+      "ancestryId": "ext:7d39dd029fe94ff5",
+      "subraceId": "ext:7d39dd029fe94ff5:ext-c4380ef9d166de31",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "科尔族（Kor · MTG 赞迪卡）",
+      "subrace": "古遗迹向导",
+      "ancestryId": "ext:7d39dd029fe94ff5",
+      "subraceId": "ext:7d39dd029fe94ff5:ext-349b60a33b954d76",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿芒凯纳迦（Naga · MTG 阿芒凯）",
+      "subrace": "毒牙祭司",
+      "ancestryId": "ext:1f586c89a78eef22",
+      "subraceId": "ext:1f586c89a78eef22:ext-d9d5b55b37b4e841",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿芒凯纳迦（Naga · MTG 阿芒凯）",
+      "subrace": "缠绕卫士",
+      "ancestryId": "ext:1f586c89a78eef22",
+      "subraceId": "ext:1f586c89a78eef22:ext-0aaf87e5fc6ecf62",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）",
+      "subrace": "折翼炽天使",
+      "ancestryId": "ext:3f3130714c75e172",
+      "subraceId": "ext:3f3130714c75e172:ext-d7d0e70821cb36e5",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）",
+      "subrace": "深渊烙印裔",
+      "ancestryId": "ext:3f3130714c75e172",
+      "subraceId": "ext:3f3130714c75e172:ext-3d57df30103cabfb",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "换生灵人偶（Wechselkind · Grim Hollow）",
+      "subrace": "瓷偶替身",
+      "ancestryId": "ext:530864125df32c03",
+      "subraceId": "ext:530864125df32c03:ext-561bb0fd9cdcaed9",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "换生灵人偶（Wechselkind · Grim Hollow）",
+      "subrace": "木雕构装",
+      "ancestryId": "ext:530864125df32c03",
+      "subraceId": "ext:530864125df32c03:ext-05aa74ba4464aeb6",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离体幽魂裔（Disembodied · Grim Hollow）",
+      "subrace": "以太残影",
+      "ancestryId": "ext:4f6816a5f42db0b8",
+      "subraceId": "ext:4f6816a5f42db0b8:ext-a0845ee32e6d6b3d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离体幽魂裔（Disembodied · Grim Hollow）",
+      "subrace": "迷雾亡魂",
+      "ancestryId": "ext:4f6816a5f42db0b8",
+      "subraceId": "ext:4f6816a5f42db0b8:ext-e52189320475f518",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "林野兽灵裔（Humblewood 鸟/狐/鹿裔）",
+      "subrace": "狡黠狐裔（Vulpin）",
+      "ancestryId": "ext:2f54ef85e171ca09",
+      "subraceId": "ext:2f54ef85e171ca09:ext-f987cb63d9a4d387",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "林野兽灵裔（Humblewood 鸟/狐/鹿裔）",
+      "subrace": "林间鹿裔（Cervan）",
+      "ancestryId": "ext:2f54ef85e171ca09",
+      "subraceId": "ext:2f54ef85e171ca09:ext-cacaeeba7c400098",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "林野兽灵裔（Humblewood 鸟/狐/鹿裔）",
+      "subrace": "猛禽鸟裔（Raptor）",
+      "ancestryId": "ext:2f54ef85e171ca09",
+      "subraceId": "ext:2f54ef85e171ca09:ext-643c33622332d0e1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "发条偶人（Geppettin · Valda’s）",
+      "subrace": "精致瓷偶",
+      "ancestryId": "ext:eb4aca2da3966312",
+      "subraceId": "ext:eb4aca2da3966312:ext-c327aa9fa0a61fa0",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "发条偶人（Geppettin · Valda’s）",
+      "subrace": "破旧布偶",
+      "ancestryId": "ext:eb4aca2da3966312",
+      "subraceId": "ext:eb4aca2da3966312:ext-458e019edfac7b47",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "发条偶人（Geppettin · Valda’s）",
+      "subrace": "木雕提线偶",
+      "ancestryId": "ext:eb4aca2da3966312",
+      "subraceId": "ext:eb4aca2da3966312:ext-0ad46186c2aec510",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙希尔（Dracthyr · D&D×WoW）",
+      "subrace": "青铜/红龙亲和",
+      "ancestryId": "ext:e6d4193a1de1ed55",
+      "subraceId": "ext:e6d4193a1de1ed55:ext-a115068659909196",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙希尔（Dracthyr · D&D×WoW）",
+      "subrace": "黑/蓝/绿龙亲和",
+      "ancestryId": "ext:e6d4193a1de1ed55",
+      "subraceId": "ext:e6d4193a1de1ed55:ext-187f3ef1aee6a7dd",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "德莱尼（Draenei · D&D×WoW）",
+      "subrace": "圣光流亡者",
+      "ancestryId": "ext:ea769e391e15935c",
+      "subraceId": "ext:ea769e391e15935c:ext-88d0287549d0cbe1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "德莱尼（Draenei · D&D×WoW）",
+      "subrace": "光铸分支",
+      "ancestryId": "ext:ea769e391e15935c",
+      "subraceId": "ext:ea769e391e15935c:ext-9e0f78e9d46dd378",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "土灵（Earthen · D&D×WoW）",
+      "subrace": "誓言守卫",
+      "ancestryId": "ext:7a50654fd135114a",
+      "subraceId": "ext:7a50654fd135114a:ext-503f6617fa39d285",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "土灵（Earthen · D&D×WoW）",
+      "subrace": "解缚行者",
+      "ancestryId": "ext:7a50654fd135114a",
+      "subraceId": "ext:7a50654fd135114a:ext-da2458fcc8c5df1e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "被遗忘者（Forsaken · D&D×WoW）",
+      "subrace": "幽暗城旧民",
+      "ancestryId": "ext:227e21c007b7f37b",
+      "subraceId": "ext:227e21c007b7f37b:ext-ec7f85b48324c455",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "被遗忘者（Forsaken · D&D×WoW）",
+      "subrace": "黑暗游侠",
+      "ancestryId": "ext:227e21c007b7f37b",
+      "subraceId": "ext:227e21c007b7f37b:ext-74935f3a1a5f5666",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "哈籁尼尔（Haranir · D&D×WoW）",
+      "subrace": "根须守望者",
+      "ancestryId": "ext:cded52a77b099b77",
+      "subraceId": "ext:cded52a77b099b77:ext-c3e8ce3ee6d7905e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "哈籁尼尔（Haranir · D&D×WoW）",
+      "subrace": "幽光猎手",
+      "ancestryId": "ext:cded52a77b099b77",
+      "subraceId": "ext:cded52a77b099b77:ext-424becd948474f1f",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "机械侏儒（Mechagnome · D&D×WoW）",
+      "subrace": "精密发条改造",
+      "ancestryId": "ext:920159b267748d66",
+      "subraceId": "ext:920159b267748d66:ext-1467833cd2b34d55",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "机械侏儒（Mechagnome · D&D×WoW）",
+      "subrace": "全能工具义肢",
+      "ancestryId": "ext:920159b267748d66",
+      "subraceId": "ext:920159b267748d66:ext-99d37e6e1315bc21",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "熊猫人（Pandaren · D&D×WoW）",
+      "subrace": "土水派",
+      "ancestryId": "ext:c0781e232036f15b",
+      "subraceId": "ext:c0781e232036f15b:ext-72c7c3162d7442be",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "熊猫人（Pandaren · D&D×WoW）",
+      "subrace": "火金派",
+      "ancestryId": "ext:c0781e232036f15b",
+      "subraceId": "ext:c0781e232036f15b:ext-2f2500527b092cc3",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "牛头人（Tauren · D&D×WoW）",
+      "subrace": "雷霆崖氏族",
+      "ancestryId": "ext:3bd4964969faf02d",
+      "subraceId": "ext:3bd4964969faf02d:ext-111ceee2869673f6",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "牛头人（Tauren · D&D×WoW）",
+      "subrace": "至高岭分支",
+      "ancestryId": "ext:3bd4964969faf02d",
+      "subraceId": "ext:3bd4964969faf02d:ext-a16b0d40ce24d23c",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "巨魔（Troll · D&D×WoW）",
+      "subrace": "暗矛氏族",
+      "ancestryId": "ext:dec6833492d13f4b",
+      "subraceId": "ext:dec6833492d13f4b:ext-978dfe4e355f9380",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "巨魔（Troll · D&D×WoW）",
+      "subrace": "赞达拉氏族",
+      "ancestryId": "ext:dec6833492d13f4b",
+      "subraceId": "ext:dec6833492d13f4b:ext-d07b3d3dd5695740",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狐人（Vulpera · D&D×WoW）",
+      "subrace": "沙海行商队",
+      "ancestryId": "ext:ceb0b5fc23833dbd",
+      "subraceId": "ext:ceb0b5fc23833dbd:ext-bc9c33bea452ca03",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狐人（Vulpera · D&D×WoW）",
+      "subrace": "荒野拾荒客",
+      "ancestryId": "ext:ceb0b5fc23833dbd",
+      "subraceId": "ext:ceb0b5fc23833dbd:ext-99651e4a119bf6f9",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狼人（Worgen · D&D×WoW）",
+      "subrace": "吉尔尼斯绅士",
+      "ancestryId": "ext:414f13d6c1db2be0",
+      "subraceId": "ext:414f13d6c1db2be0:ext-c9383757876755b5",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狼人（Worgen · D&D×WoW）",
+      "subrace": "野性猎手",
+      "ancestryId": "ext:414f13d6c1db2be0",
+      "subraceId": "ext:414f13d6c1db2be0:ext-abd6f4c30cde8e97",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    }
+  ],
+  "source": {
+    "elf": "https://baldursgate3.game/",
+    "dragon": "https://baldursgate3.game/news/community-update-20-a-dragonborn-a-half-orc-a-monk-walk-into-a-tavern_76",
+    "dragonPatch": "https://forums.larian.com/ubbthreads.php?Number=886533&ubb=showflat",
+    "dragonTabletop": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races"
+  },
+  "coreDragonAncestry": [
+    {
+      "name": "红龙裔",
+      "id": "fire-red",
+      "damage": "火焰",
+      "shape": "锥形",
+      "aliases": []
+    },
+    {
+      "name": "金龙裔",
+      "id": "fire-gold",
+      "damage": "火焰",
+      "shape": "锥形",
+      "aliases": []
+    },
+    {
+      "name": "黄铜龙裔",
+      "id": "fire-brass",
+      "damage": "火焰",
+      "shape": "直线",
+      "aliases": []
+    },
+    {
+      "name": "蓝龙裔",
+      "id": "lightning-blue",
+      "damage": "闪电",
+      "shape": "直线",
+      "aliases": []
+    },
+    {
+      "name": "青铜龙裔",
+      "id": "lightning-bronze",
+      "damage": "闪电",
+      "shape": "直线",
+      "aliases": []
+    },
+    {
+      "name": "黑龙裔",
+      "id": "acid-black",
+      "damage": "强酸",
+      "shape": "直线",
+      "aliases": []
+    },
+    {
+      "name": "赤铜龙裔",
+      "id": "acid-copper",
+      "damage": "强酸",
+      "shape": "直线",
+      "aliases": [
+        "紫铜龙裔"
+      ]
+    },
+    {
+      "name": "绿龙裔",
+      "id": "poison-green",
+      "damage": "毒素",
+      "shape": "锥形",
+      "aliases": []
+    },
+    {
+      "name": "银龙裔",
+      "id": "cold-silver",
+      "damage": "寒冷",
+      "shape": "锥形",
+      "aliases": []
+    },
+    {
+      "name": "白龙裔",
+      "id": "cold-white",
+      "damage": "寒冷",
+      "shape": "锥形",
+      "aliases": [
+        "白色龙裔"
+      ]
+    }
+  ],
+  "scope": "原作固定法术、资源归属、短长休、总等级派生、关键专项；扩展沿用原有实现；DM裁定效果未自动化"
+}

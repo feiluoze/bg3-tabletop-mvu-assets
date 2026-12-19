@@ -1,0 +1,26 @@
+{
+  "id": "necromite-a2",
+  "name": "死灵侍僧",
+  "aliases": [
+    "骸骨囊"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_rooftop",
+    "月出之塔屋顶",
+    "a2_colony_core",
+    "骨坛",
+    "夺心魔殖民地·骨坛"
+  ],
+  "core": {
+    "hp": 24,
+    "ac": 12
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "骨坛使徒献祭目标",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

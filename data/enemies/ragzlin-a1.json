@@ -1,0 +1,39 @@
+{
+  "id": "ragzlin-a1",
+  "name": "德罗尔·拉格兹林",
+  "aliases": [
+    "拉格兹林"
+  ],
+  "act": "第一幕",
+  "places": [
+    "a1_goblin",
+    "破碎圣所"
+  ],
+  "core": {
+    "hp": 130,
+    "ac": 15
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "狂暴",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "鲁莽攻击",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "动作如潮",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "排斥波",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "领袖风范",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

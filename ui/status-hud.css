@@ -906,3 +906,5 @@ dialog[open] {border:3px double var(--leaf-edge);box-shadow:0 10px 45px #110c1d6
 #player-trait-detail { min-width:0; overflow-wrap:anywhere; }
 #player-trait-detail .trait-flaw_rule, #player-trait-detail .trait-flaw_story { color:#dfa09b; }
 #player-trait-detail .trait-flavor { color:#ba966b; }
+
+#camp-withers-respec button{min-height:44px} #camp-withers-respec select{min-height:44px;max-width:100%} #bg3-level-workshop #level-stages button{min-height:44px} #level-content summary{min-height:44px;display:list-item;cursor:pointer;align-content:center} #level-content{overflow-wrap:anywhere}

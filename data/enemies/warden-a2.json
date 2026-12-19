@@ -1,0 +1,32 @@
+{
+  "id": "warden-a2",
+  "name": "月出之塔典狱长",
+  "aliases": [
+    "典狱长"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_dungeon",
+    "月出之塔地牢",
+    "月出之塔监狱"
+  ],
+  "core": {
+    "hp": 130,
+    "ac": 17
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "牢门中控",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "驱动探知之眼",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "控场施法",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

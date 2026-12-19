@@ -368,7 +368,6 @@ const classEmblems = {
   血猎手: ['red', 'M18 5c2 9-11 12-8 21-7-6-4-18 8-21Zm2 2 5-1-1 5-13 13m6-7 4 4M20 19c1 2 3 4 3 6a3 3 0 0 1-6 0c0-2 2-4 3-6Z'],
   灵能师: ['violet', 'M6 16q10-12 20 0-10 12-20 0ZM16 10c5 3 5 9 0 12-5-3-5-9 0-12Zm0 3 1 3-1 3-1-3ZM5 16a11 11 0 0 1 5-9m12 18a11 11 0 0 0 5-9'],
   地狱骑士: ['red', 'M7 5c-1 5 1 7 4 8l5-3 5 3c3-1 5-3 4-8l-6 4h-6ZM8 12l3 9 5 5 5-5 3-9M12 16l4 2 4-2m-4 2v4M5 21l3 3-2 3-3-3m21 0 3-3 2 3-3 3'],
-  魔剑士: ['blue', 'M16 4l12 12-12 12L4 16Zm0 2 3 10-3 6-3-6Zm-4 13h8m-4 3v5M8 16h2m12 0h2'],
   死灵领主: ['green', 'M8 9l4 2 4-6 4 6 4-2-2 9-6 4-6-4Zm5 5v2m6-2v2m-4 3h2m-4 8L25 15q3-6 1-8-5 0-9 4m-4 16 6-6'],
   枪手: ['gold', 'M5 7h5l13 13-4 4-3-3 2-2L6 9Zm22 0h-5L9 20l4 4 3-3-2-2L26 9ZM16 6v4m0 14v3M6 16h4m12 0h4'],
   default: ['gold', 'M16 4 18 9h-4Zm0 5 6 3v8l-6 6-6-6v-8Zm0 4v8m-3-4h6M5 16h3m16 0h3'],
@@ -709,6 +708,47 @@ function totalClassLevels(classes) {
   return Object.values(classes).reduce((sum, career) => sum + career.等级, 0);
 }
 
+const bg3ClassCanonicalAliases={"游荡者":{"瘟疫医生（Grim Hollow）":"瘟疫医生（本卡改编）","瘟疫医生":"瘟疫医生（本卡改编）"},"野蛮人":{"元素道途 · 增强萨满（D&D×WoW 2026）":"元素道途 · 元素萨满","元素道途 · 增强萨满":"元素道途 · 元素萨满","元素萨满":"元素道途 · 元素萨满","灵卫道途 · 萨满（D&D×WoW 2026）":"灵卫道途 · 增强萨满（本卡改编）","精魂守卫道途（UA 2025）":"灵卫道途 · 增强萨满（本卡改编）","灵卫道途 · 萨满":"灵卫道途 · 增强萨满（本卡改编）","精魂守卫道途":"灵卫道途 · 增强萨满（本卡改编）","灵卫道途 · 增强萨满":"灵卫道途 · 增强萨满（本卡改编）","增强萨满":"灵卫道途 · 增强萨满（本卡改编）"},"武僧":{"醉拳宗（XGE）":"秘酿宗 · 酒仙（本卡改编）","秘酿宗 · 酒仙（D&D×WoW 2026）":"秘酿宗 · 酒仙（本卡改编）","醉拳宗":"秘酿宗 · 酒仙（本卡改编）","秘酿宗 · 酒仙":"秘酿宗 · 酒仙（本卡改编）","酒仙":"秘酿宗 · 酒仙（本卡改编）"}};
+
+function bg3ClassCanonicalSubclass(className,subclass){
+ if(typeof className!=='string'||typeof subclass!=='string'||!Object.hasOwn(bg3ClassCanonicalAliases,className))return subclass;
+ const rows=bg3ClassCanonicalAliases[className],raw=subclass.trim();
+ return Object.hasOwn(rows,raw)?rows[raw]:subclass;
+}
+function bg3ClassCanonicalLevels(careers){
+ if(!careers||typeof careers!=='object')return careers;
+ let out=careers;
+ for(const [name,row] of Object.entries(careers)){
+  const next=bg3ClassCanonicalSubclass(name,row?.子职);
+  if(next!==row?.子职){
+   if(out===careers)out={...careers};
+   out[name]={...row,子职:next};
+  }
+ }
+ return out;
+}
+function bg3ClassCanonicalActor(actor,rebuildLabel=false){
+ if(!actor)return actor;
+ const levels=bg3ClassCanonicalLevels(actor.职业等级);
+ if(levels===actor.职业等级)return actor;
+ return {...actor,职业等级:levels,...(rebuildLabel?{职业与子职:careerSummary(levels)}:{})};
+}
+function bg3ClassCanonicalState(state){
+ if(!state?.主角)return state;
+ const main=bg3ClassCanonicalActor(state.主角,true);
+ const original=state.同伴档案;
+ let companions=original;
+ for(const [id,actor] of Object.entries(original??{})){
+  const next=bg3ClassCanonicalActor(actor);
+  if(next!==actor){
+   if(companions===original)companions={...original};
+   companions[id]=next;
+  }
+ }
+ return main===state.主角&&companions===original?state:{...state,主角:main,同伴档案:companions};
+}
+
+
 function careerSummary(classes) {
   return Object.entries(classes).map(([name, career]) =>
     name + ' ' + career.等级 + (career.子职 ? '（' + career.子职 + '）' : '')).join(' / ');
@@ -747,7 +787,177 @@ function settlePartyExperience(state, rules) {
 // Authoritative ancestry parser, mechanical racial rules, and DM/HUD projections.
 // Derived purely from canonical actor fields (actor.种族 / 等级 / 六维属性) so old saves need no migration.
 
+
+function makeRaceEngine(){
+ const prefix='种族·';
+ const source={
+  elf: 'https://baldursgate3.game/',
+  dragon: 'https://baldursgate3.game/news/community-update-20-a-dragonborn-a-half-orc-a-monk-walk-into-a-tavern_76',
+  dragonPatch: 'https://forums.larian.com/ubbthreads.php?Number=886533&ubb=showflat',
+  dragonTabletop: 'https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races',
+ };
+ const key=value=>String(value??'').normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
+ const variantFamilies=new Map(Object.entries({
+  '人类':['标准人类','变体人类'],'精灵':['高精灵','木精灵','雅灵','影灵','海精灵'],
+  '卓尔':['席德瑞恩卓尔','罗丝誓约卓尔'],'半精灵':['半高精灵','半木精灵','半卓尔'],
+  '提夫林':['阿斯蒙蒂斯提夫林','梅菲斯特提夫林','扎瑞尔提夫林'],
+  '吉斯洋基人':['吉斯洋基人','吉斯泽莱人'],'半兽人':['标准半兽人'],'半身人':['轻足半身人','壮心半身人','鬼智半身人'],
+  '矮人':['黄金矮人','盾矮人','灰矮人','杜尔加'],'侏儒':['地底侏儒','森林侏儒','岩侏儒'],
+  '龙裔':['红龙裔','金龙裔','黄铜龙裔','蓝龙裔','青铜龙裔','黑龙裔','赤铜龙裔','紫铜龙裔','绿龙裔','银龙裔','白龙裔','白色龙裔'],
+ }));
+ const tags=actor=>{
+  const parts=String(actor?.种族??'').split(/[（()）·/、]/u).map(key).filter(Boolean), base=parts[0];
+  if(!base)return new Set();
+  const known=variantFamilies.get(base);
+  const sub=parts[1];
+  return new Set([base,...(known?.includes(sub)?[sub]:[])]);
+ };
+ const spell=(name,level,ability,options={})=>({name,level,ability,isSpell:true,rest:options.rest??'长休',...options});
+ const drow=[spell('舞光术',1,'魅力',{unlimited:true}),spell('妖火',3,'魅力'),spell('黑暗术',5,'魅力')];
+ const th=spell('奇术',1,'魅力',{unlimited:true});
+ const hand=(ability='智力',options={})=>spell('法师之手',1,ability,{unlimited:true,...options});
+ const dragons=[
+  ['红龙裔','fire-red','火焰','锥形',[]],['金龙裔','fire-gold','火焰','锥形',[]],
+  ['黄铜龙裔','fire-brass','火焰','直线',[]],['蓝龙裔','lightning-blue','闪电','直线',[]],
+  ['青铜龙裔','lightning-bronze','闪电','直线',[]],['黑龙裔','acid-black','强酸','直线',[]],
+  ['赤铜龙裔','acid-copper','强酸','直线',['紫铜龙裔']],['绿龙裔','poison-green','毒素','锥形',[]],
+  ['银龙裔','cold-silver','寒冷','锥形',[]],['白龙裔','cold-white','寒冷','锥形',['白色龙裔']]
+ ];
+ const level=actor=>Math.max(1,Math.min(20,Number(actor?.等级)||1));
+ const racialRows=actor=>{
+  const t=tags(actor), has=(...names)=>names.some(n=>t.has(key(n)));
+  const dragon=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
+  if(dragon)return [{id:'draconic-breath',name:'龙息',aliases:['吐息','喷吐'],level:1,ability:'体质',rest:'短休',isSpell:false}];
+  if(has('卓尔','罗丝誓约卓尔','席德瑞恩卓尔','半卓尔'))return drow;
+  if(has('阿斯蒙蒂斯提夫林'))return [th,spell('炼狱叱喝',3,'魅力'),spell('黑暗术',5,'魅力')];
+  if(has('梅菲斯特提夫林'))return [hand('魅力'),spell('燃烧之手',3,'魅力'),spell('火焰刀',5,'魅力')];
+  if(has('扎瑞尔提夫林'))return [th,spell('炽焰斩',3,'魅力'),spell('烙印斩',5,'魅力')];
+  if(has('吉斯泽莱人'))return [];
+  if(has('吉斯洋基人'))return [hand('智力',{unlimited:false,rest:'短休'}),spell('强化跳跃',3,'智力',{aliases:['跳跃术']}),spell('迷踪步',5,'智力'),
+   {id:'astral-knowledge',name:'星界知识',level:1,rest:'长休',isSpell:false}];
+  if(has('森林侏儒'))return [spell('动物交谈',1,'无')];
+  if(has('灰矮人','杜尔加'))return [spell('变巨术',3,'无'),spell('隐形术',5,'无',{unmanaged:true,detail:'不耗法术位；战外随意、战内次数由DM按遭遇判定'})];
+  return [];
+ };
+ function renderFacts(actor){
+  const t=tags(actor),has=(...names)=>names.some(n=>t.has(key(n)));
+  const dr=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
+  const out=[];
+  const gnome=has('侏儒','岩侏儒','地底侏儒','森林侏儒','斯奈布力');
+  const dwarf=has('矮人','盾矮人','黄金矮人','灰矮人','杜尔加');
+  const drow=has('卓尔','罗丝誓约卓尔','席德瑞恩卓尔');
+  const halfelf=has('半精灵','半高精灵','半木精灵','半卓尔');
+  const elf=has('精灵','高精灵','木精灵');
+  const tiefling=has('提夫林','阿斯蒙蒂斯提夫林','梅菲斯特提夫林','扎瑞尔提夫林');
+  const halfling=has('半身人','轻足半身人','壮心半身人');
+  const human=has('人类','标准人类','变体人类');
+  const gith=has('吉斯洋基人')&&!has('吉斯泽莱人'), orc=has('半兽人','标准半兽人');
+  if([dr,gnome,dwarf,drow,halfelf,elf,tiefling,halfling,human,gith,orc].some(Boolean)){
+   const small=gnome||halfling;
+   out.push((small?'小型':'中型')+'／移动 '+(has('木精灵','半木精灵')?10.5:small||dwarf?7.5:9)+'米');
+  }
+  if(dr){
+   const dice=level(actor)>=16?'5d6':level(actor)>=11?'4d6':level(actor)>=6?'3d6':'2d6';
+   out.push(dr[2]+'抗性；'+dr[3]+'龙息（动作，'+dice+'，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）');
+  }
+  if(drow||has('灰矮人','地底侏儒'))out.push('卓越黑暗视觉24米；不穿透魔法黑暗');
+  else if(gnome||dwarf||halfelf||elf||tiefling||orc)out.push('黑暗视觉12米；不穿透魔法黑暗');
+  if(elf||halfelf||drow)out.push('对抗魅惑豁免优势；魔法不能令其入睡');
+  if(halfling)out.push('对抗恐惧豁免优势');
+  if(tiefling)out.push('火焰抗性');
+  if(dwarf||has('壮心半身人'))out.push('毒素抗性；对抗中毒豁免优势');
+  if(gnome)out.push('智力、感知、魅力豁免优势');
+  if(has('岩侏儒'))out.push('历史检定按双倍熟练');
+  if(has('地底侏儒'))out.push('隐匿检定优势');
+  if(gith)out.push('星界知识选择一项属性，相关技能熟练至下次长休；法师之手无形');
+  if(orc)out.push('坚韧不屈：非即死的归零伤害后剩1生命，长休一次；近战武器重击多投一枚武器伤害骰（DM裁决）');
+  return out;
+ }
+ function acknowledgedRest(kind,input,reply){
+  const intent=String(input??'');
+  const requested=kind==='长休'?/(?:长休|就寝|扎营(?:休息|过夜)|睡到|过夜|休息一晚)/u:/(?:短休|休息一小时|歇息一小时)/u;
+  if(!requested.test(intent)||/(?:如果|要不要|能否|可以吗|打听|取消|不长休|不短休|没有)/u.test(intent))return false;
+  const done=kind==='长休'?/(?:完成了?长休|长休结束|休息了一夜|睡到清晨|一夜安眠|从睡梦中醒来)/u:/(?:完成了?短休|短休结束|休息了一个小时|歇息了一个小时)/u;
+  return String(reply??'').replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'').split(/[。！？；\r\n]/u).some(x=>done.test(x)&&!/(?:未|没有|如果|据说|试图|打算|可能)/u.test(x));
+ }
+ function checkMode(race,check){
+  const t=tags({种族:race}),is=(...ns)=>ns.some(n=>t.has(n));
+  if(check==='隐匿'&&is('地底侏儒','斯奈布力'))return '地底侏儒隐匿优势';
+  if(/^(智力|感知|魅力)豁免$/u.test(check)&&is('侏儒','地底侏儒','森林侏儒','岩侏儒','斯奈布力'))return '侏儒狡黠';
+  if(check==='恐惧豁免'&&is('轻足半身人','壮心半身人','半身人'))return '半身人勇敢';
+  if(check==='魅惑豁免'&&is('精灵','高精灵','木精灵','卓尔','罗丝誓约卓尔','席德瑞恩卓尔','半精灵','半高精灵','半木精灵','半卓尔','灰矮人'))return '种族魅惑豁免优势';
+  if(check==='麻痹豁免'&&is('灰矮人','杜尔加'))return '灰矮人麻痹豁免优势';
+  return null;
+ }
+ const managed=name=>typeof name==='string'&&name.startsWith(prefix);
+ const poolName=row=>prefix+row.name;
+ const unlocked=actor=>racialRows(actor).filter(x=>x.level<=level(actor));
+ const isRecord=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ function sync(actor,old=actor,rest=null){
+  if(!isRecord(actor))return actor;
+  const rows=unlocked(actor).filter(row=>!row.unlimited&&!row.unmanaged);
+  const current=actor.职业资源??{};
+  if(!rows.length&&!Object.keys(current).some(managed))return actor;
+  const pools=Object.fromEntries(Object.entries(current).filter(([name])=>!managed(name)));
+  for(const row of rows){
+   const name=poolName(row), prior=old?.职业资源?.[name];
+   const remaining=prior===undefined?1:prior?.上限===1&&Number.isSafeInteger(prior?.剩余)?Math.max(0,Math.min(1,prior.剩余)):0;
+   pools[name]={上限:1,恢复:row.rest,剩余:rest==='长休'||rest==='短休'&&row.rest==='短休'?1:remaining};
+  }
+  return {...actor,职业资源:pools};
+ }
+ const knownAncestry=actor=>typeof actor?.种族==='string'&&actor.种族.trim()&&!/^(待定|未知)$/u.test(actor.种族.trim());
+ function lockIdentity(actor,prior){
+  if(!actor||!knownAncestry(prior)||actor.种族===prior.种族)return actor;
+  // This is biological ancestry, not the current disguise, form, origin, or a lich ritual state.
+  return {...actor,种族:prior.种族};
+ }
+ function stateSync(state,before=state){
+  if(!state?.主角)return state;
+  const allies=state.同伴档案??{};
+  const normalize=(actor,old)=>sync(lockIdentity(actor,old),old??null);
+  return {...state,主角:normalize(state.主角,before?.主角),同伴档案:Object.fromEntries(Object.entries(allies).map(([id,a])=>[id,normalize(a,before?.同伴档案?.[id])]))};
+ }
+ const available=(row,actor,inCombat)=>row.unlimited||row.outsideCombatUnlimited&&!inCombat||(actor?.职业资源?.[poolName(row)]?.剩余??1)>0;
+ const aliases=row=>[row.name,...(row.aliases??[])];
+ function validExpense(event,actor,clause,reply,inCombat,id){
+  if(!clause||event.数量!==1)return false;
+  const row=unlocked(actor).find(r=>!r.unlimited&&!r.unmanaged&&poolName(r)===event.资源);
+  if(!row||!available(row,actor,inCombat)||row.outsideCombatUnlimited&&!inCombat)return false;
+  const evidence=String(event.依据??'').trim().replace(/[。！？；.!?;]+$/u,'').trimEnd();
+  const factual=String(reply??'').replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'');
+  if(!factual.includes(evidence))return false;
+  const body=clause.body.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'');
+  if(/(?:如果|据说|打算|未能|并未|没能|试图|准备|能否|拟|可能|将要|想要|取消|没有|失败于施放)/u.test(body))return false;
+  const names=id==='主角'?['你','玩家','主角',actor?.姓名]:[id,actor?.姓名];
+  return names.some(n=>n&&body.includes(n))&&aliases(row).some(n=>body.includes(n))&&/(?:施放|施展|使出|发动|释放|喷吐|唤起|催动|呼出|喷出|唤醒|启用)/u.test(body);
+ }
+ function prompt(actor){
+  if(!actor?.种族)return [];
+  const active=unlocked(actor),inCombat=true;
+  const abilities=active.map(row=>{
+   const ability=row.ability==='无'||!row.ability?'':'（'+row.ability+'）';
+   const displayName=[row.name,ability].join('');
+   if(row.unmanaged)return [displayName,row.detail].join(' ');
+   if(row.unlimited)return [displayName,'不占位'].join(' ');
+   const remaining=available(row,actor,inCombat)?'1/1':'0/1';
+   const label='【'+poolName(row)+'】';
+   const note=row.outsideCombatUnlimited?'；非战斗不消耗':'';
+   return [displayName,remaining,row.rest,note,label].filter(Boolean).join(' ');
+  });
+  return [...renderFacts(actor),...abilities];
+ }
+ function essenceSpell(actor,item,combat=true){
+  const n=key(item?.plainName??item?.name).split('(')[0];
+  return unlocked(actor).some(r=>r.isSpell&&!r.unmanaged&&aliases(r).some(v=>key(v)===n)&&available(r,actor,combat));
+ }
+ return {source,dragons,racialRows,renderFacts,checkMode,managed,poolName,sync,stateSync,knownAncestry,acknowledgedRest,validExpense,prompt,essenceSpell};
+}
+
+const bg3Race=makeRaceEngine();
+function bg3RaceInitialPools(classes,abilities,rules,feats,race){const base=combatPools(classes,abilities,rules,{},feats);return {...base,职业资源:bg3Race.sync({等级:1,种族:race,职业资源:base.职业资源}).职业资源};}
 let configuredRaceCatalog = [];
+configureRaceCatalog(catalog.raceGroups);
 
 function compactRaceCatalog(raceGroups) {
   if (!Array.isArray(raceGroups)) return [];
@@ -912,6 +1122,7 @@ const poisonResistAncestries = ['矮人', '黄金矮人', '盾矮人', '灰矮�
 
 function racialCheckAdvantage(raceValue, check) {
   if (!raceValue || !check) return null;
+  const newMode=bg3Race.checkMode(raceValue,check);if(newMode)return newMode;
   const { tags } = parseAncestry(raceValue);
   if (check === '隐匿') {
     if (tags.has('轻足半身人')) return '轻足半身人隐匿优势';
@@ -1019,7 +1230,7 @@ function racialMechanicalHighlights(actor) {
   if (poisonAdv) items.push(poisonAdv);
   const deathAdv = racialCheckAdvantage(raceValue, '死亡豁免');
   if (deathAdv) items.push(deathAdv);
-  return items;
+  return [...new Set([...items,...bg3Race.prompt(actor)])];
 }
 
 function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
@@ -1125,9 +1336,17 @@ function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
   if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
+  if(name==='地狱骑士'&&rules.classProgression?.[name]?.architectOfRuin&&career.等级>=3&&["筑灭师","契约建筑师"].includes(subclass))return 'illArchitect';
+  if (['枪手','铳士'].includes(name) && rules.classProgression[name]?.spellslingerThirdCaster===true && career.等级>=3 && ['魔导符文枪手','魔弹客'].includes(subclass)) return 'third';
   return rules.classProgression[name]?.casterType;
 }
 
+function r22aProfaneSoul(career,rules){
+  const name=(career?.子职??'').split(/[（(]/u)[0].trim();
+  return rules.classProgression?.血猎手?.profaneSoulPact===true &&
+    career?.等级>=3 && ['亵渎之魂教团','渎魂圣约'].includes(name);
+}
+const r22aProfaneRanks = (level)=>level<6?[1,1]:level<7?[1,2]:level<13?[2,2]:level<19?[3,2]:[4,2];
 function spellSlotLimits(classes, rules) {
   const tables = rules.spellSlotTables;
   const standard = [];
@@ -1136,8 +1355,13 @@ function spellSlotLimits(classes, rules) {
     const track = castingTrack(name,career,rules);
     const level = career.等级;
     if (track === 'pact') {
-      for (const [slot, max] of Object.entries(tables.pact[level] ?? {})) limits[slot] = (limits[slot] ?? 0) + max;
-    } else if (['full','half','half_artificer','third'].includes(track)) {
+      const combined = name==='邪术师' && r22aProfaneSoul(classes.血猎手,rules)
+        ? Math.min(20,level+Math.floor(classes.血猎手.等级/3)) : level;
+      for (const [slot,max] of Object.entries(tables.pact[combined] ?? {})) limits[slot] = (limits[slot] ?? 0) + max;
+    } else if (name==='血猎手' && !classes.邪术师?.等级 && r22aProfaneSoul(career,rules)){
+      const [rank,max] = r22aProfaneRanks(level);
+      limits[pactPrefix+'（'+['一','二','三','四'][rank-1]+'环）']=max;
+    } else if (['full','half','half_artificer','third','illArchitect'].includes(track)) {
       standard.push({ track, level });
     }
   }
@@ -1153,9 +1377,9 @@ function spellSlotLimits(classes, rules) {
 
 function classResourceLimits(classes, abilities, templates) {
   const limits = {};
-  for (const [name, { 等级:level }] of Object.entries(classes)) {
+  for (const [name, { 等级:level, 子职:subclass }] of Object.entries(classes)) {
     for (const resource of templates[name] ?? []) {
-      if (resource.minLevel > level) continue;
+      if (resource.minLevel > level || resource.knownSubclasses && !resource.knownSubclasses.includes(subclass?.split(/[（(]/u)[0].trim())) continue;
       const milestone = Object.keys(resource.maxByLevel ?? {}).map(Number).filter(lv => lv <= level).at(-1);
       const 上限 = resource.abilityMod ? Math.max(resource.minMax ?? 0,combatAbilityModifier(abilities[resource.abilityMod])) :
         resource.perLevel ? level * resource.perLevel : resource.maxByLevel?.[milestone] ?? 0;
@@ -1196,7 +1420,7 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
 function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
   const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0) + racialHpPerLevel(race));
   return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds,race),
-    ...combatPools(classes,abilities,rules,{},feats) };
+    ...bg3RaceInitialPools(classes,abilities,rules,feats,race) };
 }
 
 function upgradedCombatStats(actor, className, classes, abilities, feat, rules) {
@@ -1227,7 +1451,9 @@ function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
     生命值:{ 当前:long ? Math.max(1,Math.floor(hp.最大*ratio)) : Math.min(hp.最大, hp.当前 + Math.max(1,Math.ceil(hp.最大*ratio))),
       最大:hp.最大, 临时:long ? 0 : hp.临时 },
     法术位:restore(actor.法术位,name => name.startsWith(pactPrefix)),
-    职业资源:restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休'),
+    职业资源:Object.fromEntries(Object.entries(restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休')).map(([name,pool])=>
+      [name,!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
+        ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)} : pool])),
   },statusKey);
 }
 
@@ -1671,7 +1897,7 @@ function gearPassiveText(actor) {
   if (effects.meleeDamage) lines.push('近战伤害 +'+effects.meleeDamage);
   if (statusPresent(actor,'巨人之力')) lines.push('有效力量 '+gearAbility(actor,'力量'));
   if (effects.spell && actor.六维属性) {
-    const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',
+    const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',死灵领主:'智力',
       牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力'};
     const keys = new Set(Object.keys(actor.职业等级 ?? {}).map(key=>casting[key]).filter(key=>key && Number.isFinite(actor.六维属性[key])));
     for (const key of keys) {
@@ -2577,8 +2803,7 @@ function openingSpellLimits(draft, catalog) {
   const limits = classProgression[className]?.startingLimits ?? quota.defaultLimits;
   const racial = quota.racialCantripBonus;
   const ancestry = parseAncestry(origin?.race ?? draft.race, origin ? '' : draft.subrace, catalog.raceGroups);
-  const racialCantripBonus = [...ancestry.tags].some(name =>
-    racial.races.includes(name) || racial.subraces.includes(name));
+  const racialCantripBonus = legacyRacialSpellQuota(ancestry, catalog);
   return { ...limits, ...(className === '术士' && {invocation:0}), unlimited: false, cantrip: limits.cantrip + (racialCantripBonus ? racial.bonus : 0),
     custom: quota.customLimit ?? 2, racialCantripBonus };
 }
@@ -2591,7 +2816,7 @@ function openingSpellUsage(draft, catalog) {
   const subclass = origin ? draft.originSubclass : draft.subclass;
   for (const item of catalog.rules.spellsAndFeatures) {
     const {id,category} = item;
-    if (Object.hasOwn(usage,category) && selected.has(id) &&
+    if (Object.hasOwn(usage,category) && selected.has(id) && !r22aOpeningFixedSpells(career,catalog.rules).includes(item.name) &&
         (category !== 'feature' || openingSpellFitsBuild(item,career,subclass,catalog.rules))) usage[category]++;
   }
   return usage;
@@ -2613,7 +2838,9 @@ function openingSkillLimits(draft, catalog) {
       racialSkillBonus:false, subclassExpertiseBonus:false };
   }
   const subclass = origin ? draft.originSubclass || lockedOrigin?.subclass || '' : draft.subclass;
-  const subclassExpertise = quota.subclassExpertiseBonus?.[className]?.[classShortName(subclass.trim())] ?? 0;
+  const confirmedSubclasses=catalog.rules.subclassRequirements?.[className];
+  const preciseGate=confirmedSubclasses&&Object.hasOwn(confirmedSubclasses,subclass.trim())?confirmedSubclasses[subclass.trim()][1]:undefined;
+  const subclassExpertise = (preciseGate??1)>1 ? 0 : quota.subclassExpertiseBonus?.[className]?.[classShortName(subclass.trim())] ?? 0;
   const racial = quota.racialSkillBonus;
   const ancestry = parseAncestry(lockedOrigin?.race ?? draft.race, lockedOrigin ? '' : draft.subrace, catalog.raceGroups);
   const racialSkillBonus = [...ancestry.tags].some(name =>
@@ -2832,7 +3059,7 @@ function companionBuildDefaults(catalog) {
   return {
     abilityMode:'standard', abilities:Object.fromEntries(abilityKeys.map((key, index) => [key, catalog.rules.abilities.standardArray[index]])),
     bonusOne:'', bonusTwo:'', skillQuotaMode:'strict', skills:{},
-    spellIds:[], featIds:[], featChoices:{}, gearIds:[], itemQuantities:{},
+    spellIds:[], racialCantripId:'', featIds:[], featChoices:{}, gearIds:[], itemQuantities:{},
   };
 }
 
@@ -2874,9 +3101,8 @@ function openingCompanionSpellAllowed(spell, draft, catalog) {
   if (!spell.subclasses?.length && (sub?.extraSpellMinLevel ?? 1) <= 1 &&
     (spell.spellLevel ?? 0) <= (sub?.extraSpellMaxSpellLevel ?? 6) &&
     spell.classes.some(name => sub?.extraSpellClasses?.includes(name))) return true;
-  const racial = catalog.rules.openingSpellQuota.racialCantripBonus;
   const ancestry = parseAncestry(draft.race, draft.subrace, catalog.raceGroups);
-  return spell.category === 'cantrip' && [...ancestry.tags].some(name => racial.races.includes(name) || racial.subraces.includes(name));
+  return spell.category === 'cantrip' && legacyRacialSpellQuota(ancestry, catalog);
 }
 
 function startingInventory(draft, equipment) {
@@ -2894,6 +3120,8 @@ function companionStartingSpells(build, effects, catalog) {
     ...catalog.rules.spellsAndFeatures.filter(item => build.spellIds.includes(item.id) &&
       openingCompanionSpellAllowed(item, build, catalog)).map(item => item.name),
     ...effects.spells,
+    ...openingChosenRacialSpells(build,catalog),
+    ...r22aOpeningFixedSpells(build.className,catalog.rules),
   ])];
 }
 
@@ -2909,10 +3137,10 @@ function openingCompanionRecord(person, draft, catalog) {
   const profile = [origin?.label, ...['intro','gender','relationship','appearance','personality','voice',
     'backgroundType','background','traits','classStyle','signatureGear','signatureMoves'].map(key => person[key]),
     person.originScope === 'otherworld_visitor' && copy?.otherworldAnchor].filter(Boolean).join('；');
-  const companionRace = [person.race, person.subrace && `（${person.subrace}）`].filter(Boolean).join('');
+  const companionRace = openingAncestryLabel(person.race,person.subrace,catalog);
   const worn = build && openingEquipment(startingInventory(build,catalog.equipment),catalog.equipment.weaponsAndArmor,build.gearIds,
     {职业等级:classes,六维属性:abilities,种族:companionRace});
-  return {
+  const bg3OpeningCompanion={
     来源:'自定义同伴', 位置:person.entryMode ?? '未招募', 态度值:relation?.attitude ?? 0,
     态度阶位:relation?.tier ?? '中立', 关系走向:'普通同行', 状态:build ? '健康' : '未知', 个人线阶段:person.goal || '开局',
     等级:1, 经验:baseExperience(), 职业等级:classes, 六维属性:abilities,
@@ -2927,6 +3155,7 @@ function openingCompanionRecord(person, draft, catalog) {
     }),
     当前顾虑或秘密:peopleNotes(person, build ? [] : ['relationship', 'race', 'className', 'subclass', 'intro', 'appearance', 'voice']),
   };
+  return build?bg3OpeningLedger(bg3OpeningCompanion,build,{className:person.className,ancestrySpells:openingChosenRacialSpells(build,catalog)},effects,rules):bg3OpeningCompanion;
 }
 
 function startingSkillNames(skills) {
@@ -2934,7 +3163,7 @@ function startingSkillNames(skills) {
 }
 
 function startingClassLevels(name, subclass) {
-  return name?.trim() ? { [classShortName(name.trim())]:{ 等级:1, 子职:subclass?.trim() || null } } : {};
+  return name?.trim() ? { [classShortName(name.trim())]:{ 等级:1, 子职:bg3ClassCanonicalSubclass(classShortName(name.trim()),subclass?.trim()) || null } } : {};
 }
 
 function openingSpellAllowed(spell) {
@@ -2966,7 +3195,16 @@ function openingFeatureMatchesCareer(spell, className, subclass, rules) {
   return (rules.classResourceTemplates[career] ?? []).some(resource => resource.name === required && resource.minLevel <= 1);
 };
 
+function r22aOpeningFixedSpells(className,rules){
+  return rules.classProgression?.[classShortName(className??'')]?.freeStartingCantrips??[];
+}
 function openingSpellFitsBuild(spell, className, subclass, rules) {
+  if (r22aOpeningFixedSpells(className,rules).includes(spell.name)) return false;
+  const classRules=rules.subclassRequirements?.[classShortName(className??'')];
+  const exact=String(subclass??'').trim();
+  const stage=classRules&&Object.hasOwn(classRules,exact)?classRules[exact][1]:undefined;
+  const subclassOnly=spell.subclasses?.length||openingFeatureSubclassAliases[spell.id]?.length;
+  if(subclassOnly&&stage>1)return false;
   return openingSpellAllowed(spell) && openingSpellMatchesSubclass(spell, subclass ?? '') &&
     (spell.category !== 'feature' || openingFeatureMatchesCareer(spell,className,subclass,rules));
 };
@@ -2997,6 +3235,177 @@ function compactProtagonistBackground(profile, mode) {
   if (!tags.length && mode === '自建邪念') tags.push('受祟者');
   return [...new Set(tags)].join(' · ');
 }
+
+// The ledger records stable *sources* independently of projected display names.
+const bg3RespecAbilities=['力量','敏捷','体质','智力','感知','魅力'];
+const bg3RespecFields=['已掌握法术与特性','技能熟练','已选专长'];
+const bg3CareerSources=new Set(['初始职业','后续兼职','子职','职业等级','专长','属性提升','职业专精','战斗风格','职业选择能力','法术学习','职业常备法术']);
+const bg3SourceKinds=new Set([...bg3CareerSources,'种族','亚种','出身','法术抄录','装备','消耗品永久增益','剧情永久奖励','临时状态','神话道途接口','DM额外授予','来源待定']);
+const bg3LedgerField='能力来源';
+const bg3Own=(obj,key)=>Object.hasOwn(obj??{},key);
+const bg3Clone=x=>structuredClone(x);
+const bg3SkillName=name=>name.replace(/（专精）$/u,'');
+const bg3SkillRank=name=>name.endsWith('（专精）')?2:1;
+const bg3Sources=(actor)=>Array.isArray(actor?.[bg3LedgerField]?.entries)?actor[bg3LedgerField].entries:[];
+function bg3AddSource(actor,field,name,kind,id,amount=1){
+ if(![...bg3RespecFields,'六维属性'].includes(field)||!bg3SourceKinds.has(kind)||typeof name!=='string'||!name.trim()||
+    typeof id!=='string'||!id.trim()||id.length>240||name.length>240||!Number.isSafeInteger(amount)||!amount||
+    (field==='六维属性'?!bg3RespecAbilities.includes(name)||Math.abs(amount)>30:field==='技能熟练'?![1,2].includes(amount):amount!==1))throw new Error('能力来源凭据无效。');
+ const row={field,name,kind,id,amount};
+ const existing=bg3Sources(actor);
+ if(existing.some(x=>x.field===field&&x.name===name&&x.kind===kind&&x.id===id&&x.amount===amount))return actor;
+ if(existing.length>=1200)throw new Error('能力来源账本超过存档容量。');
+ return {...actor,[bg3LedgerField]:{...actor[bg3LedgerField],version:1,entries:[...existing,row]}};
+}
+function bg3RemoveSource(actor,kind,id){
+ const ledger=actor?.[bg3LedgerField];if(!ledger)return actor;
+ const removed=ledger.entries.filter(x=>x.kind===kind&&x.id===id);
+ if(!removed.length)return actor;
+ const entries=ledger.entries.filter(x=>!removed.includes(x));
+ const next={...actor,[bg3LedgerField]:{...ledger,entries}};
+ for(const field of bg3RespecFields){
+  const names=new Set(removed.filter(x=>x.field===field).map(x=>x.name));
+  if(!names.size)continue;
+  const same=entries.filter(x=>x.field===field);
+  const normalized=field==='技能熟练'?bg3SkillName:x=>x;
+  const base=(actor[field]??[]).filter(name=>!names.has(normalized(name)));
+  for(const name of names){
+   const left=same.filter(x=>x.name===name);
+   if(left.length)base.push(name+(field==='技能熟练'&&left.some(x=>x.amount===2)?'（专精）':''));
+  }
+  next[field]=base;
+ }
+ for(const {field,name,amount} of removed)if(field==='六维属性')
+  next.六维属性={...next.六维属性,[name]:next.六维属性[name]-amount};
+ return next;
+}
+function bg3CarryUnmapped(actor){
+ let next=actor;
+ for(const field of bg3RespecFields)for(const v of actor[field]??[]){
+  const name=field==='技能熟练'?bg3SkillName(v):v, amount=field==='技能熟练'?bg3SkillRank(v):1;
+  if(!bg3Sources(next).some(x=>x.field===field&&x.name===name&&x.amount>=amount)){
+   next=bg3AddSource(next,field,name,'来源待定','legacy-unattributed',amount);
+  }
+ }
+ return next;
+}
+function bg3SeedActor(actor,baseAbilities,grants=[]){
+ let out={...actor,[bg3LedgerField]:{version:1,entries:[],baseAbilities:bg3Clone(baseAbilities)}};
+ for(const row of grants)out=bg3AddSource(out,row.field,row.name,row.kind,row.id,row.amount);
+ return bg3CarryUnmapped(out);
+}
+function bg3RecordCareerGrant(before,after,grant){
+ let out={...after,[bg3LedgerField]:bg3CarryUnmapped(before)[bg3LedgerField]};
+ if(!out[bg3LedgerField])return after;
+ const className=grant.className, classRank=after.职业等级?.[className]?.等级??1;
+ const careerId=className+':'+classRank; const featId=grant.featId??careerId;
+ for(const name of grant.fixed??[])out=bg3AddSource(out,'已掌握法术与特性',name,'职业等级',careerId);
+ for(const [kind,names] of [['法术学习',grant.learned],['专长',grant.featSpells]])
+  for(const name of names??[])out=bg3AddSource(out,'已掌握法术与特性',name,kind,kind==='专长'?featId:careerId);
+ if(grant.feat)out=bg3AddSource(out,'已选专长',grant.feat,'专长',featId);
+ for(const [skill,rank] of Object.entries(grant.skills??{}))
+  out=bg3AddSource(out,'技能熟练',skill,grant.feat?'专长':'职业选择能力',grant.feat?featId:careerId,rank);
+ for(const key of bg3RespecAbilities){
+  const amount=after.六维属性[key]-before.六维属性[key];
+  if(amount)out=bg3AddSource(out,'六维属性',key,grant.feat?'专长':'属性提升',grant.feat?featId:careerId,amount);
+ }
+ return bg3CarryUnmapped(out);
+}
+function bg3NonCareerSnapshot(actor){
+ const normalized=bg3CarryUnmapped(actor),ledger=normalized[bg3LedgerField], entries=bg3Sources(normalized)
+  .filter(x=>!bg3CareerSources.has(x.kind)||(x.kind==='专长'&&x.id.startsWith('opening:')))
+  // An absent temporary/mod/equipment display item is not automatically re-awarded.
+  .filter(x=>x.field==='六维属性'||(actor[x.field]??[]).some(n=>(x.field==='技能熟练'?bg3SkillName(n):n)===x.name));
+ const statOffsets={};
+ for(const key of bg3RespecAbilities){
+  const base=ledger?.baseAbilities?.[key];
+  const all=(ledger?.entries??[]).filter(x=>x.field==='六维属性'&&x.name===key);
+  statOffsets[key]=Number.isInteger(base)?(actor.六维属性[key]-base-all.reduce((sum,x)=>sum+x.amount,0)):0;
+ }
+ return {entries,statOffsets};
+}
+function bg3Projection(ledger,field){
+ const relevant=ledger.filter(x=>x.field===field), byName=new Map();
+ for(const x of relevant)byName.set(x.name, Math.max(byName.get(x.name)??0,x.amount));
+ return [...byName].map(([name,amount])=>name+(field==='技能熟练'&&amount===2?'（专精）':''));
+}
+function bg3RespecSharedResource(original,next,savedMissing={},savedVisible={},group=name=>name){
+ const entries=Object.entries(next??{}),deficits={...savedMissing},visible={};
+ for(const [name,row] of Object.entries(original??{}))if(Number.isInteger(row?.上限)&&Number.isInteger(row?.剩余)){
+  const key=group(name), used=Math.max(0,row.上限-row.剩余);
+  const prior=bg3Own(savedMissing,key)?savedMissing[key]:used;
+  const priorVisible=bg3Own(savedVisible,key)?savedVisible[key]:used;
+  deficits[key]=Math.max(0,prior+used-priorVisible);
+ }
+ return {values:Object.fromEntries(entries.map(([name,row])=>{
+  const key=group(name),old=bg3Own(deficits,key)?deficits[key]:0;
+  visible[key]=Math.min(row.上限,old);
+  return [name,{...row,剩余:Math.max(0,row.上限-old)}];
+ })),defs:deficits,visible};
+}
+function bg3FinishRespec(actor,preview,{rules,actorId='player',gear}={},api){
+ const visibleMissing=Math.max(0,(actor.生命值?.最大??1)-(actor.生命值?.当前??1));
+ const newHp=preview.生命值,oldHp=actor.生命值??{最大:actor.规则生命上限??newHp.最大,临时:0};
+ const originalRuleMax=actor.规则生命上限??oldHp.最大;
+ const hpAdjustment=oldHp.最大-originalRuleMax;
+ const maximum=Math.max(1,newHp.最大+hpAdjustment), oldLedger=actor[bg3LedgerField];
+ const upkeep=oldLedger?.debt;
+ const missing=Math.max(0,(upkeep?.hp??visibleMissing)+visibleMissing-(upkeep?.visibleMissing??visibleMissing));
+ const slots=bg3RespecSharedResource(actor.法术位,preview.法术位,upkeep?.slots,upkeep?.visibleSlots,name=>name.startsWith('契约法术位')?'契约法术位':name);
+ const pools=bg3RespecSharedResource(actor.职业资源,preview.职业资源,upkeep?.pools,upkeep?.visiblePools);
+ const allowedKeep=Object.fromEntries(Object.entries(actor.职业资源??{}).filter(([name])=>
+    !bg3Own(preview.职业资源,name)&&!api.isCareerPool(name,rules,actor)));
+ const guardedPools={...allowedKeep,...pools.values};
+ // Start from the real sheet; copy only validated rebuilt mechanical fields.
+ const next={...actor,职业等级:preview.职业等级,等级:actor.等级,六维属性:preview.六维属性,
+  技能熟练:preview.技能熟练,已掌握法术与特性:preview.已掌握法术与特性,已选专长:preview.已选专长,
+
+  生命值:{...newHp,最大:maximum,当前:Math.max(1,maximum-missing),临时:oldHp.临时??0},
+  规则生命上限:preview.规则生命上限,法术位:slots.values,职业资源:guardedPools,
+  [bg3LedgerField]:{...preview[bg3LedgerField],debt:{slots:slots.defs,pools:pools.defs,visibleSlots:slots.visible,visiblePools:pools.visible,hp:missing,visibleMissing:Math.min(maximum-1,missing)}},
+  经验:actor.经验};
+
+ if(actorId==='player') next.职业与子职=api.summary(preview.职业等级);
+ if(actor.玩家职业专精) next.玩家职业专精=api.specialisms(actor,preview);
+ if(gear) Object.assign(next,api.armor(actor,next,gear));
+ return api.health(next,actorId==='player'?'生命状态':'状态');
+}
+
+
+
+
+
+
+function bg3OpeningLedger(actor,draft,profile,effects,rules){
+ const className=classShortName(profile.className??'').trim(),subclass=profile.origin?draft.originSubclass:draft.subclass;
+ const base=baseOpeningAbilities(draft), rows=[];
+ const r=(field,name,kind,id,amount=1)=>rows.push({field,name,kind,id,amount});
+ const fixed=[...r22aOpeningFixedSpells(className,rules),...(rules.classProgression?.[className]?.fixedFeaturesByLevel?.[1]??[])];
+ for(const name of fixed)if(actor.已掌握法术与特性.includes(name))r('已掌握法术与特性',name,'初始职业',className+':1');
+ for(const item of rules.spellsAndFeatures??[])if(draft.spellIds.includes(item.id)&&actor.已掌握法术与特性.includes(item.name))
+  r('已掌握法术与特性',item.name,item.classes?.includes(className)?(item.subclasses?.length?'子职':'法术学习'):'来源待定',item.id);
+ for(const val of [draft.classSpecial,draft.classExtra])if(val?.trim()&&actor.已掌握法术与特性.includes(val.trim()))
+  r('已掌握法术与特性',val.trim(),'职业选择能力',className+':opening');
+ for(const [skill,rank] of Object.entries(draft.skills??{}))if(rank)r('技能熟练',skill,'初始职业','opening-build-skill-quota',rank);
+ const originSkills=(profile.origin&&!draft.originEditable)?profile.origin.skills??[]:[];
+ for(const skill of originSkills)if(typeof skill==='string'&&actor.技能熟练?.includes(skill))
+  r('技能熟练',bg3SkillName(skill),'初始职业','opening-origin-template',bg3SkillRank(skill));
+ for(const feat of effects.names)r('已选专长',feat,'专长','opening:'+feat);
+ for(const name of effects.spells)r('已掌握法术与特性',name,'专长','opening:feat-effects');
+ for(const [skill,rank] of Object.entries(effects.skills))if(rank>(draft.skills[skill]??0))r('技能熟练',skill,'专长','opening:feat-effects',rank);
+ for(const key of bg3RespecAbilities)if(effects.abilities[key]!==base[key])r('六维属性',key,'专长','opening:feat-effects',effects.abilities[key]-base[key]);
+
+  for(const name of profile.ancestrySpells??[])r('已掌握法术与特性',name,'种族','race:high-elf-cantrip');
+ const out=bg3SeedActor(actor,base,rows);
+ const chosen=(draft.featIds??[]).map(id=>rules.featsCatalog?.find(x=>x.id===id)).filter(Boolean);
+ const ancestryDiscount=hasVariantHumanFreeFeat(profile.origin?.race??draft.race,profile.origin?'':draft.subrace);
+ const costs=chosen.map(x=>x.cost??0),cost=costs.reduce((a,b)=>a+b,0)-(ancestryDiscount?Math.max(0,...costs):0);
+ out.能力来源.openingFeatBudget={count:chosen.length,cost,ancestryDiscount};
+ return out;
+}
+
+
+
 
 function openingWritePlan(draft, catalog, profile) {
   const { origin, scene, name, race, className } = profile;
@@ -3086,21 +3495,26 @@ function openingWritePlan(draft, catalog, profile) {
   const urgeTasks = openingDarkUrgeTasks(draft, catalog, durge);
   const heroTasks = draft.mode === '自建邪念' ? urgeTasks : {};
   const tasks = { ...prologue?.任务与剧情标记?.活跃任务, ...heroTasks };
-  return {
+  const bg3OpeningPlan={
     base: { 主角: main, 世界与场景: world, ...(Object.keys(tasks).length &&
       { 任务与剧情标记: { ...prologue?.任务与剧情标记, 活跃任务:tasks } }) },
     abilities_skills: { 主角: { 六维属性: abilities, 技能熟练: startingSkillNames(effects.skills) } },
     spells_features: { 主角: { 已掌握法术与特性: [...new Set([
       ...selected(rules?.spellsAndFeatures, draft.spellIds).filter(item => openingSpellFitsBuild(item,className,origin ? draft.originSubclass : draft.subclass,rules)).map(item => item.name),
       ...effects.spells,
+      ...openingChosenRacialSpells(draft,catalog),
+      ...r22aOpeningFixedSpells(className,rules),
       ...draft.customSpells.map(item => item.name).filter(name => !metamagicSpellName(name)),
-      ...(!startsAsSorcerer ? [draft.classSpecial.trim(), draft.classExtra.trim()].filter(Boolean) : []),
+      ...(!startsAsSorcerer && !["灵能师","灵能使","枪手","铳士","地狱骑士","邪狱使","血猎手","死灵领主"].includes(classShortName(className)) ? [draft.classSpecial.trim(), draft.classExtra.trim()].filter(Boolean) : []),
     ])], 已选专长:effects.names } },
     gear_items: { 主角: { 金币: draft.gold, ...worn } },
     assets: { 主角: { 资产: assets } },
     companions_relations: { 同伴档案: companions, 人际与家人: relations,
       ...(durge && Object.keys(urgeTasks).length && { 任务与剧情标记:{ 活跃任务:urgeTasks } }) },
   };
+  const ledgerActor=bg3OpeningLedger({...bg3OpeningPlan.abilities_skills.主角,...bg3OpeningPlan.spells_features.主角},draft,{...profile,ancestrySpells:openingChosenRacialSpells(draft,catalog)},effects,rules);
+  bg3OpeningPlan.spells_features.主角.能力来源=ledgerActor.能力来源;
+  return bg3OpeningPlan;
 }
 
 function mergeOpeningState(before, patch) {
@@ -3134,10 +3548,94 @@ function resolveOpeningFaith(draft, catalog) {
   return selected || defaultFaithId;
 }
 
+function openingAncestrySelection(raceValue,subraceValue,catalog) {
+  const rows=catalog.raceGroups.flatMap(group=>group.items);
+  const raw=String(raceValue??'').trim(), request=String(subraceValue??'').trim();
+  const alias=(row,name)=>row.subraces.find(x=>x===name || (row.subraceAliases?.[x]??[]).includes(name));
+  if(!raw)return {entry:null,subrace:'',invalid:Boolean(request)};
+  let entry=rows.find(x=>x.name===raw);
+  if(entry){const subrace=request ? alias(entry,request) : '';return {entry,subrace:subrace??'',invalid:Boolean(request&&!subrace)};}
+  const split=splitTrailingParen(raw);
+  if(split){
+    entry=rows.find(x=>x.name===split.head);
+    if(entry){const subrace=alias(entry,split.inner);return {entry,subrace:subrace??'',invalid:!subrace||Boolean(request&&alias(entry,request)!==subrace)};}
+  }
+  const matches=rows.filter(x=>alias(x,raw));
+  if(matches.length===1&&!request)return {entry:matches[0],subrace:alias(matches[0],raw),invalid:false};
+  return {entry:null,subrace:'',invalid:Boolean(request)};
+}
+
+function openingAncestryChoices(entry){
+  return (entry?.subraces??[]).map(id=>({id,label:entry.ancestryId?.startsWith('bg3:') &&
+    entry.subraceIds?.[id]?.includes(':ext-') ? id+' · 拓展' : id}));
+}
+
+function openingAncestryLabel(race,subrace,catalog){
+  const data=openingAncestrySelection(race,subrace,catalog);
+  const name=data.entry?.name??String(race??'').trim();
+  return data.subrace&&name!==data.subrace ? name+'（'+data.subrace+'）' : name;
+}
+
+function legacyRacialSpellQuota(ancestry,catalog){
+  const pick=openingAncestrySelection(ancestry.race,ancestry.subrace,catalog);
+  if(pick.entry?.ancestryId?.startsWith('bg3:') &&
+     (!pick.subrace || !pick.entry.subraceIds?.[pick.subrace]?.includes(':ext-'))) return false;
+  const racial=catalog.rules.openingSpellQuota.racialCantripBonus;
+  return [...ancestry.tags].some(name=>racial.races.includes(name)||racial.subraces.includes(name));
+}
+
+function openingRacialCantripEligible(draft,catalog){
+  const origin=(!draft.originEditable && openingOrigin(draft,catalog)) || null;
+  const pick=openingAncestrySelection(origin?.race??draft.race,origin?'':draft.subrace,catalog);
+  return !pick.invalid&&['高精灵','半高精灵'].includes(pick.subrace);
+}
+
+function openingRacialCantripOptions(catalog){
+  return catalog.rules.spellsAndFeatures.filter(item=>item.category==='cantrip' &&
+    item.classes?.includes('法师') && !item.subclasses?.length && openingSpellAllowed(item));
+}
+
+function openingChosenRacialSpells(draft,catalog){
+  if(!openingRacialCantripEligible(draft,catalog))return [];
+  const origin=(!draft.originEditable && openingOrigin(draft,catalog)) || null;
+  if(origin&&['影心','阿斯代伦'].includes(origin.id))return ['火焰箭'];
+  const spell=openingRacialCantripOptions(catalog).find(item=>item.id===draft.racialCantripId);
+  return spell?[spell.name]:[];
+}
+
+function openingAncestryIssues(draft,catalog){
+  const origin=(!draft.originEditable && openingOrigin(draft,catalog)) || null;
+  if(origin)return [];
+  const row=openingAncestrySelection(draft.race,draft.subrace,catalog);
+  const out=[];
+  if(row.invalid)out.push('请选择当前种族的亚种。');
+  else if(row.entry?.requiresSubrace&&!row.subrace)out.push('请选择当前种族的血统或亚种。');
+  if(openingRacialCantripEligible(draft,catalog)&&!openingChosenRacialSpells(draft,catalog).length)
+    out.push('请选定一个法师戏法作为种族戏法（使用智力，不占职业配额）。');
+  return out;
+}
+
+function normalizeOpeningAncestryDraft(draft,catalog){
+  const row=openingAncestrySelection(draft.race,draft.subrace,catalog);
+  const race=row.entry?.name??draft.race;
+  const subrace=row.subrace;
+  const eligible=openingRacialCantripEligible({...draft,race,subrace},catalog);
+  const valid=eligible&&openingRacialCantripOptions(catalog).some(x=>x.id===draft.racialCantripId);
+  return {race,subrace,racialCantripId:valid?draft.racialCantripId:''};
+}
+
+function renderOpeningRacialCantrip(target,key,draft,catalog,onChange){
+  if(!openingRacialCantripEligible(draft,catalog))return;
+  const options=openingRacialCantripOptions(catalog).map(item=>({id:item.id,label:item.name}));
+  target.append(fieldSelect('种族戏法（智力）',key,options,draft.racialCantripId,racialCantripId=>onChange({racialCantripId})));
+}
+
+
+
 function createOpeningDraft(catalog) {
   return {
     mode: catalog.originModes[0].id, origin: '', darkAttitude: catalog.darkUrgeAttitudes[1].id,
-    name: '', portraitDataUrl: '', race: '', subrace: '', className: '', subclass: '', originSubclass: '', background: '',
+    name: '', portraitDataUrl: '', race: '', subrace: '', racialCantripId: '', className: '', subclass: '', originSubclass: '', background: '',
     classSpecial: '', classLore: '', classExtra: '',
     alignment: '', backgroundType: '', faith: defaultFaithId, customFaith: '', appearance: '', personality: '',
     campaignTone: catalog.campaignTones[0].id, multiclassRule:catalog.multiclassRules[0].id,
@@ -3219,7 +3717,7 @@ function describeOpening(draft, catalog) {
   const name = origin?.id ?? draft.name.trim();
   const fixedOrigin = origin && !draft.originEditable;
   const race = fixedOrigin ? origin.race : draft.race.trim();
-  const ancestry = !fixedOrigin && draft.subrace && race ? `${race}（${draft.subrace}）` : race;
+  const ancestry = fixedOrigin ? race : openingAncestryLabel(race,draft.subrace,catalog);
   const className = fixedOrigin ? origin.className : draft.className.trim();
   const subclass = (origin ? draft.originSubclass : draft.subclass).trim();
   const career = subclass ? `${className}（${subclass}）` : className;
@@ -3228,7 +3726,7 @@ function describeOpening(draft, catalog) {
   const faith = resolveOpeningFaith(draft, catalog);
   const faithInfo = findDeityInfo(fixedOrigin ? faith : (draft.faith || defaultFaithId), catalog);
   return { origin, scene, name, race: ancestry, className, career, background,
-    raceInfo: findRaceInfo(race, catalog), classInfo, subclass, subclassInfo: findSubclassInfo(classInfo, subclass, origin?.subclass),
+    raceInfo: openingAncestrySelection(race,fixedOrigin?'':draft.subrace,catalog).entry, classInfo, subclass, subclassInfo: findSubclassInfo(classInfo, subclass, origin?.subclass),
     alignment: fixedOrigin ? origin.alignment : draft.alignment,
     backgroundType: fixedOrigin ? origin.background : draft.backgroundType.trim(),
     faith, faithInfo };
@@ -3342,6 +3840,8 @@ function normalizeCompanionDraft(person, catalog) {
   if (person.build) {
     if (!['faerun_original','otherworld_visitor'].includes(normalized.originScope)) normalized.originScope = 'faerun_original';
     normalized.build = normalizeCompanionBuild(person.build, catalog);
+    if (!person.legacyDurge) { const {race,subrace,racialCantripId}=normalizeOpeningAncestryDraft({...normalized.build,race:normalized.race,subrace:normalized.subrace},catalog);
+      Object.assign(normalized,{race,subrace});normalized.build.racialCantripId=racialCantripId; }
     const metamagic = catalog.rules.spellsAndFeatures.filter(item => item.school === '超魔' && normalized.build.spellIds.includes(item.id));
     if (metamagic.length) {
       normalized.build.spellIds = normalized.build.spellIds.filter(id => !metamagic.some(item => item.id === id));
@@ -3388,7 +3888,7 @@ function companionSetupIssues(person, draft, catalog) {
   require(person.entryMode !== '在队' || draft.companions.length + otherInParty +
     Number(draft.darkUrgeCompanion?.enabled && draft.darkUrgeCompanion.entryMode === '在队') < 3, 'identity', '开局随行最多三位同伴。');
   require(person.race.trim() && (raceInfo?.name === person.race || person.legacyDurge), 'career', '请选择目录中的种族。');
-  require(!person.subrace || raceInfo?.subraces?.includes(person.subrace) || person.legacyDurge, 'career', '请选择当前种族的亚种。');
+  if(!person.legacyDurge) for(const message of openingAncestryIssues({...person.build,mode:'自建塔夫',race:person.race,subrace:person.subrace},catalog))require(false,'career',message);
   require(classInfo || (person.legacyDurge && person.className.trim()), 'career', '请选择目录中的职业。');
   require(!person.subclass || person.legacyDurge || openingCompanionSubclasses(classInfo, rules).some(item => item.name === person.subclass),
     'career', '该子职在当前职业的 1 级开局不可用。');
@@ -3462,6 +3962,7 @@ function validateDraft(draft, catalog, pendingForms = {}) {
   require(draft.mode !== '自建邪念' || catalog.darkUrgeAttitudes.some(entry => entry.id === draft.darkAttitude), 'origin', '请选择对邪念冲动的态度。');
   require(name, 'persona', '请填写姓名。');
   require(race, 'persona', '请选择或填写种族。');
+  for(const message of openingAncestryIssues(draft,catalog))require(false,'persona',message);
   require((origin && !draft.originEditable) || draft.faith !== customFaithId || draft.customFaith.trim(),
     'persona', '请填写自定义信仰，或改选目录中的神祇。');
   require(className, 'character', '请选择或填写职业。');
@@ -3553,7 +4054,7 @@ function buildOpeningMessage(draft, catalog, written = []) {
     [item.name, [item.school, item.cost, item.summary].filter(Boolean).join('；')]));
   const { 已掌握法术与特性:spells, 已选专长:feats } = plan.spells_features.主角;
   const subclassFeatures = catalog.rules.spellsAndFeatures.filter(item =>
-    item.subclasses?.length && openingSpellMatchesSubclass(item, subclass) && draft.spellIds.includes(item.id));
+    item.subclasses?.length && openingSpellFitsBuild(item,profile.className,subclass,catalog.rules) && draft.spellIds.includes(item.id));
   const selectedTraits = selectedOpeningTraits(draft,catalog.rules);
   const mechanical = selectedTraits.filter(item=>item.track!=='flavor');
   const narrative = [...selectedTraits.filter(item=>item.track==='flavor'),...draft.customTraits];
@@ -3611,8 +4112,14 @@ function buildOpeningMessage(draft, catalog, written = []) {
       const highlights = racialMechanicalHighlights(plan.base.主角);
       return highlights.length ? `种族机制（程序联动）：${highlights.join('；')}` : '';
     })(),
-    `职业与子职：${career}`,
-    subclassInfo?.summary && `子职机制：${subclassInfo.summary}`,
+    `职业与子职：${subclassInfo?.displayName ? profile.className+"（"+subclassInfo.displayName+"）" : career}`,
+    (() => {
+      const paths=catalog.rules.subclassRequirements?.[classShortName(profile.className??'')];
+      const current=paths&&Object.hasOwn(paths,subclass.trim())?paths[subclass.trim()]:null;
+      const level=current?.[1]??catalog.rules.classProgression?.[classShortName(profile.className??'')]?.subclassLevel;
+      if(subclass&&level>1)return '子职为预选：本职业达到 '+level+' 级才解锁其能力。';
+      return subclassInfo?.summary && '子职机制：'+subclassInfo.summary;
+    })(),
     ...subclassFeatures.map(item => `子职特性「${item.name}」：${item.summary}`),
     line(setup?.specialChoiceLabel, '职业专精', draft.classSpecial.trim()),
     line(setup?.loreLabel, '职业设定', draft.classLore.trim()),
@@ -3708,6 +4215,7 @@ function migrateOpeningDraft(old = {}, catalog) {
   if (customMode) draft.customBudgetPoints = customBudgetPoints(draft.customBudgetPoints,customMode);
   if (draft.skillQuotaMode !== 'relaxed') draft.skillQuotaMode = 'strict';
   for (const field of ['race','subrace','subclass','originSubclass','backgroundType']) draft[field] = canonicalBg3Term(draft[field]);
+  Object.assign(draft, normalizeOpeningAncestryDraft(draft,catalog));
   draft.skills = Object.fromEntries(Object.entries(draft.skills).map(([name,rank]) => [canonicalBg3Term(name),rank]));
   draft.relations = draft.relations.filter(person => person && typeof person === 'object')
     .map(person => ({ ...person, avatarDataUrl: cleanPortrait(person.avatarDataUrl) }));
@@ -4939,6 +5447,7 @@ function renderOriginV5(target, draft) {
     const tile = button(item.name, () => {
       const { customCompanions, darkUrgeCompanion } = session.draft;
       const next = startingPackage({ ...createOpeningDraft(catalog), customCompanions, darkUrgeCompanion }, item.patch, catalog);
+      Object.assign(next,normalizeOpeningAncestryDraft(next,catalog));
       const conflict = next.mode === '自建邪念' && companionDarkUrgeConflict({ ...next, mode:'自建塔夫' });
       if (conflict) {
         setText('feedback', conflict + ' 请先在伙伴页调整身份，再套用邪念预设。');
@@ -5760,7 +6269,7 @@ const openingClassArtKeys=Object.freeze({
   邪术师:'warlock',战士:'fighter',圣武士:'paladin',法师:'wizard',牧师:'cleric',游荡者:'rogue',
   野蛮人:'barbarian',游侠:'ranger',吟游诗人:'bard',术士:'sorcerer',德鲁伊:'druid',武僧:'monk',
   奇械师:'artificer',血猎手:'blood_hunter',灵能师:'psion',地狱骑士:'hell_knight',
-  魔剑士:'spellsword',死灵领主:'necromancer',枪手:'gunslinger'
+  死灵领主:'necromancer',枪手:'gunslinger'
 });
 function openingClassArtKey(name,isCustom=false) {
   if(isCustom)return 'homebrew';
@@ -6111,14 +6620,15 @@ function renderCompanionEditor(target, draft, person) {
     const withLegacy = (key, options) => person.legacyDurge && person[key] && !options.includes(person[key])
       ? [person[key], ...options] : options;
     const subclasses = withLegacy('subclass', openingCompanionSubclasses(career,catalog.rules).map(item => item.name));
-    const subraces = withLegacy('subrace', race?.subraces ?? []);
+    const subraces = person.legacyDurge ? withLegacy('subrace',race?.subraces??[]) : openingAncestryChoices(race);
     fields.append(select('race',withLegacy('race',catalog.raceGroups.flatMap(group => group.items.map(item => item.name))),
-      value => edit({ race:value, subrace:'' },true,['race'])),
-    ...(subraces.length ? [select('subrace',subraces)] : []),
+      value => edit({ race:value, subrace:'',build:{...current().build,racialCantripId:''} },true,['race'])),
+    ...(subraces.length ? [select('subrace',subraces,value=>edit({subrace:value,build:{...current().build,racialCantripId:''}},true,['subrace']))] : []),
     select('backgroundType',catalog.backgrounds.filter(name => name !== '自定义背景')),
     select('className',withLegacy('className',catalog.classes.map(item => item.name)), value => edit({ className:value, subclass:'' },true,['className'])),
     ...(subclasses.length ? [select('subclass',subclasses)] : []),
     textField('classStyle'));
+    if(!person.legacyDurge)renderOpeningRacialCantrip(fields,'companion-racial-cantrip',build,catalog,editBuild);
     const unlock = catalog.rules.classProgression[classShortName(person.className)]?.subclassLevel;
     if (unlock > 1) body.append(make('p',`该职业在 ${unlock} 级通过升级工坊选择子职。`));
   } else if (setup === 'abilities') {
@@ -6282,6 +6792,13 @@ async function injectOpening(draft) {
     const plan = openingWritePlan(draft,catalog,describeOpening(draft,catalog));
     const written = previewDirect(draft);
     const stat_data = written.reduce((state, id) => mergeOpeningState(state,plan[id]),before.stat_data);
+    const ancestryRows=plan.spells_features.主角.能力来源.entries.filter(row=>row.id==='race:high-elf-cantrip');
+    if(ancestryRows.length&&!written.includes('spells_features')){
+      const actor=stat_data.主角,old=actor.能力来源;
+      const rows=(old?.entries??[]).filter(row=>row.id!=='race:high-elf-cantrip');
+      stat_data.主角={...actor,已掌握法术与特性:[...new Set([...(actor.已掌握法术与特性??[]),...ancestryRows.map(row=>row.name)])],
+        能力来源:{...plan.spells_features.主角.能力来源,...old,entries:[...rows,...ancestryRows]}};
+    }
     for (const name of Object.keys(openingDarkUrgeTasks(draft, catalog))) {
       const old = before.stat_data.任务与剧情标记?.活跃任务;
       const next = stat_data.任务与剧情标记?.活跃任务;
@@ -6291,9 +6808,11 @@ async function injectOpening(draft) {
     }
     await mvu.replaceMvuData({ ...before, stat_data },scope);
     const fields = ['跑团特质','风味标签'].filter(field=>written.includes('base') && plan.base.主角[field]?.length);
-    if (fields.length) {
+    if (fields.length||ancestryRows.length) {
       const saved = mvu.getMvuData(scope)?.stat_data?.主角;
-      if (!openingIsCurrent() || fields.some(field=>JSON.stringify(saved?.[field])!==JSON.stringify(plan.base.主角[field]))) {
+      const ancestrySaved=ancestryRows.every(row=>saved?.已掌握法术与特性?.includes(row.name)&&
+        saved?.能力来源?.entries?.some(entry=>entry.id===row.id&&entry.kind===row.kind&&entry.name===row.name));
+      if (!openingIsCurrent() || !ancestrySaved || fields.some(field=>JSON.stringify(saved?.[field])!==JSON.stringify(plan.base.主角[field]))) {
         if (openingIsCurrent()) await mvu.replaceMvuData(before,scope);
         return { written:[] };
       }
@@ -6742,7 +7261,7 @@ function renderCharacterOnly(target, draft) {
     [classInfo.summary, classInfo.keyStats, classInfo.resourceNote], createClassIcon(className));
   const subclassKey = origin ? 'originSubclass' : 'subclass';
   appendCustomChoice(target, { key: subclassKey, selectKey: 'subclass', title: '子职选择', customLabel: '自定义房规子职',
-    options: classInfo?.subclasses.map(subclass => subclass.name) ?? [],
+    options: classInfo?.subclasses.map(subclass => ({id:subclass.name,label:subclass.displayName??subclass.name})) ?? [],
     value: draft[subclassKey], selected: subclassInfo?.name,
     change: (value, redraw = true) => update({ [subclassKey]: value }, redraw) });
   if (subclassInfo) appendFeature(target, 'subclass-feature', '子职特色', [subclassInfo.summary]);
@@ -6799,9 +7318,9 @@ function renderPersonaV5(target, draft) {
     const raceOptions = catalog.raceGroups.map(group => ({ label: group.group, options: group.items.map(item => item.name) }));
     appendCustomChoice(ancestryGrid, { key: 'race', title: '种族选择', customLabel: '自定义房规种族',
       options: raceOptions, value: draft.race, selected: raceInfo?.name === draft.race ? draft.race : '',
-      change: (race, redraw = true) => update({ race, subrace: '' }, redraw) });
+      change: (race, redraw = true) => update({ race, subrace: '', racialCantripId:'' }, redraw) });
     if (raceInfo?.name === draft.race && raceInfo.subraces?.length && !customChoices.has('race')) {
-      ancestryGrid.append(fieldSelect('亚种选择', 'subrace', raceInfo.subraces, draft.subrace, subrace => update({ subrace })));
+      ancestryGrid.append(fieldSelect('亚种选择', 'subrace', openingAncestryChoices(raceInfo),draft.subrace, subrace => update({ subrace, racialCantripId:'' })));
     }
   }
   if (origin && !draft.originEditable) ancestryGrid.append(fieldInput('阵营', 'alignment', { value: alignment, readOnly: true }));
@@ -6809,7 +7328,9 @@ function renderPersonaV5(target, draft) {
   target.append(ancestryGrid);
 
   const lockedOrigin = origin && !draft.originEditable;
-  const activeSubrace = lockedOrigin ? origin.race : draft.subrace;
+  const selectedAncestry=openingAncestrySelection(lockedOrigin?origin.race:draft.race,lockedOrigin?'':draft.subrace,catalog);
+  const activeSubrace=selectedAncestry.subrace;
+  if(!lockedOrigin&&!customChoices.has('race')) renderOpeningRacialCantrip(ancestryGrid,'racial-cantrip',draft,catalog,update);
   const subraceDetail = raceInfo?.subraceDetails?.[activeSubrace];
   const hasSubrace = Boolean(subraceDetail && (lockedOrigin || !customChoices.has('race')));
   if (raceInfo || hasSubrace) {
@@ -6817,6 +7338,8 @@ function renderPersonaV5(target, draft) {
     if (featureHost !== target) featureHost.className = 'feature-pair';
     if (raceInfo) appendFeature(featureHost, 'race-feature', '种族简介', [raceInfo.summary, raceInfo.source && `来源：${raceInfo.source}`]);
     if (hasSubrace) appendFeature(featureHost, 'subrace-feature', '亚种简介', [subraceDetail]);
+    const chosen=openingChosenRacialSpells(draft,catalog);
+    if(lockedOrigin&&chosen.length)appendFeature(target,'opening-ancestry-origin-cantrip','起源种族戏法',[chosen.join('、')+'（智力）']);
     if (featureHost !== target) target.append(featureHost);
   }
 
@@ -6937,7 +7460,7 @@ function renderOverview(id = 'overview') {
     className ? createClassIcon(className) : createThemeIcon(draft.mode), name ? name + '的立绘' : '主角立绘'));
   for (const [label, value] of [
     ['姓名', name], ['出身', draft.mode],
-    ['种族', race], ['职业', career],
+    ['种族', race], ['种族戏法',openingChosenRacialSpells(draft,catalog).join('、')], ['职业', career],
     ['职业专精', draft.classSpecial],
     ['阵营', alignment], ['出身背景', backgroundType], ['信仰', faith],
     ['起始专长', effects.names.join('、')],

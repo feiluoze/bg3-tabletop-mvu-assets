@@ -149,6 +149,570 @@ const register = (event, handler, first) => {
 const registerOn = (event,handler) => register(event,handler,false);
 const registerFirst = (event,handler) => register(event,handler,true);
 const { progressionRules, traitData } = ctx.rules;
+function alphaEnemyEncounterRows(state) {
+  const encounter=state?.当前遭遇;
+  if(!encounter?.战斗中 || !Array.isArray(encounter.参战单位)) return [];
+  return encounter.参战单位;
+}
+
+function alphaEnemyNormalization(value) {
+  return typeof value === 'string' ? value.normalize('NFKC').replace(/[\s·・]/gu,'') : '';
+}
+
+const finaleAltarNames=["骨坛","深渊骨坛","深渊核心","a2_colony_core","夺心魔殖民地·骨坛","夺心魔殖民地骨坛"],finaleApproachNames=["神经升降机","三选民会晤","夺心魔殖民地·神经升降机","夺心魔殖民地神经升降机","夺心魔殖民地·三选民会晤","夺心魔殖民地三选民会晤","殖民地·神经升降机","殖民地神经升降机","殖民地·三选民会晤","殖民地三选民会晤"];
+const finalePlaceName=value=>String(value??'').normalize('NFKC').trim().replace(/\s*\((?:a2_colony|a2_colony_core)\)$/u,'').trim();
+const finaleSceneKind=value=>{const name=finalePlaceName(value);return finaleAltarNames.includes(name)?'altar':finaleApproachNames.includes(name)?'approach':null;};
+function act2ColonyScene(scene) { return scene?.章节==='第二幕'?finaleSceneKind(scene.当前地点):null; }
+const a3AdoptedEnemyIds=new Set(['grym-a1','nere-a1','wwargaz-a1']);
+const a3AdoptedStatusKeys={
+ 'grym-a1':'NPC：格里姆','nere-a1':'NPC：尼讷','wwargaz-a1':'NPC：瓦尔加兹'
+};
+const a3AdoptedDeath=function adoptedDeath(status) {
+  return /^(?:死亡|阵亡|已死亡|已击杀|已摧毁|已确认死亡)$/u.test(String(status??'').normalize('NFKC').trim());
+};
+const a3WwargazScope=(place)=>(function tribunal(place,aliases) {
+  const normalize=x=>String(x??'').normalize('NFKC').replace(/\s*\(a1_pass\)\s*$/u,'').replace(/[\s·・]/gu,'');
+  return aliases.some(alias=>normalize(alias)===normalize(place));
+})(place,["审判厅","审讯官大厅","审讯大厅","审讯官密室","审讯官的房间","养育间审判厅","养育间·审判厅","养育间·审讯官大厅","伊雷珂·审判厅","伊莱克·审判厅","伊雷珂养育间·审判厅","吉斯洋基养育间·审判厅","吉斯洋基养育间·审讯官大厅"]);
+const a3WwargazStatus=function wwargazStatus(flags) {
+  return flags?.['NPC：瓦尔加兹']??flags?.['NPC：审讯官瓦尔加兹'];
+};
+const a3EnemySavedStatus=(id,flags)=>id==="wwargaz-a1"?a3WwargazStatus(flags):flags?.[a3AdoptedStatusKeys[id]];
+const a3AdoptedVariants={
+ 'grym-a1':['古代熔炉','精金熔炉','格里姆熔炉','复仇之炉·古代熔炉','复仇之炉·精金熔炉','复仇之炉','ud_grymforge'],
+ 'nere-a1':['复仇之炉','复仇之炉·塌方处','复仇之炉·塌方现场','复仇之炉塌方处','ud_grymforge']
+};
+function a3AdoptedScope(row,loc){
+ if(row.id==="wwargaz-a1")return a3WwargazScope(loc?.当前地点);
+ const label=String(loc?.当前地点??'').normalize('NFKC').trim().replace(/\s*\((?:ud_grymforge|a1_pass)\)$/u,'').trim();
+ return (a3AdoptedVariants[row.id]??[]).some(place=>alphaEnemyNormalization(place)===alphaEnemyNormalization(label));
+}
+function a3AdoptedClauses(reply){
+ return String(reply??'').replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>|「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"/giu,'').split(/[。？！；!?\n]/u)
+  .filter(line=>!/(?:打算|试图|将要|将会|也许|未能|没有|没死|没被|未死|未被|如果|假如|据说|传闻|仿佛|幻象|回忆|重演|未曾|并未|似乎|不曾|冒充|伪装)/u.test(line));
+}
+function a3AdoptedGrymAc(prior,reply) {
+  let heated=prior?.来源遭遇档案==='grym-a1'&&prior.护甲等级===18;
+  const body=String(reply??'').replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>|「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"/giu,'');
+  for(const sentence of body.match(/[^。？！；!?\n]+[。？！；!?]?/gu)??[]){
+    if(/[？?]$/u.test(sentence))continue;
+    for(const line of a3AdoptedClauses(sentence)){
+      if(/(?:打算|试图|若是|只要|险些|差点|几乎|未遂|失败|没能|没(?:有)?踏入|差一点|眼看就要|本要|正要|即将|能否|是否|吗[。！!]?$)/u.test(line))continue;
+      const facts=/格里姆\s*(?:(?:已经|终于|随后|随即|直接|一下子|重重地|真的|刚刚)\s*)*(?:(?:踏入|踩入|落入|坠入|浸入|被[^，、；]{0,6}推入)(?:了)?\s*(?:滚烫的)?(?:熔岩|岩浆)|(?:进入|变为|陷入|已处于)过热)|格里姆(?!的)\s*(?:(?:已经|终于|随后|随即)\s*)*(?:(?:离开|退出)(?:了)?(?:熔岩|岩浆)[，,]\s*(?:随后|然后|继而|随即)?\s*)?(?:已冷却|冷却完毕|恢复冷态|过热消退|过热解除|过热状态结束)/gu;
+      for(const hit of line.matchAll(facts)){
+        heated=!/(?:已冷却|冷却完毕|恢复冷态|过热消退|过热解除|过热状态结束)$/u.test(hit[0]);
+      }
+    }
+  }
+  return heated?18:20;
+}
+function a3TribunalCombat(row,reply) {
+  const action=/^(?:已经|终于|随即|当即|突然|立刻)?(?:持剑)?(?:拔剑迎战|迎战|发起攻击|发动攻击|冲向|挥剑劈向|出手攻击|下令开战|扑向|发动(?:攻击|法术|心灵))/u;
+  return a3AdoptedClauses(reply).some(line=>row.names.some(name=>{
+    const at=line.indexOf(name);
+    return at>=0&&(action.test(line.slice(at+name.length).trimStart())||/(?:攻击|击中|打中|命中)(?:了)?\s*$/u.test(line.slice(0,at)));
+  }));
+}
+function a3AdoptedDeathFact(row,reply){
+ return a3AdoptedClauses(reply).some(line=>row.names.some(name=>{
+  const i=line.indexOf(name); if(i<0)return false;
+  const tail=line.slice(i+name.length),head=line.slice(0,i);
+  return /^(?!的|[·・])[^，、,:：]{0,10}(?:已经死亡|已死|死亡|阵亡|断气|被摧毁|被杀死|彻底碎裂|停止运作)/u.test(tail)
+     ||/(?:杀死|摧毁|击杀|斩杀)(?:了)?$/u.test(head);
+ }));
+}
+function a3AdoptedUnit(row,unit,prior,reply){
+ const {来源遭遇档案:forged,...plain}=unit;
+ const legacy=row.id==='grym-a1'&&prior?.生命值?.最大===196&&prior.护甲等级===20;
+ const continued=prior?.来源遭遇档案===row.id&&prior.生命值?.最大===row.hp;
+ const validNarration=a3AdoptedClauses(reply).join('。');
+ const enters=row.id==='wwargaz-a1'?a3TribunalCombat(row,reply):alphaEnemyEnterEvidence(validNarration,row);
+ // Raw profile-shaped model patches are not proof of a fight.
+ if(!continued&&!legacy&&!enters)return plain;
+ const current=unit.生命值.当前,max=unit.生命值.最大;
+ let hp=Math.max(0,row.hp-Math.max(0,max-current));
+ if(continued)hp=max===row.hp?current:prior.生命值.当前;
+ if(legacy){
+   // Apply a valid damage difference this very turn when still using legacy HP.
+   hp=max===196?Math.max(0,300-(196-current)):Math.max(0,300-(196-prior.生命值.当前));
+   if(prior.生命值.当前===0)hp=0;
+ }
+ if(current===0&&a3AdoptedDeathFact(row,reply))hp=0;
+ return {...plain,来源遭遇档案:row.id,护甲等级:row.id==='grym-a1'?a3AdoptedGrymAc(prior,reply):row.ac,
+   生命值:{...unit.生命值,最大:row.hp,当前:Math.max(0,Math.min(row.hp,hp))}};
+}
+// Restore previous accepted terminal facts before projecting the roster. Stamping
+// requires real same-scope death narration + zero HP after actual engagement.
+function a3AdoptedEnemyFates(index,state,before,reply,placeId){
+ const flags=state?.任务与剧情标记?.关键抉择;if(!flags)return state;
+ const old=before?.任务与剧情标记?.关键抉择??{},next={...flags};
+ const place=state?.世界与场景;
+ const enc=state.当前遭遇;const units=enc?.参战单位??[];
+ const legacyWwargazKey='NPC：审讯官瓦尔加兹';
+ if(Object.hasOwn(old,legacyWwargazKey))next[legacyWwargazKey]=old[legacyWwargazKey];
+ else delete next[legacyWwargazKey];
+ for(const [id,key] of Object.entries(a3AdoptedStatusKeys)){
+   if(Object.hasOwn(old,key))next[key]=old[key];else delete next[key];
+   const row=index?.find(r=>r.id===id);
+   if(!row||row.act!==place?.章节||!a3AdoptedScope(row,place)||a3AdoptedDeath(a3EnemySavedStatus(id,next)))continue;
+   const priorKnown=alphaEnemyEncounterRows(before).some(u=>
+     u.来源遭遇档案===id&&alphaEnemyIdentify(index,u,before,placeId)?.id===id);
+   const dead=units.some(unit=>unit.生命值?.当前===0&&
+     (enc?.战斗中?unit.来源遭遇档案===id:priorKnown&&alphaEnemyIdentify(index,unit,state,placeId)?.id===id));
+   if(dead&&a3AdoptedDeathFact(row,reply))next[key]=id==='grym-a1'?'已摧毁':'死亡';
+ }
+ const filtered=units.filter(unit=>{
+  const tribunal=index?.find(r=>r.id==='wwargaz-a1');
+  if(unit.阵营==='敌对'&&tribunal?.names.some(n=>alphaEnemyNormalization(n)===alphaEnemyNormalization(unit.名称))&&
+      (unit.来源遭遇档案!=='wwargaz-a1'||!a3WwargazScope(place?.当前地点)||a3AdoptedDeath(a3WwargazStatus(next))))return false;
+  const row=alphaEnemyIdentify(index,unit,state,placeId);
+  return !row||!a3AdoptedEnemyIds.has(row.id)||!a3AdoptedDeath(a3EnemySavedStatus(row.id,next));
+ });
+ return {...state,任务与剧情标记:{...state.任务与剧情标记,关键抉择:next},
+  ...(enc&&filtered.length!==units.length?{当前遭遇:{...enc,参战单位:filtered,战斗中:enc.战斗中&&filtered.some(u=>u.阵营==='敌对'&&u.生命值?.当前>0)}}:{})};
+}
+
+
+const r1FinalSceneExact=function sceneExact(place,aliases){
+ const n=x=>String(x??'').normalize('NFKC').trim().replace(/\s*\(a2_(?:rooftop|dungeon)\)$/u,'').replace(/[\s·・]/gu,'');
+ return aliases.some(x=>n(x)===n(place));
+};
+const r1FinalUnavailable=function deathScope(f, aliases, terminalOnly=false){
+ return aliases.some(n=>['第二幕·NPC：','第一幕·NPC：','NPC：',''].some(prefix=>{
+   const v=String(f[prefix+n]??'').normalize('NFKC').trim();
+   return /^(?:死亡|阵亡|已死亡|已击杀|已摧毁|已确认死亡)$/u.test(v)||!terminalOnly&&/^(?:已撤离|离队|已安抚退场|安抚退场|已退场)$/u.test(v);
+ }));
+};
+function alphaEnemyIdentify(index,unit,state,placeId) {
+  if(unit?.阵营 !== '敌对' || unit?.来源资产实例 || !unit?.名称) return;
+  const name=alphaEnemyNormalization(unit.名称);
+  const loc=state?.世界与场景;
+  const map=state?.旅途地图;
+  const id=placeId?.(loc) ?? map?.当前位置 ?? map?.当前地点;
+  const flags=state?.任务与剧情标记?.关键抉择??{}, stage=flags['第二幕·终战阶段'];
+  return index?.find(row=>{
+    if(row.act!==loc?.章节 || !row.names.some(n=>alphaEnemyNormalization(n)===name))return false;
+    if(row.id==='ketheric-a2'||row.id==='myrkul-apostle-a2')return act2ColonyScene(loc)==='altar' && flags['第二幕·主线阶段']==='已入殖民地' &&
+      (row.id==='ketheric-a2'?!stage:stage==='米尔寇使徒');
+    if(row.id==='ketheric-rooftop-a2')return !flags['第二幕·凯瑟里克屋顶退场']&&flags['第二幕·主线阶段']==='已回试炼'&&r1FinalSceneExact(loc.当前地点,["a2_rooftop","月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口","月出之塔天台","月出之塔·天台","月出屋顶","月出塔屋顶"]);
+    if(row.id==='mindflayer-colony-a2')return act2ColonyScene(loc)==='altar'&&flags['第二幕·主线阶段']==='已入殖民地';
+    if(row.id==='necromite-a2')return act2ColonyScene(loc)==='altar'&&flags['第二幕·主线阶段']==='已入殖民地'||flags['第二幕·主线阶段']==='已回试炼'&&!flags['第二幕·凯瑟里克屋顶退场']&&r1FinalSceneExact(loc.当前地点,["a2_rooftop","月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口","月出之塔天台","月出之塔·天台","月出屋顶","月出塔屋顶"]);
+    if(row.id==='warden-a2'||row.id==='scrying-eye-a2')return r1FinalSceneExact(loc.当前地点,["a2_dungeon","月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢","月出之塔监狱","月出之塔·监狱"]);
+    if(row.id==='zrell-a2'||row.id==='zealot-paladin-a2')return !r1FinalSceneExact(loc.当前地点,["a2_rooftop","月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口","月出之塔天台","月出之塔·天台","月出屋顶","月出塔屋顶"])&&!r1FinalSceneExact(loc.当前地点,["a2_dungeon","月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢","月出之塔监狱","月出之塔·监狱"])&&(row.places.includes(loc.当前地点)||row.places.includes(id)&&!act2ColonyScene(loc));
+    if(a3AdoptedEnemyIds.has(row.id))return a3AdoptedScope(row,loc);
+    return row.places.some(p=>p===id || p===loc.当前地点);
+  });
+}
+
+// Use only a factual assistant narrative clause with the identified actor, never direct speech or hypothetical plans.
+function alphaEnemyEnterEvidence(reply,row) {
+  const body=String(reply??'').replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|：[^。！？\n]*(?:说|道)[^。！？\n]*/gu,'');
+  return body.split(/[。？！；!?\n]/u).some(line=>{
+    if(/(?:打算|试图|将会|也许|未能|没有|如果|据说|传闻|仿佛|幻象|回忆|预演|未曾|并未|似乎|不曾|冒充|伪装)/u.test(line)) return false;
+    return row.names.some(name=>{
+      if(typeof name!=='string'||!name)return false;
+      for(let at=line.indexOf(name);at>=0;at=line.indexOf(name,at+name.length)){
+        const tail=line.slice(at+name.length);
+        if(/^[·・]/u.test(tail))continue; // prefer the canonical full alias
+        if(/^(?:的(?:地精|卫兵|部下|士兵|同伴|仆从|随从|手下|护卫|使者|侍从)|(?:麾下|手下|旗下|身旁|身后|身前|旁边|附近)|(?:下令|命令|示意|指挥|让|派|看见|看到|望向|目送|目睹))/u.test(tail))continue;
+        const lead=line.slice(0,at);
+        if(/(?:击中|打中|命中)(?:了)?\s*$/u.test(lead)||
+          /^[^，、,:：]{0,12}?(?:迎战|发起攻击|冲向|拔剑|拔出|现身|升起|落地|开战|举起|挥起|挥下|挥动|踏入|击中|扑向|发动|咆哮着)/u.test(tail))return true;
+      }
+      return false;
+    });
+  });
+}
+
+function alphaEnemySettle(index,state,before,reply,placeId) {
+  const units=alphaEnemyEncounterRows(state);
+  if(!units.length) return a3AdoptedEnemyFates(index,state,before,reply,placeId);
+  const previous=alphaEnemyEncounterRows(before);
+  let dirty=false;
+  const next=units.map(unit=>{
+    const row=alphaEnemyIdentify(index,unit,state,placeId);
+    if(!row || !unit.生命值) {
+      if(!unit.来源遭遇档案)return unit;
+      const {来源遭遇档案:raw,...untagged}=unit;
+      dirty=true;return untagged;
+    }
+    const prior=previous.find(p=>alphaEnemyIdentify(index,p,before,placeId)?.id===row.id);
+    if(a3AdoptedEnemyIds.has(row.id)){
+      dirty=true;return a3AdoptedUnit(row,unit,prior,reply);
+    }
+    const continuing=prior?.生命值?.最大===row.hp && (row.ac===null||prior?.护甲等级===row.ac);
+    if(!continuing && !alphaEnemyEnterEvidence(reply,row)) return unit;
+    if(unit.生命值.最大===row.hp && (row.ac===null||unit.护甲等级===row.ac)) return unit;
+    const current=continuing
+      ? Math.max(0,Math.min(row.hp,unit.生命值.最大===row.hp ? unit.生命值.当前 : prior.生命值.当前))
+      : Math.max(0,row.hp-Math.max(0,unit.生命值.最大-unit.生命值.当前));
+    dirty=true;
+    return {...unit,护甲等级:row.ac??unit.护甲等级,生命值:{...unit.生命值,最大:row.hp,当前:current}};
+  });
+  return a3AdoptedEnemyFates(index,dirty?{...state,当前遭遇:{...state.当前遭遇,参战单位:next}}:state,before,reply,placeId);
+}
+
+const a3EncounterNamed=Object.freeze({'minthara-a1':'NPC：明萨拉','ragzlin-a1':'NPC：拉格兹林','gut-a1':'NPC：迦特','polma-a1':'NPC：波尔玛'});
+const a3Unavailable=new Set(['死亡','阵亡','已击杀','已死亡','已确认死亡','击晕存活','已撤离','被俘','已投降','已出发','逃离']);
+function a3EnemyAvailability(row,state){
+ const key=a3EncounterNamed[row?.id];return key?state?.任务与剧情标记?.关键抉择?.[key]:undefined;
+}
+function alpha3EncounterContinuity(index,state,before,reply,placeId){
+ const priorLog=before?.第一幕遭遇留痕??{};
+ const log=Object.fromEntries(Object.keys(a3EncounterNamed).flatMap(id=>Number.isSafeInteger(priorLog[id])&&priorLog[id]>0?[[id,priorLog[id]]]:[]));
+ const priorRows=alphaEnemyEncounterRows(before);
+ const previousById=new Map(priorRows.map(u=>[alphaEnemyIdentify(index,u,before,placeId)?.id,u]));
+ const here=state?.当前遭遇;
+ const active=alphaEnemyEncounterRows(state);
+ const firm=(unit,row)=>unit?.生命值?.最大===row.hp&&(row.ac===null||unit?.护甲等级===row.ac);
+ let changed=false;
+ const units=active.flatMap(unit=>{
+   const row=alphaEnemyIdentify(index,unit,state,placeId);
+   if(!row||!a3EncounterNamed[row.id])return [unit];
+   // The canonical quest/NPC flag is authoritative; this retains no second fate record.
+   if(a3Unavailable.has(a3EnemyAvailability(row,state))){
+      delete log[row.id];changed=true;return [];
+   }
+   const previous=previousById.get(row.id);
+   const current=unit.生命值?.当前;
+   if(!firm(unit,row)||!Number.isSafeInteger(current)||current<0)return [unit];
+   const continuing=firm(previous,row)&&previous.生命值.当前>0;
+   // A newly listed name is not an actual re-entrance without verified narration.
+   if(!continuing&&!alphaEnemyEnterEvidence(reply,row))return [unit];
+   const restored=!continuing&&log[row.id]!==undefined?Math.min(current,log[row.id]):current;
+   if(restored>0&&restored<row.hp)log[row.id]=restored;
+   else delete log[row.id];
+   if(restored===current)return [unit];
+   changed=true;return [{...unit,生命值:{...unit.生命值,当前:restored}}];
+ });
+ for(const [id,key] of Object.entries(a3EncounterNamed)){
+   if(a3Unavailable.has(state?.任务与剧情标记?.关键抉择?.[key]))delete log[id];
+   const row=index?.find(r=>r.id===id),u=previousById.get(id);
+   if(row&&!active.some(x=>alphaEnemyIdentify(index,x,state,placeId)?.id===id)&&firm(u,row)&&Number.isSafeInteger(u.生命值.当前)&&u.生命值.当前>0&&u.生命值.当前<row.hp&&!a3Unavailable.has(a3EnemyAvailability(row,state)))log[id]=u.生命值.当前;
+ }
+ const {第一幕遭遇留痕:replaced,...out}=state;
+ if(Object.keys(log).length)out.第一幕遭遇留痕=log;
+ if(changed){
+   out.当前遭遇={...here,参战单位:units,
+      战斗中:units.some(unit=>unit.阵营==='敌对'&&unit.生命值?.当前>0)};
+ }
+ return out;
+}
+function alpha3LocalEncounterNote(index,state,placeId){
+ const loc=state?.世界与场景;
+ if(loc?.章节!=='第一幕'||(placeId?.(loc)!=='a1_goblin'&&!/^(?:破碎圣所|地精营地)(?:[·・].+)?$/u.test(String(loc.当前地点??''))))return '';
+ const rows=index.filter(row=>a3EncounterNamed[row.id]).flatMap(row=>{
+    const status=a3EnemyAvailability(row,state),hp=state?.第一幕遭遇留痕?.[row.id];
+    if(a3Unavailable.has(status))return [row.names[0]+'：'+status];
+    return Number.isSafeInteger(hp)&&hp>0&&hp<row.hp?[row.names[0]+'：上次离场剩余 '+hp+' HP']:[];});
+ return rows.length?'【地精营地延续】'+rows.join('；')+'。未发生新的明确变化前，不将离场者当在场敌人、不重置伤势。':'';
+}
+
+
+function alpha3SuppressUnavailableState(index,state,placeId){
+ if(state?.世界与场景?.章节!=='第一幕')return state;
+ const h=state.当前遭遇,active=alphaEnemyEncounterRows(state);
+ const visible=active.filter(u=>{
+  const row=alphaEnemyIdentify(index,u,state,placeId);
+  return !row||!a3Unavailable.has(a3EnemyAvailability(row,state));
+ });
+ if(visible.length===active.length)return state;
+ const log={...state.第一幕遭遇留痕};
+ for(const [id,key] of Object.entries(a3EncounterNamed))
+  if(a3Unavailable.has(state?.任务与剧情标记?.关键抉择?.[key]))delete log[id];
+ const {第一幕遭遇留痕:prior,...out}=state;
+ if(Object.keys(log).length)out.第一幕遭遇留痕=log;
+ out.当前遭遇={...h,参战单位:visible,战斗中:h.战斗中&&visible.some(u=>u.阵营==='敌对'&&u.生命值?.当前>0)};
+ return out;
+}
+
+function createAlphaEnemyProjection(index,request,placeId) {
+  const cache=new Map();
+  return async state=>{
+    const rows=Array.from(new Map(alphaEnemyEncounterRows(state)
+      .map(unit=>[alphaEnemyIdentify(index,unit,state,placeId),unit])
+      .filter(([row,unit])=>row && !a3Unavailable.has(a3EnemyAvailability(row,state)) && unit.生命值?.最大===row.hp && (a3AdoptedEnemyIds.has(row.id)?unit.来源遭遇档案===row.id&&!a3AdoptedDeath(a3EnemySavedStatus(row.id,state?.任务与剧情标记?.关键抉择)):(row.ac===null||unit.护甲等级===row.ac)) && unit.生命值?.当前>0)
+      .map(([row])=>[row.id,row])).values()).slice(0,3);
+    const loads=rows.map(row=>{
+      if(!cache.has(row.id)){
+        const read=Promise.resolve().then(()=>request(row.path)).then(response=>response.json())
+        .then(data=>data.id===row.id?data:null)
+        .catch(()=>{cache.delete(row.id);return null});
+        cache.set(row.id,read);
+      }
+      return cache.get(row.id);
+    });
+    const result=(await Promise.all(loads)).filter(Boolean).map(({id,name,core,type,size,resist,immune,vulnerable,actions,bonus,reactions,resources,legendary,lair,phase,superheatedAc})=>({
+      id,name,type,size,core,resist,immune,vulnerable,actions,bonus,reactions,resources,legendary,lair,...(a3AdoptedEnemyIds.has(id)?{phase,superheatedAc}:{}),
+    }));
+    const continuity=alpha3LocalEncounterNote(index??[],state,placeId);
+    return continuity+(continuity&&result.length?'\n':'')+(result.length?'【已登记在场敌方的 Alpha 规则参考】生命、当前护甲及阶段以本楼遭遇存档为准；敌档 core 是基础值，能力不得替代暗骰与结算。'+JSON.stringify(result):'');
+  };
+}
+
+
+function campFinalSettlement(index,state,before,reply,placeId){
+ const settled=alphaEnemySettle(index,state,before,reply,placeId);
+ const current=alphaEnemyEncounterRows(settled), past=alphaEnemyEncounterRows(before);
+ const flags=settled.任务与剧情标记?.关键抉择;
+ if(!flags)return settled;
+ const oldFlags=before?.任务与剧情标记?.关键抉择??{};
+ const next={...flags};
+ // Restore program-owned camp ledger from the previous accepted floor. Worldbook
+ // sees the same keys; narrated possibilities do not become state or rewards.
+ const owned=['第二幕·地牢戒备','地精营地状态','NPC：明萨拉','NPC：迦特','NPC：拉格兹林','NPC：波尔玛','第二幕·NPC：泽瑞尔','第二幕·NPC：典狱长'];
+ for (const key of owned) {
+   if(Object.hasOwn(oldFlags,key))next[key]=oldFlags[key];
+   else delete next[key];
+ }
+ const id=placeId?.(settled.世界与场景);
+ const loc=String(settled.世界与场景?.当前地点??'');
+ const inGob=settled.世界与场景?.章节==='第一幕'&&(id==='a1_goblin'||/^(?:破碎圣所|地精营地)(?:[·・].+)?$/u.test(loc));
+ const statusKey={'minthara-a1':'NPC：明萨拉','ragzlin-a1':'NPC：拉格兹林','gut-a1':'NPC：迦特','polma-a1':'NPC：波尔玛','zrell-a2':'第二幕·NPC：泽瑞尔','warden-a2':'第二幕·NPC：典狱长'};
+ const dead=['死亡','阵亡','已击杀'],gone=[...dead,'击晕存活','已撤离'];
+ const clean=String(reply??'').replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|<UpdateVariable>[\s\S]*?<\/UpdateVariable>/giu,'');
+ const lines=clean.split(/[。？！；!?\n]/u).filter(line=>!/(?:没(?:有|能)?|并未|尚未|如果|试图|打算|也许|似乎|据说|回忆|将会|可以|未能|传闻|幻象)/u.test(line));
+ const confirmed=(row,re)=>lines.some(line=>row.names.some(n=>line.includes(n)&&re.test(line)&&!line.includes(n+'的')));
+ let triggerState=oldFlags['地精营地状态']??'中立';
+ const mapped=(u,s)=>alphaEnemyIdentify(index,u,s,placeId);
+ const accepted=new Set();
+ const bound=flags['第二幕·艾琳命运']!=='被杀'&&['受缚','被俘'].includes(flags['第二幕·NPC：艾琳'])&&!['阵亡','死亡'].includes(settled.同伴档案?.艾琳?.位置)&&(flags['第二幕·艾琳命运']!=='获释'||flags['第二幕·祭坛重缚']==='已重缚');
+ const filtered=current.flatMap(u=>{
+   if(r1FinalSceneExact(loc,["a2_rooftop","月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口","月出之塔天台","月出之塔·天台","月出屋顶","月出塔屋顶"])){
+     const rooftopActor=/(?:^凯瑟里克$|^凯瑟里克·索姆$)/u.test(u.名称);
+     if(rooftopActor&&(oldFlags['第二幕·凯瑟里克屋顶退场']||oldFlags['第二幕·主线阶段']==='屋顶已破'||flags['第二幕·主线阶段']==='屋顶已破'))return [];
+     for(const names of [["苏斯德拉","苏斯德拉女士"],["侍从","不死猎犬侍从","不死猎犬“侍从”","Squire"],["卡尼斯","卡尔尼斯"]] ){if(names.some(n=>alphaEnemyNormalization(n)===alphaEnemyNormalization(u.名称))&&r1FinalUnavailable(oldFlags,names))return [];}
+   }
+   const row=mapped(u,settled);
+   if(!row)return [u];
+   const key=statusKey[row.id];
+   if(key&&(gone.includes(oldFlags[key])||a3AdoptedDeath(oldFlags[key])))return [];
+   const engaged=(u.生命值?.最大===row.hp&&(row.ac===null||u.护甲等级===row.ac))&&
+      (alphaEnemyEnterEvidence(reply,row)||past.some(p=>mapped(p,before)?.id===row.id&&p.生命值?.最大===row.hp));
+   if(!engaged)return [u];
+   if(row.id==='ketheric-a2'&&bound){
+     const prev=past.find(p=>mapped(p,before)?.id===row.id&&p.生命值?.最大===row.hp);
+     return [{...u,生命值:{...u.生命值,当前:Math.max(u.生命值.当前,prev?.生命值.当前??row.hp)}}];
+   }
+   accepted.add(row.id);
+   if(inGob&&['minthara-a1','ragzlin-a1','gut-a1','polma-a1','goblin-grunt-a1','goblin-caster-a1'].includes(row.id)&&triggerState==='中立')triggerState='局部敌对';
+   if(inGob&&row.id==='ragzlin-a1'&&triggerState!=='已清剿')triggerState='全营敌对';
+   if(key&&u.生命值.当前===0){
+      if(row.id==='minthara-a1'&&confirmed(row,/(?:非致命|击晕|昏迷)/u))next[key]='击晕存活';
+      else if(confirmed(row,/(?:已死|死亡|断气|身亡|被杀死|毙命|击杀|斩杀)/u))next[key]='死亡';
+   }
+   return [u];
+ });
+ if(inGob&&triggerState!=='已清剿'){
+    if(lines.some(l=>/(?:圣所|中殿|王座厅).{0,20}(?:战鼓|警报鼓).{0,12}(?:敲响|响起)|(?:敲响|击响).{0,12}(?:圣所|中殿|王座厅).{0,8}战鼓/u.test(l))) triggerState='全营敌对';
+    if(lines.some(l=>/(?:探知之眼|窥探魔眼).{0,12}(?:发出|拉响|引发).{0,8}(?:增援警报|圣所警报)/u.test(l)))triggerState='全营敌对';
+    if(triggerState==='中立'&&lines.some(l=>/(?:哨卡|外庭).{0,18}战鼓.{0,10}(?:敲响|响起)/u.test(l)))triggerState='局部敌对';
+    if(triggerState==='全营敌对'&&dead.includes(next['NPC：迦特'])&&dead.includes(next['NPC：拉格兹林'])&&gone.includes(next['NPC：明萨拉'])&&lines.some(l=>/(?:地精营地|破碎圣所)(?:的)?(?:已|已经|彻底)(?:清剿|肃清|平定)/u.test(l)))triggerState='已清剿';
+ }
+ const inPrison=settled.世界与场景?.章节==='第二幕'&&r1FinalSceneExact(loc,["a2_dungeon","月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢","月出之塔监狱","月出之塔·监狱"]);
+ if(inPrison&&lines.some(l=>/(?:探知之眼|窥探魔眼|典狱长).{0,15}(?:发出|拉响|引发).{0,10}(?:警报|警鸣)/u.test(l)))next['第二幕·地牢戒备']='警报已响';
+ if(inGob||Object.hasOwn(oldFlags,'地精营地状态'))next['地精营地状态']=triggerState;
+ const roof=filtered.find(u=>mapped(u,settled)?.id==='ketheric-rooftop-a2'&&accepted.has('ketheric-rooftop-a2'));
+ let encounter=settled.当前遭遇;
+ if(roof&&roof.生命值.当前<roof.生命值.最大*.4){
+   // Drop the rooftop actor at the escape threshold; existing quest guard still
+   // requires its own factual retreat or descent before relocating the party.
+   next['第二幕·凯瑟里克屋顶退场']='已触发';
+   const rem=filtered.filter(u=>u!==roof);
+   encounter={...encounter,参战单位:rem,战斗中:rem.some(r=>r.阵营==='敌对'&&r.生命值?.当前>0)};
+ }else if(filtered.length!==current.length||filtered.some((u,i)=>u!==current[i]))encounter={...encounter,参战单位:filtered,战斗中:encounter.战斗中&&filtered.some(u=>u.阵营==='敌对'&&u.生命值?.当前>0)};
+ if(!roof&&Object.hasOwn(oldFlags,'第二幕·凯瑟里克屋顶退场'))next['第二幕·凯瑟里克屋顶退场']=oldFlags['第二幕·凯瑟里克屋顶退场'];
+ if(!roof&&!Object.hasOwn(oldFlags,'第二幕·凯瑟里克屋顶退场'))delete next['第二幕·凯瑟里克屋顶退场'];
+ return {...settled,当前遭遇:encounter,任务与剧情标记:{...settled.任务与剧情标记,关键抉择:next}};
+}
+
+
+/* Alpha 3 Act 1: one transient declaration, existing 关键抉择 and 同伴档案 remain canonical. */
+const actNpcAliases={"莱克丽莎":["莱克丽莎","莱克里萨","拉克拉","拉克丽莎","拉克丽萨","Lakrissa"],"赛夫洛":["赛夫洛","泽夫洛","Zevlor"],"摩尔":["摩尔","莫尔","Mol"]};
+const npcUncertain=new Set(['','未知','未见','待确认','未核实','未确认',null,undefined]);
+function canonicalNpc(n) {
+ const x=String(n??'').normalize('NFKC').trim().toLowerCase();
+ return Object.keys(actNpcAliases).find(k=>actNpcAliases[k].some(a=>a.toLowerCase()===x))??n;
+}
+function npcFactGroups(flags) {
+ const groups=new Map();
+ for(const [k,v] of Object.entries(flags??{})){
+  const m=/^((?:第二幕·)?(?:NPC|在押|救援|殖民地|旅店在场|幕末见证|幕末会谈)：)(.+)$/u.exec(k);
+  if(!m)continue;
+  const name=canonicalNpc(m[2]);if(!Object.hasOwn(actNpcAliases,name))continue;
+  const key=m[1]+name, rows=groups.get(key)??[]; rows.push([k,v]);groups.set(key,rows);
+ }
+ return groups;
+}
+function normalizeNpcFacts(flags){
+ const out={...flags};
+ for(const [key,rows] of npcFactGroups(flags)){
+  const facts=rows.filter(([,v])=>!npcUncertain.has(v));
+  if(new Set(facts.map(([,v])=>v)).size>1)continue;
+  const preferred=facts[0]??rows.find(([k])=>k===key)??rows[0];
+  for(const [k] of rows)delete out[k];
+  out[key]=preferred[1];
+ }
+ return out;
+}
+function npcFactConflict(flags,name) {
+ if(!Object.hasOwn(actNpcAliases,name))return false;
+ return [...npcFactGroups(flags)].some(([k,a])=>k.endsWith('：'+name)&&new Set(a.map(([,v])=>v).filter(v=>!npcUncertain.has(v))).size>1);
+}
+function verifiedCustody(line,name){
+ const actual=/(?:仍关在|还关在|仍在押|确认在押|被关押|关押在|仍被囚|囚禁在|被囚禁|被关在|锁在牢房|仍被关押)/u;
+ for(const c of line.split(/[，,；;。]/u)){
+  if(!actual.test(c)||/没有|不在押|不曾|没被|未被|未关|从未|已经获救|依照旧名册|先前被押|原先被押|曾被/u.test(c))continue;
+  for(const alias of actNpcAliases[name]??[name]){
+   const a=alias.replace(/[.*+?^${}()|[\]\\]/g,'\\function arabellaBehaviors');
+   const state='(?:仍关在|还关在|仍在押|确认在押|被关押|关押在|仍被囚|囚禁在|被囚禁|被关在|锁在牢房|仍被关押)';
+   if(new RegExp(a+'(?:此刻|现在|仍|还|目前|本人|确实|实际|已经|正|一直)*'+state,'iu').test(c))return true;
+  }
+ }
+ return false;
+}
+const bg3A3Act1=(()=>{
+const grove='翠绿林地局势';
+const people={
+ 明萨拉:'明萨拉(?:·班瑞)?',迦特:'(?:女祭司|真魂者)?迦特',拉格兹林:'(?:德罗尔·)?拉格兹林',
+ 波尔玛:'(?:食人魔保镖)?波尔玛',哈尔辛:'哈尔辛',卡哈:'卡哈',赛夫洛:'(?:赛夫洛|泽夫洛|Zevlor)',
+ 戴摩:'戴摩',罗兰:'罗兰',摩尔:'(?:摩尔|莫尔|Mol)',阿拉贝拉:'阿拉贝拉'
+};
+const fatal=['死亡','阵亡','已击杀','已死亡'];
+const absent=[...fatal,'击晕存活','已撤离','已投降','被俘','已出发'];
+const status={
+ 死亡:['(?:已经|终于|当场|就此)?(?:倒地身亡|死亡|阵亡|断气|身亡|毙命|丧命|被杀死|被击杀|已死|咽下最后一口气)','(?:杀死|击毙|处决|斩杀|击杀)了?'],
+ 击晕存活:['(?:被(?:你们?|队伍|小队)?)?(?:非致命(?:地|一击)?击晕|击晕后仍(?:有呼吸|然活着)|失去意识但(?:仍活着|仍有呼吸))','(?:非致命(?:地|一击)?击晕|用非致命一击击晕)了?'],
+ 已撤离:['(?:成功|已经|终于)?(?:撤离|撤出|逃出|逃离|撤退至|撤到|离开)(?:了)?(?:地精营地|破碎圣所|座狼(?:牢笼|兽栏)|林地(?:营地)?|翠绿林地|战场|当前据点)',''],
+ 已投降:['(?:已经|当场|最终)?(?:放下武器(?:并|后)?投降|举手投降|缴械投降|正式投降)',''],
+ 被俘:['(?:已|当场|已经)?(?:被俘|被关进牢笼|被押进牢笼)','(?:俘虏|擒获)了?'],
+ 已获救:['(?:终于|已经|成功)?(?:从(?:座狼(?:牢笼|兽栏)|牢笼|囚室)脱困|获救|脱险|逃出了牢笼)','(?:成功|终于)?(?:救出|释放)了?'],
+ 已入营:['(?:终于|已经|正式)?(?:入驻|加入|搬入|住进)(?:了)?(?:你们的|队伍的)?营地',''],
+ 已出发:['(?:已|亲自|当即|已经)?(?:率领|带领|带着)(?:她的|部下|自己的)?(?:地精|突袭队|军队).{0,8}(?:前往|奔赴|出发攻打|驶向)(?:了)?(?:翠绿)?林地',''],
+};
+const results={
+ 林地获救:/(?:翠绿)?林地(?:和|与|的)?(?:提夫林难民)?(?:终于|已经|成功|最终)?(?:得救|获救|守住了|保住了|解围)|(?:你们?|小队|队伍)(?:终于|已经|成功)?(?:保住|保卫了|守住|解围)(?:了)?(?:翠绿)?林地|(?:翠绿)?林地(?:的|遭受的)?(?:围攻|危机|突袭)(?:已经|终于|彻底)?(?:解除|被击退|就此结束)/u,
+ 林地陷落:/(?:翠绿)?林地(?:终于|已经|彻底|正式|最终)?(?:陷落|被攻陷|失守)|(?:地精|明萨拉).{0,18}(?:攻陷|拿下)(?:了)?(?:翠绿)?林地/u,
+ 林地封闭:/(?:翠绿)?林地(?:终于|已经|彻底|最终)?(?:封闭|封锁)|荆棘仪式(?:已经|终于|正式)?完成.{0,20}(?:封闭|封死|封锁)(?:了)?(?:翠绿)?林地/u,
+};
+const rituals={
+ 中止:/(?:荆棘仪式)(?:终于|已经|正式|彻底)?(?:被迫)?(?:停止|取消|中止|终止)|(?:卡哈|德鲁伊).{0,16}(?:终止|中止|取消)(?:了)?荆棘仪式/u,
+ 完成:/(?:荆棘仪式)(?:终于|已经|正式|彻底)?(?:完成|结束并封锁)|(?:卡哈|德鲁伊).{0,16}完成(?:了)?荆棘仪式/u,
+};
+const untrue=/(?:并未|尚未|仍未|还未|未能|未获救|未脱险|未击晕|未击杀|未撤离|未入营|未完成|未攻陷|没有|不能|不会|并非|不是|不曾|没能|没死|未死|无法|只是|假装|装死|谎称|拟议|应当|会被|若是|为免|等待|回忆|曾听|听他|听她|告诉.{0,10}(?:他|她|你们?)|提到|说起|称其|选项|推测)/u;
+const act1=s=>s?.世界与场景?.章节==='第一幕';
+const loc=(state,exact,placeId)=>{
+ const scene=state?.世界与场景;
+ if(!act1(state))return false;
+ const district=String(scene?.当前地点??'');
+ if(exact==='gob')return placeId?.(scene)==='a1_goblin'||/^(?:地精营地|荒野·地精营地|破碎圣所|座狼牢笼|座狼兽栏)(?:[·・].+)?$/u.test(district);
+ if(exact==='grove')return placeId?.(scene)==='a1_grove'||/^(?:翠绿林地|林地|圣池|德鲁伊圣池|德鲁伊内殿)(?:[·・].+)?$/u.test(district);
+ return /营火|营地/u.test(district)&&!/(?:地精|晋升之路|养育间|侏儒)/u.test(district);
+};
+const rx=(pattern,flags='u')=>new RegExp(pattern,flags);
+const exactPerson=(text,key)=>typeof text==='string'&&rx('^(?:'+people[key]+')$').test(text.trim());
+const clean=v=>String(v??'').normalize('NFC').replace(/[ \t\u00a0]+/gu,' ').replace(/[。？！!?；;]\s*$/u,'').trim();
+const proofLine=(decl,lines)=>{
+ const quote=clean(decl.依据);
+ return quote.length>=4&&quote.length<=160&&!/[<>“”‘’「」『』"\r\n]/u.test(quote)
+  ?lines.find(line=>line.includes(quote))&&quote :null;
+};
+const where=(target,states,placeId)=>{
+ if(['迦特','拉格兹林','波尔玛'].includes(target))return states.some(s=>loc(s,'gob',placeId));
+ if(target==='明萨拉')return states.some(s=>loc(s,'gob',placeId)||loc(s,'grove',placeId));
+ if(target==='哈尔辛')return states.some(s=>loc(s,'gob',placeId)||loc(s,'grove',placeId)||loc(s,'camp',placeId));
+ return states.some(s=>loc(s,'grove',placeId));
+};
+function actorFact(target,result,quote){
+ const [sub,obj]=status[result],n='(?:'+people[target]+')', before='(?:^|[、，,:：]|(?:而|此时|随后|最终))', after='(?=$|[，,、。；：: ]|后|前|在|于|的|当场)';
+ return rx(before+n+'(?:此时|现在|此刻|本人)?'+sub+after).test(quote) ||
+ (obj&&rx('(?:你们?|队伍|小队|主角|[\\u4e00-\\u9fff]{1,8})(?:亲手|偷偷|一举|终于|成功|当场)?'+obj+n+after).test(quote)) ||
+ (result==='已撤离'&&rx('(?:护送|押送)(?:着|了)?'+n+'(?:成功)?(?:撤出|离开|逃出|撤离)(?:了)?(?:翠绿林地|林地|破碎圣所|地精营地|座狼牢笼|战场)').test(quote));
+}
+function apply(s,b,events,reply,{placeId,narrative,unreal,failed=false}={}){
+ if(!b||!s.任务与剧情标记?.关键抉择)return s;
+ const scopes=[b,s], old=normalizeNpcFacts(b.任务与剧情标记?.关键抉择??{}), draft=normalizeNpcFacts(s.任务与剧情标记.关键抉择);
+ const next={...draft}, owned=[grove,'荆棘仪式状态','提夫林难民去向',...Object.keys(people).map(n=>'NPC：'+n)];
+ for(const n of ['赛夫洛','摩尔']) { for(const k of Object.keys(next)) if(k.startsWith('NPC：')&&k!=='NPC：'+n&&canonicalNpc(k.slice('NPC：'.length))===n)delete next[k]; for(const [k,v] of Object.entries(old))if(k.startsWith('NPC：')&&k!=='NPC：'+n&&canonicalNpc(k.slice(4))===n)next[k]=v; }
+ const campExisting=new Set(['NPC：明萨拉','NPC：迦特','NPC：拉格兹林','NPC：波尔玛']);
+ for(const k of owned){
+  // The existing encounter pass owns verified 0-HP outcomes. Never erase them.
+  if(act1(b)&&campExisting.has(k)&&Object.hasOwn(draft,k))continue;
+  if(Object.hasOwn(old,k))next[k]=old[k];else delete next[k];
+ }
+ if(!act1(b))return {...s,任务与剧情标记:{...s.任务与剧情标记,关键抉择:next}};
+ const lines=(narrative?.(String(reply??''))??[]).map(clean).filter(l=>l&&!unreal?.test(l)&&!untrue.test(l));
+ const source=(events??[]).filter(e=>e?.类型==='第一幕结算');
+ const inGrove=scopes.some(t=>loc(t,'grove',placeId)), inGob=scopes.some(t=>loc(t,'gob',placeId));
+ // Older authored prose still points to a direct grove result. Read it only when same-turn
+ // factual narration proves a recognized terminal and only along a relevant route.
+ const legacy={获救:'林地获救',林地保全:'林地获救',救林地:'林地获救',保卫林地:'林地获救',陷落:'林地陷落',屠林:'林地陷落',封林:'林地封闭'};
+ const desired=legacy[draft[grove]]??draft[grove];
+ if(!source.some(e=>e.事项==='林地结局')&&Object.hasOwn(results,desired)&&draft[grove]!==old[grove]){
+  const line=lines.find(l=>results[desired].test(l));
+  if(line)source.push({事项:'林地结局',结果:desired,依据:line});
+ }
+ const selected=new Map(), conflicting=new Set();
+ const push=(k,v)=>{
+  if(selected.has(k)&&selected.get(k)!==v)conflicting.add(k);
+  else selected.set(k,v);
+ };
+ if(!failed)for(const e of source){
+   const q=proofLine(e,lines);if(!q)continue;
+   if(e.事项==='人物命运'){
+    const n=Object.keys(people).find(n=>exactPerson(e.目标,n));if(!n||npcFactConflict(old,n)||!Object.hasOwn(status,e.结果)||!where(n,scopes,placeId)||!actorFact(n,e.结果,q))continue;
+    const k='NPC：'+n, v=e.结果;
+    if(v==='已入营'&&(n!=='哈尔辛'||!scopes.some(t=>loc(t,'camp',placeId))))continue;
+    if(v==='已出发'&&n!=='明萨拉')continue;
+    if(fatal.includes(next[k])&&v!=='死亡')continue;
+    if(['阵亡','玩家扮演'].includes(b.同伴档案?.[n]?.位置))continue;
+    const enemy=(s.当前遭遇?.参战单位??[]).find(u=>u.阵营==='敌对'&&exactPerson(u.名称,n));
+    if(enemy?.生命值?.当前>0&&['死亡','击晕存活'].includes(v))continue;
+    if(next[k]==='击晕存活'&&v==='死亡'&&!/(?:补刀|处决|杀死|击杀|斩杀|毙命|断气|身亡)/u.test(q))continue;
+    push(k,v);
+   }else if(e.事项==='林地结局'){
+    if((inGrove||inGob)&&Object.hasOwn(results,e.结果)&&results[e.结果].test(q)&&(!old[grove]||old[grove]==='未决'))push(grove,e.结果);
+   }else if(e.事项==='荆棘仪式'){
+    if(inGrove&&Object.hasOwn(rituals,e.结果)&&rituals[e.结果].test(q)&&!old['荆棘仪式状态'])push('荆棘仪式状态',e.结果);
+   }else if(e.事项==='难民去向'){
+    if(inGrove&&e.结果==='已出发'&&/(?:提夫林难民|难民队伍)(?:终于|已经|正式|实际)?(?:离开(?:了)?(?:翠绿)?林地|启程|出发)(?:[，,]|前往|走向|沿|踏上|$)/u.test(q))push('提夫林难民去向',e.结果);
+    if(inGrove&&e.结果==='覆灭'&&/(?:提夫林难民|难民队伍)(?:在|随|于)?(?:林地|战斗)?(?:已经|遭遇|全部|尽数|几乎|最终)*(?:覆灭|被杀尽|罹难)/u.test(q)&&!/几乎/u.test(q))push('提夫林难民去向',e.结果);
+   }
+ }
+ // Freeform alternative uses the already authored grove decision, while the actual
+ // resolved outcome remains stable and no XP or companion approval is minted here.
+ for(const [k,v] of selected)if(!conflicting.has(k))next[k]=v;
+ const crew={...s.同伴档案};
+ const halsin=crew.哈尔辛, orig=b.同伴档案?.哈尔辛;
+ if(halsin&&halsin.位置!=='玩家扮演'&&orig?.位置!=='玩家扮演'){
+  if(fatal.includes(next['NPC：哈尔辛']))crew.哈尔辛={...halsin,位置:'阵亡',状态:'濒死',生命值:{...halsin.生命值,当前:0}};
+  else if(next['NPC：哈尔辛']==='已入营'&&selected.has('NPC：哈尔辛')&&!conflicting.has('NPC：哈尔辛')&&['未招募','离队'].includes(halsin.位置))
+   crew.哈尔辛={...halsin,位置:'营地'};
+ }
+ const patch={...s,同伴档案:crew,任务与剧情标记:{...s.任务与剧情标记,关键抉择:next}};
+ return patch;
+}
+function prompt(s,placeId){
+ if(!act1(s))return '';
+ const f=normalizeNpcFacts(s.任务与剧情标记?.关键抉择??{});
+ const inGob=loc(s,'gob',placeId),inGrove=loc(s,'grove',placeId),inCamp=loc(s,'camp',placeId);
+ if(!inGob&&!inGrove&&!inCamp)return '';
+ const names=inGob?['明萨拉','迦特','拉格兹林','波尔玛','哈尔辛']:inCamp?['哈尔辛']:['明萨拉','哈尔辛','卡哈','赛夫洛','戴摩','罗兰','摩尔','阿拉贝拉'];
+ const records=names.filter(n=>f['NPC：'+n]||npcFactConflict(f,n)).map(n=>n+'：'+(npcFactConflict(f,n)?'旧档记录冲突，去向待核':f['NPC：'+n]));
+ if(f[grove]&&f[grove]!=='未决')records.push('林地：'+f[grove]);
+ if(inGrove&&f['提夫林难民去向'])records.push('提夫林难民：'+f['提夫林难民去向']);
+ if(inGrove&&f['荆棘仪式状态'])records.push('荆棘仪式：'+f['荆棘仪式状态']);
+ return '【第一幕·地区状态】'+(records.length?'已知后果：'+records.join('；')+'。不在原处的人不刷新；死亡不是假死，击晕不等于死亡。':'尚无已确认的本地后果。')+
+ '只在本轮正文明说结果后，把 {类型:"第一幕结算",事项:"人物命运",目标:"具名人物",结果:"死亡/击晕存活/已撤离/已投降/被俘/已获救/已入营/已出发（择一）",依据:"含姓名与结果的连续旁白短句"} 附到同一 /冒险事件 数组。'+
+ (inGrove||inGob?'林地主冲突真正落定另报 事项:"林地结局"、结果:"林地获救/林地陷落/林地封闭"（择一），结果需明确，单人脱险、揭穿卡哈或击败一个头目不算。':'')+
+ (inGrove?'可另报 事项:"荆棘仪式"、结果:"中止/完成"；或事项:"难民去向"、结果:"已出发/覆灭"。不把未经确认的具名难民一律判死。':'');
+}
+return {apply,prompt,absent,fatal};
+})();
+
+
+
+const alphaEnemyProjection=createAlphaEnemyProjection(ctx.rules.alphaEnemyIndex,ctx.request,act1PlaceId);
 const bg3WorldbookArchive = {version:ctx.rules.worldbookVersion, count:ctx.rules.worldbookCount, load:()=>ctx.request('worldbook/worldbook-bundle.json').then(r=>r.json())};
 function act1ExitSettled(value) {
 const exit = String(value ?? '').trim();
@@ -517,11 +1081,11 @@ const act2FullTerminal = new Set(['盖尔自爆','全灭','第三幕已接续'])
 const act2FullPrefix='第二幕·';
 const act2FullRes = /(?:在队|营地|阵亡|离队)/;
 const act2FullNamed = [
-  '卡尔尼斯','多莉','贾希拉','伊索贝尔','马库斯','阿尔特·库拉','戴摩','罗兰','卡尔','莉娅','摩尔','阿尔菲拉','拉克拉','丹尼斯','贝克斯','莱克丽莎','提夫林囚徒',
+  '卡尔尼斯','多莉','贾希拉','伊索贝尔','马库斯','阿尔特·库拉','戴摩','罗兰','卡尔','莉娅','摩尔','阿尔菲拉','丹尼斯','贝克斯','莱克丽莎','提夫林囚徒',
   '巴克斯','乌尔布伦','明萨拉','赛夫洛','我们','米佐拉','阿拉吉·欧布罗达','尤格','泽瑞尔','地牢典狱长','巴尔萨泽','艾琳','奥利弗','赛尼尔','凯瑟里克·索姆','戈塔什','奥林','雷文加德',
   '哈尔辛','影心','阿斯代伦','盖尔','威尔','卡菈克','莱埃泽尔',
 ];
-const act2FullPrisoners = ['乌尔布伦','莱克丽莎','丹尼斯','贝克斯','卡尔','莉娅','拉克拉','明萨拉'];
+const act2FullPrisoners = ['乌尔布伦','莱克丽莎','丹尼斯','卡尔','莉娅','明萨拉'];
 const act2FullThorm = ['马鲁斯','西奥巴德','格灵哥斯'];
 const act2FullKnownChecks = ['治疗院','残月酒馆','征收所','广场地下室'];
 const act2FullNPCDeath = /阵亡|已死|死亡|丧命|处决|身亡|杀死|尸体/;
@@ -572,6 +1136,7 @@ const act2FullSideProof = {
  '据点命运': { '安全':/(?:守住|击退|脱险|安全|未被抓走)/u,'被掳':/(?:劫走|带走|掳走|掳去|抓走|俘获|被掳)/u,'死亡':act2FullFatal,'失守':/(?:崩毁|瓦解|崩溃|失守|碎裂|彻底破碎|坍塌)/u,'已获救':/(?:救出|救醒|解救|脱离|清醒|脱险|恢复自主|摆脱控制|获救)/u },
  '人物命运': { '阵亡':act2FullFatal,'失散':/(?:失踪|失散|离散|失联)/u,'出发':/(?:出发|启程|离开|踏上|前往|走向)/u,'在队':/(?:入队|加入队伍|随队同行|编入队伍|并肩同行)/u,'营地':/(?:前往营地|驻扎营地|留在营地|回到营地|安置在营地)/u,'离队':/(?:离队|告别队伍|离开小队|与队伍决裂|不再同行)/u,'已获救':/(?:安全|脱险|脱困|离开囚笼|已获救)/u },
 };
+const act2FullInsideColony = scene=>Boolean(act2ColonyScene(scene)||act2FullLoc['夺心魔殖民地'].test(scene?.当前地点??''));
 function act2FullEvidence(story, excerpt) {
   if(typeof story!=='string'||typeof excerpt!=='string'||story.length>500000||excerpt.length>200) return '';
   const normal=s=>s.normalize('NFC').trim().replace(/[ \t]+/gu,' ').replace(/[。！？!?；;]\s*$/u,'');
@@ -589,8 +1154,9 @@ function act2FullEvidence(story, excerpt) {
   }
   return '';
 }
+function isShadowfellExact(raw){const n=displayMapLocation(String(raw??'').normalize('NFKC')).trim();return ['a2_shadowfell','暗夜之歌祭坛',...(act1MapPlaces.a2_shadowfell?.aliases??[])].includes(n);}
 function act2FullPrompt(state,player='') {
-  const f=state?.任务与剧情标记?.关键抉择??{};
+  const f=normalizeNpcFacts(state?.任务与剧情标记?.关键抉择??{});
   if(state?.世界与场景?.章节==='第三幕'&&f['第二幕·交接']==='已完成'){
     const keep=Object.fromEntries(Object.entries(f).filter(([k])=>
        /(?:第二幕·(?:诅咒结局|艾琳命运|米尔寇结局|耐色石|旅店屏障|NPC：|同伴：|殖民地：|尤格|贾希拉态度|同伴起点|幕末会谈：|幕末随行：|艾琳终局脱困|摩尔掳走|雷文加德情报|大公爵押送|公爵(?:客观遭遇|目击|辨认)|威尔(?:公爵见证|见证身份))|^第三幕·第二幕)/u.test(k)));
@@ -601,7 +1167,7 @@ function act2FullPrompt(state,player='') {
   if(act2FullTerminal.has(f['第二幕·主线阶段'])) return '【终局已结算】'+JSON.stringify(snapshot)+'；停止推进，不再发结算事件。';
   return '【第二幕结算】以下是本楼前已有事实，未触发不是失败：'+JSON.stringify(snapshot)+
    '。把本轮真实结局写在普通旁白，随后在 /冒险事件 数组附 {类型:"第二幕结算",事项:"下列键",结果:"该键的值",依据:"正文连续短句",目标:"确知的具名人物或地点（需要时）"}；勿引用对白、猜测、计划或奖励栏。'+
-   '进入堕影冥界前如实提示分水岭，但警告不等于入境；独立结算艾琳、屋顶、殖民地、使徒、耐色石、返塔、实际离境；交出艾琳须在已知未敌对月出线由在场巴尔萨泽实际接手，或用死后取得的传送印记在祭坛送交泽瑞尔。交付后由大厅的明确护送或触手入殖民地，不上屋顶。人形阶段必须区分圣女是否受缚；真正击败人形或符合条件的劝降才会转入使徒。全灭及盖尔自爆不可继续。酌情绕开缺席支线 NPC，绝不补造其生死。殖民地实际押送并亲见受控人物才发“公爵遭遇”；若起源威尔或实际随队威尔在场，会认出父亲。其他人对未识别者不直呼其名；只在出现过去已证实线索或现场可证身份时用“公爵见证／已识别”。战后向仍在营地的活威尔确实转述，才发“公爵见证／已获转述”。知情不等于救出。'+JSON.stringify(act2FullResults);
+   '进入堕影冥界前如实提示分水岭，但警告不等于入境；独立结算艾琳、屋顶、殖民地、使徒、耐色石、返塔、实际离境；交出艾琳须在已知未敌对月出线由在场巴尔萨泽实际接手，或用死后取得的传送印记在祭坛送交泽瑞尔。交付后由大厅的明确护送或触手入殖民地，不上屋顶。神经升降机与三选民会晤可目击并处理盖尔抉择；要开始完整终战，先写队伍实际抵达骨坛并更新当前地点，不把会晤或提及骨坛视为开战。人形阶段必须区分圣女是否受缚；只有已在骨坛并真正击败人形或符合条件的劝降，才会转入使徒。全灭及盖尔自爆不可继续。酌情绕开缺席支线 NPC，绝不补造其生死。殖民地实际押送并亲见受控人物才发“公爵遭遇”；若起源威尔或实际随队威尔在场，会认出父亲。其他人对未识别者不直呼其名；只在出现过去已证实线索或现场可证身份时用“公爵见证／已识别”。战后向仍在营地的活威尔确实转述，才发“公爵见证／已获转述”。知情不等于救出。'+JSON.stringify(act2FullResults);
 }
 function act2FullTrustedMove(before,state) {
   const bf=before?.任务与剧情标记?.关键抉择??{}, sf=state?.任务与剧情标记?.关键抉择??{};
@@ -610,15 +1176,166 @@ function act2FullTrustedMove(before,state) {
   const target={'陵墓已通':'索姆大陵墓','冥界已入':'堕影冥界','已回试炼':'莎尔试炼场','屋顶已破':'月出之塔屋顶','已入殖民地':'夺心魔殖民地','已返月出':'月出之塔·战后大厅','已抵官道':'博德之门官道','第三幕已接续':'利文顿前哨营地'}[phase];
   return Boolean(target===state?.世界与场景?.当前地点 && before?.世界与场景?.当前地点!==target);
 }
+
+function a2MagicalRetreat(before,resolved,events,player,story,failed) {
+  const from=before?.世界与场景;
+  const facts=before?.任务与剧情标记?.关键抉择??{};
+  const phase=facts['第二幕·主线阶段'];
+  if(failed||from?.章节!=='第二幕'||!['已入殖民地','使徒已败','已获耐色石'].includes(phase))return null;
+  const sourceId=act1PlaceId(from);
+  const inside=(typeof act2FullInsideColony==='function' && act2FullInsideColony(from))||sourceId==='a2_colony'||
+    /^a2_colony(?:_[a-z]+)*$/u.test(from.当前地点??'')||
+    /(?:夺心魔殖民地|血肉深渊|神经升降机|三选民会晤|骨坛|深渊核心)/u.test(from.当前地点??'');
+  if(!inside){
+    if(!facts['第二幕·撤离战场']||!['a2_moonrise','a2_rooftop'].includes(sourceId)||
+      !before.旅途地图?.地点?.a2_colony||/^【上路：|快速旅行|先不|不要/u.test(player??'')||
+      !/神经|升降|通道|密道|裂口/u.test(player??'')||!/(?:进入|下去|下到|返回|回到|走下|深入|乘|穿过)/u.test(player??''))return null;
+    const item=(events??[]).find(e=>e?.类型==='确认抵达'&&e.地点==='a2_colony'&&e.依据&&
+      act2NarrativeSentences(story).some(line=>line.includes(e.依据)&&!act2Unreal.test(line)&&!act2DeniedOutcome(line)&&
+        !act2Observer.test(line)&&/(?:你们|队伍|一行人|小队|全队)/u.test(line)&&/神经|升降|通道|密道|裂口/u.test(line)&&
+        /(?:抵达|踏入|走进|回到|进入|降到)/u.test(line)&&disclosedPlaceName(act1MapPlaces.a2_colony,line)));
+    return item?{id:'a2_colony',place:act1MapPlaces.a2_colony.name,returning:true}:null;
+  }
+  const castKinds=/(?:传送术|传送法阵|祈愿术)/u;
+  if(!castKinds.test(player??'')||/快速旅行|^【上路：|不施放|先不|别用|不要用/u.test(player??''))return null;
+  const sentences=act2NarrativeSentences(story).filter(line=>
+    !act2Unreal.test(line)&&!act2DeniedOutcome(line)&&!act2Observer.test(line));
+  const expense=(events??[]).find(e=>{
+    if(e?.类型!=='消耗资源'||e.数量!==1||!(e.资源类型==='法术位'||e.资源类型==='职业资源')||
+      !e.依据||!castKinds.test(e.依据)||!castKinds.test(player)||!sentences.some(l=>l.includes(e.依据))||
+      !/(?:实际)?(?:施放|施展|完成.{0,8}(?:施法|咒语))/u.test(e.依据))return false;
+    const p=activePartyActor(before,e.角色), q=activePartyActor(resolved,e.角色);
+    if(!p||p.生命值?.当前<=0||!q||armorTrainingState(p).untrained.length||
+      !(e.角色==='主角'? /你|玩家/u.test(e.依据)||(p.姓名&&e.依据.includes(p.姓名)):e.依据.includes(e.角色)))return false;
+    const name=e.依据.includes('祈愿术')?'祈愿术':e.依据.match(castKinds)?.[0];
+    if(!name||!player.includes(name) || name==='祈愿术'&&!/复刻|复制/u.test(e.依据))return false;
+    const slot=e.资源类型==='法术位'?bg3SpellRings.indexOf(e.资源[0])+1:0;
+    const rank=name==='祈愿术'?9:name==='传送术'?7:5;
+    const item=progressionRules.choiceSpells.find(s=>(s.plainName??s.name?.split(/[（(]/u)[0])===name);
+    return !!item && (slot>=rank&&p.已掌握法术与特性?.includes(item.name)||
+      e.资源类型==='职业资源'&&bg3ArcanumPoolRank(e.资源)===rank&&bg3HasArcanum(p,item))&&
+      before.回合结算?.已结算?.[e.事件]!==true&&resolved.回合结算?.已结算?.[e.事件]===true&&
+      p[e.资源类型]?.[e.资源]?.剩余>q[e.资源类型]?.[e.资源]?.剩余;
+  });
+  if(!expense)return null;
+  const arrivals=(events??[]).filter(event=>{
+    if(event?.类型!=='确认抵达'||!event.依据)return false;
+    const node=act1MapPlaces[event.地点];
+    const safe=a2ShallowAnchor.has(event.地点), deep=['a2_reithwin','a2_house_healing','a2_waning_moon','a2_tollhouse','a2_oliver'].includes(event.地点);
+    if(!node||!safe&&!deep||!before.旅途地图?.地点?.[event.地点]||
+       deep&&!['月亮提灯','精魂祝福'].includes(facts['第二幕·深影防护'])||
+       event.地点==='a2_inn'&&facts['第二幕·旅店屏障']==='失守'&&facts['第二幕·浅影照明']!=='有效'&&facts['第二幕·浅影祝福']!=='有效'&&!['月亮提灯','精魂祝福'].includes(facts['第二幕·深影防护']))return false;
+    return sentences.some(line=>line.includes(event.依据)&&disclosedPlaceName(node,line)&&
+      /传送|法阵|祈愿术/u.test(line)&&/(?:你们|队伍|一行人|小队|全队)/u.test(line)&&
+      /抵达|抵至|到达|落在|来到|站在|落地|脚下/u.test(line));
+  });
+  const unique=[...new Set(arrivals.map(e=>e.地点))];
+  if(unique.length!==1)return null;
+  const node=act1MapPlaces[unique[0]];
+  return {id:node.id,place:node.name??node.label??node.aliases[0],proof:arrivals[0].依据};
+}
+function a2ApplyMagicalRetreat(state,before,retreat) {
+  if(!retreat)return state;
+  if(retreat.returning) return {...state,世界与场景:{...state.世界与场景,章节:'第二幕',当前地点:retreat.place,当前区域:'幽影诅咒之地'}};
+  const field=state.当前遭遇?.战斗中?state.当前遭遇:before.当前遭遇;
+  const units=(field?.参战单位??[]).filter(u=>u.阵营==='敌对').slice(0,8)
+    .map(u=>u.名称+' '+(u.生命值?.当前??'?')+'/'+(u.生命值?.最大??'?')).join('，');
+  const site=before.世界与场景.当前地点;
+  return {...state,世界与场景:{...state.世界与场景,章节:'第二幕',当前地点:retreat.place,当前区域:'幽影诅咒之地'},
+    当前遭遇:{战斗中:false,回合数:0,参战单位:[]},
+    回合结算:{...state.回合结算,最近遭遇:{结果:'撤离',依据:retreat.proof}},
+    任务与剧情标记:{...state.任务与剧情标记,关键抉择:{...state.任务与剧情标记.关键抉择,
+      '第二幕·月出行踪':'已撤离', '第二幕·撤离战场':site+' → '+retreat.place+'；保留撤离时的战场状态。'+(units?' 敌对单位：'+units:'')}}};
+}
+
+function shadowheartFateAttribution(story,excerpt,mode,present,origin,spear){
+ if(typeof story!=='string'||typeof excerpt!=='string'||story.length>500000||excerpt.length>200)return '';
+ const norm=s=>s.normalize('NFC').replace(/[ \t]+/gu,' ').trim();
+ const quote=norm(excerpt).replace(/[。！!；;]$/u,'');
+ if(quote.length<4||/[<>\r\n“”‘’「」『』"?？]/u.test(quote))return '';
+ const a='(?:影心|玩家|主角|你(?!们)|巴尔萨泽|巴萨扎尔|泽瑞尔|凯瑟里克(?:·索姆)?|其他人|另一人|凶手|不明袭击者)';
+ const p='(?:影心|玩家|主角|你(?!们))';
+ const aly='(?:艾琳(?:女士)?|暗夜之歌)';
+ const hit='(?:刺死|杀死|杀害|杀了|击杀|击毙|斩杀|处决)';
+ const d='(?:然后|而后|随即|随后|终于|最终|当场|这时|此时|亲手|直接|猛然|果断|已经|确实|正式|真正|成功|明确|确认|已)';
+ const adv=d+'{0,5}';
+ const blade='(?:(?:用|以|持|挥动?|挥起)暗夜之矛|挥矛|持矛|一矛)';
+ const key='(?:暗夜之矛)';
+ const ending='(?:倒下(?:后|并|随即|，)?(?:当场)?断气|倒下(?:后|并|随即)?咽下最后一口气|咽下最后一口气|死亡|阵亡|身亡|丧命|遇害|已死|死了|陨落)';
+ const forms=[
+   [new RegExp('^'+adv+'('+a+')'+adv+blade+'?'+adv+hit+'(?:了)?('+aly+')$','u'),1],
+   [new RegExp('^'+adv+'('+a+')'+adv+'(?:把|将)('+aly+')'+adv+blade+'?'+adv+hit+'(?:了)?$','u'),1],
+   [new RegExp('^'+adv+'('+aly+')'+adv+'(?:被|让)('+a+')'+adv+blade+'?'+adv+hit+'(?:了)?$','u'),2],
+   [new RegExp('^'+adv+'('+aly+')'+adv+'(?:死于|死在)('+a+')(?:的矛下|的暗夜之矛下|手中|之手|的手中)$','u'),2],
+   [new RegExp('^'+adv+'('+aly+')'+adv+'(?:被'+hit+'(?:了)?|'+ending+')$','u'),0],
+ ];
+ const ready=new RegExp('^'+adv+'('+a+')'+adv+'(?:挥起|举起|提起|握住|握紧|手持|举着|握着)(?:了)?'+key+'$','u');
+ const implied=new RegExp('^'+adv+hit+'(?:了)?('+aly+')$','u');
+ const title='(?:黑暗法官)';
+ const invest='(?:受封为|获封为|被封为|正式受封成为|受封成为|受封晋升为|受封晋升|受封|册封为|敕封为|晋升为|成为|获授|荣升为)';
+ const official='(?:正式|当场|已经|最终|确实|已|真正|亲自|随即){0,5}';
+ const awardForms=[
+   new RegExp('^'+adv+'('+p+')'+official+invest+'(?:了)?'+title+'(?:的(?:身份|头衔))?$','u'),
+   new RegExp('^'+adv+'(?:莎尔|夜之女神)'+official+'(?:册封|敕封|立|晋升|任命)('+p+')为'+title+'$','u'),
+   new RegExp('^'+adv+'(?:莎尔|夜之女神)'+official+'(?:赐给|授予|赐予)('+p+')'+title+'(?:的)?(?:身份|头衔)$','u'),
+   new RegExp('^'+adv+'('+p+')'+official+'(?:获赐|被授予|获得)'+title+'(?:的)?(?:身份|头衔)$','u'),
+ ];
+ const person=actor=>actor==='影心'?(origin?'原作起源影心':present?'同伴影心':'非法缺席'):
+     /^(?:玩家|主角|你)$/u.test(actor)&&origin?'原作起源影心':'其他或未明';
+ const matches=new Set(), witnessed=new Set(), namedRoles=new Set();
+ const context=/^(?:但|但是|然而|其实|却|实则|实际上|原来|不同的是|真正的(?:艾琳|暗夜之歌)|她其实)/u;
+ const imitation=/(?:幻象|幻影|分身|替身|复制品|镜像|幻觉|影像|美梦|梦境|虚影|假身|残影|假扮|记忆中的)/u;
+ const contradiction=mode==='death'?/(?:失败|未遂|未果|落空|落败|并未死|还活着|仍活着|并没有死|还没死|无恙|未死|没死|未受伤|抓住了矛|崩散的是|倒下的只是|活了下来)/u:
+   /(?:失败|未遂|未果|拒绝了|尚未|还未|并未|没有|仍未|未受封|拒绝受封|只是一名|只是个|不过是|落空)/u;
+ const speculative=/(?:声称|宣称|传来消息|听到的消息|据传|有人(?:高声|低声|小声|悄声|大声)?(?:说|讲)|她(?:说|喊|问)(?=[，,：:])|误以为|以为|误信|以假乱真|以为自己|宣称|声称|猜测|想象|回想|听见|听到|设想|也许|仿佛|大概|可能|或许|似乎|为了|原本|曾经|当年|即将|将要|就会|便可|只是想|这一刻还没有|曾见|注定)/u;
+ const sentences=act2NarrativeSentences(story);
+ for(let s=0;s<sentences.length;s++){
+  const raw=norm(sentences[s]), text=raw.replace(/[。！!；;]$/u,'');
+  if(!raw || act2FullNo.test(raw) || speculative.test(raw) || imitation.test(raw))continue;
+  const clauses=text.split(/[，,：:]/u).map(norm);
+  const trailing=clauses.slice(1).some(c=>contradiction.test(c)&&(context.test(c)||c.length<=5||mode==='death'&&new RegExp(aly+'|她|死亡|阵亡|刺杀|刺死|窒息','u').test(c)));
+  const after=norm(sentences[s+1]??'');
+  const correction=context.test(after)&&(imitation.test(after)||contradiction.test(after))&&
+      (mode==='death'?/艾琳|暗夜之歌|她|矛|幻象|刺杀|刺死/u:/影心|莎尔|受封|黑暗法官/u).test(after);
+  if(trailing||correction)continue;
+  let previous='';
+  for(const clause of clauses){
+   const inherited=ready.exec(previous)?.[1];
+   previous=clause;
+   let role='', found=false;
+   if(mode==='death'){
+    for(const [re,actorIndex] of forms){const m=re.exec(clause);if(m){role=actorIndex?m[actorIndex]:'';found=true;break;}}
+    if(!found&&inherited&&implied.test(clause)){role=inherited;found=true;}
+   }else{
+    for(const re of awardForms){const m=re.exec(clause);if(m){role=m[1];found=true;break;}}
+   }
+   if(!found)continue;
+   const actor=person(role);
+   if(mode==='title'&&actor==='其他或未明')continue;
+   witnessed.add(actor);
+   if(role)namedRoles.add(actor==='其他或未明'?/^你$|^玩家$|^主角$/u.test(role)?'player':role.replace('巴萨扎尔','巴尔萨泽'):actor);
+   if(text.includes(quote)&&quote.includes(clause))matches.add(actor);
+  }
+ }
+ if(matches.size===0)return '';
+ const explicit=[...witnessed].filter(k=>k!=='其他或未明');
+ // An unassigned death fact cannot be used to launder contradictory actor evidence, absent or otherwise.
+ if(witnessed.has('非法缺席')||explicit.length>1||mode==='death'&&namedRoles.size>1)return '';
+ if(mode==='death'&&explicit.length&&!spear)return '';
+ // Do not attribute an unrelated excerpt's confirmed death to a separately asserted actor.
+ return matches.size===1?[...matches][0]:explicit.length===1?explicit[0]:'';
+}
 function settleAct2Full(candidate,before,events,player,story,failed=false) {
   if(!candidate?.世界与场景||!before?.世界与场景)return candidate;
-  const previous=before.任务与剧情标记?.关键抉择??{}, staged=candidate.任务与剧情标记?.关键抉择??{};
+  const previous=normalizeNpcFacts(before.任务与剧情标记?.关键抉择??{}), staged=normalizeNpcFacts(candidate.任务与剧情标记?.关键抉择??{});
   const choices={...staged}; let scene={...candidate.世界与场景}, party={...candidate.同伴档案};
   const stateTask=candidate.任务与剧情标记??{}, priorTask=before.任务与剧情标记??{};
   const tasks={...(stateTask.活跃任务??{})};
   const oldScene=before.世界与场景;
   const key=k=>act2FullPrefix+k, get=k=>choices[key(k)], set=(k,v)=>{choices[key(k)]=v;};
   const prior=k=>previous[key(k)];
+  const prisonerConflict=n=>npcFactConflict(previous,n)||npcFactConflict(choices,n);
+  const prisonerGone=n=>['已脱险','死亡','已转移','已撤离','未入狱','从未入狱','从未关押'].includes(get('救援：'+n))||['已脱险','已获救','已释放','已撤离','已转移','未入狱','从未入狱','从未关押','在队','营地'].includes(get('NPC：'+n))||['已转移','未入狱','从未入狱','从未关押'].includes(get('在押：'+n))||['在队','营地','玩家扮演'].includes(companion(n)?.位置);
   // Restore these program-owned variables when called outside opening settlement or in Act III.
   const openNames=new Set(['入口','浅影照明','浅影祝福','深影防护','旅店屏障','月出行踪','卡尔尼斯灯线','补给月灯地点','月灯补给来源','月灯地点','最近浅影地点','月灯状态','月灯使用来源']);
   for(const k of Object.keys(choices)){
@@ -640,7 +1357,7 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
     scene={...scene,章节:chapter,当前地点:name,当前区域:chapter==='第三幕'?'博德之门外围':'幽影诅咒之地'};
   }
   function blockScene(){scene={...scene,章节:oldScene.章节,当前地点:oldScene.当前地点,当前区域:oldScene.当前区域};}
-  const at=(loc)=>act2FullLoc[loc]?.test(oldScene.当前地点??'');
+  const at=(loc)=>loc==='堕影冥界'?isShadowfellExact(oldScene.当前地点):act2FullLoc[loc]?.test(oldScene.当前地点??'');
   const nearby=pattern=>pattern.test(oldScene.当前地点??'')||pattern.test(scene.当前地点??'');
   const deep=()=>['月亮提灯','精魂祝福'].includes(get('深影防护'));
   const stage=()=>get('主线阶段');
@@ -648,9 +1365,10 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
   const named=n=>act2FullNamed.includes(n);
   const sg=name=>act2FullStage.indexOf(name);
   const reached=name=>rank()>=sg(name);
-  const inColony=()=>reached('已入殖民地')&&!reached('已返月出')&&at('夺心魔殖民地');
+  const inColony=()=>reached('已入殖民地')&&!reached('已返月出')&&act2FullInsideColony(oldScene);
+  const atAltar=()=>inColony()&&act2ColonyScene(oldScene)==='altar';
   const companion=n=>before.同伴档案?.[n];
-  const mort=n=>act2FullNPCDeath.test(String(get('NPC：'+n)??''))||act2FullNPCDeath.test(String(companion(n)?.位置??''))||act2FullNPCDeath.test(String(companion(n)?.状态??''));
+  const mort=n=>bg3A3Act1.fatal.includes((before?.任务与剧情标记?.关键抉择??{})['NPC：'+n])||act2FullNPCDeath.test(String(get('NPC：'+n)??''))||act2FullNPCDeath.test(String(companion(n)?.位置??''))||act2FullNPCDeath.test(String(companion(n)?.状态??''));
   const isAbsent=n=>mort(n)||['离队','未招募','玩家扮演'].includes(companion(n)?.位置);
   const active=n=>!isAbsent(n)&&['在队','营地'].includes(companion(n)?.位置);
   for(const [n,a] of Object.entries(before.同伴档案??{})){
@@ -670,7 +1388,11 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
     if(mort('威尔'))return '';
     return ['在队','营地'].includes(wyll?.位置)?wyll.位置:'';
   };
-  const chained=()=>['被俘','受缚'].includes(get('NPC：艾琳'));
+  const shadowheartInScene=()=>!mort('影心')&&companion('影心')?.位置==='在队'&&companion('影心')?.生命值?.当前!==0;
+  const shadowheartIsOrigin=()=>before.主角?.生命值?.当前!==0&&!act2FullNPCDeath.test(String(before.主角?.状态??''))&&(
+    before.主角?.出身类型==='原作起源'&&before.主角?.原作起源ID==='影心'||
+    companion('影心')?.位置==='玩家扮演'&&(!before.主角?.原作起源ID||before.主角.原作起源ID==='影心'));
+  const chained=()=>get('艾琳命运')!=='被杀'&&!mort('艾琳')&&['被俘','受缚'].includes(get('NPC：艾琳'))&&(get('艾琳命运')!=='获释'||get('祭坛重缚')==='已重缚');
   const hall=()=>at('月出之塔·战后大厅')||/(?:月出(?:之)?塔.{0,5}(?:大殿|接见厅|主厅)|审判大厅)/u.test(oldScene.当前地点??'')||/^月出(?:之)?塔$/u.test(oldScene.当前地点??'')&&/(?:大殿|接见厅|主厅|审判大厅)/u.test(line);
   const hostile=()=>Boolean(get('塔内：全塔戒备'))||/敌对|全塔戒备/u.test(get('月出行踪')??'');
   const link=(subject,verb)=>new RegExp(subject+'.{0,26}(?:'+verb+')|(?:'+verb+').{0,26}'+subject,'u').test(line);
@@ -692,12 +1414,12 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
   }
   for(const e of (Array.isArray(events)&&cleanPlayer?events.slice(0,24):[])){
     if(e?.类型!=='第二幕结算'||!Object.hasOwn(act2FullResults,e.事项)||!act2FullResults[e.事项].includes(e.结果))continue;
-    const {事项:t,结果:v,目标:n}=e;
+    const {事项:t,结果:v}=e; const n=canonicalNpc(e.目标);
     line=act2FullEvidence(story,e.依据);
     if(!line || failed&&!['失败','阵亡','死亡','失守','全灭','被掳'].includes(v)&&!(t==='殖民地入口'&&v==='触手卷入'))continue;
     if(act2FullRouteSubjects[t]&&!act2FullRouteSubjects[t].test(line))continue;
     if(act2FullSideProof[t]&&!act2FullSideProof[t][v].test(line))continue;
-    const target=(specific=act2FullNamed)=>specific.includes(n)&&line.includes(n);
+    const target=(specific=act2FullNamed)=>specific.includes(n)&&!prisonerConflict(n)&&(actNpcAliases[n]??[n]).some(a=>line.toLowerCase().includes(a.toLowerCase()));
     const saveOnce=(name,value)=>{if(!get(name)){set(name,value);return true;}return false;};
     const advance=(name,loc,chapter)=>{if(didPhase)return false;set('主线阶段',name);didPhase=true;if(loc){moved=true;place(loc,chapter);}return true;};
     if(didPhase&&['陵墓通路','冥界越界','艾琳命运','冥界撤离','屋顶决战','殖民地入口','米尔寇终战','耐色石','返塔','幕末出发','第三幕离境'].includes(t))continue;
@@ -752,12 +1474,12 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(reached('陵墓已通')&&!reached('屋顶已破')&&/暗夜之矛/.test(line))saveOnce(t,v);
         break;
       case '地牢在押':
-        if(!get('冥界入境')&&get('月出行踪')==='塔内'&&target(act2FullPrisoners)&&!mort(n)&&
+        if(!get('冥界入境')&&get('月出行踪')==='塔内'&&target(act2FullPrisoners)&&!mort(n)&&!prisonerGone(n)&&verifiedCustody(line,n)&&
            !['在队','营地','玩家扮演'].includes(companion(n)?.位置)&&
-           (n!=='明萨拉'||companion(n)&&!['阵亡','离队'].includes(companion(n).位置))) saveOnce('在押：'+n,v);
+           (n!=='明萨拉'||companion(n)&&!['阵亡','离队'].includes(companion(n).位置))&&npcUncertain.has(get('在押：'+n)))set('在押：'+n,v);
         break;
       case '地牢营救':
-        if(!get('冥界入境')&&target(act2FullPrisoners)&&get('在押：'+n)==='已核实'&&!mort(n)&&
+        if(!get('冥界入境')&&target(act2FullPrisoners)&&get('在押：'+n)==='已核实'&&!mort(n)&&!prisonerGone(n)&&
            (v!=='已脱险'||/(?:救|带|护送|撤离|逃|船|接应)/.test(player)&&
            (!/(?:小船|水路|暗河)/u.test(line)||/(?:登船|登上小船|驶离|靠岸|乘船|划船)/u.test(line)))){
           if(!get('救援：'+n)||get('救援：'+n)==='受控'&&v!=='受控'){set('救援：'+n,v);set('NPC：'+n,v==='死亡'?'阵亡':v==='已脱险'?'已获救':'受控');}
@@ -798,7 +1520,12 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(act2FullRes.test(v)&&companion(n)&&party[n])party[n]={...party[n],位置:v,...(v==='阵亡'&&{状态:'阵亡'})};
         break;
       case '同伴抉择':{
-        if(!target()||!active(n))break;
+        const justiciar=n==='影心'&&v==='黑暗法官';
+        if(justiciar){
+          const source=get('艾琳致死者');
+          if(!at('堕影冥界')||!reached('冥界已定')||source==='其他或未明'||
+             shadowheartFateAttribution(story,e.依据,'title',shadowheartInScene(),shadowheartIsOrigin(),true)!==source||!source)break;
+        }else if(!target()||!active(n))break;
         const spec={
           '影心':{'叛离莎尔':/拒绝莎尔|背叛莎尔|叛离莎尔|放弃莎尔/u,'黑暗法官':/黑暗法官/u,'决裂离队':/离队|决裂/u},
           '阿斯代伦':{'知晓飞升':/飞升仪式/u,'接受血脉交易':/接受|同意|咬|成交/u,'拒绝血脉交易':/拒绝|不咬|反对/u},
@@ -818,7 +1545,7 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(stage()==='陵墓已通'&&at('莎尔试炼')&&moveLine(act2FullRouteSubjects[t])){
           if(advance('冥界已入','堕影冥界')){
             set('冥界入境','已进入');
-            for(const n of act2FullPrisoners)if(get('在押：'+n)==='已核实'&&!['已脱险','死亡'].includes(get('救援：'+n))&&!mort(n)){
+            for(const n of act2FullPrisoners)if(get('在押：'+n)==='已核实'&&!prisonerGone(n)&&!prisonerConflict(n)&&!mort(n)){
               set('救援：'+n,'死亡');set('NPC：'+n,'阵亡');
             }
           }
@@ -829,10 +1556,12 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
           (at('索姆大陵墓')||at('莎尔试炼')||at('堕影冥界'))&&/巴尔萨泽/.test(line)&&
           link('灵魂枷锁传送印记','取得|拿到|到手|拾起|搜得|搜出|收起|取走'))saveOnce(t,v);
         break;
-      case '艾琳命运':
-        if(stage()==='冥界已入'&&at('堕影冥界')&&/(?:艾琳|暗夜之歌)/u.test(line)&&(
+      case '艾琳命运': {
+        const deathSource=v==='被杀'&&(!n||['艾琳','艾琳女士','暗夜之歌'].includes(n))?
+           shadowheartFateAttribution(story,e.依据,'death',shadowheartInScene(),shadowheartIsOrigin(),get('暗夜之矛')==='已取得'):'';
+        if(stage()==='冥界已入'&&at('堕影冥界')&&!['获释','被杀','交出'].includes(get('艾琳命运'))&&!mort('艾琳')&&/(?:艾琳|暗夜之歌)/u.test(line)&&(
             v==='获释'&&/(?:解开|挣脱|斩断|解除|自由|获释|释放|挣开)/u.test(line)||
-            v==='被杀'&&get('暗夜之矛')&&active('影心')&&/影心/.test(line)&&act2FullFatal.test(line)||
+            v==='被杀'&&deathSource||
             v==='交出'&&!hostile()&&/(?:交出|交给|交予|移交|押送|献上|交付)/u.test(player)&&(
               !mort('巴尔萨泽')&&link('巴尔萨泽','接手|押走|带走|被押|交给|交予|接过')||
               mort('巴尔萨泽')&&get('灵魂枷锁传送印记')==='已取得'&&!mort('泽瑞尔')&&!/(?:离队|缺席|失踪|失散|离散|被俘|被囚|昏迷|失能|敌对|拒绝|不可用|无法接收)/u.test(get('NPC：泽瑞尔')??'')&&
@@ -840,10 +1569,11 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
             ))){
           if(advance('冥界已定')){
             set(t,v);set('NPC：艾琳',v==='被杀'?'阵亡':v==='交出'?'被俘':'获释');
-            if(v==='被杀'){set('旅店屏障','失守');saveOnce('旅店失守原因','艾琳阵亡');}
+            if(v==='被杀'){set('艾琳致死者',deathSource);set('旅店屏障','失守');saveOnce('旅店失守原因','艾琳阵亡');}
           }
         }
         break;
+      }
       case '冥界撤离':
         if(stage()==='冥界已定'&&at('堕影冥界')&&cleanPlayer&&act2FullChoose.test(player)&&
            /(?:队伍|小队|你们?|主角|众人|一行人|我们).{0,24}(?:离开|返回|回到|上岸|踏出|走出)/u.test(line)&&
@@ -865,7 +1595,7 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
       case '凯瑟里克劝降':
         if(!get('遗书')||!/凯瑟里克|索姆/u.test(line))break;
         if(v==='已动摇'&&reached('已回试炼')&&!reached('已入殖民地')&&at('月出之塔屋顶')&&/(?:动摇|迟疑|痛悔)/u.test(line))saveOnce('屋顶动摇',v);
-        if(v==='已劝降'&&inColony()&&!get('终战阶段')&&get('屋顶动摇')&&get('遗书')==='已阅读'&&get('艾琳命运')!=='交出'&&
+        if(v==='已劝降'&&atAltar()&&!get('终战阶段')&&get('屋顶动摇')&&get('遗书')==='已阅读'&&get('艾琳命运')!=='交出'&&
           /(?:放下武器|主动投降|接受劝降|自我坠入|自行坠入|主动退入|主动坠入)/u.test(line)&&
           /(?:劝|遗书|梅洛迪亚|求饶|说服)/u.test(player)){
           set('殖民地劝降',v);set('终战阶段','米尔寇使徒');set('凯瑟里克人形','劝降跳过');
@@ -882,11 +1612,12 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
             /殖民地|血肉裂口|血肉深渊/u.test(line))&&advance('已入殖民地','夺心魔殖民地'))set('殖民地入场',v);
         break;
       case '祭坛重缚':
-        if(inColony()&&!get('终战阶段')&&get('艾琳命运')==='获释'&&!mort('艾琳')&&/祭坛|骨坛/u.test(line)&&
-          link('艾琳','重缚|重新束缚|重新锁住|重新缚住|再度受缚|再次绑住|重新囚禁')&&saveOnce(t,v))set('NPC：艾琳','受缚');
+        if(atAltar()&&!get('终战阶段')&&get('艾琳命运')!=='被杀'&&!mort('艾琳')&&(get('NPC：艾琳')==='获释'||!get('NPC：艾琳')&&get('艾琳命运')==='获释')&&/祭坛|骨坛/u.test(line)&&
+          link('艾琳','重(?:新)?(?:捕获|俘获|抓获|抓住|捉住|擒获|押回)|再(?:次|度)(?:被俘|遭擒|被捕|抓获|抓住|捉住|押回)|夺回|再次落入')&&
+          link('艾琳','重缚|重新束缚|重新锁住|重新缚住|再度受缚|再次绑住|重新囚禁')){set(t,v);set('NPC：艾琳','受缚');}
         break;
       case '凯瑟里克人形':
-        if(inColony()&&!get('终战阶段')&&!chained()&&get('艾琳命运')&&
+        if(atAltar()&&!get('终战阶段')&&!chained()&&get('艾琳命运')&&
           link('凯瑟里克','被击败|倒下|被击倒|倒地不起|坠入骨坛|坠入祭坛|被斩杀|被击杀')&&
           /攻击|进攻|对付|击败|出手|反击|交战|斩杀|围攻|刺|砍|法术|射/u.test(player)){
           set(t,v);set('终战阶段','米尔寇使徒');
@@ -894,7 +1625,7 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         break;
       case '摩尔遭掳':
         if(get('摩尔一幕存活')==='已经证实'&&/终焉光芒|旅店/.test(oldScene.当前地点??'')&&target(['摩尔'])&&
-          link('摩尔','被掳|劫走|掳走|抓走')&&/亲眼|目击|目睹|看见/u.test(line))saveOnce('摩尔掳走',v);
+          link('(?:摩尔|莫尔|Mol)','被掳|劫走|掳走|抓走')&&/亲眼|目击|目睹|看见/u.test(line))saveOnce('摩尔掳走',v);
         break;
       case '殖民地辨认':
         if(inColony()&&target(['摩尔'])&&/(?:亲眼|目睹|认出|看见|看清)/u.test(line)&&get('摩尔一幕存活')==='已经证实'&&get('摩尔掳走')==='已目击')saveOnce('殖民地：摩尔',v);
@@ -902,8 +1633,8 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(n!=='雷文加德')break;
         /* falls through */
       case '公爵遭遇': {
-        if((!inColony()&&!(reached('已入殖民地')&&!reached('已返月出')&&/^(?:神经升降机|深渊核心|骨坛|三选民会晤|a2_colony_core)$/u.test(oldScene.当前地点??'')))||get('大公爵押送')||n&&!['雷文加德','大公爵','受控贵人'].includes(n))break;
-        const core=/(?:神经升降机|深渊核心|骨坛|三选民会晤|a2_colony_core)/u.test(oldScene.当前地点??'')||/(?:神经升降机|深渊核心|骨坛|三选民会晤|三选民)/u.test(line);
+        if(!inColony()||get('大公爵押送')||n&&!['雷文加德','大公爵','受控贵人'].includes(n))break;
+        const core=Boolean(act2ColonyScene(oldScene))||/(?:神经升降机|深渊核心|骨坛|三选民会晤|三选民)/u.test(line);
         const sight=/(?:亲眼|目睹|看见|看清|认出|眼前|亲见|瞧见)/u.test(line);
         const person=/(?:雷文加德|大公爵|受控贵人|[老年中]+贵人|受控男子|受控俘虏|(?:衣着|衣袍|衣饰).{0,12}(?:华贵|显贵)|(?:华服|贵族|贵人|贵胄|俘虏|囚徒))/u.test(line);
         const escort=/(?:被押送|被押走|押送|押走|押进|押过|押着|被看押|被带走|被带入|被押离|傀儡般.{0,18}(?:走入|离去))/u.test(line);
@@ -939,7 +1670,7 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(n==='我们'&&act2FullNPCDeath.test(String(previous['序章螺壳舰经历']??'').match(/我们.{0,14}(?:阵亡|被杀|死亡|已死)/u)?.[0]??''))break;
         if(n==='米佐拉'&&v==='协议已定'){
           if(get('殖民地：米佐拉')==='已释放'&&active('威尔'))saveOnce('威尔解约','半年协议');
-        }else if(!mort(n)&& (n==='米佐拉'&&['已释放','已处决'].includes(v)||n!=='米佐拉'&&['已脱险','死亡'].includes(v))&&saveOnce('殖民地：'+n,v)){
+        }else if(!mort(n)&& (n==='米佐拉'&&['已释放','已处决'].includes(v)||n!=='米佐拉'&&['已脱险','死亡'].includes(v))&&(n==='赛夫洛'&&npcUncertain.has(get('殖民地：'+n))?(set('殖民地：'+n,v),true):saveOnce('殖民地：'+n,v))){
           set('NPC：'+n,['死亡','已处决'].includes(v)?'阵亡':'已获救');
           if(n==='米佐拉'&&v==='已处决'&&active('威尔')&&party.威尔){
             set('威尔契约','反噬坠入阿弗纳斯');set('NPC：威尔','离队');party.威尔={...party.威尔,位置:'离队'};
@@ -950,10 +1681,9 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(inColony()&&/(?:三选民|戈塔什和奥林|戈塔什与奥林)/u.test(line)&&/主脑|耐色石/u.test(line))saveOnce(t,v);
         break;
       case '艾琳终局脱困':
-        if(inColony()&&chained()&&!mort('艾琳')&&/艾琳/u.test(line)&&
+        if(atAltar()&&chained()&&!mort('艾琳')&&/艾琳/u.test(line)&&
           /(?:松开|解开|解除|斩断|挣脱|切断|破除).{0,16}(?:枷锁|锁链|束缚|禁锢|法阵|囚锁|牢笼)|(?:枷锁|锁链|束缚|禁锢|法阵|囚锁|牢笼).{0,12}(?:碎裂|被毁|解除|断开)/u.test(line)&&
-          /(?:释放|脱困|脱身|挣脱|重获自由)/u.test(line)&&/(?:救|放|解开|斩断|解除|破除)/u.test(player)&&
-          saveOnce(t,v))set('NPC：艾琳','获释');
+          /(?:释放|脱困|脱身|挣脱|重获自由)/u.test(line)&&/(?:救|放|解开|斩断|解除|破除)/u.test(player)){set(t,v);set('NPC：艾琳','获释');}
         break;
       case '伊尔明斯特遗诏':
         if(!reached('已入殖民地')&&active('盖尔')&&/伊尔明斯特/u.test(line)&&/盖尔/u.test(line)&&
@@ -967,14 +1697,14 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
         if(v==='全灭'&&/(?:队伍|全队|众人).{0,14}(?:全灭|无一生还|尽数阵亡)/u.test(line)&&advance(v)){set('米尔寇结局','全灭');break;}
         if(v==='盖尔自爆'&&companion('盖尔')?.位置==='在队'&&get('殖民地真相')&&get('伊尔明斯特遗诏')==='已转达'&&
           /盖尔.*宝珠/.test(line)&&/(?:引爆|爆炸|自爆)/u.test(line)&&/(?:要求|让|同意|允许|支持).{0,15}(?:盖尔|自爆|引爆)/u.test(player)&&advance(v)){set('米尔寇结局','盖尔自爆');break;}
-        if(v==='使徒已败'&&/(?:米尔寇使徒|死神使徒)/u.test(line)&&/(?:击败|击碎|陨落|被毁|被击碎|崩解|倒下)/u.test(line)&&
+        if(v==='使徒已败'&&atAltar()&&/(?:米尔寇使徒|死神使徒)/u.test(line)&&/(?:击败|击碎|陨落|被毁|被击碎|崩解|倒下)/u.test(line)&&
            get('终战阶段')==='米尔寇使徒'&&advance(v)){
           set('米尔寇结局',v);set('NPC：凯瑟里克·索姆','阵亡');set('终战阶段','使徒已败');
           if(chained()&&!mort('艾琳')){set('NPC：艾琳','获释');saveOnce('艾琳终局脱困','使徒战后脱困');}
         }
         break;
       case '耐色石':
-        if(stage()==='使徒已败'&&inColony()&&/(?:拿到|拿起|拾起|取得|取走|收入|带走|接过|耐色石.{0,10}到手)/u.test(line)&&advance('已获耐色石'))
+        if(stage()==='使徒已败'&&atAltar()&&/(?:拿到|拿起|拾起|取得|取走|收入|带走|接过|耐色石.{0,10}到手)/u.test(line)&&advance('已获耐色石'))
           set('耐色石',v);
         break;
       case '返塔':
@@ -1039,13 +1769,19 @@ function settleAct2Full(candidate,before,events,player,story,failed=false) {
   for(const [name,task] of Object.entries(priorTask.活跃任务??{})){
     if(['已完成','失败'].includes(task?.状态))tasks[name]=task;
   }
+  if(!moved && act2ColonyScene(scene)==='altar' && act2ColonyScene(oldScene)!=='altar') {
+    const arrivals=typeof story==='string'?story.split(/[。！？!?；;\n]/u):[];
+    const proved=arrivals.some(raw=>{const phrase=act2FullEvidence(story,raw.trim()); return phrase && !/(?:有人说|传言|听见|听到|声称|目送|远处看见|想象)/u.test(phrase) &&
+      /(?:队伍|你们?|小队|一行人|主角|众人|我们)[^，,。！？；\n]{0,20}(?:抵达|到达|踏入|进入|走到|踏上|来到|走上)[了至]?(?:夺心魔殖民地[·・的]?)?(?:深渊骨坛|深渊核心|骨坛)(?=$|[，,、\s]|中央|平台|的石桥|石桥|高台|台面|广场|后|之上)/u.test(phrase);});
+    if(!inColony()||stage()!=='已入殖民地'||!cleanPlayer||failed||!proved||!/(?:走|去|往|登|踏|进|抵达|靠近)/u.test(player))blockScene();
+  }
   if(!moved && (scene.章节!=='第二幕'||
-    at('夺心魔殖民地')&&!reached('已返月出')&&!act2FullLoc['夺心魔殖民地'].test(scene.当前地点??'')||
+    act2FullInsideColony(oldScene)&&!reached('已返月出')&&!act2FullInsideColony(scene)||
     at('堕影冥界')&&!get('冥界出境')&&!act2FullLoc['堕影冥界'].test(scene.当前地点??'')||
     act2FullLoc['利文顿前哨营地'].test(scene.当前地点??'')||
     act2FullLoc['博德之门官道'].test(scene.当前地点??'')&&!reached('已返月出')||
     act2FullLoc['月出之塔·战后大厅'].test(scene.当前地点??'')&&!reached('已返月出')||
-    act2FullLoc['夺心魔殖民地'].test(scene.当前地点??'')&&!reached('已入殖民地')||
+    act2FullInsideColony(scene)&&!reached('已入殖民地')||
     act2FullLoc['月出之塔屋顶'].test(scene.当前地点??'')&&!reached('已回试炼')||
     act2FullLoc['堕影冥界'].test(scene.当前地点??'')&&!reached('冥界已入')||
     act2FullLoc['莎尔试炼'].test(scene.当前地点??'')&&rank()<0||
@@ -1229,12 +1965,62 @@ const temporaryAllyUpdateRule = '【临时友方】正文明确已同行才记�
 const freeMulticlass = '自由兼职（BG3 原版）';
 const strictMulticlass = '5e 严格兼职（主属性 ≥ 13）';
 const pendingLevelNotes = 'bg3_pending_levelup_notes';
-const levelLimit = 12;
+const growthDefaultCap = 20;
+function growthLevelLimit(rules) {
+  const cap = rules?.maxLevel;
+  if (Number.isInteger(cap) && cap >= 1 && cap <= 100 && rules.xpTable?.length === cap) return cap;
+  return growthDefaultCap;
+}
+function growthProficiency(level) {
+  const safeLevel = Number.isFinite(level) ? Math.max(1, Math.min(20, Math.trunc(level))) : 1;
+  return 2 + Math.floor((safeLevel - 1) / 4);
+}
 const baseExperience = () => ({ 当前经验:0, 升级所需经验:300, 可用升级:0 });
 
 function totalClassLevels(classes) {
   return Object.values(classes).reduce((sum, career) => sum + career.等级, 0);
 }
+
+const bg3ClassCanonicalAliases={"游荡者":{"瘟疫医生（Grim Hollow）":"瘟疫医生（本卡改编）","瘟疫医生":"瘟疫医生（本卡改编）"},"野蛮人":{"元素道途 · 增强萨满（D&D×WoW 2026）":"元素道途 · 元素萨满","元素道途 · 增强萨满":"元素道途 · 元素萨满","元素萨满":"元素道途 · 元素萨满","灵卫道途 · 萨满（D&D×WoW 2026）":"灵卫道途 · 增强萨满（本卡改编）","精魂守卫道途（UA 2025）":"灵卫道途 · 增强萨满（本卡改编）","灵卫道途 · 萨满":"灵卫道途 · 增强萨满（本卡改编）","精魂守卫道途":"灵卫道途 · 增强萨满（本卡改编）","灵卫道途 · 增强萨满":"灵卫道途 · 增强萨满（本卡改编）","增强萨满":"灵卫道途 · 增强萨满（本卡改编）"},"武僧":{"醉拳宗（XGE）":"秘酿宗 · 酒仙（本卡改编）","秘酿宗 · 酒仙（D&D×WoW 2026）":"秘酿宗 · 酒仙（本卡改编）","醉拳宗":"秘酿宗 · 酒仙（本卡改编）","秘酿宗 · 酒仙":"秘酿宗 · 酒仙（本卡改编）","酒仙":"秘酿宗 · 酒仙（本卡改编）"}};
+
+function bg3ClassCanonicalSubclass(className,subclass){
+ if(typeof className!=='string'||typeof subclass!=='string'||!Object.hasOwn(bg3ClassCanonicalAliases,className))return subclass;
+ const rows=bg3ClassCanonicalAliases[className],raw=subclass.trim();
+ return Object.hasOwn(rows,raw)?rows[raw]:subclass;
+}
+function bg3ClassCanonicalLevels(careers){
+ if(!careers||typeof careers!=='object')return careers;
+ let out=careers;
+ for(const [name,row] of Object.entries(careers)){
+  const next=bg3ClassCanonicalSubclass(name,row?.子职);
+  if(next!==row?.子职){
+   if(out===careers)out={...careers};
+   out[name]={...row,子职:next};
+  }
+ }
+ return out;
+}
+function bg3ClassCanonicalActor(actor,rebuildLabel=false){
+ if(!actor)return actor;
+ const levels=bg3ClassCanonicalLevels(actor.职业等级);
+ if(levels===actor.职业等级)return actor;
+ return {...actor,职业等级:levels,...(rebuildLabel?{职业与子职:careerSummary(levels)}:{})};
+}
+function bg3ClassCanonicalState(state){
+ if(!state?.主角)return state;
+ const main=bg3ClassCanonicalActor(state.主角,true);
+ const original=state.同伴档案;
+ let companions=original;
+ for(const [id,actor] of Object.entries(original??{})){
+  const next=bg3ClassCanonicalActor(actor);
+  if(next!==actor){
+   if(companions===original)companions={...original};
+   companions[id]=next;
+  }
+ }
+ return main===state.主角&&companions===original?state:{...state,主角:main,同伴档案:companions};
+}
+
 
 function careerSummary(classes) {
   return Object.entries(classes).map(([name, career]) =>
@@ -1245,11 +2031,147 @@ function partyCanProgress(person) {
   return person.位置 === '在队' || person.位置 === '营地';
 }
 
+// Installed as an isolated runtime module by final/xp.mjs. The model requests an award, never sets an amount or writes receipts.
+function bg3CampaignModule(config) {
+ const index=Object.fromEntries(config.events.map(e=>[e.id,e]));
+ const exact=x=>typeof x==='string'&&Object.hasOwn(index,x);
+ const allowedResolve=/(?:逃离|脱险|结识|唤醒|击退|击败|击晕|战胜|击杀|逼退|身亡|死去|被杀|说服|劝离|归还|投降|投诚|救下|解救|救出|救回|答对|通过|查清|化解|解除|抵达|踏入|进入|完成|取得|夺下|得到|获准|找到|拿到|打开|启程|接通|解决|关闭|[自处]毁|打通|成功|离开|放行|放走|撤出|护住|击溃|崩塌|坍塌|逃出|汇合|躲过|炸开|接受|归队|释放|放弃|交出|交付|绑走|掳走|解开|获释|修复|终结|退去|退下|接管|查明|加入|离场|靠岸|焚毁|封印|揭穿)/u;
+ const notActual=/(?:只是|差点|几乎|准备|计划|若[能可]|只要|如果|据说|传闻|尚未|未能|试图|打算|即将|可以|没有(?:抵达|完成|通过|击败|取得|救出|释放|交付)|不能(?:抵达|完成|通过|击败|取得|救出|释放|交付))/u;
+  const successVerb=/(?:解救|救出|救回|救下|放走|释放|获释|击败|击晕|击退|击杀|说服|劝服|劝降|劝离|威吓|退去|退下|投降|倒下|交给|交出|交付|送回|交还|摧毁|自毁|归还|解开|取得|夺得|通过|破解|揭穿|揭露|接通|护住|清剿|解决|完成|溃散|被俘|离开|撤离|现身|唤醒|激活)/u;
+ const novelExplore=new Set(['A1-PRO-01','A1-BCH-01','A1-GRV-02','A1-GOB-01','A1-UD-01','A1-GRY-01','A1-PAT-01','A1-END-01','A2-ENT-01','A2-INN-01','A2-RTH-01','A2-RTH-05','A2-MNR-01','A2-COL-01','A2-END-01']);
+ const specific={
+  'A1-BCH-02':/(?:招募|归队|加入了?(?:小队|队伍|旅队|队列)|同行|入队)/u,
+  'A1-GRV-05':/(?:护送|救出|解救|(?:逃出|走出|离开|撤出).{0,8}林地)/u,
+  'A1-VIL-02':/(?:救下|救出|救回|解救|解开.{0,8}(?:绳索|捆绳|绑带)|(?:获救|获释|脱险))/u,
+  'A2-ENT-01':/(?:随|跟随|跟着|带着|护送).{0,30}(?:终焉光芒|月出(?:之塔|塔)?|旅店)|(?:击退|击败|躲过|绕开|甩开).{0,10}(?:暗影怪物|暗影怪|暗影伏击|阴影伏击)|(?:竖琴手|卡尔尼斯|卡尼斯).{0,18}(?:引路|带路|接应|护送|带领)/u,
+  'A1-PRO-02':/(?:迫降|坠毁|应答器.{0,12}(?:接通|启动)|(?:接通|启动).{0,12}应答器)/u,
+  'A1-CRY-02':/(?:唤醒|离开石棺|坐起|从石棺.{0,4}(?:起身|走出))/u,
+  'A1-GOB-05':/(?:庆功|举杯|宴席|庆祝)/u,
+  'A1-GOB-06':/(?:击溃|杀光|屠灭|攻陷|屠杀.{0,8}(?:完成|得手)|失守)/u,
+  'A2-ENT-02':/(?:点亮|骗得|夺下|捡起|拿到|取得|接过|交给|获得|释放.{0,8}多莉)/u,
+  'A2-INN-02':/(?:保住|守住|护住|击败.{0,12}马库斯|马库斯.{0,12}(?:被杀|阵亡|败退))/u,
+  'A2-INN-03':/(?:掳走|掳去|屏障.{0,8}(?:崩塌|失守)|陷落)/u,
+  'A2-MNR-02':/(?:救出|获救|逃出|离开月出|撤离|小船逃离)/u,
+  'A2-MNR-03':/(?:救出|获救|逃出|离开月出|撤离|小船逃离)/u,
+  'A2-SHF-01':/(?:击败|斩杀|死亡|倒下|击杀|灰飞烟灭|被毁)/u,
+ };
+ const relevantFlags={
+  'A2-SHF-02':(old,next)=>flag(next,'第二幕·艾琳命运')==='获释'&&flag(old,'第二幕·艾琳命运')!=='获释',
+  'A2-SHF-03':(old,next)=>['被杀','交出'].includes(flag(next,'第二幕·艾琳命运'))&&flag(old,'第二幕·艾琳命运')!==flag(next,'第二幕·艾琳命运'),
+  'A2-AST-02':(old,next)=>flag(next,'第二幕·主线阶段')==='屋顶已破'&&flag(old,'第二幕·主线阶段')!=='屋顶已破',
+  'A2-COL-02':(old,next)=>Boolean(flag(next,'第二幕·凯瑟里克人形'))&&flag(old,'第二幕·凯瑟里克人形')!==flag(next,'第二幕·凯瑟里克人形'),
+  'A1-END-01':(old,next)=>old?.世界与场景?.章节==='第一幕'&&next?.世界与场景?.章节==='第二幕',
+  'A2-COL-03':(old,next)=>flag(next,'第二幕·米尔寇结局')==='使徒已败'&&flag(old,'第二幕·米尔寇结局')!==flag(next,'第二幕·米尔寇结局'),
+  'A2-END-01':(old,next)=>flag(next,'第二幕·交接')==='已完成'&&flag(old,'第二幕·交接')!=='已完成',
+ };
+ function flag(state,key){return state?.任务与剧情标记?.关键抉择?.[key];}
+ function getActorXp(a){return a?.经验&&Number.isSafeInteger(a.经验.当前经验)?a.经验:baseExperience();}
+ function normalizeActor(actor,rules,amount=0,legacy=pseudoLegacy(actor,rules)){
+  const old=getActorXp(actor), limit=growthLevelLimit(rules);
+  const effective=actor.等级+Math.max(0,Math.min(old.可用升级,limit-actor.等级));
+  const next=xpThreshold(effective,rules), prev=old.升级所需经验;
+  const r=legacy&&Number.isSafeInteger(prev)&&prev>0&&next>0 ? Math.floor(Math.min(old.当前经验,prev-1)*next/prev) : old.当前经验;
+  const bounds=effective<limit?limit:effective;
+  const room=bounds>effective?(rules.xpTable[limit-1].totalXp-rules.xpTable[effective-1].totalXp):0;
+  return settleExperience({...actor,经验:{...old,升级所需经验:next,当前经验:Math.max(0,Math.min(room,r+amount))}},rules);
+ }
+ function pseudoLegacy(actor,rules){
+  const old=getActorXp(actor), rank=actor.等级+old.可用升级;
+  return old.升级所需经验!==xpThreshold(rank,rules)&&old.升级所需经验===config.legacy[rank-1]?.nextXp;
+ }
+ const value=id=>index[id]?.xp??0;
+ const defendCap=['A1-GOB-02','A1-GOB-03','A1-GOB-04','A1-GOB-05'].reduce((sum,id)=>sum+value(id),0);
+ const limits={grove:defendCap,myconid:value('A1-UD-02'),karlach:value('A1-RSN-01'),
+  inn:Math.max(value('A2-INN-02'),value('A2-INN-03')),aylin:Math.max(value('A2-SHF-03'),value('A2-SHF-01')+value('A2-SHF-02'))};
+ const groups={
+  'A1-GOB-02':['grove','defend'],'A1-GOB-03':['grove','defend'],'A1-GOB-04':['grove','defend'],
+  'A1-GOB-05':['grove','defend'],'A1-GOB-06':['grove','attack'],
+  'A1-UD-02':['myconid','any'],'A1-RSN-01':['karlach','any'],
+  'A2-INN-02':['inn','defend'],'A2-INN-03':['inn','attack'],
+  'A2-SHF-01':['aylin','free'],'A2-SHF-02':['aylin','free'],'A2-SHF-03':['aylin','other'],
+ };
+ const aliases={'A2-ENT-01B':'A2-ENT-01','A2-INN-02B':'A2-INN-03','A1-RSN-01B':'A1-RSN-01','A1-UD-02B':'A1-UD-02'};
+ const outcomeNotReached=/(?:没有|没能|未曾|不曾|并未|仍未|未能|从未|未)(?:能|有|被)?(?:劝降|劝服|说服|化解|救出|救下|救回|营救|解救|招募|加入|汇合|解除|触发|完成|结束|解决|成功|护送|保住|守住|打通|开启|接通|清剿|打败|关闭|抵达|进入|放行|取得|找到|收复)|(?:营救|解救|救援|任务|行动|谈判|交涉|说服|劝降|护送|尝试)(?:彻底|最终|宣告|依然|依旧)?(?:失败|告吹|落空)|(?:拒绝|放弃)(?:营救|解救|救援|救出|救下|护送|加入|招募)|(?:无法|不能|没法)(?:营救|解救|救出|救下|招募|加入|完成|解决|护送)|(?:原本|本来|曾经|早先|上次|此前)(?:已|已经)?(?:解决|完成|说服|劝降|营救|击杀|击败|清剿|攻陷)/u;
+ function evidence(row,event,reply,before,next,place,verify){
+  if(typeof event?.依据!=='string'||event.依据.length>160) return '';
+  const sentence=verify(reply,event.依据);
+  if(!sentence||notActual.test(sentence)||outcomeNotReached.test(sentence)||!allowedResolve.test(sentence)||!row.targets.some(t=>sentence.includes(t)))return '';
+  if(specific[row.id] ? !specific[row.id].test(sentence) : !novelExplore.has(row.id)&&!successVerb.test(sentence))return '';
+  if(row.id==='A1-GOB-06'&&!(/(?:协助|帮助|率领|跟随|随同|与|和).{0,8}(?:明萨拉|地精)|(?:你们|你|队伍|小队).{0,6}(?:攻陷|攻破|屠灭).{0,8}林地/u.test(sentence)&&/(?:攻(?:陷|破|占).{0,12}(?:林地|林地大门)|(?:林地|林地大门).{0,8}(?:失守|被攻陷)|屠灭林地|(?:击溃|杀光|赶走).{0,8}(?:林地)?(?:守卫|守军|提夫林|德鲁伊))/u.test(sentence)))return '';
+  const anchor=relevantFlags[row.id];
+  return (!anchor||anchor(before,next))&&row.places.some(p=>place.has(p))?sentence:'';
+ }
+ function settle(state,before,reply,rules,helpers={}){
+  if(!before?.主角)return state;
+  const place=helpers.place??new Set([act1PlaceId(state.世界与场景),act1PlaceId(before.世界与场景)]);
+  const verify=helpers.verify??act2FullEvidence;
+  const ledger=before.战役经验??{};
+  const receipts={...ledger.收据}, pools={...ledger.互斥池};
+  const legacy=ledger.曲线!=='Compact';
+  let amount=0, awarded=[];
+  const blocked=helpers.failed===true;
+  const eligible=helpers.events??state.冒险事件; const events=Array.isArray(eligible)?eligible:[];
+  const approved=helpers.approved??(() => true);
+  for(const req of events.filter(e=>e?.类型==='经验结算').slice(0,8)){
+   if(blocked||typeof req.事项!=='string')continue;
+   const id=Object.hasOwn(aliases,req.事项)?aliases[req.事项]:req.事项;
+   if(!exact(id)||Object.hasOwn(receipts,id))continue;
+   const row=index[id];
+   const approvedFact=approved(state,before,row)&&evidence(row,req,reply,before,state,place,verify);
+   if(!approvedFact)continue;
+   let xp=row.xp;
+   const [pool,choice]=groups[id]??[];
+   if(pool){
+    const seen=pools[pool]??{分支:'',发放:0};
+    if(seen.分支&&seen.分支!==choice&&pool!=='grove')continue;
+    // Raid may follow some individually resolved leaders, but never re-reward the same outcome.
+    if(pool==='grove'&&seen.分支&&seen.分支!==choice&&(choice==='defend'||Object.hasOwn(receipts,'A1-GOB-05')))continue;
+        const limit=pool==='grove'&&choice==='attack'?value(id):limits[pool];
+    xp=Math.min(xp,Math.max(0,limit-seen.发放));
+    pools[pool]={分支:choice,发放:seen.发放+xp};
+   }
+   if(row.shared==='SH-A2-MNR-PRECLEAR'){
+    const sharedCap=Math.max(value('A2-MNR-04'),value('A2-AST-01'));
+    const booked=pools[row.shared]?.发放??0;
+    xp=Math.min(xp,Math.max(0,sharedCap-booked));
+    pools[row.shared]={分支:'共同奖池',发放:booked+xp};
+   }
+   // Previously resolved, cataloged targets use one key even if requested from a later scene.
+   const witnessedMassacre=id==='A1-GOB-06'&&/(?:屠灭(?:了)?(?:翠绿)?林地|(?:翠绿)?林地(?:确已|已经|已|惨遭|遭到|遭受)(?:遭到|遭受)?屠杀|屠杀(?:了)?(?:翠绿)?林地(?:的)?(?:平民|难民|居民|提夫林))/u.test(approvedFact)&&!/(?:并非|不曾|未曾|没有|并未|据说|如果|打算|险些|差点)/u.test(approvedFact);
+   receipts[id]={经验:xp,结算:witnessedMassacre?row.name+'：已证实屠杀':row.name};
+   awarded.push(id);amount+=xp;
+  }
+  function settleTarget(a,prior){
+   if(!prior||!a)return a;
+   return normalizeActor({...a,经验:getActorXp(prior)},rules,amount,legacy&&pseudoLegacy(prior,rules));
+  }
+  const {冒险事件: ignored,...durable}=state;
+  return {...durable,战役经验:{曲线:'Compact',收据:receipts,互斥池:pools,本轮:awarded},
+   主角:settleTarget(state.主角,before.主角),
+   同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([key,a])=>[key,partyCanProgress(a)?settleTarget(a,before.同伴档案?.[key]) : a]))};
+ }
+ function prompt(state){
+  if(!state?.世界与场景)return '';
+  const place=act1PlaceId(state.世界与场景);
+  const possible=config.events.filter(e=>e.places.includes(place)&&!Object.hasOwn(state.战役经验?.收据??{},e.id));
+  return '【战役经验·Compact】绝不修改经验字段。只有本轮正文实际达成目录结果时，在冒险事件追加 {"类型":"经验结算","事项":"事件ID","依据":"当前正文包含事件对象及实际结果的原句"}。程序给主角与合资格同伴同一固定奖励，潜入/交涉不减，同一目标不重复。下列只表示可能的候选，不表示事实已经发生：'+possible.slice(0,14).map(e=>e.id+' '+e.name).join('；');
+ }
+ return {settle,prompt,index};
+}
+
+
+
+
+
+
+const bg3CampaignXP=bg3CampaignModule({"calibration":{"reason":"Supplement route levels did not use the selected 128k curve.","act1":0.42,"act2Core":0.345,"act2Optional":2,"act2FourDistinctAdditionalExplorations":1800},"mode":"Compact","xpTable":[{"level":1,"totalXp":0,"nextXp":300},{"level":2,"totalXp":300,"nextXp":600},{"level":3,"totalXp":900,"nextXp":1300},{"level":4,"totalXp":2200,"nextXp":2800},{"level":5,"totalXp":5000,"nextXp":3000},{"level":6,"totalXp":8000,"nextXp":3000},{"level":7,"totalXp":11000,"nextXp":3000},{"level":8,"totalXp":14000,"nextXp":4000},{"level":9,"totalXp":18000,"nextXp":5000},{"level":10,"totalXp":23000,"nextXp":7000},{"level":11,"totalXp":30000,"nextXp":7500},{"level":12,"totalXp":37500,"nextXp":7700},{"level":13,"totalXp":45200,"nextXp":8500},{"level":14,"totalXp":53700,"nextXp":9300},{"level":15,"totalXp":63000,"nextXp":11000},{"level":16,"totalXp":74000,"nextXp":12000},{"level":17,"totalXp":86000,"nextXp":13000},{"level":18,"totalXp":99000,"nextXp":14000},{"level":19,"totalXp":113000,"nextXp":15000},{"level":20,"totalXp":128000,"nextXp":0}],"legacy":[{"level":1,"totalXp":0,"nextXp":300},{"level":2,"totalXp":300,"nextXp":600},{"level":3,"totalXp":900,"nextXp":1800},{"level":4,"totalXp":2700,"nextXp":3800},{"level":5,"totalXp":6500,"nextXp":7500},{"level":6,"totalXp":14000,"nextXp":9000},{"level":7,"totalXp":23000,"nextXp":11000},{"level":8,"totalXp":34000,"nextXp":14000},{"level":9,"totalXp":48000,"nextXp":16000},{"level":10,"totalXp":64000,"nextXp":21000},{"level":11,"totalXp":85000,"nextXp":15000},{"level":12,"totalXp":100000,"nextXp":4400},{"level":13,"totalXp":104400,"nextXp":5000},{"level":14,"totalXp":109400,"nextXp":5800},{"level":15,"totalXp":115200,"nextXp":6600},{"level":16,"totalXp":121800,"nextXp":7600},{"level":17,"totalXp":129400,"nextXp":8600},{"level":18,"totalXp":138000,"nextXp":9600},{"level":19,"totalXp":147600,"nextXp":11000},{"level":20,"totalXp":158600,"nextXp":0}],"events":[{"id":"A1-PRO-01","name":"逃离夺心魔孵化舱并结识莱埃泽尔/我们","chapter":"第一幕","places":["pro_pod","pro_balcony","pro_deck","pro_helm"],"xp":145,"authorXp":350,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["应答器","螺壳舰","孵化舱","我们","莱埃泽尔"],"condition":"进入舵室前区域"},{"id":"A1-PRO-02","name":"螺壳舰舵室脱险（可选击杀扎尔克指挥官）","chapter":"第一幕","places":["pro_helm","a1_beach"],"xp":230,"authorXp":550,"weight":5,"category":"剧情里程碑","route":"主线直推","shared":null,"mutex":null,"targets":["应答器","神经控制台","螺壳舰","迫降"],"condition":"连接神经控制台迫降剑湾"},{"id":"A1-BCH-01","name":"坠毁海滩探索与噬脑怪初战","chapter":"第一幕","places":["a1_beach"],"xp":210,"authorXp":500,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["噬脑怪","海滩残骸","崖壁"],"condition":"击败3只噬脑怪或绕行悬崖"},{"id":"A1-BCH-02","name":"招募早期起源同伴（影心/阿斯代伦/盖尔/莱埃泽尔）","chapter":"第一幕","places":["a1_beach"],"xp":250,"authorXp":600,"weight":3,"category":"同伴任务","route":"主线直推","shared":null,"mutex":null,"targets":["影心","阿斯代伦","盖尔","莱埃泽尔"],"condition":"完成招募或各自离开"},{"id":"A1-CRY-01","name":"蔓生废墟与礼拜堂盗贼团（吉姆博克/安多恩）","chapter":"第一幕","places":["a1_crypt"],"xp":275,"authorXp":650,"weight":2,"category":"支线任务","route":"正常探索","shared":"SH-A1-CRY-01","mutex":null,"targets":["吉姆博克","安多恩","盗贼","礼拜堂"],"condition":"劝离或击败盗贼团进入食厅"},{"id":"A1-CRY-02","name":"探索阴暗墓穴并唤醒守墓人","chapter":"第一幕","places":["a1_crypt"],"xp":355,"authorXp":850,"weight":2,"category":"支线任务","route":"正常探索","shared":null,"mutex":null,"targets":["守墓人","石棺","阴暗墓穴"],"condition":"击败墓穴抄写员并开启守墓人石棺"},{"id":"A1-GRV-01","name":"翠绿林地大门保卫战（地精突袭）","chapter":"第一幕","places":["a1_grove"],"xp":380,"authorXp":900,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["林地大门","地精突袭","守门地精"],"condition":"击退门外地精与座狼小队"},{"id":"A1-GRV-02","name":"林地内部探索与多线情报（赛夫洛/内蒂/卡哈/戴摩/摩尔）","chapter":"第一幕","places":["a1_grove"],"xp":335,"authorXp":800,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["赛夫洛","内蒂","卡哈","摩尔","戴摩"],"condition":"获知哈尔辛失踪、荆棘仪式与地精威胁"},{"id":"A1-GRV-03","name":"林地海岸鸟妖伏击（营救米尔克）","chapter":"第一幕","places":["a1_grove"],"xp":275,"authorXp":650,"weight":2.5,"category":"营救","route":"正常探索","shared":null,"mutex":null,"targets":["米尔克","米尔孔","鸟妖"],"condition":"击杀鸟妖救下提夫林男孩米尔克"},{"id":"A1-GRV-04","name":"调查卡哈与暗影德鲁伊阴谋","chapter":"第一幕","places":["a1_grove"],"xp":420,"authorXp":1000,"weight":2,"category":"支线任务","route":"正常探索","shared":"SH-A1-GRV-04","mutex":null,"targets":["卡哈","暗影德鲁伊"],"condition":"在林地揭发卡哈并说服其悔过或击杀暗影德鲁伊"},{"id":"A1-GRV-05","name":"救出地精囚犯萨扎（可选潜行线）","chapter":"第一幕","places":["a1_grove"],"xp":170,"authorXp":400,"weight":2,"category":"支线任务","route":"全量探索","shared":null,"mutex":"MUTEX-A1-SAZZA","targets":["萨扎"],"condition":"经地下密道护送萨扎离开林地"},{"id":"A1-VIL-01","name":"染疫村落入口伏击化解","chapter":"第一幕","places":["a1_village"],"xp":230,"authorXp":550,"weight":1.5,"category":"普通遭遇","route":"正常探索","shared":"SH-A1-VIL-01","mutex":null,"targets":["染疫村落","村口伏兵","村口地精"],"condition":"交涉通行或清剿埋伏地精"},{"id":"A1-VIL-02","name":"风车地精与营救巴克斯·鲁特","chapter":"第一幕","places":["a1_village"],"xp":275,"authorXp":650,"weight":2.5,"category":"营救","route":"正常探索","shared":"SH-A1-VIL-02","mutex":null,"targets":["巴克斯","费泽克","风车"],"condition":"驱离或击杀费泽克团伙并停下风车"},{"id":"A1-VIL-03","name":"村落食人魔三人组（朗普）与铁匠铺/药剂师密室","chapter":"第一幕","places":["a1_village"],"xp":315,"authorXp":750,"weight":1.5,"category":"隐藏区域","route":"正常探索","shared":"SH-A1-VIL-03","mutex":null,"targets":["朗普","食人魔","药剂师密室"],"condition":"招募或击杀朗普、解开魔镜谜题"},{"id":"A1-VIL-04","name":"低语深渊与相位蜘蛛女王","chapter":"第一幕","places":["a1_village"],"xp":485,"authorXp":1150,"weight":4.5,"category":"首领战","route":"正常探索","shared":null,"mutex":null,"targets":["蜘蛛女王","相位蜘蛛","低语深渊"],"condition":"击杀相位蜘蛛女王并取得紫水晶"},{"id":"A1-SWP-01","name":"日光湿地幻象识破与红帽/林地精怪遭遇","chapter":"第一幕","places":["a1_swamp"],"xp":275,"authorXp":650,"weight":1,"category":"区域发现","route":"正常探索","shared":null,"mutex":null,"targets":["红帽","湿地幻象"],"condition":"识破幻象、遭遇根德莱尔并推进至河边茶室"},{"id":"A1-SWP-02","name":"河边茶室与埃塞尔婶婶巢穴（拯救梅丽娜）","chapter":"第一幕","places":["a1_swamp"],"xp":525,"authorXp":1250,"weight":4.5,"category":"首领战","route":"正常探索","shared":null,"mutex":null,"targets":["梅丽娜","埃塞尔"],"condition":"击杀鬼婆或接受头皮交易放走鬼婆"},{"id":"A1-RSN-01","name":"晋升之路：招募卡菈克与提尔圣武士（安德斯）","chapter":"第一幕","places":["a1_risen_road"],"xp":335,"authorXp":800,"weight":3,"category":"同伴任务","route":"正常探索","shared":null,"mutex":"MUTEX-A1-KARLACH-ANDERS","targets":["卡菈克","安德斯"],"condition":"击败安德斯小队或击杀卡菈克（互斥）"},{"id":"A1-RSN-02","name":"豺狼人督军弗林德与山洞护卫（丢失的货物）","chapter":"第一幕","places":["a1_risen_road"],"xp":355,"authorXp":850,"weight":3,"category":"精英遭遇","route":"正常探索","shared":null,"mutex":null,"targets":["弗林德","豺狼人","失落货物"],"condition":"击败或利用蝌蚪控制弗林德解救鲁根与奥利"},{"id":"A1-WAU-01","name":"渥金的休眠地火场救援（弗洛瑞克顾问与本里恩）","chapter":"第一幕","places":["a1_waukeen"],"xp":295,"authorXp":700,"weight":2.5,"category":"营救","route":"正常探索","shared":null,"mutex":null,"targets":["弗洛瑞克","本里恩","火场"],"condition":"破门救出弗洛瑞克并获知雷文加德大公爵被掳"},{"id":"A1-WAU-02","name":"散塔林会地下藏身处交涉与货物归还","chapter":"第一幕","places":["a1_waukeen","a1_waukeen"],"xp":315,"authorXp":750,"weight":2,"category":"支线任务","route":"正常探索","shared":null,"mutex":null,"targets":["散塔林","货物"],"condition":"归还密封箱获准入权、救出画师奥斯卡或清剿基地"},{"id":"A1-GOB-01","name":"地精营地外庭渗透/瓦罗与枭熊幼崽/酒桶下毒","chapter":"第一幕","places":["a1_goblin"],"xp":380,"authorXp":900,"weight":2.5,"category":"潜入解决","route":"主线直推","shared":"SH-A1-GOB-01","mutex":null,"targets":["瓦罗","枭熊幼崽","地精营地","外庭"],"condition":"潜入破碎圣所并可顺带救瓦罗、救枭熊或酒桶投毒"},{"id":"A1-GOB-02","name":"破碎圣所：解决女祭司迦特","chapter":"第一幕","places":["a1_goblin"],"xp":460,"authorXp":1100,"weight":4.5,"category":"首领战","route":"主线直推","shared":"SH-A1-GOB-02","mutex":"MUTEX-A1-GROVE-VS-GOBLIN","targets":["迦特"],"condition":"击杀迦特或借科瑞拉剧情线除掉迦特"},{"id":"A1-GOB-03","name":"破碎圣所：解决明萨拉（或非致命击晕）","chapter":"第一幕","places":["a1_goblin"],"xp":590,"authorXp":1400,"weight":4.5,"category":"首领战","route":"主线直推","shared":"SH-A1-GOB-03","mutex":"MUTEX-A1-GROVE-VS-GOBLIN","targets":["明萨拉"],"condition":"击败/非致命击晕明萨拉"},{"id":"A1-GOB-04","name":"破碎圣所：解决德罗尔·拉格兹林与营救哈尔辛","chapter":"第一幕","places":["a1_goblin"],"xp":630,"authorXp":1500,"weight":4.5,"category":"首领战","route":"主线直推","shared":"SH-A1-GOB-04","mutex":"MUTEX-A1-GROVE-VS-GOBLIN","targets":["拉格兹林","哈尔辛"],"condition":"击败拉格兹林并救出熊形态哈尔辛"},{"id":"A1-GOB-05","name":"林地庆功夜（保卫林地线里程碑）","chapter":"第一幕","places":["a1_goblin","a1_grove"],"xp":670,"authorXp":1600,"weight":4,"category":"阵营冲突","route":"主线直推","shared":null,"mutex":"MUTEX-A1-GROVE-VS-GOBLIN","targets":["林地庆功","林地庆典"],"condition":"举办提夫林庆功宴并确立哈尔辛同行"},{"id":"A1-GOB-06","name":"协助明萨拉突袭翠绿林地（邪恶阵营线·互斥备选）","chapter":"第一幕","places":["a1_goblin","a1_grove"],"xp":1890,"authorXp":4500,"weight":4,"category":"阵营冲突","route":"互斥备选线","shared":null,"mutex":"MUTEX-A1-GROVE-VS-GOBLIN","targets":["袭击林地","突袭林地","明萨拉","屠灭林地"],"condition":"攻陷林地并举办地精庆功夜"},{"id":"A1-UD-01","name":"幽暗地域入口：塞伦涅哨站、牛头人与眼魔","chapter":"第一幕","places":["ud_selune"],"xp":420,"authorXp":1000,"weight":3,"category":"精英遭遇","route":"正常探索","shared":null,"mutex":null,"targets":["塞伦涅哨站","牛头人","眼魔"],"condition":"突破哨站防御并可清剿牛头人与石化眼魔"},{"id":"A1-UD-02","name":"蕈人栖息地：斯伯任务（灰矮人清剿）与救贝伦","chapter":"第一幕","places":["ud_myconid"],"xp":420,"authorXp":1000,"weight":2,"category":"支线任务","route":"正常探索","shared":null,"mutex":"MUTEX-A1-SPAW-VS-GLUT","targets":["斯伯","格拉特","贝伦","灰矮人"],"condition":"清剿湖畔灰矮人小队、救出图拉与采菇矮人贝伦"},{"id":"A1-UD-03","name":"奥米伦的寄生虫研究（采集幽暗地域菇类）","chapter":"第一幕","places":["ud_myconid"],"xp":250,"authorXp":600,"weight":2,"category":"支线任务","route":"正常探索","shared":null,"mutex":null,"targets":["奥米伦","寄生虫研究"],"condition":"赴奥术塔采回提玛斯与舌头狂菇完成药剂测试"},{"id":"A1-UD-04","name":"奥术塔探索与伯纳德谜题","chapter":"第一幕","places":["ud_tower_lake"],"xp":250,"authorXp":600,"weight":1.5,"category":"谜题","route":"全量探索","shared":null,"mutex":null,"targets":["伯纳德","奥术塔"],"condition":"用轻语花重启能源并借诗句和平应对伯纳德或击杀"},{"id":"A1-UD-05","name":"幽暗地域猎鲨魔（鲨蜥兽）与恐爪怪群","chapter":"第一幕","places":["ud_tower_lake"],"xp":275,"authorXp":650,"weight":3,"category":"精英遭遇","route":"全量探索","shared":null,"mutex":null,"targets":["鲨蜥兽","恐爪怪"],"condition":"击杀鲨蜥兽、恐爪怪及菲尔罗"},{"id":"A1-GRY-01","name":"乘船抵达复仇之炉（水上遭遇）与探索","chapter":"第一幕","places":["ud_grymforge"],"xp":275,"authorXp":650,"weight":1,"category":"区域发现","route":"正常探索","shared":null,"mutex":null,"targets":["船","复仇之炉"],"condition":"过检定/交涉或击杀科尔赛尔船队登岸"},{"id":"A1-GRY-02","name":"真魂者尼讷危机与拯救铁手侏儒（布里萨瓦尔策反）","chapter":"第一幕","places":["ud_grymforge"],"xp":545,"authorXp":1300,"weight":4.5,"category":"首领战","route":"正常探索","shared":"SH-A1-GRY-02","mutex":"MUTEX-A1-NERE-VS-GNOMES","targets":["尼讷","涅雷","布里萨瓦尔"],"condition":"炸开塌方击杀尼讷救出侏儒，或助尼讷屠杀侏儒"},{"id":"A1-GRY-03","name":"复仇之炉支线：失落护符（狂笑僧侣）与暗夜法官遗迹","chapter":"第一幕","places":["ud_grymforge"],"xp":210,"authorXp":500,"weight":2,"category":"支线任务","route":"全量探索","shared":null,"mutex":null,"targets":["狂笑僧侣","失落护符"],"condition":"击败岩浆元素/魔蝠并接受护符任务"},{"id":"A1-GRY-04","name":"精金熔炉铸造与精金卫士格里姆","chapter":"第一幕","places":["ud_grymforge"],"xp":380,"authorXp":900,"weight":4.5,"category":"首领战","route":"全量探索","shared":null,"mutex":null,"targets":["格里姆","精金卫士","精金熔炉"],"condition":"利用过热状态与锻锤/钝击击败格里姆并铸造精金装备"},{"id":"A1-PAT-01","name":"西侧路口吉斯洋基红龙巡逻队（百夫长沃斯）","chapter":"第一幕","places":["a1_patrol"],"xp":230,"authorXp":550,"weight":3,"category":"精英遭遇","route":"全量探索","shared":"SH-A1-PAT-01","mutex":null,"targets":["沃斯","吉斯洋基巡逻队"],"condition":"交涉蒙混过关或击败萨尔塞扎小队"},{"id":"A1-PAS-01","name":"瑰晨修道院外围解谜与洛山达之血前置","chapter":"第一幕","places":["a1_pass"],"xp":250,"authorXp":600,"weight":1.5,"category":"谜题","route":"全量探索","shared":null,"mutex":null,"targets":["瑰晨修道院","洛山达之血"],"condition":"清剿狗头人与巨鹰并取得仪式武器与不朽徽记"},{"id":"A1-PAS-02","name":"吉斯洋基养育间：医务室净化仪与孵化室（偷蛋/交涉）","chapter":"第一幕","places":["a1_pass"],"xp":420,"authorXp":1000,"weight":3,"category":"同伴任务","route":"正常探索","shared":null,"mutex":null,"targets":["净化仪","吉斯洋基蛋","孵化室"],"condition":"经历净化仪事件并决定吉斯洋基蛋去向"},{"id":"A1-PAS-03","name":"审讯官瓦尔加兹、维拉基斯神谕与星界棱镜试炼","chapter":"第一幕","places":["a1_pass"],"xp":670,"authorXp":1600,"weight":4.5,"category":"首领战","route":"正常探索","shared":null,"mutex":null,"targets":["瓦尔加兹","维拉基斯","星界棱镜"],"condition":"面见维拉基斯进入棱镜并击败审讯官及养育间追兵"},{"id":"A1-END-01","name":"第一章跨幕里程碑（经复仇之炉升降机或山隘进入幽影诅咒之地）","chapter":"第一幕","places":["a1_pass","ud_grymforge","a2_ud_entry","a2_pass_entry"],"xp":925,"authorXp":2200,"weight":5,"category":"剧情里程碑","route":"主线直推","shared":null,"mutex":null,"targets":["幽影诅咒之地","幽影诅咒地","幽影诅咒"],"condition":"完成第一章收束并触发伊尔明斯特营地会面（盖尔线）"},{"id":"A2-ENT-01","name":"踏入幽影诅咒之地与初遇竖琴手巡逻队","chapter":"第二幕","places":["a2_ud_entry","a2_pass_entry","a2_inn","a2_moonrise"],"xp":1210,"authorXp":3500,"weight":4,"category":"主线任务","route":"主线直推","shared":"SH-A2-ENT-01","mutex":null,"targets":["幽影诅咒","竖琴手","卡尔尼斯","卡尼斯"],"condition":"击败暗影怪物并随竖琴手前往终焉光芒旅店（或随教团前往月出之塔）"},{"id":"A2-ENT-02","name":"蜘蛛向导卡尼斯与月亮提灯争夺战","chapter":"第二幕","places":["a2_pass_entry","a2_ud_entry","a2_oliver"],"xp":1550,"authorXp":4500,"weight":3,"category":"精英遭遇","route":"主线直推","shared":"SH-A2-ENT-02","mutex":null,"targets":["卡尔尼斯","卡尼斯","多莉","月亮提灯"],"condition":"取得月亮提灯并决定释放或囚禁小妖精多莉"},{"id":"A2-INN-01","name":"终焉光芒旅店初访、贾希拉盘查与多线接取","chapter":"第二幕","places":["a2_inn"],"xp":1210,"authorXp":3500,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["贾希拉","终焉光芒旅店"],"condition":"获贾希拉信任、拜访戴摩修卡菈克引擎、见巴克斯与提夫林"},{"id":"A2-INN-02","name":"旅店二楼保卫战：伊索贝尔与焰拳马库斯","chapter":"第二幕","places":["a2_inn"],"xp":1795,"authorXp":5200,"weight":4,"category":"阵营冲突","route":"主线直推","shared":null,"mutex":"MUTEX-A2-ISOBEL","targets":["伊索贝尔","马库斯","旅店屏障"],"condition":"击杀马库斯与飞翼恐魔保住旅店屏障（或协助掳走伊索贝尔）"},{"id":"A2-INN-03","name":"协助马库斯掳走伊索贝尔（旅店陷落线·互斥备选）","chapter":"第二幕","places":["a2_inn"],"xp":1795,"authorXp":5200,"weight":4,"category":"阵营冲突","route":"互斥备选线","shared":null,"mutex":"MUTEX-A2-ISOBEL","targets":["伊索贝尔","马库斯","旅店屏障"],"condition":"屏障崩塌并与全旅店堕影亡灵交战（含贾希拉保卫/阵亡）"},{"id":"A2-INN-04","name":"旅店地下室魔蝠与隐藏密道/拉斐尔弈棋","chapter":"第二幕","places":["a2_inn"],"xp":2400,"authorXp":300,"weight":1.5,"category":"隐藏区域","route":"全量探索","shared":null,"mutex":null,"targets":["旅店密道","拉斐尔","魔蝠"],"condition":"清剿魔蝠并承接阿斯代伦/拉斐尔尤格交易"},{"id":"A2-CUR-01","name":"唤醒昏迷的阿尔特·库拉格（寻找赛尼尔线索）","chapter":"第二幕","places":["a2_inn"],"xp":600,"authorXp":300,"weight":3,"category":"同伴任务","route":"正常探索","shared":null,"mutex":null,"targets":["阿尔特","阿特·库拉"],"condition":"于治疗院取得磨损的鲁特琴唤醒阿尔特（或对其遗体施死者交谈）"},{"id":"A2-CUR-02","name":"湖畔传送门守卫战（护送哈尔辛救回赛尼尔）","chapter":"第二幕","places":["a2_lakeside"],"xp":800,"authorXp":400,"weight":3,"category":"精英遭遇","route":"正常探索","shared":null,"mutex":null,"targets":["赛尼尔","哈尔辛","湖畔传送门"],"condition":"抵御4回合海量亡灵与暗影浪潮保住传送门"},{"id":"A2-CUR-03","name":"奥利弗小屋捉迷藏与雷文斯广场精魂合体","chapter":"第二幕","places":["a2_oliver"],"xp":800,"authorXp":400,"weight":3,"category":"同伴任务","route":"正常探索","shared":null,"mutex":null,"targets":["奥利弗","赛尼尔"],"condition":"打破暗影护盾说服奥利弗回归赛尼尔"},{"id":"A2-RTH-01","name":"雷文斯小镇探索、阿拉贝拉寻亲与石匠行会地下室","chapter":"第二幕","places":["a2_reithwin"],"xp":600,"authorXp":300,"weight":2,"category":"支线任务","route":"正常探索","shared":null,"mutex":null,"targets":["阿拉贝拉","石匠行会","雷文斯","雷斯文"],"condition":"护送阿拉贝拉入营、探索石匠行会与莎尔地下祭坛"},{"id":"A2-RTH-02","name":"治疗院：外科医生马鲁斯·索姆与修女团","chapter":"第二幕","places":["a2_house_healing"],"xp":800,"authorXp":400,"weight":3,"category":"精英遭遇","route":"正常探索","shared":"SH-A2-RTH-02","mutex":null,"targets":["马鲁斯"],"condition":"击杀马鲁斯·索姆或通过高DC交涉令修女与马鲁斯自毁"},{"id":"A2-RTH-03","name":"残月酒馆：酒保西奥博尔德·索姆","chapter":"第二幕","places":["a2_waning_moon"],"xp":2500,"authorXp":350,"weight":3,"category":"精英遭遇","route":"全量探索","shared":"SH-A2-RTH-03","mutex":null,"targets":["西奥博尔德","西索博得"],"condition":"击杀西奥博尔德或通过体质/巧手/表演检定令其爆裂自毁"},{"id":"A2-RTH-04","name":"雷文斯征收所：税吏格灵哥斯·索姆","chapter":"第二幕","places":["a2_tollhouse"],"xp":2500,"authorXp":350,"weight":3,"category":"精英遭遇","route":"全量探索","shared":"SH-A2-RTH-04","mutex":null,"targets":["格灵哥斯"],"condition":"击碎浮空头骨削甲击杀或交涉令其自我崩溃"},{"id":"A2-RTH-05","name":"荒野探索事件（彼界之人审判/潜行枯萎树精/鱼人伏击）","chapter":"第二幕","places":["a2_reithwin"],"xp":2500,"authorXp":350,"weight":2,"category":"支线任务","route":"全量探索","shared":null,"mutex":null,"targets":["彼界之人","树精","鱼人"],"condition":"完成彼界之人审判、清剿枯萎树精首领与诅咒鱼人"},{"id":"A2-MNR-01","name":"月出之塔初访：晋见凯瑟里克与明萨拉受审","chapter":"第二幕","places":["a2_moonrise"],"xp":1380,"authorXp":4000,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["凯瑟里克","明萨拉","月出之塔"],"condition":"目击凯瑟里克不死之身、接下泽'瑞尔寻找巴萨扎尔的差事"},{"id":"A2-MNR-02","name":"月出之塔地牢：营救明萨拉（若第一章存活）","chapter":"第二幕","places":["a2_dungeon"],"xp":600,"authorXp":300,"weight":2.5,"category":"营救","route":"正常探索","shared":null,"mutex":null,"targets":["明萨拉"],"condition":"欺瞒/击杀审讯官并将明萨拉安全护送出塔招募入队"},{"id":"A2-MNR-03","name":"月出之塔地牢：营救铁手侏儒（乌尔布伦）与提夫林囚犯","chapter":"第二幕","places":["a2_dungeon"],"xp":900,"authorXp":450,"weight":2.5,"category":"营救","route":"正常探索","shared":null,"mutex":null,"targets":["乌尔布伦","铁手侏儒","提夫林"],"condition":"击杀典狱长与探知之眼，或后墙凿洞乘船全部安全撤至旅店"},{"id":"A2-MNR-04","name":"塔内情报收集（巴萨扎尔房间/凯瑟里克卧室信件/削弱守军）","chapter":"第二幕","places":["a2_moonrise","a2_rooftop"],"xp":600,"authorXp":300,"weight":2.5,"category":"潜入解决","route":"正常探索","shared":"SH-A2-MNR-PRECLEAR","mutex":null,"targets":["凯瑟里克信件","巴萨扎尔","巴尔萨泽","月出之塔守军"],"condition":"阅读《致凯瑟里克的信》解锁劝降前置、安抚侍从或暗杀孤立守卫"},{"id":"A2-GAU-01","name":"索姆大陵墓解谜与进入莎尔试炼场","chapter":"第二幕","places":["a2_mausoleum"],"xp":1310,"authorXp":3800,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["索姆大陵墓","莎尔试炼场"],"condition":"开启通往莎尔试炼场的石门"},{"id":"A2-GAU-02","name":"莎尔试炼场：会面巴萨扎尔与三项莎尔试炼+静默图书馆","chapter":"第二幕","places":["a2_gauntlet"],"xp":2245,"authorXp":6500,"weight":4,"category":"主线任务","route":"主线直推","shared":null,"mutex":null,"targets":["莎尔试炼","静默图书馆"],"condition":"完成轻步/同我/信仰跃步三试炼，并于静默图书馆击败黑暗法官取得暗夜之矛"},{"id":"A2-GAU-03","name":"奥顿恶魔尤格与鼠群契约（拉斐尔/阿斯代伦线）","chapter":"第二幕","places":["a2_gauntlet","a2_shadowfell"],"xp":800,"authorXp":400,"weight":3,"category":"同伴任务","route":"正常探索","shared":"SH-A2-GAU-03","mutex":null,"targets":["尤格","鼠群契约"],"condition":"击杀尤格、说服尤格自尽，或杀光最后一只黑暗法官老鼠助其破契"},{"id":"A2-SHF-01","name":"堕影冥界：巴萨扎尔决战（若此前存活）","chapter":"第二幕","places":["a2_shadowfell","a2_gauntlet"],"xp":1895,"authorXp":5500,"weight":4.5,"category":"首领战","route":"主线直推","shared":null,"mutex":"MUTEX-A2-NIGHTSONG","targets":["巴萨扎尔","巴尔萨泽"],"condition":"击败召唤大批不死生物的死灵法师巴萨扎尔（或交出艾琳）"},{"id":"A2-SHF-02","name":"暗夜之歌终极抉择（释放艾琳女士 / 影心叛离莎尔）","chapter":"第二幕","places":["a2_shadowfell"],"xp":2245,"authorXp":6500,"weight":5,"category":"剧情里程碑","route":"主线直推","shared":null,"mutex":"MUTEX-A2-NIGHTSONG","targets":["艾琳","暗夜之歌"],"condition":"释放艾琳女士破除凯瑟里克不死之身，触发艾琳飞向月出之塔"},{"id":"A2-SHF-03","name":"暗夜之歌黑暗线（影心成为黑暗法官 / 交出艾琳·互斥备选）","chapter":"第二幕","places":["a2_shadowfell","a2_moonrise"],"xp":2245,"authorXp":6500,"weight":5,"category":"剧情里程碑","route":"互斥备选线","shared":null,"mutex":"MUTEX-A2-NIGHTSONG","targets":["艾琳","暗夜之歌"],"condition":"终焉光芒旅店屏障崩溃，触发黑暗法官或教团内应分支"},{"id":"A2-AST-01","name":"强攻月出之塔一层大厅（泽'瑞尔与教团主力）","chapter":"第二幕","places":["a2_moonrise"],"xp":2000,"authorXp":5800,"weight":4.5,"category":"首领战","route":"主线直推","shared":"SH-A2-MNR-PRECLEAR","mutex":null,"targets":["泽'瑞尔","泽瑞尔","教团主力"],"condition":"击败门徒泽'瑞尔及大厅教团主力（若此前已提前暗杀清空则直接结算）"},{"id":"A2-AST-02","name":"月出之塔屋顶初战：凯瑟里克·索姆","chapter":"第二幕","places":["a2_rooftop"],"xp":2140,"authorXp":6200,"weight":4.5,"category":"首领战","route":"主线直推","shared":null,"mutex":null,"targets":["凯瑟里克"],"condition":"将凯瑟里克打至40%血量以下迫其召唤触手撤入空心塔"},{"id":"A2-COL-01","name":"夺心魔殖民地探索与多方营救（米佐拉/泽夫洛/我们）","chapter":"第二幕","places":["a2_colony"],"xp":900,"authorXp":450,"weight":2.5,"category":"营救","route":"正常探索","shared":null,"mutex":null,"targets":["米佐拉","泽夫洛","赛夫洛","噬脑怪"],"condition":"清剿死灵实验室与营房，决定米佐拉命运并解救泽夫洛等孵化舱囚徒"},{"id":"A2-COL-02","name":"殖民地骨坛：凯瑟里克人形阶段与解救艾琳","chapter":"第二幕","places":["a2_colony"],"xp":2000,"authorXp":5800,"weight":6,"category":"章节首领","route":"主线直推","shared":"SH-A2-COL-02","mutex":null,"targets":["凯瑟里克","艾琳"],"condition":"解救灵魂牢笼中的艾琳破除无敌并击败凯瑟里克人形，或DC18劝降直接跳段"},{"id":"A2-COL-03","name":"殖民地终战：米尔寇的使徒（神性化身）","chapter":"第二幕","places":["a2_colony"],"xp":2935,"authorXp":8500,"weight":6,"category":"章节首领","route":"主线直推","shared":null,"mutex":null,"targets":["米尔寇"],"condition":"击败米尔寇使徒并拾取凯瑟里克的耐色石"},{"id":"A2-END-01","name":"第二章收官：月出之塔战后集会、守墓人灵魂之问与启程官道","chapter":"第二幕","places":["a2_exit","a2_moonrise"],"xp":1795,"authorXp":5200,"weight":5,"category":"剧情里程碑","route":"主线直推","shared":null,"mutex":null,"targets":["官道","博德之门","战后集会"],"condition":"见证幽影诅咒消散（若完成哈尔辛线）、触发守墓人灵魂对话、向博德之门进发"}],"routeSummary":[{"id":"ROUTE-MAIN-A1","label":"主线直推路线（第一章）","type":"Compact路线试算","act":"第一幕","rawCount":"12条主线核心事件","rawActXp":"12400","rawTotal":"12400","claimedLevel":"Lv.5","compactLevel":7,"selectedActXp":5205,"grossSelectedXp":5205,"netSelectedXp":5205,"selectedLevel":5,"selectedCount":12,"notes":"仅走主线必经节点（林地→地精营地三首领→跨幕），跳过可选支线与双区域全清。"},{"id":"ROUTE-MAIN-A2","label":"主线直推路线（第二章）","type":"Compact路线试算","act":"第二幕","rawCount":"14条主线核心事件","rawActXp":"74500","rawTotal":"86900","claimedLevel":"Lv.11","compactLevel":17,"selectedActXp":25710,"grossSelectedXp":30915,"netSelectedXp":30915,"selectedLevel":11,"selectedCount":14,"notes":"直推旅店→月出初访→莎尔试炼→暗夜之歌→攻塔屋顶→殖民地米尔寇使徒，为第三幕留出 Lv.11→19 空间。"},{"id":"ROUTE-NORM-A1","label":"正常探索路线（第一章）","type":"Compact路线试算","act":"第一幕","rawCount":"33条常规探索事件（含单侧深区）","rawActXp":"30800","rawTotal":"30800","claimedLevel":"Lv.7","compactLevel":11,"selectedActXp":12935,"grossSelectedXp":12935,"netSelectedXp":12935,"selectedLevel":7,"selectedCount":33,"notes":"完成主线与多数地表/幽暗地域/养育间重点任务，所有互斥组仅计单线。"},{"id":"ROUTE-NORM-A2","label":"正常探索路线（第二章）","type":"Compact路线试算","act":"第二幕","rawCount":"24条常规探索事件","rawActXp":"78200","rawTotal":"109000","claimedLevel":"Lv.13","compactLevel":18,"selectedActXp":33110,"grossSelectedXp":46045,"netSelectedXp":45445,"selectedLevel":13,"selectedCount":24,"notes":"含解除幽影诅咒、月出地牢营救、尤格与殖民地营救，严格控制在 Lv.13，避免第二章满级溢出。"},{"id":"ROUTE-FULL-A1","label":"全量探索路线（第一章）","type":"Compact路线试算","act":"第一幕","rawCount":"40条非互斥事件（幽暗地域+山隘全清）","rawActXp":"35000","rawTotal":"35000","claimedLevel":"Lv.8","compactLevel":11,"selectedActXp":14700,"grossSelectedXp":14700,"netSelectedXp":14700,"selectedLevel":8,"selectedCount":40,"notes":"同时折返探索幽暗地域与山隘全事件，排除互斥备选线（A1-GOB-06）。"},{"id":"ROUTE-FULL-A2","label":"全量探索路线（第二章）","type":"Compact路线试算","act":"第二幕","rawCount":"28条非互斥事件","rawActXp":"79550","rawTotal":"114550","claimedLevel":"Lv.14","compactLevel":19,"selectedActXp":43010,"grossSelectedXp":57710,"netSelectedXp":57110,"selectedLevel":14,"selectedCount":28,"notes":"全清雷文斯三索姆与荒野事件，排除互斥备选线（A2-INN-03、A2-SHF-03），精确落位 Lv.14。"},{"id":"MUTEX-A1-GROVE-VS-GOBLIN","label":"翠绿林地保卫线 vs 协助明萨拉屠杀林地线","type":"永久互斥组","act":"第一幕","rawCount":"A1-GOB-02/03/04/05 vs A1-GOB-06","rawActXp":"二选一","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"同一周目仅可结算保卫林地线或屠杀林地线其一；若屠杀林地前已暗杀部分地精首领，仅按实际击杀项补差，不得双线全额叠加。"},{"id":"MUTEX-A1-KARLACH-ANDERS","label":"助卡菈克杀安德斯 vs 替安德斯杀卡菈克","type":"永久互斥组","act":"第一幕","rawCount":"A1-RSN-01 vs A1-RSN-01B","rawActXp":"二选一","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"晋升之路二选一冲突，命中同一事件池仅发 1 次奖励。"},{"id":"MUTEX-A1-SPAW-VS-GLUT","label":"蕈人王斯伯线 vs 格拉特夺权线","type":"永久互斥组","act":"第一幕","rawCount":"A1-UD-02 vs A1-UD-02B","rawActXp":"二选一","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"灰矮人清剿后若格拉特发动叛变，仅作单次分支结算，不重复发放双倍阵营任务XP。"},{"id":"MUTEX-A2-ISOBEL","label":"保卫伊索贝尔 vs 协助马库斯掳走伊索贝尔","type":"永久互斥组","act":"第二幕","rawCount":"A2-INN-02 vs A2-INN-03","rawActXp":"二选一","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"旅店二楼冲突仅结算一次（保卫成功或陷落掳走二选一）。"},{"id":"MUTEX-A2-NIGHTSONG","label":"释放艾琳女士 vs 黑暗法官击杀/交出艾琳","type":"永久互斥组","act":"第二幕","rawCount":"A2-SHF-01/02 vs A2-SHF-03","rawActXp":"二选一","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"堕影冥界终局抉择仅结算一条结果；若在试炼场已提前击杀巴萨扎尔，冥界内不再触发 A2-SHF-01。"},{"id":"NON-MUTEX-UD-PASS","label":"幽暗地域与山隘双向折返探索","type":"非互斥折返声明","act":"第一幕","rawCount":"A1-UD-01~A1-GRY-04 与 A1-PAT-01~A1-PAS-03","rawActXp":"允许全拿","rawTotal":"可叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"【明确禁止设为永久互斥】玩家可先清幽暗地域与复仇之炉，再折返山隘探索养育间（或反之），直至进入堕影冥界前均可自由折返。"},{"id":"SH-GLOBAL-NONCOMBAT-KILL","label":"交涉/潜行/非致命击晕后再补刀防重（含明萨拉击晕）","type":"共享防重池","act":"一至二幕","rawCount":"所有带 共享奖励ID 的事件（含 A1-GOB-03、A2-ENT-02、A2-RTH-02/03/04、A2-COL-02）","rawActXp":"单池单次","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"通过谈判、欺骗、潜入、劝降或非致命击晕解决目标时全额发放该事件奖励；事后回头补刀击杀同一批敌人/首领不再重复发放XP。"},{"id":"SH-A2-MNR-PRECLEAR","label":"月出之塔提前暗杀削弱 vs 正面攻塔总攻防重","type":"共享防重池","act":"第二幕","rawCount":"A2-MNR-04 与 A2-AST-01","rawActXp":"按池扣减","rawTotal":"不叠加","claimedLevel":"-","compactLevel":null,"selectedActXp":null,"grossSelectedXp":null,"netSelectedXp":null,"selectedLevel":null,"selectedCount":null,"notes":"攻塔前逐间潜行清理的敌军与泽瑞尔直接计入月出之塔战斗池，攻塔战不再为已阵亡敌军重复发奖，同时完整保留玩家的提前削弱优势。"}],"source":[{"name":"03_第一二章经验事件正式表.json","sha256":"a85cde59813fcbbb5a0fa63d3fc3bffbc65ccdcdaada9bed2f38910b7578ce3f"},{"name":"04_经验互斥与共享奖励.csv","sha256":"4396d8af91ceb01bda2d3f84728d691b6aa9c7d13ee42e0d850c000970825ffa"}]});
+
 function xpThreshold(level, rules) {
   return rules.xpTable.find(item => item.level === level)?.nextXp ?? 0;
 }
 
 function settleExperience(actor, rules) {
+  const levelLimit = growthLevelLimit(rules);
   const old = actor.经验 ?? baseExperience();
   let remaining = old.当前经验;
   let pending = Math.min(old.可用升级, Math.max(0, levelLimit - actor.等级));
@@ -1355,6 +2277,175 @@ function advanceFactionsAfterUpdate(state, before) {
 // Authoritative ancestry parser, mechanical racial rules, and DM/HUD projections.
 // Derived purely from canonical actor fields (actor.种族 / 等级 / 六维属性) so old saves need no migration.
 
+
+function makeRaceEngine(){
+ const prefix='种族·';
+ const source={
+  elf: 'https://baldursgate3.game/',
+  dragon: 'https://baldursgate3.game/news/community-update-20-a-dragonborn-a-half-orc-a-monk-walk-into-a-tavern_76',
+  dragonPatch: 'https://forums.larian.com/ubbthreads.php?Number=886533&ubb=showflat',
+  dragonTabletop: 'https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races',
+ };
+ const key=value=>String(value??'').normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
+ const variantFamilies=new Map(Object.entries({
+  '人类':['标准人类','变体人类'],'精灵':['高精灵','木精灵','雅灵','影灵','海精灵'],
+  '卓尔':['席德瑞恩卓尔','罗丝誓约卓尔'],'半精灵':['半高精灵','半木精灵','半卓尔'],
+  '提夫林':['阿斯蒙蒂斯提夫林','梅菲斯特提夫林','扎瑞尔提夫林'],
+  '吉斯洋基人':['吉斯洋基人','吉斯泽莱人'],'半兽人':['标准半兽人'],'半身人':['轻足半身人','壮心半身人','鬼智半身人'],
+  '矮人':['黄金矮人','盾矮人','灰矮人','杜尔加'],'侏儒':['地底侏儒','森林侏儒','岩侏儒'],
+  '龙裔':['红龙裔','金龙裔','黄铜龙裔','蓝龙裔','青铜龙裔','黑龙裔','赤铜龙裔','紫铜龙裔','绿龙裔','银龙裔','白龙裔','白色龙裔'],
+ }));
+ const tags=actor=>{
+  const parts=String(actor?.种族??'').split(/[（()）·/、]/u).map(key).filter(Boolean), base=parts[0];
+  if(!base)return new Set();
+  const known=variantFamilies.get(base);
+  const sub=parts[1];
+  return new Set([base,...(known?.includes(sub)?[sub]:[])]);
+ };
+ const spell=(name,level,ability,options={})=>({name,level,ability,isSpell:true,rest:options.rest??'长休',...options});
+ const drow=[spell('舞光术',1,'魅力',{unlimited:true}),spell('妖火',3,'魅力'),spell('黑暗术',5,'魅力')];
+ const th=spell('奇术',1,'魅力',{unlimited:true});
+ const hand=(ability='智力',options={})=>spell('法师之手',1,ability,{unlimited:true,...options});
+ const dragons=[
+  ['红龙裔','fire-red','火焰','锥形',[]],['金龙裔','fire-gold','火焰','锥形',[]],
+  ['黄铜龙裔','fire-brass','火焰','直线',[]],['蓝龙裔','lightning-blue','闪电','直线',[]],
+  ['青铜龙裔','lightning-bronze','闪电','直线',[]],['黑龙裔','acid-black','强酸','直线',[]],
+  ['赤铜龙裔','acid-copper','强酸','直线',['紫铜龙裔']],['绿龙裔','poison-green','毒素','锥形',[]],
+  ['银龙裔','cold-silver','寒冷','锥形',[]],['白龙裔','cold-white','寒冷','锥形',['白色龙裔']]
+ ];
+ const level=actor=>Math.max(1,Math.min(20,Number(actor?.等级)||1));
+ const racialRows=actor=>{
+  const t=tags(actor), has=(...names)=>names.some(n=>t.has(key(n)));
+  const dragon=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
+  if(dragon)return [{id:'draconic-breath',name:'龙息',aliases:['吐息','喷吐'],level:1,ability:'体质',rest:'短休',isSpell:false}];
+  if(has('卓尔','罗丝誓约卓尔','席德瑞恩卓尔','半卓尔'))return drow;
+  if(has('阿斯蒙蒂斯提夫林'))return [th,spell('炼狱叱喝',3,'魅力'),spell('黑暗术',5,'魅力')];
+  if(has('梅菲斯特提夫林'))return [hand('魅力'),spell('燃烧之手',3,'魅力'),spell('火焰刀',5,'魅力')];
+  if(has('扎瑞尔提夫林'))return [th,spell('炽焰斩',3,'魅力'),spell('烙印斩',5,'魅力')];
+  if(has('吉斯泽莱人'))return [];
+  if(has('吉斯洋基人'))return [hand('智力',{unlimited:false,rest:'短休'}),spell('强化跳跃',3,'智力',{aliases:['跳跃术']}),spell('迷踪步',5,'智力'),
+   {id:'astral-knowledge',name:'星界知识',level:1,rest:'长休',isSpell:false}];
+  if(has('森林侏儒'))return [spell('动物交谈',1,'无')];
+  if(has('灰矮人','杜尔加'))return [spell('变巨术',3,'无'),spell('隐形术',5,'无',{unmanaged:true,detail:'不耗法术位；战外随意、战内次数由DM按遭遇判定'})];
+  return [];
+ };
+ function renderFacts(actor){
+  const t=tags(actor),has=(...names)=>names.some(n=>t.has(key(n)));
+  const dr=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
+  const out=[];
+  const gnome=has('侏儒','岩侏儒','地底侏儒','森林侏儒','斯奈布力');
+  const dwarf=has('矮人','盾矮人','黄金矮人','灰矮人','杜尔加');
+  const drow=has('卓尔','罗丝誓约卓尔','席德瑞恩卓尔');
+  const halfelf=has('半精灵','半高精灵','半木精灵','半卓尔');
+  const elf=has('精灵','高精灵','木精灵');
+  const tiefling=has('提夫林','阿斯蒙蒂斯提夫林','梅菲斯特提夫林','扎瑞尔提夫林');
+  const halfling=has('半身人','轻足半身人','壮心半身人');
+  const human=has('人类','标准人类','变体人类');
+  const gith=has('吉斯洋基人')&&!has('吉斯泽莱人'), orc=has('半兽人','标准半兽人');
+  if([dr,gnome,dwarf,drow,halfelf,elf,tiefling,halfling,human,gith,orc].some(Boolean)){
+   const small=gnome||halfling;
+   out.push((small?'小型':'中型')+'／移动 '+(has('木精灵','半木精灵')?10.5:small||dwarf?7.5:9)+'米');
+  }
+  if(dr){
+   const dice=level(actor)>=16?'5d6':level(actor)>=11?'4d6':level(actor)>=6?'3d6':'2d6';
+   out.push(dr[2]+'抗性；'+dr[3]+'龙息（动作，'+dice+'，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）');
+  }
+  if(drow||has('灰矮人','地底侏儒'))out.push('卓越黑暗视觉24米；不穿透魔法黑暗');
+  else if(gnome||dwarf||halfelf||elf||tiefling||orc)out.push('黑暗视觉12米；不穿透魔法黑暗');
+  if(elf||halfelf||drow)out.push('对抗魅惑豁免优势；魔法不能令其入睡');
+  if(halfling)out.push('对抗恐惧豁免优势');
+  if(tiefling)out.push('火焰抗性');
+  if(dwarf||has('壮心半身人'))out.push('毒素抗性；对抗中毒豁免优势');
+  if(gnome)out.push('智力、感知、魅力豁免优势');
+  if(has('岩侏儒'))out.push('历史检定按双倍熟练');
+  if(has('地底侏儒'))out.push('隐匿检定优势');
+  if(gith)out.push('星界知识选择一项属性，相关技能熟练至下次长休；法师之手无形');
+  if(orc)out.push('坚韧不屈：非即死的归零伤害后剩1生命，长休一次；近战武器重击多投一枚武器伤害骰（DM裁决）');
+  return out;
+ }
+ function acknowledgedRest(kind,input,reply){
+  const intent=String(input??'');
+  const requested=kind==='长休'?/(?:长休|就寝|扎营(?:休息|过夜)|睡到|过夜|休息一晚)/u:/(?:短休|休息一小时|歇息一小时)/u;
+  if(!requested.test(intent)||/(?:如果|要不要|能否|可以吗|打听|取消|不长休|不短休|没有)/u.test(intent))return false;
+  const done=kind==='长休'?/(?:完成了?长休|长休结束|休息了一夜|睡到清晨|一夜安眠|从睡梦中醒来)/u:/(?:完成了?短休|短休结束|休息了一个小时|歇息了一个小时)/u;
+  return String(reply??'').replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'').split(/[。！？；\r\n]/u).some(x=>done.test(x)&&!/(?:未|没有|如果|据说|试图|打算|可能)/u.test(x));
+ }
+ function checkMode(race,check){
+  const t=tags({种族:race}),is=(...ns)=>ns.some(n=>t.has(n));
+  if(check==='隐匿'&&is('地底侏儒','斯奈布力'))return '地底侏儒隐匿优势';
+  if(/^(智力|感知|魅力)豁免$/u.test(check)&&is('侏儒','地底侏儒','森林侏儒','岩侏儒','斯奈布力'))return '侏儒狡黠';
+  if(check==='恐惧豁免'&&is('轻足半身人','壮心半身人','半身人'))return '半身人勇敢';
+  if(check==='魅惑豁免'&&is('精灵','高精灵','木精灵','卓尔','罗丝誓约卓尔','席德瑞恩卓尔','半精灵','半高精灵','半木精灵','半卓尔','灰矮人'))return '种族魅惑豁免优势';
+  if(check==='麻痹豁免'&&is('灰矮人','杜尔加'))return '灰矮人麻痹豁免优势';
+  return null;
+ }
+ const managed=name=>typeof name==='string'&&name.startsWith(prefix);
+ const poolName=row=>prefix+row.name;
+ const unlocked=actor=>racialRows(actor).filter(x=>x.level<=level(actor));
+ const isRecord=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ function sync(actor,old=actor,rest=null){
+  if(!isRecord(actor))return actor;
+  const rows=unlocked(actor).filter(row=>!row.unlimited&&!row.unmanaged);
+  const current=actor.职业资源??{};
+  if(!rows.length&&!Object.keys(current).some(managed))return actor;
+  const pools=Object.fromEntries(Object.entries(current).filter(([name])=>!managed(name)));
+  for(const row of rows){
+   const name=poolName(row), prior=old?.职业资源?.[name];
+   const remaining=prior===undefined?1:prior?.上限===1&&Number.isSafeInteger(prior?.剩余)?Math.max(0,Math.min(1,prior.剩余)):0;
+   pools[name]={上限:1,恢复:row.rest,剩余:rest==='长休'||rest==='短休'&&row.rest==='短休'?1:remaining};
+  }
+  return {...actor,职业资源:pools};
+ }
+ const knownAncestry=actor=>typeof actor?.种族==='string'&&actor.种族.trim()&&!/^(待定|未知)$/u.test(actor.种族.trim());
+ function lockIdentity(actor,prior){
+  if(!actor||!knownAncestry(prior)||actor.种族===prior.种族)return actor;
+  // This is biological ancestry, not the current disguise, form, origin, or a lich ritual state.
+  return {...actor,种族:prior.种族};
+ }
+ function stateSync(state,before=state){
+  if(!state?.主角)return state;
+  const allies=state.同伴档案??{};
+  const normalize=(actor,old)=>sync(lockIdentity(actor,old),old??null);
+  return {...state,主角:normalize(state.主角,before?.主角),同伴档案:Object.fromEntries(Object.entries(allies).map(([id,a])=>[id,normalize(a,before?.同伴档案?.[id])]))};
+ }
+ const available=(row,actor,inCombat)=>row.unlimited||row.outsideCombatUnlimited&&!inCombat||(actor?.职业资源?.[poolName(row)]?.剩余??1)>0;
+ const aliases=row=>[row.name,...(row.aliases??[])];
+ function validExpense(event,actor,clause,reply,inCombat,id){
+  if(!clause||event.数量!==1)return false;
+  const row=unlocked(actor).find(r=>!r.unlimited&&!r.unmanaged&&poolName(r)===event.资源);
+  if(!row||!available(row,actor,inCombat)||row.outsideCombatUnlimited&&!inCombat)return false;
+  const evidence=String(event.依据??'').trim().replace(/[。！？；.!?;]+$/u,'').trimEnd();
+  const factual=String(reply??'').replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'');
+  if(!factual.includes(evidence))return false;
+  const body=clause.body.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'');
+  if(/(?:如果|据说|打算|未能|并未|没能|试图|准备|能否|拟|可能|将要|想要|取消|没有|失败于施放)/u.test(body))return false;
+  const names=id==='主角'?['你','玩家','主角',actor?.姓名]:[id,actor?.姓名];
+  return names.some(n=>n&&body.includes(n))&&aliases(row).some(n=>body.includes(n))&&/(?:施放|施展|使出|发动|释放|喷吐|唤起|催动|呼出|喷出|唤醒|启用)/u.test(body);
+ }
+ function prompt(actor){
+  if(!actor?.种族)return [];
+  const active=unlocked(actor),inCombat=true;
+  const abilities=active.map(row=>{
+   const ability=row.ability==='无'||!row.ability?'':'（'+row.ability+'）';
+   const displayName=[row.name,ability].join('');
+   if(row.unmanaged)return [displayName,row.detail].join(' ');
+   if(row.unlimited)return [displayName,'不占位'].join(' ');
+   const remaining=available(row,actor,inCombat)?'1/1':'0/1';
+   const label='【'+poolName(row)+'】';
+   const note=row.outsideCombatUnlimited?'；非战斗不消耗':'';
+   return [displayName,remaining,row.rest,note,label].filter(Boolean).join(' ');
+  });
+  return [...renderFacts(actor),...abilities];
+ }
+ function essenceSpell(actor,item,combat=true){
+  const n=key(item?.plainName??item?.name).split('(')[0];
+  return unlocked(actor).some(r=>r.isSpell&&!r.unmanaged&&aliases(r).some(v=>key(v)===n)&&available(r,actor,combat));
+ }
+ return {source,dragons,racialRows,renderFacts,checkMode,managed,poolName,sync,stateSync,knownAncestry,acknowledgedRest,validExpense,prompt,essenceSpell};
+}
+
+const bg3Race=makeRaceEngine();
+function bg3RaceInitialPools(classes,abilities,rules,feats,race){const base=combatPools(classes,abilities,rules,{},feats);return {...base,职业资源:bg3Race.sync({等级:1,种族:race,职业资源:base.职业资源}).职业资源};}
 let configuredRaceCatalog = [];
 
 function compactRaceCatalog(raceGroups) {
@@ -1500,7 +2591,7 @@ function racialHpPerLevel(raceValue) {
 function racialInitiativeBonus(actor) {
   const { tags } = parseAncestry(actor?.种族 ?? actor?.race, actor?.subrace);
   if (!tags.has('兔人')) return 0;
-  return 2 + Math.floor(((actor?.等级 ?? 1) - 1) / 4);
+  return growthProficiency(actor?.等级);
 }
 
 function hasHalflingLucky(raceValue) {
@@ -1520,6 +2611,7 @@ const poisonResistAncestries = ['矮人', '黄金矮人', '盾矮人', '灰矮�
 
 function racialCheckAdvantage(raceValue, check) {
   if (!raceValue || !check) return null;
+  const newMode=bg3Race.checkMode(raceValue,check);if(newMode)return newMode;
   const { tags } = parseAncestry(raceValue);
   if (check === '隐匿') {
     if (tags.has('轻足半身人')) return '轻足半身人隐匿优势';
@@ -1627,7 +2719,7 @@ function racialMechanicalHighlights(actor) {
   if (poisonAdv) items.push(poisonAdv);
   const deathAdv = racialCheckAdvantage(raceValue, '死亡豁免');
   if (deathAdv) items.push(deathAdv);
-  return items;
+  return [...new Set([...items,...bg3Race.prompt(actor)])];
 }
 
 function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
@@ -1641,7 +2733,7 @@ function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
   const parts = [
     raceValue,
     ...textParts,
-    mechanical.length ? '程序已联动：' + mechanical.join('；') : '',
+    mechanical.length ? '种族规则与可用资源（未自动化的效果由DM判定）：' + mechanical.join('；') + '。实际使用有次数的血统能力，提交「消耗资源」（职业资源、准确【种族·名称】、数量1，正文含角色与已发动行为），不扣职业法术位；若另用本职法术位，按职业正常结算。' : '',
   ].filter(Boolean);
   return parts.length > 1 ? parts.join(' ｜ ') : '';
 }
@@ -1664,6 +2756,14 @@ configureRaceCatalog(ctx.rules.raceCatalog ?? []);
 
 const legacyHitPoints = { 健康:10, 轻伤:7, 重伤:3, 濒死:0, 未知:10 };
 const pactPrefix = '契约法术位';
+const bg3SpellRings = '一二三四五六七八九';
+const bg3ArcanumSuffix = '〔秘法奥秘〕';
+const bg3ArcanumRanks = level => [6,7,8,9].filter(rank => level >= 2*rank-1);
+const bg3ArcanumName = rank => '秘法奥秘（'+bg3SpellRings[rank-1]+'环）';
+const bg3ArcanumNameRank = str => Number(str.match(/（([6-9])环）〔秘法奥秘〕$/u)?.[1] || 0);
+const bg3ArcanumPoolRank = str => {const n=str.match(/^秘法奥秘（([六七八九])环）$/u)?.[1];return n?bg3SpellRings.indexOf(n)+1:0;};
+function bg3MaxTrackSpell(name,career,rules){const row=rules?.spellSlotTables?.[castingTrack(name,career,rules)]?.[career.等级]??{}; return Math.max(0,...Object.entries(row).filter(([,v])=>v>0).map(([k])=>bg3SpellRings.indexOf(k.match(/([一二三四五六七八九])环/u)?.[1]??'无')+1));}
+function bg3HasArcanum(actor,item){return Boolean(item&&actor) && bg3ArcanumRanks(actor.职业等级?.邪术师?.等级??0).includes(item.spellLevel) && actor.已掌握法术与特性?.includes(item.name+bg3ArcanumSuffix);}
 
 const sorcererMetamagicLevel = 2;
 const isMetamagic = item => item.school === '超魔';
@@ -1734,9 +2834,17 @@ function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
   if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
+  if(name==='地狱骑士'&&rules.classProgression?.[name]?.architectOfRuin&&career.等级>=3&&["筑灭师","契约建筑师"].includes(subclass))return 'illArchitect';
+  if (['枪手','铳士'].includes(name) && rules.classProgression[name]?.spellslingerThirdCaster===true && career.等级>=3 && ['魔导符文枪手','魔弹客'].includes(subclass)) return 'third';
   return rules.classProgression[name]?.casterType;
 }
 
+function r22aProfaneSoul(career,rules){
+  const name=(career?.子职??'').split(/[（(]/u)[0].trim();
+  return rules.classProgression?.血猎手?.profaneSoulPact===true &&
+    career?.等级>=3 && ['亵渎之魂教团','渎魂圣约'].includes(name);
+}
+const r22aProfaneRanks = (level)=>level<6?[1,1]:level<7?[1,2]:level<13?[2,2]:level<19?[3,2]:[4,2];
 function spellSlotLimits(classes, rules) {
   const tables = rules.spellSlotTables;
   const standard = [];
@@ -1745,8 +2853,13 @@ function spellSlotLimits(classes, rules) {
     const track = castingTrack(name,career,rules);
     const level = career.等级;
     if (track === 'pact') {
-      for (const [slot, max] of Object.entries(tables.pact[level] ?? {})) limits[slot] = (limits[slot] ?? 0) + max;
-    } else if (['full','half','half_artificer','third'].includes(track)) {
+      const combined = name==='邪术师' && r22aProfaneSoul(classes.血猎手,rules)
+        ? Math.min(20,level+Math.floor(classes.血猎手.等级/3)) : level;
+      for (const [slot,max] of Object.entries(tables.pact[combined] ?? {})) limits[slot] = (limits[slot] ?? 0) + max;
+    } else if (name==='血猎手' && !classes.邪术师?.等级 && r22aProfaneSoul(career,rules)){
+      const [rank,max] = r22aProfaneRanks(level);
+      limits[pactPrefix+'（'+['一','二','三','四'][rank-1]+'环）']=max;
+    } else if (['full','half','half_artificer','third','illArchitect'].includes(track)) {
       standard.push({ track, level });
     }
   }
@@ -1762,9 +2875,9 @@ function spellSlotLimits(classes, rules) {
 
 function classResourceLimits(classes, abilities, templates) {
   const limits = {};
-  for (const [name, { 等级:level }] of Object.entries(classes)) {
+  for (const [name, { 等级:level, 子职:subclass }] of Object.entries(classes)) {
     for (const resource of templates[name] ?? []) {
-      if (resource.minLevel > level) continue;
+      if (resource.minLevel > level || resource.knownSubclasses && !resource.knownSubclasses.includes(subclass?.split(/[（(]/u)[0].trim())) continue;
       const milestone = Object.keys(resource.maxByLevel ?? {}).map(Number).filter(lv => lv <= level).at(-1);
       const 上限 = resource.abilityMod ? Math.max(resource.minMax ?? 0,combatAbilityModifier(abilities[resource.abilityMod])) :
         resource.perLevel ? level * resource.perLevel : resource.maxByLevel?.[milestone] ?? 0;
@@ -1792,6 +2905,9 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const oldResources = previous.职业资源 ?? {};
   const templates = rules.classResourceTemplates;
   const resourceLimits = classResourceLimits(classes,abilities,templates);
+  for (const rank of bg3ArcanumRanks(classes.邪术师?.等级 ?? 0)) {
+    if ((previous.已掌握法术与特性 ?? []).some(name => bg3ArcanumNameRank(name) === rank)) resourceLimits[bg3ArcanumName(rank)]={上限:1,恢复:'长休'};
+  }
   const lucky = rules.featSubChoices?.lucky?.resourceGrant;
   if (lucky && feats.some(name => name.split(/[（(]/)[0].trim() === '幸运')) {
     resourceLimits[lucky.name] = { 上限:lucky.max, 恢复:lucky.rest };
@@ -1799,13 +2915,13 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const 职业资源 = Object.fromEntries(Object.entries(resourceLimits).map(([name, pool]) =>
     [name,{ ...pool, 剩余:Math.max(0,pool.上限 - spent(oldResources[name])) }]));
   const managed = new Set(Object.values(templates).flat().map(resource => resource.name));
-  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name))), ...职业资源 } };
+  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name) && !bg3ArcanumPoolRank(name))), ...职业资源 } };
 }
 
 function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
   const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0) + racialHpPerLevel(race));
   return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds,race),
-    ...combatPools(classes,abilities,rules,{},feats) };
+    ...bg3RaceInitialPools(classes,abilities,rules,feats,race) };
 }
 
 function upgradedCombatStats(actor, className, classes, abilities, feat, rules) {
@@ -1824,11 +2940,12 @@ function trackedCombatLimits(actor, rules) {
   const classes = actor.职业等级 ?? {};
   const known = Object.keys(classes).length && Object.keys(classes).every(name => Object.hasOwn(rules.classProgression,name));
   return { hp:actor.规则生命上限,
-    ...(known ? combatPools(classes,actor.六维属性,rules,{},actor.已选专长 ?? []) : {}),
+    ...(known ? combatPools(classes,actor.六维属性,rules,{已掌握法术与特性:actor.已掌握法术与特性},actor.已选专长 ?? []) : {}),
   };
 }
 
 function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
+  if(['等待重塑','永久死亡'].includes(actor.职业巫妖化?.阶段))return actor;
   const hp = actor.生命值 ?? combatHpFromStatus(actor[statusKey]);
   const restore = (pools, recovers) => Object.fromEntries(Object.entries(pools ?? {}).map(([name,pool]) =>
     [name, long || recovers(name,pool) ? { ...pool, 剩余:pool.上限 } : pool]));
@@ -1836,7 +2953,11 @@ function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
     生命值:{ 当前:long ? Math.max(1,Math.floor(hp.最大*ratio)) : Math.min(hp.最大, hp.当前 + Math.max(1,Math.ceil(hp.最大*ratio))),
       最大:hp.最大, 临时:long ? 0 : hp.临时 },
     法术位:restore(actor.法术位,name => name.startsWith(pactPrefix)),
-    职业资源:restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休'),
+    职业资源:Object.fromEntries(Object.entries(restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休')).map(([name,pool])=>
+      [name,!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
+        ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)}
+        : !long && name==='灵光一闪' && actor.职业等级?.奇械师?.等级>=14
+          ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)} : pool])),
   },statusKey);
 }
 
@@ -2249,7 +3370,7 @@ function gearAttack(actor,slot,companionName) {
   if (rule.pact && actor.职业等级?.邪术师) options.push('魅力');
   const key = options.reduce((a,b)=>gearAbility(actor,a)>=gearAbility(actor,b)?a:b);
   const mod = Math.floor(((gearAbility(actor,key) ?? 10)-10)/2);
-  const proficient = 2+Math.floor(((actor.等级 ?? 1)-1)/4);
+  const proficient = growthProficiency(actor.等级);
   const profile = equipmentTraining(actor,companionName);
   const training = weaponTrainingStatus(actor,actor.穿戴[slot],profile);
   const mode = ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
@@ -2280,11 +3401,11 @@ function gearPassiveText(actor) {
   if (effects.meleeDamage) lines.push('近战伤害 +'+effects.meleeDamage);
   if (statusPresent(actor,'巨人之力')) lines.push('有效力量 '+gearAbility(actor,'力量'));
   if (effects.spell && actor.六维属性) {
-    const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',
+    const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',死灵领主:'智力',
       牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力'};
     const keys = new Set(Object.keys(actor.职业等级 ?? {}).map(key=>casting[key]).filter(key=>key && Number.isFinite(actor.六维属性[key])));
     for (const key of keys) {
-      const base = 2+Math.floor(((actor.等级 ?? 1)-1)/4)+Math.floor((actor.六维属性[key]-10)/2);
+      const base = growthProficiency(actor.等级)+Math.floor((actor.六维属性[key]-10)/2);
       lines.push(key+'施法合计 命中 '+bonusLabel(base+effects.spell)+' / 豁免 DC '+(8+base));
     }
   }
@@ -3052,6 +4173,7 @@ function displayMapLocation(value) {
 }
 
 function act1PlaceId(scene) {
+  if(act2ColonyScene(scene)) return 'a2_colony';
   if (!scene) return;
   const nodes = Object.values(act1MapPlaces).filter(node => act1MapLayers[node.layer].act === scene.章节);
   const match = name => nodes.find(node => node.aliases.includes(displayMapLocation(name)?.trim()));
@@ -3184,7 +4306,7 @@ function mapProtocol() {
   return places + '\n路线 ID 使用 起点ID___终点ID，限以下方向：' + Object.keys(act1MapRoutes).join('、');
 }
 
-configureAct1Map({"schemaVersion":1,"layers":[{"id":"prologue","title":"序章 · 燃烧的螺壳舰","shortTitle":"螺壳舰","subtitle":"阿弗纳斯上空突围动线","act":"序章"},{"id":"act1_surface","title":"第一幕 · 剑湾地表","shortTitle":"剑湾地表","subtitle":"荒野、林地、商道与山隘","act":"第一幕"},{"id":"act1_underdark","title":"第一幕 · 幽暗地域","shortTitle":"幽暗地域","subtitle":"地底菌林、黑檀湖与古熔炉","act":"第一幕"},{"id":"act2_shadow","title":"第二幕 · 幽影诅咒之地","shortTitle":"幽影诅咒之地","subtitle":"两处入口、终焉光芒与月出之塔","act":"第二幕"},{"id":"act3_rivington","title":"第三幕 · 利文顿","shortTitle":"利文顿","subtitle":"第三幕交接记录","act":"第三幕"}],"nodes":[{"id":"pro_pod","layer":"prologue","name":"夺心魔孵化舱","worldbookId":"WB-LOC-PROLOGUE","aliases":["夺心魔孵化舱","孵化舱","阿弗纳斯·燃烧的螺壳舰"],"x":16,"y":64,"neighbors":[{"to":"pro_balcony","travelTime":"片刻攀行","crossLayer":false,"openCondition":"挣脱孵化舱苏醒后即可沿舱壁坡道登上高台。"}],"heardHint":"船体剧烈震颤，焦烟与暗紫微光从破裂的肉质舱壁间不断涌入。","visitedSummary":"布满紫色脉络的破损舱室，你刚刚从中挣脱跌落。","travelAction":"我折返查看夺心魔孵化舱四周，确认是否还有遗漏的物品或脱险线索。"},{"id":"pro_balcony","layer":"prologue","name":"孵化舱高台","worldbookId":"WB-LOC-PROLOGUE","aliases":["孵化舱高台","孵化舱上层高台","手术高台","螺壳舰高台"],"x":38,"y":36,"neighbors":[{"to":"pro_pod","travelTime":"片刻下行","crossLayer":false,"openCondition":"沿坡道原路返回孵化舱底层。"},{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"穿过高台尽头撕裂的舱门即可踏上外舷甲板。"}],"heardHint":"上方血肉斜坡通往一处高台，隐约传来细碎而奇异的震动与低语。","visitedSummary":"俯瞰孵化舱的血肉手术台，尽头豁口直通翻涌烈焰的船外。","travelAction":"我沿着倾斜的肉质坡道登上孵化舱高台，先留神查看高台上的动静。"},{"id":"pro_deck","layer":"prologue","name":"螺壳舰外舷甲板","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰外舷甲板","外舷甲板","外甲板","船体外甲板"],"x":62,"y":58,"neighbors":[{"to":"pro_balcony","travelTime":"急行片刻","crossLayer":false,"openCondition":"退回高台内舱。"},{"to":"pro_helm","travelTime":"急行片刻","crossLayer":false,"openCondition":"摆脱或击退外甲板魔鬼阻截后，穿过前舱破口即可冲向主舱与舵室。"}],"heardHint":"热浪与硫磺气息从前方破口倒灌而来，烈焰映红了整片天穹。","visitedSummary":"在炼狱火海上空疾坠的外露骨甲，飞龙烈焰与登船魔鬼随时逼近。","travelAction":"我压低身形穿过破口踏上螺壳舰外舷甲板，一边戒备空中烈焰一边寻找前舱通道。"},{"id":"pro_helm","layer":"prologue","name":"螺壳舰主舱与舵室","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰主舱与舵室","主舱","控制室","舵室","螺壳舰舵室","神经应答器"],"x":84,"y":34,"neighbors":[{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"可暂退外甲板重整。"},{"to":"a1_beach","travelTime":"位面跃迁坠毁（单向切入第一幕）","crossLayer":true,"oneWay":true,"openCondition":"仅在舵室成功接通神经应答器并完成坠毁结算后单向切入剑湾海滩，不可逆向返回序章。"}],"heardHint":"船首方向传来激烈的金铁交鸣与异界低喝，飞船的操控中枢就在前头。","visitedSummary":"通往船首中枢的主舱与舵室，接通神经应答器是逃离炼狱的唯一生路。","travelAction":"我趁势穿过主舱直奔螺壳舰舵室，先看清舱内战局与神经应答器的位置。"},{"id":"a1_beach","layer":"act1_surface","name":"螺壳舰坠毁海滩","worldbookId":"WB-LOC-A1-CRASH","aliases":["荒野·螺壳舰坠毁海滩","螺壳舰坠毁海滩","残骸南侧浅滩","残骸北侧坡道","坠毁海滩","坠毁海滩外围","悬崖路标石","螺壳舰残骸","荒野海滩"],"x":82,"y":84,"neighbors":[{"to":"a1_crypt","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿东侧海岸礁石小路即可抵达古老礼拜堂外墙。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北越过残骸北坡与林间小径，沿大道前行即抵林地门前。"}],"heardHint":"海岸线南侧冒起冲天黑烟，扭曲的异界飞船残骸半埋在浅滩与碎岩之间。","visitedSummary":"螺壳舰坠毁后的焦黑浅滩与北侧荒野林道，散落着幸存者足迹与异界碎片。","travelAction":"我沿着海岸坡道返回螺壳舰坠毁海滩一带，留意沿途残骸与未探明的岔路。"},{"id":"a1_crypt","layer":"act1_surface","name":"阴暗墓穴与古老礼拜堂","worldbookId":"WB-LOC-A1-CRASH","aliases":["阴暗墓穴与古老礼拜堂","阴暗墓穴","古老礼拜堂","礼拜堂遗迹","荒废礼拜堂"],"x":88,"y":60,"neighbors":[{"to":"a1_beach","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿礁石海岸返回浅滩。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"从礼拜堂北侧土路折入林道即可前往翠绿林地。"}],"heardHint":"海滩东侧悬崖下藏着一座爬满藤蔓的古老石门与破败礼拜堂，隐约有人声晃动。","visitedSummary":"海崖边的风化古礼拜堂与深邃石棺墓穴，常有拾荒盗墓者出没。","travelAction":"我沿东侧礁石小路前往阴暗墓穴与古老礼拜堂，先观察石门与外墙周遭的动静。"},{"id":"a1_grove","layer":"act1_surface","name":"翠绿林地","worldbookId":"WB-LOC-A1-GROVE","aliases":["翠绿林地","荒野·翠绿林地外围营地","林间河畔营火旁","翠绿林地外围","翠绿林地门前","林地大门外","德鲁伊内殿","提夫林营地","西凡纳斯林地"],"x":68,"y":56,"neighbors":[{"to":"a1_beach","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿南侧林道返回坠毁海滩。"},{"to":"a1_crypt","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东南林间土路前往古老礼拜堂。"},{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"出林地石门沿西行大道跨过溪桥即可抵达村口（途径林间溪洞）。"},{"to":"a1_risen_road","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"由林地北侧林坡绕经河谷涉水可通往晋升之路。"}],"heardHint":"北面山谷中坐落着德鲁伊守望的翠绿林地，眼下挤满了南下避难的提夫林与紧张对峙的哨卫。","visitedSummary":"被高大石门护住的山谷庇护所，内设提夫林难民营地与德鲁伊圣坛内殿。","travelAction":"我收拾行装启程前往翠绿林地，临近石门前先留意周边哨卫与难民动向。"},{"id":"a1_village","layer":"act1_surface","name":"染疫村落","worldbookId":"WB-LOC-A1-GROVE","aliases":["染疫村落","荒野·染疫村落","染疫村落外围","染疫村落安全处","染疫村落外围营地","风车","铁匠地下室","药剂师地下室","低语深渊","染疫村落水井"],"x":48,"y":58,"neighbors":[{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧石桥大道返回翠绿林地。"},{"to":"a1_swamp","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿村落南侧碎石荒坡下行即入湿地边缘。"},{"to":"a1_goblin","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"穿过村西破损石拱门，沿官道过桥即抵营地外哨。"},{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北跃过断桥裂隙或绕溪涉水可登上晋升之路。"},{"to":"ud_selune","travelTime":"跨层下行（低语深渊直降）","crossLayer":true,"openCondition":"须先下入村中水井穿过蜘蛛洞穴，并借助羽落术或安全缓降手段方可活着直降幽暗地域。"}],"heardHint":"林地以西的旧村落早已残破荒废，近来常有成群地精在残垣与风车间游荡埋伏。","visitedSummary":"荒废破败的石砌旧村，包含高耸风车、铁匠铺与药房地下室，村中水井深不见底。","travelAction":"我启程前往染疫村落，进村前先在断墙外围观察屋顶与街口的埋伏。"},{"id":"a1_swamp","layer":"act1_surface","name":"日光湿地与河边茶室","worldbookId":"WB-LOC-A1-SIDES","aliases":["日光湿地与河边茶室","日光湿地","日照湿地","河边茶室","茶室","埃赛尔婶婶茶室","埃塞尔婶婶茶室","沼泽茶室","腐败沼泽"],"x":46,"y":84,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北侧缓坡返回染疫村落。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿湿地西北泥泞小径绕行荒原通往地精营地外围。"},{"to":"ud_selune","travelTime":"跨层传送（地下蘑菇环）","crossLayer":true,"openCondition":"须深入茶室后方暗道并找到、打通隐藏的地下蘑菇传送环。"}],"heardHint":"村落南边有一片阳光温柔得略显怪异的湿地水洼，据说岸边住着一位自称会配偏方的老妇人。","visitedSummary":"表象宁静却暗藏瘴气与陷阱的南部湿地，水畔木屋与沼泽深处藏着不止一桩秘辛。","travelAction":"我沿村南小坡前往日光湿地与河边茶室，一路留神脚下泥沼与四周异样。"},{"id":"a1_goblin","layer":"act1_surface","name":"地精营地与破碎圣所","worldbookId":"WB-LOC-A1-GROVE","aliases":["地精营地与破碎圣所","地精营地","荒野·地精营地","地精营地外围","地精营地外院","破碎圣所","破碎圣所商路","地精兽栏"],"x":22,"y":66,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧官道返回染疫村落。"},{"to":"a1_swamp","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"绕经东南荒草坡前往日光湿地。"},{"to":"a1_patrol","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿西侧崖下荒路北上接近高架桥路口。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"可经营地西北峡口直入山地隘口；跨入前须先结清仍为未决的林地与渥金火场局势。"},{"to":"ud_selune","travelTime":"跨层下行（圣所暗道）","crossLayer":true,"openCondition":"须进入破碎圣所深处密室，解开地板月盘机关或强行破锁方可下行至塞伦涅哨站。"}],"heardHint":"西面废墟神殿已被大群地精改作营盘，旗帜下汇聚着崇拜神秘「至上真神」的劫掠者。","visitedSummary":"喧嚣混乱的地精外院与破损神殿内厅，三方领袖与战鼓哨位盘踞其间。","travelAction":"我启程前往地精营地与破碎圣所，在桥头哨卡外先停步探查守卫与地形。"},{"id":"a1_risen_road","layer":"act1_surface","name":"晋升之路","worldbookId":"WB-LOC-A1-GROVE","aliases":["晋升之路","荒野·晋升之路","晋升之路溪畔","晋升之路安全营地","晋升之路散塔林接头处","晋升之路豺狼人伏击洞穴","溪畔","收费站"],"x":58,"y":32,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向南折返跨溪回到染疫村落。"},{"to":"a1_grove","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿东南溪谷小径返回翠绿林地外围。"},{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北岸商道向西上坡即达旅店外围。"}],"heardHint":"北面的剑湾主商道近来极不安生，有逃散商旅传言溪畔与山坡洞穴附近屡遭豺狼人伏击。","visitedSummary":"贯通南北的剑湾碎石商道，串联起湍急溪畔、旧收费站与崖边伏击洞窟。","travelAction":"我启程前往晋升之路，沿河谷商道前行时先留意高坡与车辙旁的埋伏迹象。"},{"id":"a1_waukeen","layer":"act1_surface","name":"渥金的休眠地","worldbookId":"WB-LOC-A1-SIDES","aliases":["渥金的休眠地","沃金休眠地","渥金火场","沃金火场","渥金火场外","渥金的休眠地外围","渥金的休眠地地下库","散塔林藏身处","散塔林会藏身处","散塔林暗库","布雷姆摊位"],"x":38,"y":22,"neighbors":[{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿商道向东退回晋升之路。"},{"to":"a1_patrol","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"顺商道继续向西行进即望见高架石桥。"},{"to":"ud_selune","travelTime":"跨层下行（地下货梯）","crossLayer":true,"openCondition":"须先进入马厩地下的散塔林藏身处，识破幻象石墙并解锁隐藏货梯方可下行。"}],"heardHint":"晋升之路西端有一座商旅常歇脚的驿站旅店，远远望去北面天际似乎飘着不寻常的浓烟。","visitedSummary":"剑湾商路上的石木驿站与马厩庭院，其地下深处另藏着隐蔽的走私暗库。","travelAction":"我沿商道西行前往渥金的休眠地，临近旅店庭院前先看清现场状况与退路。"},{"id":"a1_patrol","layer":"act1_surface","name":"西侧路口与吉斯洋基巡逻点","worldbookId":"WB-LOC-A1-CRECHE","aliases":["西侧路口与吉斯洋基巡逻点","西侧路口","吉斯洋基巡逻点","山隘高架桥","隘口哨桥"],"x":18,"y":36,"neighbors":[{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧商道返回渥金的休眠地。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿南侧荒原土路前往地精营地外围。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"通过或绕开高架石桥巡逻队即可进入山地隘口；跨入前须结清仍为未决的林地与渥金火场局势。"}],"heardHint":"渥金以西的高架断桥附近有人目击披挂奇异星界甲胄的战士出没，盘查来往行人。","visitedSummary":"扼守西行山道入口的残破石桥路口，桥下地势开阔、极易暴露在视野之下。","travelAction":"我启程前往西侧路口与吉斯洋基巡逻点，靠近高架桥前先寻高处遮挡观察敌情。"},{"id":"a1_pass","layer":"act1_surface","name":"山地隘口与瑰晨修道院","worldbookId":"WB-LOC-A1-CRECHE","aliases":["山地隘口与瑰晨修道院","山地隘口","山隘","山地隘口安全营地","瑰晨修道院","瑰晨修道院外围","养育间外围","伊雷珂养育间","养育间","伊雷珂","伊莱克"],"x":14,"y":14,"actExitBoundary":"实际越过山路边界后抵达。","neighbors":[{"to":"a1_patrol","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可随时沿东侧山道折返剑湾荒野继续清完第一幕未尽支线。"},{"to":"a1_goblin","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可经东南峡道折返地精营地外围。"},{"to":"a2_pass_entry","travelTime":"越过山隘","crossLayer":true,"openCondition":"实际越过山路边界后抵达。","needs":"act2-cross"}],"heardHint":"翻过西侧高岭是一条陡峭荒凉的山路，传闻山崖尽头矗立着一座早已倾颓的古老修道院。","visitedSummary":"寒风呼啸的高山峡道与残破的瑰晨修道院建筑群，地底隐约延展着神秘据点，西侧山路直抵第一章出口边界。","travelAction":"我踏上西行山路前往山地隘口与瑰晨修道院，沿途警惕山坡伏击并先勘察修道院外围。"},{"id":"ud_selune","layer":"act1_underdark","name":"塞伦涅哨站与幽暗地域入口","worldbookId":"WB-LOC-A1-DEEP","aliases":["塞伦涅哨站与幽暗地域入口","塞伦涅信徒哨站","塞伦涅哨站","幽暗地域入口","幽暗地域"],"x":24,"y":26,"neighbors":[{"to":"a1_goblin","travelTime":"跨层返回（圣所暗道）","crossLayer":true,"openCondition":"仅当已打通破碎圣所密道时可原路折返地表。"},{"to":"a1_waukeen","travelTime":"跨层返回（散塔林货梯）","crossLayer":true,"openCondition":"仅当已解锁散塔林藏身处隐藏货梯时可乘梯返上地表。"},{"to":"a1_swamp","travelTime":"跨层返回（蘑菇传送环）","crossLayer":true,"openCondition":"仅当已开启茶室地下蘑菇环时可由此折返地表。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"穿过哨站石门北行，穿行发光菌林并规避沿途地底凶兽即可抵达。"},{"to":"ud_tower_lake","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿南侧幽暗岩径与悬崖斜坡下行可通往湖岸与高塔外围。"}],"heardHint":"地表之下隐藏着幽深的地底石廊与废弃的月神旧哨站，是通往幽暗地域的入口之一。","visitedSummary":"残存月光结界的古老塞伦涅哨站，石门之外便是荧光菌丛与凶险莫测的地底世界。","travelAction":"我动身前往塞伦涅哨站与幽暗地域入口，沿途留心石门守望雕像与四周暗影。"},{"id":"ud_myconid","layer":"act1_underdark","name":"蕈人栖息地","worldbookId":"WB-LOC-A1-DEEP","aliases":["蕈人栖息地","幽暗地域·蕈人栖息地","蕈人村落","孢子栖息地"],"x":68,"y":24,"neighbors":[{"to":"ud_selune","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿南侧菌林小径返回塞伦涅哨站。"},{"to":"ud_tower_lake","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿西南岩阶下行通往幽暗地域湖岸与奥法高塔方向。"}],"heardHint":"据说幽暗地域北侧荧光巨菇林深处有一座相对安宁的蕈人聚落，可供过客歇脚交易。","visitedSummary":"发光巨菇环抱的地下避风港，蕈人族群与零星学者行商在此往来。","travelAction":"我绕开躁动的野生菌群启程前往蕈人栖息地，靠近哨岗时保持平和姿态。"},{"id":"ud_tower_lake","layer":"act1_underdark","name":"奥术塔与幽暗地域湖岸","worldbookId":"WB-LOC-A1-DEEP","aliases":["奥术塔与幽暗地域湖岸","奥术塔","奥法高塔","幽暗地域湖岸","黑檀湖","黑檀湖渡口","衰败村落"],"x":34,"y":74,"neighbors":[{"to":"ud_selune","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿北侧岩径返回塞伦涅哨站。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿东北菌林高坡返回蕈人栖息地。"},{"to":"ud_grymforge","travelTime":"乘船横渡黑檀湖","crossLayer":false,"openCondition":"须先处理或说服湖岸渡口守卫并登上渡船，方可横渡漆黑暗湖抵达对岸。"}],"heardHint":"幽暗地域南侧濒临漆黑的地下湖泊，湖岸残村停泊着渡船，远方峭壁上矗立着一座被法阵封锁的废塔。","visitedSummary":"静谧凶险的黑檀湖岸渡口与西南峭壁上的废弃奥法高塔，水路可通往地底更深处。","travelAction":"我启程前往奥术塔与幽暗地域湖岸，先在遮蔽处观察渡口哨位与高塔外围法阵。"},{"id":"ud_grymforge","layer":"act1_underdark","name":"复仇之炉与精金熔炉","worldbookId":"WB-LOC-A1-DEEP","aliases":["复仇之炉与精金熔炉","复仇之炉","精金熔炉","精金铸炉","复仇之炉码头","复仇之炉升降机"],"x":78,"y":72,"actExitBoundary":"队伍乘升降机实际抵达地面后进入第二幕。","neighbors":[{"to":"ud_tower_lake","travelTime":"乘船返航黑檀湖岸","crossLayer":false,"openCondition":"可随时乘渡船返回幽暗地域湖岸继续探索第一幕。"},{"to":"a2_ud_entry","travelTime":"搭乘复仇之炉升降机","crossLayer":true,"openCondition":"队伍乘升降机实际抵达地面后进入第二幕。","needs":"act2-cross"}],"heardHint":"黑檀湖彼岸盘踞着一座古旧阴沉的地下石堡废墟，传闻灰矮人正强迫奴工在塌方深处挖掘。","visitedSummary":"灰矮人驻守的黑曜石古堡遗址与沉睡着熔岩锻炉的精金工坊，升降机直抵第一章出口边界。","travelAction":"我整理行装前往复仇之炉与精金熔炉，靠岸与深入回廊前先留意灰矮人守卫与地形。"},{"id":"a2_pass_entry","layer":"act2_shadow","name":"幽影诅咒之地·山隘入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·山隘入口","影诅之地·山隘入口","山隘入口","幽影诅咒之地山隘入口"],"x":82,"y":34,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向西穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·山隘入口","travelAction":"我前往幽影诅咒之地·山隘入口，留意沿途阻碍。"},{"id":"a2_ud_entry","layer":"act2_shadow","name":"幽影诅咒之地·升降机入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·升降机入口","影诅之地·升降机入口","升降机入口","幽暗地域升降机入口","幽影诅咒之地升降机入口"],"x":43,"y":18,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向南穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·升降机入口","travelAction":"我前往幽影诅咒之地·升降机入口，留意沿途阻碍。"},{"id":"a2_inn","layer":"act2_shadow","name":"终焉光芒旅店","worldbookId":"WB-LOC-A2-SHADOW","aliases":["终焉光芒旅店","终焉光芒","最后的曙光旅店","终末光芒旅店","终焉光芒旅店·门口","终焉光芒旅店·庭院","终焉光芒旅店·码头","终焉光芒旅店码头"],"x":37,"y":34,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_ud_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"经渡口与废墟进入深影","crossLayer":false,"openCondition":"离开屏障，进入雷文斯前另备深影防护。","needs":"deep"},{"to":"a2_lakeside","travelTime":"沿旅店湖岸查看","crossLayer":false,"openCondition":"沿旅店湖岸查看，以现场为准。","needs":"shore"}],"heardHint":"标注来自已知情报。","visitedSummary":"终焉光芒旅店","travelAction":"我前往终焉光芒旅店，留意沿途阻碍。"},{"id":"a2_reithwin","layer":"act2_shadow","name":"雷文斯小镇","worldbookId":"WB-LOC-A2-SHADOW","aliases":["雷文斯小镇","雷文斯","雷文斯镇","雷斯文","雷斯文小镇","雷斯文镇","里斯文","里斯文小镇","里斯文镇"],"x":42,"y":59,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_ud_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_inn","travelTime":"退往终焉光芒旅店","crossLayer":false,"openCondition":"屏障仍在时可依托旅店避难。"},{"to":"a2_moonrise","travelTime":"循道路抵达塔门","crossLayer":false,"openCondition":"先有有效深影防护；是否放行取决于塔门现场。","needs":"deep"},{"to":"a2_house_healing","travelTime":"穿巷至治疗院","crossLayer":false,"openCondition":"穿巷至治疗院，以现场为准。","needs":"deep"},{"to":"a2_waning_moon","travelTime":"深入残月酒馆","crossLayer":false,"openCondition":"深入残月酒馆，以现场为准。","needs":"deep"},{"to":"a2_tollhouse","travelTime":"前往征收所","crossLayer":false,"openCondition":"前往征收所，以现场为准。","needs":"deep"},{"to":"a2_oliver","travelTime":"查探阴郁小屋","crossLayer":false,"openCondition":"查探阴郁小屋，以现场为准。","needs":"deep"},{"to":"a2_mausoleum","travelTime":"沿荒冢路到大陵墓","crossLayer":false,"openCondition":"沿荒冢路到大陵墓，以现场为准。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"雷文斯小镇","travelAction":"我前往雷文斯小镇，留意沿途阻碍。"},{"id":"a2_moonrise","layer":"act2_shadow","name":"月出之塔","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔","月出塔","月出之塔·门厅","月出之塔·塔门","月出之塔门厅","月出之塔塔门","月出之塔·大殿","月出之塔大殿","月出之塔·战后大厅","月出之塔战后大厅","月出塔·主厅","月出之塔接见厅","月出之塔·接见厅","审判大厅","月出之塔审判大厅","月出之塔·审判大厅","月出之塔巴尔萨泽密室","月出之塔·巴尔萨泽密室","月出之塔·巴尔萨泽房间","主厅","接见厅","巴尔萨泽密室","巴尔萨泽房间"],"x":37,"y":77,"neighbors":[{"to":"a2_reithwin","travelTime":"撤回雷文斯方向","crossLayer":false,"openCondition":"队伍离塔后仍需留意深影。"},{"to":"a2_dungeon","travelTime":"塔内下行阶梯","crossLayer":false,"openCondition":"先进入月出之塔，再处理通往地牢的通行权限。","needs":"tower"},{"to":"a2_rooftop","travelTime":"沿高塔推进至屋顶","crossLayer":false,"openCondition":"沿高塔推进至屋顶，以现场为准。","needs":"assault"},{"to":"a2_exit","travelTime":"沿西行官道至边界","crossLayer":false,"openCondition":"殖民地终战返塔后，沿西行官道前往边界；还未进入第三幕。","needs":"story-road","oneWay":true},{"to":"a2_colony","travelTime":"由大厅沿神经通道进入","crossLayer":false,"openCondition":"仅交付艾琳分支，由剧情核实护送或触手卷入后结算；不可选普通通行。","needs":"story-hall-colony","oneWay":true}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔","travelAction":"我前往月出之塔，留意沿途阻碍。"},{"id":"a2_dungeon","layer":"act2_shadow","name":"月出之塔地牢","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢"],"x":63,"y":83,"neighbors":[{"to":"a2_moonrise","travelTime":"沿地牢阶梯返回","crossLayer":false,"openCondition":"原路可回塔内，若有封锁以现场为准。","needs":"tower"},{"to":"a2_inn","travelTime":"经地牢水道乘船","crossLayer":false,"openCondition":"水路与小船实际可用时，才可乘船撤往旅店码头。","needs":"boat"}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔地牢","travelAction":"我前往月出之塔地牢，留意沿途阻碍。"},{"id":"a2_house_healing","layer":"act2_shadow","name":"治疗院","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["治疗院","疗愈之屋","雷文斯治疗院","治疗院·手术室","马鲁斯的手术室"],"x":29,"y":55,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"治疗院","travelAction":"我前往治疗院，先确认路况并留意队伍的安全。"},{"id":"a2_waning_moon","layer":"act2_shadow","name":"残月酒馆","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["残月酒馆","残月酒馆酒窖","雷文斯酒馆","雷文斯小镇·残月酒馆"],"x":45,"y":65,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"残月酒馆","travelAction":"我前往残月酒馆，先确认路况并留意队伍的安全。"},{"id":"a2_tollhouse","layer":"act2_shadow","name":"雷文斯征收所","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["雷文斯征收所","雷文斯收费站","征收所","征收所·金库"],"x":55,"y":61,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"雷文斯征收所","travelAction":"我前往雷文斯征收所，先确认路况并留意队伍的安全。"},{"id":"a2_lakeside","layer":"act2_shadow","name":"湖畔传送门","worldbookId":"WB-QST-A2-CURSE","aliases":["湖畔传送门","终焉光芒旅店·湖畔","传送门湖岸","湖畔守门处","湖畔"],"x":26,"y":42,"neighbors":[{"to":"a2_inn","travelTime":"沿湖岸返回旅店","crossLayer":false,"openCondition":"沿湖岸返回旅店，以现场为准。","needs":"shallow"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"湖畔传送门","travelAction":"我前往湖畔传送门，先确认路况并留意队伍的安全。"},{"id":"a2_oliver","layer":"act2_shadow","name":"奥利弗小屋","worldbookId":"WB-QST-A2-CURSE","aliases":["奥利弗小屋","阴郁小屋","奥利弗的阴郁小屋","阴影裂隙小屋"],"x":58,"y":47,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"奥利弗小屋","travelAction":"我前往奥利弗小屋，先确认路况并留意队伍的安全。"},{"id":"a2_mausoleum","layer":"act2_shadow","name":"索姆大陵墓","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["索姆大陵墓","大陵墓","索姆大陵墓入口","索姆家族陵墓","索姆大陵墓·壁画门"],"x":40,"y":47,"neighbors":[{"to":"a2_reithwin","travelTime":"退回雷文斯","crossLayer":false,"openCondition":"退回雷文斯，以现场为准。","needs":"deep"},{"to":"a2_gauntlet","travelTime":"沿大陵墓机关暗道下行","crossLayer":false,"openCondition":"沿大陵墓机关暗道下行，以现场为准。","needs":"trial"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"索姆大陵墓","travelAction":"我前往索姆大陵墓，先确认路况并留意队伍的安全。"},{"id":"a2_gauntlet","layer":"act2_shadow","name":"莎尔试炼场","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["莎尔试炼场","莎尔神殿","莎尔试炼","莎尔试炼·银蓝水池","莎尔试炼场·银蓝水池","寂静图书馆","莎尔试炼场·寂静图书馆","神殿西侧密室","莎尔神殿东翼"],"x":48,"y":43,"neighbors":[{"to":"a2_mausoleum","travelTime":"沿壁画门原路返回","crossLayer":false,"openCondition":"沿壁画门原路返回，以现场为准。","needs":"trial-return"},{"to":"a2_shadowfell","travelTime":"真正越过银蓝水池","crossLayer":false,"openCondition":"不可逆；先明确确认入池，正式结算后更新地图。","needs":"story-pool","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"莎尔试炼场","travelAction":"我前往莎尔试炼场，先确认路况并留意队伍的安全。"},{"id":"a2_shadowfell","layer":"act2_shadow","name":"堕影冥界","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["堕影冥界","暗影之地·牢笼祭坛","堕影冥界·暗夜之歌祭坛","影界祭坛","堕影冥界祭坛"],"x":53,"y":33,"neighbors":[{"to":"a2_gauntlet","travelTime":"离开堕影冥界","crossLayer":false,"openCondition":"艾琳命运确定后由剧情结算原路返回。","needs":"story-pool-return","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"堕影冥界","travelAction":"我前往堕影冥界，先确认路况并留意队伍的安全。"},{"id":"a2_rooftop","layer":"act2_shadow","name":"月出之塔屋顶","worldbookId":"WB-LOC-A2-ASSAULT","aliases":["月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口"],"x":30,"y":74,"neighbors":[{"to":"a2_moonrise","travelTime":"退回月出之塔","crossLayer":false,"openCondition":"退回月出之塔，以现场为准。","needs":"roof-return"},{"to":"a2_colony","travelTime":"跃入血肉裂口","crossLayer":false,"openCondition":"屋顶战已结算；由剧情确认实际跃入，不可原路退场。","needs":"story-colony","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"月出之塔屋顶","travelAction":"我前往月出之塔屋顶，先确认路况并留意队伍的安全。"},{"id":"a2_colony","layer":"act2_shadow","name":"夺心魔殖民地","worldbookId":"WB-LOC-A2-COLONY","aliases":["夺心魔殖民地","殖民地","月出塔底血肉深渊","夺心魔殖民地·血肉深渊","夺心魔殖民地·神经囚舱区","夺心魔殖民地·骨坛","深渊骨坛","夺心魔殖民地骨坛","夺心魔殖民地神经囚舱区"],"x":40,"y":89,"neighbors":[{"to":"a2_moonrise","travelTime":"通过返塔传送门","crossLayer":false,"openCondition":"使徒已败且第一枚耐色石入手，实际穿过返塔门后结算。","needs":"story-return","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"夺心魔殖民地","travelAction":"我前往夺心魔殖民地，先确认路况并留意队伍的安全。"},{"id":"a2_exit","layer":"act2_shadow","name":"通往博德之门的官道","worldbookId":"WB-END-A2-HANDOFF","aliases":["通往博德之门的官道","博德之门官道","月出之塔西侧大道","月出之塔西侧官道","幽影诅咒之地·西侧边界","幽影诅咒之地西侧边界","第二幕西侧出口"],"x":15,"y":66,"neighbors":[{"to":"a2_moonrise","travelTime":"回月出之塔战后整备","crossLayer":false,"openCondition":"未真正跨幕时，可沿官道回到月出之塔。","needs":"post-return"},{"to":"a3_rivington","travelTime":"真正越过西侧边界","crossLayer":true,"openCondition":"完成第二幕收束；剧情确认走过西侧边界进入利文顿。","needs":"story-third","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"通往博德之门的官道","travelAction":"我前往通往博德之门的官道，先确认路况并留意队伍的安全。"},{"id":"a3_rivington","layer":"act3_rivington","name":"利文顿","worldbookId":"WB-END-A2-HANDOFF","aliases":["利文顿","利文顿前哨","利文顿前哨营地","利文顿·前哨营地","龙息路口","利文顿入口"],"x":40,"y":48,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"利文顿","travelAction":"我前往利文顿，先确认路况并留意队伍的安全。"}]});
+configureAct1Map({"schemaVersion":1,"layers":[{"id":"prologue","title":"序章 · 燃烧的螺壳舰","shortTitle":"螺壳舰","subtitle":"阿弗纳斯上空突围动线","act":"序章"},{"id":"act1_surface","title":"第一幕 · 剑湾地表","shortTitle":"剑湾地表","subtitle":"荒野、林地、商道与山隘","act":"第一幕"},{"id":"act1_underdark","title":"第一幕 · 幽暗地域","shortTitle":"幽暗地域","subtitle":"地底菌林、黑檀湖与古熔炉","act":"第一幕"},{"id":"act2_shadow","title":"第二幕 · 幽影诅咒之地","shortTitle":"幽影诅咒之地","subtitle":"两处入口、终焉光芒与月出之塔","act":"第二幕"},{"id":"act3_rivington","title":"第三幕 · 利文顿","shortTitle":"利文顿","subtitle":"第三幕交接记录","act":"第三幕"}],"nodes":[{"id":"pro_pod","layer":"prologue","name":"夺心魔孵化舱","worldbookId":"WB-LOC-PROLOGUE","aliases":["夺心魔孵化舱","孵化舱","阿弗纳斯·燃烧的螺壳舰"],"x":16,"y":64,"neighbors":[{"to":"pro_balcony","travelTime":"片刻攀行","crossLayer":false,"openCondition":"挣脱孵化舱苏醒后即可沿舱壁坡道登上高台。"}],"heardHint":"船体剧烈震颤，焦烟与暗紫微光从破裂的肉质舱壁间不断涌入。","visitedSummary":"布满紫色脉络的破损舱室，你刚刚从中挣脱跌落。","travelAction":"我折返查看夺心魔孵化舱四周，确认是否还有遗漏的物品或脱险线索。"},{"id":"pro_balcony","layer":"prologue","name":"孵化舱高台","worldbookId":"WB-LOC-PROLOGUE","aliases":["孵化舱高台","孵化舱上层高台","手术高台","螺壳舰高台"],"x":38,"y":36,"neighbors":[{"to":"pro_pod","travelTime":"片刻下行","crossLayer":false,"openCondition":"沿坡道原路返回孵化舱底层。"},{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"穿过高台尽头撕裂的舱门即可踏上外舷甲板。"}],"heardHint":"上方血肉斜坡通往一处高台，隐约传来细碎而奇异的震动与低语。","visitedSummary":"俯瞰孵化舱的血肉手术台，尽头豁口直通翻涌烈焰的船外。","travelAction":"我沿着倾斜的肉质坡道登上孵化舱高台，先留神查看高台上的动静。"},{"id":"pro_deck","layer":"prologue","name":"螺壳舰外舷甲板","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰外舷甲板","外舷甲板","外甲板","船体外甲板"],"x":62,"y":58,"neighbors":[{"to":"pro_balcony","travelTime":"急行片刻","crossLayer":false,"openCondition":"退回高台内舱。"},{"to":"pro_helm","travelTime":"急行片刻","crossLayer":false,"openCondition":"摆脱或击退外甲板魔鬼阻截后，穿过前舱破口即可冲向主舱与舵室。"}],"heardHint":"热浪与硫磺气息从前方破口倒灌而来，烈焰映红了整片天穹。","visitedSummary":"在炼狱火海上空疾坠的外露骨甲，飞龙烈焰与登船魔鬼随时逼近。","travelAction":"我压低身形穿过破口踏上螺壳舰外舷甲板，一边戒备空中烈焰一边寻找前舱通道。"},{"id":"pro_helm","layer":"prologue","name":"螺壳舰主舱与舵室","worldbookId":"WB-LOC-PROLOGUE","aliases":["螺壳舰主舱与舵室","主舱","控制室","舵室","螺壳舰舵室","神经应答器"],"x":84,"y":34,"neighbors":[{"to":"pro_deck","travelTime":"急行片刻","crossLayer":false,"openCondition":"可暂退外甲板重整。"},{"to":"a1_beach","travelTime":"位面跃迁坠毁（单向切入第一幕）","crossLayer":true,"oneWay":true,"openCondition":"仅在舵室成功接通神经应答器并完成坠毁结算后单向切入剑湾海滩，不可逆向返回序章。"}],"heardHint":"船首方向传来激烈的金铁交鸣与异界低喝，飞船的操控中枢就在前头。","visitedSummary":"通往船首中枢的主舱与舵室，接通神经应答器是逃离炼狱的唯一生路。","travelAction":"我趁势穿过主舱直奔螺壳舰舵室，先看清舱内战局与神经应答器的位置。"},{"id":"a1_beach","layer":"act1_surface","name":"螺壳舰坠毁海滩","worldbookId":"WB-LOC-A1-CRASH","aliases":["荒野·螺壳舰坠毁海滩","螺壳舰坠毁海滩","残骸南侧浅滩","残骸北侧坡道","坠毁海滩","坠毁海滩外围","悬崖路标石","螺壳舰残骸","荒野海滩"],"x":82,"y":84,"neighbors":[{"to":"a1_crypt","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿东侧海岸礁石小路即可抵达古老礼拜堂外墙。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北越过残骸北坡与林间小径，沿大道前行即抵林地门前。"}],"heardHint":"海岸线南侧冒起冲天黑烟，扭曲的异界飞船残骸半埋在浅滩与碎岩之间。","visitedSummary":"螺壳舰坠毁后的焦黑浅滩与北侧荒野林道，散落着幸存者足迹与异界碎片。","travelAction":"我沿着海岸坡道返回螺壳舰坠毁海滩一带，留意沿途残骸与未探明的岔路。"},{"id":"a1_crypt","layer":"act1_surface","name":"阴暗墓穴与古老礼拜堂","worldbookId":"WB-LOC-A1-CRASH","aliases":["阴暗墓穴与古老礼拜堂","阴暗墓穴","古老礼拜堂","礼拜堂遗迹","荒废礼拜堂"],"x":88,"y":60,"neighbors":[{"to":"a1_beach","travelTime":"约一刻钟步行","crossLayer":false,"openCondition":"沿礁石海岸返回浅滩。"},{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"从礼拜堂北侧土路折入林道即可前往翠绿林地。"}],"heardHint":"海滩东侧悬崖下藏着一座爬满藤蔓的古老石门与破败礼拜堂，隐约有人声晃动。","visitedSummary":"海崖边的风化古礼拜堂与深邃石棺墓穴，常有拾荒盗墓者出没。","travelAction":"我沿东侧礁石小路前往阴暗墓穴与古老礼拜堂，先观察石门与外墙周遭的动静。"},{"id":"a1_grove","layer":"act1_surface","name":"翠绿林地","worldbookId":"WB-LOC-A1-GROVE","aliases":["翠绿林地","荒野·翠绿林地外围营地","林间河畔营火旁","翠绿林地外围","翠绿林地门前","林地大门外","德鲁伊内殿","提夫林营地","西凡纳斯林地","圣池","德鲁伊圣池","翠绿林地·圣池","林地·圣池"],"x":68,"y":56,"neighbors":[{"to":"a1_beach","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿南侧林道返回坠毁海滩。"},{"to":"a1_crypt","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东南林间土路前往古老礼拜堂。"},{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"出林地石门沿西行大道跨过溪桥即可抵达村口（途径林间溪洞）。"},{"to":"a1_risen_road","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"由林地北侧林坡绕经河谷涉水可通往晋升之路。"}],"heardHint":"北面山谷中坐落着德鲁伊守望的翠绿林地，眼下挤满了南下避难的提夫林与紧张对峙的哨卫。","visitedSummary":"被高大石门护住的山谷庇护所，内设提夫林难民营地与德鲁伊圣坛内殿。","travelAction":"我收拾行装启程前往翠绿林地，临近石门前先留意周边哨卫与难民动向。"},{"id":"a1_village","layer":"act1_surface","name":"染疫村落","worldbookId":"WB-LOC-A1-GROVE","aliases":["染疫村落","荒野·染疫村落","染疫村落外围","染疫村落安全处","染疫村落外围营地","风车","铁匠地下室","药剂师地下室","低语深渊","染疫村落水井"],"x":48,"y":58,"neighbors":[{"to":"a1_grove","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧石桥大道返回翠绿林地。"},{"to":"a1_swamp","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿村落南侧碎石荒坡下行即入湿地边缘。"},{"to":"a1_goblin","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"穿过村西破损石拱门，沿官道过桥即抵营地外哨。"},{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向北跃过断桥裂隙或绕溪涉水可登上晋升之路。"},{"to":"ud_selune","travelTime":"跨层下行（低语深渊直降）","crossLayer":true,"openCondition":"须先下入村中水井穿过蜘蛛洞穴，并借助羽落术或安全缓降手段方可活着直降幽暗地域。"}],"heardHint":"林地以西的旧村落早已残破荒废，近来常有成群地精在残垣与风车间游荡埋伏。","visitedSummary":"荒废破败的石砌旧村，包含高耸风车、铁匠铺与药房地下室，村中水井深不见底。","travelAction":"我启程前往染疫村落，进村前先在断墙外围观察屋顶与街口的埋伏。"},{"id":"a1_swamp","layer":"act1_surface","name":"日光湿地与河边茶室","worldbookId":"WB-LOC-A1-SIDES","aliases":["日光湿地与河边茶室","日光湿地","日照湿地","河边茶室","茶室","埃赛尔婶婶茶室","埃塞尔婶婶茶室","沼泽茶室","腐败沼泽"],"x":46,"y":84,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北侧缓坡返回染疫村落。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿湿地西北泥泞小径绕行荒原通往地精营地外围。"},{"to":"ud_selune","travelTime":"跨层传送（地下蘑菇环）","crossLayer":true,"openCondition":"须深入茶室后方暗道并找到、打通隐藏的地下蘑菇传送环。"}],"heardHint":"村落南边有一片阳光温柔得略显怪异的湿地水洼，据说岸边住着一位自称会配偏方的老妇人。","visitedSummary":"表象宁静却暗藏瘴气与陷阱的南部湿地，水畔木屋与沼泽深处藏着不止一桩秘辛。","travelAction":"我沿村南小坡前往日光湿地与河边茶室，一路留神脚下泥沼与四周异样。"},{"id":"a1_goblin","layer":"act1_surface","name":"地精营地与破碎圣所","worldbookId":"WB-LOC-A1-GROVE","aliases":["地精营地与破碎圣所","地精营地","荒野·地精营地","地精营地外围","地精营地外院","破碎圣所","破碎圣所商路","地精兽栏"],"x":22,"y":66,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧官道返回染疫村落。"},{"to":"a1_swamp","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"绕经东南荒草坡前往日光湿地。"},{"to":"a1_patrol","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿西侧崖下荒路北上接近高架桥路口。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"可经营地西北峡口直入山地隘口；跨入前须先结清仍为未决的林地与渥金火场局势。"},{"to":"ud_selune","travelTime":"跨层下行（圣所暗道）","crossLayer":true,"openCondition":"须进入破碎圣所深处密室，解开地板月盘机关或强行破锁方可下行至塞伦涅哨站。"}],"heardHint":"西面废墟神殿已被大群地精改作营盘，旗帜下汇聚着崇拜神秘「至上真神」的劫掠者。","visitedSummary":"喧嚣混乱的地精外院与破损神殿内厅，三方领袖与战鼓哨位盘踞其间。","travelAction":"我启程前往地精营地与破碎圣所，在桥头哨卡外先停步探查守卫与地形。"},{"id":"a1_risen_road","layer":"act1_surface","name":"晋升之路","worldbookId":"WB-LOC-A1-GROVE","aliases":["晋升之路","荒野·晋升之路","晋升之路溪畔","晋升之路安全营地","晋升之路散塔林接头处","晋升之路豺狼人伏击洞穴","溪畔","收费站"],"x":58,"y":32,"neighbors":[{"to":"a1_village","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"向南折返跨溪回到染疫村落。"},{"to":"a1_grove","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿东南溪谷小径返回翠绿林地外围。"},{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿北岸商道向西上坡即达旅店外围。"}],"heardHint":"北面的剑湾主商道近来极不安生，有逃散商旅传言溪畔与山坡洞穴附近屡遭豺狼人伏击。","visitedSummary":"贯通南北的剑湾碎石商道，串联起湍急溪畔、旧收费站与崖边伏击洞窟。","travelAction":"我启程前往晋升之路，沿河谷商道前行时先留意高坡与车辙旁的埋伏迹象。"},{"id":"a1_waukeen","layer":"act1_surface","name":"渥金的休眠地","worldbookId":"WB-LOC-A1-SIDES","aliases":["渥金的休眠地","沃金休眠地","渥金火场","沃金火场","渥金火场外","渥金的休眠地外围","渥金的休眠地地下库","散塔林藏身处","散塔林会藏身处","散塔林暗库","布雷姆摊位"],"x":38,"y":22,"neighbors":[{"to":"a1_risen_road","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿商道向东退回晋升之路。"},{"to":"a1_patrol","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"顺商道继续向西行进即望见高架石桥。"},{"to":"ud_selune","travelTime":"跨层下行（地下货梯）","crossLayer":true,"openCondition":"须先进入马厩地下的散塔林藏身处，识破幻象石墙并解锁隐藏货梯方可下行。"}],"heardHint":"晋升之路西端有一座商旅常歇脚的驿站旅店，远远望去北面天际似乎飘着不寻常的浓烟。","visitedSummary":"剑湾商路上的石木驿站与马厩庭院，其地下深处另藏着隐蔽的走私暗库。","travelAction":"我沿商道西行前往渥金的休眠地，临近旅店庭院前先看清现场状况与退路。"},{"id":"a1_patrol","layer":"act1_surface","name":"西侧路口与吉斯洋基巡逻点","worldbookId":"WB-LOC-A1-CRECHE","aliases":["西侧路口与吉斯洋基巡逻点","西侧路口","吉斯洋基巡逻点","山隘高架桥","隘口哨桥"],"x":18,"y":36,"neighbors":[{"to":"a1_waukeen","travelTime":"约半个时段步行","crossLayer":false,"openCondition":"沿东侧商道返回渥金的休眠地。"},{"to":"a1_goblin","travelTime":"约一个时段步行","crossLayer":false,"openCondition":"沿南侧荒原土路前往地精营地外围。"},{"to":"a1_pass","travelTime":"约一个时段山路（边界预警）","crossLayer":false,"openCondition":"通过或绕开高架石桥巡逻队即可进入山地隘口；跨入前须结清仍为未决的林地与渥金火场局势。"}],"heardHint":"渥金以西的高架断桥附近有人目击披挂奇异星界甲胄的战士出没，盘查来往行人。","visitedSummary":"扼守西行山道入口的残破石桥路口，桥下地势开阔、极易暴露在视野之下。","travelAction":"我启程前往西侧路口与吉斯洋基巡逻点，靠近高架桥前先寻高处遮挡观察敌情。"},{"id":"a1_pass","layer":"act1_surface","name":"山地隘口与瑰晨修道院","worldbookId":"WB-LOC-A1-CRECHE","aliases":["山地隘口与瑰晨修道院","山地隘口","山隘","山地隘口安全营地","瑰晨修道院","瑰晨修道院外围","养育间外围","伊雷珂养育间","养育间","伊雷珂","伊莱克"],"x":14,"y":14,"actExitBoundary":"实际越过山路边界后抵达。","neighbors":[{"to":"a1_patrol","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可随时沿东侧山道折返剑湾荒野继续清完第一幕未尽支线。"},{"to":"a1_goblin","travelTime":"约一个时段山路","crossLayer":false,"openCondition":"可经东南峡道折返地精营地外围。"},{"to":"a2_pass_entry","travelTime":"越过山隘","crossLayer":true,"openCondition":"实际越过山路边界后抵达。","needs":"act2-cross"}],"heardHint":"翻过西侧高岭是一条陡峭荒凉的山路，传闻山崖尽头矗立着一座早已倾颓的古老修道院。","visitedSummary":"寒风呼啸的高山峡道与残破的瑰晨修道院建筑群，地底隐约延展着神秘据点，西侧山路直抵第一章出口边界。","travelAction":"我踏上西行山路前往山地隘口与瑰晨修道院，沿途警惕山坡伏击并先勘察修道院外围。"},{"id":"ud_selune","layer":"act1_underdark","name":"塞伦涅哨站与幽暗地域入口","worldbookId":"WB-LOC-A1-DEEP","aliases":["塞伦涅哨站与幽暗地域入口","塞伦涅信徒哨站","塞伦涅哨站","幽暗地域入口","幽暗地域"],"x":24,"y":26,"neighbors":[{"to":"a1_goblin","travelTime":"跨层返回（圣所暗道）","crossLayer":true,"openCondition":"仅当已打通破碎圣所密道时可原路折返地表。"},{"to":"a1_waukeen","travelTime":"跨层返回（散塔林货梯）","crossLayer":true,"openCondition":"仅当已解锁散塔林藏身处隐藏货梯时可乘梯返上地表。"},{"to":"a1_swamp","travelTime":"跨层返回（蘑菇传送环）","crossLayer":true,"openCondition":"仅当已开启茶室地下蘑菇环时可由此折返地表。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"穿过哨站石门北行，穿行发光菌林并规避沿途地底凶兽即可抵达。"},{"to":"ud_tower_lake","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿南侧幽暗岩径与悬崖斜坡下行可通往湖岸与高塔外围。"}],"heardHint":"地表之下隐藏着幽深的地底石廊与废弃的月神旧哨站，是通往幽暗地域的入口之一。","visitedSummary":"残存月光结界的古老塞伦涅哨站，石门之外便是荧光菌丛与凶险莫测的地底世界。","travelAction":"我动身前往塞伦涅哨站与幽暗地域入口，沿途留心石门守望雕像与四周暗影。"},{"id":"ud_myconid","layer":"act1_underdark","name":"蕈人栖息地","worldbookId":"WB-LOC-A1-DEEP","aliases":["蕈人栖息地","幽暗地域·蕈人栖息地","蕈人村落","孢子栖息地"],"x":68,"y":24,"neighbors":[{"to":"ud_selune","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿南侧菌林小径返回塞伦涅哨站。"},{"to":"ud_tower_lake","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿西南岩阶下行通往幽暗地域湖岸与奥法高塔方向。"}],"heardHint":"据说幽暗地域北侧荧光巨菇林深处有一座相对安宁的蕈人聚落，可供过客歇脚交易。","visitedSummary":"发光巨菇环抱的地下避风港，蕈人族群与零星学者行商在此往来。","travelAction":"我绕开躁动的野生菌群启程前往蕈人栖息地，靠近哨岗时保持平和姿态。"},{"id":"ud_tower_lake","layer":"act1_underdark","name":"奥术塔与幽暗地域湖岸","worldbookId":"WB-LOC-A1-DEEP","aliases":["奥术塔与幽暗地域湖岸","奥术塔","奥法高塔","幽暗地域湖岸","黑檀湖","黑檀湖渡口","衰败村落"],"x":34,"y":74,"neighbors":[{"to":"ud_selune","travelTime":"约一个时段穿行","crossLayer":false,"openCondition":"沿北侧岩径返回塞伦涅哨站。"},{"to":"ud_myconid","travelTime":"约半个时段穿行","crossLayer":false,"openCondition":"沿东北菌林高坡返回蕈人栖息地。"},{"to":"ud_grymforge","travelTime":"乘船横渡黑檀湖","crossLayer":false,"openCondition":"须先处理或说服湖岸渡口守卫并登上渡船，方可横渡漆黑暗湖抵达对岸。"}],"heardHint":"幽暗地域南侧濒临漆黑的地下湖泊，湖岸残村停泊着渡船，远方峭壁上矗立着一座被法阵封锁的废塔。","visitedSummary":"静谧凶险的黑檀湖岸渡口与西南峭壁上的废弃奥法高塔，水路可通往地底更深处。","travelAction":"我启程前往奥术塔与幽暗地域湖岸，先在遮蔽处观察渡口哨位与高塔外围法阵。"},{"id":"ud_grymforge","layer":"act1_underdark","name":"复仇之炉与精金熔炉","worldbookId":"WB-LOC-A1-DEEP","aliases":["复仇之炉与精金熔炉","复仇之炉","精金熔炉","精金铸炉","复仇之炉码头","复仇之炉升降机","古代熔炉","格里姆熔炉","复仇之炉·古代熔炉","复仇之炉·精金熔炉","复仇之炉·塌方处","复仇之炉·塌方现场"],"x":78,"y":72,"actExitBoundary":"队伍乘升降机实际抵达地面后进入第二幕。","neighbors":[{"to":"ud_tower_lake","travelTime":"乘船返航黑檀湖岸","crossLayer":false,"openCondition":"可随时乘渡船返回幽暗地域湖岸继续探索第一幕。"},{"to":"a2_ud_entry","travelTime":"搭乘复仇之炉升降机","crossLayer":true,"openCondition":"队伍乘升降机实际抵达地面后进入第二幕。","needs":"act2-cross"}],"heardHint":"黑檀湖彼岸盘踞着一座古旧阴沉的地下石堡废墟，传闻灰矮人正强迫奴工在塌方深处挖掘。","visitedSummary":"灰矮人驻守的黑曜石古堡遗址与沉睡着熔岩锻炉的精金工坊，升降机直抵第一章出口边界。","travelAction":"我整理行装前往复仇之炉与精金熔炉，靠岸与深入回廊前先留意灰矮人守卫与地形。"},{"id":"a2_pass_entry","layer":"act2_shadow","name":"幽影诅咒之地·山隘入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·山隘入口","影诅之地·山隘入口","山隘入口","幽影诅咒之地山隘入口"],"x":82,"y":34,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向西穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·山隘入口","travelAction":"我前往幽影诅咒之地·山隘入口，留意沿途阻碍。"},{"id":"a2_ud_entry","layer":"act2_shadow","name":"幽影诅咒之地·升降机入口","worldbookId":"WB-LOC-A2-SHADOW","aliases":["幽影诅咒之地·升降机入口","影诅之地·升降机入口","升降机入口","幽暗地域升降机入口","幽影诅咒之地升降机入口"],"x":43,"y":18,"neighbors":[{"to":"a2_inn","travelTime":"沿浅影小径","crossLayer":false,"openCondition":"照明或浅影祝福可帮助穿过浅影。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"向南穿过深影","crossLayer":false,"openCondition":"进入雷文斯前需有效深影防护。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"幽影诅咒之地·升降机入口","travelAction":"我前往幽影诅咒之地·升降机入口，留意沿途阻碍。"},{"id":"a2_inn","layer":"act2_shadow","name":"终焉光芒旅店","worldbookId":"WB-LOC-A2-SHADOW","aliases":["终焉光芒旅店","终焉光芒","最后的曙光旅店","终末光芒旅店","终焉光芒旅店·门口","终焉光芒旅店·庭院","终焉光芒旅店·码头","终焉光芒旅店码头"],"x":37,"y":34,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_ud_entry","travelTime":"沿浅影小径返回","crossLayer":false,"openCondition":"离开旅店后，屏障不随队移动。","needs":"shallow"},{"to":"a2_reithwin","travelTime":"经渡口与废墟进入深影","crossLayer":false,"openCondition":"离开屏障，进入雷文斯前另备深影防护。","needs":"deep"},{"to":"a2_lakeside","travelTime":"沿旅店湖岸查看","crossLayer":false,"openCondition":"沿旅店湖岸查看，以现场为准。","needs":"shore"}],"heardHint":"标注来自已知情报。","visitedSummary":"终焉光芒旅店","travelAction":"我前往终焉光芒旅店，留意沿途阻碍。"},{"id":"a2_reithwin","layer":"act2_shadow","name":"雷文斯小镇","worldbookId":"WB-LOC-A2-SHADOW","aliases":["雷文斯小镇","雷文斯","雷文斯镇","雷斯文","雷斯文小镇","雷斯文镇","里斯文","里斯文小镇","里斯文镇"],"x":42,"y":59,"neighbors":[{"to":"a2_pass_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_ud_entry","travelTime":"沿来路撤向浅影","crossLayer":false,"openCondition":"深影中的撤离仍可有风险。"},{"to":"a2_inn","travelTime":"退往终焉光芒旅店","crossLayer":false,"openCondition":"屏障仍在时可依托旅店避难。"},{"to":"a2_moonrise","travelTime":"循道路抵达塔门","crossLayer":false,"openCondition":"先有有效深影防护；是否放行取决于塔门现场。","needs":"deep"},{"to":"a2_house_healing","travelTime":"穿巷至治疗院","crossLayer":false,"openCondition":"穿巷至治疗院，以现场为准。","needs":"deep"},{"to":"a2_waning_moon","travelTime":"深入残月酒馆","crossLayer":false,"openCondition":"深入残月酒馆，以现场为准。","needs":"deep"},{"to":"a2_tollhouse","travelTime":"前往征收所","crossLayer":false,"openCondition":"前往征收所，以现场为准。","needs":"deep"},{"to":"a2_oliver","travelTime":"查探阴郁小屋","crossLayer":false,"openCondition":"查探阴郁小屋，以现场为准。","needs":"deep"},{"to":"a2_mausoleum","travelTime":"沿荒冢路到大陵墓","crossLayer":false,"openCondition":"沿荒冢路到大陵墓，以现场为准。","needs":"deep"}],"heardHint":"标注来自已知情报。","visitedSummary":"雷文斯小镇","travelAction":"我前往雷文斯小镇，留意沿途阻碍。"},{"id":"a2_moonrise","layer":"act2_shadow","name":"月出之塔","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔","月出塔","月出之塔·门厅","月出之塔·塔门","月出之塔门厅","月出之塔塔门","月出之塔·大殿","月出之塔大殿","月出之塔·战后大厅","月出之塔战后大厅","月出塔·主厅","月出之塔接见厅","月出之塔·接见厅","审判大厅","月出之塔审判大厅","月出之塔·审判大厅","月出之塔巴尔萨泽密室","月出之塔·巴尔萨泽密室","月出之塔·巴尔萨泽房间","主厅","接见厅","巴尔萨泽密室","巴尔萨泽房间"],"x":37,"y":77,"neighbors":[{"to":"a2_reithwin","travelTime":"撤回雷文斯方向","crossLayer":false,"openCondition":"队伍离塔后仍需留意深影。"},{"to":"a2_dungeon","travelTime":"塔内下行阶梯","crossLayer":false,"openCondition":"先进入月出之塔，再处理通往地牢的通行权限。","needs":"tower"},{"to":"a2_rooftop","travelTime":"沿高塔推进至屋顶","crossLayer":false,"openCondition":"沿高塔推进至屋顶，以现场为准。","needs":"assault"},{"to":"a2_exit","travelTime":"沿西行官道至边界","crossLayer":false,"openCondition":"殖民地终战返塔后，沿西行官道前往边界；还未进入第三幕。","needs":"story-road","oneWay":true},{"to":"a2_colony","travelTime":"由大厅沿神经通道进入","crossLayer":false,"openCondition":"仅交付艾琳分支，由剧情核实护送或触手卷入后结算；不可选普通通行。","needs":"story-hall-colony","oneWay":true}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔","travelAction":"我前往月出之塔，留意沿途阻碍。"},{"id":"a2_dungeon","layer":"act2_shadow","name":"月出之塔地牢","worldbookId":"WB-LOC-A2-SHADOW","aliases":["月出之塔地牢","月出塔地牢","月出之塔·地牢","月出之塔监牢","月出之塔·监牢","月出之塔牢房","月出之塔地下监牢","a2_dungeon","月出之塔监狱","月出之塔·监狱"],"x":63,"y":83,"neighbors":[{"to":"a2_moonrise","travelTime":"沿地牢阶梯返回","crossLayer":false,"openCondition":"原路可回塔内，若有封锁以现场为准。","needs":"tower"},{"to":"a2_inn","travelTime":"经地牢水道乘船","crossLayer":false,"openCondition":"水路与小船实际可用时，才可乘船撤往旅店码头。","needs":"boat"}],"heardHint":"标注来自已知情报。","visitedSummary":"月出之塔地牢","travelAction":"我前往月出之塔地牢，留意沿途阻碍。"},{"id":"a2_house_healing","layer":"act2_shadow","name":"治疗院","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["治疗院","疗愈之屋","雷文斯治疗院","治疗院·手术室","马鲁斯的手术室"],"x":29,"y":55,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"治疗院","travelAction":"我前往治疗院，先确认路况并留意队伍的安全。"},{"id":"a2_waning_moon","layer":"act2_shadow","name":"残月酒馆","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["残月酒馆","残月酒馆酒窖","雷文斯酒馆","雷文斯小镇·残月酒馆"],"x":45,"y":65,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"残月酒馆","travelAction":"我前往残月酒馆，先确认路况并留意队伍的安全。"},{"id":"a2_tollhouse","layer":"act2_shadow","name":"雷文斯征收所","worldbookId":"WB-LOC-A2-REITHWIN","aliases":["雷文斯征收所","雷文斯收费站","征收所","征收所·金库"],"x":55,"y":61,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"雷文斯征收所","travelAction":"我前往雷文斯征收所，先确认路况并留意队伍的安全。"},{"id":"a2_lakeside","layer":"act2_shadow","name":"湖畔传送门","worldbookId":"WB-QST-A2-CURSE","aliases":["湖畔传送门","终焉光芒旅店·湖畔","传送门湖岸","湖畔守门处","湖畔"],"x":26,"y":42,"neighbors":[{"to":"a2_inn","travelTime":"沿湖岸返回旅店","crossLayer":false,"openCondition":"沿湖岸返回旅店，以现场为准。","needs":"shallow"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"湖畔传送门","travelAction":"我前往湖畔传送门，先确认路况并留意队伍的安全。"},{"id":"a2_oliver","layer":"act2_shadow","name":"奥利弗小屋","worldbookId":"WB-QST-A2-CURSE","aliases":["奥利弗小屋","阴郁小屋","奥利弗的阴郁小屋","阴影裂隙小屋"],"x":58,"y":47,"neighbors":[{"to":"a2_reithwin","travelTime":"折返旧镇","crossLayer":false,"openCondition":"折返旧镇，以现场为准。","needs":"deep"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"奥利弗小屋","travelAction":"我前往奥利弗小屋，先确认路况并留意队伍的安全。"},{"id":"a2_mausoleum","layer":"act2_shadow","name":"索姆大陵墓","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["索姆大陵墓","大陵墓","索姆大陵墓入口","索姆家族陵墓","索姆大陵墓·壁画门"],"x":40,"y":47,"neighbors":[{"to":"a2_reithwin","travelTime":"退回雷文斯","crossLayer":false,"openCondition":"退回雷文斯，以现场为准。","needs":"deep"},{"to":"a2_gauntlet","travelTime":"沿大陵墓机关暗道下行","crossLayer":false,"openCondition":"沿大陵墓机关暗道下行，以现场为准。","needs":"trial"}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"索姆大陵墓","travelAction":"我前往索姆大陵墓，先确认路况并留意队伍的安全。"},{"id":"a2_gauntlet","layer":"act2_shadow","name":"莎尔试炼场","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["莎尔试炼场","莎尔神殿","莎尔试炼","莎尔试炼·银蓝水池","莎尔试炼场·银蓝水池","寂静图书馆","莎尔试炼场·寂静图书馆","神殿西侧密室","莎尔神殿东翼"],"x":48,"y":43,"neighbors":[{"to":"a2_mausoleum","travelTime":"沿壁画门原路返回","crossLayer":false,"openCondition":"沿壁画门原路返回，以现场为准。","needs":"trial-return"},{"to":"a2_shadowfell","travelTime":"真正越过银蓝水池","crossLayer":false,"openCondition":"不可逆；先明确确认入池，正式结算后更新地图。","needs":"story-pool","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"莎尔试炼场","travelAction":"我前往莎尔试炼场，先确认路况并留意队伍的安全。"},{"id":"a2_shadowfell","layer":"act2_shadow","name":"堕影冥界","worldbookId":"WB-LOC-A2-GAUNTLET","aliases":["堕影冥界","暗影之地·牢笼祭坛","堕影冥界·暗夜之歌祭坛","影界祭坛","堕影冥界祭坛"],"x":53,"y":33,"neighbors":[{"to":"a2_gauntlet","travelTime":"离开堕影冥界","crossLayer":false,"openCondition":"艾琳命运确定后由剧情结算原路返回。","needs":"story-pool-return","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"堕影冥界","travelAction":"我前往堕影冥界，先确认路况并留意队伍的安全。"},{"id":"a2_rooftop","layer":"act2_shadow","name":"月出之塔屋顶","worldbookId":"WB-LOC-A2-ASSAULT","aliases":["月出之塔屋顶","塔顶","月出塔顶","月出之塔·屋顶","月出之塔塔顶","月出之塔屋顶·血肉裂口","a2_rooftop","月出之塔天台","月出之塔·天台","月出屋顶","月出塔屋顶"],"x":30,"y":74,"neighbors":[{"to":"a2_moonrise","travelTime":"退回月出之塔","crossLayer":false,"openCondition":"退回月出之塔，以现场为准。","needs":"roof-return"},{"to":"a2_colony","travelTime":"跃入血肉裂口","crossLayer":false,"openCondition":"屋顶战已结算；由剧情确认实际跃入，不可原路退场。","needs":"story-colony","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"月出之塔屋顶","travelAction":"我前往月出之塔屋顶，先确认路况并留意队伍的安全。"},{"id":"a2_colony","layer":"act2_shadow","name":"夺心魔殖民地","worldbookId":"WB-LOC-A2-COLONY","aliases":["夺心魔殖民地","殖民地","月出塔底血肉深渊","夺心魔殖民地·血肉深渊","夺心魔殖民地·神经囚舱区","夺心魔殖民地·骨坛","深渊骨坛","夺心魔殖民地骨坛","夺心魔殖民地神经囚舱区"],"x":40,"y":89,"neighbors":[{"to":"a2_moonrise","travelTime":"通过返塔传送门","crossLayer":false,"openCondition":"使徒已败且第一枚耐色石入手，实际穿过返塔门后结算。","needs":"story-return","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"夺心魔殖民地","travelAction":"我前往夺心魔殖民地，先确认路况并留意队伍的安全。"},{"id":"a2_exit","layer":"act2_shadow","name":"通往博德之门的官道","worldbookId":"WB-END-A2-HANDOFF","aliases":["通往博德之门的官道","博德之门官道","月出之塔西侧大道","月出之塔西侧官道","幽影诅咒之地·西侧边界","幽影诅咒之地西侧边界","第二幕西侧出口"],"x":15,"y":66,"neighbors":[{"to":"a2_moonrise","travelTime":"回月出之塔战后整备","crossLayer":false,"openCondition":"未真正跨幕时，可沿官道回到月出之塔。","needs":"post-return"},{"to":"a3_rivington","travelTime":"真正越过西侧边界","crossLayer":true,"openCondition":"完成第二幕收束；剧情确认走过西侧边界进入利文顿。","needs":"story-third","oneWay":true}],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"通往博德之门的官道","travelAction":"我前往通往博德之门的官道，先确认路况并留意队伍的安全。"},{"id":"a3_rivington","layer":"act3_rivington","name":"利文顿","worldbookId":"WB-END-A2-HANDOFF","aliases":["利文顿","利文顿前哨","利文顿前哨营地","利文顿·前哨营地","龙息路口","利文顿入口"],"x":40,"y":48,"neighbors":[],"heardHint":"标注来自已经听到或查实的消息。","visitedSummary":"利文顿","travelAction":"我前往利文顿，先确认路况并留意队伍的安全。"}]});
 
 const tadpolePowers = {
   favourable:{ name:'幸运的彼界', type:'检定' },
@@ -3251,7 +4373,7 @@ function favourableBonus(state,targetName) {
   const power = progress?.异能?.favourable;
   const target = favourableTargetKey(targetName);
   if (!power || progress.态度倾向 === '抗拒' || !target || power.已用目标.some(name => favourableTargetKey(name) === target)) return 0;
-  return 2+Math.floor(((actor.等级 ?? 1)-1)/4);
+  return growthProficiency(actor.等级);
 }
 
 function useFavourableBeginning(state,targetName) {
@@ -3279,15 +4401,16 @@ function resetActorEffects(actor, long) {
   return next;
 }
 
-function effectAfterTurn(actor,previous,state,before) {
+function effectAfterTurn(actor,previous,state,before,message,reply) {
   const afterFight = state.当前遭遇;
   const priorFight = before.当前遭遇;
   const long = state.世界与场景.经过天数 > before.世界与场景.经过天数 &&
     state.世界与场景.短休剩余 === 2 && state.世界与场景.时间段 === '清晨';
   const short = state.世界与场景.短休剩余 < before.世界与场景.短休剩余;
-  if (long) return resetActorTraitCharges(resetActorEffects(actor,true));
+
+  if (long) return resetActorTraitCharges(resetActorEffects(!priorFight?.战斗中&&!afterFight?.战斗中&&bg3Race.acknowledgedRest('长休',message,reply)?bg3Race.sync(actor,actor,'长休'):actor,true));
   if (short) {
-    const rested = resetActorEffects(actor,false);
+    const rested = resetActorEffects(!priorFight?.战斗中&&!afterFight?.战斗中&&bg3Race.acknowledgedRest('短休',message,reply)?bg3Race.sync(actor,actor,'短休'):actor,false);
     return rested.状况?.some(item=>item.名称==='锋锐整备') ?
       {...rested,状况:rested.状况.filter(item=>item.名称!=='锋锐整备')} : rested;
   }
@@ -3377,7 +4500,7 @@ function originInspirationBackground(actor,id,background) {
   return Boolean(Object.hasOwn(originBackgrounds,origin) && originBackgrounds[origin].includes(background));
 }
 
-function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = false) {
+function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = false,magicalRetreat = null) {
   const { 冒险事件:events = [],...rest } = state;
   state = rest;
   const location = displayMapLocation(state.世界与场景.当前地点);
@@ -3388,7 +4511,7 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
       state = resetTraitRewardAfterLongRest(state);
     for (const [id,actor] of [['主角',state.主角],...Object.entries(state.同伴档案).filter(([id,person]) =>
       person.位置 === '在队' || (before.当前遭遇?.战斗中 && !state.当前遭遇?.战斗中 && before.同伴档案[id]?.位置 === '在队'))])
-      state = replacePartyActor(state,id,effectAfterTurn(actor,activePartyActor(before,id),state,before));
+      state = replacePartyActor(state,id,effectAfterTurn(actor,activePartyActor(before,id),state,before,message,reply));
   }
   const map = campaignMap(state);
   const prior = before && campaignMap(before);
@@ -3426,7 +4549,8 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
     act2Before["第二幕·月出行踪"]==="塔内" && act2After["第二幕·月出行踪"]==="已撤离";
   const requested = /^【上路：([a-z0-9_]+)】/.exec(message ?? '')?.[1];
   if (map.current || state.旅途地图 || prior?.current) {
-    const a2GateFailure=!a2Retreat && before?.世界与场景?.章节==='第二幕' && map.current!==prior?.current &&
+    const a2MagicArrival=Boolean(magicalRetreat && magicalRetreat.id===map.current && state.世界与场景.章节==='第二幕');
+    const a2GateFailure=!a2MagicArrival && !a2Retreat && before?.世界与场景?.章节==='第二幕' && map.current!==prior?.current &&
   (!a2VerifiedStory && (act2StoryRoute(a2ProposedRoute) || state.世界与场景.章节==='第三幕' ||
        !a2ProposedRoute && (act1MapPlaces[prior?.current]?.layer==='act2_shadow' || act1MapPlaces[map.current]?.layer==='act2_shadow') ||
        a2ProposedRoute && !act2RouteAvailable(state,a2ProposedRoute)) ||
@@ -3434,7 +4558,7 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
    map.current==="a2_dungeon" && !(prior?.current==="a2_moonrise" && act2After["第二幕·月出行踪"]==="塔内") ||
    prior?.current==="a2_dungeon" && map.current==="a2_inn" && !/(?:乘|搭|划|登上|驾|启航).{0,12}(?:船|舟)|(?:船|舟).{0,12}(?:离岸|启航|载|靠岸)/.test(reply)));
 if (a2GateFailure) state={...state,世界与场景:{...state.世界与场景,章节:before?.世界与场景?.章节??state.世界与场景.章节,当前地点:before?.世界与场景?.当前地点??state.世界与场景.当前地点,当前区域:before?.世界与场景?.当前区域??state.世界与场景.当前区域}};
-else if (!a2Retreat && !a2VerifiedStory && !a2Departure && !a2TowerArrival && !a2TowerDeparture && prior?.current && map.current !== prior.current && (requested ||
+else if (!a2MagicArrival && !a2Retreat && !a2VerifiedStory && !a2Departure && !a2TowerArrival && !a2TowerDeparture && prior?.current && map.current !== prior.current && (requested ||
         (map.current && state.世界与场景.章节 === before.世界与场景.章节 && !firstOpening))) {
       const routeId = prior.current+'___'+map.current;
       const route = mapTravelChoices(requested ? a2TravelState : {...a2TravelState,旅途地图:{
@@ -3457,7 +4581,7 @@ else if (!a2Retreat && !a2VerifiedStory && !a2Departure && !a2TowerArrival && !a
     const opened = connected && mapArrivalEvidence(act1MapPlaces[next.current],reply,undefined,message) && !before.当前遭遇?.战斗中 &&
       connected.availability !== '封锁';
     state = { ...state,旅途地图:{ 地点:{ ...prior?.地点,...next.地点 },路线:next.路线 } };
-    if (opened || (a2VerifiedStory || a2Departure) && traversed) state.旅途地图.路线 = { ...next.路线,[traversed]:'可通行' };
+    if (!a2MagicArrival && (opened || (a2VerifiedStory || a2Departure) && traversed)) state.旅途地图.路线 = { ...next.路线,[traversed]:'可通行' };
   }
   for (const event of events) {
     if (event.类型 === '地点已知') {
@@ -3642,6 +4766,138 @@ function reconcilePickups(state,before,events,reply,log,catalog,restricted) {
   return state;
 }
 
+
+const bg3OrdinaryHighRank = key => /^[七八九]环$/u.test(key) ? bg3SpellRings.indexOf(key[0])+1 : 0;
+const bg3IsHighExpense = (kind,name) => kind==='法术位' && bg3OrdinaryHighRank(name) || kind==='职业资源' && bg3ArcanumPoolRank(name);
+function bg3ConfirmedHighCast(event, actor, reply, catalog) {
+  if (!actor || event.数量!==1 || actor.生命值?.当前===0 || !event.依据 || typeof event.依据!=='string' || armorTrainingState(actor).untrained.length) return false;
+  const prose=text=>text.replace(/[「『“"]([^」』”"\r\n]*)[」』”"]/gu,(_full,inner)=>
+    catalog.some(item=>item.name===inner||item.plainName===inner||item.name?.split(/[（(]/u)[0]===inner)?inner:'');
+  const withoutQuotes=prose(reply);
+  const proof=prose(event.依据);
+  if(!proof || !withoutQuotes.includes(proof)) return false;
+  const [before,after='']=withoutQuotes.split(proof);
+  const clause=before.split(/[。！？；\n]/u).at(-1)+proof+after.split(/[。！？；\n]/u)[0];
+  if(/(?:如果|若能|打算|试图|准备施放|尝试施放|未能|尚未|没有施放|据说|听说|将要|差点|本想|正要|想要|还没|取消施放|曾经|昨晚|昨天|回忆|梦见|幻象|书里|传闻|转述|虚构)/u.test(clause)) return false;
+  if(!(event.角色==='主角'? /(?:你|玩家)/u.test(event.依据)||actor.姓名&&event.依据.includes(actor.姓名) : event.依据.includes(event.角色) || actor.姓名&&event.依据.includes(actor.姓名))) return false;
+  if(!/施放|施展|发动|释放|完成.{0,8}施法|完成.{0,8}咒语/u.test(event.依据)) return false;
+  const candidates=catalog.flatMap(item=>{
+    const label=item.plainName??item.name.split(/[（(]/u)[0];
+    return label && event.依据.includes(label)?[{label,item}]:[];
+  }).sort((a,b)=>b.label.length-a.label.length);
+  const largest=candidates[0];
+  if(!largest || candidates.some(x=>!largest.label.includes(x.label))) return false;
+  const matches=candidates.filter(x=>x.label===largest.label);
+  const slot=event.资源类型==='法术位'?bg3OrdinaryHighRank(event.资源):0;
+  const arcanum=event.资源类型==='职业资源'?bg3ArcanumPoolRank(event.资源):0;
+  return matches.some(({item}) => (slot && item.spellLevel>0 && item.spellLevel<=slot && actor.已掌握法术与特性?.includes(item.name)) ||
+    (arcanum===item.spellLevel && arcanum>0 && bg3HasArcanum(actor,item)));
+}
+const bg3SpecialSpellCriteria={
+  travel:'记录实际到达点、经过的防护变化或误差；不自动补成抵达，没有统一禁传送。',
+  duplicate:'核对可复制目标、制作时间、材料和替代上限；不要递归生成替身或恢复其耗掉的高环位。',
+  revive:'核对身份、死亡是否已确认、时间、代价及灵魂是否愿意；只在实际复生时改变存亡和去向。',
+  transform:'记原身份与合法形态、专注、时效和还原条件，不以新形态覆盖长期档案。',
+  extraTurns:'只处理施法者的额外行动；遵照本卡采用版本的中止条件，别按新一轮全员结算。',
+  wish:'区分复刻法术和额外愿望；分别裁决代价和因果，不改写未亲历的剧情事实。',
+};
+function bg3HighSpellProjection(state,catalog=[],input){
+  if(!state?.主角) return '';
+  const party=[['主角',state.主角],...Object.entries(state.同伴档案??{}).filter(([,actor])=>actor.位置==='在队')];
+  const lines=[];
+  const cues=new Set();
+  for(const [name,actor] of party){
+    const slots=Object.entries(actor.法术位??{}).filter(([key])=>bg3OrdinaryHighRank(key));
+    const arcana=Object.entries(actor.职业资源??{}).filter(([key])=>bg3ArcanumPoolRank(key));
+    const list=catalog.filter(item=>item.alphaHigh&&(actor.已掌握法术与特性?.includes(item.name)||bg3HasArcanum(actor,item)));
+    if(!slots.length&&!arcana.length&&!list.length) continue;
+    lines.push(name+'：'+slots.concat(arcana).map(([key,p])=>key+' '+p.剩余+'/'+p.上限).join('、'));
+    for(const item of list) if(item.special&&input?.includes(item.plainName)) cues.add(({"传送术":"7环咒法，动作。将自己与10尺内至多8名自愿生物，或一个10尺立方内无人穿戴携带的物体送至同位面目标。熟悉度d100依次为事故／相似／偏离／准确的累计上限。永久法阵或有效关联物必达；非常熟悉5/13/24/100，偶见33/43/53/100，一见或描述43/53/73/100，虚假目的地50/100。事故受3d10力场后重掷。仅按既有局部禁制阻断，按落点核验深影防护。","拟像术":"7环幻术，12小时。触及一只野兽或一名类人生物，以其身体样本、冰雪及1500金币红宝石粉制成无装备构装拟像，生命上限为原体一半。单独记录，不继承好感与唯一身份。无法升级、休息恢复、补回法术位或再造拟像。新拟像制成才销毁旧体。拟像代许高危愿望时仅掷一次失咒骰，结果与施法本体共享。","时间停止":"9环变化，动作。仅施法者连续获得1d4+1个额外回合，可移动、增益自己、布置延迟生效的法术或取用无人携带的物品。其动作或产生的效果一旦影响其他生物或其穿戴携带之物，结算该效果后立即恢复正常时间。离开施法点超过1000尺同样终止。期间不推进其他人的回合，不恢复休息资源。","完全变形术":"9环变化，动作，30尺内可见生物或未被穿戴携带的非魔法物体。不愿者感知豁免，0生命或变形者无效。生物变生物限原CR或等级，获得新形态生命值等量临时生命，耗尽即还原。物变生物限原体型以内且CR≤9，专注结束后自主。生物变物体失能无感知。专注至多1小时，中断还原，满时持续至解除。真身身份与现形分别记录。","真复活术":"9环死灵，施法1小时，消耗价值至少25000金币的钻石。触碰死亡不超过200年、非寿终且灵魂自由自愿的死者；无遗骸可唤名在10尺内重塑。成功满血复生，恢复缺损脏器与肢体。仍在活动的不死者不能直接当作遗体。按实际灵魂归属与契约判断，不能仅凭夺心魔转化推断魂灭。复生改变当前存亡，已发生的事件与破损屏障不随之回滚。","祈愿术":"9环咒法，动作。复刻任一8环及以下法术免原耗时和材料，无反噬。其他愿望先说明风险，按措辞和实际阻力裁定完整、部分兑现或失败。下次长休前每次施法每环受1d10不可减免暗蚀伤害，力量若高于3则降至3持续2d4天，静养整日抵两天；仅掷一次d100，01–33永久失去施展祈愿术的能力。拟像与本体共享该次失咒结果。"})[item.plainName] ?? bg3SpecialSpellCriteria[item.special]);
+  }
+  return lines.length ? '【高环资源】'+lines.join('；')+'。普通高环位可以升环已掌握的低环法术，不授予高环法术。秘法奥秘每环只施放选定法术，使用该环职业资源，长休恢复。已实际施放才提交「消耗资源」事件（数量1、准确资源名，正文依据含角色与法术），无需改剩余数字。'+[...cues].join(' ') : '';
+}
+
+function alpha2ExpenseClause(reply,evidence){
+ if(typeof reply!=='string'||typeof evidence!=='string'||!evidence.trim())return null;
+ evidence=evidence.trim().replace(/[。！？；.!?;]+$/u,'').trimEnd();
+ if(!evidence)return null;
+ const start=reply.indexOf(evidence);
+ if(start<0)return null;
+ const ranges=reply.matchAll(/[^。！？；.!?;\r\n]+/gu);
+ for(const m of ranges)if(m.index<=start&&m.index+m[0].length>=start+evidence.length)return {key:m.index,body:m[0]};
+ return {key:start,body:evidence};
+}
+function alpha2R2Shard(rows) {
+  return Array.isArray(rows) ? rows.filter(row => row?.名称 === '灵魂残片' && Number.isSafeInteger(row.数量) && row.数量>0) : [];
+}
+function alpha2R2ShardInventory(beforeRows, currentRows, spend) {
+  let due=spend;
+  const old=alpha2R2Shard(beforeRows);
+  const newRows=(currentRows??[]).filter(x=>x?.名称!=='灵魂残片');
+  for(const row of old){
+    const slice=Math.min(due,row.数量);
+    due-=slice;
+    if(row.数量>slice)newRows.push(slice?{...row,数量:row.数量-slice}:row);
+  }
+  if(due>0)throw new Error('已承诺的灵魂残片不足');
+  return newRows;
+}
+function alpha2R2MetaProof(clause, actor, event) {
+  const direct=clause?.body??'';
+  const plain=direct.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,m=>{
+    const label=m.slice(1,-1);
+    return ['恶魔变形','Metamorphosis','灵魂残片','吞噬','浩劫','复仇'].includes(label)?label:'';
+  }).trim();
+  if(/如果|尚未|没有|未曾|未能|未施放|没施放|拒绝|而非|并非|试图|尝试|不曾|想要|打算|传闻|据说|一旦|取消|准备(?:消耗|施放)|未消耗|无需|代替|不必|假如|他人|别的角色/u.test(plain))return false;
+  const subjects=event?.角色==='主角'?['你','玩家',actor?.姓名]:[event?.角色,actor?.姓名];
+  if(!subjects.some(name=>name&&plain.startsWith(name)&&
+    /^(?:亲手|当场|立刻|成功|随即|随后|同时|最终|已|确实|以附赠动作|作为附赠动作|\s)*(?:消耗|耗去|耗尽|耗费|施放|施展|完成施放|先消耗)/u.test(plain.slice(name.length))))return false;
+  return /(?:消耗|耗去|耗尽|耗费)(?:了|掉)?\s*[一1]\s*枚\s*灵魂残片/u.test(plain)&&
+    /(?:施放|施展)(?:了)?\s*(?:恶魔变形|Metamorphosis)/u.test(plain)&&
+    /(?:化为|化作|变为|进入|变成|转为|显出)\s*(?:吞噬|浩劫|复仇)\s*形态/u.test(plain);
+}
+function alpha2R2MetaOwner(actor) {
+  if(!actor)return false;
+  return (r22aAssigned({主角:actor},bg3R22aRuleIndex).get(5318)??[])
+    .some(a=>a.level>=9&&r22aSpellNames(5318,a).includes('Metamorphosis'));
+}
+function alpha2WowAdmit(row,actor,event,clause,owned,armorOK=true,materialOK=false){
+ if(!row)return null;
+ const label=row.spell_name_zh, english=row.spell_name_en;
+ const names=[label,english];const direct=clause?.body??'';
+ // Allow spell-name quotation marks only; quoted dialogue is not evidence for spending.
+ const plain=direct.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,chunk=>names.includes(chunk.slice(1,-1))?chunk.slice(1,-1):'');
+ const explicitlyKnown=(actor?.已掌握法术与特性??[]).some(x=>x===label||x===english||x.startsWith(label+'（')||x.startsWith(english+' ('));
+ const match=names.some(n=>plain.includes(n));
+ const cast=/施放|施展|释放|发动|挥出|吟诵完成|咒成|打出/u.test(plain);
+ const hypothetical=/如果|若能|打算|试图|准备施放|尝试施放|未能|尚未|没有施放|据说|听说|将要|差点|本想|正要|想要|还没|取消施放|曾经|昨晚|昨天|回忆|梦见|幻象|书里|传闻|转述|虚构/u;
+ const attributable=typeof event?.角色==='string'&&(event.角色==='主角'?/你|玩家/u.test(plain)||Boolean(actor?.姓名&&plain.includes(actor.姓名)):plain.includes(event.角色)||Boolean(actor?.姓名&&plain.includes(actor.姓名)));
+ const rank='一二三四五六七八九'.indexOf(event?.资源?.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1]??'无')+1;
+ const forcedImpact=/命中后立即/u.test(row.casting_time??'');
+ const needsMaterial=row.spell_name_en==='Metamorphosis';
+ const ongoing=row.spell_name_en==='Eye Beam'&&actor?.专注?.名称===label&&/(?:再次|继续|维持|重新喷射|后续)/u.test(plain);
+ const namedImpact=/(?:击中|命中|打中)/u.test(plain)&&!/(?:未|没|没有|并未)(?:能)?(?:击中|命中|打中)/u.test(plain);
+ const base=Number.parseInt(row.spell_level,10);
+ const may=Boolean(actor)&&actor.生命值?.当前!==0&&armorOK&&attributable&&match&&cast&&!hypothetical.test(plain)&&
+   (owned||explicitlyKnown)&&Number.isInteger(base)&&rank>=base&&event.资源类型==='法术位'&&event.数量===1&&
+   (!forcedImpact||namedImpact)&&(!needsMaterial||owned&&materialOK)&&!ongoing;
+ const result={ok:may,rank,base,label,needsMaterial,ongoing,focus:row.concentration==='是',action:row.casting_time,hitOrSave:row.attack_or_save,duration:row.duration,
+   effect:row.effect_summary_zh,upcast:row.higher_level_scaling_zh??null,origin:owned?'subclass':'explicit-learned'};
+ return result;
+}
+function alpha2WowFocus(result,state){
+ if(!result?.ok||!result.focus)return null;
+ const round=state?.当前遭遇?.战斗中&&state?.当前遭遇?.回合数;
+ return {名称:result.label,来源:result.label,结束条件:'最长1分钟；停止专注、专注被打断或另起专注即止',
+   ...(Number.isInteger(round)&&round>=1 ? {结束:'第几回合',回合:round+10}: {})};
+}
+function alpha2WowRuntimeRow(body){
+ for(const rows of Object.values(bg3R22aRuleIndex.wow)){
+  const matches=rows.filter(r=>body.includes(r.spell_name_zh)||body.includes(r.spell_name_en));
+  if(matches.length)return matches.sort((a,b)=>b.spell_name_zh.length-a.spell_name_zh.length)[0];
+ }
+ return null;
+}
 function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog, restricted = []) {
   if (!before) return state;
   state = settleDivineFavor(state,before);
@@ -3651,15 +4907,56 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
   const log = { ...prior,已结算:{ ...prior?.已结算 } };
   const evidence = text => text && reply.includes(text);
   const expenses = new Map();
+  for(const [id,actor] of [["主角",before.主角],...Object.entries(before.同伴档案??{})]){
+    if(!actor||!activePartyActor(state,id))continue;
+    const identity=id==="主角"?["你","玩家",actor.姓名]:[id,actor.姓名];
+    if(![...reply.matchAll(/[^。！？；.!?;\r\n]+/gu)].some(m=>/恶魔变形|恶魔变身|Metamorphosis/u.test(m[0])&&identity.some(n=>n&&m[0].includes(n))))continue;
+    for(const [ring,pool] of Object.entries(actor.法术位??{}))if(/^(?:[三四五六七八九]环|契约法术位（[三四五]环）)$/u.test(ring)&&activePartyActor(state,id)?.法术位?.[ring])
+      expenses.set(JSON.stringify([id,"法术位",ring]),pool.剩余);
+  }
+
+  const highCastSeen = new Set();
+  const distinctProofs = new Set();
+  const wowFocuses = new Map();
+  const shardExpenses = new Map();
+  const raceClaims=new Set();
+  for(const event of events){
+    if(event.类型!=='消耗资源'||event.资源类型!=='职业资源'||!bg3Race.managed(event.资源)||Object.hasOwn(log.已结算,event.事件))continue;
+    const clause=alpha2ExpenseClause(reply,event.依据), caster=activePartyActor(before,event.角色);
+    if(caster&&activePartyActor(state,event.角色)&&bg3Race.validExpense(event,caster,clause,reply,Boolean(before.当前遭遇?.战斗中||state.当前遭遇?.战斗中),event.角色))
+      raceClaims.add(JSON.stringify([event.角色,clause.key]));
+  }
   for (const event of events) {
     if (event.类型 !== '消耗资源' || !evidence(event.依据)) continue;
-    const pool = activePartyActor(before,event.角色)?.[event.资源类型]?.[event.资源];
+    const oldCaster=activePartyActor(before,event.角色);
+    const high=bg3IsHighExpense(event.资源类型,event.资源);
+    const proof=JSON.stringify([event.角色,event.依据]);
+    const sceneClause=alpha2ExpenseClause(reply,event.依据);
+    if(event.资源类型==='法术位'&&sceneClause&&raceClaims.has(JSON.stringify([event.角色,sceneClause.key]))){
+      const ordinary=activePartyActor(state,event.角色), name=event.资源;
+      if(oldCaster?.法术位?.[name]&&ordinary?.法术位?.[name])expenses.set(JSON.stringify([event.角色,'法术位',name]),expenses.get(JSON.stringify([event.角色,'法术位',name]))??oldCaster.法术位[name].剩余);
+      continue;
+    }
+    const wow=event.资源类型==="法术位"&&alpha2WowRuntimeRow(sceneClause?.body??event.依据);
+    const meta=wow?.spell_name_en==="Metamorphosis";
+    const materialOK=meta&&!shardExpenses.has(event.角色)&&alpha2R2Shard(oldCaster?.关键物品).length>0&&alpha2R2MetaProof(sceneClause,oldCaster,event);
+    const wowResult=wow&&alpha2WowAdmit(wow,oldCaster,event,sceneClause,meta?alpha2R2MetaOwner(oldCaster):r22aOwnedChoiceSpells(oldCaster,bg3R22aRuleIndex).has(wow.spell_name_zh),!oldCaster||!armorTrainingState(oldCaster).untrained.length,materialOK);
+    if (high && (highCastSeen.has(proof) || !wow && !bg3ConfirmedHighCast(event,oldCaster,reply,progressionRules.choiceSpells))) continue;
+    const pool = oldCaster?.[event.资源类型]?.[event.资源];
+
     if (!pool || !activePartyActor(state,event.角色)?.[event.资源类型]?.[event.资源]) continue;
+    if (bg3Race.managed(event.资源) && (event.资源类型!=='职业资源' || !bg3Race.validExpense(event,oldCaster,sceneClause,reply,Boolean(before.当前遭遇?.战斗中||state.当前遭遇?.战斗中),event.角色))) continue;
     const key = JSON.stringify([event.角色,event.资源类型,event.资源]);
     const balance = expenses.get(key) ?? pool.剩余;
     expenses.set(key,balance);
-    if (Object.hasOwn(log.已结算,event.事件) || event.数量 > balance) continue;
+    const occurrence=JSON.stringify([key,sceneClause?.key??event.依据]);
+    if(distinctProofs.has(occurrence)||wow&&!wowResult.ok||event.数量>balance)continue;
+    distinctProofs.add(occurrence);
+    if(Object.hasOwn(log.已结算,event.事件))continue;
+    if(meta)shardExpenses.set(event.角色,1);
+    if(wowResult?.focus)wowFocuses.set(event.角色,alpha2WowFocus(wowResult,state));
     expenses.set(key,balance-event.数量);
+    if(high) highCastSeen.add(proof);
     log.已结算[event.事件] = true;
   }
   // An explicit expense owns this pool for this turn. A legacy absolute patch
@@ -3672,6 +4969,15 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     } });
   }
 
+  for(const id of ["主角",...Object.keys(before.同伴档案??{})]){
+    const old=activePartyActor(before,id),cur=activePartyActor(state,id);
+    if(!old||!cur)continue;
+    const spend=shardExpenses.get(id)??0;
+    if(spend||JSON.stringify(alpha2R2Shard(old.关键物品))!==JSON.stringify(alpha2R2Shard(cur.关键物品)))
+      state=replacePartyActor(state,id,{...cur,关键物品:alpha2R2ShardInventory(old.关键物品,cur.关键物品,spend)});
+  }
+  for(const [id,focus] of wowFocuses){const actor=activePartyActor(state,id);if(actor&&focus)state=replacePartyActor(state,id,{...actor,专注:focus});}
+  if(wowFocuses.size)state=clearLostConcentrationEffects(state);
   const fromHelm = act1PlaceId(before.世界与场景) === 'pro_helm' ||
     (before.世界与场景.章节 === '序章' && /舵室/.test(before.世界与场景.当前地点));
   const helmExit = fromHelm && state.世界与场景.章节 === '第一幕' &&
@@ -3951,7 +5257,7 @@ function actorCheckBonus(actor, check, skills, ability) {
   const skill = skills.find(item => item.name === name);
   const known = (actor.技能熟练 ?? []).map(canonicalBg3Term);
   const training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
-  const proficiency = 2 + Math.floor(((actor.等级 ?? 1) - 1) / 4);
+  const proficiency = growthProficiency(actor.等级);
   const save = name.endsWith('豁免');
   const attr = ability || skill?.ability || (name.startsWith('专注') || name==='毒素豁免' ? '体质' : name.replace(/豁免$/,''));
   const score = name==='死亡豁免' ? 10 : gearAbility(actor,attr);
@@ -4041,26 +5347,25 @@ function settleAutomaticCheck(state,before,roll,turn,skills,gear) {
 
 function usableChoiceSpellNames(actor, catalog) {
   if (armorTrainingState(actor).untrained.length) return [];
-  const learned = new Set(actor.已掌握法术与特性 ?? []);
+  const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex)]);
   const ring = '一二三四五六七八九';
   const slots = Object.entries(actor.法术位 ?? {}).flatMap(([name,pool]) => {
     const rank = name.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1];
     return rank && pool.剩余 > 0 ? [ring.indexOf(rank)+1] : [];
   });
   return catalog
-    .filter(({name,spellLevel}) => learned.has(name) && (spellLevel === 0 || slots.some(level => level >= spellLevel)))
+    .filter(item => bg3Race.essenceSpell(actor,item) || (learned.has(item.name) && (item.spellLevel===0 || slots.some(level=>level>=item.spellLevel))) || (bg3HasArcanum(actor,item) && actor.职业资源?.[bg3ArcanumName(item.spellLevel)]?.剩余>0))
     .map(({name}) => name);
 }
 
 function choiceSpellIssue(choice, actor, catalog, usable) {
   if (!Array.isArray(actor?.已掌握法术与特性) || choice.kind !== '职业') return '';
-  const names = [...new Set(catalog.filter(({name}) => choice.body.includes(name)).map(({name}) => name))];
+  const names = [...new Set(catalog.filter(({name,plainName}) => choice.body.includes(plainName ?? name)).map(({name}) => name))];
   const alternatives = names.filter(name => !names.some(other => other !== name && other.includes(name)));
   if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '此项有多个法术。点此填入草稿，再选一个。';
   const [spell] = alternatives;
-  if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => choice.body.includes(verb+spell) ||
-      choice.body.includes(verb+'「'+spell))) return '';
-  if (!actor.已掌握法术与特性.includes(spell)) return '尚未掌握'+spell+'。';
+  if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => [spell,catalog.find(item=>item.name===spell)?.plainName].filter(Boolean).some(label=>choice.body.includes(verb+label)||choice.body.includes(verb+'「'+label)))) return '';
+  if (!bg3Race.essenceSpell(actor,catalog.find(item=>item.name===spell)) && !actor.已掌握法术与特性.includes(spell) && !r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex).has(spell) && !bg3HasArcanum(actor,catalog.find(item=>item.name===spell))) return '尚未掌握'+spell+'。';
   if (!usable.includes(spell)) return '当前资源或穿戴状态无法施放'+spell+'。';
   return '';
 }
@@ -4762,7 +6067,655 @@ function normalizeCombatWrite(command, path, state, firstOpening) {
   return true;
 }
 
+function guardGrowthAward(actor, prior, rules) {
+  if (!prior) return actor;
+  const known = prior.经验 ?? baseExperience();
+  const reported = actor.经验?.当前经验;
+  const max = growthLevelLimit(rules);
+  const effective = actor.等级 + known.可用升级;
+  const next = xpThreshold(effective,rules);
+  const following = xpThreshold(effective+1,rules);
+  const legacy = rules.xpAwardCaps?.findLast(row => effective >= row.minLevel)?.maxAward ?? 500;
+  const scaled = Math.floor(next*45/5000)*50;
+  // At most one new pending rank per normal model update; carry legitimate remainder.
+  const room = Math.max(0,next + Math.max(0,following-1) - known.当前经验);
+  const cap = effective >= max || !next ? 0 : Math.min(room,Math.max(legacy,scaled));
+  const awarded = Number.isSafeInteger(reported) ? Math.min(cap, Math.max(0, reported - known.当前经验)) : 0;
+  return { ...actor, 经验:{ ...known, 当前经验:known.当前经验 + awarded } };
+}
+function guardGrowthAwards(state, prior, rules) {
+  if (!prior?.主角) return state;
+  return { ...state, 主角:guardGrowthAward(state.主角,prior.主角,rules),
+    同伴档案:Object.fromEntries(Object.entries(state.同伴档案).map(([name,actor])=>[name,
+      partyCanProgress(actor) ? guardGrowthAward(actor,prior.同伴档案?.[name],rules) :
+        prior.同伴档案?.[name] ? { ...actor, 经验:prior.同伴档案[name].经验 ?? baseExperience() } : actor])) };
+}
+function sanitizeNewCompanionGrowth(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const { 生命值,规则生命上限,法术位,职业资源,经验,职业等级,等级,已选专长,已掌握法术与特性,...other }=value;
+  const cls = 职业等级 && Object.entries(职业等级).find(([name,career])=>
+    name && !blockedKeys.has(name) && career && typeof career==='object');
+  return { ...other, 等级:1, ...(cls ? {职业等级:{[cls[0]]:{等级:1,子职:null}}}:{}), 经验:baseExperience() };
+}
+function growthOpeningBuild(state,prior,message,rules,openingMessage) {
+  if (!openingMessage || !prior?.主角 || !rules.openingBuildRules) return state;
+  const before=prior.主角;
+  const actor=state.主角;
+  // Wizard direct writes are authoritative, even when a generated reply contradicts them.
+  if (before.等级!==1 || Object.keys(before.职业等级??{}).length || before.规则生命上限) return state;
+  const rule=rules.openingBuildRules;
+  const choices=[...String(message??'').split('【开场要求】',1)[0].matchAll(/^职业与子职[：:][ \t]*([^\r\n]{1,80})[ \t]*$/gm)];
+  if (choices.length!==1) return state;
+  const career=choices[0][1].trim();
+  const parsed=/^([^（(]+?)(?:[（(]([^）)]+)[）)])?$/u.exec(career);
+  const name=parsed?.[1].trim();
+  if (!name || !Object.hasOwn(rule.classProgression,name)) return state;
+  const suffix=parsed[2]?.trim()??null;
+  const recognized=rule.subclassNames?.[name]?.find(s=>s===suffix||s?.split('（')[0]===suffix)??null;
+  const classes={[name]:{等级:1,子职:recognized}};
+  const scores=Object.fromEntries(Object.entries(actor.六维属性??{}).map(([key,value])=>
+    [key,Number.isInteger(value)?Math.min(20,Math.max(1,value)):10]));
+  scores.体质??=10;
+  const stats=initialCombatStats(name,classes,scores,actor.已选专长??[],[],rule,actor.种族);
+  const damage=Math.max(0,(before.生命值?.当前??0)-(actor.生命值?.当前??before.生命值?.当前??0));
+  stats.生命值.当前=Math.max(0,stats.生命值.最大-damage);
+  stats.生命值.临时=actor.生命值?.临时??0;
+  const { 护甲等级,...growthStats }=stats; // Keep equipment/campaign AC ownership in its existing path.
+  const openingKnown=[...new Set([...(actor.已掌握法术与特性??[]),...(rule.classProgression[name].freeStartingCantrips??[])])];
+  return {...state,主角:withCombatHealth({...actor,...growthStats,已掌握法术与特性:openingKnown,职业等级:classes,职业与子职:careerSummary(classes),等级:1},'生命状态')};
+}
+function isFreshGrowthOpening(chat) {
+  const rows=chat?.slice(1).filter(row=>!row.is_system)??[];
+  return rows.length<=2 && rows[0]?.is_user && !rows[1]?.is_user &&
+    /^【我的角色与开局】(?:\s|$)/.test(rows[0].mes);
+}
+const r22aSpecOptions={"5302":{"cls":"圣武士","key":"黑锋符文","labels":["鲜血","冰霜","邪恶"]},"5318":{"cls":"游侠","key":"恶魔猎手","labels":["吞噬","浩劫","复仇"]}};
+const r22aSpecRoutes={"圣武士":{"黑锋之誓 · 死亡骑士（D&D×WoW 2026）":[5302,3],"黑锋之誓 · 死亡骑士":[5302,3]},"游侠":{"恶魔猎手（D&D×WoW 2026）":[5318,3],"恶魔猎手":[5318,3]}};
+function r22aSpecClass(actor,uid,routes){
+  const def=r22aSpecOptions[uid];
+  const row=actor?.职业等级?.[def?.cls];
+  const options=routes?.[def?.cls];
+  if(!row||!options||!Number.isInteger(row.等级)||row.等级<3||typeof row.子职!=='string')return null;
+  const names=Object.hasOwn(options,row.子职)?options[row.子职]:[];
+  if(names[0]!==uid)return null;
+  return row;
+}
+function r22aRetainSpecState(state,before,routes){
+  const same=(actor,old)=>{
+    if(!actor)return actor;
+    const out={...actor};
+    delete out.玩家职业专精;
+    const spec=old?.玩家职业专精;
+    if(!spec)return out;
+    const copy={};
+    if(r22aSpecClass(out,5302,routes)){
+      if(spec.黑锋符文)copy.黑锋符文=spec.黑锋符文;
+      if(Number.isInteger(spec.长休可铭刻日))copy.长休可铭刻日=spec.长休可铭刻日;
+    }
+    if(r22aSpecClass(out,5318,routes)&&['吞噬','浩劫','复仇'].includes(spec.恶魔猎手))copy.恶魔猎手=spec.恶魔猎手;
+    if(Object.keys(copy).length)out.玩家职业专精=copy;
+    return out;
+  };
+  return {...state,主角:same(state.主角,before?.主角),同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([k,a])=>[k,same(a,before?.同伴档案?.[k])]))};
+}
+const alpha2TrapRules={"status":"本卡暂定裁定；不是官方勘误","eyeBeam":{"uid":5318,"baseSlot":2,"extraDicePerSlot":1,"sides":6,"baseDice":3,"damageType":"力场","alternate":"社区抄录字面 above 1，暂不采用","source":"https://dnd2024.wikidot.com/spell:eye-beam"},"miasma":{"uid":5319,"dice":3,"sides":6,"damageType":"毒素","alternate":{"dice":3,"sides":8},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"gravityWell":{"uid":5319,"collapse":{"dice":6,"sides":8,"damageType":"力场"},"alternate":{"dice":8,"sides":6},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"trapper":{"uid":5319,"knownByLevel":{"1":null,"2":null,"3":null,"4":null,"5":null,"6":null,"7":null,"8":null,"9":null,"10":null,"11":null,"12":null,"13":null,"14":null,"15":null,"16":null,"17":null,"18":null,"19":null,"20":null},"learningLevels":[3,5,9,13,17],"soulbind":{"enabled":false,"reason":"Preserve 原书效果待核","sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"traps":[{"name":"Bear Trap","nameZh":"捕熊夹","level":3,"kind":"physical","slot":null,"costGP":4,"enabled":true,"effect":"豁免失败受到 2d8 点穿刺伤害且速度降至0；受困生物或触及内盟友可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Tanglevine","nameZh":"纠缠藤蔓","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《纠缠术》(entangle) 效果，无需专注。","save":"同法术 Entangle（力量豁免，DC=游侠法术DC）","area":"半径20尺（触发体型与≤30尺距离自定，或150尺远程引爆）","duration":"1分钟（无需专注）"},{"name":"Snare Trap","nameZh":"套索陷阱","level":3,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败陷入倒地 (Prone) 且速度降至0；可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"力量豁免 (STR Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Solestriker","nameZh":"刺足荆棘","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《荆棘丛生》(spike growth) 效果，无需专注。","save":"同法术 Spike Growth（察觉DC=游侠法术DC）","area":"半径20尺","duration":"1分钟（无需专注）"},{"name":"Immolation","nameZh":"焚身爆燃","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内每个生物须进行敏捷豁免，失败受到 6d6 点火焰伤害，成功减半。","save":"敏捷豁免 (DEX Save)","area":"半径20尺球状区域","duration":"立即 (Instantaneous)"},{"name":"Miasma","nameZh":"瘴气毒云","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 3d6 点毒素伤害并陷入中毒状态，且维持专注的体质豁免具有劣势。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（或被强风吹散）"},{"name":"Soulbind","nameZh":"缚魂封印","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":false,"effect":null,"save":null,"area":null,"duration":null},{"name":"Pit Trap","nameZh":"陷坑陷阱","level":5,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败坠坑倒地，若铺设尖刺则额外受 4d8 点穿刺伤害；豁免成功则倒地于邻近格，超出DC 5点及以上则不倒地。","save":"敏捷豁免 (DEX Save)","area":"5尺方格、深7尺（仅限建造处原位部署，不可移动）","duration":"永久地形（触发后1分钟重置）"},{"name":"Bewilderment","nameZh":"惑乱心智","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行感知豁免，失败受到 3d10 点心灵伤害并陷入法术《困惑术》(confusion) 效果，每回合结束可重复感知豁免解除。","save":"感知豁免 (WIS Save，每回合结束重复豁免)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Net Trap","nameZh":"捕网陷阱","level":9,"kind":"physical","slot":null,"costGP":10,"enabled":true,"effect":"豁免失败陷入束缚 (Restrained) 并被吊升至空中20尺；可用动作进行力量检定挣脱或对捕网（AC 10）造成5点挥砍伤害破网；若捕获巨型 (Huge) 或更大体型生物则捕网断裂。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量检定或对AC10造成5点挥砍伤害","area":"20尺方格（含5尺触发格）","duration":"直至挣脱或破网"},{"name":"Thunder Charge","nameZh":"雷鸣爆破","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 8d6 点雷鸣伤害并耳聋1分钟；爆炸巨响在2000尺内可闻。","save":"体质豁免 (CON Save)","area":"半径30尺球状区域","duration":"立即（耳聋持续1分钟）"},{"name":"Catapult Trap","nameZh":"弹射陷阱","level":13,"kind":"physical","slot":null,"costGP":15,"enabled":true,"effect":"豁免失败被抛飞60尺落地倒地并受 6d10 点钝击伤害；豁免成功可消耗反应移出范围；若目标为超巨型 (Gargantuan) 则陷阱损坏。","save":"敏捷豁免 (DEX Save；成功可用反应移出区域)","area":"20尺方格（含5尺触发格；仅限建造处原位部署，不可移动）","duration":"立即 (Instantaneous)"},{"name":"Infection","nameZh":"瘟疫感染","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败染上由你选定的一种《疫病术》(contagion) 疾病。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"同法术 Contagion"},{"name":"Snapfrost","nameZh":"瞬冻寒爆","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 6d6 点寒冷伤害，且直至其下回合开始前速度减半并失去反应；豁免成功受一半伤害。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Banisher","nameZh":"放逐力场","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"区域内生物须进行魅力豁免，失败被放逐至一处无害半位面持续1分钟。","save":"魅力豁免 (CHA Save)","area":"半径10尺球状区域","duration":"1分钟（无需专注）"},{"name":"Gravity Well","nameZh":"重力井","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"形成半径30尺困难地形直至你下回合结束。触发时区域内生物敏捷豁免失败倒地、体质豁免失败打断专注；生物回合开始时力量豁免失败受 2d8 力场伤害并向中心拉近15尺；你下回合结束时坍缩，区域内生物力量豁免失败倒地、被拉向中心并受 6d8 力场伤害，成功减半。","save":"触发：敏捷豁免+体质豁免；回合开始：力量豁免；终结坍缩：力量豁免","area":"半径30尺圆形区域","duration":"持续至你下回合结束（无需专注）"}]}};
+const alpha2TrapAliases=["陷阱大师（Heliana’s）","陷阱大师"];
+const alpha2TrapEngine=(()=>{const KEYS=['tiny','small','medium','large','huge','gargantuan'];
+const LEVELS=[3,5,9,13,17];
+const CHOICES=['Defibrillate','Dissolve','Entomb','Self-Destruct'];
+const IN_PLACE=new Set(['Pit Trap','Catapult Trap']);
+const MAGIC_KINDS=new Set(['magic','physical']);
+const LIVE=new Set(['pending','armed']);
+const TRACTS={
+  learn:['trap','atLevel'],rest:[],craftPhysical:['trap','instanceId'],craftMagic:['trap','instanceId'],
+  closeCraft:[],deploy:['instanceId','radius','sizes'],arm:['instanceId'],conceal:['instanceId'],
+  trigger:['instanceId','via'],collapse:['instanceId'],disarm:['instanceId','via'],move:['instanceId'],
+  destroy:['instanceId'],salvage:['instanceId'],rearm:['instanceId'],
+  selectBooby:['choice'],reactiveBooby:[],burstBooby:[],
+};
+const own=(o,k)=>Object.hasOwn(o??{},k);
+const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=(max??Number.MAX_SAFE_INTEGER);
+const safeId=s=>typeof s==='string'&&/^[a-z0-9][a-z0-9_:.-]{0,95}$/iu.test(s)&&!['__proto__','prototype','constructor'].includes(s);
+const finiteFeet=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+const stable=o=>Array.isArray(o)?o.map(stable):o&&typeof o==='object'
+ ? Object.fromEntries(Object.keys(o).sort().map(k=>[k,stable(o[k])])):o;
+const fingerprint=o=>JSON.stringify(stable(o));
+function need(ok,why){if(!ok)throw new Error(why);}
+function row(spec,name,level){
+  const trap=spec.traps.find(t=>t.name===name);
+  need(trap?.enabled&&trap.name!=='Soulbind'&&trap.level<=level,'trap locked or unavailable');
+  need(MAGIC_KINDS.has(trap.kind),'unrecognized trap kind');
+  return trap;
+}
+function initialTrapperLedger(actorId){
+  need(safeId(actorId),'actor ID required');
+  return {version:1,actorId,known:{},instances:{},processed:{},usedProofs:{},recoveredMaterialSP:0,
+    rest:{sequence:0,batchOpen:false,crafted:0,capacity:0},booby:{choice:null,usedTurns:{},burstUsed:false}};
+}
+
+// Verification is supplied by an authoritative adapter (isolated DM confirmation / deterministic host event).
+// Do not expose this to arbitrary model edits or interpret event fields as proof of in-world facts.
+function applyTrapperEvent({actor,ledger},event,{evidence,verified,identifySubclass}){
+  need(actor&&ledger?.version===1&&typeof verified==='function'&&typeof identifySubclass==='function','missing authority adapter');
+  need(evidence?.trapper?.uid===5319,'wrong rules source');
+  const spec=evidence.trapper;
+  need(safeId(event?.id)&&safeId(event?.actorId)&&event.actorId===ledger.actorId,'invalid event or actor');
+  need(own(TRACTS,event.type)&&Object.keys(event).every(k=>['id','actorId','type',...TRACTS[event.type]].includes(k)),'unexpected event field');
+  const career=actor.职业等级?.游侠;
+  const level=career?.等级;
+  need(integer(level,3,20)&&identifySubclass(actor)===5319,'wrong class or subclass');
+  for(const k of ['instanceId','atLevel'])if(own(event,k))
+    need(k==='instanceId'?safeId(event[k]):integer(event[k],3,20),'invalid event argument');
+  if(own(event,'trap'))need(typeof event.trap==='string'&&event.trap!=='Soulbind','Soulbind is inert');
+  if(own(ledger.processed,event.id)){
+    need(ledger.processed[event.id].signature===fingerprint(event),'event ID reused with different arguments');
+    return {actor,ledger,receipt:{...ledger.processed[event.id].receipt,replayed:true}};
+  }
+  const proof=verified(Object.freeze(structuredClone(event)));
+  need(proof?.type===event.type && proof.actorId===event.actorId&&safeId(proof.id),'verified action required');
+  need(!own(ledger.usedProofs,proof.id),'proof already spent');
+  const next=structuredClone(ledger);
+  const a=structuredClone(actor);
+  const receipt={id:event.id,type:event.type};
+  const get=()=>{
+    const t=own(next.instances,event.instanceId)?next.instances[event.instanceId]:null;
+    need(t&&t.kind===row(spec,t.name,level).kind,'unknown trap instance');
+    return t;
+  };
+  const knownTrap=()=>{
+    const t=row(spec,event.trap,level);
+    need(own(next.known,t.name),'trap not learned');
+    need(safeId(event.instanceId)&&!own(next.instances,event.instanceId),'invalid or reused trap instance');
+    return t;
+  };
+  const destroy=(t,why)=>{t.stage=why;t.hidden=false;receipt.stage=t.stage;};
+  const trigger=(t,via,disadvantage=false)=>{
+    need(t.stage==='armed','trap not armed');
+    if(t.name==='Pit Trap')t.stage='tripped';
+    else if(t.name==='Gravity Well')t.stage='gravitation';
+    else t.stage='spent';
+    t.triggered=true;
+    receipt.trigger={targetId:proof.targetId??null,trap:t.name,via,disadvantage,stage:t.stage};
+    if(t.name==='Miasma')receipt.trigger.ruling=evidence.miasma;
+    // This receipt is a request for narrative/DM resolution, not a damage or saving throw write.
+  };
+  switch(event.type){
+    case 'learn': {
+      const t=row(spec,event.trap,level);
+      need(LEVELS.includes(event.atLevel)&&spec.learningLevels.includes(event.atLevel)&&event.atLevel>=t.level&&event.atLevel<=level&&
+        proof.earnedLevel===event.atLevel&&!own(next.known,t.name),'choice not earned');
+      const limit=spec.knownByLevel[event.atLevel];
+      if(limit===null)need(proof.dmApprovedUnknownKnownCount===true,'known limit unresolved: explicit DM authorization needed');
+      else need(integer(limit,1)&&Object.keys(next.known).length<limit,'known limit reached');
+      next.known[t.name]={atLevel:event.atLevel,proofId:proof.id,limitStatus:limit===null?'dm-approved':'verified'};
+      receipt.learned=t.name;
+      break;
+    }
+    case 'rest': {
+      need(proof.kind==='long'&&proof.completed===true&&integer(proof.restSequence,next.rest.sequence+1),'new completed long rest required');
+      const wis=a.六维属性?.感知;
+      need(integer(wis,1,30),'verified Wisdom score required');
+      for(const t of Object.values(next.instances))if(t.kind==='magic'&&t.stage==='crafted')destroy(t,'expired');
+      next.rest={sequence:proof.restSequence,batchOpen:true,crafted:0,capacity:Math.max(1,Math.floor((wis-10)/2))};
+      next.booby={choice:null,usedTurns:{},burstUsed:false};
+      receipt.rest=next.rest.sequence;
+      break;
+    }
+    case 'craftPhysical': {
+      const t=knownTrap();
+      need(t.kind==='physical'&&['short','long'].includes(proof.restKind)&&proof.duringRest===true&&proof.elapsedMinutes>=60,'verified resting craft required');
+      need(integer(t.costGP,1)&&integer(a.金币,t.costGP),'not enough gold');
+      if(IN_PLACE.has(t.name))need(safeId(proof.constructionSpace)&&safeId(proof.site),'construction location required');
+      a.金币-=t.costGP;
+      next.instances[event.instanceId]={kind:t.kind,name:t.name,stage:'crafted',paidGold:t.costGP,triggered:false,
+        ...(IN_PLACE.has(t.name)?{constructionSpace:proof.constructionSpace,site:proof.site}:{})};
+      receipt.goldSpent=t.costGP;
+      break;
+    }
+    case 'craftMagic': {
+      const t=knownTrap();
+      need(t.kind==='magic'&&next.rest.batchOpen&&proof.immediateAfterLongRest===true&&proof.restSequence===next.rest.sequence,'craft batch closed');
+      need(next.rest.crafted<next.rest.capacity,'daily magical crafting limit');
+      const slot=['','一环','二环','三环','四环','五环'][t.slot];
+      const pool=slot&&a.法术位?.[slot];
+      need(pool&&integer(pool.剩余,1)&&integer(pool.上限,pool.剩余),'no eligible slot');
+      pool.剩余--;
+      next.rest.crafted++;
+      next.instances[event.instanceId]={kind:t.kind,name:t.name,stage:'crafted',triggered:false,createdAtRest:next.rest.sequence};
+      receipt.slotSpent=slot;
+      break;
+    }
+    case 'closeCraft':
+      need(next.rest.batchOpen&&proof.restSequence===next.rest.sequence,'craft batch already closed');
+      next.rest.batchOpen=false;
+      break;
+    case 'deploy': {
+      const t=get();
+      need(t.stage==='crafted'&&proof.action==='action'&&finiteFeet(proof.distanceFeet)&&proof.distanceFeet<=30&&proof.unoccupied===true&&
+        safeId(proof.site)&&safeId(proof.spaceId)&&integer(proof.ownerTurn,0),'verified open ground within range required');
+      if(IN_PLACE.has(t.name))need(t.constructionSpace===proof.spaceId&&t.site===proof.site,'immovable trap');
+      if(t.kind==='magic'){
+        need(finiteFeet(event.radius)&&event.radius<=30&&Array.isArray(event.sizes)&&event.sizes.length<=6&&
+          new Set(event.sizes).size===event.sizes.length&&event.sizes.every(x=>KEYS.includes(x)),'invalid magical trigger filter');
+        for(const [id,x] of Object.entries(next.instances)){
+          if(id===event.instanceId||x.kind!=='magic'||x.site!==proof.site||!LIVE.has(x.stage)&&x.stage!=='gravitation')continue;
+          need(own(proof.distances??{},id)&&finiteFeet(proof.distances[id]),'verified center distance required');
+          const distance=proof.distances[id];
+          need(distance>40||distance===40&&proof.dmAllowsAtExactly40===true,'magical trap spacing');
+        }
+        t.filter={radius:event.radius,sizes:[...event.sizes]};
+      }else need(!own(event,'radius')&&!own(event,'sizes'),'physical traps do not get magical filters');
+      Object.assign(t,{site:proof.site,spaceId:proof.spaceId,stage:'pending',armedAfterOwnerTurn:proof.ownerTurn});
+      next.rest.batchOpen=false;
+      receipt.stage='pending';
+      break;
+    }
+    case 'arm': {
+      const t=get();
+      need(t.stage==='pending'&&proof.ownerTurnStarted===true&&integer(proof.ownerTurn,t.armedAfterOwnerTurn+1),'wait for next owner turn');
+      t.stage='armed';
+      receipt.stage=t.stage;
+      break;
+    }
+    case 'conceal': {
+      const t=get();
+      need(LIVE.has(t.stage)&&proof.elapsedMinutes>=1,'verified concealment time required');
+      t.hidden=true;
+      break;
+    }
+    case 'trigger': {
+      const t=get();
+      const via=event.via;
+      if(via==='remote'){
+        need(t.kind==='magic'&&['bonus','reaction'].includes(proof.action)&&finiteFeet(proof.distanceFeet)&&proof.distanceFeet<=150,'invalid remote trigger');
+      }else if(via==='creature'){
+        need(proof.triggerMatched===true&&safeId(proof.targetId),'trigger conditions not met');
+        if(t.kind==='magic')need(t.filter.sizes.includes(proof.size)&&finiteFeet(proof.targetDistanceFeet)&&proof.targetDistanceFeet<=t.filter.radius,'outside magical filter');
+      }else throw new Error('unknown trigger method');
+      trigger(t,via);
+      break;
+    }
+    case 'collapse': {
+      const t=get();
+      need(t.name==='Gravity Well'&&t.stage==='gravitation'&&proof.expiredAtOwnerNextTurnEnd===true,'gravity collapse timing not met');
+      destroy(t,'spent');
+      receipt.trigger={trap:t.name,via:'collapse',ruling:evidence.gravityWell.collapse};
+      break;
+    }
+    case 'disarm': {
+      const t=get();
+      need(LIVE.has(t.stage)&&proof.action==='action','cannot disarm');
+      if(event.via==='owner-remote'){
+        need(t.kind==='magic'&&finiteFeet(proof.distanceFeet)&&proof.distanceFeet<=150,'invalid remote disarm');
+        destroy(t,'disarmed');
+      }else if(event.via==='check'){
+        need(proof.inReach===true&&proof.toolOrSkill===(t.kind==='magic'?'casting-arcana':'dex-thieves-tools')&&
+          typeof proof.succeeded==='boolean','appropriate checked disarm required');
+        if(proof.succeeded) destroy(t,'disarmed');
+        else {
+          need(t.stage==='armed'||proof.pendingFailureTriggers===true,'pending trap outcome requires explicit fact');
+          if(t.stage==='pending')t.stage='armed';
+          trigger(t,'failed-disarm',true);
+        }
+      }else throw new Error('unknown disarm method');
+      break;
+    }
+    case 'move': {
+      const t=get();
+      need(!IN_PLACE.has(t.name)&&proof.moved===true&&t.stage==='armed','armed movable trap required');
+      trigger(t,'moved');
+      break;
+    }
+    case 'destroy': {
+      const t=get();
+      need(['crafted','pending','armed','tripped','disarmed'].includes(t.stage)&&proof.destroyed===true,'verified destruction required');
+      destroy(t,'destroyed');
+      break;
+    }
+    case 'salvage': {
+      const t=get();
+      need(t.kind==='physical'&&!t.triggered&&['crafted','disarmed'].includes(t.stage)&&proof.elapsedMinutes>=10,'verified salvage only for unused physical trap');
+      need(integer(t.paidGold,1)&&integer(next.recoveredMaterialSP,0),'materials ledger invalid');
+      // Silver penny valuation, not minted coin: 15 gp recovers 75 sp value of materials.
+      next.recoveredMaterialSP+=t.paidGold*5;
+      receipt.materialValueSP=t.paidGold*5;
+      destroy(t,'salvaged');
+      break;
+    }
+    case 'rearm': {
+      const t=get();
+      need(t.name==='Pit Trap'&&t.stage==='tripped'&&proof.elapsedMinutes>=1&&proof.spaceId===t.constructionSpace,'pit can only reset at original position');
+      t.stage='armed';
+      receipt.stage=t.stage;
+      break;
+    }
+    case 'selectBooby':
+      need(level>=15&&CHOICES.includes(event.choice)&&next.rest.sequence>0&&next.booby.choice===null&&
+        proof.immediateAfterLongRest===true&&proof.restSequence===next.rest.sequence,'invalid Booby Trap assignment');
+      next.booby.choice=event.choice;
+      break;
+    case 'reactiveBooby':
+      need(level>=15&&next.booby.choice&&proof.hitByMelee===true&&safeId(proof.turnId)&&!own(next.booby.usedTurns,proof.turnId),'once per turn after melee hit');
+      next.booby.usedTurns[proof.turnId]=true;
+      receipt.booby={choice:next.booby.choice,stage:'passive'};
+      break;
+    case 'burstBooby':
+      need(level>=15&&next.booby.choice&&!next.booby.burstUsed&&proof.droppedToZero===true&&proof.instantDeath!==true&&a.生命值?.当前===0,'once per rest on verified drop to zero, not instant death');
+      next.booby.burstUsed=true;
+      receipt.booby={choice:next.booby.choice,stage:'burst'};
+      break;
+  }
+  next.processed[event.id]={signature:fingerprint(event),receipt:structuredClone(receipt)};
+  next.usedProofs[proof.id]=true;
+  return {actor:a,ledger:next,receipt};
+}
+
+
+return {initialTrapperLedger,applyTrapperEvent};})();
+
+const alpha2TrapActions={
+ learn:['学习陷阱'],craftPhysical:['制作物理陷阱'],craftMagic:['制作魔法陷阱'],deploy:['部署'],
+ arm:['进入待发'],conceal:['隐蔽'],trigger:['触发'],collapse:['重力井坍缩'],disarm:['拆除'],
+ move:['移动已布陷阱'],destroy:['销毁'],salvage:['回收材料'],rearm:['重新布设'],
+ selectBooby:['选择诡雷'],reactiveBooby:['登记诡雷被动'],burstBooby:['登记归零冲击'],closeCraft:['结束长休制作窗口']
+};
+function alpha2TrapSubclass(actor){
+  const r=actor?.职业等级?.游侠;
+  return r?.等级>=3&&alpha2TrapAliases.includes(r.子职)?5319:null;
+}
+function alpha2TrapSite(state){
+  const scene=[state?.世界与场景?.章节,state?.世界与场景?.当前区域,state?.世界与场景?.当前地点];
+  if(!scene[2])throw new Error('当前地点未确认。');
+  const key=JSON.stringify(scene);
+  let a=2166136261,b=5381;
+  for(const x of key){const i=x.codePointAt(0);a=Math.imul(a^i,16777619);b=Math.imul(b,33)^i;}
+  return 's-'+(a>>>0).toString(16)+'-'+(b>>>0).toString(16);
+}
+function alpha2TrapCapture(state){
+ const t=state?.陷阱大师账本?.ledger;
+ return JSON.stringify([state?.主角?.姓名,state?.主角?.职业等级?.游侠?.等级,state?.主角?.职业等级?.游侠?.子职,
+  state?.世界与场景?.经过天数,state?.世界与场景?.当前地点,state?.当前遭遇?.回合数,
+  state?.当前遭遇?.战斗中,Object.keys(t?.processed??{}).length]);
+}
+function alpha2TrapApply(state,event,attestation,capture){
+  const actor=state?.主角;
+  if(alpha2TrapSubclass(actor)!==5319)throw new Error('只有达到 3 级的陷阱大师可使用账本。');
+  const old=state.陷阱大师账本;
+  if(capture!==alpha2TrapCapture(state)&&!Object.hasOwn(old?.ledger?.processed??{},event?.id))
+    throw new Error('楼层状态已经变化，请刷新后重选。');
+  if(!attestation?.confirmed)throw new Error('尚未确认事实；未扣除资源。');
+  const slot=old??{ledger:alpha2TrapEngine.initialTrapperLedger('player'),last:null,restSite:null};
+  const site=alpha2TrapSite(state);
+  const grounds=slot.ledger.instances[event.instanceId];
+  const trapRule=alpha2TrapRules.trapper.traps.find(t=>t.name===(grounds?.name??event.trap));
+  if(trapRule?.level>actor.职业等级.游侠.等级&&["learn","craftPhysical","craftMagic","deploy","arm","conceal","rearm","collapse"].includes(event.type))
+    throw new Error("当前游侠等级不足，已布陷阱及材料仍保留。");
+  if(['arm','conceal','trigger','collapse','disarm','move','destroy','salvage','rearm'].includes(event.type)&&grounds?.site&&grounds.site!==site)
+    throw new Error('此陷阱在别处，须先实际回到该地。');
+  if(event.type==='rest'&&attestation.hostLong!==true)throw new Error('只能从营地的实际长休记录。');
+  if(['craftMagic','selectBooby'].includes(event.type)&&slot.restSite!==site)
+    throw new Error('仅可在实际长休地点的制作窗口操作。');
+  const proof={...attestation.proof,id:'p-'+event.id,type:event.type,actorId:'player',site};
+  const result=alpha2TrapEngine.applyTrapperEvent({actor,ledger:slot.ledger},
+    {...event,actorId:'player'},{evidence:alpha2TrapRules,identifySubclass:alpha2TrapSubclass,
+    verified:()=>proof});
+  if(result.receipt.replayed)return state;
+  const last={...result.receipt,label:alpha2TrapActions[event.type]?.[0]??'长休',
+    instanceId:event.instanceId??null,name:event.trap??grounds?.name??null};
+  return {...state,主角:result.actor,陷阱大师账本:{ledger:result.ledger,last,restSite:event.type==='rest'?site:slot.restSite}};
+}
+function alpha2TrapperRest(state) {
+  if(alpha2TrapSubclass(state?.主角)!==5319)return state;
+  const sequence=state?.世界与场景?.经过天数;
+  const id='rest-'+sequence;
+  return alpha2TrapApply(state,{id,type:'rest'},
+    {confirmed:true,hostLong:true,proof:{kind:'long',completed:true,restSequence:sequence}},alpha2TrapCapture(state));
+}
+function alpha2TrapRetain(state,before) {
+  const next={...state};
+  delete next.陷阱大师账本;
+  if(before?.陷阱大师账本){
+    const old=before.陷阱大师账本;
+    if(old.ledger.rest.batchOpen){
+      let same=false;
+      try{same=alpha2TrapSubclass(next.主角)===5319&&alpha2TrapSubclass(before?.主角)===5319&&
+        next.主角?.职业等级?.游侠?.等级===before.主角?.职业等级?.游侠?.等级&&
+        old.restSite===alpha2TrapSite(next)&&before.世界与场景?.经过天数===next.世界与场景?.经过天数&&
+        !next.当前遭遇?.战斗中;}catch{}
+      next.陷阱大师账本=same?old:{...old,ledger:{...old.ledger,rest:{...old.ledger.rest,batchOpen:false}}};
+    }else next.陷阱大师账本=old;
+  }
+  return next;
+}
+function alpha2TrapperProjection(state){
+  if(alpha2TrapSubclass(state?.主角)!==5319)return '';
+  const t=state?.陷阱大师账本;
+  if(!t)return '';
+  const alias=new Map(alpha2TrapRules.trapper.traps.filter(x=>x.enabled).map(x=>[x.name,x]));
+  let site;
+  try{site=alpha2TrapSite(state);}catch{}
+  const rank=state.主角.职业等级.游侠.等级;
+  const known=Object.keys(t.ledger.known).map(k=>alias.get(k)).filter(r=>r?.level<=rank).map(r=>r.nameZh);
+  const onSite=Object.values(t.ledger.instances).filter(x=>x.site===site&&['pending','armed','gravitation','tripped'].includes(x.stage));
+  const last=t.last;
+  const stage={pending:'待发前',armed:'已待发',gravitation:'重力持续',tripped:'触发后可重置',crafted:'已制作',spent:'耗用',disarmed:'已拆除',salvaged:'已回收'};
+  const current=last?.name?alias.get(last.name):null;
+  const trigger=last?.trigger&&current ? '最近确认的触发：'+current.nameZh+'。'+
+    (last.trigger.via==='collapse'?'仅终结：6d8 力场；按已验证豁免裁定。':current.name==='Gravity Well'?'启动阶段仅按原触发条款，不得提前使用终结伤害。':current.effect)+
+    ' 这是已登记的触发，不是已判中或已扣血；只按当前剧情与掷骰处理，不得自行重复触发。' : '';
+  return ['【陷阱大师账本】已学：'+(known.join('、')||'无')+'；当前地点：'+
+    (onSite.map(x=>alias.get(x.name)?.nameZh+'（'+stage[x.stage]+'）').join('、')||'无')+'。',
+    last?.label?'最近登记：'+last.label+'。':'',trigger,
+    '账本由终端操作，正文不得自行改写账本、补记已学或重复扣材料及法术位。'].filter(Boolean).join('\n');
+}
+
+
+
+function bg3RetainProvenance(state,before,isOpening) {
+ const actor=(current,prior)=>{
+  if(!current)return current;
+  const trusted=prior?.能力来源??(isOpening?current.能力来源:undefined);
+  if(trusted){if(current.能力来源===trusted)return current;return {...current,能力来源:trusted};}
+  if(!Object.hasOwn(current,'能力来源'))return current;
+  const clean={...current};delete clean.能力来源;return clean;
+ };
+ return {...state,主角:actor(state.主角,before?.主角),同伴档案:Object.fromEntries(
+  Object.entries(state.同伴档案??{}).map(([key,value])=>[key,actor(value,before?.同伴档案?.[key])]))};
+}
+function bg3StripProvenanceFromNewActor(command){
+ let body;try{body=JSON.parse(command.args.at(-1));}catch{return;}
+ if(!body||typeof body!=='object'||!Object.hasOwn(body,'能力来源'))return;
+ delete body.能力来源;command.args[command.args.length-1]=JSON.stringify(body);
+}
+
+const bg3Withers = (function makeWithersFinal(cost=100){
+ const field='守墓人服务';
+ const get=s=>{
+  const old=s?.[field];
+  return {resident:old?.resident===true,sequence:old?.sequence??0,active:old?.active??null,last:old?.last??null};
+ };
+ const targets=s=>[
+  ...(s?.主角?[{id:'player',name:s.主角.姓名??'主角',actor:s.主角}]:[]),
+  ...Object.entries(s?.同伴档案??{}).filter(([,actor])=>actor&&typeof actor==='object')
+     .map(([name,actor])=>({id:'companion:'+name,name:actor.姓名??name,actor})),
+ ];
+ const battle=s=>s?.当前遭遇?.战斗中===true;
+ const reason=s=>!get(s).resident?'守墓人尚未入驻营地。':battle(s)?'战斗中不能更换职业。':'';
+ function status(s){
+  const x=get(s),r=reason(s);
+  return {visible:x.resident,available:!r,reason:r,cost,coins:s?.主角?.金币??0,targets:targets(s),transaction:x.active};
+ }
+ const validPosition=c=>Number.isSafeInteger(c.messageId)&&c.messageId>=0&&Number.isSafeInteger(c.swipeId)&&c.swipeId>=0;
+ const validBuild=a=>{
+  const rows=Object.values(a?.职业等级??{});
+  return Number.isSafeInteger(a?.等级)&&a.等级>=1&&a.等级<=20&&rows.length>0&&
+    rows.every(r=>Number.isSafeInteger(r?.等级)&&r.等级>=1&&r.等级<=20)&&rows.reduce((sum,r)=>sum+r.等级,0)===a.等级;
+ };
+ const trapRank=a=>{
+  const r=a?.职业等级?.游侠;
+  return r?.等级>=3&&['陷阱大师（Heliana’s）','陷阱大师'].includes(r.子职)?r.等级:null;
+ };
+ function transition(s,e,c={}){
+  const x=get(s);
+  if(!s?.主角||!e||!['begin','cancel','commit'].includes(e.type)||!validPosition(c))throw Error('无效的操作或楼层。');
+  if(e.type!=='begin'&&x.last?.id===e.id&&x.last?.type===e.type)return s;
+  if(e.type==='begin'){
+   const r=reason(s);if(r)throw Error(r);
+   if(!targets(s).some(t=>t.id===e.targetId))throw Error('构筑对象不存在。');
+   if(x.active&&x.active.messageId===c.messageId&&x.active.swipeId===c.swipeId&&x.active.targetId===e.targetId)return s;
+   const sequence=x.sequence+1;
+   return {...s,[field]:{...x,sequence,active:{id:[c.messageId,c.swipeId,sequence].join(':'),messageId:c.messageId,swipeId:c.swipeId,targetId:e.targetId,cost}}};
+  }
+  const t=x.active;
+  if(!t||t.id!==e.id||c.messageId!==t.messageId||c.swipeId!==t.swipeId)throw Error('此构筑不属于当前楼层或已结束。');
+  const next={...x,active:null,last:{id:t.id,type:e.type,targetId:t.targetId}};
+  if(e.type==='cancel')return {...s,[field]:next};
+  const r=reason(s);if(r)throw Error(r);
+  if(!Number.isSafeInteger(s.主角.金币)||s.主角.金币<cost)throw Error('金币不足，需要 '+cost+' 金币。');
+  const before=targets(s).find(row=>row.id===t.targetId)?.actor;
+  if(!before||typeof c.rebuild!=='function')throw Error('构筑对象不可读取。');
+  const actor=c.rebuild({actor:structuredClone(before),actorId:t.targetId,draft:e.draft});
+  if(!validBuild(actor)||actor.等级!==before.等级||JSON.stringify(actor.经验??null)!==JSON.stringify(before.经验??null))throw Error('新构筑未通过等级或经验校验。');
+  if(t.targetId==='player'){
+   const result={...s,主角:{...actor,金币:s.主角.金币-cost},[field]:next};
+   const traps=s.陷阱大师账本;
+   if(traps?.ledger?.rest?.batchOpen&&trapRank(before)!==trapRank(actor))result.陷阱大师账本={
+    ...traps,ledger:{...traps.ledger,rest:{...traps.ledger.rest,batchOpen:false}}};
+   return result;
+  }
+  const name=t.targetId.slice('companion:'.length);
+  return {...s,主角:{...s.主角,金币:s.主角.金币-cost},同伴档案:{...s.同伴档案,[name]:actor},[field]:next};
+ }
+ const campLabel=n=>/^(?:营地|荒野营地|河边营地|林地营地|幽暗地域营地|山地隘口安全营地|暗影诅咒之地营地|终焉光芒旅店营地|博德之门营地)(?:[·・—].{1,24})?$/u.test((n??'').trim());
+ const camp=s=>campLabel(s?.世界与场景?.当前地点 || s?.世界与场景?.当前区域);
+ function campaignMilestone(s,{campRest=false}={}){
+  const scene=s?.世界与场景??{};
+  if(['第二幕','第三幕'].includes(scene.章节))return true;
+  if(scene.章节!=='第一幕')return false;
+  const label=scene.当前地点??'';
+  const established=new Set(['地精营地','荒野·地精营地','地精营地外院','破碎圣所','幽暗地域','山地隘口','复仇之炉']);
+  const visited=Object.values(s?.旅途地图?.地点??{}).some(v=>v?.状态==='到访'&&established.has(v.名称));
+  const cryptDone=Object.entries(s?.任务与剧情标记?.活跃任务??{}).some(([name,q])=>/^(?:探索遗迹|探索废墟|阴暗墓穴)$/u.test(name)&&q?.状态==='已完成');
+  return established.has(label)||visited||((campRest||camp(s))&&cryptDone)||(campRest&&Number(s?.主角?.等级)>=3);
+ }
+ const unquoted=reply=>String(reply??'').replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"|<[^>]*>/gu,'');
+ const factual=reply=>unquoted(reply).split(/[。！？；\n]/u).filter(v=>!/(未曾|尚未|从未|并未|没有|还未|还没|未能|未到|不会|不曾|不在|不去|不是|无法|可能|如果|听说|据说|打算|将会|梦见|想象|似乎|传闻|试图)/u.test(v));
+ function campArrival(s,reply){
+  return camp(s)&&factual(reply).some(v=>/(?:守墓人|Withers).{0,24}(?:(?:走进|踏入|出现在|现身于|抵达|留在|住在)(?:了)?(?:你们的|此处的|附近的)?(?:荒野)?营地|(?:在)?营火旁(?:站定|等候|现身))/iu.test(v));
+ }
+ function registerRest(s){
+  const x=get(s);return x.resident||!campaignMilestone(s,{campRest:true})?s:{...s,[field]:{...x,resident:true}};
+ }
+ function observe(s,b,prompt,reply){
+  const x=get(b);
+  const resident=x.resident||campaignMilestone(s)||campArrival(s,reply);
+  const next={...x,resident,active:null,last:x.active?{id:x.active.id,type:'cancel',targetId:x.active.targetId}:x.last};
+  // This is a payment boundary, not an invitation gate: dialogue never commits a build.
+  const topic=[prompt,reply].map(x=>String(x??'')).join('\n');
+  if(/守墓人|Withers/iu.test(topic)&&/更改职业|更换职业|改变职业|洗点|重塑职业|重新训练/u.test(topic)&&
+     Number.isSafeInteger(b?.主角?.金币)&&s?.主角?.金币===b.主角.金币-cost)
+    s={...s,主角:{...s.主角,金币:b.主角.金币}};
+  if(!resident&&!b?.[field]){const n={...s};delete n[field];return n;}
+  return {...s,[field]:next};
+ }
+ function projection(s){
+  if(!get(s).resident)return '';
+  return '守墓人已入驻营地。只有玩家提交洗点工坊才写入职业构筑、结算 '+cost+' 金币；正文不代为扣费或改职业。';
+ }
+ return {status,targets,transition,observe,projection,registerRest};
+})();
+const bg3ApprovalFinal=(function makeApprovalEngine(records){
+ const allowed=new Map(records.filter(r=>Number.isInteger(r.delta)).map(r=>[r.id,r]));
+ const actorRe=/主角|队伍|小队|我们|你(?:们)?/u;
+ const unreal=/(?:如果|假如|听说|据说|传闻|想象|打算|试图|尚未|并未|未能|没有成功|没有(?:说服|劝服|放走|放开|邀请|接纳|揭穿|揭露|鼓励|允许|同意|递给|赠给|击杀|杀死)|未(?:说服|劝服|放走|放开|邀请|接纳|揭穿|揭露|鼓励|允许|同意|赠给|击杀|杀死)|拒绝(?:放走|放开|赠给|答应|加入)|不曾|险些|本可以|是否|或许|可能)/u;
+ const getFacts=(raw)=>String(raw??'').replace(/<think(?:ing)?\b[^>]*>[\s\S]*?<\/think(?:ing)?>/giu,' ').replace(/```[\s\S]*?```|“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu,' ').split(/[。！？；!?;\n]+/u).map(x=>x.normalize('NFC').trim()).filter(x=>x&&!unreal.test(x));
+ const fit=(r,scene)=>r.chapter===scene?.章节&&[scene?.当前地点,scene?.当前区域].some(v=>new RegExp(r.site,'u').test(v??''));
+ const inScope=(r,prev)=>fit(r,prev?.世界与场景);
+ const known=(a)=>Boolean(a)&&['在队','营地'].includes(a.位置)&&!['死亡','阵亡','昏迷','倒地','失去意识'].includes(a.状态)&&a.生命值?.当前!==0;
+ const campSite=(scene)=>/^(?:营地|荒野营地|河边营地|林地营地|幽暗地域营地|山地隘口安全营地|暗影诅咒之地营地|终焉光芒旅店营地|博德之门营地|提夫林庆功宴|地精庆功宴)(?:[·・—].{1,24})?$/u.test((scene?.当前地点||scene?.当前区域||'').trim());
+ const canWitness=(r,p,scene)=>known(p)&&(p.位置==='在队'||p.位置==='营地'&&(r.campWitness||r.site.includes('营地'))&&campSite(scene));
+ function arabellaBehaviors(line, context=line) {
+ if(!/阿拉贝拉/u.test(context))return [];
+ const parent=/父母|双亲|爹娘/u;
+ const disclosed=/(?:父母|双亲|爹娘).{0,18}(?:遗体|尸体|已经(?:遇害|死亡|死了)|已死|身亡)|(?:遗体|尸体|发现.{0,5}(?:死亡|身亡)).{0,15}(?:父母|双亲|爹娘)/u;
+ const actions=[];
+ const clauses=line.replace(/([，,])(?=\s*(?:并|然后|随后|接着|承诺|答应|同意|邀请|劝她|接纳她))/gu,'、').split(/[，,。；;]/u);
+ for(const clause of clauses){
+  if(!/^(?:(?:随后|接着|然后|同时|后来|于是|最后)\s*)?(?:你们?|队伍|小队|主角|玩家|我们)/u.test(clause.trim())&&!/阿拉贝拉.{0,4}接受.{0,9}(?:你们?|队伍|小队|主角|玩家|我们).{0,5}邀请/u.test(clause))continue;
+  if(!/已经找到|遗体|尸体|拒绝|不答应|未答应/u.test(clause)&&/(?:答应|同意|承诺).{0,22}(?:寻找|找寻|搜寻|找)/u.test(clause)&&parent.test(clause)&&!disclosed.test(context))actions.push('寻亲');
+  if(!/拒绝|不邀|没邀|未邀|未能/u.test(clause)&&/(?:邀请|邀她|接纳|劝|接受.{0,12}邀请|提供).{0,26}(?:营地|避难|留宿|收留)/u.test(clause)&&/营地/u.test(clause)&&
+     (/(?:邀请|接纳|劝).{0,7}(?:阿拉贝拉|她)|阿拉贝拉.{0,8}接受|^(?:随后)?(?:你们?|队伍|小队|主角).{0,16}(?:邀她|收留她)/u.test(clause)||/阿拉贝拉.{0,12}(?:避难|暂住|留宿)/u.test(context))){
+   if(!disclosed.test(context)||/(?:接受|答应了邀请|同意|跟随|随队|愿意|成功劝|进入|来到|抵达|留在)/u.test(line))actions.push('入营');
+  }
+ }
+ return [...new Set(actions)];
+}
+ function encouragement(line,pc) {
+ return line.split(/[，,；;]/u).some(c=>{
+   if(/未|不|没|拒绝|阻止|反对|劝阻|收回|作罢|犹豫|暗示|仿佛/u.test(c))return false;
+   const at=c.search(/(?:鼓励|劝说|支持|催促|示意|敦促).{0,14}影心.{0,15}(?:刺死|杀死|亲手杀|击杀).{0,8}(?:艾琳(?:女士)?|暗夜之歌)/u);
+   const actor=c.slice(0,at).trim();
+   return at>=0&&(/^(?:(?:随后|于是|当即|最终|接着|方才|此刻)\s*)?(?:你们?|队伍|小队|主角|玩家|我们)(?:当场|主动|明确|公开|坚定地|亲自|仍然|决定|再次|也|却|随即|\s){0,4}$/u.test(actor)||typeof pc==='string'&&pc.length>1&&actor===pc);
+ });
+}
+ const arKey=(action,n)=>"APP-A2-04:"+action+":"+n;
+ const received=(r,receipts)=>Object.hasOwn(receipts,r.id)||Boolean(r.group)&&Object.keys(receipts).some(id=>allowed.get(id)?.group===r.group);
+ // Same-turn recruitment applies only to the specific documented invitation event, not to older events witnessed before joining.
+ const invited=(r,n,old,next,line)=>r.id==='APP-A1-24'&&n==='影心'&&(!old||old.位置==='未招募'&&!['死亡','阵亡'].includes(old.状态))&&known(next)&&next.位置==='在队'&&/(?:影心.{0,12}(?:接受邀请|答应|加入|成为.{0,8}同伴)|成为.{0,8}同伴.{0,10}影心)/u.test(line);
+
+ function apply(state,prev,events,raw,{failed=false}={}){
+   if(!prev||!['第一幕','第二幕'].includes(prev.世界与场景?.章节))return state;
+   const saved=prev.同伴好感收据??{},receipts={...saved},crew={...(state.同伴档案??{})},old=prev.同伴档案??{};
+   for(const [n,v] of Object.entries(crew))if(Number.isInteger(old[n]?.态度值))crew[n]={...v,态度值:old[n].态度值};
+   const facts=getFacts(raw),pairs=[];
+   if(!failed)for(const e of events??[]){
+     if(e?.类型!=='同伴好感' || !allowed.has(e.事项)||typeof e.依据!=='string')continue;
+     const r=allowed.get(e.事项),v=e.依据.trim().normalize('NFC').replace(/[。！？；!?;]+$/u,'');
+     if(v.length<9||v.length>155||!inScope(r,prev)||Object.hasOwn(receipts,r.id))continue;
+     const f=facts.find(line=>line.includes(v)&&(r.id==='APP-A2-04'?arabellaBehaviors(v,line).length>0:r.proof.every(p=>new RegExp(p,'u').test(v)))&&(actorRe.test(line)||String(prev.主角?.姓名??'').length>1&&line.includes(prev.主角.姓名)));
+     if(!f||(r.id==='APP-A1-01'&&/(?:恐吓|威胁|威吓|胁迫)/u.test(f)))continue;
+     // Late Shadowheart results follow the already-validated story write, not a second source of truth.
+     if(r.group==='艾琳抉择'){
+       const flags=state?.任务与剧情标记?.关键抉择??{};
+       if(flags['第二幕·艾琳命运']!==(r.id==='APP-A2-10'?'获释':'被杀'))continue;
+       if(r.id==='APP-A2-12'&&(!isShadowfellExact(prev.世界与场景?.当前地点)||prev.任务与剧情标记?.关键抉择?.['第二幕·艾琳命运']==='被杀'||flags['第二幕·艾琳致死者']!=='同伴影心'||!encouragement(v,prev.主角?.姓名)||!encouragement(f,prev.主角?.姓名)||prev.同伴档案?.影心?.位置!=='在队'))continue;
+     }
+     const list=r.actors.filter(n=>known(crew[n])&&Number.isSafeInteger(crew[n].态度值)&&(
+       canWitness(r,old[n],prev.世界与场景)&&(old[n].位置==='在队'||f.includes(n))||
+       invited(r,n,old[n],crew[n],f)));
+     if(r.id==='APP-A2-04'){
+       for(const a of arabellaBehaviors(v,f).filter(a=>arabellaBehaviors(f).includes(a)))for(const n of list){const k=arKey(a,n);if(!receipts[k]){crew[n]={...crew[n],态度值:Math.max(-100,Math.min(100,crew[n].态度值+1))};receipts[k]=true;}}
+       continue;
+     }
+     if(list.length)pairs.push([r,list]);
+   }
+   const conflict=new Set();
+   for(const [r] of pairs)if(r.group&&pairs.some(([another])=>another.group===r.group&&another.id!==r.id))conflict.add(r.group);
+   for(const [r,list] of pairs){
+     if(Object.hasOwn(receipts,r.id)||r.group&&(conflict.has(r.group)||Object.keys(receipts).some(id=>allowed.get(id)?.group===r.group)))continue;
+     for(const n of list)crew[n]={...crew[n],态度值:Math.max(-100,Math.min(100,crew[n].态度值+r.delta))};
+     receipts[r.id]=true;
+   }
+   if(!Object.keys(receipts).length){const actual={...state,同伴档案:crew};delete actual.同伴好感收据;return actual;}
+   return {...state,同伴档案:crew,同伴好感收据:receipts};
+ }
+ function prompt(state,input){
+   const crew=state?.同伴档案??{},scene=state?.世界与场景;
+   const choices=[...allowed.values()].filter(r=>fit(r,scene)&&!received(r,state.同伴好感收据??{})&&
+     r.actors.some(n=>r.id==='APP-A2-04'&&['寻亲','入营'].every(a=>state.同伴好感收据?.[arKey(a,n)])?false:canWitness(r,crew[n],scene)||
+       r.id==='APP-A1-24'&&(!crew[n]||crew[n].位置==='未招募'&&!['死亡','阵亡'].includes(crew[n].状态)))&&
+     r.proof.some(p=>new RegExp(p,'u').test(input??'')));
+   if(!choices.length)return '';
+   return '【同伴好感】只在正文旁白证实玩家已完成相应行动、同伴在场目击后（招募事件须对方实际接受并加入），在 /冒险事件 附 {类型:"同伴好感",事项:"事件ID",依据:"正文连续事实原句"}。不报告重复事件、不直接改态度值；个人任务和关系仍走各自规则。'+choices.map(r=>r.id+' '+r.action+(r.id==='APP-A2-04'?'；寻亲承诺和邀请入营各报实际发生的旁白。已知父母死亡时只报成功接纳入营':'')).join('；');
+ }
+ return {apply,prompt};
+})([{"id":"APP-A1-01","chapter":"第一幕","area":"翠绿林地","task":"拯救阿拉贝拉","action":"非威吓方式成功说服卡哈放走阿拉贝拉","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+5","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与放任毒蛇咬死互斥"},"delta":5,"site":"林地","proof":["卡哈","阿拉贝拉","说服|劝服|答应","放走|放开|让.{0,4}离开"],"group":"阿拉贝拉命运","campWitness":false},{"id":"APP-A1-02","chapter":"第一幕","area":"翠绿林地","task":"拯救阿拉贝拉","action":"挺身而出保护阿拉贝拉免受卡哈毒蛇伤害","actors":["盖尔"],"source":"BG3正式版第一章","catalogValue":"待核（原作明确赞同）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与放任致死互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-03","chapter":"第一幕","area":"翠绿林地","task":"拯救阿拉贝拉","action":"挺身而出解救阿拉贝拉","actors":["威尔"],"source":"BG3正式版第一章","catalogValue":"待核（原作明确赞同）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与放任致死互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-04","chapter":"第一幕","area":"翠绿林地","task":"拯救阿拉贝拉","action":"挺身保护阿拉贝拉","actors":["卡菈克"],"source":"BG3正式版第一章","catalogValue":"待核（原作明确赞同）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与放任致死互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-05","chapter":"第一幕","area":"翠绿林地","task":"拯救阿拉贝拉","action":"主动插手救人或当众软弱求情","actors":["莱埃泽尔"],"source":"BG3正式版第一章","catalogValue":"待核（原作不赞同多管闲事）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"无"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-06","chapter":"第一幕","area":"翠绿林地","task":"拯救阿拉贝拉","action":"称赞卡哈保护族人的务实强硬手腕","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+5","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"无"},"delta":5,"site":"林地","proof":["卡哈","称赞|认可|赞赏","保护.{0,6}(?:族人|林地)|强硬"],"group":null,"campWitness":false},{"id":"APP-A1-07","chapter":"第一幕","area":"翠绿林地","task":"寻找养育间","action":"迫使佐鲁鞠躬（+5）并进一步令其下跪（+5）","actors":["莱埃泽尔"],"source":"https://bg3.wiki/wiki/Lae%27zel/Approval","catalogValue":"+5 / +5（最高+10）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与制止莱埃泽尔羞辱佐鲁互斥"},"delta":5,"site":"林地","proof":["佐鲁","鞠躬","要求|命令|逼迫|令"],"group":"佐鲁处理","campWitness":false},{"id":"APP-A1-08","chapter":"第一幕","area":"翠绿林地","task":"寻找养育间","action":"纵容莱埃泽尔逼迫受伤提夫林下跪受辱","actors":["威尔"],"source":"BG3正式版第一章","catalogValue":"待核（原作不赞同）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与维护佐鲁互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-09","chapter":"第一幕","area":"翠绿林地","task":"寻找治疗方法","action":"冷静向内蒂立誓若化魔将服毒自尽","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+1","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与直接翻脸攻击内蒂互斥"},"delta":1,"site":"林地","proof":["内蒂","立誓|发誓|承诺","毒药|服毒|自尽"],"group":null,"campWitness":false},{"id":"APP-A1-10","chapter":"第一幕","area":"营地","task":"盖尔魔网教学","action":"答应体验魔网（+5），并想象亲吻（+10）或浪漫散步（+5）","actors":["盖尔"],"source":"https://bg3.wiki/wiki/Gale/Approval","catalogValue":"+5；亲吻+10 / 散步+5","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与粗暴打断或冷漠拒绝互斥"},"delta":5,"site":"营地","proof":["盖尔","魔网","答应|同意|接受"],"group":null,"campWitness":false},{"id":"APP-A1-11","chapter":"第一幕","area":"营地","task":"影心坦白莎尔信仰","action":"表示不在乎她信奉哪位神祇（+5）并倾听教义（+5）","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+5 / +5","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与当面辱骂莎尔互斥"},"delta":5,"site":"营地","proof":["影心","莎尔","不介意|尊重|接纳|不在乎"],"group":null,"campWitness":false},{"id":"APP-A1-12","chapter":"第一幕","area":"日光湿地","task":"苍白精灵","action":"允许阿斯代伦当场击杀追踪他的古尔猎手甘德雷尔","actors":["阿斯代伦"],"source":"https://bg3.wiki/wiki/Astarion/Approval","catalogValue":"+10","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与出卖阿斯代伦互斥"},"delta":10,"site":"湿地|茶室|泥沼","proof":["阿斯代伦","甘德雷尔","允许|同意|点头","击杀|杀了|杀死"],"group":"甘德雷尔处理","campWitness":false},{"id":"APP-A1-13","chapter":"第一幕","area":"营地","task":"边境之刃与米佐拉","action":"强硬警告米佐拉不准动卡菈克一根手指","actors":["威尔","卡菈克"],"source":"https://bg3.wiki/wiki/Wyll/Approval ; Karlach/Approval","catalogValue":"待核（原作两人均明确赞同）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与站队米佐拉嘲讽威尔互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-14","chapter":"第一幕","area":"地精营地","task":"地精外庭挑衅","action":"威吓反杀令碎骨者亲吻主角的脚（或击败后迫其吻脚）","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+1（分段累计）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与屈服吻脚互斥"},"delta":1,"site":"地精营地|地精外庭|破碎圣所","proof":["碎骨者","脚|脚趾","迫使|命令|让","亲吻|吻了"],"group":null,"campWitness":false},{"id":"APP-A1-15","chapter":"第一幕","area":"地精营地","task":"击败地精三领袖","action":"当面宣告此行就是来杀她的（或拒绝出卖林地）","actors":["盖尔"],"source":"https://bg3.wiki/wiki/Gale/Approval","catalogValue":"+5","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与出卖林地位置互斥"},"delta":5,"site":"地精营地|破碎圣所","proof":["明萨拉","正面拒绝|当面拒绝|宣告|表明","出卖|杀她|杀死她"],"group":"林地提议","campWitness":false},{"id":"APP-A1-16","chapter":"第一幕","area":"地精营地","task":"林地与地精冲突","action":"吹响号角背叛提夫林并屠杀林地难民","actors":["威尔"],"source":"BG3正式版第一章核心后果","catalogValue":"直接决裂（无视好感值）","conditions":{"是否需要在场":"否","是否需要目击":"否","是否允许事后得知":"是（全营必知）","重复触发限制":"一次性","互斥条件":"与保卫林地互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-17","chapter":"第一幕","area":"地精营地","task":"林地与地精冲突","action":"协助地精屠杀翠绿林地提夫林与德鲁伊","actors":["卡菈克"],"source":"BG3正式版第一章核心后果","catalogValue":"直接决裂（无视好感值）","conditions":{"是否需要在场":"否","是否需要目击":"否","是否允许事后得知":"是（全营必知）","重复触发限制":"一次性","互斥条件":"与保卫林地互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-18","chapter":"第一幕","area":"地精营地","task":"林地与地精冲突","action":"向陷入深刻内疚的盖尔解释并挽留","actors":["盖尔"],"source":"BG3正式版第一章核心后果","catalogValue":"极大幅下降（需高DC游说挽留）","conditions":{"是否需要在场":"否","是否需要目击":"否","是否允许事后得知":"是（营地必触发）","重复触发限制":"一次性","互斥条件":"与保卫林地互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-19","chapter":"第一幕","area":"地精营地","task":"林地与地精冲突","action":"安慰醉酒自责的影心（提议坐火边或倾听心事）","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+10","conditions":{"是否需要在场":"否","是否需要目击":"否","是否允许事后得知":"是","重复触发限制":"一次性","互斥条件":"与保卫林地庆功互斥"},"delta":10,"site":"营地|庆功","proof":["影心","安慰|陪着|倾听","火边|心事|自责"],"group":null,"campWitness":true},{"id":"APP-A1-20","chapter":"第一幕","area":"地精营地","task":"林地与地精冲突","action":"与明萨拉结盟完成对林地的清剿","actors":["明萨拉"],"source":"https://bg3.wiki/wiki/Minthara","catalogValue":"待核（开启第一章庆功夜亲密互动）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与保卫林地互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-21","chapter":"第一幕","area":"复仇之炉","task":"黑暗之女","action":"将莎尔神像赠予影心","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval","catalogValue":"+5","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"无"},"delta":5,"site":"复仇之炉|营地","proof":["影心","莎尔神像","赠予|赠给|交给|送给"],"group":null,"campWitness":false},{"id":"APP-A1-22","chapter":"第一幕","area":"吉斯洋基养育间","task":"寻找治疗方法","action":"主动走向净化仪（+5）并说服莱埃泽尔由主角先上仪（+8），坚持过三阶段（+3）","actors":["莱埃泽尔"],"source":"https://bg3.wiki/wiki/Lae%27zel/Approval","catalogValue":"+5 / +8 / 最多+3","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与拒绝使用净化仪互斥"},"delta":5,"site":"养育间","proof":["净化仪","走向|靠近|登上","主动|率先"],"group":null,"campWitness":false},{"id":"APP-A1-23","chapter":"第一幕","area":"吉斯洋基养育间","task":"星界棱镜试炼","action":"向维拉基斯下跪（+3）并当即答应进入棱镜诛杀其中之人（+10）","actors":["莱埃泽尔"],"source":"https://bg3.wiki/wiki/Lae%27zel/Approval","catalogValue":"+3 / +10","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与当众顶撞维拉基斯（触发神诛团灭）互斥"},"delta":3,"site":"养育间","proof":["维拉基斯","跪下|下跪|屈膝"],"group":null,"campWitness":false},{"id":"APP-A2-01","chapter":"第二幕","area":"终焉光芒旅店","task":"保卫伊索贝尔","action":"当场揭穿马库斯的真魂者身份并警告伊索贝尔","actors":["盖尔"],"source":"https://bg3.wiki/wiki/Gale/Approval","catalogValue":"+10","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与协助马库斯互斥"},"delta":10,"site":"终焉光芒|旅店","proof":["马库斯","伊索贝尔","揭穿|揭露","真魂者|效忠至上真神"],"group":null,"campWitness":false},{"id":"APP-A2-02","chapter":"第二幕","area":"终焉光芒旅店","task":"保卫伊索贝尔","action":"击退马库斯保住伊索贝尔与旅店庇护屏障","actors":["威尔","卡菈克","影心"],"source":"BG3正式版第二章","catalogValue":"待核（原作均正面回应）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与旅店陷落线互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-03","chapter":"第二幕","area":"终焉光芒旅店","task":"我们的炽热朋友","action":"为卡菈克完成第二次引擎稳态并给予深情拥抱","actors":["卡菈克"],"source":"BG3正式版第二章","catalogValue":"待核（原作核心高光大幅加好感）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与戴摩阵亡失去修复互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-04","chapter":"第二幕","area":"雷文斯小镇","task":"寻找阿拉贝拉的父母","action":"答应帮她找父母（+1）并邀请她来营地避难（+1）","actors":["影心","盖尔"],"source":"https://bg3.wiki/wiki/Shadowheart/Approval ; Gale/Approval","catalogValue":"+1 / +1","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与冷酷赶走阿拉贝拉互斥"},"delta":2,"site":"雷文斯|治疗院|征收所","proof":["阿拉贝拉","答应|承诺","找.{0,5}父母","邀请","营地"],"group":null,"campWitness":false},{"id":"APP-A2-05","chapter":"第二幕","area":"湖畔与奥利弗小屋","task":"解除幽影诅咒","action":"守住湖畔传送门救回赛尼尔并促成奥利弗合体","actors":["哈尔辛"],"source":"BG3正式版第二章","catalogValue":"待核（原作最高核心加好感链）","conditions":{"是否需要在场":"否（但需其主持仪式）","是否需要目击":"是","是否允许事后得知":"是","重复触发限制":"一次性","互斥条件":"与放弃解咒/杀害奥利弗互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-06","chapter":"第二幕","area":"月出之塔","task":"苍白精灵","action":"尊重阿斯代伦意愿，坚决拒绝强迫他吸阿卡拉的血（即使放弃+2力量药水）","actors":["阿斯代伦"],"source":"https://bg3.wiki/wiki/Astarion/Disapproval ; BG3正式版","catalogValue":"待核（原作核心好感+解锁深层告白）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与强迫阿斯代伦吸血互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-07","chapter":"第二幕","area":"月出之塔地牢","task":"决定明萨拉的命运","action":"救出正在受折磨的明萨拉并安全护送出塔邀其入营","actors":["明萨拉"],"source":"https://bg3.wiki/wiki/Minthara","catalogValue":"待核（正式招募入队核心节点）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与放任处决/补刀击杀互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-08","chapter":"第二幕","area":"月出之塔地牢","task":"营救提夫林与铁手侏儒","action":"成功营救全部提夫林与铁手侏儒逃回终焉光芒旅店","actors":["威尔","卡菈克","盖尔"],"source":"BG3正式版第二章","catalogValue":"待核（原作均正面回应）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"是","重复触发限制":"一次性","互斥条件":"与放任处决互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-09","chapter":"第二幕","area":"莎尔试炼场","task":"苍白精灵","action":"击杀或说服尤格自尽，履约令拉斐尔现身揭示卡扎多尔飞升仪式真相","actors":["阿斯代伦"],"source":"https://bg3.wiki/wiki/Astarion/Approval","catalogValue":"待核（原作重大正向推进）","conditions":{"是否需要在场":"否（在营地亦得知）","是否需要目击":"否","是否允许事后得知":"是","重复触发限制":"一次性","互斥条件":"与帮尤格破契违约互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-10","chapter":"第二幕","area":"堕影冥界","task":"寻找暗夜之歌 / 黑暗之女","action":"信任影心由她自主决定（或沉默/劝其听艾琳之言），影心弃矛释放艾琳","actors":["影心"],"source":"https://bg3.wiki/wiki/Nightsong_Point","catalogValue":"+5 ~ +10（按对话分支）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与击杀艾琳/交出艾琳互斥"},"delta":5,"site":"堕影冥界|影界","proof":["影心","艾琳","放下.{0,5}矛|弃矛|释放|放走","自主|让她决定|信任"],"group":"艾琳抉择","campWitness":false},{"id":"APP-A2-11","chapter":"第二幕","area":"堕影冥界","task":"寻找暗夜之歌 / 黑暗之女","action":"越过影心独自处置暗夜之歌，或将艾琳拱手交予巴萨扎尔","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart","catalogValue":"彻底决裂（无视好感值）","conditions":{"是否需要在场":"否","是否需要目击":"否","是否允许事后得知":"是（返回即刻触发）","重复触发限制":"一次性","互斥条件":"与带影心共同抉择互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-12","chapter":"第二幕","area":"堕影冥界","task":"寻找暗夜之歌 / 黑暗之女","action":"鼓励影心刺死艾琳女士成为莎尔黑暗法官","actors":["影心"],"source":"https://bg3.wiki/wiki/Shadowheart ; Nightsong_Point","catalogValue":"+5 ~ +10（黑暗线）/ 恋情趋冷","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与释放艾琳互斥"},"delta":5,"site":"堕影冥界|影界","proof":["影心","艾琳","鼓励|劝说|支持","刺死|杀死|亲手杀"],"group":"艾琳抉择","campWitness":false},{"id":"APP-A2-13","chapter":"第二幕","area":"夺心魔殖民地","task":"边境之刃","action":"成功交涉迫使米佐拉承诺六个月后解除威尔契约后再将其释放","actors":["威尔"],"source":"BG3正式版第二章","catalogValue":"待核（原作最高认可路线）","conditions":{"是否需要在场":"否（在营地亦得知）","是否需要目击":"否","是否允许事后得知":"是","重复触发限制":"一次性","互斥条件":"与直接处决米佐拉互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-14","chapter":"第二幕","area":"夺心魔殖民地","task":"深水城法师","action":"坚决劝止盖尔牺牲自我，约定并肩寻找生路","actors":["盖尔"],"source":"BG3正式版第二章","catalogValue":"待核（原作核心信任节点）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与放任盖尔自爆（提前结束游戏）互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-15","chapter":"第二幕","area":"月出之塔","task":"攻克月出之塔","action":"保住贾希拉存活、击败凯瑟里克与米尔寇使徒并邀其同行","actors":["贾希拉"],"source":"BG3正式版第二章","catalogValue":"待核（正式招募入队）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"一次性","互斥条件":"与旅店陷落/攻塔阵亡互斥"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-24","chapter":"第一幕","area":"坠毁海滩与螺壳舰","task":"初次招募","action":"在螺壳舰救出影心，或在海滩友善接纳她并不过度追问星界棱镜秘密","actors":["影心"],"source":"BG3 Wiki: Shadowheart/Approval (Act 1 Nautiloid / Beach)","catalogValue":"+1 ~ +5（按螺壳舰救援与海滩对话分支）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"单次","互斥条件":"在海滩冷漠赶走或强抢遗物"},"delta":1,"site":"海滩|坠毁","proof":["影心","接纳|邀请|欢迎","加入|同行","不追问|没再追问|尊重.{0,5}隐私"],"group":null,"campWitness":false},{"id":"APP-A1-25","chapter":"第一幕","area":"坠毁海滩","task":"初次招募","action":"顺利解救或接纳同伴入队（如从传送门拉出盖尔、替莱埃泽尔解困、听卡菈克解释而非立刻拔刀）","actors":["对应被招募同伴"],"source":"BG3 Wiki: Companion Approval Pages (Act 1 Recruitment)","catalogValue":"待核（原作各同伴初次招募均有正向初始好感或入队对话加成）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"每位同伴单次","互斥条件":"拒绝招募或当场攻击"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-26","chapter":"第一幕","area":"翠绿林地","task":"林地难民（罗兰三兄妹）","action":"劝说罗兰三兄妹留守林地协助保护提夫林难民","actors":["威尔","卡菈克","盖尔"],"source":"BG3 Wiki: Rolan / Act 1 Approval","catalogValue":"待核（原作威尔与卡菈克赞同保护难民，莱埃泽尔/阿斯代伦倾向冷淡）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"单次","互斥条件":"劝罗兰立刻离开（导致第二幕多名提夫林难民遇害）"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-27","chapter":"第一幕","area":"翠绿林地","task":"调查卡哈与暗影德鲁伊","action":"当众揭穿暗影德鲁伊阴谋并劝说卡哈迷途知返（而非直接血洗圣殿）","actors":["影心","盖尔","威尔","卡菈克"],"source":"BG3 Wiki: Investigate Kagha","catalogValue":"待核（原作揭穿阴谋并阻止荆棘仪式获得善良向同伴普遍赞同）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"是（哈尔辛归来后知晓）","重复触发限制":"单次","互斥条件":"直接屠杀德鲁伊或放任仪式封锁林地"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-28","chapter":"第一幕","area":"地精营地（座狼兽栏）","task":"营救德鲁伊哈尔辛","action":"阻止地精折磨熊形态的哈尔辛并协助其脱困、承诺联手解决三领袖","actors":["哈尔辛","威尔","卡菈克","盖尔"],"source":"BG3 Wiki: Rescue the Druid Halsin","catalogValue":"待核（原作哈尔辛建立初始高度信任，威尔/卡菈克/盖尔正面回应）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"单次","互斥条件":"放任地精投石或协助杀害哈尔辛"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-29","chapter":"第一幕","area":"日光湿地与河边茶室","task":"拯救梅丽娜（鬼婆埃塞尔婶婶）","action":"击败鬼婆并救下梅丽娜（或逼迫鬼婆交出头皮的同时保住梅丽娜性命）","actors":["威尔","卡菈克","影心","阿斯代伦"],"source":"BG3 Wiki: Save Mayrina / Auntie Ethel","catalogValue":"待核（原作救梅丽娜获威尔/卡菈克赞同；与鬼婆做交易拿头皮放人则引发善良同伴反感、阿斯代伦偏实用态度）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"单次","互斥条件":"与鬼婆达成交易换取眼球或放任带走梅丽娜"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A1-30","chapter":"第一幕","area":"复仇之炉","task":"解救真魂者尼讷与铁手侏儒","action":"炸开塌方后拒绝尼讷屠杀铁手侏儒、联手或独立击败尼讷并安抚巴克斯","actors":["威尔","卡菈克","盖尔","阿斯代伦"],"source":"BG3 Wiki: Free True Soul Nere / Save the Grymforge Gnomes","catalogValue":"待核（原作保护侏儒获威尔/卡菈克/盖尔赞同；助尼讷屠杀侏儒则遭善良同伴强烈反感）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"否","重复触发限制":"单次","互斥条件":"协助尼讷屠杀或多次长休拖延致尼讷与侏儒窒息死亡"},"held":"数值未核实，或需任务／关系红线的独立事实结算"},{"id":"APP-A2-16","chapter":"第二幕","area":"月出之塔屋顶 / 夺心魔殖民地","task":"凯瑟里克终战（劝降与米尔寇余波）","action":"在屋顶与骨坛尝试以梅洛迪亚之名劝降凯瑟里克，并最终击败米尔寇的使徒、夺取耐色石","actors":["影心","盖尔","威尔","卡菈克","贾希拉"],"source":"BG3 Wiki: Defeat Ketheric Thorm / Apostle of Myrkul","catalogValue":"待核（原作劝降展现怜悯获善良向同伴认可；击败使徒后全营同伴均有专属战后长对话与信任提升）","conditions":{"是否需要在场":"是","是否需要目击":"是","是否允许事后得知":"是（战后月出之塔大厅全员反应）","重复触发限制":"单次","互斥条件":"盖尔在殖民地直接引爆魔法球触发提前结局"},"held":"数值未核实，或需任务／关系红线的独立事实结算"}]);
 function actorPathProtected(parts, state, firstOpening, newActors, operation) {
+  if(parts[0]==='同伴好感收据')return true;
+  if(parts[0]==='守墓人服务')return true;
+  if(parts.includes("能力来源"))return true;
+  if(parts.includes("陷阱大师账本"))return true;
+  if(parts.includes("玩家职业专精")||parts.includes("职业巫妖化"))return true;
   const [root, companion, companionField, ...rest] = parts;
   if (['队伍激励','旅途地图','回合结算','临时友方'].includes(root)) return true;
   if (root === '冒险事件') return !(parts.length === 1 && ['set','insert'].includes(operation)) && !(parts.length === 2 && parts[1] === '-' && operation === 'insert');
@@ -4787,11 +6740,15 @@ function actorPathProtected(parts, state, firstOpening, newActors, operation) {
   const [field, child] = fields;
   if (!field) return true;
   if (['规则生命上限','跑团特质','风味标签','特质充能'].includes(field)) return true;
+  if (['法术位','职业资源'].includes(field) && child && bg3IsHighExpense(field,child)) return true;
+  if(field==='职业资源' && child && bg3Race.managed(child))return true;
+  if(field==='种族'&&bg3Race.knownAncestry(root==='主角'?state.主角:state.同伴档案?.[companion]))return true;
   if (field === '职业资源' && child === '术法点' && actorSorcererLevel(root === '主角' ? state.主角 : state.同伴档案?.[companion]) < sorcererMetamagicLevel) return true;
+  if (firstOpening && (['等级','职业等级','职业与子职','经验'].includes(field) || (field === '生命值' && (!child || child === '最大')))) return true;
   if (firstOpening) return false;
   if (adventureOwnedFields.has(field)) return true;
   if (field === '灵吸怪蝌蚪') return child !== '态度倾向' || fields.length !== 2;
-  if (field === '经验') return child !== '当前经验' || !['set','add'].includes(operation);
+  if (field === '经验') return child !== '当前经验' || fields.length !== 2 || !['set','add'].includes(operation);
   if (field === '生命值') return fields.length !== 2 || !['当前','临时'].includes(child);
   if (field === '法术位' || field === '职业资源') return fields.length !== 3 || fields[2] !== '剩余';
   return progressionKeys.has(field);
@@ -4812,6 +6769,17 @@ function protectProgressionCommands(commands, state, firstOpening = false, openi
     if (!effective.length || effective.some(key => !key || blockedKeys.has(key)) ||
       (destination && (!destination.length || destination.some(key => !key || blockedKeys.has(key))))) continue;
     const [root,name,field] = effective;
+    const xpPath=p=>p?.[0]==='战役经验'||(p?.[0]==='主角'&&p[1]==='经验')||(p?.[0]==='同伴档案'&&p[2]==='经验');
+    if(xpPath(effective)||xpPath(destination))continue;
+    if(root==='同伴档案'&&name&&!field&&['set','insert'].includes(type)) {
+      try {
+        const i=args.length-1;
+        const payload=JSON.parse(args[i]);
+        const obj=typeof payload==='string'?JSON.parse(payload):payload;
+        if(!obj||typeof obj!=='object'||Array.isArray(obj))continue;
+        if(Object.hasOwn(obj,'玩家职业专精')){delete obj.玩家职业专精;args[i]=JSON.stringify(obj);}
+      } catch { continue; }
+    }
     if (firstOpening && root === '同伴档案' && (field === '位置' || !field)) {
       const position = openingPositions[name] ?? state.同伴档案?.[name]?.位置;
       if (field === '位置' && (!['set','insert'].includes(type) || !position ||
@@ -4841,7 +6809,7 @@ function protectProgressionCommands(commands, state, firstOpening = false, openi
           const value = JSON.parse(args[last]);
           if (value && typeof value === 'object') {
             const {跑团特质,风味标签,特质充能,...rest} = value;
-            args[last] = JSON.stringify(rest);
+            args[last] = JSON.stringify(sanitizeNewCompanionGrowth(rest));
           }
         } catch { /* Validation rejects malformed JSON. */ }
       }
@@ -4852,6 +6820,7 @@ function protectProgressionCommands(commands, state, firstOpening = false, openi
         } catch { /* The schema handles invalid literals. */ }
       }
     }
+    if(effective[0]==="同伴档案"&&effective.length===2)bg3StripProvenanceFromNewActor(command);
     if (normalizeCombatWrite(command,effective,state,firstOpening)) allowed.push(command);
   }
   commands.splice(0,commands.length,...allowed);
@@ -4908,6 +6877,27 @@ function choiceSpellPrompt(actor, spellCatalog = [], equipment = []) {
   return '职业选项中当前可考虑的已知法术（仍须满足目标与据点条件）：'+(spells.join('、') || '无')+'。列外能力只有档案明确掌握且本轮资源确实可用时才可建议；不确定则提供可行的非施法行动。';
 }
 
+function alpha2RestoreLichFacts(state,before){
+ if(!state?.主角)return state;
+ const p={...state.主角};
+ delete p.职业巫妖化;
+ const old=before?.主角?.职业巫妖化;
+ if(old){ // Already recorded soul/ritual facts are independent of the current vocation.
+  p.职业巫妖化=old;
+  if(['等待重塑','永久死亡'].includes(old.阶段)&&p.生命值)p.生命值={...p.生命值,当前:0,临时:0};
+ }
+ return {...state,主角:p};
+}
+function alpha2LichPrompt(state){
+ const a=state?.主角?.职业巫妖化;
+ if(!a)return '';
+ if(a.阶段==='仪式中'&&state.主角?.职业等级?.死灵领主?.等级!==20)return '【职业巫妖化】保留曾开始的仪式记录；当前不再具备完成资格。未变为不死生物，不得推进仪式。';
+ if(a.阶段==='仪式中')return '【职业巫妖化】当前只在筹备/进行仪式，未取得不死生物类型。仪式完成和命匣弱点等事实请DM确认，由玩家在终端登记。';
+ const base='【职业巫妖化】角色类型：不死生物；命匣状态：'+a.命匣?.状态+'。职业仪式记录由终端操作，不写模型补丁，不等于神话道途。';
+ if(a.阶段==='等待重塑')return base+'身体已崩解，不可通过普通休整复生。最早在第'+a.最早重塑日+'天、命匣五尺内空位重塑；重塑不带旧身装备。';
+ if(a.阶段==='永久死亡')return base+' 该生物已永久死亡，不可用此职业能力重塑。';
+ return base+(a.上次重塑?' 该角色最近一次重塑确认无旧身装备，旧装备与新位置由DM结算，不能凭此复制装备。':'');
+}
 function activateSceneRules(lores, book, state, playerMessage, extra = false, campNotes = [], pendingCheck = false) {
   const tokens = sceneRuleTokens(state,playerMessage);
   for (const [index,entry] of (lores.characterLore ?? []).entries()) {
@@ -4920,6 +6910,10 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
         if (rule === temporaryAllyUpdateRule) return !/【临时友方】只在正文明确已经同行时登记[^\n]+确实参战时在当前遭遇登记同名友军和已有数值。/.test(entry.content);
         return true;
       });
+      const xpGuide=bg3CampaignXP.prompt(state);
+      if(xpGuide)additions.push(xpGuide);
+      const alpha2LichFact=alpha2LichPrompt(state);
+      if(alpha2LichFact)additions.push(alpha2LichFact);
       if (additions.length) lores.characterLore[index] = {...entry,content:[entry.content,...additions].join('\n\n')};
     }
     if (extra && entry.world === book && !entry.disable && typeof entry.content === 'string' &&
@@ -4931,6 +6925,7 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
         (act2FullPrompt(state,playerMessage,false)? '\n'+act2FullPrompt(state,playerMessage,false):'') +
         (actorTraitCharge(state?.主角,'trait_divine_favor')?.剩余 && state.主角.生命值?.当前 > 0 ?
           '\n【神眷微光】若本轮正文明确主角挨了会使生命降至 0 的伤害，并因神眷庇佑稳住，提交主角当前生命 0，由程序结算为 1 并扣充能。此轮没有倒地、死亡或死亡豁免。' : '') +
+        (bg3HighSpellProjection(state,progressionRules.choiceSpells,playerMessage) ? '\n'+bg3HighSpellProjection(state,progressionRules.choiceSpells,playerMessage) : '')+
         (pendingCheck ? '\n【本楼正在等待检定】只输出空 JSONPatch：<UpdateVariable><JSONPatch>[]</JSONPatch></UpdateVariable>。' : '') };
     }
     if (entry.world === book && !entry.disable && /^\[mvu_update\]\[mvu_plot\]\[场景\] (战斗、检定与遭遇更新|装备、炼金、休整与资产更新|同伴、任务、势力与地图探索)$/.test(entry.comment) &&
@@ -4948,6 +6943,13 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
   }
 }
 
+function alpha3PartyPresence(state) {
+  const actors=Object.entries(state?.同伴档案??{}),scene=state?.世界与场景;
+  if(!actors.length)return '';
+  const inCamp=/^(?:营地|荒野营地|河边营地|林地营地|幽暗地域营地|山地隘口安全营地|暗影诅咒之地营地|终焉光芒旅店营地|博德之门营地|提夫林庆功宴|地精庆功宴)(?:[·・—].{1,24})?$/u.test((scene?.当前地点||scene?.当前区域||'').trim());
+  const present=actors.filter(([,p])=>!['阵亡','死亡'].includes(p?.状态)&&(p?.位置==='在队'||inCamp&&p?.位置==='营地')).map(([n])=>n);
+  return '【同伴出场】本场已有同行'+(inCamp?'或在营地':'')+'的同伴：'+(present.join('、')||'无')+'。不在场者没有当场反应或亲历记忆；新相遇或回归按实际出场写，不把未招募当同行，不让阵亡者无故出现。玩家扮演的起源角色不是独立NPC。';
+}
 function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effectCatalog, choiceSpells, extraUpdate = false) {
   const scene = state?.世界与场景;
   const active = Object.entries(state?.同伴档案 ?? {}).filter(([,actor]) => actor.位置 === '在队').map(([name]) => name);
@@ -4980,13 +6982,17 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
       content:[scene?.章节 === '序章' && act1PlaceId(scene) === 'pro_pod' && prologueRoute,
         scene && '[本轮场景] '+[sceneDayText(scene),sceneClockText(scene)].filter(Boolean).join(' · '),
         allySummary && '[已记录的临时友方] '+allySummary,
+        alpha3PartyPresence(state),
         scene && '叙事沿当前时间和实际同行者继续。明确发生的跨日、临时友方加入或离开须写进正文，只有叙事确实推进时才给新时间。',
         act2OpeningPrompt(state,playerMessage,extraUpdate),
         act2FullPrompt(state,playerMessage,extraUpdate),
         extraUpdate ? '【本卡更新通道】本次由额外 API 同步变量。此处写剧情、行动栏和预设要求的其他内容，省略所有 UpdateVariable 和 JSONPatch 更新块，包括套在其他结算标签内的更新块。' :
           '【本卡更新通道】随正文同步变量。整个回复至多一个 UpdateVariable 块，其中放一组 JSONPatch。若外层预设也列了变量块，将实际更新合在同一块，不重复写。',
         '启用行动栏时遵循以下规则。'+choiceActionRules,
-        choiceSpellPrompt(state?.主角,choiceSpells,effectCatalog?.weaponsAndArmor)].filter(Boolean).join('\n') },
+        bg3HighSpellProjection(state,choiceSpells,playerMessage),
+        choiceSpellPrompt(state?.主角,choiceSpells,effectCatalog?.weaponsAndArmor),
+        [state?.主角,...Object.values(state?.同伴档案??{}).filter(a=>a.位置==="在队")].some(a=>alpha2R2MetaOwner(a))?
+          '【恶魔变形】专属法术不是旧摘要中7级长休动作；按9级来源核对，须实际持有并消耗1枚灵魂残片，明确选择吞噬、浩劫或复仇。仅在正文同一句确证施法者、材料消耗、恶魔变形和选中形态后，提交一条该角色的消耗资源（至少三环法术位）事件；程序同时扣槽和材料，不另改物品数量。未达条件不写成功。形态效果和时限按DM裁定。':null].filter(Boolean).join('\n') },
     ...(assetPrompt ? [{ id:'bg3-act1-assets',role:'system',position:'in_chat',depth:0,should_scan:false,
       content:'[第一幕试用资产结算]\n' + assetPrompt }] : []),
     ...(adventurePrompt ? [{ id:'bg3-party-adventure',role:'system',position:'in_chat',depth:0,should_scan:false,
@@ -5127,7 +7133,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           checkWrites.delete(variables);
           return;
         }
-        const state = settlePartyExperience(variables.stat_data,rules);
+        const state = growthOpeningBuild(variables.stat_data,before?.stat_data,message,rules,isFreshGrowthOpening(chat));
         const assets = reconcileAct1Assets(state,before?.stat_data,isFirstOpeningTurn(chat),message,rules.act1StockNames);
         const strip = text => stripCombatChoices(text?.replace(/<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)|<StatusPlaceHolderImpl\s*\/>/gi,'') ?? '').trim();
         const narrative = chat?.slice(userIndex+1).findLast(item => !item.is_system && !item.is_user)?.mes;
@@ -5136,7 +7142,13 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const rawReply = extra ? strip(narrative) : strip(parsed) || strip(narrative);
         const reply = storyReaderNarrative(rawReply);
         const restricted = act1RequestedId(message) === 'zhent_channel' ? rules.act1StockNames : [];
-        const settled = reconcileCombatTurn(assets,before?.stat_data,reply,rules.bladeNote,rules.effectCatalog,restricted);
+        const act2QuickTravel=before?.stat_data?.世界与场景?.章节==='第二幕' &&
+          /快速旅行|^【上路：/u.test(message??'');
+        const combatInput=act2QuickTravel && assets.冒险事件 ? {...assets,冒险事件:assets.冒险事件.filter(e=>
+          e.类型!=='消耗资源'||!/(?:传送术|传送法阵|祈愿术)/u.test(e.依据??''))} : assets;
+        const racePrior = bg3Race.stateSync(before?.stat_data);
+        const raceNext = bg3Race.stateSync(combatInput,racePrior??null);
+        const settled = reconcileCombatTurn(raceNext,racePrior,reply,rules.bladeNote,rules.effectCatalog,restricted);
         const recent = settled.跑团检定?.最近检定;
         const invalidDeathSave = divineFavorRescued(settled,before?.stat_data) && recent?.检定项 === '死亡豁免' &&
           ['主角',settled.主角.姓名].includes(recent.发起人);
@@ -5148,9 +7160,31 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const withAllies = reconcileTemporaryAllies(timed,before?.stat_data,reply);
         const a2Result=activeTrial(chat,(chat?.length??0)-1)?.record?.result ?? checkWrites.get(variables);
         const openingA2 = settleAct2Opening(withAllies,before?.stat_data,withAllies.冒险事件,message,reply,['失败','大失败'].includes(a2Result?.判定));
-        const a2 = settleAct2Full(openingA2,before?.stat_data,withAllies.冒险事件,message,reply,['失败','大失败'].includes(a2Result?.判定));
-        variables.stat_data = reconcilePartyAdventure(advanceFactionsAfterUpdate(a2,before?.stat_data),
-          before?.stat_data,message,reply,isFirstOpeningTurn(chat));
+        const failedAct2 = ['失败','大失败'].includes(a2Result?.判定);
+        const retreat = a2MagicalRetreat(before?.stat_data,withAllies,withAllies.冒险事件,message,reply,failedAct2);
+        const retreatEvents = retreat ? (withAllies.冒险事件??[]).filter(e=>e.类型!=='第二幕结算' ||
+          !['殖民地入口','凯瑟里克劝降','凯瑟里克人形','米尔寇终战','耐色石','返塔','幕末出发','第三幕离境'].includes(e.事项)) : withAllies.冒险事件;
+        const branchA2 = settleAct2Full(openingA2,before?.stat_data,retreatEvents,message,reply,failedAct2);
+        const a2 = a2ApplyMagicalRetreat(branchA2,before?.stat_data,retreat);
+        const fitted=campFinalSettlement(ctx.rules.alphaEnemyIndex,a2,before?.stat_data,reply,act1PlaceId);
+        variables.stat_data = reconcilePartyAdventure(advanceFactionsAfterUpdate(alpha3EncounterContinuity(ctx.rules.alphaEnemyIndex,fitted,before?.stat_data,reply,act1PlaceId),before?.stat_data),
+          before?.stat_data,message,reply,isFirstOpeningTurn(chat),retreat);
+        variables.stat_data=bg3A3Act1.apply(variables.stat_data,before?.stat_data,withAllies.冒险事件,reply,{placeId:act1PlaceId,narrative:act2NarrativeSentences,unreal:act2Unreal,failed:failedAct2});
+        if(variables.stat_data.世界与场景?.章节==='第一幕') variables.stat_data=updateFirstActClocks(variables.stat_data,0);
+        variables.stat_data=alpha3SuppressUnavailableState(ctx.rules.alphaEnemyIndex,variables.stat_data,act1PlaceId);
+        variables.stat_data=r22aRetainSpecState(variables.stat_data,before?.stat_data,r22aSpecRoutes);
+        variables.stat_data=alpha2TrapRetain(variables.stat_data,before?.stat_data);
+        variables.stat_data=bg3Withers.observe(variables.stat_data,before?.stat_data,message,reply);
+        variables.stat_data=bg3RetainProvenance(variables.stat_data,before?.stat_data,isFirstOpeningTurn(chat));
+        variables.stat_data=alpha2RestoreLichFacts(variables.stat_data,before?.stat_data);
+        variables.stat_data=bg3ClassCanonicalState(variables.stat_data);
+        const a3bShadow=variables.stat_data.同伴档案?.影心;
+        if(a3bShadow){
+          const pre=before?.stat_data?.同伴档案?.影心?.暗夜之歌点数 ?? 0;
+          variables.stat_data={...variables.stat_data,同伴档案:{...variables.stat_data.同伴档案,影心:{...a3bShadow,暗夜之歌点数:pre}}};
+        }
+        variables.stat_data = bg3CampaignXP.settle(variables.stat_data,before?.stat_data,reply,rules,{failed:failedAct2,events:withAllies.冒险事件});
+        variables.stat_data=bg3ApprovalFinal.apply(variables.stat_data,before?.stat_data,withAllies.冒险事件,reply,{failed:['失败','大失败'].includes(a2Result?.判定)});
         const declared = checkWrites.get(variables);
         const actual = variables.stat_data.跑团检定?.最近检定;
         const row = chat?.at(-1);
@@ -5362,6 +7396,17 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       diceTurn = !chat || type === 'continue' ? undefined : { chat, dice,
         player:playerReady };
       let prompts = progressionPrompts(state,queues,() => dice,player?.mes,rules.effectCatalog,rules.choiceSpells,extraUpdate).filter(prompt => prompt.id !== 'bg3-act1-assets');
+      const trapperProjection=alpha2TrapperProjection(state);
+      if(trapperProjection)prompts.push({id:"bg3-alpha2-trapper",role:"system",position:"in_chat",depth:0,should_scan:false,content:trapperProjection});
+      const withersProjection=bg3Withers.projection(state);
+      if(withersProjection)prompts.push({id:"bg3-withers",role:"system",position:"in_chat",depth:0,should_scan:false,content:withersProjection});
+      const a3Act1Cue=bg3A3Act1.prompt(state,act1PlaceId);
+      if(a3Act1Cue)prompts.push({id:'bg3-a3-act1-state',role:'system',position:'in_chat',depth:0,should_scan:false,content:a3Act1Cue});
+      const approvalFinalCue=bg3ApprovalFinal.prompt(state,host()?.chat?.findLast(item=>item.is_user)?.mes);
+      if(approvalFinalCue)prompts.push({id:'bg3-approval-final',role:'system',position:'in_chat',depth:0,should_scan:false,content:approvalFinalCue});
+      const alphaEnemyPrompt=await alphaEnemyProjection(state);
+      if (host()?.chat !== chat || options?.signal?.aborted) return;
+      if(alphaEnemyPrompt)prompts.push({id:'bg3-alpha-enemy-projection',role:'system',position:'in_chat',depth:0,should_scan:false,content:alphaEnemyPrompt});
       if (readerEnabled) prompts.push({id:readerPromptId,role:'system',position:'in_chat',depth:0,
         should_scan:false,content:BG3_STORY_READER_PROMPT});
       const d20Prompt = content => ({id:'bg3-d20-adjudication',role:'system',position:'in_chat',depth:0,should_scan:false,content});
@@ -5815,20 +7860,189 @@ function activatedRuleIds(state, rules) {
   return ids;
 }
 
-function activateBoundRules(lores, book, state) {
-  if (!book || !state?.主角) return;
-  const scopes = [lores.characterLore,lores.globalLore,lores.chatLore,lores.personaLore];
-  const entries = scopes.flat().filter(entry => entry?.world === book);
-  const controller = entries.find(entry => entry.uid === 1008 && entry.comment === '[mvu_plot][系统] D&D 规则层按需激活');
-  if (!controller || controller.disable) return;
-  const ids = activatedRuleIds(state, entries);
-  for (const scope of scopes) {
-    for (const [index,entry] of (scope ?? []).entries()) {
-      if (entry.world !== book || !ids.delete(entry.uid)) continue;
-      // Keep this in the host scan batch so MVU can apply its native recipient filter.
-      scope[index] = { ...entry, disable:false, constant:true };
+const tableSigns = /^(?:Lvl\s*(\d+)\s*[:：]|[|]\s*(?:Lv[.]?\s*)?(\d+)\s*(?:级\s*)?[|])/i;
+const majorLevel = /^#{1,3}\s+(?:第\s*)?(\d+)\s*级(?=\s|[：:·（(、]|特性|$)/;
+const branchOrder = {"5302":{"common":["Rune Strike","Death Grip","Death and Decay","Summon Undead","Freedom of Movement","Circle of Power"],"Blood":["Vampiric Blood","Spiritual Weapon","Leeching Strike","Evard's Black Tentacles","Bonestorm"],"Frost":["Chains of Ice","Frostscythe","Remorseless Winter","Ice Storm","Cone of Cold"],"Unholy":["Scourge Strike","Ray of Enfeeblement","Bestow Curse","Blight","Contagion"]},"5318":{"common":["Throw Glaive","Sigil of Flame","Metamorphosis","Chaos Nova","Destructive Wave"],"Devourer":["Consume Soul","Misty Step","Soul Reap","Collapsing Star","Steel Wind Strike"],"Havoc":["Fel Rush","Eye Beam","Blink","Fire Shield","Conjure Volley"],"Vengeance":["Infernal Strike","Fiery Brand","Demon Spikes","Banishment","Sigil of Chains"]}};
+const domainTable = {"3":["Arcane Vigor","Guiding Bolt","Magic Weapon","Shield of Faith"],"5":["Prayer of Mending","Protection from Energy"],"7":["Guardian of Faith","Stoneskin"],"9":["Circle of Power","Destructive Wave"]};
+const branchValues = {"鲜血":"Blood","鲜血专精":"Blood","Blood":"Blood","冰霜":"Frost","冰霜专精":"Frost","Frost":"Frost","邪恶":"Unholy","邪恶专精":"Unholy","Unholy":"Unholy","吞噬":"Devourer","吞噬专精":"Devourer","Devourer":"Devourer","浩劫":"Havoc","浩劫专精":"Havoc","Havoc":"Havoc","复仇":"Vengeance","复仇专精":"Vengeance","Vengeance":"Vengeance"};
+const lookup = (object,key)=>Object.hasOwn(object,key)?object[key]:undefined;
+function actorRows(state) {
+  return [[state?.主角?.姓名??'主角',state?.主角], ...Object.entries(state?.同伴档案??{}).filter(([,p])=>p?.位置==='在队').map(([name,p])=>[p.姓名??name,p])];
+}
+function r22aAssigned(state, data) {
+  const assignments = new Map();
+  const add = (id, actor, className, level, branch=null, lichReady=false)=> {
+    if (id==null || !lookup(data.identity,String(id))) return;
+    const list=assignments.get(id)??[]; list.push({actor,className,level,branch,lichReady});assignments.set(id,list);
+  };
+  for (const [actor, stateRow] of actorRows(state)) {
+    for (const [rawName,row] of Object.entries(stateRow?.职业等级??{})) {
+      const cls=lookup(data.classes,rawName);
+      const level=Number(row?.等级);
+      if (!cls || !Number.isInteger(level) || level<1 || level>20) continue;
+      add(cls.id,actor,cls.name,level);
+      for(const [id,min] of cls.extras) if(level>=min) add(id,actor,cls.name,level);
+      if(typeof row?.子职!=='string') continue;
+      const sub=lookup(data.subs,cls.name+'::'+row.子职.trim());
+      if(!sub||level<sub.min)continue;
+      let branch=null;
+      if(data.playerSpec){
+        const custom=stateRow?.玩家职业专精;
+        if(sub.id===5318) branch=lookup(branchValues,String(custom?.恶魔猎手??''));
+        if(sub.id===5302){
+          const rune=custom?.黑锋符文;
+          const item=['主手','副手'].includes(rune?.栏位)?stateRow?.穿戴?.[rune.栏位]:null;
+          const signature=item?.名称?[item.名称,item.备注??'',item.装备类型??''].join('\u001f'):null;
+          if(signature&&signature===rune?.武器)branch=lookup(branchValues,String(rune.符文??''));
+        }
+      }else{
+        if(sub.id===5302) branch=lookup(branchValues,String(row.符文专精??''));
+        if(sub.id===5318) branch=lookup(branchValues,String(row.恶魔猎手专精??''));
+      }
+      if (!lookup(branchOrder[sub.id]??{},branch)) branch=null;
+      const lich=stateRow.职业巫妖化;
+      add(sub.id,actor,cls.name,level,branch,[5341,5342,5343].includes(sub.id)&&
+        lich?.阶段==="已巫妖化"&&lich.生物类型==="不死生物"&&typeof lich.命匣?.名称==="string"&&Boolean(lich.命匣.名称.trim())&&Number.isSafeInteger(lich.完成日));
     }
   }
+  return assignments;
+}
+function r22aLevelText(source, level) {
+  let include=true, out=[];
+  for (const line of source.split('\n')) {
+    // Introductory comparison notes discuss future mechanics in a single paragraph.
+    if (/^#\s+Tips\s*:/i.test(line)) continue;
+    const heading=majorLevel.exec(line);
+    if (heading) include=Number(heading[1])<=level;
+    else if (/^#\s+\S/.test(line)) include=true; // e.g. already-unlocked creature appendix or class table
+    const row=tableSigns.exec(line);
+    if (row && Number(row[1]??row[2])>level) continue;
+    // Legacy prepared-spell lists are attached below a low-level feature.
+    const grant=/^\s*[-*]?\s*[【\[]\s*(\d+)\s*级\+?\s*(?:准备|方案|法术|解锁|新增|改进|获得|选项)/.exec(line);
+    if (grant && Number(grant[1])>level) continue;
+    if (include) out.push(line);
+  }
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function r22aSpellNames(uid, assignment) {
+  if(uid===5305) return Object.entries(domainTable).filter(([lv])=>Number(lv)<=assignment.level).flatMap(([,x])=>x);
+  const spells=lookup(branchOrder,String(uid));
+  if(!spells)return [];
+  const rows = [3,5,9,13,17];
+  const unlocked=rows.filter(n=>n<=assignment.level).length;
+  const own=lookup(spells,assignment.branch)??[];
+  return [...spells.common.slice(uid===5302?1:0,(uid===5302?1:0)+unlocked),...(uid===5302&&assignment.level>=2?['Rune Strike']:[]),...own.slice(0,unlocked)];
+}
+function r22aOwnedChoiceSpells(actor,data) {
+  if(!actor)return new Set();
+  const current=r22aAssigned({主角:actor},data);
+  const known=new Set();
+  for(const uid of [5302,5305,5318]){
+    for(const person of current.get(uid)??[]){
+      const wanted=new Set(r22aSpellNames(uid,person));
+      for(const row of data.wow[uid]??[]){
+        if(!wanted.has(row.spell_name_en)||Number(row.class_acquisition_level)>person.level||row.spell_name_en==='Metamorphosis')continue;
+        if(/消耗.*材料|材料.*消耗/u.test(row.components??''))continue;
+        known.add(row.spell_name_zh);
+      }
+    }
+  }
+  return known;
+}
+function r22aFeatureProjection(uid, content, people, data, rulings, trapper) {
+  // Never apply another party member's level to this actor. Group only identical class levels and selected branches.
+  const groups = new Map();
+  for(const actor of people) {
+    const key=actor.level+'::'+(actor.branch??'')+([5341,5342,5343].includes(uid)?('::'+(actor.lichReady?'仪式完成':'仅等级资格')):'');
+    groups.set(key,[...(groups.get(key)??[]),actor]);
+  }
+  if(groups.size>1) return [...groups.values()].map(group=>r22aFeatureProjection(uid,content,group,data,rulings,trapper)).join('\n\n────────\n\n');
+  const max = people[0].level;
+  const who=people.map(p=>p.actor+'（'+p.className+' '+p.level+'级）').join('、');
+  if(uid===5319&&trapper)return '【仅适用】'+who+'\n'+trapper(max,rulings);
+  const authoritative=lookup(data.authored,String(uid));
+  const bad=lookup(data.unverifiedTail,String(uid));
+  if(bad){const start=content.indexOf(bad);if(start>=0)content=content.slice(0,start);}
+
+  const cap=[5341,5342,5343].includes(uid)&&!people[0].lichReady?Math.min(max,19):max;
+  let text=authoritative?r22aLevelText(authoritative,cap):r22aLevelText(content,cap);
+  if(cap<max)text+="\n\n【仪式资格】该角色达到本职20级，但未处于已实际完成且可行动的巫妖形态；子职20级巫妖形态未激活。";
+  const lineage={"5254":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5292":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5293":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5294":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5295":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5296":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5297":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5298":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5299":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5300":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5301":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5303":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5304":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5307":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5308":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5309":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5310":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5311":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5315":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5316":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5321":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5322":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5323":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5324":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5325":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5326":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5328":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5329":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5330":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5341":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5342":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5343":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5091":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5094":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5313":{"tag":"元素萨满","scope":"独立元素路线，不授予灵卫能力。"}};
+  if(Object.hasOwn(lineage,uid)){const x=lineage[uid];text="【"+x.tag+"】"+x.scope+"\n"+text;}
+  if(uid===5218&&max>=19)text="【职业版本】本卡改编：血猎手本职19级采用传奇恩惠；Matt Mercer 原版为属性值提升。\n"+text;
+  const catalog=lookup(data.wow,String(uid));
+  if(catalog) for(const p of people){
+    const names=r22aSpellNames(uid,p);
+    const suffix=[];
+    for(const name of names){
+      const row=catalog.find(x=>x.spell_name_en===name&&Number(x.class_acquisition_level)<=p.level);
+      if(!row)continue;
+      if(name==='Eye Beam'){
+        const e=rulings?.eyeBeam;
+        if(e) suffix.push('眼棱（Eye Beam，'+e.baseSlot+'环；'+row.duration+'；'+row.attack_or_save+'）：'+row.effect_summary_zh+' 本卡暂定：'+(e.baseSlot+1)+'环起每高一环多 '+e.extraDicePerSlot+'d'+e.sides+'，只增加升环骰，不改变原基础伤害。每次伤害事件只加一次。');
+      }else{
+        suffix.push(row.spell_name_zh+'（'+row.spell_name_en+'，'+row.spell_level+'；'+row.casting_time+'；'+row.duration+'；'+row.attack_or_save+'）：'+row.effect_summary_zh);
+      }
+    }
+    const specNote=(uid===5302||uid===5318)&&!p.branch?'；未确认专精，只列共通法术':'';
+    if(names.length)text+='\n\n【'+p.actor+' · 按'+p.className+p.level+'级检查的常备法术规则'+specNote+'】\n'+names.join('、')+'\n'+suffix.join('\n');
+  }
+  return '【本轮规则适用】'+who+'。队友不得借用彼此的职业等级、资源或专精。\n'+text;
+}
+function r22aEntryIdentity(entry, target) {
+  const id=entry.source_id??entry.extensions?.source_id??entry.extra?.source_id;
+  return target && entry.comment===target.title && (!id||!target.sourceId||id===target.sourceId);
+}
+function r22aActivate(lores,book,state,data,rulings,trapper,feats) {
+  if(!book||!state?.主角)return;
+  const scopes=[lores.characterLore,lores.globalLore,lores.chatLore,lores.personaLore];
+  const entries=scopes.flat().filter(entry=>entry?.world===book);
+  const controller=entries.find(entry=>Number(entry.uid)===1008&&entry.comment==='[mvu_plot][系统] D&D 规则层按需激活');
+  if(!controller||controller.disable)return;
+  const assignments=r22aAssigned(state,data);
+  // Preserve existing exact feat matching independently; no class activation via title fallbacks.
+  const actors=Object.fromEntries(Object.entries(state.同伴档案??{}).map(([name,p])=>[name,{...p,职业等级:{}}]));
+  const featIds=feats({...state,主角:{...state.主角,职业等级:{}},同伴档案:actors},entries);
+  const used=new Set();
+  for(const scope of scopes){
+    for(const [index,e] of (scope??[]).entries()){
+      if(e.world!==book) continue;
+      const uid=Number(e.uid);
+      const id=lookup(data.identity,String(uid));
+      if(!id){
+        if(featIds.delete(e.uid)) scope[index]={...e,disable:false,constant:true};
+        continue;
+      }
+      if(!r22aEntryIdentity(e,id)) continue;
+      const who=assignments.get(uid);
+      if(!who||used.has(uid)){scope[index]={...e,disable:true,constant:false};continue}
+      used.add(uid);
+      scope[index]={...e,disable:false,constant:true,content:r22aFeatureProjection(uid,e.content,who,data,rulings,trapper)};
+    }
+  }
+}
+const bg3R22aRuleIndex={"identity":{"5000":{"title":"[mvu_plot][规则层] 野蛮人-狂战士道途","sourceId":"WB-RULE-CLS-001"},"5001":{"title":"[mvu_plot][规则层] 野蛮人-兽心道途","sourceId":"WB-RULE-CLS-002"},"5002":{"title":"[mvu_plot][规则层] 野蛮人-世界树道途","sourceId":"WB-RULE-CLS-003"},"5003":{"title":"[mvu_plot][规则层] 野蛮人-狂热者道途","sourceId":"WB-RULE-CLS-004"},"5004":{"title":"[mvu_plot][规则层] 吟游诗人-勇气学院","sourceId":"WB-RULE-CLS-005"},"5006":{"title":"[mvu_plot][规则层] 吟游诗人-舞蹈学院","sourceId":"WB-RULE-CLS-007"},"5007":{"title":"[mvu_plot][规则层] 吟游诗人-逸闻学院","sourceId":"WB-RULE-CLS-008"},"5008":{"title":"[mvu_plot][规则层] 吟游诗人-魅心学院","sourceId":"WB-RULE-CLS-009"},"5009":{"title":"[mvu_plot][规则层] 牧师-生命领域","sourceId":"WB-RULE-CLS-010"},"5010":{"title":"[mvu_plot][规则层] 牧师-光明领域","sourceId":"WB-RULE-CLS-011"},"5011":{"title":"[mvu_plot][规则层] 牧师-诡术领域","sourceId":"WB-RULE-CLS-012"},"5012":{"title":"[mvu_plot][规则层] 牧师-战争领域","sourceId":"WB-RULE-CLS-013"},"5013":{"title":"[mvu_plot][规则层] 德鲁伊-大地结社","sourceId":"WB-RULE-CLS-014"},"5014":{"title":"[mvu_plot][规则层] 德鲁伊-月亮结社","sourceId":"WB-RULE-CLS-015"},"5015":{"title":"[mvu_plot][规则层] 德鲁伊-海洋结社","sourceId":"WB-RULE-CLS-016"},"5016":{"title":"[mvu_plot][规则层] 德鲁伊-星辰结社","sourceId":"WB-RULE-CLS-017"},"5017":{"title":"[mvu_plot][规则层] 战士-战斗大师","sourceId":"WB-RULE-CLS-018"},"5018":{"title":"[mvu_plot][规则层] 战士-勇士","sourceId":"WB-RULE-CLS-019"},"5019":{"title":"[mvu_plot][规则层] 战士-奥法骑士","sourceId":"WB-RULE-CLS-020"},"5020":{"title":"[mvu_plot][规则层] 战士-灵能武士","sourceId":"WB-RULE-CLS-021"},"5021":{"title":"[mvu_plot][规则层] 武僧-命流武者","sourceId":"WB-RULE-CLS-022"},"5022":{"title":"[mvu_plot][规则层] 武僧-四🔥象❄️武🫧者⚡️","sourceId":"WB-RULE-CLS-023"},"5023":{"title":"[mvu_plot][规则层] 圣武士-奉献之誓","sourceId":"WB-RULE-CLS-024"},"5024":{"title":"[mvu_plot][规则层] 圣武士-荣耀之誓","sourceId":"WB-RULE-CLS-025"},"5025":{"title":"[mvu_plot][规则层] 圣武士-古贤之誓","sourceId":"WB-RULE-CLS-026"},"5026":{"title":"[mvu_plot][规则层] 圣武士-复仇之誓","sourceId":"WB-RULE-CLS-027"},"5027":{"title":"[mvu_plot][规则层] 游侠-驯兽师","sourceId":"WB-RULE-CLS-028"},"5028":{"title":"[mvu_plot][规则层] 游侠-妖精漫游者","sourceId":"WB-RULE-CLS-029"},"5029":{"title":"[mvu_plot][规则层] 游侠-幽域追猎者","sourceId":"WB-RULE-CLS-030"},"5030":{"title":"[mvu_plot][规则层] 游侠-猎人","sourceId":"WB-RULE-CLS-031"},"5031":{"title":"[mvu_plot][规则层] 游荡者-诡术师","sourceId":"WB-RULE-CLS-032"},"5032":{"title":"[mvu_plot][规则层] 游荡者-刺客","sourceId":"WB-RULE-CLS-033"},"5033":{"title":"[mvu_plot][规则层] 游荡者-魂刃","sourceId":"WB-RULE-CLS-034"},"5034":{"title":"[mvu_plot][规则层] 游荡者-盗贼","sourceId":"WB-RULE-CLS-035"},"5035":{"title":"[mvu_plot][规则层] 术士-畸变术法","sourceId":"WB-RULE-CLS-036"},"5036":{"title":"[mvu_plot][规则层] 术士-时械术法","sourceId":"WB-RULE-CLS-037"},"5037":{"title":"[mvu_plot][规则层] 术士-龙族术法","sourceId":"WB-RULE-CLS-038"},"5038":{"title":"[mvu_plot][规则层] 术士-狂野术法","sourceId":"WB-RULE-CLS-039"},"5039":{"title":"[mvu_plot][规则层] 术士-超魔法选项","sourceId":"WB-RULE-CLS-040"},"5040":{"title":"[mvu_plot][规则层] 魔契师-魔能祈唤选项","sourceId":"WB-RULE-CLS-041"},"5041":{"title":"[mvu_plot][规则层] 魔契师-至高妖精宗主","sourceId":"WB-RULE-CLS-042"},"5042":{"title":"[mvu_plot][规则层] 魔契师-天界宗主","sourceId":"WB-RULE-CLS-043"},"5043":{"title":"[mvu_plot][规则层] 魔契师-邪魔宗主","sourceId":"WB-RULE-CLS-044"},"5044":{"title":"[mvu_plot][规则层] 魔契师-旧日支配者宗主","sourceId":"WB-RULE-CLS-045"},"5045":{"title":"[mvu_plot][规则层] 法师-防护师","sourceId":"WB-RULE-CLS-046"},"5046":{"title":"[mvu_plot][规则层] 法师-预言师","sourceId":"WB-RULE-CLS-047"},"5047":{"title":"[mvu_plot][规则层] 法师-塑能师","sourceId":"WB-RULE-CLS-048"},"5048":{"title":"[mvu_plot][规则层] 法师-幻术师","sourceId":"WB-RULE-CLS-049"},"5049":{"title":"[mvu_plot][规则层] 术士-咒火术法","sourceId":"WB-RULE-CLS-050"},"5050":{"title":"[mvu_plot][规则层] 法师-剑咏者","sourceId":"WB-RULE-CLS-051"},"5051":{"title":"[mvu_plot][规则层] 游荡者-三神门徒","sourceId":"WB-RULE-CLS-052"},"5052":{"title":"[mvu_plot][规则层] 游侠-凛冬行者","sourceId":"WB-RULE-CLS-053"},"5053":{"title":"[mvu_plot][规则层] 圣武士-巨灵贵族之誓","sourceId":"WB-RULE-CLS-054"},"5054":{"title":"[mvu_plot][规则层] 战士-旗将","sourceId":"WB-RULE-CLS-055"},"5055":{"title":"[mvu_plot][规则层] 牧师-知识领域","sourceId":"WB-RULE-CLS-056"},"5056":{"title":"[mvu_plot][规则层] 吟游诗人-皓月学院","sourceId":"WB-RULE-CLS-057"},"5057":{"title":"[mvu_plot][规则层] 奇械师","sourceId":"WB-RULE-CLS-058"},"5058":{"title":"[mvu_plot][规则层] 奇械师-炼金师","sourceId":"WB-RULE-CLS-059"},"5059":{"title":"[mvu_plot][规则层] 奇械师-装甲师","sourceId":"WB-RULE-CLS-060"},"5060":{"title":"[mvu_plot][规则层] 奇械师-魔炮师","sourceId":"WB-RULE-CLS-061"},"5061":{"title":"[mvu_plot][规则层] 奇械师-战地匠师","sourceId":"WB-RULE-CLS-062"},"5062":{"title":"[mvu_plot][规则层] 奇械师-制图师","sourceId":"WB-RULE-CLS-063"},"5063":{"title":"[mvu_plot][规则层] 吟游诗人","sourceId":"WB-RULE-CLS-064"},"5064":{"title":"[mvu_plot][规则层] 奇械师-苏生师","sourceId":"WB-RULE-CLS-065"},"5065":{"title":"[mvu_plot][规则层] 灵能使","sourceId":"WB-RULE-CLS-066"},"5066":{"title":"[mvu_plot][规则层] 灵能使-灵能才赋选项","sourceId":"WB-RULE-CLS-067"},"5067":{"title":"[mvu_plot][规则层] 灵能使法术列表","sourceId":"WB-RULE-CLS-068"},"5068":{"title":"[mvu_plot][规则层] 灵能使-蜕变使","sourceId":"WB-RULE-CLS-069"},"5069":{"title":"[mvu_plot][规则层] 灵能使-裂空使","sourceId":"WB-RULE-CLS-070"},"5070":{"title":"[mvu_plot][规则层] 灵能使-念动使","sourceId":"WB-RULE-CLS-071"},"5071":{"title":"[mvu_plot][规则层] 灵能使-传心使","sourceId":"WB-RULE-CLS-072"},"5072":{"title":"[mvu_plot][规则层] 吟游诗人-精魂学院","sourceId":"WB-RULE-CLS-073"},"5073":{"title":"[mvu_plot][规则层] 游荡者-鬼魅","sourceId":"WB-RULE-CLS-074"},"5074":{"title":"[mvu_plot][规则层] 术士-幽影术法","sourceId":"WB-RULE-CLS-075"},"5075":{"title":"[mvu_plot][规则层] 魔契师-咒剑宗主","sourceId":"WB-RULE-CLS-076"},"5076":{"title":"[mvu_plot][规则层] 魔契师-死灵宗主","sourceId":"WB-RULE-CLS-077"},"5077":{"title":"[mvu_plot][规则层] 牧师-坟墓领域","sourceId":"WB-RULE-CLS-078"},"5078":{"title":"[mvu_plot][规则层] 游侠-幽邃戍卫","sourceId":"WB-RULE-CLS-079"},"5079":{"title":"[mvu_plot][规则层] 牧师-奥秘领域","sourceId":"WB-RULE-CLS-080"},"5080":{"title":"[mvu_plot][规则层] 术士-先祖术法","sourceId":"WB-RULE-CLS-081"},"5081":{"title":"[mvu_plot][规则层] 法师-变化师","sourceId":"WB-RULE-CLS-082"},"5082":{"title":"[mvu_plot][规则层] 法师-惑控师","sourceId":"WB-RULE-CLS-083"},"5083":{"title":"[mvu_plot][规则层] 法师-死灵师","sourceId":"WB-RULE-CLS-084"},"5084":{"title":"[mvu_plot][规则层] 法师-咒法师","sourceId":"WB-RULE-CLS-085"},"5085":{"title":"[mvu_plot][规则层] 武僧-纹身武者","sourceId":"WB-RULE-CLS-086"},"5086":{"title":"[mvu_plot][规则层] 战士-魔射手","sourceId":"WB-RULE-CLS-087"},"5087":{"title":"[mvu_plot][规则层] 德鲁伊-恩护结社","sourceId":"WB-RULE-CLS-088"},"5088":{"title":"[mvu_plot][规则层] 战士-角斗士","sourceId":"WB-RULE-CLS-089"},"5089":{"title":"[mvu_plot][规则层] 术士-亵渎术法","sourceId":"WB-RULE-CLS-090"},"5090":{"title":"[mvu_plot][规则层] 魔契师-巫王宗主","sourceId":"WB-RULE-CLS-091"},"5091":{"title":"[mvu_plot][规则层] 野蛮人-灵卫道途 · 增强萨满（本卡改编）","sourceId":"WB-RULE-CLS-092"},"5092":{"title":"[mvu_plot][规则层] 野蛮人-风暴先驱道途","sourceId":"WB-RULE-CLS-093"},"5093":{"title":"[mvu_plot][规则层] 战士-骁骑士","sourceId":"WB-RULE-CLS-094"},"5094":{"title":"[mvu_plot][规则层] 武僧-秘酿宗 · 酒仙（本卡改编）","sourceId":"WB-RULE-CLS-095"},"5095":{"title":"[mvu_plot][规则层] 圣武士-破誓者","sourceId":"WB-RULE-CLS-096"},"5096":{"title":"[mvu_plot][规则层] 武僧-秘术武者","sourceId":"WB-RULE-CLS-097"},"5097":{"title":"[mvu_plot][规则层] 圣武士-护法之誓","sourceId":"WB-RULE-CLS-098"},"5098":{"title":"[mvu_plot][规则层] 游荡者-窃法者","sourceId":"WB-RULE-CLS-099"},"5099":{"title":"[mvu_plot][规则层] 魔契师-契灵宗主","sourceId":"WB-RULE-CLS-100"},"5100":{"title":"[mvu_plot][规则层] 牧师-瘟疫领域","sourceId":"WB-RULE-CLS-101"},"5101":{"title":"[mvu_plot][规则层] 德鲁伊-泰坦结社","sourceId":"WB-RULE-CLS-102"},"5102":{"title":"[mvu_plot][规则层] 术士-恶魔术法","sourceId":"WB-RULE-CLS-103"},"5103":{"title":"[mvu_plot][规则层] 战士-地狱骑士","sourceId":"WB-RULE-CLS-104"},"5105":{"title":"[mvu_plot][规则层] 魔契师-原初宗主","sourceId":"WB-RULE-CLS-106"},"5106":{"title":"[mvu_plot][规则层] 野蛮人-挽歌道途","sourceId":"WB-RULE-CLS-107"},"5107":{"title":"[mvu_plot][规则层] 武僧-猛毒武者","sourceId":"WB-RULE-CLS-108"},"5115":{"title":"[mvu_plot][规则层] 野蛮人-蔑法道途","sourceId":"WB-RULE-CLS-116"},"5116":{"title":"[mvu_plot][规则层] 吟游诗人-戏剧学院","sourceId":"WB-RULE-CLS-117"},"5117":{"title":"[mvu_plot][规则层] 牧师-天启领域","sourceId":"WB-RULE-CLS-118"},"5118":{"title":"[mvu_plot][规则层] 德鲁伊-共生结社","sourceId":"WB-RULE-CLS-119"},"5119":{"title":"[mvu_plot][规则层] 战士-英雄","sourceId":"WB-RULE-CLS-120"},"5120":{"title":"[mvu_plot][规则层] 武僧-天衡武者","sourceId":"WB-RULE-CLS-121"},"5121":{"title":"[mvu_plot][规则层] 圣武士-守护之誓","sourceId":"WB-RULE-CLS-122"},"5122":{"title":"[mvu_plot][规则层] 游侠-荒径守护者","sourceId":"WB-RULE-CLS-123"},"5123":{"title":"[mvu_plot][规则层] 游荡者-暗影潜行者","sourceId":"WB-RULE-CLS-124"},"5124":{"title":"[mvu_plot][规则层] 术士-饥欲之暗","sourceId":"WB-RULE-CLS-125"},"5125":{"title":"[mvu_plot][规则层] 魔契师-崇高猫猫庭","sourceId":"WB-RULE-CLS-126"},"5126":{"title":"[mvu_plot][规则层] 法师-司书","sourceId":"WB-RULE-CLS-127"},"5127":{"title":"[mvu_plot][规则层] 野蛮人-实验道途","sourceId":"WB-RULE-CLS-128"},"5128":{"title":"[mvu_plot][规则层] 吟游诗人-灵哨学院","sourceId":"WB-RULE-CLS-129"},"5129":{"title":"[mvu_plot][规则层] 牧师-丰收领域","sourceId":"WB-RULE-CLS-130"},"5130":{"title":"[mvu_plot][规则层] 德鲁伊-旧途结社","sourceId":"WB-RULE-CLS-131"},"5131":{"title":"[mvu_plot][规则层] 德鲁伊-柳艺结社","sourceId":"WB-RULE-CLS-132"},"5132":{"title":"[mvu_plot][规则层] 战士-陵墓守卫","sourceId":"WB-RULE-CLS-133"},"5133":{"title":"[mvu_plot][规则层] 武僧-疫瘴武者","sourceId":"WB-RULE-CLS-134"},"5134":{"title":"[mvu_plot][规则层] 圣武士-惩戒之誓","sourceId":"WB-RULE-CLS-135"},"5135":{"title":"[mvu_plot][规则层] 游侠-噩兆先驱","sourceId":"WB-RULE-CLS-136"},"5136":{"title":"[mvu_plot][规则层] 游荡者-罪人","sourceId":"WB-RULE-CLS-137"},"5137":{"title":"[mvu_plot][规则层] 魔契师-愚神宗主","sourceId":"WB-RULE-CLS-138"},"5138":{"title":"[mvu_plot][规则层] 魔契师-角之王宗主","sourceId":"WB-RULE-CLS-139"},"5139":{"title":"[mvu_plot][规则层] 法师-神秘学者","sourceId":"WB-RULE-CLS-140"},"5140":{"title":"[mvu_plot][规则层] 法师-贤者","sourceId":"WB-RULE-CLS-141"},"5141":{"title":"[mvu_plot][规则层] 铳士","sourceId":"WB-RULE-CLS-142"},"5142":{"title":"[mvu_plot][规则层] 铳士-战技选项","sourceId":"WB-RULE-CLS-143"},"5143":{"title":"[mvu_plot][规则层] 铳士-死瞳客","sourceId":"WB-RULE-CLS-144"},"5144":{"title":"[mvu_plot][规则层] 铳士-豪赌客","sourceId":"WB-RULE-CLS-145"},"5145":{"title":"[mvu_plot][规则层] 铳士-密间客","sourceId":"WB-RULE-CLS-146"},"5146":{"title":"[mvu_plot][规则层] 铳士-魔弹客","sourceId":"WB-RULE-CLS-147"},"5147":{"title":"[mvu_plot][规则层] 铳士-花枪客","sourceId":"WB-RULE-CLS-148"},"5148":{"title":"[mvu_plot][规则层] 铳士-白帽客","sourceId":"WB-RULE-CLS-149"},"5149":{"title":"[mvu_plot][规则层] 野蛮人-法师道途","sourceId":"WB-RULE-CLS-150"},"5150":{"title":"[mvu_plot][规则层] 战士-地城探险家","sourceId":"WB-RULE-CLS-151"},"5151":{"title":"[mvu_plot][规则层] 武僧-街霸武者","sourceId":"WB-RULE-CLS-152"},"5152":{"title":"[mvu_plot][规则层] 圣武士-狂欢之誓","sourceId":"WB-RULE-CLS-153"},"5153":{"title":"[mvu_plot][规则层] 游荡者-蛛网追猎者","sourceId":"WB-RULE-CLS-154"},"5154":{"title":"[mvu_plot][规则层] 魔契师-未来的你宗主","sourceId":"WB-RULE-CLS-155"},"5155":{"title":"[mvu_plot][规则层] 野蛮人-腹酿道途(5E)","sourceId":"WB-RULE-CLS-156"},"5156":{"title":"[mvu_plot][规则层] 吟游诗人-面具学院(5E)","sourceId":"WB-RULE-CLS-157"},"5157":{"title":"[mvu_plot][规则层] 德鲁伊-落英结社(5E)","sourceId":"WB-RULE-CLS-158"},"5158":{"title":"[mvu_plot][规则层] 战士-附灵(5E)","sourceId":"WB-RULE-CLS-159"},"5159":{"title":"[mvu_plot][规则层] 武僧-绵龙牧者(5E)","sourceId":"WB-RULE-CLS-160"},"5160":{"title":"[mvu_plot][规则层] 圣武士-川流之誓(5E)","sourceId":"WB-RULE-CLS-161"},"5161":{"title":"[mvu_plot][规则层] 游侠-侵蚀行者(5E)","sourceId":"WB-RULE-CLS-162"},"5162":{"title":"[mvu_plot][规则层] 游荡者-蜡艺师(5E)","sourceId":"WB-RULE-CLS-163"},"5163":{"title":"[mvu_plot][规则层] 术士-鬼之血脉(5E)","sourceId":"WB-RULE-CLS-164"},"5164":{"title":"[mvu_plot][规则层] 魔契师-灯笼宗主(5E)","sourceId":"WB-RULE-CLS-165"},"5165":{"title":"[mvu_plot][规则层] 法师-折纸魔法师(5E)","sourceId":"WB-RULE-CLS-166"},"5166":{"title":"[mvu_plot][规则层] 野蛮人-炼狱道途(5E)","sourceId":"WB-RULE-CLS-167"},"5167":{"title":"[mvu_plot][规则层] 吟游诗人-交易学院(5E)","sourceId":"WB-RULE-CLS-168"},"5168":{"title":"[mvu_plot][规则层] 牧师-宴饮领域(5E)","sourceId":"WB-RULE-CLS-169"},"5169":{"title":"[mvu_plot][规则层] 德鲁伊-巨龙结社(5E)","sourceId":"WB-RULE-CLS-170"},"5170":{"title":"[mvu_plot][规则层] 战士-钢隼(5E)","sourceId":"WB-RULE-CLS-171"},"5171":{"title":"[mvu_plot][规则层] 武僧-虚灵宗(5E)","sourceId":"WB-RULE-CLS-172"},"5172":{"title":"[mvu_plot][规则层] 圣武士-饮咒之誓(5E)","sourceId":"WB-RULE-CLS-173"},"5173":{"title":"[mvu_plot][规则层] 游侠-天鹏旅人(5E)","sourceId":"WB-RULE-CLS-174"},"5174":{"title":"[mvu_plot][规则层] 游荡者-残戮行医(5E)","sourceId":"WB-RULE-CLS-175"},"5175":{"title":"[mvu_plot][规则层] 术士-荒漠之魂(5E)","sourceId":"WB-RULE-CLS-176"},"5176":{"title":"[mvu_plot][规则层] 魔契师-众首宗主(5E)","sourceId":"WB-RULE-CLS-177"},"5177":{"title":"[mvu_plot][规则层] 法师-远古魔杖学(5E)","sourceId":"WB-RULE-CLS-178"},"5178":{"title":"[mvu_plot][规则层] 战士-紫龙骑士","sourceId":"WB-RULE-CLS-179"},"5179":{"title":"[mvu_plot][规则层] 邪狱使","sourceId":"WB-RULE-CLS-180"},"5180":{"title":"[mvu_plot][规则层] 邪狱使-禁令恩惠","sourceId":"WB-RULE-CLS-181"},"5181":{"title":"[mvu_plot][规则层] 邪狱使-筑灭师","sourceId":"WB-RULE-CLS-182"},"5182":{"title":"[mvu_plot][规则层] 邪狱使-狱言家","sourceId":"WB-RULE-CLS-183"},"5183":{"title":"[mvu_plot][规则层] 邪狱使-恐惧屠戮者","sourceId":"WB-RULE-CLS-184"},"5184":{"title":"[mvu_plot][规则层] 邪狱使-猩红骑士","sourceId":"WB-RULE-CLS-185"},"5185":{"title":"[mvu_plot][规则层] 邪狱使-影宗","sourceId":"WB-RULE-CLS-186"},"5186":{"title":"[mvu_plot][规则层] 德鲁伊-暗影结社(5E)","sourceId":"WB-RULE-CLS-187"},"5187":{"title":"[mvu_plot][规则层] 吟游诗人-暗影学院(5E)","sourceId":"WB-RULE-CLS-188"},"5188":{"title":"[mvu_plot][规则层] 牧师-监管领域(5E)","sourceId":"WB-RULE-CLS-189"},"5189":{"title":"[mvu_plot][规则层] 术士-织光者(5E)","sourceId":"WB-RULE-CLS-190"},"5190":{"title":"[mvu_plot][规则层] 魔契师-悲伤之母(5E)","sourceId":"WB-RULE-CLS-191"},"5191":{"title":"[mvu_plot][规则层] 法师-暗影(5E)","sourceId":"WB-RULE-CLS-192"},"5192":{"title":"[mvu_plot][规则层] 牧师-暗影领域(5E)","sourceId":"WB-RULE-CLS-193"},"5193":{"title":"[mvu_plot][规则层] 野蛮人-噬影徒(5E)","sourceId":"WB-RULE-CLS-194"},"5194":{"title":"[mvu_plot][规则层] 游荡者-缚影使(5E)","sourceId":"WB-RULE-CLS-195"},"5195":{"title":"[mvu_plot][规则层] 武僧-先知宗(5E)","sourceId":"WB-RULE-CLS-196"},"5196":{"title":"[mvu_plot][规则层] 德鲁伊-守望结社(5E)","sourceId":"WB-RULE-CLS-197"},"5197":{"title":"[mvu_plot][规则层] 魔契师-猎食者(5E)","sourceId":"WB-RULE-CLS-198"},"5198":{"title":"[mvu_plot][规则层] 法师-地脉魔法(5E)","sourceId":"WB-RULE-CLS-199"},"5199":{"title":"[mvu_plot][规则层] 战士-法外狂徒(5E)","sourceId":"WB-RULE-CLS-200"},"5200":{"title":"[mvu_plot][规则层] 吟游诗人-旅路学院(5E)","sourceId":"WB-RULE-CLS-201"},"5201":{"title":"[mvu_plot][规则层] 牧师-团队领域(5E)","sourceId":"WB-RULE-CLS-202"},"5202":{"title":"[mvu_plot][规则层] 牧师-黑夜领域(5E)","sourceId":"WB-RULE-CLS-203"},"5203":{"title":"[mvu_plot][规则层] 野蛮人-腐鸦道途(5E)","sourceId":"WB-RULE-CLS-204"},"5204":{"title":"[mvu_plot][规则层] 吟游诗人-安魂学院(5E)","sourceId":"WB-RULE-CLS-205"},"5205":{"title":"[mvu_plot][规则层] 牧师-审判领域(5E)","sourceId":"WB-RULE-CLS-206"},"5206":{"title":"[mvu_plot][规则层] 战士-破锋者(5E)","sourceId":"WB-RULE-CLS-207"},"5207":{"title":"[mvu_plot][规则层] 圣武士-狂热之誓(5E)","sourceId":"WB-RULE-CLS-208"},"5208":{"title":"[mvu_plot][规则层] 游荡者-厄运使者(5E)","sourceId":"WB-RULE-CLS-209"},"5209":{"title":"[mvu_plot][规则层] 野蛮人-巨像道途(5E)","sourceId":"WB-RULE-CLS-210"},"5210":{"title":"[mvu_plot][规则层] 吟游诗人-悲剧学院(5E)","sourceId":"WB-RULE-CLS-211"},"5211":{"title":"[mvu_plot][规则层] 牧师-月亮领域(5E)","sourceId":"WB-RULE-CLS-212"},"5212":{"title":"[mvu_plot][规则层] 牧师-鲜血领域(5E)","sourceId":"WB-RULE-CLS-213"},"5213":{"title":"[mvu_plot][规则层] 德鲁伊-枯朽结社(5E)","sourceId":"WB-RULE-CLS-214"},"5214":{"title":"[mvu_plot][规则层] 武僧-钴魂宗(5E)","sourceId":"WB-RULE-CLS-215"},"5215":{"title":"[mvu_plot][规则层] 圣武士-远洋之誓(5E)","sourceId":"WB-RULE-CLS-216"},"5216":{"title":"[mvu_plot][规则层] 法师-血魔法(5E)","sourceId":"WB-RULE-CLS-217"},"5217":{"title":"[mvu_plot][规则层] 术士-符文之子(5E)","sourceId":"WB-RULE-CLS-218"},"5218":{"title":"[mvu_plot][规则层] 血猎手","sourceId":"WB-RULE-CLS-219"},"5219":{"title":"[mvu_plot][规则层] 血猎手-血咒","sourceId":"WB-RULE-CLS-220"},"5220":{"title":"[mvu_plot][规则层] 血猎手-弑灵圣约","sourceId":"WB-RULE-CLS-221"},"5221":{"title":"[mvu_plot][规则层] 血猎手-化狼圣约","sourceId":"WB-RULE-CLS-222"},"5222":{"title":"[mvu_plot][规则层] 血猎手-突变圣约","sourceId":"WB-RULE-CLS-223"},"5223":{"title":"[mvu_plot][规则层] 血猎手-渎魂圣约","sourceId":"WB-RULE-CLS-224"},"5224":{"title":"[mvu_plot][规则层] 战士-回音骑士(5E)","sourceId":"WB-RULE-CLS-225"},"5225":{"title":"[mvu_plot][规则层] 法师-时间魔法(5E)","sourceId":"WB-RULE-CLS-226"},"5226":{"title":"[mvu_plot][规则层] 法师-重力魔法(5E)","sourceId":"WB-RULE-CLS-227"},"5227":{"title":"[mvu_plot][规则层] 武僧-永亡宗(5E)","sourceId":"WB-RULE-CLS-228"},"5228":{"title":"[mvu_plot][规则层] 圣武士-王冠之誓(5E)","sourceId":"WB-RULE-CLS-229"},"5229":{"title":"[mvu_plot][规则层] 魔契师-不朽者宗主(5E)","sourceId":"WB-RULE-CLS-230"},"5230":{"title":"[mvu_plot][规则层] 野蛮人-战狂道途(5E)","sourceId":"WB-RULE-CLS-231"},"5231":{"title":"[mvu_plot][规则层] 术士-月之术法(5E)","sourceId":"WB-RULE-CLS-232"},"5232":{"title":"[mvu_plot][规则层] 野蛮人-先祖守卫道途(5E)","sourceId":"WB-RULE-CLS-233"},"5234":{"title":"[mvu_plot][规则层] 吟游诗人-剑舞学院(5E)","sourceId":"WB-RULE-CLS-235"},"5235":{"title":"[mvu_plot][规则层] 吟游诗人-低语学院(5E)","sourceId":"WB-RULE-CLS-236"},"5236":{"title":"[mvu_plot][规则层] 牧师-锻造领域(5E)","sourceId":"WB-RULE-CLS-237"},"5238":{"title":"[mvu_plot][规则层] 德鲁伊-梦境结社(5E)","sourceId":"WB-RULE-CLS-239"},"5239":{"title":"[mvu_plot][规则层] 德鲁伊-牧人结社(5E)","sourceId":"WB-RULE-CLS-240"},"5240":{"title":"[mvu_plot][规则层] 战士-武士(5E)","sourceId":"WB-RULE-CLS-241"},"5241":{"title":"[mvu_plot][规则层] 武僧-日魂宗(5E)","sourceId":"WB-RULE-CLS-242"},"5242":{"title":"[mvu_plot][规则层] 武僧-剑圣宗(5E)","sourceId":"WB-RULE-CLS-243"},"5243":{"title":"[mvu_plot][规则层] 圣武士-征服之誓(5E)","sourceId":"WB-RULE-CLS-244"},"5244":{"title":"[mvu_plot][规则层] 圣武士-救赎之誓(5E)","sourceId":"WB-RULE-CLS-245"},"5245":{"title":"[mvu_plot][规则层] 游侠-边界行者(5E)","sourceId":"WB-RULE-CLS-246"},"5246":{"title":"[mvu_plot][规则层] 游侠-怪物杀手(5E)","sourceId":"WB-RULE-CLS-247"},"5247":{"title":"[mvu_plot][规则层] 游侠-集群牧者(5E)","sourceId":"WB-RULE-CLS-248"},"5248":{"title":"[mvu_plot][规则层] 游荡者-调查员(5E)","sourceId":"WB-RULE-CLS-249"},"5249":{"title":"[mvu_plot][规则层] 游荡者-策士(5E)","sourceId":"WB-RULE-CLS-250"},"5250":{"title":"[mvu_plot][规则层] 游荡者-斥候(5E)","sourceId":"WB-RULE-CLS-251"},"5251":{"title":"[mvu_plot][规则层] 游荡者-风流剑客(5E)","sourceId":"WB-RULE-CLS-252"},"5252":{"title":"[mvu_plot][规则层] 术士-神圣之魂(5E)","sourceId":"WB-RULE-CLS-253"},"5253":{"title":"[mvu_plot][规则层] 术士-风暴术法(5E)","sourceId":"WB-RULE-CLS-254"},"5254":{"title":"[mvu_plot][规则层] 法师-战争魔法(5E)","sourceId":"WB-RULE-CLS-255"},"5255":{"title":"[mvu_plot][规则层] 野蛮人-狂野魔法道途(5E)","sourceId":"WB-RULE-CLS-256"},"5256":{"title":"[mvu_plot][规则层] 野蛮人-野兽道途(5E)","sourceId":"WB-RULE-CLS-257"},"5257":{"title":"[mvu_plot][规则层] 吟游诗人-创造学院(5E)","sourceId":"WB-RULE-CLS-258"},"5258":{"title":"[mvu_plot][规则层] 吟游诗人-雄辩学院(5E)","sourceId":"WB-RULE-CLS-259"},"5259":{"title":"[mvu_plot][规则层] 牧师-秩序领域(5E)","sourceId":"WB-RULE-CLS-260"},"5260":{"title":"[mvu_plot][规则层] 牧师-和平领域(5E)","sourceId":"WB-RULE-CLS-261"},"5261":{"title":"[mvu_plot][规则层] 牧师-暮光领域(5E)","sourceId":"WB-RULE-CLS-262"},"5262":{"title":"[mvu_plot][规则层] 德鲁伊-孢子结社(5E)","sourceId":"WB-RULE-CLS-263"},"5263":{"title":"[mvu_plot][规则层] 德鲁伊-野火结社(5E)","sourceId":"WB-RULE-CLS-264"},"5264":{"title":"[mvu_plot][规则层] 战士-符文骑士(5E)","sourceId":"WB-RULE-CLS-265"},"5265":{"title":"[mvu_plot][规则层] 武僧-星我宗(5E)","sourceId":"WB-RULE-CLS-266"},"5266":{"title":"[mvu_plot][规则层] 圣武士-守望之誓(5E)","sourceId":"WB-RULE-CLS-267"},"5267":{"title":"[mvu_plot][规则层] 魔契师-深海意志宗主(5E)","sourceId":"WB-RULE-CLS-268"},"5268":{"title":"[mvu_plot][规则层] 魔契师-巨灵宗主(5E)","sourceId":"WB-RULE-CLS-269"},"5269":{"title":"[mvu_plot][规则层] 法师-书士会(5E)","sourceId":"WB-RULE-CLS-270"},"5270":{"title":"[mvu_plot][规则层] 游侠-龙兽守卫(5E)","sourceId":"WB-RULE-CLS-271"},"5271":{"title":"[mvu_plot][规则层] 武僧-神龙宗(5E)","sourceId":"WB-RULE-CLS-272"},"5272":{"title":"[mvu_plot][规则层] 野蛮人-巨人道途(5E)","sourceId":"WB-RULE-CLS-273"},"5274":{"title":"[mvu_plot][规则层] 野蛮人","sourceId":"WB-RULE-CLS-275"},"5275":{"title":"[mvu_plot][规则层] 战士","sourceId":"WB-RULE-CLS-276"},"5276":{"title":"[mvu_plot][规则层] 武僧","sourceId":"WB-RULE-CLS-277"},"5277":{"title":"[mvu_plot][规则层] 游荡者","sourceId":"WB-RULE-CLS-278"},"5278":{"title":"[mvu_plot][规则层] 牧师","sourceId":"WB-RULE-CLS-279"},"5279":{"title":"[mvu_plot][规则层] 德鲁伊","sourceId":"WB-RULE-CLS-280"},"5280":{"title":"[mvu_plot][规则层] 圣武士","sourceId":"WB-RULE-CLS-281"},"5281":{"title":"[mvu_plot][规则层] 游侠","sourceId":"WB-RULE-CLS-282"},"5282":{"title":"[mvu_plot][规则层] 术士","sourceId":"WB-RULE-CLS-283"},"5283":{"title":"[mvu_plot][规则层] 魔契师","sourceId":"WB-RULE-CLS-284"},"5284":{"title":"[mvu_plot][规则层] 法师","sourceId":"WB-RULE-CLS-285"},"5285":{"title":"[mvu_plot][规则层] 牧师-欧柯塔: 团结领域(5E)","sourceId":"WB-RULE-CLS-286"},"5286":{"title":"[mvu_plot][规则层] 牧师-罗纳斯: 力量领域(5E)","sourceId":"WB-RULE-CLS-287"},"5287":{"title":"[mvu_plot][规则层] 牧师-芭图: 野心领域(5E)","sourceId":"WB-RULE-CLS-288"},"5288":{"title":"[mvu_plot][规则层] 牧师-哈佐蕾: 热忱领域","sourceId":"WB-RULE-CLS-289"},"5289":{"title":"[mvu_plot][规则层] 术士-烈焰士","sourceId":"WB-RULE-CLS-290"},"5291":{"title":"[mvu_plot][规则层] 死灵领主","sourceId":"WB-RULE-CLS-292"},"5292":{"title":"[mvu_plot][规则层] 牧师-风暴领域","sourceId":"WB-RULE-CLS-293"},"5293":{"title":"[mvu_plot][规则层] 牧师-自然领域","sourceId":"WB-RULE-CLS-294"},"5294":{"title":"[mvu_plot][规则层] 牧师-死亡领域","sourceId":"WB-RULE-CLS-295"},"5295":{"title":"[mvu_plot][规则层] 武僧-散打宗","sourceId":"WB-RULE-CLS-296"},"5296":{"title":"[mvu_plot][规则层] 武僧-暗影宗","sourceId":"WB-RULE-CLS-297"},"5297":{"title":"[mvu_plot][规则层] 魔契师-第一吸血鬼宗主","sourceId":"WB-RULE-CLS-298"},"5298":{"title":"[mvu_plot][规则层] 魔契师-寄生宗主","sourceId":"WB-RULE-CLS-299"},"5299":{"title":"[mvu_plot][规则层] 战士-活体兵器","sourceId":"WB-RULE-CLS-300"},"5300":{"title":"[mvu_plot][规则层] 战士-深渊叛徒","sourceId":"WB-RULE-CLS-301"},"5301":{"title":"[mvu_plot][规则层] 圣武士-瘟疫之誓","sourceId":"WB-RULE-CLS-302"},"5302":{"title":"[mvu_plot][规则层] 圣武士-黑锋之誓 · 死亡骑士","sourceId":"WB-RULE-CLS-303"},"5303":{"title":"[mvu_plot][规则层] 圣武士-圣光之誓 · 神圣骑士","sourceId":"WB-RULE-CLS-304"},"5304":{"title":"[mvu_plot][规则层] 法师-魔法飞弹学派","sourceId":"WB-RULE-CLS-305"},"5305":{"title":"[mvu_plot][规则层] 牧师-戒律领域","sourceId":"WB-RULE-CLS-306"},"5306":{"title":"[mvu_plot][规则层] 牧师-巨龙领域","sourceId":"WB-RULE-CLS-307"},"5307":{"title":"[mvu_plot][规则层] 牧师-心智领域","sourceId":"WB-RULE-CLS-308"},"5308":{"title":"[mvu_plot][规则层] 游荡者-公路悍匪","sourceId":"WB-RULE-CLS-309"},"5309":{"title":"[mvu_plot][规则层] 游荡者-瘟疫医生（本卡改编）","sourceId":"WB-RULE-CLS-310"},"5310":{"title":"[mvu_plot][规则层] 游荡者-万能牌","sourceId":"WB-RULE-CLS-311"},"5311":{"title":"[mvu_plot][规则层] 游荡者-幸运儿","sourceId":"WB-RULE-CLS-312"},"5313":{"title":"[mvu_plot][规则层] 野蛮人-元素道途 · 元素萨满","sourceId":"WB-RULE-CLS-314"},"5314":{"title":"[mvu_plot][规则层] 归档-5314","sourceId":"WB-RULE-CLS-315"},"5315":{"title":"[mvu_plot][规则层] 野蛮人-深海道途","sourceId":"WB-RULE-CLS-316"},"5316":{"title":"[mvu_plot][规则层] 游侠-绿林幽魂","sourceId":"WB-RULE-CLS-317"},"5318":{"title":"[mvu_plot][规则层] 游侠-恶魔猎手","sourceId":"WB-RULE-CLS-319"},"5319":{"title":"[mvu_plot][规则层] 游侠-陷阱大师","sourceId":"WB-RULE-CLS-320"},"5320":{"title":"[mvu_plot][规则层] 吟游诗人-料理学院","sourceId":"WB-RULE-CLS-321"},"5321":{"title":"[mvu_plot][规则层] 吟游诗人-挽歌学院","sourceId":"WB-RULE-CLS-322"},"5322":{"title":"[mvu_plot][规则层] 术士-海魂术法","sourceId":"WB-RULE-CLS-323"},"5323":{"title":"[mvu_plot][规则层] 术士-凤凰血脉","sourceId":"WB-RULE-CLS-324"},"5324":{"title":"[mvu_plot][规则层] 德鲁伊-突变结社","sourceId":"WB-RULE-CLS-325"},"5325":{"title":"[mvu_plot][规则层] 德鲁伊-都市结社","sourceId":"WB-RULE-CLS-326"},"5326":{"title":"[mvu_plot][规则层] 德鲁伊-熔锻结社","sourceId":"WB-RULE-CLS-327"},"5327":{"title":"[mvu_plot][规则层] 归档-5327","sourceId":"WB-RULE-CLS-328"},"5328":{"title":"[mvu_plot][规则层] 武僧-活体兵器宗","sourceId":"WB-RULE-CLS-329"},"5329":{"title":"[mvu_plot][规则层] 奇械师-锻魂师","sourceId":"WB-RULE-CLS-330"},"5330":{"title":"[mvu_plot][规则层] 奇械师-离经叛道者","sourceId":"WB-RULE-CLS-331"},"5340":{"title":"[mvu_plot][规则层] 死灵领主-苍白主宰","sourceId":"WB-RULE-CLS-341"},"5341":{"title":"[mvu_plot][规则层] 死灵领主-骨匠织骸","sourceId":"WB-RULE-CLS-342"},"5342":{"title":"[mvu_plot][规则层] 死灵领主-噬魂使","sourceId":"WB-RULE-CLS-343"},"5343":{"title":"[mvu_plot][规则层] 死灵领主-法老秘仪","sourceId":"WB-RULE-CLS-344"}},"classes":{"奇械师":{"id":5057,"name":"奇械师","extras":[]},"吟游诗人":{"id":5063,"name":"吟游诗人","extras":[]},"灵能师":{"id":5065,"name":"灵能师","extras":[[5066,2],[5067,1]]},"灵能使":{"id":5065,"name":"灵能师","extras":[[5066,2],[5067,1]]},"枪手":{"id":5141,"name":"枪手","extras":[[5142,2]]},"铳士":{"id":5141,"name":"枪手","extras":[[5142,2]]},"地狱骑士":{"id":5179,"name":"地狱骑士","extras":[[5180,2]]},"邪狱使":{"id":5179,"name":"地狱骑士","extras":[[5180,2]]},"血猎手":{"id":5218,"name":"血猎手","extras":[[5219,1]]},"野蛮人":{"id":5274,"name":"野蛮人","extras":[]},"战士":{"id":5275,"name":"战士","extras":[]},"武僧":{"id":5276,"name":"武僧","extras":[]},"游荡者":{"id":5277,"name":"游荡者","extras":[]},"牧师":{"id":5278,"name":"牧师","extras":[]},"德鲁伊":{"id":5279,"name":"德鲁伊","extras":[]},"圣武士":{"id":5280,"name":"圣武士","extras":[]},"游侠":{"id":5281,"name":"游侠","extras":[]},"术士":{"id":5282,"name":"术士","extras":[[5039,2]]},"邪术师":{"id":5283,"name":"邪术师","extras":[[5040,1]]},"魔契师":{"id":5283,"name":"邪术师","extras":[[5040,1]]},"法师":{"id":5284,"name":"法师","extras":[]},"死灵领主":{"id":5291,"name":"死灵领主","extras":[]}},"subs":{"邪术师::邪魔宗主":{"id":5043,"min":3},"邪术师::旧日支配者":{"id":5044,"min":3},"邪术师::至高妖精":{"id":5041,"min":3},"邪术师::咒剑宗主（XGE）":{"id":5075,"min":3},"邪术师::天界宗主（XGE）":{"id":5042,"min":3},"邪术师::不死宗主（VRGR）":{"id":5076,"min":3},"邪术师::巨灵宗主（TCE）":{"id":5268,"min":3},"邪术师::深海宗主（TCE）":{"id":5267,"min":3},"邪术师::不朽宗主（SCAG）":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主（Grim Hollow）":{"id":5297,"min":1},"邪术师::寄生宗主（Grim Hollow）":{"id":5298,"min":1},"邪术师::遗神邪术师（遗神契主 · Arcana Unleashed 2026）":{"id":5099,"min":3},"邪术师::巫王宗主（UA 2025）":{"id":5090,"min":3},"邪术师::未来的你宗主（Valda’s）":{"id":5154,"min":3},"邪术师::群灵宗主（Griffon’s Saddlebag）":{"id":5176,"min":3},"邪术师::大愚者宗主（Crooked Moon）":{"id":5137,"min":3},"邪术师::原初宗主（元素混沌）":{"id":5105,"min":3},"邪术师::角之王宗主（Crooked Moon）":{"id":5138,"min":3},"邪术师::咒剑宗主":{"id":5075,"min":3},"邪术师::天界宗主":{"id":5042,"min":3},"邪术师::不死宗主":{"id":5076,"min":3},"邪术师::巨灵宗主":{"id":5268,"min":3},"邪术师::深海宗主":{"id":5267,"min":3},"邪术师::不朽宗主":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主":{"id":5297,"min":1},"邪术师::寄生宗主":{"id":5298,"min":1},"邪术师::遗神邪术师":{"id":5099,"min":3},"邪术师::巫王宗主":{"id":5090,"min":3},"邪术师::未来的你宗主":{"id":5154,"min":3},"邪术师::群灵宗主":{"id":5176,"min":3},"邪术师::大愚者宗主":{"id":5137,"min":3},"邪术师::原初宗主":{"id":5105,"min":3},"邪术师::角之王宗主":{"id":5138,"min":3},"战士::战斗大师":{"id":5017,"min":3},"战士::奥法骑士":{"id":5019,"min":3},"战士::冠军勇士":{"id":5018,"min":3},"战士::符文骑士（TCE）":{"id":5264,"min":3},"战士::回音骑士（EGW）":{"id":5224,"min":3},"战士::灵能武士（TCE）":{"id":5020,"min":3},"战士::武士（XGE）":{"id":5240,"min":3},"战士::魔射手（XGE）":{"id":5086,"min":3},"战士::骑兵（XGE）":{"id":5093,"min":3},"战士::紫龙骑士 / 旗手（SCAG）":{"id":5178,"min":3},"战士::活体兵器（Grim Hollow）":{"id":5299,"min":3},"战士::深渊叛徒（LoL 比尔吉沃特）":{"id":5300,"min":3},"战士::角斗士（UA 2025）":{"id":5088,"min":3},"战士::古冢守卫（Crooked Moon）":{"id":5132,"min":3},"战士::旗将（费伦英雄 2025）":{"id":5054,"min":3},"战士::地狱骑士（炼狱冠军）":{"id":5103,"min":3},"战士::符文骑士":{"id":5264,"min":3},"战士::回音骑士":{"id":5224,"min":3},"战士::灵能武士":{"id":5020,"min":3},"战士::武士":{"id":5240,"min":3},"战士::魔射手":{"id":5086,"min":3},"战士::骑兵":{"id":5093,"min":3},"战士::紫龙骑士":{"id":5178,"min":3},"战士::活体兵器":{"id":5299,"min":3},"战士::深渊叛徒":{"id":5300,"min":3},"战士::角斗士":{"id":5088,"min":3},"战士::古冢守卫":{"id":5132,"min":3},"战士::旗将":{"id":5054,"min":3},"战士::地狱骑士":{"id":5103,"min":3},"圣武士::复仇之誓":{"id":5026,"min":3},"圣武士::奉献之誓":{"id":5023,"min":3},"圣武士::古贤之誓":{"id":5025,"min":3},"圣武士::破誓者":{"id":5095,"min":3},"圣武士::征服之誓（XGE）":{"id":5243,"min":3},"圣武士::救赎之誓（XGE）":{"id":5244,"min":3},"圣武士::守望之誓（TCE）":{"id":5266,"min":3},"圣武士::荣耀之誓（TCE）":{"id":5024,"min":3},"圣武士::王冠之誓（SCAG）":{"id":5228,"min":3},"圣武士::公海之誓（TDCSR）":{"id":5215,"min":3},"圣武士::狂热之誓（Grim Hollow）":{"id":5207,"min":3},"圣武士::瘟疫之誓（Grim Hollow）":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士（D&D×WoW 2026）":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士（D&D×WoW 2026）":{"id":5303,"min":3},"圣武士::贵族巨灵之誓（费伦英雄 2025）":{"id":5053,"min":3},"圣武士::狂欢之誓（Valda’s）":{"id":5152,"min":3},"圣武士::噬魔之誓（Griffon’s Saddlebag）":{"id":5172,"min":3},"圣武士::法卫之誓（护法之誓 · Arcana Unleashed 2026）":{"id":5097,"min":3},"圣武士::惩戒之誓（Crooked Moon）":{"id":5134,"min":3},"圣武士::征服之誓":{"id":5243,"min":3},"圣武士::救赎之誓":{"id":5244,"min":3},"圣武士::守望之誓":{"id":5266,"min":3},"圣武士::荣耀之誓":{"id":5024,"min":3},"圣武士::王冠之誓":{"id":5228,"min":3},"圣武士::公海之誓":{"id":5215,"min":3},"圣武士::狂热之誓":{"id":5207,"min":3},"圣武士::瘟疫之誓":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士":{"id":5303,"min":3},"圣武士::贵族巨灵之誓":{"id":5053,"min":3},"圣武士::狂欢之誓":{"id":5152,"min":3},"圣武士::噬魔之誓":{"id":5172,"min":3},"圣武士::法卫之誓":{"id":5097,"min":3},"圣武士::惩戒之誓":{"id":5134,"min":3},"法师::塑能学派":{"id":5047,"min":3},"法师::预言学派":{"id":5046,"min":3},"法师::防护学派":{"id":5045,"min":3},"法师::死灵学派":{"id":5083,"min":3},"法师::咏刃学派（TCE/SCAG）":{"id":5050,"min":3},"法师::时魔法（EGW）":{"id":5225,"min":3},"法师::重力魔法（EGW）":{"id":5226,"min":3},"法师::战争魔法（XGE）":{"id":5254,"min":3},"法师::抄录师（TCE）":{"id":5269,"min":3},"法师::咒法学派（PHB）":{"id":5084,"min":3},"法师::惑控学派（PHB）":{"id":5082,"min":3},"法师::幻术学派（PHB）":{"id":5048,"min":3},"法师::变化学派（PHB）":{"id":5081,"min":3},"法师::血魔法（TDCSR）":{"id":5216,"min":3},"法师::魔法飞弹学派（Valda’s）":{"id":5304,"min":2},"法师::神秘学者（Crooked Moon）":{"id":5139,"min":3},"法师::贤者（Crooked Moon）":{"id":5140,"min":3},"法师::咏刃学派":{"id":5050,"min":3},"法师::时魔法":{"id":5225,"min":3},"法师::重力魔法":{"id":5226,"min":3},"法师::战争魔法":{"id":5254,"min":3},"法师::抄录师":{"id":5269,"min":3},"法师::咒法学派":{"id":5084,"min":3},"法师::惑控学派":{"id":5082,"min":3},"法师::幻术学派":{"id":5048,"min":3},"法师::变化学派":{"id":5081,"min":3},"法师::血魔法":{"id":5216,"min":3},"法师::魔法飞弹学派":{"id":5304,"min":2},"法师::神秘学者":{"id":5139,"min":3},"法师::贤者":{"id":5140,"min":3},"牧师::生命领域":{"id":5009,"min":3},"牧师::光明领域":{"id":5010,"min":3},"牧师::风暴领域":{"id":5292,"min":1},"牧师::诡术领域":{"id":5011,"min":3},"牧师::战争领域":{"id":5012,"min":3},"牧师::暮光领域（TCE）":{"id":5261,"min":3},"牧师::和平领域（TCE）":{"id":5260,"min":3},"牧师::坟墓领域（XGE）":{"id":5077,"min":3},"牧师::锻造领域（XGE）":{"id":5236,"min":3},"牧师::秩序领域（TCE）":{"id":5259,"min":3},"牧师::奥秘领域（SCAG）":{"id":5079,"min":3},"牧师::知识领域（PHB）":{"id":5055,"min":3},"牧师::自然领域（PHB）":{"id":5293,"min":1},"牧师::死亡领域（DMG）":{"id":5294,"min":1},"牧师::血之领域（TDCSR）":{"id":5212,"min":3},"牧师::月之领域（TDCSR）":{"id":5211,"min":3},"牧师::暗影领域（D&D×WoW 2026）":{"id":5192,"min":3},"牧师::戒律领域（D&D×WoW 2026）":{"id":5305,"min":3},"牧师::野心领域（阿芒凯）":{"id":5287,"min":3},"牧师::团结领域（阿芒凯）":{"id":5285,"min":3},"牧师::力量领域（阿芒凯）":{"id":5286,"min":3},"牧师::狂热领域（阿芒凯）":{"id":5288,"min":3},"牧师::巨龙领域（Valda’s）":{"id":5306,"min":3},"牧师::心智领域（Exploring Eberron）":{"id":5307,"min":1},"牧师::社群领域（Humblewood）":{"id":5201,"min":3},"牧师::瘟疫领域（腐朽神职）":{"id":5100,"min":3},"牧师::丰收领域（Crooked Moon）":{"id":5129,"min":3},"牧师::暮光领域":{"id":5261,"min":3},"牧师::和平领域":{"id":5260,"min":3},"牧师::坟墓领域":{"id":5077,"min":3},"牧师::锻造领域":{"id":5236,"min":3},"牧师::秩序领域":{"id":5259,"min":3},"牧师::奥秘领域":{"id":5079,"min":3},"牧师::知识领域":{"id":5055,"min":3},"牧师::自然领域":{"id":5293,"min":1},"牧师::死亡领域":{"id":5294,"min":1},"牧师::血之领域":{"id":5212,"min":3},"牧师::月之领域":{"id":5211,"min":3},"牧师::暗影领域":{"id":5192,"min":3},"牧师::戒律领域":{"id":5305,"min":3},"牧师::野心领域":{"id":5287,"min":3},"牧师::团结领域":{"id":5285,"min":3},"牧师::力量领域":{"id":5286,"min":3},"牧师::狂热领域":{"id":5288,"min":3},"牧师::巨龙领域":{"id":5306,"min":3},"牧师::心智领域":{"id":5307,"min":1},"牧师::社群领域":{"id":5201,"min":3},"牧师::瘟疫领域":{"id":5100,"min":3},"牧师::丰收领域":{"id":5129,"min":3},"游荡者::刺客":{"id":5032,"min":3},"游荡者::盗贼":{"id":5034,"min":3},"游荡者::诡术师":{"id":5031,"min":3},"游荡者::浪客/剑客（XGE）":{"id":5251,"min":3},"游荡者::魂刃（TCE）":{"id":5033,"min":3},"游荡者::幻影（TCE）":{"id":5073,"min":3},"游荡者::审讯者（XGE）":{"id":5248,"min":3},"游荡者::策士（XGE）":{"id":5249,"min":3},"游荡者::斥候（XGE）":{"id":5250,"min":3},"游荡者::公路悍匪（Grim Hollow）":{"id":5308,"min":3},"游荡者::瘟疫医生（Grim Hollow）":{"id":5309,"min":3},"游荡者::死亡三神之裔（费伦英雄 2025）":{"id":5051,"min":3},"游荡者::万能牌（LoL 比尔吉沃特）":{"id":5310,"min":3},"游荡者::蛛行潜伏者（Valda’s）":{"id":5153,"min":3},"游荡者::冷面外科医（Griffon’s Saddlebag）":{"id":5174,"min":3},"游荡者::幸运儿（Obojima）":{"id":5311,"min":3},"游荡者::窃魔者（窃法者 · Arcana Unleashed 2026）":{"id":5098,"min":3},"游荡者::罪人（Crooked Moon）":{"id":5136,"min":3},"游荡者::浪客":{"id":5251,"min":3},"游荡者::魂刃":{"id":5033,"min":3},"游荡者::幻影":{"id":5073,"min":3},"游荡者::审讯者":{"id":5248,"min":3},"游荡者::策士":{"id":5249,"min":3},"游荡者::斥候":{"id":5250,"min":3},"游荡者::公路悍匪":{"id":5308,"min":3},"游荡者::瘟疫医生":{"id":5309,"min":3},"游荡者::死亡三神之裔":{"id":5051,"min":3},"游荡者::万能牌":{"id":5310,"min":3},"游荡者::蛛行潜伏者":{"id":5153,"min":3},"游荡者::冷面外科医":{"id":5174,"min":3},"游荡者::幸运儿":{"id":5311,"min":3},"游荡者::窃魔者":{"id":5098,"min":3},"游荡者::罪人":{"id":5136,"min":3},"野蛮人::狂战士":{"id":5000,"min":3},"野蛮人::荒蛮之心":{"id":5001,"min":3},"野蛮人::狂野魔法":{"id":5255,"min":3},"野蛮人::狂热者道途（XGE）":{"id":5003,"min":3},"野蛮人::先祖守卫（XGE）":{"id":5232,"min":3},"野蛮人::野兽道途（TCE）":{"id":5256,"min":3},"野蛮人::巨人道途（BGG）":{"id":5272,"min":3},"野蛮人::风暴先驱（XGE）":{"id":5092,"min":3},"野蛮人::世界树道途（PHB 2024）":{"id":5002,"min":3},"野蛮人::战狂（SCAG）":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满（D&D×WoW 2026）":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满（D&D×WoW 2026）":{"id":5091,"min":3},"野蛮人::深海道途（LoL 比尔吉沃特）":{"id":5315,"min":3},"野蛮人::肌肉法师道途（Valda’s）":{"id":5149,"min":3},"野蛮人::精魂守卫道途（UA 2025）":{"id":5091,"min":3},"野蛮人::挽歌道途（悲痛狂怒）":{"id":5106,"min":3},"野蛮人::巨像道途（TDCSR）":{"id":5209,"min":3},"野蛮人::狂热者道途":{"id":5003,"min":3},"野蛮人::先祖守卫":{"id":5232,"min":3},"野蛮人::野兽道途":{"id":5256,"min":3},"野蛮人::巨人道途":{"id":5272,"min":3},"野蛮人::风暴先驱":{"id":5092,"min":3},"野蛮人::世界树道途":{"id":5002,"min":3},"野蛮人::战狂":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满":{"id":5091,"min":3},"野蛮人::深海道途":{"id":5315,"min":3},"野蛮人::肌肉法师道途":{"id":5149,"min":3},"野蛮人::精魂守卫道途":{"id":5091,"min":3},"野蛮人::挽歌道途":{"id":5106,"min":3},"野蛮人::巨像道途":{"id":5209,"min":3},"游侠::幽域追猎者":{"id":5029,"min":3},"游侠::猎人":{"id":5030,"min":3},"游侠::驯兽师":{"id":5027,"min":3},"游侠::妖精漫游者（TCE）":{"id":5028,"min":3},"游侠::群聚守护者（TCE）":{"id":5247,"min":3},"游侠::龙骑游侠（FTD）":{"id":5270,"min":3},"游侠::视界行者（XGE）":{"id":5245,"min":3},"游侠::怪物杀手（XGE）":{"id":5246,"min":3},"游侠::绿林幽魂（Grim Hollow）":{"id":5316,"min":3},"游侠::恶魔猎手（D&D×WoW 2026）":{"id":5318,"min":3},"游侠::凛冬行者（费伦英雄 2025）":{"id":5052,"min":3},"游侠::空骸守望者（鸦阁 2026）":{"id":5078,"min":3},"游侠::陷阱大师（Heliana’s）":{"id":5319,"min":3},"游侠::噩兆先驱（Crooked Moon）":{"id":5135,"min":3},"游侠::妖精漫游者":{"id":5028,"min":3},"游侠::群聚守护者":{"id":5247,"min":3},"游侠::龙骑游侠":{"id":5270,"min":3},"游侠::视界行者":{"id":5245,"min":3},"游侠::怪物杀手":{"id":5246,"min":3},"游侠::绿林幽魂":{"id":5316,"min":3},"游侠::恶魔猎手":{"id":5318,"min":3},"游侠::凛冬行者":{"id":5052,"min":3},"游侠::空骸守望者":{"id":5078,"min":3},"游侠::陷阱大师":{"id":5319,"min":3},"游侠::噩兆先驱":{"id":5135,"min":3},"吟游诗人::逸闻学院":{"id":5007,"min":3},"吟游诗人::剑刃学院":{"id":5234,"min":3},"吟游诗人::勇气学院":{"id":5004,"min":3},"吟游诗人::雄辩学院（TCE）":{"id":5258,"min":3},"吟游诗人::魅惑学院（XGE）":{"id":5008,"min":3},"吟游诗人::创生学院（TCE）":{"id":5257,"min":3},"吟游诗人::低语学院（XGE）":{"id":5235,"min":3},"吟游诗人::魂灵学院（VRGR）":{"id":5072,"min":3},"吟游诗人::舞蹈学院（PHB 2024）":{"id":5006,"min":3},"吟游诗人::悲剧学院（TDCSR）":{"id":5210,"min":3},"吟游诗人::安魂学院（Grim Hollow）":{"id":5204,"min":3},"吟游诗人::月亮学院（费伦英雄 2025）":{"id":5056,"min":3},"吟游诗人::面具学院（Valda’s）":{"id":5156,"min":3},"吟游诗人::料理学院（Heliana’s）":{"id":5320,"min":3},"吟游诗人::挽歌学院（Exploring Eberron）":{"id":5321,"min":3},"吟游诗人::灵哨学院（Crooked Moon）":{"id":5128,"min":3},"吟游诗人::雄辩学院":{"id":5258,"min":3},"吟游诗人::魅惑学院":{"id":5008,"min":3},"吟游诗人::创生学院":{"id":5257,"min":3},"吟游诗人::低语学院":{"id":5235,"min":3},"吟游诗人::魂灵学院":{"id":5072,"min":3},"吟游诗人::舞蹈学院":{"id":5006,"min":3},"吟游诗人::悲剧学院":{"id":5210,"min":3},"吟游诗人::安魂学院":{"id":5204,"min":3},"吟游诗人::月亮学院":{"id":5056,"min":3},"吟游诗人::面具学院":{"id":5156,"min":3},"吟游诗人::料理学院":{"id":5320,"min":3},"吟游诗人::挽歌学院":{"id":5321,"min":3},"吟游诗人::灵哨学院":{"id":5128,"min":3},"术士::龙族血脉":{"id":5037,"min":3},"术士::风暴术士":{"id":5253,"min":3},"术士::狂野魔法":{"id":5038,"min":3},"术士::畸变心智（TCE）":{"id":5035,"min":3},"术士::发条灵魂（TCE）":{"id":5036,"min":3},"术士::神圣之魂（XGE）":{"id":5252,"min":3},"术士::暗影魔法（XGE）":{"id":5074,"min":3},"术士::月之术法（DSDQ）":{"id":5231,"min":3},"术士::符文之子（TDCSR）":{"id":5217,"min":3},"术士::海魂术法（UA 经典）":{"id":5322,"min":1},"术士::凤凰血脉（UA 经典）":{"id":5323,"min":1},"术士::咒火术法（费伦英雄 2025）":{"id":5049,"min":3},"术士::污化术士（UA 2025）":{"id":5089,"min":3},"术士::先祖术法（UA 2025）":{"id":5080,"min":3},"术士::恶魔术法（深渊血脉）":{"id":5102,"min":3},"术士::烈焰士（炽焰血脉）":{"id":5289,"min":3},"术士::畸变心智":{"id":5035,"min":3},"术士::发条灵魂":{"id":5036,"min":3},"术士::神圣之魂":{"id":5252,"min":3},"术士::暗影魔法":{"id":5074,"min":3},"术士::月之术法":{"id":5231,"min":3},"术士::符文之子":{"id":5217,"min":3},"术士::海魂术法":{"id":5322,"min":1},"术士::凤凰血脉":{"id":5323,"min":1},"术士::咒火术法":{"id":5049,"min":3},"术士::污化术士":{"id":5089,"min":3},"术士::先祖术法":{"id":5080,"min":3},"术士::恶魔术法":{"id":5102,"min":3},"术士::烈焰士":{"id":5289,"min":3},"德鲁伊::月亮结社":{"id":5014,"min":3},"德鲁伊::大地结社":{"id":5013,"min":3},"德鲁伊::孢子结社":{"id":5262,"min":3},"德鲁伊::星辰结社（TCE）":{"id":5016,"min":3},"德鲁伊::野火结社（TCE）":{"id":5263,"min":3},"德鲁伊::梦境结社（XGE）":{"id":5238,"min":3},"德鲁伊::牧羊人结社（XGE）":{"id":5239,"min":3},"德鲁伊::海洋结社（PHB 2024）":{"id":5015,"min":3},"德鲁伊::枯萎结社（TDCSR）":{"id":5213,"min":3},"德鲁伊::突变结社（Grim Hollow）":{"id":5324,"min":2},"德鲁伊::护存结社（UA 2025）":{"id":5087,"min":3},"德鲁伊::都市结社（Valda’s）":{"id":5325,"min":2},"德鲁伊::熔锻结社（Exploring Eberron）":{"id":5326,"min":2},"德鲁伊::柳条结社（Crooked Moon）":{"id":5131,"min":3},"德鲁伊::泰坦结社（巨化惩戒）":{"id":5101,"min":3},"德鲁伊::旧途结社（Crooked Moon）":{"id":5130,"min":3},"德鲁伊::星辰结社":{"id":5016,"min":3},"德鲁伊::野火结社":{"id":5263,"min":3},"德鲁伊::梦境结社":{"id":5238,"min":3},"德鲁伊::牧羊人结社":{"id":5239,"min":3},"德鲁伊::海洋结社":{"id":5015,"min":3},"德鲁伊::枯萎结社":{"id":5213,"min":3},"德鲁伊::突变结社":{"id":5324,"min":2},"德鲁伊::护存结社":{"id":5087,"min":3},"德鲁伊::都市结社":{"id":5325,"min":2},"德鲁伊::熔锻结社":{"id":5326,"min":2},"德鲁伊::柳条结社":{"id":5131,"min":3},"德鲁伊::泰坦结社":{"id":5101,"min":3},"德鲁伊::旧途结社":{"id":5130,"min":3},"武僧::散打宗":{"id":5295,"min":3},"武僧::暗影宗":{"id":5296,"min":3},"武僧::四象宗":{"id":5022,"min":3},"武僧::慈悲宗（TCE）":{"id":5021,"min":3},"武僧::剑圣宗（XGE）":{"id":5242,"min":3},"武僧::星界自身（TCE）":{"id":5265,"min":3},"武僧::醉拳宗（XGE）":{"id":5094,"min":3},"武僧::升龙宗（FTD）":{"id":5271,"min":3},"武僧::日魂宗（SCAG）":{"id":5241,"min":3},"武僧::长死宗（SCAG）":{"id":5227,"min":3},"武僧::钴魂宗（TDCSR）":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙（D&D×WoW 2026）":{"id":5094,"min":3},"武僧::秘术宗（Arcana Unleashed 2026）":{"id":5096,"min":3},"武僧::纹身武者（UA 2025）":{"id":5085,"min":3},"武僧::活体兵器宗（Exploring Eberron）":{"id":5328,"min":3},"武僧::猛毒武者（剧毒修行）":{"id":5107,"min":3},"武僧::疫瘴武者（Crooked Moon）":{"id":5133,"min":3},"武僧::慈悲宗":{"id":5021,"min":3},"武僧::剑圣宗":{"id":5242,"min":3},"武僧::星界自身":{"id":5265,"min":3},"武僧::醉拳宗":{"id":5094,"min":3},"武僧::升龙宗":{"id":5271,"min":3},"武僧::日魂宗":{"id":5241,"min":3},"武僧::长死宗":{"id":5227,"min":3},"武僧::钴魂宗":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙":{"id":5094,"min":3},"武僧::秘术宗":{"id":5096,"min":3},"武僧::纹身武者":{"id":5085,"min":3},"武僧::活体兵器宗":{"id":5328,"min":3},"武僧::猛毒武者":{"id":5107,"min":3},"武僧::疫瘴武者":{"id":5133,"min":3},"奇械师::炼金师":{"id":5058,"min":3},"奇械师::装甲师":{"id":5059,"min":3},"奇械师::魔炮师":{"id":5060,"min":3},"奇械师::战地匠师":{"id":5061,"min":3},"奇械师::锻魂师（Exploring Eberron）":{"id":5329,"min":3},"奇械师::制图师（UA 2025 拓展）":{"id":5062,"min":3},"奇械师::复苏师（鸦阁 2026）":{"id":5064,"min":3},"奇械师::离经叛道者（Exploring Eberron）":{"id":5330,"min":3},"奇械师::锻魂师":{"id":5329,"min":3},"奇械师::制图师":{"id":5062,"min":3},"奇械师::复苏师":{"id":5064,"min":3},"奇械师::离经叛道者":{"id":5330,"min":3},"血猎手::幽灵杀手教团":{"id":5220,"min":3},"血猎手::亵渎之魂教团":{"id":5223,"min":3},"血猎手::狼人教团":{"id":5221,"min":3},"血猎手::突变体教团":{"id":5222,"min":3},"灵能师::变形师（UA 2025）":{"id":5068,"min":3},"灵能师::空间扭曲师（UA 2025）":{"id":5069,"min":3},"灵能师::念动师（UA 2025）":{"id":5070,"min":3},"灵能师::心灵感应师（UA 2025）":{"id":5071,"min":3},"灵能师::变形师":{"id":5068,"min":3},"灵能师::空间扭曲师":{"id":5069,"min":3},"灵能师::念动师":{"id":5070,"min":3},"灵能师::心灵感应师":{"id":5071,"min":3},"地狱骑士::痛苦骑士（Painkiller）":{"id":5183,"min":3},"地狱骑士::暗影大师（Shadowmaster）":{"id":5185,"min":3},"地狱骑士::契约建筑师（Architect of Ruin）":{"id":5181,"min":3},"地狱骑士::鲜血领主（Sanguine Knight）":{"id":5184,"min":3},"地狱骑士::狱言家（Hellspeaker）":{"id":5182,"min":3},"地狱骑士::痛苦骑士":{"id":5183,"min":3},"地狱骑士::暗影大师":{"id":5185,"min":3},"地狱骑士::契约建筑师":{"id":5181,"min":3},"地狱骑士::鲜血领主":{"id":5184,"min":3},"地狱骑士::狱言家":{"id":5182,"min":3},"死灵领主::苍白主宰（Pale Master）":{"id":5340,"min":3},"死灵领主::骨匠织骸（Reanimator）":{"id":5341,"min":3},"死灵领主::噬魂使（Reaper）":{"id":5342,"min":3},"死灵领主::法老秘仪（Pharaoh）":{"id":5343,"min":3},"死灵领主::苍白主宰":{"id":5340,"min":3},"死灵领主::骨匠织骸":{"id":5341,"min":3},"死灵领主::噬魂使":{"id":5342,"min":3},"死灵领主::法老秘仪":{"id":5343,"min":3},"枪手::决斗神枪手（Deadeye）":{"id":5143,"min":3},"枪手::魔导符文枪手（Spellslinger）":{"id":5146,"min":3},"枪手::豪赌客（High Roller）":{"id":5144,"min":3},"枪手::密间客（Secret Agent）":{"id":5145,"min":3},"枪手::花枪客（Trick Shot）":{"id":5147,"min":3},"枪手::白帽客（White Hat）":{"id":5148,"min":3},"枪手::决斗神枪手":{"id":5143,"min":3},"枪手::魔导符文枪手":{"id":5146,"min":3},"枪手::豪赌客":{"id":5144,"min":3},"枪手::密间客":{"id":5145,"min":3},"枪手::花枪客":{"id":5147,"min":3},"枪手::白帽客":{"id":5148,"min":3},"邪术师::崇高猫猫庭":{"id":5125,"min":3},"邪术师::灯笼宗主":{"id":5164,"min":3},"邪术师::灯笼宗主（5E）":{"id":5164,"min":3},"邪术师::悲伤之母":{"id":5190,"min":3},"邪术师::悲伤之母（5E）":{"id":5190,"min":3},"邪术师::猎食者（5E）":{"id":5197,"min":3},"邪术师::猎食者":{"id":5197,"min":3},"战士::英雄":{"id":5119,"min":3},"战士::地城探险家":{"id":5150,"min":3},"战士::附灵":{"id":5158,"min":3},"战士::附灵（5E）":{"id":5158,"min":3},"战士::钢隼":{"id":5170,"min":3},"战士::钢隼（5E）":{"id":5170,"min":3},"战士::法外狂徒（5E）":{"id":5199,"min":3},"战士::法外狂徒":{"id":5199,"min":3},"战士::破锋者":{"id":5206,"min":3},"战士::破锋者（5E）":{"id":5206,"min":3},"圣武士::守护之誓":{"id":5121,"min":3},"圣武士::川流之誓（5E）":{"id":5160,"min":3},"圣武士::川流之誓":{"id":5160,"min":3},"法师::司书":{"id":5126,"min":3},"法师::折纸魔法师（5E）":{"id":5165,"min":3},"法师::折纸魔法师":{"id":5165,"min":3},"法师::远古魔杖学":{"id":5177,"min":3},"法师::远古魔杖学（5E）":{"id":5177,"min":3},"法师::暗影学派（5E）":{"id":5191,"min":3},"法师::暗影学派":{"id":5191,"min":3},"法师::地脉魔法（5E）":{"id":5198,"min":3},"法师::地脉魔法":{"id":5198,"min":3},"牧师::天启领域":{"id":5117,"min":3},"牧师::宴饮领域（5E）":{"id":5168,"min":3},"牧师::宴饮领域":{"id":5168,"min":3},"牧师::监管领域":{"id":5188,"min":3},"牧师::监管领域（5E）":{"id":5188,"min":3},"牧师::黑夜领域":{"id":5202,"min":3},"牧师::黑夜领域（5E）":{"id":5202,"min":3},"牧师::审判领域（5E）":{"id":5205,"min":3},"牧师::审判领域":{"id":5205,"min":3},"游荡者::瘟疫医生（本卡改编）":{"id":5309,"min":3},"游荡者::暗影潜行者":{"id":5123,"min":3},"游荡者::蜡艺师（5E）":{"id":5162,"min":3},"游荡者::蜡艺师":{"id":5162,"min":3},"游荡者::缚影使":{"id":5194,"min":3},"游荡者::缚影使（5E）":{"id":5194,"min":3},"游荡者::厄运使者":{"id":5208,"min":3},"游荡者::厄运使者（5E）":{"id":5208,"min":3},"野蛮人::元素道途 · 元素萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 增强萨满":{"id":5091,"min":3},"野蛮人::灵卫道途 · 增强萨满（本卡改编）":{"id":5091,"min":3},"野蛮人::蔑法道途":{"id":5115,"min":3},"野蛮人::实验道途":{"id":5127,"min":3},"野蛮人::腹酿道途":{"id":5155,"min":3},"野蛮人::腹酿道途（5E）":{"id":5155,"min":3},"野蛮人::炼狱道途":{"id":5166,"min":3},"野蛮人::炼狱道途（5E）":{"id":5166,"min":3},"野蛮人::噬影徒（5E）":{"id":5193,"min":3},"野蛮人::噬影徒":{"id":5193,"min":3},"野蛮人::腐鸦道途（5E）":{"id":5203,"min":3},"野蛮人::腐鸦道途":{"id":5203,"min":3},"游侠::荒径守护者":{"id":5122,"min":3},"游侠::侵蚀行者":{"id":5161,"min":3},"游侠::侵蚀行者（5E）":{"id":5161,"min":3},"游侠::天鹏旅人（5E）":{"id":5173,"min":3},"游侠::天鹏旅人":{"id":5173,"min":3},"吟游诗人::戏剧学院":{"id":5116,"min":3},"吟游诗人::交易学院（5E）":{"id":5167,"min":3},"吟游诗人::交易学院":{"id":5167,"min":3},"吟游诗人::暗影学院":{"id":5187,"min":3},"吟游诗人::暗影学院（5E）":{"id":5187,"min":3},"吟游诗人::旅路学院（5E）":{"id":5200,"min":3},"吟游诗人::旅路学院":{"id":5200,"min":3},"术士::饥欲之暗":{"id":5124,"min":3},"术士::鬼之血脉":{"id":5163,"min":3},"术士::鬼之血脉（5E）":{"id":5163,"min":3},"术士::荒漠之魂（5E）":{"id":5175,"min":3},"术士::荒漠之魂":{"id":5175,"min":3},"术士::织光者":{"id":5189,"min":3},"术士::织光者（5E）":{"id":5189,"min":3},"德鲁伊::共生结社":{"id":5118,"min":3},"德鲁伊::落英结社（5E）":{"id":5157,"min":3},"德鲁伊::落英结社":{"id":5157,"min":3},"德鲁伊::巨龙结社（5E）":{"id":5169,"min":3},"德鲁伊::巨龙结社":{"id":5169,"min":3},"德鲁伊::暗影结社（5E）":{"id":5186,"min":3},"德鲁伊::暗影结社":{"id":5186,"min":3},"德鲁伊::守望结社（5E）":{"id":5196,"min":3},"德鲁伊::守望结社":{"id":5196,"min":3},"武僧::秘酿宗 · 酒仙（本卡改编）":{"id":5094,"min":3},"武僧::天衡武者":{"id":5120,"min":3},"武僧::街霸武者":{"id":5151,"min":3},"武僧::绵龙牧者":{"id":5159,"min":3},"武僧::绵龙牧者（5E）":{"id":5159,"min":3},"武僧::虚灵宗":{"id":5171,"min":3},"武僧::虚灵宗（5E）":{"id":5171,"min":3},"武僧::先知宗":{"id":5195,"min":3},"武僧::先知宗（5E）":{"id":5195,"min":3},"野蛮人::元素萨满":{"id":5313,"min":3},"野蛮人::增强萨满":{"id":5091,"min":3},"武僧::酒仙":{"id":5094,"min":3}},"authored":{"5091":"【子职名称】灵卫道途 · 增强萨满（本卡改编）\n【所属职业】野蛮人\n## 3级 · Spiritual Protectors：狂暴激活期间，每当你用武器或徒手打击命中生物，该生物成为精魂目标，三选一：Distract（至你下回合初，目标对除你及同子职野蛮人外的目标攻击具有劣势）；Hinder（在当前武器已有精通外额外触发 Slow 精通）；Strike（额外造成 1d4 冷冻/火焰/闪电伤害，自选）。\n## 6级 · Spirit Shield：狂暴期间，30尺内可见其他生物受伤时，反应掷 狂暴伤害加值个 d6（2d6→4d6）并相加，等量减免该伤害。\n## 10级 · Consult the Spirits：免法术位、免材料成分施放 Augury 或 Clairvoyance（Clairvoyance 改为在目标地点无形召唤1名守卫精魂），感知施法，每短休或长休1次。\n## 10级 · 灵狼步（本卡改编）\n狂暴期间每个自己回合一次，以附赠动作化为灵狼移动至多半速，不引发借机攻击，移动后复原。\n## 14级 · Spirits' Fury：在攻击动作中用近战武器发动攻击掷骰并掷出 d20 原始值 **18–20** 时，可作为该动作的一部分用同一武器追加1次攻击（每回合至多触发1次，至你下回合初重置）。","5094":"【子职名称】秘酿宗 · 酒仙（本卡改编）\n【所属职业】武僧\n## 3级 · Bonus Proficiencies：表演熟练（已有则换1项武僧1级技能）+ 酿酒工具熟练。\n## 3级 · Drunken Technique：每当消耗1专注点使用坚忍防御（Patient Defense），本回合末前速度+10尺，并可在该附赠动作后立刻发动1次徒手打击。\n## 6级 · Tipsy Sway：（1）Leap to Your Feet：倒地起立仅需5尺移动；（2）Redirect Attack：敌人近战攻击未命中你时，反应+1专注点令该攻击直接命中你5尺内可见的另1生物（非攻击者，无需重掷命中）。\n## 6级 · Mystic Brew：短休或长休结束时持酿酒工具魔法酿造1品脱（盛入瓶/壶，下次短/长休结束未饮则消失；仅自身受益，耗1分钟饮尽生效1小时，酿造时可耗1专注点延长至 **8小时**）。三选一：\n- Cinnamon Dragon：魔法动作呼出30尺锥形毒焰，敏捷豁免（DC 8+感知调整值+熟练加值），失败受 **4×武艺骰** 火焰伤害并中毒至下回合末，成功半伤。\n- Heavenly Spirit：自选获得 冷冻/黯蚀/心灵/光耀 中 **2种** 伤害抗性。\n- Refreshing Dip：获得武艺骰骰池，上限 = **感知调整值 + 武僧等级一半（向下取整）**；每当你回复HP时可消耗并掷1枚该骰池的骰子，额外回复等量HP。\n## 6级 · 活血酒（本卡改编）\n秘酿生效时，受伤可用反应减免一个武艺骰加感知调整值（至少1点）的伤害，每短休一次。气与专注点共用武僧资源。\n## 11级 · Wizened Brewer（新增3种酒饮选项）：\n- Blue Lightning：每当你执行非借机攻击、非施法的反应（如拨挡攻击、借力打力）时，可作为该反应的一部分发动1次徒手打击。\n- Drunkard's Luck：若无英雄激励则立刻获得；且在无英雄激励时进行属性检定或豁免时，可为自己赋予英雄激励。\n- Stumbling Monk：每当你执行除坚忍防御外的附赠动作（如疾风连击）后，可立刻追加使用一次坚忍防御。\n## 17级 · Master Brewer：使用 Mystic Brew 酿酒时可同时选择 **2种不同配方** 合酿为1份酒饮，饮用后同时获得两种效果。\n## 17级 · Intoxicated Frenzy：使用坚忍防御后立刻移动至多等于你速度的距离；移动中每进入某生物5尺内可对其发动1次徒手打击，命中须敏捷豁免否则倒地（每生物每回合至多被此特性指定1次）。","5302":"## 1级 · Death Coil（替换圣疗）：生物类型变为不死；获 d8 骰池=1+魅力调整值（至少1），附赠动作60尺内目标体质豁免，单次最多耗魅力调整值个d8，失败受等量黯蚀伤害（成功减半），若目标为不死可改为回复等量HP，长休恢复。\n## 2级 · Runic Smite（替换圣武士至圣斩）：常备 Rune Strike，每长休免费施放1次。\n## 3级 · Runeforging：长休铭刻/转移符文至近战武器，升级可换。鲜血：铭刻/长休及击杀敌人至0HP获临时HP=魅力+圣武士等级；冰霜：武器/法术/特性无视冷冻抗性，轻型武器额外攻击命中+1d4冷冻；邪恶：无视黯蚀抗性，重型武器每回合首次命中+魅力调整值（至少1）黯蚀。\n## 3级 · Runic Power：施放 Rune Strike 后立刻耗1次引导神力：鲜血（回复等于所造成黯蚀伤害的HP）；冰霜（目标及10尺灵光内所有敌人受2d6冷冻伤害）；邪恶（诅咒至下回合末，目标下次豁免减1d6后解除）。\n## 5级 · Faithful Steed：寻获坐骑可选不死形态，猛击改黯蚀，且获每长休1次附赠动作 Ghostly Stride（本回合穿墙/穿生物视为困难地形，停在物体内受1d10力场伤）。\n## 7级 · Aura of Deathly Endurance：守护灵光内自身与盟友获冷冻、黯蚀、心灵伤害抗性。\n## 11级 · Runic Strikes（替换光耀打击）：近战武器或徒手打击命中+1d8黯蚀伤害。\n## 14级 · Improved Death Coil（替换复原之触）：Death Coil 伤害无论豁免成败均+魅力调整值（至少1）黯蚀；治疗不死时额外+圣武士等级HP。\n## 15级 · Runic Mastery（每长休1次）：鲜血（反应，10尺内盟友被命中减伤=圣武士等级，自身失去等量HP）；冰霜（攻击动作替换1次攻击，30尺锥形敏捷豁免，8d6冷冻半伤）；邪恶（施放 Summon Undead 免专注、持续1分钟，亡灵获临时HP=圣武士等级+魅力，且每回合首次命中+圣武士等级一半向上取整黯蚀）。\n## 20级 · Aspect of the Horsemen：附赠动作持续10分钟（每长休1次或耗5环位重置）：可耗4环位恢复 Runic Mastery；使用 Runic Power / Runic Mastery 可任选三系效果不受当前符文限制。","5305":"## 3级 · Holy Bolt：附赠动作展示圣徽并耗1次引导神力，对60尺内1生物发动远程法术攻击，命中造成 2d10+感知调整值 光耀伤害，并使60尺内可见的另1生物回复 1d10+感知调整值 HP。\n## 3级 · Atonement：每当你用1环及以上法术为一个或多个生物回血，受治疗者获祝福至你下回合末；每当你消耗法术位施放造成伤害的法术，每个受祝福生物额外回复等于该法术位环阶的HP。\n## 6级 · Luminous Barrier：附赠动作耗1次引导神力，为每个受 Atonement 祝福的生物施加光盾，获得 牧师等级+感知调整值 临时HP；持有该临时HP期间对所有伤害具抗性。\n## 17级 · Ultimate Penitence：强化 Holy Bolt：（1）Ascending Step：发动攻击前可传送至30尺内可见空位；（2）Ascending Volley：可在同一附赠动作中额外消耗1个法术位，追加发射等于该法术位环阶数量的圣光箭，可自由分配目标并分别掷命中。","5306":"## 3级 · Chromatic Affinity：长休结束选择强酸/冷冻/火焰/闪电/毒素之一；施放造成黯蚀或光耀伤害的牧师法术/特性时可转为所选属性。每回合一次，当你对生物造成所选属性伤害时，可额外附加等于你牧师等级的同属性伤害（次数=感知调整值，至少1，长休恢复）。\n## 3级 · Dragon Domain Spells（画面原书核实）：3 Chromatic Orb, Command, Darkvision, Dragon's Breath；5 Fly, Protection from Energy；7 Banishment, Charm Monster；9 Dominate Person, Summon Dragon。\n## 3级 · Draconic Majesty：魔法动作展示圣徽并耗1次引导神力，释放30尺灵光（无友伤），自选魅惑或恐慌，灵光内所选生物须感知豁免否则陷入该状态1分钟（目标每回合末重掷感知豁免）。\n## 6级 · Wyrm's Blessing：耗1次引导神力对自己免法术位施放 Dragon's Breath 或 Protection from Energy，免专注；若再次施放该法术、陷入失能或死亡则提前结束。\n## 17级 · Legendary Aspect：每长休可使用3次（亦可通过消耗2环及以上法术位无动作恢复1次），在其他生物回合结束后立刻执行1项传奇动作（同一选项在下回合初前不可重复）：\n- Rend：移动至多等于速度，并施放1个施法时间为动作的牧师戏法，或发动1次近战武器/徒手攻击（改用感知进行命中与伤害）。\n- Tail Swipe：10尺内所选大型及以下生物直接陷入倒地（无豁免无命中）。\n- Wing Beat：立刻移动至多等于速度，期间获得等同速度的飞行速度且不引发借机攻击。","5313":"【子职名称】元素道途 · 元素萨满\n【所属职业】野蛮人\n## 3级 · Raging Elements：开启狂暴的同一附赠动作或狂暴期间每回合附赠动作，三选一（豁免DC=8+体质调整值+熟练加值）：\n- Icefury：掷 狂暴伤害加值个 d8（2d8→4d8），对30尺内1生物发动近战(5尺内)/远程法术攻击（体质施法），命中造成冷冻伤害，且目标至你下回合末下次受火焰伤害时额外+1d10火焰。\n- Lava Burst：掷 狂暴伤害加值个 d4（2d4→4d4），30尺内1生物敏捷豁免，失败受火焰伤害且至你下回合末下次受闪电伤害时额外+1d8闪电（成功仅半伤）。\n- Lightning Bolt：掷 狂暴伤害加值个 d6（2d6→4d6），30尺内1生物敏捷豁免，失败受闪电伤害且至你下回合末下次受冷冻伤害时额外+1d6冷冻（成功仅半伤）。\n## 6级 · Echo of the Elements：习得 Elementalism 戏法；可消耗1次狂暴次数施放 Daylight、Water Walk 或 Wind Wall（感知施法；注：原文未破除狂暴中禁施法限制）。\n## 10级 · Primordial Bond：狂暴期间获得冷冻、火焰、闪电伤害抗性。\n## 14级 · Elemental Overload：强化三项元素：Icefury（无论命中与否，目标至你下回合初下次伤害掷骰减去骰面总和的一半向下取整）；Lava Burst（无论豁免成败，目标及10尺内所有敌人陷入燃烧 Burning）；Lightning Bolt（无论豁免成败，闪电弹跳至30尺内另1可见目标，敏捷豁免受等量闪电伤，成功半伤）。","5318":"## 1级 · Spellcasting（变体）：改用奥术法器（非德鲁伊法器）。\n## 2级 · Deft Explorer / Fighting Style：语言可选本书第2章语言（推荐艾瑞达语/纳斯雷兹姆语）；战斗风格新增 Void Warrior（习得2个邪术师戏法，计为游侠法术、感知施法，升级可换1个）。\n## 3级 · Soul Fragments：长休获 感知调整值（至少1）枚灵魂碎片（13级升为感知+1，17级升为感知+2），DC=游侠法术DC，离身超30尺自动传回。用法：（1）Double Jump：耗1枚免法术位施放 Feather Fall 或 Jump；（2）Soul Cleave：每回合一次攻击动作中耗1枚替换1次攻击，10尺灵光敏捷豁免，失败受 1d12+感知 心灵伤害且自身回复 感知调整值 HP；（3）Regaining：30尺内可见敌人死亡时反应恢复1枚已消耗碎片。\n## 3级 · Spectral Sight：获得10尺盲视。\n## 7级 · Torment：受你猎人印记标记的目标对除你外的目标攻击具有劣势；且每回合一次用武器或游侠法术命中印记目标时二选一：Aura of Pain（至下回合末下次豁免-1d4）或 Chaos Strike（额外+1d8火焰伤害）。\n## 11级 · Illidari Knowledge：新增碎片用法：Disrupt（耗2枚触发反应施放 Counterspell）；Warglaive Mastery（附赠动作耗1枚免法术位施放 Throw Glaive）。\n## 15级 · Soul Shatter：Soul Cleave 伤害升至 2d12+感知；投掷先攻时若碎片为0立刻恢复1枚。\n## 18级 · Improved Spectral Sight（替换野性感知）：获得30尺真视。","5320":"## 3级 · Culinary Exploration：获得厨师工具熟练（可作施法法器），使用厨师工具烹调的检定熟练加值翻倍；烹饪食谱时可额外加入1种食材并在烹饪检定成功后附加其效果。\n## 3级 · Petit Fours：短/长休期间制作等于魅力调整值（至少1）份魔法小点，选定1种风味，持续至下次短/长休。生物可用动作或附赠动作食用，获以下效果至其下回合末（另有注明除外）。附赠动作消耗1次诗人激励，可将身上任意数量小点传送至60尺内可见生物嘴边悬浮，目标可用反应立刻食用或下回合附赠动作食用，否则掉落。5种风味：Bitter（毒素抗性+抵抗中毒状态豁免优势）、Salty（感知豁免优势+免疫魅惑）、Sour（武器攻击额外+1枚诗人激励骰强酸伤害）、Sweet（获 1枚诗人激励骰+魅力调整值[至少1] 临时HP，持续1小时）、Umami（AC +2）。\n## 6级 · Culinary Specialisation（三选一）：\n- Slow Cooking：获中甲、重甲、盾牌、军用武器熟练；每回合开始获等于熟练加值的临时HP。\n- Fast Food：获中甲熟练 + 额外攻击（攻击动作打2次）。\n- Patissier：从任意法术表习得2个可施放环阶法术或戏法（不占已知数）；每长休1次，短休结束可耗1次诗人激励掷骰，恢复总环阶≤骰面值的法术位（单个法术位最高5环）。\n## 14级 · Executive Chef：能听见你的生物掷你的诗人激励骰或食用你的 Petit Fours 时，你可无动作高喊指令，该生物立刻用反应发动1次武器攻击或移动至多等于速度且不引发借机攻击（食用小点时可并入食用同一动作/附赠/反应执行）。"},"wow":{"5302":[{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（2级符文斩 Runic Smite）","class_acquisition_level":"2","spell_name_en":"Rune Strike","spell_name_zh":"符文打击","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"命中附伤（无额外豁免）","effect_summary_zh":"本次命中额外造成 2d8 点暗蚀伤害；若目标为天界生物，伤害额外增加 1d8。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害额外增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:rune-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister及官方预览交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（黑锋之誓法术）","class_acquisition_level":"3","spell_name_en":"Death Grip","spell_name_zh":"死亡之握","spell_level":"1环","school":"防护 (Abjuration)","casting_time":"附赠动作 (Bonus Action)","components":"言语 (V)","range_area":"30尺（单个可见生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"力量豁免 (STR Save)","effect_summary_zh":"射程内1个可见生物须进行力量豁免，失败则被沿直线拉至你周围5尺内最近的未占据空间。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:death-grip","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"3","spell_name_en":"Vampiric Blood","spell_name_zh":"吸血鬼之血","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身 (Self)","duration":"专注，至多1分钟","concentration":"是","attack_or_save":"无（自身增益）","effect_summary_zh":"持续期间你的生命值上限提高10点；每当你恢复生命值时，额外多恢复 1d6 点生命值。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环每次额外治疗增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:vampiric-blood","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"3","spell_name_en":"Chains of Ice","spell_name_zh":"寒冰锁链","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"30尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"目标须进行敏捷豁免，失败受到 1d10 点寒冷伤害且速度减半直至其下回合结束；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d10。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:chains-of-ice","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"邪恶专精 (Unholy)","class_acquisition_level":"3","spell_name_en":"Scourge Strike","spell_name_zh":"天灾打击","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"本次命中额外造成 2d6 点暗蚀伤害，目标须进行体质豁免，失败则陷入中毒状态直至法术结束（每回合结束可重复体质豁免解除）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:scourge-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（黑锋之誓法术）","class_acquisition_level":"5","spell_name_en":"Death and Decay","spell_name_zh":"枯萎凋零","spell_level":"2环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺（地面上半径20尺球状区域）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"区域内生物须进行感知豁免，失败受到 2d6 点暗蚀伤害并受诅咒直至你下回合结束（你的攻击检定对受诅咒目标额外造成 1d6 点暗蚀伤害）；成功仅受一半伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:death-and-decay","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"5","spell_name_en":"Frostscythe","spell_name_zh":"冰霜之镰","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（20尺锥状区域）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"锥状区域内生物须进行体质豁免，失败受到 3d8 点寒冷伤害且速度降低10尺持续1分钟；成功仅受一半伤害。","higher_level_scaling_zh":"使用3环或更高环阶法术位施放时，每高出2环伤害增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:frostscythe","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"9","spell_name_en":"Leeching Strike","spell_name_zh":"吸血打击","spell_level":"3环","school":"死灵 (Necromancy)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"命中附伤（无额外豁免）","effect_summary_zh":"本次命中额外造成 3d8 点暗蚀伤害，且你恢复 3d4 点生命值。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d8 且治疗增加 1d4。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:leeching-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"9","spell_name_en":"Remorseless Winter","spell_name_zh":"冷酷严冬","spell_level":"3环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（30尺灵光 Emanation，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"灵光内你选择的生物须进行体质豁免，失败受到 6d6 点寒冷伤害，成功减半；无论豁免成功与否，目标速度均降至10尺直至其下回合结束。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:remorseless-winter","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"17","spell_name_en":"Bonestorm","spell_name_zh":"白骨风暴","spell_level":"5环","school":"防护 (Abjuration)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（10尺灵光 Emanation）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"你立即恢复 4d6 点生命值；10尺灵光内每个生物须进行体质豁免，失败受到 4d8 点暗蚀伤害，成功减半。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:bonestorm","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"}],"5305":[{"batch":"R2.2优先17项","uid":"5305","subclass_zh":"戒律领域","subclass_en":"Discipline Domain (Cleric)","specialization":"领域法术","class_acquisition_level":"5","spell_name_en":"Prayer of Mending","spell_name_zh":"愈合祷言","spell_level":"3环","school":"防护 (Abjuration)","casting_time":"动作 (Action)","components":"言语、材料 (V, M：一撮银粉)","range_area":"60尺（1名自愿生物；弹跳范围30尺）","duration":"1分钟","concentration":"否","attack_or_save":"无（治疗结界）","effect_summary_zh":"为射程内1名自愿生物施加结界；该目标下次受到伤害时恢复 1d8 + 施法关键属性调整值 点生命值，随后结界跳至30尺内另一名盟友身上；若范围内无盟友或累计治疗满5次则法术结束。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环最大治疗次数增加1次。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:prayer-of-mending","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister及官方预览交叉印证；无官方付费原书截图。"}],"5318":[{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"3","spell_name_en":"Consume Soul","spell_name_zh":"灵魂吞噬","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"目标须进行体质豁免，失败受到 4d4 点力场伤害且你获得等同于所造成力场伤害一半的临时生命值；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d4。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:consume-soul","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"3","spell_name_en":"Infernal Strike","spell_name_zh":"地狱火撞击","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（跃至30尺内未占据空间，不引发借机攻击；落地10尺灵光）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"跃至30尺内一处未占据空间（不引发借机攻击），落地10尺灵光内生物须进行敏捷豁免，失败受到 2d6 点火焰伤害且直至你下回合开始前对除你以外生物的攻击检定具有劣势；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:infernal-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"5","spell_name_en":"Sigil of Flame","spell_name_zh":"烈焰咒符","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"90尺（目标及以其为中心的10尺灵光）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"目标须进行体质豁免，失败受到 2d8 点火焰伤害，成功减半；无论豁免结果如何，目标散发10尺灵光直至其下回合结束；在目标下回合开始时，目标及灵光内每个生物须进行体质豁免，失败受到 1d8 点火焰伤害。","higher_level_scaling_zh":"使用3环或更高环阶法术位施放时，每高出2环初始与后续火焰伤害均增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:sigil-of-flame","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"浩劫专精 (Havoc)","class_acquisition_level":"5","spell_name_en":"Eye Beam","spell_name_zh":"眼棱","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)；持续期间后续回合以魔法动作 (Magic action) 再次释放","components":"言语 (V)","range_area":"自身（15尺锥状区域）","duration":"专注，至多1分钟","concentration":"是","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"施放时及持续期间你后续回合消耗魔法动作，向15尺锥状区域喷射邪能光束；区域内每个生物须进行敏捷豁免，失败受到 3d6 点力场伤害，成功减半。","higher_level_scaling_zh":"维基原文写明“每高出1环增加 1d6”（for each spell slot level above 1），但该法术为2环，疑似上游笔误/勘误待核。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:eye-beam","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"升环描述字面为“above 1”而非“above 2”，按实录保留并标注待官方勘误核实。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"9","spell_name_en":"Soul Reap","spell_name_zh":"灵魂收割","spell_level":"3环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语、姿势 (V, S)","range_area":"60尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"远程法术攻击（无视半身与四分之三掩护）","effect_summary_zh":"命中造成 6d6 点力场伤害；每掷出一个6点可额外加掷1颗d6（爆骰，额外加掷上限等于你的施法关键属性调整值）。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:soul-reap","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"13","spell_name_en":"Collapsing Star","spell_name_zh":"坍缩之星","spell_level":"4环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺（半径20尺球状区域，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"引导虚空能量在射程内可见一点引爆半径20尺球状区域；区域内你选择的每个生物须进行体质豁免，失败受到 4d12 点力场伤害，成功减半。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:collapsing-star","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"已读完整页面确认半径20尺且为自选目标（不误伤友军）；无升环条目。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"3","spell_name_en":"Throw Glaive","spell_name_zh":"投掷利刃","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语、姿势 (V, S)","range_area":"60尺（弹射范围30尺）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"远程法术攻击","effect_summary_zh":"命中造成 1d8 挥砍 + 1d8 火焰伤害，随后战刃可弹射至30尺内另一不同目标（重新掷攻击与伤害；单次施法弹射上限等于所耗法术位环阶，每个目标至多受击1次）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环火焰伤害增加 1d8 且最大弹射次数+1。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:throw-glaive","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"浩劫专精 (Havoc)","class_acquisition_level":"3","spell_name_en":"Fel Rush","spell_name_zh":"邪能冲撞","spell_level":"1环","school":"变化 (Transmutation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（移动经过5尺内生物或未被穿戴物体）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"直至本回合结束，你的速度增加30尺且移动不引发借机攻击；本回合内移动至任一生物或未被穿戴物体5尺内时，目标须进行敏捷豁免，失败受到 2d6 点火焰伤害，成功减半（每目标每回合至多受伤害1次）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环火焰伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:fel-rush","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"5","spell_name_en":"Fiery Brand","spell_name_zh":"烈火烙印","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"30尺","duration":"1分钟","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"目标须进行感知豁免，失败受到 3d10 点火焰伤害并受诅咒（你对该目标造成的所有伤害具有抗性；目标每回合结束可重复感知豁免解除）；成功仅受一半伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:fiery-brand","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"9","spell_name_en":"Metamorphosis","spell_name_zh":"恶魔变形","spell_level":"3环","school":"变化 (Transmutation)","casting_time":"附赠动作 (Bonus Action)","components":"言语、姿势、材料 (V, S, M：1枚灵魂残片，施法消耗)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"无（自身变身增益）","effect_summary_zh":"消耗1枚灵魂残片，从3种形态任选其一持续1分钟：吞噬（力场伤害骰掷出1或2时视为3）；浩劫（近战武器命中额外造成 1d6 火焰伤害）；复仇（AC +2，且生命值上限与当前生命值同时+5）。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:metamorphosis","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成，特别确认材料成分为1枚灵魂残片且施法消耗。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"9","spell_name_en":"Demon Spikes","spell_name_zh":"恶魔尖刺","spell_level":"3环","school":"变化 (Transmutation)","casting_time":"附赠动作 (Bonus Action)","components":"言语 (V)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"无（反伤增益）","effect_summary_zh":"持续期间你的 AC +2；5尺内以近战攻击命中你的生物受到10点穿刺伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:demon-spikes","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"13","spell_name_en":"Chaos Nova","spell_name_zh":"混乱新星","spell_level":"4环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（20尺灵光 Emanation，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"灵光内你选择的生物受到 2d6 点力场伤害并须进行感知豁免，失败则陷入震慑 (Stunned) 状态直至你下回合结束。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:chaos-nova","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"17","spell_name_en":"Sigil of Chains","spell_name_zh":"锁链咒符","spell_level":"5环","school":"咒法 (Conjuration)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"90尺（地面上半径20尺球状区域）","duration":"1轮 (1 round)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"区域内生物须进行敏捷豁免，失败受到 5d6 点力场伤害、向咒符中心拉近至多10尺且陷入束缚 (Restrained) 状态直至你下回合结束；成功受一半伤害且速度降低10尺直至你下回合结束。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:sigil-of-chains","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"}]},"unverifiedTail":{},"playerSpec":true};
+const bg3R22aPromptRulings={"status":"本卡暂定裁定；不是官方勘误","eyeBeam":{"uid":5318,"baseSlot":2,"extraDicePerSlot":1,"sides":6,"baseDice":3,"damageType":"力场","alternate":"社区抄录字面 above 1，暂不采用","source":"https://dnd2024.wikidot.com/spell:eye-beam"},"miasma":{"uid":5319,"dice":3,"sides":6,"damageType":"毒素","alternate":{"dice":3,"sides":8},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"gravityWell":{"uid":5319,"collapse":{"dice":6,"sides":8,"damageType":"力场"},"alternate":{"dice":8,"sides":6},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"trapper":{"uid":5319,"knownByLevel":{"1":null,"2":null,"3":null,"4":null,"5":null,"6":null,"7":null,"8":null,"9":null,"10":null,"11":null,"12":null,"13":null,"14":null,"15":null,"16":null,"17":null,"18":null,"19":null,"20":null},"learningLevels":[3,5,9,13,17],"soulbind":{"enabled":false,"reason":"Preserve 原书效果待核","sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"traps":[{"name":"Bear Trap","nameZh":"捕熊夹","level":3,"kind":"physical","slot":null,"costGP":4,"enabled":true,"effect":"豁免失败受到 2d8 点穿刺伤害且速度降至0；受困生物或触及内盟友可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Tanglevine","nameZh":"纠缠藤蔓","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《纠缠术》(entangle) 效果，无需专注。","save":"同法术 Entangle（力量豁免，DC=游侠法术DC）","area":"半径20尺（触发体型与≤30尺距离自定，或150尺远程引爆）","duration":"1分钟（无需专注）"},{"name":"Snare Trap","nameZh":"套索陷阱","level":3,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败陷入倒地 (Prone) 且速度降至0；可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"力量豁免 (STR Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Solestriker","nameZh":"刺足荆棘","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《荆棘丛生》(spike growth) 效果，无需专注。","save":"同法术 Spike Growth（察觉DC=游侠法术DC）","area":"半径20尺","duration":"1分钟（无需专注）"},{"name":"Immolation","nameZh":"焚身爆燃","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内每个生物须进行敏捷豁免，失败受到 6d6 点火焰伤害，成功减半。","save":"敏捷豁免 (DEX Save)","area":"半径20尺球状区域","duration":"立即 (Instantaneous)"},{"name":"Miasma","nameZh":"瘴气毒云","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 3d6 点毒素伤害并陷入中毒状态，且维持专注的体质豁免具有劣势。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（或被强风吹散）"},{"name":"Soulbind","nameZh":"缚魂封印","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":false,"effect":null,"save":null,"area":null,"duration":null},{"name":"Pit Trap","nameZh":"陷坑陷阱","level":5,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败坠坑倒地，若铺设尖刺则额外受 4d8 点穿刺伤害；豁免成功则倒地于邻近格，超出DC 5点及以上则不倒地。","save":"敏捷豁免 (DEX Save)","area":"5尺方格、深7尺（仅限建造处原位部署，不可移动）","duration":"永久地形（触发后1分钟重置）"},{"name":"Bewilderment","nameZh":"惑乱心智","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行感知豁免，失败受到 3d10 点心灵伤害并陷入法术《困惑术》(confusion) 效果，每回合结束可重复感知豁免解除。","save":"感知豁免 (WIS Save，每回合结束重复豁免)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Net Trap","nameZh":"捕网陷阱","level":9,"kind":"physical","slot":null,"costGP":10,"enabled":true,"effect":"豁免失败陷入束缚 (Restrained) 并被吊升至空中20尺；可用动作进行力量检定挣脱或对捕网（AC 10）造成5点挥砍伤害破网；若捕获巨型 (Huge) 或更大体型生物则捕网断裂。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量检定或对AC10造成5点挥砍伤害","area":"20尺方格（含5尺触发格）","duration":"直至挣脱或破网"},{"name":"Thunder Charge","nameZh":"雷鸣爆破","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 8d6 点雷鸣伤害并耳聋1分钟；爆炸巨响在2000尺内可闻。","save":"体质豁免 (CON Save)","area":"半径30尺球状区域","duration":"立即（耳聋持续1分钟）"},{"name":"Catapult Trap","nameZh":"弹射陷阱","level":13,"kind":"physical","slot":null,"costGP":15,"enabled":true,"effect":"豁免失败被抛飞60尺落地倒地并受 6d10 点钝击伤害；豁免成功可消耗反应移出范围；若目标为超巨型 (Gargantuan) 则陷阱损坏。","save":"敏捷豁免 (DEX Save；成功可用反应移出区域)","area":"20尺方格（含5尺触发格；仅限建造处原位部署，不可移动）","duration":"立即 (Instantaneous)"},{"name":"Infection","nameZh":"瘟疫感染","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败染上由你选定的一种《疫病术》(contagion) 疾病。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"同法术 Contagion"},{"name":"Snapfrost","nameZh":"瞬冻寒爆","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 6d6 点寒冷伤害，且直至其下回合开始前速度减半并失去反应；豁免成功受一半伤害。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Banisher","nameZh":"放逐力场","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"区域内生物须进行魅力豁免，失败被放逐至一处无害半位面持续1分钟。","save":"魅力豁免 (CHA Save)","area":"半径10尺球状区域","duration":"1分钟（无需专注）"},{"name":"Gravity Well","nameZh":"重力井","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"形成半径30尺困难地形直至你下回合结束。触发时区域内生物敏捷豁免失败倒地、体质豁免失败打断专注；生物回合开始时力量豁免失败受 2d8 力场伤害并向中心拉近15尺；你下回合结束时坍缩，区域内生物力量豁免失败倒地、被拉向中心并受 6d8 力场伤害，成功减半。","save":"触发：敏捷豁免+体质豁免；回合开始：力量豁免；终结坍缩：力量豁免","area":"半径30尺圆形区域","duration":"持续至你下回合结束（无需专注）"}]}};
+const bg3R22aTrapperPrompt=(function r22aTrapperPrompt(level,rulings){
+ if(!Number.isInteger(level)||level<3||level>20)return '';
+ const t=rulings.trapper;
+ const rows=t.traps.filter(x=>x.enabled&&x.level<=level);
+ const cfg=rulings.miasma, g=rulings.gravityWell.collapse;
+ return [
+  '【陷阱大师 · 游侠本职 '+level+' 级】',
+  '在游侠 '+t.learningLevels.filter(n=>n<=level).join('、')+' 级已有学习节点；已知总数待证，由 DM 裁定。下列是可选规则，不是角色已学列表。',
+  '物理陷阱：花 1 小时制作，通常触发即耗；未触发可花 10 分钟回收一半材料费。陷坑和投射器留在建造地。已经触发的陷坑可花 1 分钟重置。',
+  '魔法陷阱：长休后立即制作，至多感知调整值个（至少 1），消耗相应法术位。未部署的成品到下次长休失效。效果无需专注；DC 用游侠法术豁免 DC。',
+  '常规陷阱用动作投到 30 尺内空地，下回合开始待发。可花 1 分钟隐藏；物理陷阱用敏捷（盗贼工具）、魔法陷阱用施法属性（奥秘）拆除，失败触发且豁免劣势。移动待发陷阱会触发。魔法陷阱可设触发体型与 30 尺内距离，在 150 尺内用附赠动作或反应引爆、用动作远程拆除。',
+  '间距只比较两座已部署或待部署的魔法陷阱中心；少于 40 尺不行，多于 40 尺可用。资料对恰好 40 尺的写法不一，交 DM 裁定。勿限制物理陷阱。',
+  level>=7?'7级 · 拆械直觉（本卡改编）：侦查、拆卸机械陷阱的检定具有优势。':'',
+  level>=11?'11级 · 导向机关（本卡改编）：亲自部署的陷阱触发时，用反应让范围内一名你看见的盟友免受本次效果。每长休熟练加值次，不回收耗材。':'',
+  level>=15?'15 级机关诡计：长休后从电击复苏、溶解、封棺、自毁中选 1；近战命中触发被动每回合至多 1 次，降到 0 HP 触发的爆发每长休至多 1 次。具体时机和效果按已核资料或 DM 裁定。':'',
+  ...rows.map(x=>'· '+x.nameZh+'（'+x.name+'，'+(x.kind==='magic'?x.slot+'环':x.costGP+'金币')+'）：'+(x.name==='Miasma'?x.effect.replace('3d6',cfg.dice+'d'+cfg.sides):x.name==='Gravity Well'?x.effect.replace('6d8',g.dice+'d'+g.sides):x.effect)),
+ ].filter(Boolean).join('\n');
+});
+function activateBoundRules(lores, book, state) {
+  r22aActivate(lores,book,state,bg3R22aRuleIndex,bg3R22aPromptRulings,bg3R22aTrapperPrompt,activatedRuleIds);
 }
 
 const mvuChannelTitle = '[config_override]';
@@ -8887,6 +11101,13 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
     const chat = globalThis.SillyTavern?.getContext?.()?.chat;
     const player = chat?.findLast(row => !row.is_system && row.is_user);
     activateBoundRules(lores,book,state);
+    if(typeof (window.top ?? window.parent)?.EjsTemplate?.evalTemplate!=='function'){
+      const newEjs=new Set([300101,300301,300302,300303,300304,300401,300402,300501,300502,300601,300602,300603,200706,200707,200709,200710,300701,300702,300703,300704,300705,300801,300802,300803,731102,731104,731106,731107,751101,751102,751103,751104,751105]);
+      for(const name of ['characterLore','globalLore','chatLore','personaLore']){
+        const list=lores[name];if(!Array.isArray(list))continue;
+        for(let i=0;i<list.length;i++){const row=list[i];if(row?.world===book&&newEjs.has(Number(row.uid)))list[i]={...row,disable:true,constant:false,content:''};}
+      }
+    }
     const extra = currentMvu()?.isDuringExtraAnalysis?.();
     activateSceneRules(lores,book,state,player?.mes,extra,phaseTwoCampNotes(chat,player),extra && pendingD20Reply(chat,state));
     routeBg3MvuEntries(lores,book,await progressionChannel(book));

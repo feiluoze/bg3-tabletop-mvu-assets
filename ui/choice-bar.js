@@ -1501,9 +1501,80 @@ function openingLoadoutLines(actor,catalog,companionName) {
 }
 
 
+const tableSigns = /^(?:Lvl\s*(\d+)\s*[:：]|[|]\s*(?:Lv[.]?\s*)?(\d+)\s*(?:级\s*)?[|])/i;
+const majorLevel = /^#{1,3}\s+(?:第\s*)?(\d+)\s*级(?=\s|[：:·（(、]|特性|$)/;
+const branchOrder = {"5302":{"common":["Rune Strike","Death Grip","Death and Decay","Summon Undead","Freedom of Movement","Circle of Power"],"Blood":["Vampiric Blood","Spiritual Weapon","Leeching Strike","Evard's Black Tentacles","Bonestorm"],"Frost":["Chains of Ice","Frostscythe","Remorseless Winter","Ice Storm","Cone of Cold"],"Unholy":["Scourge Strike","Ray of Enfeeblement","Bestow Curse","Blight","Contagion"]},"5318":{"common":["Throw Glaive","Sigil of Flame","Metamorphosis","Chaos Nova","Destructive Wave"],"Devourer":["Consume Soul","Misty Step","Soul Reap","Collapsing Star","Steel Wind Strike"],"Havoc":["Fel Rush","Eye Beam","Blink","Fire Shield","Conjure Volley"],"Vengeance":["Infernal Strike","Fiery Brand","Demon Spikes","Banishment","Sigil of Chains"]}};
+const domainTable = {"3":["Arcane Vigor","Guiding Bolt","Magic Weapon","Shield of Faith"],"5":["Prayer of Mending","Protection from Energy"],"7":["Guardian of Faith","Stoneskin"],"9":["Circle of Power","Destructive Wave"]};
+const branchValues = {"鲜血":"Blood","鲜血专精":"Blood","Blood":"Blood","冰霜":"Frost","冰霜专精":"Frost","Frost":"Frost","邪恶":"Unholy","邪恶专精":"Unholy","Unholy":"Unholy","吞噬":"Devourer","吞噬专精":"Devourer","Devourer":"Devourer","浩劫":"Havoc","浩劫专精":"Havoc","Havoc":"Havoc","复仇":"Vengeance","复仇专精":"Vengeance","Vengeance":"Vengeance"};
+const lookup = (object,key)=>Object.hasOwn(object,key)?object[key]:undefined;
+function actorRows(state) {
+  return [[state?.主角?.姓名??'主角',state?.主角], ...Object.entries(state?.同伴档案??{}).filter(([,p])=>p?.位置==='在队').map(([name,p])=>[p.姓名??name,p])];
+}
+function r22aAssigned(state, data) {
+  const assignments = new Map();
+  const add = (id, actor, className, level, branch=null)=> {
+    if (id==null || !lookup(data.identity,String(id))) return;
+    const list=assignments.get(id)??[]; list.push({actor,className,level,branch});assignments.set(id,list);
+  };
+  for (const [actor, stateRow] of actorRows(state)) {
+    for (const [rawName,row] of Object.entries(stateRow?.职业等级??{})) {
+      const cls=lookup(data.classes,rawName);
+      const level=Number(row?.等级);
+      if (!cls || !Number.isInteger(level) || level<1 || level>20) continue;
+      add(cls.id,actor,cls.name,level);
+      for(const [id,min] of cls.extras) if(level>=min) add(id,actor,cls.name,level);
+      if(typeof row?.子职!=='string') continue;
+      const sub=lookup(data.subs,cls.name+'::'+row.子职.trim());
+      if(!sub||level<sub.min)continue;
+      let branch=null;
+      if(data.playerSpec){
+        const custom=stateRow?.玩家职业专精;
+        if(sub.id===5318) branch=lookup(branchValues,String(custom?.恶魔猎手??''));
+        if(sub.id===5302){
+          const rune=custom?.黑锋符文;
+          const item=['主手','副手'].includes(rune?.栏位)?stateRow?.穿戴?.[rune.栏位]:null;
+          const signature=item?.名称?[item.名称,item.备注??'',item.装备类型??''].join('\u001f'):null;
+          if(signature&&signature===rune?.武器)branch=lookup(branchValues,String(rune.符文??''));
+        }
+      }else{
+        if(sub.id===5302) branch=lookup(branchValues,String(row.符文专精??''));
+        if(sub.id===5318) branch=lookup(branchValues,String(row.恶魔猎手专精??''));
+      }
+      if (!lookup(branchOrder[sub.id]??{},branch)) branch=null;
+      add(sub.id,actor,cls.name,level,branch);
+    }
+  }
+  return assignments;
+}
+function r22aSpellNames(uid, assignment) {
+  if(uid===5305) return Object.entries(domainTable).filter(([lv])=>Number(lv)<=assignment.level).flatMap(([,x])=>x);
+  const spells=lookup(branchOrder,String(uid));
+  if(!spells)return [];
+  const rows = [3,5,9,13,17];
+  const unlocked=rows.filter(n=>n<=assignment.level).length;
+  const own=lookup(spells,assignment.branch)??[];
+  return [...spells.common.slice(uid===5302?1:0,(uid===5302?1:0)+unlocked),...(uid===5302&&assignment.level>=2?['Rune Strike']:[]),...own.slice(0,unlocked)];
+}
+function r22aOwnedChoiceSpells(actor,data) {
+  if(!actor)return new Set();
+  const current=r22aAssigned({主角:actor},data);
+  const known=new Set();
+  for(const uid of [5302,5305,5318]){
+    for(const person of current.get(uid)??[]){
+      const wanted=new Set(r22aSpellNames(uid,person));
+      for(const row of data.wow[uid]??[]){
+        if(!wanted.has(row.spell_name_en)||Number(row.class_acquisition_level)>person.level||row.spell_name_en==='Metamorphosis')continue;
+        if(/消耗.*材料|材料.*消耗/u.test(row.components??''))continue;
+        known.add(row.spell_name_zh);
+      }
+    }
+  }
+  return known;
+}
+const bg3R22aChoiceIndex={"identity":{"5302":{"title":"[mvu_plot][规则层] 圣武士-黑锋之誓 · 死亡骑士","sourceId":"WB-RULE-CLS-303"},"5305":{"title":"[mvu_plot][规则层] 牧师-戒律领域","sourceId":"WB-RULE-CLS-306"},"5318":{"title":"[mvu_plot][规则层] 游侠-恶魔猎手","sourceId":"WB-RULE-CLS-319"}},"classes":{"牧师":{"id":5278,"name":"牧师","extras":[]},"圣武士":{"id":5280,"name":"圣武士","extras":[]},"游侠":{"id":5281,"name":"游侠","extras":[]}},"subs":{"圣武士::黑锋之誓 · 死亡骑士（D&D×WoW 2026）":{"id":5302,"min":3},"圣武士::黑锋之誓 · 死亡骑士":{"id":5302,"min":3},"牧师::戒律领域（D&D×WoW 2026）":{"id":5305,"min":3},"牧师::戒律领域":{"id":5305,"min":3},"游侠::恶魔猎手（D&D×WoW 2026）":{"id":5318,"min":3},"游侠::恶魔猎手":{"id":5318,"min":3}},"wow":{"5302":[{"spell_name_en":"Rune Strike","spell_name_zh":"符文打击","class_acquisition_level":"2","components":"言语 (V)"},{"spell_name_en":"Death Grip","spell_name_zh":"死亡之握","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Vampiric Blood","spell_name_zh":"吸血鬼之血","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Chains of Ice","spell_name_zh":"寒冰锁链","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Scourge Strike","spell_name_zh":"天灾打击","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Death and Decay","spell_name_zh":"枯萎凋零","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Frostscythe","spell_name_zh":"冰霜之镰","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Leeching Strike","spell_name_zh":"吸血打击","class_acquisition_level":"9","components":"言语 (V)"},{"spell_name_en":"Remorseless Winter","spell_name_zh":"冷酷严冬","class_acquisition_level":"9","components":"言语 (V)"},{"spell_name_en":"Bonestorm","spell_name_zh":"白骨风暴","class_acquisition_level":"17","components":"言语 (V)"}],"5305":[{"spell_name_en":"Prayer of Mending","spell_name_zh":"愈合祷言","class_acquisition_level":"5","components":"言语、材料 (V, M：一撮银粉)"}],"5318":[{"spell_name_en":"Consume Soul","spell_name_zh":"灵魂吞噬","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Infernal Strike","spell_name_zh":"地狱火撞击","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Sigil of Flame","spell_name_zh":"烈焰咒符","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Eye Beam","spell_name_zh":"眼棱","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Soul Reap","spell_name_zh":"灵魂收割","class_acquisition_level":"9","components":"言语、姿势 (V, S)"},{"spell_name_en":"Collapsing Star","spell_name_zh":"坍缩之星","class_acquisition_level":"13","components":"言语 (V)"},{"spell_name_en":"Throw Glaive","spell_name_zh":"投掷利刃","class_acquisition_level":"3","components":"言语、姿势 (V, S)"},{"spell_name_en":"Fel Rush","spell_name_zh":"邪能冲撞","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Fiery Brand","spell_name_zh":"烈火烙印","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Metamorphosis","spell_name_zh":"恶魔变形","class_acquisition_level":"9","components":"言语、姿势、材料 (V, S, M：1枚灵魂残片，施法消耗)"},{"spell_name_en":"Demon Spikes","spell_name_zh":"恶魔尖刺","class_acquisition_level":"9","components":"言语 (V)"},{"spell_name_en":"Chaos Nova","spell_name_zh":"混乱新星","class_acquisition_level":"13","components":"言语 (V)"},{"spell_name_en":"Sigil of Chains","spell_name_zh":"锁链咒符","class_acquisition_level":"17","components":"言语 (V)"}]},"playerSpec":true};
 function usableChoiceSpellNames(actor, catalog) {
   if (armorTrainingState(actor).untrained.length) return [];
-  const learned = new Set(actor.已掌握法术与特性 ?? []);
+  const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex)]);
   const ring = '一二三四五六七八九';
   const slots = Object.entries(actor.法术位 ?? {}).flatMap(([name,pool]) => {
     const rank = name.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1];
@@ -1522,7 +1593,7 @@ function choiceSpellIssue(choice, actor, catalog, usable) {
   const [spell] = alternatives;
   if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => choice.body.includes(verb+spell) ||
       choice.body.includes(verb+'「'+spell))) return '';
-  if (!actor.已掌握法术与特性.includes(spell)) return '尚未掌握'+spell+'。';
+  if (!actor.已掌握法术与特性.includes(spell) && !r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex).has(spell)) return '尚未掌握'+spell+'。';
   if (!usable.includes(spell)) return '当前资源或穿戴状态无法施放'+spell+'。';
   return '';
 }

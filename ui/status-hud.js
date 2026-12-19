@@ -347,7 +347,6 @@ const classEmblems = {
   血猎手: ['red', 'M18 5c2 9-11 12-8 21-7-6-4-18 8-21Zm2 2 5-1-1 5-13 13m6-7 4 4M20 19c1 2 3 4 3 6a3 3 0 0 1-6 0c0-2 2-4 3-6Z'],
   灵能师: ['violet', 'M6 16q10-12 20 0-10 12-20 0ZM16 10c5 3 5 9 0 12-5-3-5-9 0-12Zm0 3 1 3-1 3-1-3ZM5 16a11 11 0 0 1 5-9m12 18a11 11 0 0 0 5-9'],
   地狱骑士: ['red', 'M7 5c-1 5 1 7 4 8l5-3 5 3c3-1 5-3 4-8l-6 4h-6ZM8 12l3 9 5 5 5-5 3-9M12 16l4 2 4-2m-4 2v4M5 21l3 3-2 3-3-3m21 0 3-3 2 3-3 3'],
-  魔剑士: ['blue', 'M16 4l12 12-12 12L4 16Zm0 2 3 10-3 6-3-6Zm-4 13h8m-4 3v5M8 16h2m12 0h2'],
   死灵领主: ['green', 'M8 9l4 2 4-6 4 6 4-2-2 9-6 4-6-4Zm5 5v2m6-2v2m-4 3h2m-4 8L25 15q3-6 1-8-5 0-9 4m-4 16 6-6'],
   枪手: ['gold', 'M5 7h5l13 13-4 4-3-3 2-2L6 9Zm22 0h-5L9 20l4 4 3-3-2-2L26 9ZM16 6v4m0 14v3M6 16h4m12 0h4'],
   default: ['gold', 'M16 4 18 9h-4Zm0 5 6 3v8l-6 6-6-6v-8Zm0 4v8m-3-4h6M5 16h3m16 0h3'],
@@ -591,12 +590,62 @@ function displayBg3Term(value) {
 const freeMulticlass = '自由兼职（BG3 原版）';
 const strictMulticlass = '5e 严格兼职（主属性 ≥ 13）';
 const pendingLevelNotes = 'bg3_pending_levelup_notes';
-const levelLimit = 12;
+const growthDefaultCap = 20;
+function growthLevelLimit(rules) {
+  const cap = rules?.maxLevel;
+  if (Number.isInteger(cap) && cap >= 1 && cap <= 100 && rules.xpTable?.length === cap) return cap;
+  return growthDefaultCap;
+}
+function growthProficiency(level) {
+  const safeLevel = Number.isFinite(level) ? Math.max(1, Math.min(20, Math.trunc(level))) : 1;
+  return 2 + Math.floor((safeLevel - 1) / 4);
+}
 const baseExperience = () => ({ 当前经验:0, 升级所需经验:300, 可用升级:0 });
 
 function totalClassLevels(classes) {
   return Object.values(classes).reduce((sum, career) => sum + career.等级, 0);
 }
+
+const bg3ClassCanonicalAliases={"游荡者":{"瘟疫医生（Grim Hollow）":"瘟疫医生（本卡改编）","瘟疫医生":"瘟疫医生（本卡改编）"},"野蛮人":{"元素道途 · 增强萨满（D&D×WoW 2026）":"元素道途 · 元素萨满","元素道途 · 增强萨满":"元素道途 · 元素萨满","元素萨满":"元素道途 · 元素萨满","灵卫道途 · 萨满（D&D×WoW 2026）":"灵卫道途 · 增强萨满（本卡改编）","精魂守卫道途（UA 2025）":"灵卫道途 · 增强萨满（本卡改编）","灵卫道途 · 萨满":"灵卫道途 · 增强萨满（本卡改编）","精魂守卫道途":"灵卫道途 · 增强萨满（本卡改编）","灵卫道途 · 增强萨满":"灵卫道途 · 增强萨满（本卡改编）","增强萨满":"灵卫道途 · 增强萨满（本卡改编）"},"武僧":{"醉拳宗（XGE）":"秘酿宗 · 酒仙（本卡改编）","秘酿宗 · 酒仙（D&D×WoW 2026）":"秘酿宗 · 酒仙（本卡改编）","醉拳宗":"秘酿宗 · 酒仙（本卡改编）","秘酿宗 · 酒仙":"秘酿宗 · 酒仙（本卡改编）","酒仙":"秘酿宗 · 酒仙（本卡改编）"}};
+
+function bg3ClassCanonicalSubclass(className,subclass){
+ if(typeof className!=='string'||typeof subclass!=='string'||!Object.hasOwn(bg3ClassCanonicalAliases,className))return subclass;
+ const rows=bg3ClassCanonicalAliases[className],raw=subclass.trim();
+ return Object.hasOwn(rows,raw)?rows[raw]:subclass;
+}
+function bg3ClassCanonicalLevels(careers){
+ if(!careers||typeof careers!=='object')return careers;
+ let out=careers;
+ for(const [name,row] of Object.entries(careers)){
+  const next=bg3ClassCanonicalSubclass(name,row?.子职);
+  if(next!==row?.子职){
+   if(out===careers)out={...careers};
+   out[name]={...row,子职:next};
+  }
+ }
+ return out;
+}
+function bg3ClassCanonicalActor(actor,rebuildLabel=false){
+ if(!actor)return actor;
+ const levels=bg3ClassCanonicalLevels(actor.职业等级);
+ if(levels===actor.职业等级)return actor;
+ return {...actor,职业等级:levels,...(rebuildLabel?{职业与子职:careerSummary(levels)}:{})};
+}
+function bg3ClassCanonicalState(state){
+ if(!state?.主角)return state;
+ const main=bg3ClassCanonicalActor(state.主角,true);
+ const original=state.同伴档案;
+ let companions=original;
+ for(const [id,actor] of Object.entries(original??{})){
+  const next=bg3ClassCanonicalActor(actor);
+  if(next!==actor){
+   if(companions===original)companions={...original};
+   companions[id]=next;
+  }
+ }
+ return main===state.主角&&companions===original?state:{...state,主角:main,同伴档案:companions};
+}
+
 
 function careerSummary(classes) {
   return Object.entries(classes).map(([name, career]) =>
@@ -612,6 +661,7 @@ function xpThreshold(level, rules) {
 }
 
 function settleExperience(actor, rules) {
+  const levelLimit = growthLevelLimit(rules);
   const old = actor.经验 ?? baseExperience();
   let remaining = old.当前经验;
   let pending = Math.min(old.可用升级, Math.max(0, levelLimit - actor.等级));
@@ -831,6 +881,174 @@ function advanceFactionsAfterUpdate(state, before) {
 // Authoritative ancestry parser, mechanical racial rules, and DM/HUD projections.
 // Derived purely from canonical actor fields (actor.种族 / 等级 / 六维属性) so old saves need no migration.
 
+
+function makeRaceEngine(){
+ const prefix='种族·';
+ const source={
+  elf: 'https://baldursgate3.game/',
+  dragon: 'https://baldursgate3.game/news/community-update-20-a-dragonborn-a-half-orc-a-monk-walk-into-a-tavern_76',
+  dragonPatch: 'https://forums.larian.com/ubbthreads.php?Number=886533&ubb=showflat',
+  dragonTabletop: 'https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races',
+ };
+ const key=value=>String(value??'').normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
+ const variantFamilies=new Map(Object.entries({
+  '人类':['标准人类','变体人类'],'精灵':['高精灵','木精灵','雅灵','影灵','海精灵'],
+  '卓尔':['席德瑞恩卓尔','罗丝誓约卓尔'],'半精灵':['半高精灵','半木精灵','半卓尔'],
+  '提夫林':['阿斯蒙蒂斯提夫林','梅菲斯特提夫林','扎瑞尔提夫林'],
+  '吉斯洋基人':['吉斯洋基人','吉斯泽莱人'],'半兽人':['标准半兽人'],'半身人':['轻足半身人','壮心半身人','鬼智半身人'],
+  '矮人':['黄金矮人','盾矮人','灰矮人','杜尔加'],'侏儒':['地底侏儒','森林侏儒','岩侏儒'],
+  '龙裔':['红龙裔','金龙裔','黄铜龙裔','蓝龙裔','青铜龙裔','黑龙裔','赤铜龙裔','紫铜龙裔','绿龙裔','银龙裔','白龙裔','白色龙裔'],
+ }));
+ const tags=actor=>{
+  const parts=String(actor?.种族??'').split(/[（()）·/、]/u).map(key).filter(Boolean), base=parts[0];
+  if(!base)return new Set();
+  const known=variantFamilies.get(base);
+  const sub=parts[1];
+  return new Set([base,...(known?.includes(sub)?[sub]:[])]);
+ };
+ const spell=(name,level,ability,options={})=>({name,level,ability,isSpell:true,rest:options.rest??'长休',...options});
+ const drow=[spell('舞光术',1,'魅力',{unlimited:true}),spell('妖火',3,'魅力'),spell('黑暗术',5,'魅力')];
+ const th=spell('奇术',1,'魅力',{unlimited:true});
+ const hand=(ability='智力',options={})=>spell('法师之手',1,ability,{unlimited:true,...options});
+ const dragons=[
+  ['红龙裔','fire-red','火焰','锥形',[]],['金龙裔','fire-gold','火焰','锥形',[]],
+  ['黄铜龙裔','fire-brass','火焰','直线',[]],['蓝龙裔','lightning-blue','闪电','直线',[]],
+  ['青铜龙裔','lightning-bronze','闪电','直线',[]],['黑龙裔','acid-black','强酸','直线',[]],
+  ['赤铜龙裔','acid-copper','强酸','直线',['紫铜龙裔']],['绿龙裔','poison-green','毒素','锥形',[]],
+  ['银龙裔','cold-silver','寒冷','锥形',[]],['白龙裔','cold-white','寒冷','锥形',['白色龙裔']]
+ ];
+ const level=actor=>Math.max(1,Math.min(20,Number(actor?.等级)||1));
+ const racialRows=actor=>{
+  const t=tags(actor), has=(...names)=>names.some(n=>t.has(key(n)));
+  const dragon=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
+  if(dragon)return [{id:'draconic-breath',name:'龙息',aliases:['吐息','喷吐'],level:1,ability:'体质',rest:'短休',isSpell:false}];
+  if(has('卓尔','罗丝誓约卓尔','席德瑞恩卓尔','半卓尔'))return drow;
+  if(has('阿斯蒙蒂斯提夫林'))return [th,spell('炼狱叱喝',3,'魅力'),spell('黑暗术',5,'魅力')];
+  if(has('梅菲斯特提夫林'))return [hand('魅力'),spell('燃烧之手',3,'魅力'),spell('火焰刀',5,'魅力')];
+  if(has('扎瑞尔提夫林'))return [th,spell('炽焰斩',3,'魅力'),spell('烙印斩',5,'魅力')];
+  if(has('吉斯泽莱人'))return [];
+  if(has('吉斯洋基人'))return [hand('智力',{unlimited:false,rest:'短休'}),spell('强化跳跃',3,'智力',{aliases:['跳跃术']}),spell('迷踪步',5,'智力'),
+   {id:'astral-knowledge',name:'星界知识',level:1,rest:'长休',isSpell:false}];
+  if(has('森林侏儒'))return [spell('动物交谈',1,'无')];
+  if(has('灰矮人','杜尔加'))return [spell('变巨术',3,'无'),spell('隐形术',5,'无',{unmanaged:true,detail:'不耗法术位；战外随意、战内次数由DM按遭遇判定'})];
+  return [];
+ };
+ function renderFacts(actor){
+  const t=tags(actor),has=(...names)=>names.some(n=>t.has(key(n)));
+  const dr=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
+  const out=[];
+  const gnome=has('侏儒','岩侏儒','地底侏儒','森林侏儒','斯奈布力');
+  const dwarf=has('矮人','盾矮人','黄金矮人','灰矮人','杜尔加');
+  const drow=has('卓尔','罗丝誓约卓尔','席德瑞恩卓尔');
+  const halfelf=has('半精灵','半高精灵','半木精灵','半卓尔');
+  const elf=has('精灵','高精灵','木精灵');
+  const tiefling=has('提夫林','阿斯蒙蒂斯提夫林','梅菲斯特提夫林','扎瑞尔提夫林');
+  const halfling=has('半身人','轻足半身人','壮心半身人');
+  const human=has('人类','标准人类','变体人类');
+  const gith=has('吉斯洋基人')&&!has('吉斯泽莱人'), orc=has('半兽人','标准半兽人');
+  if([dr,gnome,dwarf,drow,halfelf,elf,tiefling,halfling,human,gith,orc].some(Boolean)){
+   const small=gnome||halfling;
+   out.push((small?'小型':'中型')+'／移动 '+(has('木精灵','半木精灵')?10.5:small||dwarf?7.5:9)+'米');
+  }
+  if(dr){
+   const dice=level(actor)>=16?'5d6':level(actor)>=11?'4d6':level(actor)>=6?'3d6':'2d6';
+   out.push(dr[2]+'抗性；'+dr[3]+'龙息（动作，'+dice+'，DC 8＋体质修正＋熟练加值，豁免半伤；命中范围和效果由DM判定）');
+  }
+  if(drow||has('灰矮人','地底侏儒'))out.push('卓越黑暗视觉24米；不穿透魔法黑暗');
+  else if(gnome||dwarf||halfelf||elf||tiefling||orc)out.push('黑暗视觉12米；不穿透魔法黑暗');
+  if(elf||halfelf||drow)out.push('对抗魅惑豁免优势；魔法不能令其入睡');
+  if(halfling)out.push('对抗恐惧豁免优势');
+  if(tiefling)out.push('火焰抗性');
+  if(dwarf||has('壮心半身人'))out.push('毒素抗性；对抗中毒豁免优势');
+  if(gnome)out.push('智力、感知、魅力豁免优势');
+  if(has('岩侏儒'))out.push('历史检定按双倍熟练');
+  if(has('地底侏儒'))out.push('隐匿检定优势');
+  if(gith)out.push('星界知识选择一项属性，相关技能熟练至下次长休；法师之手无形');
+  if(orc)out.push('坚韧不屈：非即死的归零伤害后剩1生命，长休一次；近战武器重击多投一枚武器伤害骰（DM裁决）');
+  return out;
+ }
+ function acknowledgedRest(kind,input,reply){
+  const intent=String(input??'');
+  const requested=kind==='长休'?/(?:长休|就寝|扎营(?:休息|过夜)|睡到|过夜|休息一晚)/u:/(?:短休|休息一小时|歇息一小时)/u;
+  if(!requested.test(intent)||/(?:如果|要不要|能否|可以吗|打听|取消|不长休|不短休|没有)/u.test(intent))return false;
+  const done=kind==='长休'?/(?:完成了?长休|长休结束|休息了一夜|睡到清晨|一夜安眠|从睡梦中醒来)/u:/(?:完成了?短休|短休结束|休息了一个小时|歇息了一个小时)/u;
+  return String(reply??'').replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'').split(/[。！？；\r\n]/u).some(x=>done.test(x)&&!/(?:未|没有|如果|据说|试图|打算|可能)/u.test(x));
+ }
+ function checkMode(race,check){
+  const t=tags({种族:race}),is=(...ns)=>ns.some(n=>t.has(n));
+  if(check==='隐匿'&&is('地底侏儒','斯奈布力'))return '地底侏儒隐匿优势';
+  if(/^(智力|感知|魅力)豁免$/u.test(check)&&is('侏儒','地底侏儒','森林侏儒','岩侏儒','斯奈布力'))return '侏儒狡黠';
+  if(check==='恐惧豁免'&&is('轻足半身人','壮心半身人','半身人'))return '半身人勇敢';
+  if(check==='魅惑豁免'&&is('精灵','高精灵','木精灵','卓尔','罗丝誓约卓尔','席德瑞恩卓尔','半精灵','半高精灵','半木精灵','半卓尔','灰矮人'))return '种族魅惑豁免优势';
+  if(check==='麻痹豁免'&&is('灰矮人','杜尔加'))return '灰矮人麻痹豁免优势';
+  return null;
+ }
+ const managed=name=>typeof name==='string'&&name.startsWith(prefix);
+ const poolName=row=>prefix+row.name;
+ const unlocked=actor=>racialRows(actor).filter(x=>x.level<=level(actor));
+ const isRecord=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ function sync(actor,old=actor,rest=null){
+  if(!isRecord(actor))return actor;
+  const rows=unlocked(actor).filter(row=>!row.unlimited&&!row.unmanaged);
+  const current=actor.职业资源??{};
+  if(!rows.length&&!Object.keys(current).some(managed))return actor;
+  const pools=Object.fromEntries(Object.entries(current).filter(([name])=>!managed(name)));
+  for(const row of rows){
+   const name=poolName(row), prior=old?.职业资源?.[name];
+   const remaining=prior===undefined?1:prior?.上限===1&&Number.isSafeInteger(prior?.剩余)?Math.max(0,Math.min(1,prior.剩余)):0;
+   pools[name]={上限:1,恢复:row.rest,剩余:rest==='长休'||rest==='短休'&&row.rest==='短休'?1:remaining};
+  }
+  return {...actor,职业资源:pools};
+ }
+ const knownAncestry=actor=>typeof actor?.种族==='string'&&actor.种族.trim()&&!/^(待定|未知)$/u.test(actor.种族.trim());
+ function lockIdentity(actor,prior){
+  if(!actor||!knownAncestry(prior)||actor.种族===prior.种族)return actor;
+  // This is biological ancestry, not the current disguise, form, origin, or a lich ritual state.
+  return {...actor,种族:prior.种族};
+ }
+ function stateSync(state,before=state){
+  if(!state?.主角)return state;
+  const allies=state.同伴档案??{};
+  const normalize=(actor,old)=>sync(lockIdentity(actor,old),old??null);
+  return {...state,主角:normalize(state.主角,before?.主角),同伴档案:Object.fromEntries(Object.entries(allies).map(([id,a])=>[id,normalize(a,before?.同伴档案?.[id])]))};
+ }
+ const available=(row,actor,inCombat)=>row.unlimited||row.outsideCombatUnlimited&&!inCombat||(actor?.职业资源?.[poolName(row)]?.剩余??1)>0;
+ const aliases=row=>[row.name,...(row.aliases??[])];
+ function validExpense(event,actor,clause,reply,inCombat,id){
+  if(!clause||event.数量!==1)return false;
+  const row=unlocked(actor).find(r=>!r.unlimited&&!r.unmanaged&&poolName(r)===event.资源);
+  if(!row||!available(row,actor,inCombat)||row.outsideCombatUnlimited&&!inCombat)return false;
+  const evidence=String(event.依据??'').trim().replace(/[。！？；.!?;]+$/u,'').trimEnd();
+  const factual=String(reply??'').replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'');
+  if(!factual.includes(evidence))return false;
+  const body=clause.body.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,'');
+  if(/(?:如果|据说|打算|未能|并未|没能|试图|准备|能否|拟|可能|将要|想要|取消|没有|失败于施放)/u.test(body))return false;
+  const names=id==='主角'?['你','玩家','主角',actor?.姓名]:[id,actor?.姓名];
+  return names.some(n=>n&&body.includes(n))&&aliases(row).some(n=>body.includes(n))&&/(?:施放|施展|使出|发动|释放|喷吐|唤起|催动|呼出|喷出|唤醒|启用)/u.test(body);
+ }
+ function prompt(actor){
+  if(!actor?.种族)return [];
+  const active=unlocked(actor),inCombat=true;
+  const abilities=active.map(row=>{
+   const ability=row.ability==='无'||!row.ability?'':'（'+row.ability+'）';
+   const displayName=[row.name,ability].join('');
+   if(row.unmanaged)return [displayName,row.detail].join(' ');
+   if(row.unlimited)return [displayName,'不占位'].join(' ');
+   const remaining=available(row,actor,inCombat)?'1/1':'0/1';
+   const label='【'+poolName(row)+'】';
+   const note=row.outsideCombatUnlimited?'；非战斗不消耗':'';
+   return [displayName,remaining,row.rest,note,label].filter(Boolean).join(' ');
+  });
+  return [...renderFacts(actor),...abilities];
+ }
+ function essenceSpell(actor,item,combat=true){
+  const n=key(item?.plainName??item?.name).split('(')[0];
+  return unlocked(actor).some(r=>r.isSpell&&!r.unmanaged&&aliases(r).some(v=>key(v)===n)&&available(r,actor,combat));
+ }
+ return {source,dragons,racialRows,renderFacts,checkMode,managed,poolName,sync,stateSync,knownAncestry,acknowledgedRest,validExpense,prompt,essenceSpell};
+}
+
+const bg3Race=makeRaceEngine();
 let configuredRaceCatalog = [];
 
 function compactRaceCatalog(raceGroups) {
@@ -976,7 +1194,7 @@ function racialHpPerLevel(raceValue) {
 function racialInitiativeBonus(actor) {
   const { tags } = parseAncestry(actor?.种族 ?? actor?.race, actor?.subrace);
   if (!tags.has('兔人')) return 0;
-  return 2 + Math.floor(((actor?.等级 ?? 1) - 1) / 4);
+  return growthProficiency(actor?.等级);
 }
 
 function hasHalflingLucky(raceValue) {
@@ -996,6 +1214,7 @@ const poisonResistAncestries = ['矮人', '黄金矮人', '盾矮人', '灰矮�
 
 function racialCheckAdvantage(raceValue, check) {
   if (!raceValue || !check) return null;
+  const newMode=bg3Race.checkMode(raceValue,check);if(newMode)return newMode;
   const { tags } = parseAncestry(raceValue);
   if (check === '隐匿') {
     if (tags.has('轻足半身人')) return '轻足半身人隐匿优势';
@@ -1103,7 +1322,7 @@ function racialMechanicalHighlights(actor) {
   if (poisonAdv) items.push(poisonAdv);
   const deathAdv = racialCheckAdvantage(raceValue, '死亡豁免');
   if (deathAdv) items.push(deathAdv);
-  return items;
+  return [...new Set([...items,...bg3Race.prompt(actor)])];
 }
 
 function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
@@ -1139,6 +1358,14 @@ function racialHudDetail(actor, raceCatalog = configuredRaceCatalog) {
 
 const legacyHitPoints = { 健康:10, 轻伤:7, 重伤:3, 濒死:0, 未知:10 };
 const pactPrefix = '契约法术位';
+const bg3SpellRings = '一二三四五六七八九';
+const bg3ArcanumSuffix = '〔秘法奥秘〕';
+const bg3ArcanumRanks = level => [6,7,8,9].filter(rank => level >= 2*rank-1);
+const bg3ArcanumName = rank => '秘法奥秘（'+bg3SpellRings[rank-1]+'环）';
+const bg3ArcanumNameRank = str => Number(str.match(/（([6-9])环）〔秘法奥秘〕$/u)?.[1] || 0);
+const bg3ArcanumPoolRank = str => {const n=str.match(/^秘法奥秘（([六七八九])环）$/u)?.[1];return n?bg3SpellRings.indexOf(n)+1:0;};
+function bg3MaxTrackSpell(name,career,rules){const row=rules?.spellSlotTables?.[castingTrack(name,career,rules)]?.[career.等级]??{}; return Math.max(0,...Object.entries(row).filter(([,v])=>v>0).map(([k])=>bg3SpellRings.indexOf(k.match(/([一二三四五六七八九])环/u)?.[1]??'无')+1));}
+function bg3HasArcanum(actor,item){return Boolean(item&&actor) && bg3ArcanumRanks(actor.职业等级?.邪术师?.等级??0).includes(item.spellLevel) && actor.已掌握法术与特性?.includes(item.name+bg3ArcanumSuffix);}
 
 const sorcererMetamagicLevel = 2;
 const isMetamagic = item => item.school === '超魔';
@@ -1209,9 +1436,17 @@ function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
   if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
+  if(name==='地狱骑士'&&rules.classProgression?.[name]?.architectOfRuin&&career.等级>=3&&["筑灭师","契约建筑师"].includes(subclass))return 'illArchitect';
+  if (['枪手','铳士'].includes(name) && rules.classProgression[name]?.spellslingerThirdCaster===true && career.等级>=3 && ['魔导符文枪手','魔弹客'].includes(subclass)) return 'third';
   return rules.classProgression[name]?.casterType;
 }
 
+function r22aProfaneSoul(career,rules){
+  const name=(career?.子职??'').split(/[（(]/u)[0].trim();
+  return rules.classProgression?.血猎手?.profaneSoulPact===true &&
+    career?.等级>=3 && ['亵渎之魂教团','渎魂圣约'].includes(name);
+}
+const r22aProfaneRanks = (level)=>level<6?[1,1]:level<7?[1,2]:level<13?[2,2]:level<19?[3,2]:[4,2];
 function spellSlotLimits(classes, rules) {
   const tables = rules.spellSlotTables;
   const standard = [];
@@ -1220,8 +1455,13 @@ function spellSlotLimits(classes, rules) {
     const track = castingTrack(name,career,rules);
     const level = career.等级;
     if (track === 'pact') {
-      for (const [slot, max] of Object.entries(tables.pact[level] ?? {})) limits[slot] = (limits[slot] ?? 0) + max;
-    } else if (['full','half','half_artificer','third'].includes(track)) {
+      const combined = name==='邪术师' && r22aProfaneSoul(classes.血猎手,rules)
+        ? Math.min(20,level+Math.floor(classes.血猎手.等级/3)) : level;
+      for (const [slot,max] of Object.entries(tables.pact[combined] ?? {})) limits[slot] = (limits[slot] ?? 0) + max;
+    } else if (name==='血猎手' && !classes.邪术师?.等级 && r22aProfaneSoul(career,rules)){
+      const [rank,max] = r22aProfaneRanks(level);
+      limits[pactPrefix+'（'+['一','二','三','四'][rank-1]+'环）']=max;
+    } else if (['full','half','half_artificer','third','illArchitect'].includes(track)) {
       standard.push({ track, level });
     }
   }
@@ -1237,9 +1477,9 @@ function spellSlotLimits(classes, rules) {
 
 function classResourceLimits(classes, abilities, templates) {
   const limits = {};
-  for (const [name, { 等级:level }] of Object.entries(classes)) {
+  for (const [name, { 等级:level, 子职:subclass }] of Object.entries(classes)) {
     for (const resource of templates[name] ?? []) {
-      if (resource.minLevel > level) continue;
+      if (resource.minLevel > level || resource.knownSubclasses && !resource.knownSubclasses.includes(subclass?.split(/[（(]/u)[0].trim())) continue;
       const milestone = Object.keys(resource.maxByLevel ?? {}).map(Number).filter(lv => lv <= level).at(-1);
       const 上限 = resource.abilityMod ? Math.max(resource.minMax ?? 0,combatAbilityModifier(abilities[resource.abilityMod])) :
         resource.perLevel ? level * resource.perLevel : resource.maxByLevel?.[milestone] ?? 0;
@@ -1267,6 +1507,9 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const oldResources = previous.职业资源 ?? {};
   const templates = rules.classResourceTemplates;
   const resourceLimits = classResourceLimits(classes,abilities,templates);
+  for (const rank of bg3ArcanumRanks(classes.邪术师?.等级 ?? 0)) {
+    if ((previous.已掌握法术与特性 ?? []).some(name => bg3ArcanumNameRank(name) === rank)) resourceLimits[bg3ArcanumName(rank)]={上限:1,恢复:'长休'};
+  }
   const lucky = rules.featSubChoices?.lucky?.resourceGrant;
   if (lucky && feats.some(name => name.split(/[（(]/)[0].trim() === '幸运')) {
     resourceLimits[lucky.name] = { 上限:lucky.max, 恢复:lucky.rest };
@@ -1274,7 +1517,7 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const 职业资源 = Object.fromEntries(Object.entries(resourceLimits).map(([name, pool]) =>
     [name,{ ...pool, 剩余:Math.max(0,pool.上限 - spent(oldResources[name])) }]));
   const managed = new Set(Object.values(templates).flat().map(resource => resource.name));
-  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name))), ...职业资源 } };
+  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name) && !bg3ArcanumPoolRank(name))), ...职业资源 } };
 }
 
 function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
@@ -1295,23 +1538,38 @@ function upgradedCombatStats(actor, className, classes, abilities, feat, rules) 
     ...combatPools(classes,abilities,rules,actor,[...actor.已选专长,feat]) };
 }
 
+function r22aResourceBadge(actor,name,pool,rules){
+      const active=Object.entries(actor.职业等级??{}).flatMap(([key,career]) =>
+        (rules.classResourceTemplates[key]??[]).filter(r=>r.name===name&&r.minLevel<=career.等级)
+          .map(r=>({level:career.等级,resource:r})));
+      const own=active.length===1?active[0]:null;
+      const dice=own&&own.resource.diceByLevel&&Object.entries(own.resource.diceByLevel).filter(([lv])=>+lv<=own.level).at(-1)?.[1];
+      const extra=own?.resource.shortRestGain?' · 短休回 '+own.resource.shortRestGain:'';
+      return name+(dice?' d'+dice:'')+' '+pool.剩余+'/'+pool.上限+' · '+pool.恢复+extra;
+    }
 function trackedCombatLimits(actor, rules) {
   const classes = actor.职业等级 ?? {};
   const known = Object.keys(classes).length && Object.keys(classes).every(name => Object.hasOwn(rules.classProgression,name));
   return { hp:actor.规则生命上限,
-    ...(known ? combatPools(classes,actor.六维属性,rules,{},actor.已选专长 ?? []) : {}),
+    ...(known ? combatPools(classes,actor.六维属性,rules,{已掌握法术与特性:actor.已掌握法术与特性},actor.已选专长 ?? []) : {}),
   };
 }
 
 function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
+  if(['等待重塑','永久死亡'].includes(actor.职业巫妖化?.阶段))return actor;
   const hp = actor.生命值 ?? combatHpFromStatus(actor[statusKey]);
   const restore = (pools, recovers) => Object.fromEntries(Object.entries(pools ?? {}).map(([name,pool]) =>
     [name, long || recovers(name,pool) ? { ...pool, 剩余:pool.上限 } : pool]));
   return withCombatHealth({ ...actor,
+    ...(long&&actor.能力来源?.debt?{能力来源:{...actor.能力来源,debt:{slots:{},pools:{}}}}:{}),
     生命值:{ 当前:long ? Math.max(1,Math.floor(hp.最大*ratio)) : Math.min(hp.最大, hp.当前 + Math.max(1,Math.ceil(hp.最大*ratio))),
       最大:hp.最大, 临时:long ? 0 : hp.临时 },
     法术位:restore(actor.法术位,name => name.startsWith(pactPrefix)),
-    职业资源:restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休'),
+    职业资源:Object.fromEntries(Object.entries(restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休')).map(([name,pool])=>
+      [name,!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
+        ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)}
+        : !long && name==='灵光一闪' && actor.职业等级?.奇械师?.等级>=14
+          ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)} : pool])),
   },statusKey);
 }
 
@@ -1724,7 +1982,7 @@ function gearAttack(actor,slot,companionName) {
   if (rule.pact && actor.职业等级?.邪术师) options.push('魅力');
   const key = options.reduce((a,b)=>gearAbility(actor,a)>=gearAbility(actor,b)?a:b);
   const mod = Math.floor(((gearAbility(actor,key) ?? 10)-10)/2);
-  const proficient = 2+Math.floor(((actor.等级 ?? 1)-1)/4);
+  const proficient = growthProficiency(actor.等级);
   const profile = equipmentTraining(actor,companionName);
   const training = weaponTrainingStatus(actor,actor.穿戴[slot],profile);
   const mode = ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
@@ -1755,11 +2013,11 @@ function gearPassiveText(actor) {
   if (effects.meleeDamage) lines.push('近战伤害 +'+effects.meleeDamage);
   if (statusPresent(actor,'巨人之力')) lines.push('有效力量 '+gearAbility(actor,'力量'));
   if (effects.spell && actor.六维属性) {
-    const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',
+    const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',死灵领主:'智力',
       牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力'};
     const keys = new Set(Object.keys(actor.职业等级 ?? {}).map(key=>casting[key]).filter(key=>key && Number.isFinite(actor.六维属性[key])));
     for (const key of keys) {
-      const base = 2+Math.floor(((actor.等级 ?? 1)-1)/4)+Math.floor((actor.六维属性[key]-10)/2);
+      const base = growthProficiency(actor.等级)+Math.floor((actor.六维属性[key]-10)/2);
       lines.push(key+'施法合计 命中 '+bonusLabel(base+effects.spell)+' / 豁免 DC '+(8+base));
     }
   }
@@ -2724,7 +2982,7 @@ function favourableBonus(state,targetName) {
   const power = progress?.异能?.favourable;
   const target = favourableTargetKey(targetName);
   if (!power || progress.态度倾向 === '抗拒' || !target || power.已用目标.some(name => favourableTargetKey(name) === target)) return 0;
-  return 2+Math.floor(((actor.等级 ?? 1)-1)/4);
+  return growthProficiency(actor.等级);
 }
 
 function useFavourableBeginning(state,targetName) {
@@ -3380,7 +3638,7 @@ function workingLevelActor(entry, rules) {
   const name = original?.className ?? (legacy?.[1] || actor.职业与子职 || '');
   const firstClass = name && !['待定','未知'].includes(name) ? levelClassName(name) : '';
   const inferred = firstClass ? { [firstClass]:{ 等级:actor.等级 ?? 1, 子职:original?.subclass ?? legacy?.[2] ?? null } } : {};
-  const classLevels = Object.keys(classes).length ? classes : inferred;
+  const classLevels = bg3ClassCanonicalLevels(Object.keys(classes).length ? classes : inferred);
   const spells = (actor.已掌握法术与特性 ?? []).map(canonicalBg3Term);
   return { ...actor, 等级:actor.等级 ?? 1, 经验:experience,
     职业等级:classLevels,
@@ -3406,13 +3664,54 @@ function levelCareerOptions(actor, rule, catalog, rules) {
   });
 }
 
+function alpha2WorkshopUnlock(rules, job, name) {
+  if (!job || typeof name !== 'string' || !name) return null;
+  const rows = rules?.subclassRequirements?.[job];
+  if (rows) {
+    if (!Object.hasOwn(rows,name)) return null;
+    const rank = rows[name]?.[1];
+    return Number.isInteger(rank) && rank >= 1 && rank <= 20 ? rank : null;
+  }
+  const rank = rules?.classProgression?.[job]?.subclassLevel;
+  return Number.isInteger(rank) && rank >= 1 && rank <= 20 ? rank : null;
+}
+function alpha2WorkshopRank(actor, options, name, rules) {
+  const cap = growthLevelLimit(rules);
+  const own = actor.职业等级?.[name]?.等级 ?? 0;
+  const selections = [];
+  if (options?.subclassNeeded) selections.push('选择子职');
+  if (options?.asi || options?.epicBoon) selections.push('选择属性提升或专长');
+  if (options?.epicBoon) selections[selections.length-1] = '选择传奇恩惠或适用专长';
+  const pending = options?.pendingSubclass;
+  return {
+    caption: `总等级 ${actor.等级} / ${cap} · 可用升级 ${actor.经验.可用升级}`,
+    next: actor.等级 < cap && options ? `${name}本职 ${own} → ${options.level} 级，总等级 ${actor.等级} → ${actor.等级+1} 级` : '',
+    pending: pending ? `已预选 ${pending.name}，${pending.rank ? '本职 '+pending.rank+' 级解锁' : '解锁条件待裁定'}` : '',
+    selections,
+    capped: actor.等级 >= cap,
+  };
+}
 function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
+  actor=bg3ClassCanonicalActor(actor);
+  selectedSubclass=bg3ClassCanonicalSubclass(name,selectedSubclass);
   const current = actor.职业等级[name];
   const level = (current?.等级 ?? (Object.keys(actor.职业等级).length ? 0 : actor.等级)) + 1;
   const progression = rules.classProgression[name];
   const subclasses = catalog.classes.find(item => levelClassName(item.name) === name)?.subclasses ?? [];
-  const subclassNeeded = !current?.子职 && subclasses.length > 0 && level >= (progression?.subclassLevel ?? Infinity);
-  const activeSubclass = current?.子职 || (subclassNeeded ? subclasses.find(item => item.name === selectedSubclass)?.name : '') || '';
+  const unlocked = subclasses.filter(row => {
+    const rank = alpha2WorkshopUnlock(rules,name,row.name);
+    return rank !== null && level >= rank;
+  });
+  const currentName = current?.子职;
+  const currentRank = alpha2WorkshopUnlock(rules,name,currentName);
+  const pendingSubclass = currentName && (currentRank === null || level < currentRank) ? { name:currentName,rank:currentRank } : null;
+  const subclassNeeded = !currentName && unlocked.length > 0;
+  const verifiedRows = rules?.subclassRequirements?.[name] ?? {};
+  const subclassFirstUnlock = Boolean(currentName && Object.hasOwn(verifiedRows,currentName) &&
+    currentRank !== null && (current?.等级 ?? 0) < currentRank && level >= currentRank);
+  const subclassChoices = subclassNeeded ? unlocked : subclassFirstUnlock ? unlocked.filter(row => Object.hasOwn(verifiedRows,row.name)) : [];
+  const pickedSubclass = subclassChoices.find(row => row.name === selectedSubclass)?.name;
+  const activeSubclass = pickedSubclass || (currentName && !pendingSubclass ? currentName : '') || '';
   const subShort = levelClassName(activeSubclass);
   const subclassObj = subclasses.find(item => item.name === activeSubclass) ??
     subclasses.find(item => levelClassName(item.name) === subShort);
@@ -3426,6 +3725,11 @@ function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
   for (const source of rules.spellsAndFeatures) {
     const meta = isMetamagic(source);
     const item = meta ? {...source,minClassLevel:sorcererMetamagicLevel,name:canonicalBg3Term(source.name)} : source;
+    if (item.spellLevel >= 6 && name === '邪术师') {
+      if (item.plainName && item.classes.includes(name) && bg3ArcanumRanks(level).includes(item.spellLevel) && !actor.已掌握法术与特性.some(spell=>bg3ArcanumNameRank(spell)===item.spellLevel)) available.push({...item,arcanum:true});
+      continue;
+    }
+    if ((item.spellLevel??0) >= 7 && bg3MaxTrackSpell(name,{等级:level,子职:activeSubclass},rules)<item.spellLevel) continue;
     if (item.minClassLevel > level || actor.已掌握法术与特性.includes(item.name) || (meta &&
         (!metamagicSlots || actor.已掌握法术与特性.some(known => metamagicSpellName(known) && known.split('（')[0] === item.name.split('（')[0])))) continue;
     const exclusive = Boolean(item.subclasses?.length);
@@ -3446,21 +3750,62 @@ function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
   });
   const multiclassSkills = !current && Object.keys(actor.职业等级).length ? progression?.multiclassSkillGrant ?? 0 : 0;
   const baseExpertise = progression?.expertiseLevels?.includes(level) ? 2 : 0;
-  return { level, current, subclasses:subclassNeeded ? subclasses : [], availableSpells, activeSubclass, metamagicSlots,
+  return { level, current, subclasses:subclassChoices, subclassFirstUnlock, subclassNeeded, availableSpells, activeSubclass, pendingSubclass, metamagicSlots,
     subclassSummary:subclassObj?.summary ?? '', subclassNote:subProg?.note ?? '', recommendedFeats:subProg?.recommendedFeats ?? [],
     skillGrant:multiclassSkills + (subProg?.skillGrantByLevel?.[level] ?? 0),
     expertise:baseExpertise + (subProg?.expertiseGrantByLevel?.[level] ?? 0),
-    asi:progression?.asiLevels?.includes(level) ?? [4,8,12].includes(level) };
+    asi:progression?.asiLevels?.includes(level) ?? [4,8,12].includes(level), epicBoon:progression?.epicBoonLevels?.includes(level) ?? false, fixedFeatures:progression?.fixedFeaturesByLevel?.[level] ?? [] };
 }
 
+function workshopBoonOptions(actor,rules) {
+  return (rules.workshopEpics ?? []).filter(item =>
+    !actor.已选专长.some(name=>featShortName(name) === featShortName(item.name)) &&
+    item.attributeOptions.some(key=>Number.isInteger(actor.六维属性[key]) && actor.六维属性[key] < 30));
+}
+function settleWorkshopBoon(actor,selection,options,rules,abilities,skills) {
+  if (!options.epicBoon || selection.asiMode !== 'epicBoon') throw new Error('本次升级不能获得传奇恩惠。');
+  const item = workshopBoonOptions(actor,rules).find(row=>row.id === selection.epicBoon);
+  if (!item) throw new Error('请选择一项尚未掌握的传奇恩惠。');
+  const key = selection.boonAbility;
+  if (!item.attributeOptions.includes(key) || !Number.isInteger(abilities[key]) || abilities[key] >= 30)
+    throw new Error('请选择此恩惠允许提升的一项属性（最高 30）。');
+  if (item.effects?.skillExpertise) {
+    const selected = selection.boonExpertise;
+    if (!rules.skills.some(skill=>skill.name === selected) || skills[selected] === 2)
+      throw new Error('请选择一项尚未具有专精的技能。');
+    for (const {name} of rules.skills) skills[name] = name === selected ? 2 : Math.max(1,skills[name] ?? 0);
+  }
+  return {feat:item.name,abilities:{...abilities,[key]:abilities[key]+1},skills,
+    bonusMaxHp:item.effects?.maxHp ?? 0};
+}
+function renderWorkshopBoon(panel,actor) {
+  const list = workshopBoonOptions(actor,levelRules);
+  panel.append(levelDropdown('传奇恩惠',[['','请选择'],...list.map(item=>[item.id,item.name])],
+    levelSelection.epicBoon,value=>{
+      levelSelection.epicBoon=value; levelSelection.boonAbility=''; levelSelection.boonExpertise='';
+      refreshWorkshop(); getLevel('level-boon').focus();
+    },'level-boon'));
+  const item = list.find(row=>row.id === levelSelection.epicBoon);
+  if (!item) return;
+  for (const line of item.summary.split('\n').filter(Boolean)) panel.append(levelNode('p',line));
+  panel.append(levelDropdown('属性 +1（最高 30）',[['','请选择'],...item.attributeOptions
+    .filter(key=>actor.六维属性[key]<30).map(key=>[key,key+' · '+actor.六维属性[key]])],
+    levelSelection.boonAbility,value=>{levelSelection.boonAbility=value;},'level-boon-ability'));
+  if (item.effects?.skillExpertise) {
+    const already=featSkillRanks([...actor.技能熟练,...levelSelection.expertise.map(name=>name+'（专精）')]);
+    panel.append(levelDropdown('选择一项专精',[['','请选择'],...levelRules.skills.map(skill=>skill.name)
+      .filter(name=>already[name]!==2).map(name=>[name,name])],
+      levelSelection.boonExpertise,value=>{levelSelection.boonExpertise=value;},'level-boon-expertise'));
+  }
+}
 function newLevelSelection(name = '') {
-  return { name, subclass:'', spells:[], customSpell:'', skills:[], expertise:[], asiMode:'', abilityChanges:{}, feat:'', featChoices:{} };
+  return { name, subclass:'', spells:[], customSpell:'', skills:[], expertise:[], asiMode:'', abilityChanges:{}, feat:'', featChoices:{}, epicBoon:'', boonAbility:'', boonExpertise:'' };
 }
 
 function addMilestone(actor, rules) {
   const xp = actor.经验 ?? baseExperience();
   const level = actor.等级 ?? 1;
-  if (level + xp.可用升级 >= 12) throw new Error('可用升级已达到 12 级上限。');
+  if (level + xp.可用升级 >= growthLevelLimit(rules)) throw new Error('可用升级已达到 ' + growthLevelLimit(rules) + ' 级上限。');
   const pending = xp.可用升级 + 1;
   return { ...actor, 经验:{ ...xp, 可用升级:pending, 升级所需经验:xpThreshold(level + pending,rules) } };
 }
@@ -3469,9 +3814,9 @@ function recommendLevelUp(entry, actor, rule, catalog, rules) {
   const original = rules.originProgressionPlans[entry.origin];
   const name = original?.className ?? Object.keys(actor.职业等级)[0];
   if (!name || !levelCareerOptions(actor,rule,catalog,rules).some(item => item.name === name && !item.blocked)) return null;
-  const { subclasses } = levelUpOptions(actor,name,catalog,rules);
+  const { subclasses, subclassFirstUnlock, activeSubclass } = levelUpOptions(actor,name,catalog,rules);
   const pick = newLevelSelection(name);
-  pick.subclass = subclasses.find(item => item.name === original?.subclass)?.name ?? subclasses[0]?.name ?? '';
+  pick.subclass = subclassFirstUnlock ? activeSubclass : (subclasses.find(item => item.name === original?.subclass)?.name ?? subclasses[0]?.name ?? '');
   const option = levelUpOptions(actor,name,catalog,rules,pick.subclass);
   const suggested = original?.spellsByLevel[option.level];
   pick.spells = option.availableSpells.filter(item => suggested ? suggested.includes(item.id) : item.minClassLevel === option.level)
@@ -3482,6 +3827,7 @@ function recommendLevelUp(entry, actor, rule, catalog, rules) {
       Number(background.includes(b.name.split('（')[0])) - Number(background.includes(a.name.split('（')[0])));
     pick.spells.push(...meta.slice(0,option.metamagicSlots).map(item => item.id));
   }
+  if (option.epicBoon && !option.asi) return null;
   if (option.asi) {
     const priorities = unique([...(original?.primaryAbilities ?? Object.keys(rules.classProgression[name]?.multiclassPrereqs?.allOf ?? {})),...levelAbilities]);
     const first = priorities.find(key => actor.六维属性[key] <= 18);
@@ -3500,18 +3846,23 @@ function recommendLevelUp(entry, actor, rule, catalog, rules) {
 }
 
 function completeLevelUp(entry, selection, rule, catalog, rules) {
+  selection={...selection,subclass:bg3ClassCanonicalSubclass(selection.name,selection.subclass)};
   const actor = workingLevelActor(entry,rules);
-  if (!actor.经验.可用升级 || actor.等级 >= 12) throw new Error('当前没有可用升级。');
+  if (!actor.经验.可用升级 || actor.等级 >= growthLevelLimit(rules)) throw new Error('当前没有可用升级。');
   const career = levelCareerOptions(actor,rule,catalog,rules).find(item => item.name === selection.name);
   if (!career || career.blocked) throw new Error(career?.note || '请选择职业。');
   const options = levelUpOptions(actor,selection.name,catalog,rules,selection.subclass);
-  if (options.subclasses.length && !options.subclasses.some(item => item.name === selection.subclass)) throw new Error('请选择已解锁的子职。');
+  if(selection._respec&&selection.subclass&&/破誓/u.test(selection.subclass)&&!bg3HasRespecOath(actor))throw Error('当前没有既成破誓事实。');
+  if ((options.subclassNeeded || (selection.subclass && selection.subclass !== options.current?.子职)) && !options.subclasses.some(item => item.name === selection.subclass)) throw new Error('只能在首次解锁时选择达到本职门槛的子职。');
   const chosenSpells = unique(selection.spells).map(id => options.availableSpells.find(item => item.id === id));
   const customSpell = canonicalBg3Term(selection.customSpell.trim());
-  const catalogSpell = rules.spellsAndFeatures.find(item => canonicalBg3Term(item.name) === customSpell ||
+  const catalogSpell = rules.spellsAndFeatures.find(item => canonicalBg3Term(item.name) === customSpell || item.plainName === customSpell ||
     (isMetamagic(item) && item.name.split('（')[0] === customSpell));
   if (chosenSpells.some(item => !item) || (catalogSpell && !options.availableSpells.some(item => item.id === catalogSpell.id)))
     throw new Error('法术或战技尚未达到职业等级门槛，或已经掌握。');
+  if (customSpell && !catalogSpell && /〔秘法奥秘〕|[7-9七八九]\s*环/u.test(customSpell)) throw new Error('高环法术与秘法奥秘须从法表选择。');
+  const arcanumChoices=new Map([...chosenSpells,...options.availableSpells.filter(item=>item.id===catalogSpell?.id)].filter(item=>item.arcanum).map(item=>[item.id,item]));
+  if(new Set([...arcanumChoices.values()].map(item=>item.spellLevel)).size!==arcanumChoices.size) throw new Error('每环只能选择一种秘法奥秘。');
   const selectedMetamagic = new Set([...chosenSpells.filter(isMetamagic).map(item => item.id),
     ...(catalogSpell && isMetamagic(catalogSpell) ? [catalogSpell.id] : [])]);
   if (selectedMetamagic.size > options.metamagicSlots ||
@@ -3529,8 +3880,12 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
   let nextSkills = featSkillRanks([...actor.技能熟练, ...skills, ...expertise.map(skill => skill + '（专精）')]);
   let featSpells = [];
   let feat = '';
-  if (options.asi) {
-    if (selection.asiMode === 'ability') {
+  let boonMaxHp = 0;
+  if (options.epicBoon && selection.asiMode === 'epicBoon') {
+    const boon=settleWorkshopBoon(actor,selection,options,rules,abilities,nextSkills);
+    ({feat,abilities,skills:nextSkills,bonusMaxHp:boonMaxHp}=boon);
+  } else if (options.asi || options.epicBoon) {
+    if (options.asi && selection.asiMode === 'ability') {
       const entries = Object.entries(selection.abilityChanges).filter(([,count]) => count !== 0);
       if (![[2],[1,1]].some(pattern => JSON.stringify(pattern) === JSON.stringify(entries.map(([,count]) => count))) ||
         entries.some(([key,count]) => !levelAbilities.includes(key) || abilities[key] + count > 20))
@@ -3538,8 +3893,10 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
       for (const [key,count] of entries) abilities[key] += count;
     } else if (selection.asiMode === 'feat') {
       feat = selection.feat.trim();
+      if ((rules.workshopEpicNames ?? []).some(name => featShortName(name) === featShortName(feat))) throw new Error('传奇恩惠必须通过专用选项获取。');
       if (!feat || actor.已选专长.some(name => featShortName(name) === featShortName(feat))) throw new Error('请选择一项尚未掌握的专长。');
       const item = rules.featsCatalog.find(item => featShortName(item.name) === featShortName(feat));
+      if (options.epicBoon && !item) throw new Error('请选择专长库中已有的选项。');
       if (item) {
         const choice = selection.featChoices?.[item.id] ?? {};
         const missing = missingFeatChoice(rules,item.id,choice,abilities,nextSkills);
@@ -3550,23 +3907,27 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
         featSpells = effects.spells;
         [feat] = effects.names;
       }
-    } else throw new Error('请在属性提升与专长之间选择一项。');
-  }
+    } else throw new Error(options.epicBoon ? '请选择传奇恩惠或适用专长。' : '请在属性提升与专长之间选择一项。');
+  } else if (selection.asiMode === 'epicBoon') throw new Error('该职业等级没有传奇恩惠授予。');
 
   const classes = { ...actor.职业等级, [selection.name]:{
-    等级:options.level, 子职:options.current?.子职 || (options.subclasses.length ? selection.subclass : null),
+    等级:options.level, 子职:options.activeSubclass || options.current?.子职 || null,
   } };
   const level = actor.等级 + 1;
   const pending = actor.经验.可用升级 - 1;
-  const learned = unique([...chosenSpells.map(item => item.name),
-    ...(customSpell ? [catalogSpell ? canonicalBg3Term(catalogSpell.name) : customSpell] : []), ...featSpells]);
+  const learned = unique([...options.fixedFeatures, ...chosenSpells.map(item => item.name+(item.arcanum?bg3ArcanumSuffix:'')),
+    ...(customSpell ? [catalogSpell ? canonicalBg3Term(catalogSpell.name)+(arcanumChoices.has(catalogSpell.id)?bg3ArcanumSuffix:'') : customSpell] : []), ...featSpells]);
   const summary = careerSummary(classes);
   const upgraded = { ...actor, 等级:level, 职业等级:classes,
-    ...upgradedCombatStats(actor,selection.name,classes,abilities,feat,rules),
+    ...upgradedCombatStats({...actor,已掌握法术与特性:[...actor.已掌握法术与特性,...learned]},selection.name,classes,abilities,feat,rules),
     经验:{ ...actor.经验, 可用升级:pending, 升级所需经验:xpThreshold(level+pending,rules) },
     六维属性:abilities, 技能熟练:Object.entries(nextSkills).map(([name,rank]) => rank === 2 ? name + '（专精）' : name),
     已掌握法术与特性:unique([...actor.已掌握法术与特性,...learned]), 已选专长:[...actor.已选专长,...(feat ? [feat] : [])],
   };
+  if (boonMaxHp) {
+    upgraded.生命值.最大+=boonMaxHp;
+    if (upgraded.规则生命上限 !== undefined) upgraded.规则生命上限+=boonMaxHp;
+  }
   if (entry.id === 'player') upgraded.职业与子职 = summary;
   const newSubclass = options.subclasses.length && options.subclassSummary;
   const exclusive = new Map(options.availableSpells.filter(item => item.subclassExclusive).map(item => [item.name,item.summary]));
@@ -3575,8 +3936,388 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
   const note = `${entry.name} 升至 ${level} 级（${summary}）` +
     (newSubclass ? `（子职机制：${newSubclass}）` : '') +
     (learned.length ? '，习得' + [...signature, ...otherLearned].join('、') : '') + (feat ? '，专长：' + feat : '') + '。';
-  return { actor:withCombatHealth(upgraded,entry.id === 'player' ? '生命状态' : '状态'), note };
+  const gainedSkills=Object.fromEntries(Object.entries(nextSkills).filter(([key,rank])=>rank>(featSkillRanks(actor.技能熟练)[key]??0)));
+  const sourced=bg3RecordCareerGrant(bg3KnownFirstBuild(actor,catalog,rules,entry.origin),upgraded,{className:selection.name,fixed:options.fixedFeatures??[],learned:[...chosenSpells.map(x=>x.name+(x.arcanum?bg3ArcanumSuffix:'')),...(customSpell?[catalogSpell?canonicalBg3Term(catalogSpell.name)+(arcanumChoices.has(catalogSpell.id)?bg3ArcanumSuffix:''):customSpell]:[])],featSpells,feat,skills:gainedSkills});
+  const styled=bg3RespecStyleGrant(sourced,selection.name,selection.style,selection.name+':'+options.level);
+  return { actor:withCombatHealth(bg3Race.sync(bg3RetainDormantScribes(styled,rules),actor),entry.id === 'player' ? '生命状态' : '状态'), note };
 }
+
+// The ledger records stable *sources* independently of projected display names.
+const bg3RespecAbilities=['力量','敏捷','体质','智力','感知','魅力'];
+const bg3RespecFields=['已掌握法术与特性','技能熟练','已选专长'];
+const bg3CareerSources=new Set(['初始职业','后续兼职','子职','职业等级','专长','属性提升','职业专精','战斗风格','职业选择能力','法术学习','职业常备法术']);
+const bg3SourceKinds=new Set([...bg3CareerSources,'种族','亚种','出身','法术抄录','装备','消耗品永久增益','剧情永久奖励','临时状态','神话道途接口','DM额外授予','来源待定']);
+const bg3LedgerField='能力来源';
+const bg3Own=(obj,key)=>Object.hasOwn(obj??{},key);
+const bg3Clone=x=>structuredClone(x);
+const bg3SkillName=name=>name.replace(/（专精）$/u,'');
+const bg3SkillRank=name=>name.endsWith('（专精）')?2:1;
+const bg3Sources=(actor)=>Array.isArray(actor?.[bg3LedgerField]?.entries)?actor[bg3LedgerField].entries:[];
+function bg3AddSource(actor,field,name,kind,id,amount=1){
+ if(![...bg3RespecFields,'六维属性'].includes(field)||!bg3SourceKinds.has(kind)||typeof name!=='string'||!name.trim()||
+    typeof id!=='string'||!id.trim()||id.length>240||name.length>240||!Number.isSafeInteger(amount)||!amount||
+    (field==='六维属性'?!bg3RespecAbilities.includes(name)||Math.abs(amount)>30:field==='技能熟练'?![1,2].includes(amount):amount!==1))throw new Error('能力来源凭据无效。');
+ const row={field,name,kind,id,amount};
+ const existing=bg3Sources(actor);
+ if(existing.some(x=>x.field===field&&x.name===name&&x.kind===kind&&x.id===id&&x.amount===amount))return actor;
+ if(existing.length>=1200)throw new Error('能力来源账本超过存档容量。');
+ return {...actor,[bg3LedgerField]:{...actor[bg3LedgerField],version:1,entries:[...existing,row]}};
+}
+function bg3RemoveSource(actor,kind,id){
+ const ledger=actor?.[bg3LedgerField];if(!ledger)return actor;
+ const removed=ledger.entries.filter(x=>x.kind===kind&&x.id===id);
+ if(!removed.length)return actor;
+ const entries=ledger.entries.filter(x=>!removed.includes(x));
+ const next={...actor,[bg3LedgerField]:{...ledger,entries}};
+ for(const field of bg3RespecFields){
+  const names=new Set(removed.filter(x=>x.field===field).map(x=>x.name));
+  if(!names.size)continue;
+  const same=entries.filter(x=>x.field===field);
+  const normalized=field==='技能熟练'?bg3SkillName:x=>x;
+  const base=(actor[field]??[]).filter(name=>!names.has(normalized(name)));
+  for(const name of names){
+   const left=same.filter(x=>x.name===name);
+   if(left.length)base.push(name+(field==='技能熟练'&&left.some(x=>x.amount===2)?'（专精）':''));
+  }
+  next[field]=base;
+ }
+ for(const {field,name,amount} of removed)if(field==='六维属性')
+  next.六维属性={...next.六维属性,[name]:next.六维属性[name]-amount};
+ return next;
+}
+function bg3CarryUnmapped(actor){
+ let next=actor;
+ for(const field of bg3RespecFields)for(const v of actor[field]??[]){
+  const name=field==='技能熟练'?bg3SkillName(v):v, amount=field==='技能熟练'?bg3SkillRank(v):1;
+  if(!bg3Sources(next).some(x=>x.field===field&&x.name===name&&x.amount>=amount)){
+   next=bg3AddSource(next,field,name,'来源待定','legacy-unattributed',amount);
+  }
+ }
+ return next;
+}
+function bg3SeedActor(actor,baseAbilities,grants=[]){
+ let out={...actor,[bg3LedgerField]:{version:1,entries:[],baseAbilities:bg3Clone(baseAbilities)}};
+ for(const row of grants)out=bg3AddSource(out,row.field,row.name,row.kind,row.id,row.amount);
+ return bg3CarryUnmapped(out);
+}
+function bg3RecordCareerGrant(before,after,grant){
+ let out={...after,[bg3LedgerField]:bg3CarryUnmapped(before)[bg3LedgerField]};
+ if(!out[bg3LedgerField])return after;
+ const className=grant.className, classRank=after.职业等级?.[className]?.等级??1;
+ const careerId=className+':'+classRank; const featId=grant.featId??careerId;
+ for(const name of grant.fixed??[])out=bg3AddSource(out,'已掌握法术与特性',name,'职业等级',careerId);
+ for(const [kind,names] of [['法术学习',grant.learned],['专长',grant.featSpells]])
+  for(const name of names??[])out=bg3AddSource(out,'已掌握法术与特性',name,kind,kind==='专长'?featId:careerId);
+ if(grant.feat)out=bg3AddSource(out,'已选专长',grant.feat,'专长',featId);
+ for(const [skill,rank] of Object.entries(grant.skills??{}))
+  out=bg3AddSource(out,'技能熟练',skill,grant.feat?'专长':'职业选择能力',grant.feat?featId:careerId,rank);
+ for(const key of bg3RespecAbilities){
+  const amount=after.六维属性[key]-before.六维属性[key];
+  if(amount)out=bg3AddSource(out,'六维属性',key,grant.feat?'专长':'属性提升',grant.feat?featId:careerId,amount);
+ }
+ return bg3CarryUnmapped(out);
+}
+function bg3NonCareerSnapshot(actor){
+ const normalized=bg3CarryUnmapped(actor),ledger=normalized[bg3LedgerField], entries=bg3Sources(normalized)
+  .filter(x=>!bg3CareerSources.has(x.kind)||(x.kind==='专长'&&x.id.startsWith('opening:')))
+  // An absent temporary/mod/equipment display item is not automatically re-awarded.
+  .filter(x=>x.field==='六维属性'||x.kind==='法术抄录'||(actor[x.field]??[]).some(n=>(x.field==='技能熟练'?bg3SkillName(n):n)===x.name));
+ const statOffsets={};
+ for(const key of bg3RespecAbilities){
+  const base=ledger?.baseAbilities?.[key];
+  const all=(ledger?.entries??[]).filter(x=>x.field==='六维属性'&&x.name===key);
+  statOffsets[key]=Number.isInteger(base)?(actor.六维属性[key]-base-all.reduce((sum,x)=>sum+x.amount,0)):0;
+ }
+ return {entries,statOffsets};
+}
+function bg3Projection(ledger,field){
+ const relevant=ledger.filter(x=>x.field===field), byName=new Map();
+ for(const x of relevant)byName.set(x.name, Math.max(byName.get(x.name)??0,x.amount));
+ return [...byName].map(([name,amount])=>name+(field==='技能熟练'&&amount===2?'（专精）':''));
+}
+function bg3RespecSharedResource(original,next,savedMissing={},savedVisible={},group=name=>name){
+ const entries=Object.entries(next??{}),deficits={...savedMissing},visible={};
+ for(const [name,row] of Object.entries(original??{}))if(Number.isInteger(row?.上限)&&Number.isInteger(row?.剩余)){
+  const key=group(name), used=Math.max(0,row.上限-row.剩余);
+  const prior=bg3Own(savedMissing,key)?savedMissing[key]:used;
+  const priorVisible=bg3Own(savedVisible,key)?savedVisible[key]:used;
+  deficits[key]=Math.max(0,prior+used-priorVisible);
+ }
+ return {values:Object.fromEntries(entries.map(([name,row])=>{
+  const key=group(name),old=bg3Own(deficits,key)?deficits[key]:0;
+  visible[key]=Math.min(row.上限,old);
+  return [name,{...row,剩余:Math.max(0,row.上限-old)}];
+ })),defs:deficits,visible};
+}
+function bg3FinalStillKnowsFocus(actor, entry, specRoutes) {
+ const names=[entry.zh,entry.en];
+ // A directly retained spell (e.g. race or DM separate grant) still holds.
+ if((actor?.已掌握法术与特性??[]).some(x=>typeof x==='string'&&names.some(n=>x===n||x.startsWith(n+'（')||x.startsWith(n+' ('))))return true;
+ if(![5302,5318].includes(entry.uid))return true; // Do not remove unmodeled routes.
+ const career=r22aSpecClass(actor,entry.uid,specRoutes);
+ if(!career||career.等级<entry.rank)return false;
+ if(entry.branch===null)return true;
+ const choice=actor.玩家职业专精;
+ if(entry.uid===5318)return choice?.恶魔猎手===entry.branch;
+ const rune=choice?.黑锋符文;
+ return rune?.符文===entry.branch&&['主手','副手'].includes(rune?.栏位)&&
+  r22aRuneIdentity(actor.穿戴?.[rune.栏位])===rune.武器;
+}
+function bg3FinalPruneFocus(before,after, rows, specRoutes) {
+ const focus=before?.专注;
+ if(!focus?.名称||after?.专注?.名称!==focus.名称||focus.来源!==focus.名称||
+    focus.结束条件!=='最长1分钟；停止专注、专注被打断或另起专注即止')return after;
+ const entry=rows.find(x=>[x.zh,x.en].includes(focus.名称));
+ if(!entry||!bg3FinalStillKnowsFocus(before,entry,specRoutes)||bg3FinalStillKnowsFocus(after,entry,specRoutes))return after;
+ return {...after,专注:null};
+}
+const bg3ClassFocusRows=[{"uid":5302,"rank":3,"zh":"吸血鬼之血","en":"Vampiric Blood","branch":"鲜血"},{"uid":5318,"rank":5,"zh":"眼棱","en":"Eye Beam","branch":"浩劫"}];
+function bg3FinishRespec(actor,preview,{rules,actorId='player',gear}={},api){
+ const visibleMissing=Math.max(0,(actor.生命值?.最大??1)-(actor.生命值?.当前??1));
+ const newHp=preview.生命值,oldHp=actor.生命值??{最大:actor.规则生命上限??newHp.最大,临时:0};
+ const originalRuleMax=actor.规则生命上限??oldHp.最大;
+ const hpAdjustment=oldHp.最大-originalRuleMax;
+ const maximum=Math.max(1,newHp.最大+hpAdjustment), oldLedger=actor[bg3LedgerField];
+ const upkeep=oldLedger?.debt;
+ const missing=Math.max(0,(upkeep?.hp??visibleMissing)+visibleMissing-(upkeep?.visibleMissing??visibleMissing));
+ const slots=bg3RespecSharedResource(actor.法术位,preview.法术位,upkeep?.slots,upkeep?.visibleSlots,name=>name.startsWith('契约法术位')?'契约法术位':name);
+ const pools=bg3RespecSharedResource(actor.职业资源,preview.职业资源,upkeep?.pools,upkeep?.visiblePools);
+ const allowedKeep=Object.fromEntries(Object.entries(actor.职业资源??{}).filter(([name])=>
+    !bg3Own(preview.职业资源,name)&&!api.isCareerPool(name,rules,actor)));
+ const guardedPools={...allowedKeep,...pools.values};
+ // Start from the real sheet; copy only validated rebuilt mechanical fields.
+ const next={...actor,职业等级:preview.职业等级,等级:actor.等级,六维属性:preview.六维属性,
+  技能熟练:preview.技能熟练,已掌握法术与特性:preview.已掌握法术与特性,已选专长:preview.已选专长,
+
+  生命值:{...newHp,最大:maximum,当前:oldHp.当前===0?0:Math.max(1,maximum-missing),临时:oldHp.临时??0},
+  规则生命上限:preview.规则生命上限,法术位:slots.values,职业资源:guardedPools,
+  [bg3LedgerField]:{...preview[bg3LedgerField],debt:{slots:slots.defs,pools:pools.defs,visibleSlots:slots.visible,visiblePools:pools.visible,hp:missing,visibleMissing:oldHp.当前===0?maximum:Math.min(maximum-1,missing)}},
+  经验:actor.经验};
+
+ if(actorId==='player') next.职业与子职=api.summary(preview.职业等级);
+ if(actor.玩家职业专精) next.玩家职业专精=api.specialisms(actor,preview);
+ if(gear) Object.assign(next,api.armor(actor,next,gear));
+ const status=actorId==='player'?'生命状态':'状态';
+ return oldHp.当前===0?{...next,[status]:actor[status]}:api.health(next,status);
+}
+
+
+
+
+
+
+const bg3RespecStyles=[
+ {id:'archery',name:'箭术'}, {id:'defense',name:'防御'}, {id:'dueling',name:'决斗'},
+ {id:'great_weapon',name:'巨武器战斗'}, {id:'protection',name:'保护'}, {id:'two_weapon',name:'双武器战斗'}
+];
+function bg3RespecStyleOptions(className,rank,subclass=''){
+ const clsAllowed=className==='战士'&&(rank===1||rank===10&&subclass==='冠军勇士')?null:
+  className==='游侠'&&rank===2?['archery','defense','dueling','two_weapon']:
+  className==='圣武士'&&rank===2?['defense','dueling','great_weapon','protection']:false;
+ return clsAllowed===false?[]:bg3RespecStyles.filter(row=>!clsAllowed||clsAllowed.includes(row.id));
+}
+function bg3RespecStyleName(row){return '战斗风格：'+row.name;}
+function bg3RespecStyleGrant(actor,name,style,ref){
+ if(!style)return actor;
+ const current=actor.职业等级[name], rows=bg3RespecStyleOptions(name,current.等级,current.子职);
+ const row=rows.find(x=>x.id===style);
+ if(!row)throw Error('当前本职业等级没有这项战斗风格。');
+ const label=bg3RespecStyleName(row);
+ if(actor.已掌握法术与特性.includes(label))throw Error('请另选一项尚未掌握的战斗风格。');
+ return bg3AddSource({...actor,已掌握法术与特性:[...actor.已掌握法术与特性,label]},
+  '已掌握法术与特性',label,'战斗风格',ref);
+}
+function bg3OpeningFeatOptions(actor,rules){
+ const options=(rules.featsCatalog??[]).filter(x=>Number.isSafeInteger(x.cost)&&x.cost>=0);
+ const currency=actor?.能力来源?.openingFeatBudget;
+ const current=bg3Sources(actor).filter(row=>row.field==='已选专长'&&row.kind==='专长'&&row.id.startsWith('opening:'));
+ if(currency)return {maxCount:currency.count,maxCost:currency.cost,ancestryDiscount:currency.ancestryDiscount,current,options};
+ const match=current.map(row=>options.find(feat=>feat.id===row.id.slice(8)||featShortName(feat.name)===featShortName(row.name)));
+ return {maxCount:match.filter(Boolean).length,maxCost:match.reduce((x,y)=>x+(y?.cost??0),0),ancestryDiscount:false,current,options};
+}
+function bg3RetainDormantScribes(actor,rules){
+ const entries=bg3Sources(actor),known=new Set((actor.已掌握法术与特性??[]));
+ const wiz=actor.职业等级?.法师?.等级??0;
+ for(const source of entries.filter(row=>row.field==='已掌握法术与特性'&&row.kind==='法术抄录')){
+  const spell=(rules.spellsAndFeatures??[]).find(x=>(x.id===source.id||x.name===source.name)&&x.name===source.name);
+  const valid=Boolean(wiz&&spell?.classes?.includes('法师')&&Number.isInteger(spell.spellLevel)&&spell.spellLevel>=1&&spell.spellLevel<=Math.min(9,Math.ceil(wiz/2)));
+  const other=entries.some(row=>row.field===source.field&&row.name===source.name&&row.kind!=='法术抄录');
+  if(valid)known.add(source.name);
+  else if(!other)known.delete(source.name);
+ }
+ return {...actor,已掌握法术与特性:[...known]};
+}
+function bg3ReconcileRespecSpecialisms(actor,preview,selected,gear){
+ const keep=bg3RespecAPI.specialisms(actor,preview);
+ for(const key of Object.keys(selected??{}))if(!['恶魔猎手','黑锋符文'].includes(key))throw Error('未知的职业专精。');
+ if(selected?.恶魔猎手){
+  if(!r22aSpecClass(preview,5318,r22aSpecRoutes)||!r22aSpecOptions[5318].labels.includes(selected.恶魔猎手))
+   throw Error('请选择实际已解锁的恶魔猎手专精。');
+  keep.恶魔猎手=selected.恶魔猎手;
+ }
+ if(selected?.黑锋符文){
+  const {符文,栏位}=selected.黑锋符文;
+  const worn=actor.穿戴?.[栏位];
+  if(!r22aSpecClass(preview,5302,r22aSpecRoutes)||!r22aSpecOptions[5302].labels.includes(符文)||
+    !['主手','副手'].includes(栏位)||!r22aRuneIdentity(worn)||!r22aWornMelee(worn))throw Error('黑锋符文需要实际装备的已知近战武器。');
+  keep.黑锋符文={符文,栏位,武器:r22aRuneIdentity(worn),角色等级:preview.等级};
+ }
+ return Object.keys(keep).length?keep:undefined;
+}
+
+
+
+const bg3RespecAPI={
+ summary:careerSummary,health:withCombatHealth,
+ isCareerPool(name,rules,actor){
+  return Object.values(rules.classResourceTemplates??{}).flat().some(row=>row.name===name)||
+    Boolean(bg3ArcanumPoolRank(name))||name===rules.featSubChoices?.lucky?.resourceGrant?.name;
+ },
+ specialisms(actor,preview){
+  const rows=actor.玩家职业专精??{}, keep={};
+  if(r22aSpecClass(preview,5318,r22aSpecRoutes)&&rows.恶魔猎手) keep.恶魔猎手=rows.恶魔猎手;
+  if(r22aSpecClass(preview,5302,r22aSpecRoutes)&&rows.黑锋符文) keep.黑锋符文=rows.黑锋符文;
+  if(r22aSpecClass(preview,5302,r22aSpecRoutes)&&rows.长休可铭刻日!==undefined) keep.长休可铭刻日=rows.长休可铭刻日;
+  return keep;
+ },
+ armor(actor,next,gear){
+  if(!actor.穿戴)return {护甲待确认:true};
+  const oldAc=equipmentAc(actor,gear,actor.穿戴), newAc=equipmentAc(next,gear,actor.穿戴);
+  if(oldAc===null||newAc===null||actor.护甲待确认||!Number.isInteger(actor.护甲等级))return {护甲待确认:true};
+  return {护甲等级:Math.max(1,Math.min(35,actor.护甲等级-oldAc+newAc)),护甲待确认:false};
+ }
+};
+function bg3CheckRespecActor(actor,rules){
+ const rank=actor?.等级;
+ if(!Number.isInteger(rank)||rank<1||rank>growthLevelLimit(rules)||Object.values(actor.职业等级??{}).reduce((a,x)=>a+x.等级,0)!==rank)
+  throw new Error('该角色没有完整、可核对的职业等级。');
+}
+function bg3KnownFirstBuild(actor,catalog,rules,originId){
+ if(actor?.能力来源||actor?.等级!==1||!actor.六维属性||!originId)return actor;
+ const className=Object.keys(actor.职业等级??{})[0];
+ const classPlan=rules.classProgression[className];
+ const custom=catalog.nonOriginCompanionBuilds??{};
+ const nonOrigins=Array.isArray(custom)?custom:Object.entries(custom).map(([id,entry])=>({...entry,id}));
+ const origins=[...(catalog.originCharacters??[]),...nonOrigins];
+ const preset=origins.find(x=>x.id===originId&&levelClassName(x.className??'')===className);
+ if(!preset||!classPlan)return actor;
+ const seeded=(rules.spellsAndFeatures??[]).filter(x=>preset.spellIds?.includes(x.id)).map(x=>x.name);
+ const starters=new Set([...seeded,...(Array.isArray(preset.spells)?preset.spells:[]),...(classPlan.freeStartingCantrips??[]),...(classPlan.fixedFeaturesByLevel?.[1]??[])]);
+ const records=[];
+ for(const n of actor.已掌握法术与特性??[])if(starters.has(n))records.push({field:'已掌握法术与特性',name:n,kind:'初始职业',id:'verified-preset:'+originId+':'+className});
+ // The origin preset lists skills, but does not assign each to ancestry, background, or class.
+ // Treat them as original construction choices, not confirmed ancestry powers.
+ for(const n of actor.技能熟练??[])if(preset.skills?.includes(bg3SkillName(n)))records.push({field:'技能熟练',name:bg3SkillName(n),
+  amount:bg3SkillRank(n),kind:'初始职业',id:'verified-preset:'+originId+':'+className});
+ const base=Object.fromEntries(bg3RespecAbilities.map(k=>[k,preset.abilities?.[k]??actor.六维属性[k]]));
+ return bg3SeedActor(actor,base,records);
+}
+
+function bg3HasRespecOath(actor){return !!(actor.能力来源?.formerOathbreaker||/破誓/u.test(actor.职业等级?.圣武士?.子职??''));}
+function bg3StartRespec({actor,draft,catalog,rules,actorId='player'}){
+ actor=bg3KnownFirstBuild(actor,catalog,rules,actorId==='player'?actor.原作起源ID:actorId.replace(/^companion:/u,''));
+ bg3CheckRespecActor(actor,rules);
+ const name=draft.className, classInfo=catalog.classes.find(c=>levelClassName(c.name)===name), prog=rules.classProgression?.[name];
+ if(!classInfo||!prog||/^自定义/u.test(name))throw new Error('请选择已有完整成长表的职业。');
+ const subclass=bg3ClassCanonicalSubclass(name,draft.subclass)||null, subRank=subclass&&alpha2WorkshopUnlock(rules,name,subclass);
+ if(subclass&&(!classInfo.subclasses?.some(x=>x.name===subclass)||!Number.isInteger(subRank)))
+  throw new Error('子职未开放或不属于当前职业。');
+ if(subclass&&/破誓/u.test(subclass)&&!bg3HasRespecOath(actor))throw new Error('破誓是已成立的剧情结果，不由洗点授予。');
+ if(!subclass&&classInfo.subclasses?.some(x=>alpha2WorkshopUnlock(rules,name,x.name)===1))
+  throw new Error('请选择本职业一级即获得的子职。');
+ const score=draft.abilities, costs={8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9};
+ const bonus=draft.bonuses??{}, bonusValues=Object.values(bonus);
+ if(!score||Object.keys(score).length!==6||bg3RespecAbilities.some(key=>!bg3Own(costs,score[key]))||
+    bg3RespecAbilities.reduce((sum,key)=>sum+costs[score[key]],0)>27||
+    bonusValues.length>2||new Set(bonusValues).size!==bonusValues.length||
+    Object.entries(bonus).some(([key,value])=>!bg3RespecAbilities.includes(key)||![1,2].includes(value)))
+    throw new Error('基础属性使用 27 点购点（单项 8–15），可分配 +2 和 +1 到不同属性。');
+ const base=Object.fromEntries(bg3RespecAbilities.map(k=>[k,score[k]+(bonus[k]??0)]));
+ const kept=bg3NonCareerSnapshot(actor);
+ const prior=actor[bg3LedgerField]?.baseAbilities;
+ const featBudget=bg3OpeningFeatOptions(actor,rules);
+ const replacingFeats=draft.replaceOpeningFeats===true;
+ if(replacingFeats)kept.entries=kept.entries.filter(x=>!(x.kind==='专长'&&x.id.startsWith('opening:')));
+ const permanent=Object.fromEntries(bg3RespecAbilities.map(key=>[key,kept.statOffsets[key]+kept.entries
+   .filter(x=>x.field==='六维属性'&&x.name===key).reduce((a,x)=>a+x.amount,0)]));
+ // Imported sheets with no ability provenance may be rebuilt only if the level-one attributes are source-verified.
+ if(!prior&&actor.等级>1)throw new Error('该角色缺少旧构筑来源凭据，暂不能安全拆除旧职业能力。');
+ const proposed=Object.fromEntries(bg3RespecAbilities.map(k=>[k,base[k]+permanent[k]]));
+ if(Object.values(proposed).some(x=>x<1||x>30))throw new Error('保留的属性调整超出卡内范围，请先核对来源。');
+ const picks=draft.skills??[], known=new Set(rules.skills.map(s=>s.name));
+ const ranks=Object.fromEntries(picks.map(x=>[bg3SkillName(x),bg3SkillRank(x)]));
+ if(picks.length!==Object.keys(ranks).length||picks.some(x=>!known.has(bg3SkillName(x)))||
+    picks.length>(prog.startingSkillCount??2)+2||Object.values(ranks).filter(x=>x===2).length>(prog.startingExpertiseCount??0))
+  throw new Error('技能熟练或专精超出一级用量。');
+ const classes={[name]:{等级:1,子职:subclass}};
+
+ const picksFeat=replacingFeats?(draft.featIds??[]):[],featChoices=draft.featChoices??{};
+ const featRows=picksFeat.map(id=>featBudget.options.find(item=>item.id===id));
+ const featCosts=featRows.map(x=>x?.cost??Infinity);
+ const price=featCosts.reduce((a,b)=>a+b,0)-(featBudget.ancestryDiscount?Math.max(0,...featCosts):0);
+ if(new Set(picksFeat).size!==picksFeat.length||picksFeat.length>featBudget.maxCount||featRows.some(x=>!x)||price>featBudget.maxCost)
+  throw Error('请选择开局来源实际已获得、且费用未超原额度的专长。');
+ const effects=featEffects(rules,picksFeat,featChoices,proposed,ranks);
+ for(const id of picksFeat){
+  const need=missingFeatChoice(rules,id,featChoices[id]??{},effects.abilities,effects.skills);
+  if(need)throw Error(need);
+ }
+ const chosen=(draft.spells??[]).map(id=>rules.spellsAndFeatures.find(x=>x.id===id));
+ const max=prog.startingLimits??{}, counts={};
+ if(new Set(draft.spells??[]).size!==chosen.length||chosen.some(x=>!x||!x.classes?.includes(name)||(x.minClassLevel??1)>1||
+     (x.spellLevel??0)>1||Boolean(x.subclasses?.length&&(subRank!==1||!x.subclasses.includes(levelClassName(subclass??''))))||
+     ((counts[x.category]=(counts[x.category]??0)+1)>(max[x.category]??0))))
+  throw new Error('选择的法术不符合一级职业、子职或配额。');
+ const records=[...kept.entries];
+ const grant=(field,name_,kind,id,amount=1)=>records.push({field,name:name_,kind,id,amount});
+ for(const item of chosen)grant('已掌握法术与特性',item.name,item.subclasses?.length?'子职':'法术学习',item.id);
+ for(const fixed of [...(prog.freeStartingCantrips??[]),...(prog.fixedFeaturesByLevel?.[1]??[])])
+  grant('已掌握法术与特性',fixed,'初始职业',name+':1');
+
+ for(const [skill,rank] of Object.entries(ranks))if(rank)grant('技能熟练',skill,'职业选择能力',name+':1',rank);
+ for(const [skill,rank] of Object.entries(effects.skills))if(rank>(ranks[skill]??0))grant('技能熟练',skill,'专长','opening:feat-effects',rank);
+ for(const feat of effects.names){
+  const id=featRows.find(x=>featShortName(x.name)===featShortName(feat))?.id??feat;
+  grant('已选专长',feat,'专长','opening:'+id);
+ }
+ for(const spell of effects.spells)grant('已掌握法术与特性',spell,'专长','opening:feat-effects');
+ for(const key of bg3RespecAbilities)if(effects.abilities[key]!==proposed[key])
+  grant('六维属性',key,'专长','opening:feat-effects',effects.abilities[key]-proposed[key]);
+ for(const key of bg3RespecAbilities){
+  const untracked=kept.statOffsets[key];
+  if(untracked)grant('六维属性',key,'来源待定','respec-audited-residual',untracked);
+ }
+ const learned=bg3Projection(records,'已掌握法术与特性'), feats=bg3Projection(records,'已选专长');
+
+ const start=initialCombatStats(name,classes,effects.abilities,feats,[],rules,actor.种族);
+ const entry=bg3SeedActor({...actor,...start,...combatPools(classes,effects.abilities,rules,{已掌握法术与特性:learned},feats),
+  等级:1,职业等级:classes,六维属性:effects.abilities,技能熟练:bg3Projection(records,'技能熟练'),已掌握法术与特性:learned,
+  已选专长:feats,经验:{当前经验:0,可用升级:actor.等级-1,升级所需经验:xpThreshold(actor.等级,rules)}},base,records);
+ entry.能力来源.openingFeatBudget={count:featBudget.maxCount,cost:featBudget.maxCost,ancestryDiscount:featBudget.ancestryDiscount};
+ if(bg3HasRespecOath(actor))entry.能力来源.formerOathbreaker=true;
+ return bg3RetainDormantScribes(bg3RespecStyleGrant(entry,name,draft.style,name+':1'),rules);
+}
+function bg3RebuildRespec(args){
+ const {actor,draft,catalog,rules,multiclassRule=freeMulticlass,actorId='player',gear}=args;
+ let preview=bg3StartRespec(args);
+ if(!Array.isArray(draft.levels)||draft.levels.length!==actor.等级-1)
+   throw new Error('尚有等级未分配。');
+ for (const pick of draft.levels){
+  if(!pick||typeof pick.name!=='string')throw new Error('缺少职业升级选择。');
+  preview=completeLevelUp({id:actorId,name:actor.姓名??actorId,actor:preview},
+    {...newLevelSelection(pick.name),...pick,_respec:true},multiclassRule,catalog,rules).actor;
+ }
+ if(preview.等级!==actor.等级||Object.values(preview.职业等级).reduce((x,p)=>x+p.等级,0)!==actor.等级)
+  throw new Error('重构结束的等级不相符。');
+
+ const next=bg3FinishRespec(actor,preview,{rules,actorId,gear},bg3RespecAPI);
+ const chosen=bg3ReconcileRespecSpecialisms(actor,preview,draft.specialisms,gear);
+ if(chosen)next.玩家职业专精=chosen;else delete next.玩家职业专精;
+ return bg3Race.sync(bg3FinalPruneFocus(actor,next,bg3ClassFocusRows,r22aSpecRoutes),actor);
+}
+
+
+
 
 const levelDialogId = 'bg3-level-workshop';
 const levelWriteLock = Symbol.for('bg3-level-write');
@@ -3667,14 +4408,14 @@ function experienceWidget(entry, milestoneControls) {
   meter.value = xp.升级所需经验 ? Math.min(xp.当前经验,meter.max) : 1;
   meter.setAttribute('aria-label',entry.name + '的经验');
   panel.append(text,meter);
-  if (xp.可用升级 > 0 && actor.等级 < 12) {
+  if (xp.可用升级 > 0 && actor.等级 < growthLevelLimit(levelRules)) {
     const upgrade = levelAction(`✦ 可升级 (+${xp.可用升级})`,() => openLevelWorkshop(entry.id));
     upgrade.className = 'level-available';
     upgrade.disabled = !canWriteLevel();
     panel.append(upgrade);
   }
   milestoneControls?.replaceChildren();
-  if (actor.等级 + xp.可用升级 < 12) {
+  if (actor.等级 + xp.可用升级 < growthLevelLimit(levelRules)) {
     const milestone = levelAction('里程碑直升 +1',() => grantLevelMilestone(entry.id));
     milestone.disabled = !canWriteLevel();
     milestone.title = milestone.disabled ? '请在可写的最新聊天楼层操作' : '保留经验，增加一次可用升级';
@@ -3777,7 +4518,11 @@ function workshopCareers(panel,actor,rule) {
       refreshWorkshop();
     });
     control.prepend(createClassIcon(career.name));
-    control.append(levelNode('small', career.note || (career.owned ? '继续升职' : Object.keys(actor.职业等级).length ? '＋ 兼职' : '确定主职')));
+    const ownedRank=actor.职业等级[career.name]?.等级 ?? 0;
+    control.append(levelNode('small',career.note || (career.owned ? `本职 ${ownedRank} → ${ownedRank+1} 级` : Object.keys(actor.职业等级).length ? '＋ 兼职 · 从本职 1 级开始' : '确定主职')));
+    const classLabel=levelCatalog.classes.find(row=>levelClassName(row.name)===career.name)?.name??career.name;
+    const origin=classLabel.startsWith(career.name+'（') ? classLabel.slice(career.name.length+1,-1) : '';
+    if(origin)control.append(levelNode('small',origin));
     control.disabled = career.blocked;
     control.dataset.focusKey = career.name;
     control.setAttribute('aria-pressed', String(career.name === levelSelection.name));
@@ -3788,13 +4533,14 @@ function workshopCareers(panel,actor,rule) {
 
 function workshopSubclass(panel,actor,options) {
   if (!options.subclasses.length) {
-    panel.append(levelNode('p',options.current?.子职 ? '现有子职：' + options.current.子职 : '本级暂无子职选择。'));
+    panel.append(levelNode('p',options.pendingSubclass ? '预选子职尚未解锁。' : options.activeSubclass ? '现有子职：' + options.activeSubclass : '本级暂无子职选择。'));
     return;
   }
   const grid = levelNode('div');
   grid.className = 'level-careers';
+  if (options.subclassFirstUnlock) panel.append(levelNode('p','这一级首次解锁子职，可以保留预选，也可以改选已达门槛的子职。'));
   for (const subclass of options.subclasses) {
-    const control = levelAction(subclass.name,() => {
+    const control = levelAction(subclass.displayName??subclass.name,() => {
       levelSelection.subclass = subclass.name;
       const next = levelUpOptions(actor,levelSelection.name,levelCatalog,levelRules,subclass.name);
       const available = new Set(next.availableSpells.map(item => item.id));
@@ -3807,7 +4553,7 @@ function workshopSubclass(panel,actor,options) {
     control.title = subclass.summary;
     control.dataset.focusKey = subclass.name;
     control.append(levelNode('small',subclass.summary));
-    control.setAttribute('aria-pressed',String(subclass.name === levelSelection.subclass));
+    control.setAttribute('aria-pressed',String(subclass.name === options.activeSubclass));
     grid.append(control);
   }
   panel.append(grid);
@@ -3824,7 +4570,7 @@ function workshopSubclassCard(panel,options) {
 
 function workshopSpells(panel,actor,options) {
   if (options.metamagicSlots) panel.append(levelNode('p',`术士超魔 · 当前可习得 ${options.metamagicSlots} 项。施放时消耗术法点。`));
-  const levels = [['','全部法术与战技'],['0','戏法'],...[1,2,3,4,5,6].map(n => [String(n),n + ' 环']),['feature','战技与特性']];
+  const levels = [['','全部法术与战技'],['0','戏法'],...[1,2,3,4,5,6,7,8,9].map(n => [String(n),n + ' 环']),['feature','战技与特性']];
   panel.append(levelDropdown('筛选法表',levels,levelSpellFilter,value => {
     levelSpellFilter = value;
     refreshWorkshop();
@@ -3836,7 +4582,7 @@ function workshopSpells(panel,actor,options) {
     (levelSpellFilter === 'feature' ? item.category === 'feature' || item.spellLevel == null :
       item.category !== 'feature' && String(item.spellLevel) === levelSpellFilter))) {
     const label = (spell.spellLevel ? spell.spellLevel + ' 环 · ' : '') + spell.name +
-      (spell.minClassLevel === options.level ? ' · 本级解锁' : '');
+      (spell.minClassLevel === options.level ? ' · 本级解锁' : '') + (spell.arcanum ? ' · 秘法奥秘' : '');
     const header = levelNode('span',label);
     if (spell.subclassExclusive || spell.subclassBonus) {
       const badge = levelNode('span', spell.subclassExclusive ? '★ 子职专属' : '★ 子职拓展法表');
@@ -3886,12 +4632,15 @@ function workshopSkills(panel,actor,isExpertise,limit) {
 }
 
 function workshopAsi(panel,actor,options) {
-  if (!options.asi) { panel.append(levelNode('p','本级没有属性提升或专长选择。')); return; }
-  panel.append(levelDropdown('选择一种授予',[['','请选择'],['ability','属性提升'],['feat','习得专长']],levelSelection.asiMode,value => {
+  if(levelSelection?.name==="血猎手"&&options.epicBoon&&(actor.职业等级?.血猎手?.等级??0)===18)
+    panel.append(levelNode("p","本卡改编：血猎手本职19级采用传奇恩惠；Matt Mercer 原版为属性值提升。"));
+  if (!options.asi && !options.epicBoon) { panel.append(levelNode('p','本级没有属性提升或专长选择。')); return; }
+  panel.append(levelDropdown('选择一种授予',[['','请选择'],...(options.asi?[['ability','属性提升']]:[]),...(options.epicBoon?[['epicBoon','传奇恩惠']]:[]),['feat','习得专长']],levelSelection.asiMode,value => {
     levelSelection.asiMode = value;
     refreshWorkshop();
     getLevel('level-asi-mode').focus();
   },'level-asi-mode'));
+  if (options.epicBoon && levelSelection.asiMode === 'epicBoon') { renderWorkshopBoon(panel,actor); return; }
   if (levelSelection.asiMode === 'feat') {
     const customFeat = levelInput('或手写自定义专长',levelSelection.feat,value => { levelSelection.feat = value; });
     customFeat.querySelector('input').addEventListener('change',() => {
@@ -3902,7 +4651,7 @@ function workshopAsi(panel,actor,options) {
       !actor.已选专长.some(name => featShortName(name) === featShortName(item.name))).map(item => [item.name,item.name + (options.recommendedFeats.includes(item.id) ? ' · ★ 子职推荐' : '')])],levelSelection.feat,value => {
       levelSelection.feat = value; levelSelection.featChoices = {}; refreshWorkshop(); getLevel('level-feat').focus();
     },'level-feat'),
-    customFeat);
+    ...(options.epicBoon?[]:[customFeat]));
     const item = levelRules.featsCatalog.find(item => featShortName(item.name) === featShortName(levelSelection.feat));
     if (item) {
       const skills = featSkillRanks([...actor.技能熟练,...levelSelection.skills,
@@ -3932,7 +4681,403 @@ function workshopAsi(panel,actor,options) {
   }
 }
 
+let respecUI = null;
+let respecSaving = false;
+const respecAttrs = ['力量','敏捷','体质','智力','感知','魅力'];
+const respecClassLine = actor => Object.entries(actor?.职业等级 ?? {}).map(([name,row]) => name+' '+row.等级+'级'+(row.子职?' · '+row.子职:'')).join(' / ') || actor?.职业与子职 || '未选择职业';
+const respecEnv = () => ({messageId,swipeId:hudSwipeId()});
+function respecArgs(ctx,draft=ctx.draft) {
+  return {actor:ctx.target.actor,actorId:ctx.target.id,draft,catalog:levelCatalog,rules:levelRules,multiclassRule:ctx.rule};
+}
+function respecResetStep(ctx) {
+  const main = Object.keys(ctx.preview?.职业等级 ?? {})[0];
+  levelSelection = newLevelSelection(main);
+  levelSpellFilter = '';
+  levelStage = 0;
+}
+async function respecWrite(action) {
+  const result = await saveHudChange(state => bg3Withers.transition(state,action,{
+    ...respecEnv(),
+    rebuild:({actor,actorId,draft})=>bg3RebuildRespec({actor,actorId,draft,catalog:levelCatalog,rules:levelRules,
+      multiclassRule:state.世界与场景.兼职规则,gear:adventureEquipment})
+  }),undefined,undefined,undefined,undefined,true);
+  return result;
+}
+let respecChooseTarget = false;
+function renderRespecCamp(state) {
+  const pane=adventure('hud-camp');
+  if(!pane || !state?.主角)return;
+  let card=adventure('camp-withers-respec');
+  const status=bg3Withers.status(state);
+  if(!status.visible && !status.transaction){if(card)card.hidden=true;return;}
+  if(!card){
+    card=levelNode('section');card.id='camp-withers-respec';card.className='hud-section';
+    adventure('camp-roster')?.before(card);
+  }
+  card.hidden=false;
+  card.replaceChildren(levelNode('h3','守墓人'));
+  const isLocal=tx=>tx?.messageId===messageId && tx.swipeId===hudSwipeId();
+  const tx=isLocal(status.transaction)?status.transaction:null;
+  const start=levelAction(tx?'继续洗点':'打开洗点',()=>{
+    if(respecSaving || !canWriteLevel())return;
+    const latest=levelState(),current=bg3Withers.status(latest);
+    if(!current.available)return;
+    if(isLocal(current.transaction)){
+      const target=current.targets.find(item=>item.id===current.transaction.targetId);
+      if(target) openRespecWorkshop(latest,target,current.transaction,current.cost);
+      return;
+    }
+    respecChooseTarget=true;
+    renderRespecTargetPicker();
+    const dialog=getLevel(levelDialogId);
+    if(!dialog.open)dialog.showModal();
+  });
+  start.disabled=respecSaving||!canWriteLevel()||!status.available;
+  start.setAttribute('aria-haspopup','dialog');
+  card.append(start,levelNode('p','更换职业 · '+status.cost+' 金币'));
+  if(!status.available)card.append(levelNode('p',status.reason));
+  if(tx&&(!status.available||!status.targets.some(row=>row.id===tx.targetId))) {
+    const cancel=levelAction('取消洗点',async()=>{
+      if(respecSaving)return;
+      cancel.disabled=true;respecSaving=true;
+      try{await respecWrite({type:'cancel',id:tx.id});actionStatus('已取消洗点。');}
+      catch(error){actionStatus(error.message);}
+      finally{respecSaving=false;renderRespecCamp(levelState());}
+    });
+    cancel.disabled=!canWriteLevel();
+    card.append(cancel);
+  }
+}
+
+function renderRespecTargetPicker() {
+  const state=levelState(),status=bg3Withers.status(state);
+  const picker=getLevel('level-actor'),panel=getLevel('level-content');
+  const prior=picker.value;
+  const selected=status.targets.find(row=>row.id===prior)??status.targets[0];
+  picker.disabled=respecSaving;
+  picker.replaceChildren(...status.targets.map(row=>{
+    const opt=levelNode('option',row.name+' · '+row.actor.等级+'级');
+    opt.value=row.id;return opt;
+  }));
+  picker.value=selected?.id??'';
+  getLevel('level-title').textContent='守墓人 · 洗点';
+  getLevel('level-caption').textContent='服务费用 '+status.cost+' 金币 · 持有 '+status.coins+' 金币';
+  getLevel('level-recommend').hidden=true;
+  getLevel('level-stages').replaceChildren();
+  const confirm=getLevel('level-confirm');
+  confirm.textContent='重新构筑';
+  confirm.disabled=respecSaving||!status.available||!selected||!canWriteLevel();
+  const close=getLevel('level-close');close.textContent='取消';close.disabled=respecSaving;
+  panel.replaceChildren(levelNode('p','原构筑：'+respecClassLine(selected?.actor)));
+  if(!status.available)panel.append(levelNode('p',status.reason));
+  if(status.coins<status.cost)panel.append(levelNode('p','金币不足，仍可预览构筑。'));
+}
+
+async function beginRespecTarget() {
+  if(!respecChooseTarget||respecSaving||getLevel('level-confirm').disabled)return;
+  const targetId=getLevel('level-actor').value;
+  const feedback=getLevel('level-feedback');
+  respecSaving=true;renderRespecTargetPicker();
+  try {
+    await respecWrite({type:'begin',targetId});
+    const latest=levelState(),status=bg3Withers.status(latest);
+    const target=status.targets.find(row=>row.id===status.transaction?.targetId);
+    if(!target||!status.transaction)throw new Error('洗点工坊未能打开，请重试。');
+    respecChooseTarget=false;
+    openRespecWorkshop(latest,target,status.transaction,status.cost);
+  } catch(error){feedback.textContent=error.message;}
+  finally{respecSaving=false;renderLevelWorkshop();renderRespecCamp(levelState());}
+}
+function openRespecWorkshop(state,target,tx,cost) {
+  if (!respecUI || respecUI.tx.id !== tx.id || respecUI.target.id !== target.id) {
+    respecUI = { target, tx, cost, rule:state.世界与场景.兼职规则, total:target.actor.等级,
+      draft:{className:'',subclass:'',abilities:Object.fromEntries(respecAttrs.map(key=>[key,8])),
+        skills:[],spells:[],featIds:[],featChoices:{},bonuses:{},levels:[]},preview:null,history:[] };
+  }
+  const dialog = getLevel(levelDialogId);
+  getLevel('level-feedback').textContent = '';
+  renderLevelWorkshop();
+  if (!dialog.open) dialog.showModal();
+}
+function toggleRespecValue(list,value,enabled) {
+  return enabled ? [...new Set([...list,value])] : list.filter(x=>x!==value);
+}
+function renderRespecStyle(panel,className,rank,subclass,selection) {
+  const choices=bg3RespecStyleOptions(className,rank,subclass);
+  if(!choices.length)return;
+  panel.append(levelDropdown('战斗风格',[['','暂不选择'],...choices.map(row=>[row.id,row.name])],selection.style??'',
+    id=>{selection.style=id;},'respec-style'));
+}
+
+function renderRespecOriginFeats(panel,ctx) {
+  const plan=bg3OpeningFeatOptions(ctx.target.actor,levelRules);
+  if(!plan.maxCount||!plan.options.length)return;
+  const draft=ctx.draft;
+  const section=levelNode('details');section.open=Boolean(ctx.sections?.originFeats);
+  section.addEventListener('toggle',()=>{if(section.isConnected)(ctx.sections??={}).originFeats=section.open;});
+  section.append(levelNode('summary','开局专长'));
+  section.append(levelCheck('重新选择开局专长',Boolean(draft.replaceOpeningFeats),on=>{
+    draft.replaceOpeningFeats=on;
+    if(!on){draft.featIds=[];draft.featChoices={};}
+    refreshWorkshop();
+  }));
+  if(draft.replaceOpeningFeats){
+    const costFor=ids=>{
+      const costs=ids.map(id=>plan.options.find(row=>row.id===id)?.cost??0);
+      return costs.reduce((a,b)=>a+b,0)-(plan.ancestryDiscount?Math.max(0,...costs):0);
+    };
+    section.append(levelNode('p','已选 '+draft.featIds.length+'/'+plan.maxCount+' 项 · '+costFor(draft.featIds)+'/'+plan.maxCost+' 点'));
+    const grid=levelNode('div');grid.className='level-choices';
+    for(const item of plan.options) {
+      const label=levelCheck(item.name,draft.featIds.includes(item.id),on=>{
+        draft.featIds=toggleRespecValue(draft.featIds,item.id,on);
+        if(!on)delete draft.featChoices[item.id];
+        refreshWorkshop();
+      });
+      label.querySelector('input').disabled=!draft.featIds.includes(item.id)&&(draft.featIds.length>=plan.maxCount || costFor([...draft.featIds,item.id])>plan.maxCost);
+      label.querySelector('input').dataset.focusKey='respec-origin-feat-'+item.id;
+      grid.append(label);
+    }
+    section.append(grid);
+    const attrs=Object.fromEntries(Object.entries(draft.abilities).map(([key,value])=>[key,value+(draft.bonuses?.[key]??0)]));
+    const skills=featSkillRanks(draft.skills);
+    for(const id of draft.featIds)renderFeatChoices(section,levelRules,id,draft.featChoices[id]??{},attrs,skills,choice=>{
+      const focused=document.activeElement?.id;
+      draft.featChoices[id]=choice;
+      refreshWorkshop();
+      if(focused)getLevel(focused)?.focus();
+    },{make:levelNode,check:levelCheck,select:(label,controlId,values,value,change)=>
+      levelDropdown(label,[['','请选择'],...values.map(option=>[option.id??option,option.label??option])],value,change,controlId)});
+  }
+  panel.append(section);
+}
+
+function renderRespecSpecialisms(panel,ctx) {
+  const actor=ctx.preview;
+  const update=(key,value)=>{(ctx.draft.specialisms??={})[key]=value;};
+  if(r22aSpecClass(actor,5318,r22aSpecRoutes)) {
+    panel.append(levelDropdown('恶魔猎手专精',[['','沿用现有选择'],['吞噬','吞噬'],['浩劫','浩劫'],['复仇','复仇']],
+      ctx.draft.specialisms?.恶魔猎手??'',id=>update('恶魔猎手',id),'respec-demon-spec'));
+  }
+  if(r22aSpecClass(actor,5302,r22aSpecRoutes)) {
+    const previous=ctx.draft.specialisms?.黑锋符文;
+    panel.append(levelDropdown('黑锋符文',[['','沿用现有选择'],['鲜血','鲜血'],['冰霜','冰霜'],['邪恶','邪恶']],
+      previous?.符文??'',id=>{
+        if(id)update('黑锋符文',{符文:id,栏位:previous?.栏位??'主手'});
+        else if(ctx.draft.specialisms)delete ctx.draft.specialisms.黑锋符文;
+        refreshWorkshop();getLevel('respec-dk-rune')?.focus();
+      },'respec-dk-rune'));
+    if(previous?.符文)panel.append(levelDropdown('铭刻武器',[['主手','主手'],['副手','副手']],previous.栏位??'主手',
+      id=>update('黑锋符文',{...previous,栏位:id}),'respec-dk-slot'));
+  }
+}
+
+function renderRespecInitial(panel,ctx) {
+  const draft=ctx.draft;
+  const ranks=levelRules.classProgression[draft.className];
+  const row=levelCatalog.classes.find(item=>levelClassName(item.name)===draft.className);
+  const classes=levelCatalog.classes.map(item=>[levelClassName(item.name),item.name]);
+  panel.append(levelDropdown('主职业',[['','请选择职业'],...classes],draft.className,name=>{
+    Object.assign(draft,{className:name,subclass:'',skills:[],spells:[],style:''});
+    refreshWorkshop();
+    getLevel('respec-class')?.focus();
+  },'respec-class'));
+  const startingSub=(row?.subclasses??[]).filter(item=>alpha2WorkshopUnlock(levelRules,draft.className,item.name)===1);
+  if(startingSub.length) panel.append(levelDropdown('一级子职',[['','请选择子职'],...startingSub.map(item=>[item.name,item.name])],
+    draft.subclass,name=>{draft.subclass=name;draft.spells=[];refreshWorkshop();getLevel('respec-subclass')?.focus();},'respec-subclass'));
+  const grid=levelNode('div');
+  grid.className='level-choices';
+  for(const key of respecAttrs) {
+    const id='respec-ability-'+key;
+    grid.append(levelDropdown(key,[8,9,10,11,12,13,14,15].map(value=>[String(value),String(value)]),
+      String(draft.abilities[key]),value=>{draft.abilities[key]=Number(value);refreshWorkshop();getLevel(id)?.focus();},id));
+  }
+  const point=levelNode('p','属性点购 · '+Object.values(draft.abilities).reduce((a,v)=>a+([0,1,2,3,4,5,7,9][v-8]??0),0)+' / 27');
+  panel.append(point,grid);
+  const boosts=levelNode('div');
+  boosts.className='level-choices';
+  for(const amount of [2,1]) {
+    const options=respecAttrs.filter(key=>!draft.bonuses[key]||draft.bonuses[key]===amount);
+    const picked=options.find(key=>draft.bonuses[key]===amount)||'';
+    const id='respec-boost-'+amount;
+    boosts.append(levelDropdown('额外 +'+amount,[['','不分配'],...options.map(key=>[key,key])],picked,key=>{
+      if(picked)delete draft.bonuses[picked];
+      if(key)draft.bonuses[key]=amount;
+      refreshWorkshop();getLevel(id)?.focus();
+    },id));
+  }
+  panel.append(boosts);
+  renderRespecOriginFeats(panel,ctx);
+  if(!draft.className) return;
+  renderRespecStyle(panel,draft.className,1,draft.subclass,draft);
+  const detail=(name)=>{
+    const el=levelNode('details');el.dataset.respecSection=name;
+    el.open=Boolean(ctx.sections?.[name]);el.addEventListener('toggle',()=>{
+      if(!el.isConnected)return;
+      (ctx.sections??={})[name]=el.open;
+    });
+    panel.append(el);return el;
+  };
+  const skills=levelRules.skills??[];
+  const skillMax=(ranks?.startingSkillCount??2)+2;
+  const expertiseMax=ranks?.startingExpertiseCount??0;
+  const known=skill=>draft.skills.find(item=>item===skill || item===skill+'（专精）');
+  if(skills.length){
+    const section=detail('skills');
+    section.append(levelNode('summary','一级技能 · '+draft.skills.length+'/'+skillMax));
+    const grid=levelNode('div');grid.className='level-choices';
+    for(const {name} of skills){
+      const choice=known(name),expert=choice===name+'（专精）',idx=draft.skills.filter(item=>item.endsWith('（专精）')).length;
+      const control=levelCheck(name,Boolean(choice),checked=>{
+        if(checked)draft.skills=toggleRespecValue(draft.skills,name,true);
+        else if(choice)draft.skills=toggleRespecValue(draft.skills,choice,false);
+        refreshWorkshop();
+      },!choice&&draft.skills.length>=skillMax);
+      control.querySelector('input').dataset.focusKey='respec-skill-'+name;
+      grid.append(control);
+      if(expertiseMax && choice){
+        const marked=levelCheck(name+'专精',expert,checked=>{
+          draft.skills=draft.skills.map(skill=>skill===choice?name+(checked?'（专精）':''):skill);
+          refreshWorkshop();
+        },!expert&&idx>=expertiseMax);
+        marked.querySelector('input').dataset.focusKey='respec-expertise-'+name;
+        grid.append(marked);
+      }
+    }
+    section.append(grid);
+  }
+  const subclassName=levelClassName(draft.subclass||'');
+  const caps=ranks?.startingLimits??{};
+  const items=levelRules.spellsAndFeatures.filter(item=>(item.minClassLevel??1)<=1 && (item.spellLevel??0)<=1 &&
+    caps[item.category]>0 && item.classes?.includes(draft.className) &&
+    (!item.subclasses?.length || item.subclasses.includes(subclassName)));
+  if(items.length) {
+    const section=detail('spells');
+    section.append(levelNode('summary','一级法表与战技 · 已选 '+draft.spells.length));
+    const grid=levelNode('div');grid.className='level-choices';
+    for(const item of items){
+      const checked=draft.spells.includes(item.id);
+      const spent=items.filter(row=>row.category===item.category&&draft.spells.includes(row.id)).length;
+      const control=levelCheck(item.name,checked,on=>{
+        draft.spells=toggleRespecValue(draft.spells,item.id,on);refreshWorkshop();
+      },!checked&&spent>=caps[item.category]);
+      control.querySelector('input').dataset.focusKey='respec-spell-'+item.id;
+      control.title=item.summary??'';
+      grid.append(control);
+    }
+    section.append(grid);
+  }
+}
+function renderRespecWorkshop() {
+  const ctx=respecUI;
+  const feedback=getLevel('level-feedback');
+  const state=levelState();
+  const current=bg3Withers.status(state);
+  const stale=ctx.tx.id!==current.transaction?.id || ctx.tx.messageId!==messageId || ctx.tx.swipeId!==hudSwipeId();
+  const panel=getLevel('level-content'),nav=getLevel('level-stages'),picker=getLevel('level-actor');
+  picker.replaceChildren();
+  const option=levelNode('option',ctx.target.name);option.value=ctx.target.id;picker.append(option);picker.disabled=true;
+  getLevel('level-title').textContent='守墓人 · 重新训练';
+  getLevel('level-caption').textContent='总等级 '+ctx.total+' · 剩余 '+(ctx.preview?ctx.total-ctx.preview.等级:ctx.total)+
+    ' 级 · '+current.coins+' 金币 · 提交时扣 '+ctx.cost+' 金币';
+  getLevel('level-recommend').hidden=true;
+  panel.replaceChildren();
+  nav.replaceChildren();
+  const close=getLevel('level-close');close.textContent=stale?'关闭':'取消重新训练';close.disabled=respecSaving;
+  const confirm=getLevel('level-confirm');
+  const done=ctx.preview?.等级===ctx.total;
+  confirm.textContent=done?'确认构筑并支付 '+ctx.cost+' 金币':!ctx.preview?'确定一级构筑':'应用本级选择';
+  confirm.disabled=respecSaving||stale||!current.available||!canWriteLevel()||(done&&current.coins<ctx.cost)||(ctx.preview&&!done&&!levelSelection?.name);
+  if(stale){panel.append(levelNode('p','守墓人的服务已结束或楼层已改变。原构筑不会被草稿覆盖。'));return;}
+  if(respecSaving) feedback.textContent='正在保存…';
+  panel.append(levelNode('p','原构筑：'+respecClassLine(ctx.target.actor)));
+  if(ctx.preview)panel.append(levelNode('p','新构筑：'+respecClassLine(ctx.preview)));
+  if(!ctx.preview){renderRespecInitial(panel,ctx);return;}
+  const previous=levelAction('返回上一步',()=>{
+    if(ctx.draft.levels.length===0)ctx.preview=null;
+    else{ctx.draft.levels.pop();ctx.preview=ctx.history.pop();}
+    respecResetStep(ctx);feedback.textContent='';renderLevelWorkshop();
+  });previous.disabled=respecSaving;nav.append(previous);
+  if(done) {
+    panel.append(levelNode('p','已分配全部 '+ctx.total+' 级。确认后才扣费。'));
+    if(current.coins<ctx.cost)panel.append(levelNode('p','金币不足，无法支付洗点费用。'));
+    renderRespecSpecialisms(panel,ctx);
+    const summary=levelNode('ul');
+    for(const item of ['六维属性','技能熟练','已选专长','已掌握法术与特性']) {
+      const v=ctx.preview[item];
+      const display=Array.isArray(v)?v.join('、'):Object.entries(v??{}).map(([k,n])=>k+' '+n).join(' · ');
+      if(display)summary.append(levelNode('li',item+'：'+display));
+    }
+    panel.append(summary);
+    return;
+  }
+  const actor=ctx.preview;
+  const options=levelSelection?.name?levelUpOptions(actor,levelSelection.name,levelCatalog,levelRules,levelSelection.subclass):null;
+  panel.append(levelNode('p','分配总等级 '+(actor.等级+1)+' / '+ctx.total+
+    (options?' · '+levelSelection.name+' 本职 '+options.level+' 级':'')));
+  for(const [index,label] of levelLabels.entries()) {
+    const button=levelAction(label,()=>{levelStage=index;refreshWorkshop();panel.focus();});
+    button.disabled=index>0&&!options;
+    if(index===levelStage) button.setAttribute('aria-current','step');
+    nav.append(button);
+  }
+  if(options && levelStage===0)renderRespecStyle(panel,levelSelection.name,options.level,options.activeSubclass,levelSelection);
+  if(levelStage===0||!options)workshopCareers(panel,actor,ctx.rule);
+  else if(levelStage===1)workshopSubclass(panel,actor,options);
+  else if(levelStage===2)workshopSpells(panel,actor,options);
+  else workshopAsi(panel,actor,options);
+}
+function clearRespecWorkshop() {
+  respecChooseTarget=false;
+  respecUI=null;
+  getLevel('level-title').textContent='升级工坊';
+  getLevel('level-recommend').hidden=false;
+  getLevel('level-actor').disabled=false;
+  getLevel('level-confirm').textContent='确认完成升级';
+  getLevel('level-close').textContent='关闭';
+  getLevel('level-close').disabled=false;
+  getLevel(levelDialogId).close();
+}
+async function submitRespecWorkshop() {
+  const ctx=respecUI;
+  if(!ctx || respecSaving || getLevel('level-confirm').disabled) return;
+  const feedback=getLevel('level-feedback');
+  try {
+    if(!ctx.preview) {
+      ctx.preview=bg3StartRespec(respecArgs(ctx));respecResetStep(ctx);
+      feedback.textContent='';renderLevelWorkshop();return;
+    }
+    if(ctx.preview.等级<ctx.total) {
+      const previous=ctx.preview;
+      const selection={...structuredClone(levelSelection),_respec:true};
+      const xp={...(previous.经验??{}),可用升级:Math.max(1,ctx.total-previous.等级)};
+      const {actor}=completeLevelUp({id:ctx.target.id,name:ctx.target.name,actor:{...previous,经验:xp}},selection,ctx.rule,levelCatalog,levelRules);
+      ctx.history.push(previous);ctx.draft.levels.push(selection);ctx.preview=actor;
+      respecResetStep(ctx);feedback.textContent='';renderLevelWorkshop();return;
+    }
+    respecSaving=true;renderLevelWorkshop();
+    const warning=await respecWrite({type:'commit',id:ctx.tx.id,draft:ctx.draft});
+    clearRespecWorkshop();
+    actionStatus(warning || '训练完成，构筑已经更新。');
+  } catch(error) {feedback.textContent=error.message;}
+  finally {respecSaving=false;if(respecUI)renderLevelWorkshop();renderRespecCamp(levelState());}
+}
+async function cancelRespecWorkshop() {
+  if(!respecUI || respecSaving)return;
+  const id=respecUI.tx.id;
+  respecSaving=true;
+  renderLevelWorkshop();
+  try {
+    if(respecUI.tx.messageId===messageId && respecUI.tx.swipeId===hudSwipeId() && bg3Withers.status(levelState())?.transaction?.id===id)await respecWrite({type:'cancel',id});
+    clearRespecWorkshop();
+    actionStatus('已取消重新训练。');
+  } catch(error) {getLevel('level-feedback').textContent=error.message;}
+  finally {respecSaving=false;if(respecUI)renderLevelWorkshop();renderRespecCamp(levelState());}
+}
+
 function renderLevelWorkshop() {
+  if (respecChooseTarget) return renderRespecTargetPicker();
+  if (respecUI) return renderRespecWorkshop();
   const state = levelState();
   const entries = levelEntries(state);
   const entry = entries.find(item => item.id === levelTarget);
@@ -3955,9 +5100,13 @@ function renderLevelWorkshop() {
     return;
   }
   const actor = workingLevelActor(entry,levelRules);
-  const active = actor.经验.可用升级 > 0 && actor.等级 < 12;
+  const active = actor.经验.可用升级 > 0 && actor.等级 < growthLevelLimit(levelRules);
   const options = levelSelection.name ? levelUpOptions(actor,levelSelection.name,levelCatalog,levelRules,levelSelection.subclass) : null;
-  getLevel('level-caption').textContent = `总等级 ${actor.等级} · 可用升级 ${actor.经验.可用升级} · ${rule}`;
+  const rank = alpha2WorkshopRank(actor,active ? options : null,levelSelection.name,levelRules);
+  getLevel('level-caption').textContent = rank.caption + ' · ' + rule;
+  if (rank.next) panel.append(levelNode('p',rank.next));
+  if (rank.pending) panel.append(levelNode('p',rank.pending));
+  if (rank.selections.length) panel.append(levelNode('p','确认前需'+rank.selections.join('、')+'。'));
   confirm.disabled = levelSubmitting || !active || !options || !canWriteLevel();
   recommend.disabled = !active || !recommendLevelUp(entry,actor,rule,levelCatalog,levelRules);
   const nav = getLevel('level-stages');
@@ -3972,8 +5121,9 @@ function renderLevelWorkshop() {
     if (index === levelStage) button.setAttribute('aria-current','step');
     nav.append(button);
   }
-  if (!active) { panel.append(levelNode('p','这位角色目前没有可用升级。')); return; }
+  if (!active) { panel.append(levelNode('p',rank.capped ? '已经达到当前等级上限。' : '这位角色目前没有可用升级。')); return; }
   if (options && levelStage >= 2) workshopSubclassCard(panel,options);
+  if (options?.fixedFeatures.length && levelStage >= 2) panel.append(levelNode('p','本级习得：'+options.fixedFeatures.join('、')));
   if (levelStage === 0 || !options) workshopCareers(panel,actor,rule);
   else if (levelStage === 1) workshopSubclass(panel,actor,options);
   else if (levelStage === 2) workshopSpells(panel,actor,options);
@@ -3982,6 +5132,7 @@ function renderLevelWorkshop() {
 
 function mountLevelWorkshop() {
   getLevel('level-actor').addEventListener('change',event => {
+    if(respecChooseTarget)return renderRespecTargetPicker();
     resetLevelSelection(event.target.value);
     getLevel('level-feedback').textContent = '';
     renderLevelWorkshop();
@@ -3999,6 +5150,8 @@ function mountLevelWorkshop() {
     renderLevelWorkshop();
   });
   getLevel('level-confirm').addEventListener('click',async () => {
+    if (respecChooseTarget) return beginRespecTarget();
+    if (respecUI) return submitRespecWorkshop();
     if (levelSubmitting) return;
     const feedback = getLevel('level-feedback');
     const selected = structuredClone(levelSelection);
@@ -4015,7 +5168,8 @@ function mountLevelWorkshop() {
       renderLevelWorkshop();
     }
   });
-  getLevel('level-close').addEventListener('click',() => getLevel(levelDialogId).close());
+  getLevel('level-close').addEventListener('click',() => respecChooseTarget ? (!respecSaving && clearRespecWorkshop()) : respecUI ? cancelRespecWorkshop() : getLevel(levelDialogId).close());
+  getLevel(levelDialogId).addEventListener('cancel',event=>{if(!respecUI&&!respecChooseTarget)return;event.preventDefault();if(respecChooseTarget){if(!respecSaving)clearRespecWorkshop();}else void cancelRespecWorkshop();});
 }
 
 
@@ -4024,7 +5178,7 @@ function actorCheckBonus(actor, check, skills, ability) {
   const skill = skills.find(item => item.name === name);
   const known = (actor.技能熟练 ?? []).map(canonicalBg3Term);
   const training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
-  const proficiency = 2 + Math.floor(((actor.等级 ?? 1) - 1) / 4);
+  const proficiency = growthProficiency(actor.等级);
   const save = name.endsWith('豁免');
   const attr = ability || skill?.ability || (name.startsWith('专注') || name==='毒素豁免' ? '体质' : name.replace(/豁免$/,''));
   const score = name==='死亡豁免' ? 10 : gearAbility(actor,attr);
@@ -4110,6 +5264,7 @@ function changePartyPosition(state, name) {
 }
 
 function restAtCamp(state, long) {
+  if (state.当前遭遇?.战斗中) throw new Error('战斗尚未结束，不能休息。');
   const scene = state.世界与场景;
   if (long && scene.章节 === '序章') throw new Error('燃烧的螺壳舰上无法扎营长休，请先冲往舵室逃离阿弗纳斯。');
   const {cost,tempHp,medic,smith} = traitCampBenefits(state);
@@ -4118,7 +5273,7 @@ function restAtCamp(state, long) {
     const nightmares = hasActorTrait(actor,'trait_nightmares');
     const ratio = long ? (nightmares ? .85 : 1) :
       hasActorTrait(actor,'trait_old_wound') ? .35 : medic ? .7 : .5;
-    let rested = resetActorEffects(restCombatActor(actor,key,long,ratio),long);
+    let rested = resetActorEffects(restCombatActor(bg3Race.sync(actor),key,long,ratio),long);
     if (long && travelling && tempHp && !nightmares) rested = {...rested,生命值:{
       ...rested.生命值,临时:Math.max(actor.生命值?.临时 ?? 0,tempHp),
     }};
@@ -4132,7 +5287,7 @@ function restAtCamp(state, long) {
     世界与场景:long ? reconcileSceneClock({ ...scene, 营地补给:scene.营地补给-cost, 经过天数:scene.经过天数+1, 短休剩余:2, 时间段:'清晨' },scene) :
       { ...scene, 短休剩余:scene.短休剩余-1 } };
   const effectsSettled = clearLostConcentrationEffects(next);
-  return long ? resetTraitRewardAfterLongRest(advanceFactions(act1ResetRest(effectsSettled),1)) : effectsSettled;
+  return long ? bg3Withers.registerRest(alpha2TrapperRest(r22aAllowInscription(resetTraitRewardAfterLongRest(advanceFactions(act1ResetRest(effectsSettled),1)),r22aSpecRoutes))) : effectsSettled;
 }
 
 function alchemyMaterials(inventory, recipe) {
@@ -4415,8 +5570,229 @@ function paintHudRollLock(state) {
   adventure('roll-actions').hidden = !inspiration && !luckyReady && !traits.length;
 }
 
+const r22aSpecOptions={"5302":{"cls":"圣武士","key":"黑锋符文","labels":["鲜血","冰霜","邪恶"]},"5318":{"cls":"游侠","key":"恶魔猎手","labels":["吞噬","浩劫","复仇"]}};
+const r22aSpecRoutes={"圣武士":{"黑锋之誓 · 死亡骑士（D&D×WoW 2026）":[5302,3],"黑锋之誓 · 死亡骑士":[5302,3]},"游侠":{"恶魔猎手（D&D×WoW 2026）":[5318,3],"恶魔猎手":[5318,3]}};
+function r22aSpecClass(actor,uid,routes){
+  const def=r22aSpecOptions[uid];
+  const row=actor?.职业等级?.[def?.cls];
+  const options=routes?.[def?.cls];
+  if(!row||!options||!Number.isInteger(row.等级)||row.等级<3||typeof row.子职!=='string')return null;
+  const names=Object.hasOwn(options,row.子职)?options[row.子职]:[];
+  if(names[0]!==uid)return null;
+  return row;
+}
+function r22aRuneIdentity(item){
+  return item?.名称?[item.名称,item.备注??'',item.装备类型??''].join('\u001f'):null;
+}
+function r22aChoiceActor(state,id){
+  if(id==='player')return state.主角;
+  const member=Object.hasOwn(state.同伴档案??{},id)?state.同伴档案[id]:null;
+  return member?.位置==='在队'?member:null;
+}
+function r22aChooseSpec(state,id,uid,value,slot,routes,isMelee=()=>false) {
+  const def=r22aSpecOptions[uid],actor=r22aChoiceActor(state,id);
+  if(state.当前遭遇?.战斗中)throw new Error('请在脱战后确认选择。');
+  if(!def?.labels.includes(value)||!r22aSpecClass(actor,uid,routes))throw new Error('当前没有可用的职业专精。');
+  const choice={...actor.玩家职业专精};
+  if(uid===5318){
+    if(choice.恶魔猎手)throw new Error('恶魔猎手法术专精已选定。');
+    choice.恶魔猎手=value;
+  }else{
+    const item=actor.穿戴?.[slot];
+    if(!['主手','副手'].includes(slot)||!r22aRuneIdentity(item)||!isMelee(item))throw new Error('请选择实际装备在手上的已知近战武器。');
+    const old=choice.黑锋符文;
+    const level=Object.values(actor.职业等级??{}).reduce((x,o)=>x+o.等级,0);
+    const day=state.世界与场景?.经过天数;
+    const long=Number.isInteger(day)&&choice.长休可铭刻日===day;
+    const change=Boolean(old&&level>old.角色等级);
+    if(!old&&!long)throw new Error('完成一次长休后，可以铭刻第一枚符文。');
+    if(old&&old.符文===value&&!long)throw new Error('转移符文须在长休结束后。');
+    if(old&&old.符文!==value&&!change)throw new Error('可在角色升级后更换符文类型。');
+    if(old&&old.栏位!==slot&&!long)throw new Error('转移符文须在长休结束后。');
+    if(old&&old.武器!==r22aRuneIdentity(item)&&!long)throw new Error('转移符文须在长休结束后。');
+    choice.黑锋符文={符文:value,栏位:slot,武器:r22aRuneIdentity(item),角色等级:level};
+    delete choice.长休可铭刻日;
+  }
+  const next={...actor,玩家职业专精:choice};
+  return id==='player'?{...state,主角:next}:{...state,同伴档案:{...state.同伴档案,[id]:next}};
+}
+function r22aAllowInscription(state,routes){
+  const day=state?.世界与场景?.经过天数;
+  if(!Number.isInteger(day))return state;
+  const ready=actor=>r22aSpecClass(actor,5302,routes)?{...actor,玩家职业专精:{...actor.玩家职业专精,长休可铭刻日:day}}:actor;
+  return {...state,主角:ready(state.主角),同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([id,a])=>
+    [id,['在队','营地'].includes(a.位置)?ready(a):a]))};
+}
+
+function r22aWornMelee(item){
+  const gear=inventoryEquipment(adventureEquipment,item);
+  return gear?.slot==='武器'&&(gear.tags??[]).some(x=>x.startsWith('近战'));
+}
+function r22aSpecPanel(state,id,actor){
+  const hostPanel=levelNode('div');
+  hostPanel.className='experience-widget r22a-class-specialization';
+  const uidList=[5302,5318].filter(uid=>r22aSpecClass(actor,uid,r22aSpecRoutes));
+  if(!uidList.length)return document.createDocumentFragment();
+  const swipe=hudSwipeId();
+  for(const uid of uidList){
+    const opt=r22aSpecOptions[uid];
+    const saved=actor.玩家职业专精?.[opt.key];
+    const val=uid===5302?saved?.符文:saved;
+    const list=levelNode('div');list.className='level-choices';
+    const title=levelNode('p',uid===5302?'黑锋符文':'恶魔猎手专精');
+    const show=uid===5302&&saved?(saved.武器.split('\u001f')[0]+' · '+saved.符文):val;
+    if(show)title.append(levelNode('small',' · '+show));
+    list.append(title);
+    let value=val??'',slot=saved?.栏位??'主手';
+    const eligible=canWriteLevel(false)&&!hudGenerating&&!state.当前遭遇?.战斗中;
+    const level=Object.values(actor.职业等级??{}).reduce((x,o)=>x+o.等级,0);
+    const day=state.世界与场景?.经过天数;
+    const canInscribe=uid===5302&&Number.isInteger(day)&&actor.玩家职业专精?.长休可铭刻日===day;
+    const canChangeRune=uid===5302&&saved&&level>saved.角色等级;
+    if(uid===5318&&saved){hostPanel.append(list);continue;}
+    if(uid===5302&&!canInscribe&&!canChangeRune){list.append(levelNode('small',saved?'更换符文需升级，转移同一符文需长休。':'完成长休后可选持握的近战武器铭刻。'));hostPanel.append(list);continue;}
+    const pick=levelDropdown(uid===5302?'选择符文':'选择专精',[['','请选择'],...opt.labels.map(x=>[x,x])],value,v=>{value=v;});
+    pick.querySelector('select').disabled=!eligible;
+    list.append(pick);
+    if(uid===5302){
+      const weapons=['主手','副手'].filter(x=>r22aWornMelee(actor.穿戴?.[x]));
+      if(!weapons.includes(slot))slot=weapons[0]??'';
+      const weapon=levelDropdown('铭刻武器',weapons.map(x=>[x,x+' · '+actor.穿戴[x].名称]),slot,v=>{slot=v;});
+      weapon.querySelector('select').disabled=!eligible||!weapons.length;
+      list.append(weapon);
+    }
+    if(uid===5318)list.append(levelNode('small','确认后按原规则固定。'));
+    const feedback=levelNode('small');
+    const button=levelAction('确认选择',async()=>{
+      if(!value){feedback.textContent='请选择一项。';return;}
+      if(!canWriteLevel(false)||hudGenerating||hudSwipeId()!==swipe){actionStatus('聊天楼层或分支已切换，请重新打开。');return;}
+      button.disabled=true;
+      const ok=await adventureAction(now=>r22aChooseSpec(now,id,uid,value,slot,r22aSpecRoutes,r22aWornMelee));
+      if(!ok)button.disabled=false;
+    });
+    button.disabled=!eligible;
+    list.append(button,feedback);
+    hostPanel.append(list);
+  }
+  return hostPanel;
+}
+function alpha2CareerOperation(state,act,data={}){
+ const p=state?.主角, day=state?.世界与场景?.经过天数;
+ const need=(value,label)=>{if(!value)throw Error(label);};
+ const label=(x,n)=>typeof x==='string'&&x.trim().length<=n&&x.trim().length>=1&&!/[<>\u0000-\u001f]/u.test(x);
+ const confirmed=data.confirmed===true;
+ need(p&&confirmed,'先确认桌上裁定或玩家操作。');
+ if(act==='psionMeditate'){
+  need(p.职业等级?.灵能师?.等级>=5,'需要本职灵能师5级。');
+  const pool=p.职业资源??{}, dice=pool.灵能能量骰, med=pool.灵能复原;
+  need(!state.当前遭遇?.战斗中&&p.生命值?.当前>0,'仅角色可行动且已完成战斗外的一分钟冥想时才能记录。');
+  need(Number.isSafeInteger(dice?.剩余)&&Number.isSafeInteger(dice?.上限)&&dice.剩余>=0&&dice.剩余<dice.上限&&med?.上限===1&&med?.剩余===1,'需要已消耗的灵能骰与可用的灵能复原。');
+  return {...state,主角:{...p,职业资源:{...pool,灵能能量骰:{...dice,剩余:dice.上限},灵能复原:{...med,剩余:0}}}};
+ }
+ if(act==='headshotRecharge'){
+  need(p.职业等级?.枪手?.等级===20,'需要本职铳士20级。');
+  const pool=p.职业资源??{}, risk=pool.风险骰, head=pool.爆头;
+  need(p.生命值?.当前>0,'不能由失去行动能力的角色执行。');
+  need(Number.isInteger(risk?.剩余)&&risk.剩余>=3&&risk.剩余<=risk.上限&&head?.剩余===0&&head?.上限===1,'需要已用尽的爆头和至少3枚风险骰。');
+  return {...state,主角:{...p,职业资源:{...pool,风险骰:{...risk,剩余:risk.剩余-3},爆头:{...head,剩余:1}}}};
+ }
+ if(['begin','complete'].includes(act))need(p.职业等级?.死灵领主?.等级===20,'需要本职死灵领主20级。');
+ need(Number.isSafeInteger(day)&&day>=0,'需要可核对的战役日。');
+ need(!state.当前遭遇?.战斗中,'请先结束遭遇再记录已裁定的巫妖化状态。');
+ const old=p.职业巫妖化;
+ let next,hp=p.生命值;
+ if(act==='begin'){
+  need(!old&&hp?.当前>0&&label(data.site,120),'需要尚未开始仪式、可行动以及DM确认的隔绝场所。');
+  next={阶段:'仪式中',地点:data.site.trim(),开始日:day};
+ }else if(act==='cancel'){
+  need(old?.阶段==='仪式中','只有未完成的仪式可以中止。');
+  const result={...p};delete result.职业巫妖化;return {...state,主角:result};
+ }else if(act==='complete'){
+  need(old?.阶段==='仪式中'&&hp?.当前>0&&day-old.开始日>=30,'隔绝仪式尚未满30战役日。');
+  need(label(data.jar,120)&&label(data.weakness,200),'需要DM确认的命匣及其可摧毁的弱点。');
+  next={...old,阶段:'已巫妖化',生物类型:'不死生物',命匣:{名称:data.jar.trim(),弱点:data.weakness.trim(),状态:'完好'},完成日:day};
+ }else if(act==='collapse'){
+  need(old?.阶段==='已巫妖化'&&hp?.当前===0,'只有已巫妖化且已确认降至0 HP时可记录崩解。');
+  if(old.命匣?.状态==='已毁')next={...old,阶段:'永久死亡',崩解日:day};
+  else{
+   need(Number.isInteger(data.die)&&data.die>=1&&data.die<=4,'需要DM真实掷出的d4（1–4）。');
+   next={...old,阶段:'等待重塑',崩解日:day,最早重塑日:day+data.die+1};
+  }
+ }else if(act==='destroyJar'){
+  need(['已巫妖化','等待重塑'].includes(old?.阶段)&&old.命匣?.状态==='完好','没有尚存的职业命匣。');
+  next={...old,命匣:{...old.命匣,状态:'已毁'}};
+  if(old.阶段==='等待重塑')next.阶段='永久死亡';
+ }else if(act==='reform'){
+  need(old?.阶段==='等待重塑'&&old.命匣?.状态==='完好'&&hp?.当前===0&&day>=old.最早重塑日,'命匣必须存在且已到重塑日期。');
+  need(label(data.site,120),'请确认命匣五尺内可占据的空位。');
+  next={...old,阶段:'已巫妖化',上次重塑:{日期:day,地点:data.site.trim(),不携带旧装备:true,旧身穿戴:p.穿戴??{}}};
+  hp={...hp,当前:hp.最大,临时:0};
+ }else throw Error('未支持的职业操作。');
+ return {...state,主角:{...p,生命值:hp,职业巫妖化:next,...(act==='reform'?{生命状态:'健康',穿戴:{},护甲待确认:true}:{})}};
+}
+
+function alpha2CareerTerminal(state){
+ const node=levelNode('div');
+ const actor=state?.主角, lich=actor?.职业巫妖化;
+ const job=actor?.职业等级??{};
+ if(!lich&&job.死灵领主?.等级!==20&&job.枪手?.等级!==20&&!(job.灵能师?.等级>=5))return document.createDocumentFragment();
+ node.className='experience-widget';
+ const swipe=hudSwipeId();
+ const controls=(title,act,fields=[],locked=false)=>{
+  const box=levelNode('div');box.className='level-choices';
+  const inputs={};
+  for(const [key,caption,limit] of fields){
+   const field=levelNode('input');field.type=key==='die'?'number':'text';field.maxLength=limit;
+   if(key==='die'){field.min='1';field.max='4';field.step='1';}
+   field.setAttribute('aria-label',caption);
+   const row=levelNode('label',caption+' ');row.append(field);box.append(row);inputs[key]=field;
+  }
+  const btn=levelAction(title,async()=>{
+   if(!canWriteLevel(false)||hudGenerating||hudSwipeId()!==swipe){actionStatus('聊天楼层或分支已切换，请重新打开。');return;}
+   btn.disabled=true;
+   const data={confirmed:true};
+   for(const [key,input] of Object.entries(inputs))data[key]=key==='die'?Number(input.value):input.value;
+   const ok=await adventureAction(now=>alpha2CareerOperation(now,act,data));
+   if(!ok)btn.disabled=false;
+  });
+  btn.disabled=locked||!canWriteLevel(false)||hudGenerating;box.append(btn);node.append(box);
+ };
+ if(job.枪手?.等级===20){
+  node.append(levelNode('p','爆头：短休或长休恢复，也可支付3枚风险骰恢复。'));
+  controls('支付3枚风险骰恢复爆头','headshotRecharge',[],actor.职业资源?.爆头?.剩余!==0||(actor.职业资源?.风险骰?.剩余??0)<3);
+ }
+ if(job.灵能师?.等级>=5){
+  const pv=actor.职业资源?.灵能能量骰, m=actor.职业资源?.灵能复原;
+  node.append(levelNode('p','灵能复原：完成一分钟冥想后恢复灵能骰，每次长休一次。'));
+  controls('记录已完成冥想','psionMeditate',[],!!state.当前遭遇?.战斗中||m?.剩余!==1||!(pv?.剩余<pv?.上限));
+ }
+ if(!lich&&job.死灵领主?.等级!==20)return node;
+ const encounter=!!state.当前遭遇?.战斗中;
+ const phase=lich?.阶段??'已具仪式资格';
+ node.append(levelNode('p','职业巫妖化 · '+phase),levelNode('small','以下按钮记录已经由DM裁定的事实；升级本身不会完成仪式。'));
+ if(lich?.命匣?.名称)node.append(levelNode('small','命匣：'+lich.命匣.名称+'（'+lich.命匣.状态+'）'));
+ if(!lich)controls('确认开始仪式','begin',[['site','DM确认的隔绝地点',120]],encounter);
+ if(phase==='仪式中'){
+  const days=(state.世界与场景?.经过天数??0)-lich.开始日;
+  node.append(levelNode('small','经过 '+days+'/30 战役日，隔绝与仪式连续性仍须DM确认。'));
+  controls('确认完成仪式','complete',[['jar','命匣名称',120],['weakness','DM确认的命匣弱点',200]],encounter||days<30||job.死灵领主?.等级!==20);
+  controls('记录仪式中止','cancel',[],encounter);
+ }
+ if(phase==='已巫妖化'&&actor.生命值?.当前===0)
+  controls('确认身体崩解','collapse',lich.命匣?.状态==='完好'?[['die','DM已掷重塑d4',3]]:[],encounter);
+ if(['已巫妖化','等待重塑'].includes(phase)&&lich.命匣?.状态==='完好')
+  controls('记录命匣已毁','destroyJar',[],encounter);
+ if(phase==='等待重塑'){
+  node.append(levelNode('small','最早重塑：第 '+lich.最早重塑日+' 日。重塑不携带旧身装备。'));
+  controls('确认重塑','reform',[['site','确认命匣五尺内的空位',120]],encounter||(state.世界与场景?.经过天数??0)<lich.最早重塑日);
+ }
+ return node;
+}
+
 function companionActions(entry) {
   const panel = experienceWidget(entry);
+  const raid=levelEntries(levelState()).find(p=>p.id===entry.id);
+  if(raid && entry.actor.位置==='在队')panel.append(r22aSpecPanel(levelState(),entry.name,entry.actor));
   const move = levelAction(entry.actor.位置 === '在队' ? '退回营地' : '招入随行',() =>
     adventureAction(state => changePartyPosition(state,entry.name)));
   if (entry.actor.位置 === '营地') move.className = 'enlist';
@@ -4425,12 +5801,111 @@ function companionActions(entry) {
   return panel;
 }
 
+const bg3Withers = (function makeWithersFinal(cost=100){
+ const field='守墓人服务';
+ const get=s=>{
+  const old=s?.[field];
+  return {resident:old?.resident===true,sequence:old?.sequence??0,active:old?.active??null,last:old?.last??null};
+ };
+ const targets=s=>[
+  ...(s?.主角?[{id:'player',name:s.主角.姓名??'主角',actor:s.主角}]:[]),
+  ...Object.entries(s?.同伴档案??{}).filter(([,actor])=>actor&&typeof actor==='object')
+     .map(([name,actor])=>({id:'companion:'+name,name:actor.姓名??name,actor})),
+ ];
+ const battle=s=>s?.当前遭遇?.战斗中===true;
+ const reason=s=>!get(s).resident?'守墓人尚未入驻营地。':battle(s)?'战斗中不能更换职业。':'';
+ function status(s){
+  const x=get(s),r=reason(s);
+  return {visible:x.resident,available:!r,reason:r,cost,coins:s?.主角?.金币??0,targets:targets(s),transaction:x.active};
+ }
+ const validPosition=c=>Number.isSafeInteger(c.messageId)&&c.messageId>=0&&Number.isSafeInteger(c.swipeId)&&c.swipeId>=0;
+ const validBuild=a=>{
+  const rows=Object.values(a?.职业等级??{});
+  return Number.isSafeInteger(a?.等级)&&a.等级>=1&&a.等级<=20&&rows.length>0&&
+    rows.every(r=>Number.isSafeInteger(r?.等级)&&r.等级>=1&&r.等级<=20)&&rows.reduce((sum,r)=>sum+r.等级,0)===a.等级;
+ };
+ const trapRank=a=>{
+  const r=a?.职业等级?.游侠;
+  return r?.等级>=3&&['陷阱大师（Heliana’s）','陷阱大师'].includes(r.子职)?r.等级:null;
+ };
+ function transition(s,e,c={}){
+  const x=get(s);
+  if(!s?.主角||!e||!['begin','cancel','commit'].includes(e.type)||!validPosition(c))throw Error('无效的操作或楼层。');
+  if(e.type!=='begin'&&x.last?.id===e.id&&x.last?.type===e.type)return s;
+  if(e.type==='begin'){
+   const r=reason(s);if(r)throw Error(r);
+   if(!targets(s).some(t=>t.id===e.targetId))throw Error('构筑对象不存在。');
+   if(x.active&&x.active.messageId===c.messageId&&x.active.swipeId===c.swipeId&&x.active.targetId===e.targetId)return s;
+   const sequence=x.sequence+1;
+   return {...s,[field]:{...x,sequence,active:{id:[c.messageId,c.swipeId,sequence].join(':'),messageId:c.messageId,swipeId:c.swipeId,targetId:e.targetId,cost}}};
+  }
+  const t=x.active;
+  if(!t||t.id!==e.id||c.messageId!==t.messageId||c.swipeId!==t.swipeId)throw Error('此构筑不属于当前楼层或已结束。');
+  const next={...x,active:null,last:{id:t.id,type:e.type,targetId:t.targetId}};
+  if(e.type==='cancel')return {...s,[field]:next};
+  const r=reason(s);if(r)throw Error(r);
+  if(!Number.isSafeInteger(s.主角.金币)||s.主角.金币<cost)throw Error('金币不足，需要 '+cost+' 金币。');
+  const before=targets(s).find(row=>row.id===t.targetId)?.actor;
+  if(!before||typeof c.rebuild!=='function')throw Error('构筑对象不可读取。');
+  const actor=c.rebuild({actor:structuredClone(before),actorId:t.targetId,draft:e.draft});
+  if(!validBuild(actor)||actor.等级!==before.等级||JSON.stringify(actor.经验??null)!==JSON.stringify(before.经验??null))throw Error('新构筑未通过等级或经验校验。');
+  if(t.targetId==='player'){
+   const result={...s,主角:{...actor,金币:s.主角.金币-cost},[field]:next};
+   const traps=s.陷阱大师账本;
+   if(traps?.ledger?.rest?.batchOpen&&trapRank(before)!==trapRank(actor))result.陷阱大师账本={
+    ...traps,ledger:{...traps.ledger,rest:{...traps.ledger.rest,batchOpen:false}}};
+   return result;
+  }
+  const name=t.targetId.slice('companion:'.length);
+  return {...s,主角:{...s.主角,金币:s.主角.金币-cost},同伴档案:{...s.同伴档案,[name]:actor},[field]:next};
+ }
+ const campLabel=n=>/^(?:营地|荒野营地|河边营地|林地营地|幽暗地域营地|山地隘口安全营地|暗影诅咒之地营地|终焉光芒旅店营地|博德之门营地)(?:[·・—].{1,24})?$/u.test((n??'').trim());
+ const camp=s=>campLabel(s?.世界与场景?.当前地点 || s?.世界与场景?.当前区域);
+ function campaignMilestone(s,{campRest=false}={}){
+  const scene=s?.世界与场景??{};
+  if(['第二幕','第三幕'].includes(scene.章节))return true;
+  if(scene.章节!=='第一幕')return false;
+  const label=scene.当前地点??'';
+  const established=new Set(['地精营地','荒野·地精营地','地精营地外院','破碎圣所','幽暗地域','山地隘口','复仇之炉']);
+  const visited=Object.values(s?.旅途地图?.地点??{}).some(v=>v?.状态==='到访'&&established.has(v.名称));
+  const cryptDone=Object.entries(s?.任务与剧情标记?.活跃任务??{}).some(([name,q])=>/^(?:探索遗迹|探索废墟|阴暗墓穴)$/u.test(name)&&q?.状态==='已完成');
+  return established.has(label)||visited||((campRest||camp(s))&&cryptDone)||(campRest&&Number(s?.主角?.等级)>=3);
+ }
+ const unquoted=reply=>String(reply??'').replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"|<[^>]*>/gu,'');
+ const factual=reply=>unquoted(reply).split(/[。！？；\n]/u).filter(v=>!/(未曾|尚未|从未|并未|没有|还未|还没|未能|未到|不会|不曾|不在|不去|不是|无法|可能|如果|听说|据说|打算|将会|梦见|想象|似乎|传闻|试图)/u.test(v));
+ function campArrival(s,reply){
+  return camp(s)&&factual(reply).some(v=>/(?:守墓人|Withers).{0,24}(?:(?:走进|踏入|出现在|现身于|抵达|留在|住在)(?:了)?(?:你们的|此处的|附近的)?(?:荒野)?营地|(?:在)?营火旁(?:站定|等候|现身))/iu.test(v));
+ }
+ function registerRest(s){
+  const x=get(s);return x.resident||!campaignMilestone(s,{campRest:true})?s:{...s,[field]:{...x,resident:true}};
+ }
+ function observe(s,b,prompt,reply){
+  const x=get(b);
+  const resident=x.resident||campaignMilestone(s)||campArrival(s,reply);
+  const next={...x,resident,active:null,last:x.active?{id:x.active.id,type:'cancel',targetId:x.active.targetId}:x.last};
+  // This is a payment boundary, not an invitation gate: dialogue never commits a build.
+  const topic=[prompt,reply].map(x=>String(x??'')).join('\n');
+  if(/守墓人|Withers/iu.test(topic)&&/更改职业|更换职业|改变职业|洗点|重塑职业|重新训练/u.test(topic)&&
+     Number.isSafeInteger(b?.主角?.金币)&&s?.主角?.金币===b.主角.金币-cost)
+    s={...s,主角:{...s.主角,金币:b.主角.金币}};
+  if(!resident&&!b?.[field]){const n={...s};delete n[field];return n;}
+  return {...s,[field]:next};
+ }
+ function projection(s){
+  if(!get(s).resident)return '';
+  return '守墓人已入驻营地。只有玩家提交洗点工坊才写入职业构筑、结算 '+cost+' 金币；正文不代为扣费或改职业。';
+ }
+ return {status,targets,transition,observe,projection,registerRest};
+})();
 function renderCamp(state) {
+  renderRespecCamp(state);
   const camp = adventure('camp-recipes');
   if (!camp?.replaceChildren || !state.主角) return;
   const scene = state.世界与场景;
   adventure('camp-short').textContent = '短休（余 ' + scene.短休剩余 + '/2）';
-  adventure('camp-short').disabled = !canWriteLevel() || !scene.短休剩余;
+  const fighting = Boolean(state.当前遭遇?.战斗中);
+  adventure('camp-short').disabled = !canWriteLevel() || !scene.短休剩余 || fighting;
+  adventure('camp-short').title = fighting ? '战斗尚未结束' : '';
   const {cost,tempHp,medic,smith,nightWatch} = traitCampBenefits(state);
   const tags = [medic && '战地急救手 · 全队短休回复 70%',smith && '随行修械手 · 武器命中 +1',
     hasActorTrait(state.主角,'trait_old_wound') && '旧伤逢阴作痛 · 主角短休回复 35%',
@@ -4442,7 +5917,8 @@ function renderCamp(state) {
   adventure('camp-traits').hidden = !tags.length;
   adventure('camp-traits').textContent = tags.join(' · ');
   adventure('camp-long').textContent = '长休（耗 ' + cost + ' 补给）';
-  adventure('camp-long').disabled = !canWriteLevel() || scene.营地补给 < cost || scene.章节 === '序章';
+  adventure('camp-long').disabled = !canWriteLevel() || scene.营地补给 < cost || scene.章节 === '序章' || fighting;
+  adventure('camp-long').title = fighting ? '战斗尚未结束' : '';
   adventure('camp-budget').textContent = '短休 '+scene.短休剩余+'/2 · 营地补给 '+scene.营地补给;
   const recipes = campRecipesFor(state);
   const available = recipes.filter(({status}) => status.ready);
@@ -4594,6 +6070,538 @@ async function useHudTraitReroll(id) {
   dicePending = false;
   paintHudRollLock(levelState());
 }
+
+const alpha2TrapRules={"status":"本卡暂定裁定；不是官方勘误","eyeBeam":{"uid":5318,"baseSlot":2,"extraDicePerSlot":1,"sides":6,"baseDice":3,"damageType":"力场","alternate":"社区抄录字面 above 1，暂不采用","source":"https://dnd2024.wikidot.com/spell:eye-beam"},"miasma":{"uid":5319,"dice":3,"sides":6,"damageType":"毒素","alternate":{"dice":3,"sides":8},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"gravityWell":{"uid":5319,"collapse":{"dice":6,"sides":8,"damageType":"力场"},"alternate":{"dice":8,"sides":6},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"trapper":{"uid":5319,"knownByLevel":{"1":null,"2":null,"3":null,"4":null,"5":null,"6":null,"7":null,"8":null,"9":null,"10":null,"11":null,"12":null,"13":null,"14":null,"15":null,"16":null,"17":null,"18":null,"19":null,"20":null},"learningLevels":[3,5,9,13,17],"soulbind":{"enabled":false,"reason":"Preserve 原书效果待核","sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"traps":[{"name":"Bear Trap","nameZh":"捕熊夹","level":3,"kind":"physical","slot":null,"costGP":4,"enabled":true,"effect":"豁免失败受到 2d8 点穿刺伤害且速度降至0；受困生物或触及内盟友可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Tanglevine","nameZh":"纠缠藤蔓","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《纠缠术》(entangle) 效果，无需专注。","save":"同法术 Entangle（力量豁免，DC=游侠法术DC）","area":"半径20尺（触发体型与≤30尺距离自定，或150尺远程引爆）","duration":"1分钟（无需专注）"},{"name":"Snare Trap","nameZh":"套索陷阱","level":3,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败陷入倒地 (Prone) 且速度降至0；可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"力量豁免 (STR Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Solestriker","nameZh":"刺足荆棘","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《荆棘丛生》(spike growth) 效果，无需专注。","save":"同法术 Spike Growth（察觉DC=游侠法术DC）","area":"半径20尺","duration":"1分钟（无需专注）"},{"name":"Immolation","nameZh":"焚身爆燃","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内每个生物须进行敏捷豁免，失败受到 6d6 点火焰伤害，成功减半。","save":"敏捷豁免 (DEX Save)","area":"半径20尺球状区域","duration":"立即 (Instantaneous)"},{"name":"Miasma","nameZh":"瘴气毒云","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 3d6 点毒素伤害并陷入中毒状态，且维持专注的体质豁免具有劣势。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（或被强风吹散）"},{"name":"Soulbind","nameZh":"缚魂封印","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":false,"effect":null,"save":null,"area":null,"duration":null},{"name":"Pit Trap","nameZh":"陷坑陷阱","level":5,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败坠坑倒地，若铺设尖刺则额外受 4d8 点穿刺伤害；豁免成功则倒地于邻近格，超出DC 5点及以上则不倒地。","save":"敏捷豁免 (DEX Save)","area":"5尺方格、深7尺（仅限建造处原位部署，不可移动）","duration":"永久地形（触发后1分钟重置）"},{"name":"Bewilderment","nameZh":"惑乱心智","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行感知豁免，失败受到 3d10 点心灵伤害并陷入法术《困惑术》(confusion) 效果，每回合结束可重复感知豁免解除。","save":"感知豁免 (WIS Save，每回合结束重复豁免)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Net Trap","nameZh":"捕网陷阱","level":9,"kind":"physical","slot":null,"costGP":10,"enabled":true,"effect":"豁免失败陷入束缚 (Restrained) 并被吊升至空中20尺；可用动作进行力量检定挣脱或对捕网（AC 10）造成5点挥砍伤害破网；若捕获巨型 (Huge) 或更大体型生物则捕网断裂。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量检定或对AC10造成5点挥砍伤害","area":"20尺方格（含5尺触发格）","duration":"直至挣脱或破网"},{"name":"Thunder Charge","nameZh":"雷鸣爆破","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 8d6 点雷鸣伤害并耳聋1分钟；爆炸巨响在2000尺内可闻。","save":"体质豁免 (CON Save)","area":"半径30尺球状区域","duration":"立即（耳聋持续1分钟）"},{"name":"Catapult Trap","nameZh":"弹射陷阱","level":13,"kind":"physical","slot":null,"costGP":15,"enabled":true,"effect":"豁免失败被抛飞60尺落地倒地并受 6d10 点钝击伤害；豁免成功可消耗反应移出范围；若目标为超巨型 (Gargantuan) 则陷阱损坏。","save":"敏捷豁免 (DEX Save；成功可用反应移出区域)","area":"20尺方格（含5尺触发格；仅限建造处原位部署，不可移动）","duration":"立即 (Instantaneous)"},{"name":"Infection","nameZh":"瘟疫感染","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败染上由你选定的一种《疫病术》(contagion) 疾病。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"同法术 Contagion"},{"name":"Snapfrost","nameZh":"瞬冻寒爆","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 6d6 点寒冷伤害，且直至其下回合开始前速度减半并失去反应；豁免成功受一半伤害。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Banisher","nameZh":"放逐力场","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"区域内生物须进行魅力豁免，失败被放逐至一处无害半位面持续1分钟。","save":"魅力豁免 (CHA Save)","area":"半径10尺球状区域","duration":"1分钟（无需专注）"},{"name":"Gravity Well","nameZh":"重力井","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"形成半径30尺困难地形直至你下回合结束。触发时区域内生物敏捷豁免失败倒地、体质豁免失败打断专注；生物回合开始时力量豁免失败受 2d8 力场伤害并向中心拉近15尺；你下回合结束时坍缩，区域内生物力量豁免失败倒地、被拉向中心并受 6d8 力场伤害，成功减半。","save":"触发：敏捷豁免+体质豁免；回合开始：力量豁免；终结坍缩：力量豁免","area":"半径30尺圆形区域","duration":"持续至你下回合结束（无需专注）"}]}};
+const alpha2TrapAliases=["陷阱大师（Heliana’s）","陷阱大师"];
+const alpha2TrapEngine=(()=>{const KEYS=['tiny','small','medium','large','huge','gargantuan'];
+const LEVELS=[3,5,9,13,17];
+const CHOICES=['Defibrillate','Dissolve','Entomb','Self-Destruct'];
+const IN_PLACE=new Set(['Pit Trap','Catapult Trap']);
+const MAGIC_KINDS=new Set(['magic','physical']);
+const LIVE=new Set(['pending','armed']);
+const TRACTS={
+  learn:['trap','atLevel'],rest:[],craftPhysical:['trap','instanceId'],craftMagic:['trap','instanceId'],
+  closeCraft:[],deploy:['instanceId','radius','sizes'],arm:['instanceId'],conceal:['instanceId'],
+  trigger:['instanceId','via'],collapse:['instanceId'],disarm:['instanceId','via'],move:['instanceId'],
+  destroy:['instanceId'],salvage:['instanceId'],rearm:['instanceId'],
+  selectBooby:['choice'],reactiveBooby:[],burstBooby:[],
+};
+const own=(o,k)=>Object.hasOwn(o??{},k);
+const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=(max??Number.MAX_SAFE_INTEGER);
+const safeId=s=>typeof s==='string'&&/^[a-z0-9][a-z0-9_:.-]{0,95}$/iu.test(s)&&!['__proto__','prototype','constructor'].includes(s);
+const finiteFeet=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+const stable=o=>Array.isArray(o)?o.map(stable):o&&typeof o==='object'
+ ? Object.fromEntries(Object.keys(o).sort().map(k=>[k,stable(o[k])])):o;
+const fingerprint=o=>JSON.stringify(stable(o));
+function need(ok,why){if(!ok)throw new Error(why);}
+function row(spec,name,level){
+  const trap=spec.traps.find(t=>t.name===name);
+  need(trap?.enabled&&trap.name!=='Soulbind'&&trap.level<=level,'trap locked or unavailable');
+  need(MAGIC_KINDS.has(trap.kind),'unrecognized trap kind');
+  return trap;
+}
+function initialTrapperLedger(actorId){
+  need(safeId(actorId),'actor ID required');
+  return {version:1,actorId,known:{},instances:{},processed:{},usedProofs:{},recoveredMaterialSP:0,
+    rest:{sequence:0,batchOpen:false,crafted:0,capacity:0},booby:{choice:null,usedTurns:{},burstUsed:false}};
+}
+
+// Verification is supplied by an authoritative adapter (isolated DM confirmation / deterministic host event).
+// Do not expose this to arbitrary model edits or interpret event fields as proof of in-world facts.
+function applyTrapperEvent({actor,ledger},event,{evidence,verified,identifySubclass}){
+  need(actor&&ledger?.version===1&&typeof verified==='function'&&typeof identifySubclass==='function','missing authority adapter');
+  need(evidence?.trapper?.uid===5319,'wrong rules source');
+  const spec=evidence.trapper;
+  need(safeId(event?.id)&&safeId(event?.actorId)&&event.actorId===ledger.actorId,'invalid event or actor');
+  need(own(TRACTS,event.type)&&Object.keys(event).every(k=>['id','actorId','type',...TRACTS[event.type]].includes(k)),'unexpected event field');
+  const career=actor.职业等级?.游侠;
+  const level=career?.等级;
+  need(integer(level,3,20)&&identifySubclass(actor)===5319,'wrong class or subclass');
+  for(const k of ['instanceId','atLevel'])if(own(event,k))
+    need(k==='instanceId'?safeId(event[k]):integer(event[k],3,20),'invalid event argument');
+  if(own(event,'trap'))need(typeof event.trap==='string'&&event.trap!=='Soulbind','Soulbind is inert');
+  if(own(ledger.processed,event.id)){
+    need(ledger.processed[event.id].signature===fingerprint(event),'event ID reused with different arguments');
+    return {actor,ledger,receipt:{...ledger.processed[event.id].receipt,replayed:true}};
+  }
+  const proof=verified(Object.freeze(structuredClone(event)));
+  need(proof?.type===event.type && proof.actorId===event.actorId&&safeId(proof.id),'verified action required');
+  need(!own(ledger.usedProofs,proof.id),'proof already spent');
+  const next=structuredClone(ledger);
+  const a=structuredClone(actor);
+  const receipt={id:event.id,type:event.type};
+  const get=()=>{
+    const t=own(next.instances,event.instanceId)?next.instances[event.instanceId]:null;
+    need(t&&t.kind===row(spec,t.name,level).kind,'unknown trap instance');
+    return t;
+  };
+  const knownTrap=()=>{
+    const t=row(spec,event.trap,level);
+    need(own(next.known,t.name),'trap not learned');
+    need(safeId(event.instanceId)&&!own(next.instances,event.instanceId),'invalid or reused trap instance');
+    return t;
+  };
+  const destroy=(t,why)=>{t.stage=why;t.hidden=false;receipt.stage=t.stage;};
+  const trigger=(t,via,disadvantage=false)=>{
+    need(t.stage==='armed','trap not armed');
+    if(t.name==='Pit Trap')t.stage='tripped';
+    else if(t.name==='Gravity Well')t.stage='gravitation';
+    else t.stage='spent';
+    t.triggered=true;
+    receipt.trigger={targetId:proof.targetId??null,trap:t.name,via,disadvantage,stage:t.stage};
+    if(t.name==='Miasma')receipt.trigger.ruling=evidence.miasma;
+    // This receipt is a request for narrative/DM resolution, not a damage or saving throw write.
+  };
+  switch(event.type){
+    case 'learn': {
+      const t=row(spec,event.trap,level);
+      need(LEVELS.includes(event.atLevel)&&spec.learningLevels.includes(event.atLevel)&&event.atLevel>=t.level&&event.atLevel<=level&&
+        proof.earnedLevel===event.atLevel&&!own(next.known,t.name),'choice not earned');
+      const limit=spec.knownByLevel[event.atLevel];
+      if(limit===null)need(proof.dmApprovedUnknownKnownCount===true,'known limit unresolved: explicit DM authorization needed');
+      else need(integer(limit,1)&&Object.keys(next.known).length<limit,'known limit reached');
+      next.known[t.name]={atLevel:event.atLevel,proofId:proof.id,limitStatus:limit===null?'dm-approved':'verified'};
+      receipt.learned=t.name;
+      break;
+    }
+    case 'rest': {
+      need(proof.kind==='long'&&proof.completed===true&&integer(proof.restSequence,next.rest.sequence+1),'new completed long rest required');
+      const wis=a.六维属性?.感知;
+      need(integer(wis,1,30),'verified Wisdom score required');
+      for(const t of Object.values(next.instances))if(t.kind==='magic'&&t.stage==='crafted')destroy(t,'expired');
+      next.rest={sequence:proof.restSequence,batchOpen:true,crafted:0,capacity:Math.max(1,Math.floor((wis-10)/2))};
+      next.booby={choice:null,usedTurns:{},burstUsed:false};
+      receipt.rest=next.rest.sequence;
+      break;
+    }
+    case 'craftPhysical': {
+      const t=knownTrap();
+      need(t.kind==='physical'&&['short','long'].includes(proof.restKind)&&proof.duringRest===true&&proof.elapsedMinutes>=60,'verified resting craft required');
+      need(integer(t.costGP,1)&&integer(a.金币,t.costGP),'not enough gold');
+      if(IN_PLACE.has(t.name))need(safeId(proof.constructionSpace)&&safeId(proof.site),'construction location required');
+      a.金币-=t.costGP;
+      next.instances[event.instanceId]={kind:t.kind,name:t.name,stage:'crafted',paidGold:t.costGP,triggered:false,
+        ...(IN_PLACE.has(t.name)?{constructionSpace:proof.constructionSpace,site:proof.site}:{})};
+      receipt.goldSpent=t.costGP;
+      break;
+    }
+    case 'craftMagic': {
+      const t=knownTrap();
+      need(t.kind==='magic'&&next.rest.batchOpen&&proof.immediateAfterLongRest===true&&proof.restSequence===next.rest.sequence,'craft batch closed');
+      need(next.rest.crafted<next.rest.capacity,'daily magical crafting limit');
+      const slot=['','一环','二环','三环','四环','五环'][t.slot];
+      const pool=slot&&a.法术位?.[slot];
+      need(pool&&integer(pool.剩余,1)&&integer(pool.上限,pool.剩余),'no eligible slot');
+      pool.剩余--;
+      next.rest.crafted++;
+      next.instances[event.instanceId]={kind:t.kind,name:t.name,stage:'crafted',triggered:false,createdAtRest:next.rest.sequence};
+      receipt.slotSpent=slot;
+      break;
+    }
+    case 'closeCraft':
+      need(next.rest.batchOpen&&proof.restSequence===next.rest.sequence,'craft batch already closed');
+      next.rest.batchOpen=false;
+      break;
+    case 'deploy': {
+      const t=get();
+      need(t.stage==='crafted'&&proof.action==='action'&&finiteFeet(proof.distanceFeet)&&proof.distanceFeet<=30&&proof.unoccupied===true&&
+        safeId(proof.site)&&safeId(proof.spaceId)&&integer(proof.ownerTurn,0),'verified open ground within range required');
+      if(IN_PLACE.has(t.name))need(t.constructionSpace===proof.spaceId&&t.site===proof.site,'immovable trap');
+      if(t.kind==='magic'){
+        need(finiteFeet(event.radius)&&event.radius<=30&&Array.isArray(event.sizes)&&event.sizes.length<=6&&
+          new Set(event.sizes).size===event.sizes.length&&event.sizes.every(x=>KEYS.includes(x)),'invalid magical trigger filter');
+        for(const [id,x] of Object.entries(next.instances)){
+          if(id===event.instanceId||x.kind!=='magic'||x.site!==proof.site||!LIVE.has(x.stage)&&x.stage!=='gravitation')continue;
+          need(own(proof.distances??{},id)&&finiteFeet(proof.distances[id]),'verified center distance required');
+          const distance=proof.distances[id];
+          need(distance>40||distance===40&&proof.dmAllowsAtExactly40===true,'magical trap spacing');
+        }
+        t.filter={radius:event.radius,sizes:[...event.sizes]};
+      }else need(!own(event,'radius')&&!own(event,'sizes'),'physical traps do not get magical filters');
+      Object.assign(t,{site:proof.site,spaceId:proof.spaceId,stage:'pending',armedAfterOwnerTurn:proof.ownerTurn});
+      next.rest.batchOpen=false;
+      receipt.stage='pending';
+      break;
+    }
+    case 'arm': {
+      const t=get();
+      need(t.stage==='pending'&&proof.ownerTurnStarted===true&&integer(proof.ownerTurn,t.armedAfterOwnerTurn+1),'wait for next owner turn');
+      t.stage='armed';
+      receipt.stage=t.stage;
+      break;
+    }
+    case 'conceal': {
+      const t=get();
+      need(LIVE.has(t.stage)&&proof.elapsedMinutes>=1,'verified concealment time required');
+      t.hidden=true;
+      break;
+    }
+    case 'trigger': {
+      const t=get();
+      const via=event.via;
+      if(via==='remote'){
+        need(t.kind==='magic'&&['bonus','reaction'].includes(proof.action)&&finiteFeet(proof.distanceFeet)&&proof.distanceFeet<=150,'invalid remote trigger');
+      }else if(via==='creature'){
+        need(proof.triggerMatched===true&&safeId(proof.targetId),'trigger conditions not met');
+        if(t.kind==='magic')need(t.filter.sizes.includes(proof.size)&&finiteFeet(proof.targetDistanceFeet)&&proof.targetDistanceFeet<=t.filter.radius,'outside magical filter');
+      }else throw new Error('unknown trigger method');
+      trigger(t,via);
+      break;
+    }
+    case 'collapse': {
+      const t=get();
+      need(t.name==='Gravity Well'&&t.stage==='gravitation'&&proof.expiredAtOwnerNextTurnEnd===true,'gravity collapse timing not met');
+      destroy(t,'spent');
+      receipt.trigger={trap:t.name,via:'collapse',ruling:evidence.gravityWell.collapse};
+      break;
+    }
+    case 'disarm': {
+      const t=get();
+      need(LIVE.has(t.stage)&&proof.action==='action','cannot disarm');
+      if(event.via==='owner-remote'){
+        need(t.kind==='magic'&&finiteFeet(proof.distanceFeet)&&proof.distanceFeet<=150,'invalid remote disarm');
+        destroy(t,'disarmed');
+      }else if(event.via==='check'){
+        need(proof.inReach===true&&proof.toolOrSkill===(t.kind==='magic'?'casting-arcana':'dex-thieves-tools')&&
+          typeof proof.succeeded==='boolean','appropriate checked disarm required');
+        if(proof.succeeded) destroy(t,'disarmed');
+        else {
+          need(t.stage==='armed'||proof.pendingFailureTriggers===true,'pending trap outcome requires explicit fact');
+          if(t.stage==='pending')t.stage='armed';
+          trigger(t,'failed-disarm',true);
+        }
+      }else throw new Error('unknown disarm method');
+      break;
+    }
+    case 'move': {
+      const t=get();
+      need(!IN_PLACE.has(t.name)&&proof.moved===true&&t.stage==='armed','armed movable trap required');
+      trigger(t,'moved');
+      break;
+    }
+    case 'destroy': {
+      const t=get();
+      need(['crafted','pending','armed','tripped','disarmed'].includes(t.stage)&&proof.destroyed===true,'verified destruction required');
+      destroy(t,'destroyed');
+      break;
+    }
+    case 'salvage': {
+      const t=get();
+      need(t.kind==='physical'&&!t.triggered&&['crafted','disarmed'].includes(t.stage)&&proof.elapsedMinutes>=10,'verified salvage only for unused physical trap');
+      need(integer(t.paidGold,1)&&integer(next.recoveredMaterialSP,0),'materials ledger invalid');
+      // Silver penny valuation, not minted coin: 15 gp recovers 75 sp value of materials.
+      next.recoveredMaterialSP+=t.paidGold*5;
+      receipt.materialValueSP=t.paidGold*5;
+      destroy(t,'salvaged');
+      break;
+    }
+    case 'rearm': {
+      const t=get();
+      need(t.name==='Pit Trap'&&t.stage==='tripped'&&proof.elapsedMinutes>=1&&proof.spaceId===t.constructionSpace,'pit can only reset at original position');
+      t.stage='armed';
+      receipt.stage=t.stage;
+      break;
+    }
+    case 'selectBooby':
+      need(level>=15&&CHOICES.includes(event.choice)&&next.rest.sequence>0&&next.booby.choice===null&&
+        proof.immediateAfterLongRest===true&&proof.restSequence===next.rest.sequence,'invalid Booby Trap assignment');
+      next.booby.choice=event.choice;
+      break;
+    case 'reactiveBooby':
+      need(level>=15&&next.booby.choice&&proof.hitByMelee===true&&safeId(proof.turnId)&&!own(next.booby.usedTurns,proof.turnId),'once per turn after melee hit');
+      next.booby.usedTurns[proof.turnId]=true;
+      receipt.booby={choice:next.booby.choice,stage:'passive'};
+      break;
+    case 'burstBooby':
+      need(level>=15&&next.booby.choice&&!next.booby.burstUsed&&proof.droppedToZero===true&&proof.instantDeath!==true&&a.生命值?.当前===0,'once per rest on verified drop to zero, not instant death');
+      next.booby.burstUsed=true;
+      receipt.booby={choice:next.booby.choice,stage:'burst'};
+      break;
+  }
+  next.processed[event.id]={signature:fingerprint(event),receipt:structuredClone(receipt)};
+  next.usedProofs[proof.id]=true;
+  return {actor:a,ledger:next,receipt};
+}
+
+
+return {initialTrapperLedger,applyTrapperEvent};})();
+
+const alpha2TrapActions={
+ learn:['学习陷阱'],craftPhysical:['制作物理陷阱'],craftMagic:['制作魔法陷阱'],deploy:['部署'],
+ arm:['进入待发'],conceal:['隐蔽'],trigger:['触发'],collapse:['重力井坍缩'],disarm:['拆除'],
+ move:['移动已布陷阱'],destroy:['销毁'],salvage:['回收材料'],rearm:['重新布设'],
+ selectBooby:['选择诡雷'],reactiveBooby:['登记诡雷被动'],burstBooby:['登记归零冲击'],closeCraft:['结束长休制作窗口']
+};
+function alpha2TrapSubclass(actor){
+  const r=actor?.职业等级?.游侠;
+  return r?.等级>=3&&alpha2TrapAliases.includes(r.子职)?5319:null;
+}
+function alpha2TrapSite(state){
+  const scene=[state?.世界与场景?.章节,state?.世界与场景?.当前区域,state?.世界与场景?.当前地点];
+  if(!scene[2])throw new Error('当前地点未确认。');
+  const key=JSON.stringify(scene);
+  let a=2166136261,b=5381;
+  for(const x of key){const i=x.codePointAt(0);a=Math.imul(a^i,16777619);b=Math.imul(b,33)^i;}
+  return 's-'+(a>>>0).toString(16)+'-'+(b>>>0).toString(16);
+}
+function alpha2TrapCapture(state){
+ const t=state?.陷阱大师账本?.ledger;
+ return JSON.stringify([state?.主角?.姓名,state?.主角?.职业等级?.游侠?.等级,state?.主角?.职业等级?.游侠?.子职,
+  state?.世界与场景?.经过天数,state?.世界与场景?.当前地点,state?.当前遭遇?.回合数,
+  state?.当前遭遇?.战斗中,Object.keys(t?.processed??{}).length]);
+}
+function alpha2TrapApply(state,event,attestation,capture){
+  const actor=state?.主角;
+  if(alpha2TrapSubclass(actor)!==5319)throw new Error('只有达到 3 级的陷阱大师可使用账本。');
+  const old=state.陷阱大师账本;
+  if(capture!==alpha2TrapCapture(state)&&!Object.hasOwn(old?.ledger?.processed??{},event?.id))
+    throw new Error('楼层状态已经变化，请刷新后重选。');
+  if(!attestation?.confirmed)throw new Error('尚未确认事实；未扣除资源。');
+  const slot=old??{ledger:alpha2TrapEngine.initialTrapperLedger('player'),last:null,restSite:null};
+  const site=alpha2TrapSite(state);
+  const grounds=slot.ledger.instances[event.instanceId];
+  if(['arm','conceal','trigger','collapse','disarm','move','destroy','salvage','rearm'].includes(event.type)&&grounds?.site&&grounds.site!==site)
+    throw new Error('此陷阱在别处，须先实际回到该地。');
+  if(event.type==='rest'&&attestation.hostLong!==true)throw new Error('只能从营地的实际长休记录。');
+  if(['craftMagic','selectBooby'].includes(event.type)&&slot.restSite!==site)
+    throw new Error('仅可在实际长休地点的制作窗口操作。');
+  const proof={...attestation.proof,id:'p-'+event.id,type:event.type,actorId:'player',site};
+  const result=alpha2TrapEngine.applyTrapperEvent({actor,ledger:slot.ledger},
+    {...event,actorId:'player'},{evidence:alpha2TrapRules,identifySubclass:alpha2TrapSubclass,
+    verified:()=>proof});
+  if(result.receipt.replayed)return state;
+  const last={...result.receipt,label:alpha2TrapActions[event.type]?.[0]??'长休',
+    instanceId:event.instanceId??null,name:event.trap??grounds?.name??null};
+  return {...state,主角:result.actor,陷阱大师账本:{ledger:result.ledger,last,restSite:event.type==='rest'?site:slot.restSite}};
+}
+function alpha2TrapperRest(state) {
+  if(alpha2TrapSubclass(state?.主角)!==5319)return state;
+  const sequence=state?.世界与场景?.经过天数;
+  const id='rest-'+sequence;
+  return alpha2TrapApply(state,{id,type:'rest'},
+    {confirmed:true,hostLong:true,proof:{kind:'long',completed:true,restSequence:sequence}},alpha2TrapCapture(state));
+}
+function alpha2TrapRetain(state,before) {
+  const next={...state};
+  delete next.陷阱大师账本;
+  if(alpha2TrapSubclass(next.主角)===5319&&before?.陷阱大师账本){
+    const old=before.陷阱大师账本;
+    if(old.ledger.rest.batchOpen){
+      let same=false;
+      try{same=old.restSite===alpha2TrapSite(next)&&before.世界与场景?.经过天数===next.世界与场景?.经过天数&&
+        !next.当前遭遇?.战斗中;}catch{}
+      next.陷阱大师账本=same?old:{...old,ledger:{...old.ledger,rest:{...old.ledger.rest,batchOpen:false}}};
+    }else next.陷阱大师账本=old;
+  }
+  return next;
+}
+function alpha2TrapperProjection(state){
+  if(alpha2TrapSubclass(state?.主角)!==5319)return '';
+  const t=state?.陷阱大师账本;
+  if(!t)return '';
+  const alias=new Map(alpha2TrapRules.trapper.traps.filter(x=>x.enabled).map(x=>[x.name,x]));
+  let site;
+  try{site=alpha2TrapSite(state);}catch{}
+  const known=Object.keys(t.ledger.known).map(k=>alias.get(k)?.nameZh).filter(Boolean);
+  const onSite=Object.values(t.ledger.instances).filter(x=>x.site===site&&['pending','armed','gravitation','tripped'].includes(x.stage));
+  const last=t.last;
+  const stage={pending:'待发前',armed:'已待发',gravitation:'重力持续',tripped:'触发后可重置',crafted:'已制作',spent:'耗用',disarmed:'已拆除',salvaged:'已回收'};
+  const current=last?.name?alias.get(last.name):null;
+  const trigger=last?.trigger&&current ? '最近确认的触发：'+current.nameZh+'。'+
+    (last.trigger.via==='collapse'?'仅终结：6d8 力场；按已验证豁免裁定。':current.name==='Gravity Well'?'启动阶段仅按原触发条款，不得提前使用终结伤害。':current.effect)+
+    ' 这是已登记的触发，不是已判中或已扣血；只按当前剧情与掷骰处理，不得自行重复触发。' : '';
+  return ['【陷阱大师账本】已学：'+(known.join('、')||'无')+'；当前地点：'+
+    (onSite.map(x=>alias.get(x.name)?.nameZh+'（'+stage[x.stage]+'）').join('、')||'无')+'。',
+    last?.label?'最近登记：'+last.label+'。':'',trigger,
+    '账本由终端操作，正文不得自行改写账本、补记已学或重复扣材料及法术位。'].filter(Boolean).join('\n');
+}
+
+
+
+function alpha2RenderTrapper(state){
+  let panel=document.getElementById('alpha2-trapper');
+  if(alpha2TrapSubclass(state?.主角)!==5319){panel?.remove();return;}
+  if(!panel){
+    panel=levelNode('details');panel.id='alpha2-trapper';
+    const anchor=document.getElementById('player-trait-detail');if(!anchor?.parentNode)return;
+    anchor.insertAdjacentElement('afterend',panel);
+  }
+  const capture=alpha2TrapCapture(state);
+  const write=canWriteLevel(false)&&!hudGenerating;
+  if(panel.dataset.capture===capture&&panel.dataset.writable===String(write))return;
+  panel.dataset.capture=capture;panel.dataset.writable=String(write);
+  const snap=state.陷阱大师账本?.ledger??alpha2TrapEngine.initialTrapperLedger('player');
+  const names=new Map(alpha2TrapRules.trapper.traps.filter(t=>t.enabled).map(t=>[t.name,t]));
+  const labels={crafted:'已制作',pending:'尚未待发',armed:'待发',gravitation:'重力持续',tripped:'可重置',disarmed:'已拆除'};
+  let site=null;
+  try{site=alpha2TrapSite(state);}catch{}
+  const available=Object.entries(snap.instances).filter(([,x])=>labels[x.stage]&&(!x.site||x.site===site));
+  const visibleKnown=Object.keys(snap.known).filter(n=>(names.get(n)?.level??Infinity)<=state.主角.职业等级.游侠.等级);
+  const status=state.陷阱大师账本?.last?.label;
+  panel.replaceChildren(levelNode('summary','陷阱大师 · '+visibleKnown.length+' 当前可用 · '+available.length+' 在手或本地'));
+  panel.append(levelNode('p','已知总数待证，由 DM 核定。当前物料回收价值：'+snap.recoveredMaterialSP+' 银币等值（不是金币）。'));
+  if(status)panel.append(levelNode('small','最近已登记：'+status));
+  if(available.length)panel.append(levelNode('p',available.map(([,x])=>names.get(x.name)?.nameZh+' · '+labels[x.stage]).join(' ／ ')));
+  if(!write)return;
+  const select=(caption,list)=>{
+    const label=levelNode('label',caption+' ');
+    const field=levelNode('select');
+    for(const [id,title] of list){const o=levelNode('option',title);o.value=id;field.append(o);}
+    label.append(field);return {label,field};
+  };
+  const commands=Object.entries(alpha2TrapActions).map(([k,[label]])=>[k,label]);
+  const picker=select('操作',[['','选择'],...commands]);
+  const form=levelNode('form');form.className='level-choices';
+  const inputs=levelNode('div');
+  form.append(picker.label,inputs);panel.append(form);
+  picker.field.addEventListener('change',()=>{
+    const type=picker.field.value;
+    inputs.replaceChildren();
+    if(!type)return;
+    const event={type,id:crypto.randomUUID()};
+    const proof={};
+    const fields=[];
+    const addNumber=(label,write,min=0,max=999,def='')=>{
+      const wrap=levelNode('label',label+' '),f=levelNode('input');
+      f.type='number';f.min=String(min);f.max=String(max);f.required=true;f.value=String(def);
+      wrap.append(f);inputs.append(wrap);fields.push(()=>{if(f.value===''||!Number.isFinite(f.valueAsNumber)||f.valueAsNumber<min||f.valueAsNumber>max)throw new Error('请填写'+label);write(f.valueAsNumber);});return f;
+    };
+    const addSelect=(label,list,write)=>{
+      const item=select(label,list);inputs.append(item.label);fields.push(()=>{if(item.field.value==='')throw new Error('请选择'+label);write(item.field.value);});return item.field;
+    };
+    const addText=(label,write)=>{
+      const wrap=levelNode('label',label+' '),f=levelNode('input');
+      f.type='text';f.required=true;f.maxLength=60;f.placeholder='如 A3';wrap.append(f);inputs.append(wrap);
+      fields.push(()=>write(f.value.trim()));return f;
+    };
+    const addCheck=(label,write)=>{
+      const wrap=levelNode('label'),f=levelNode('input');f.type='checkbox';
+      wrap.append(f,document.createTextNode(' '+label));inputs.append(wrap);fields.push(()=>write(f.checked));
+    };
+    const addInstance=(stages)=>{
+      const list=available.filter(([,x])=>stages.includes(x.stage));
+      return addSelect('陷阱',[['','选择'],...list.map(([id,x])=>[id,(names.get(x.name)?.nameZh??x.name)+' · '+id.slice(-6)])],x=>{event.instanceId=x;});
+    };
+    const turn=state.当前遭遇?.回合数??0;
+    const ranger=state.主角.职业等级.游侠.等级;
+    if(type==='learn'){
+      addSelect('名称',[['','选择'],...[...names.values()].filter(x=>x.level<=ranger&&!snap.known[x.name]).map(x=>[x.name,x.nameZh])],x=>{event.trap=x;});
+      addSelect('学习节点',[['','选择'],...[3,5,9,13,17].filter(n=>n<=ranger).map(n=>[String(n),n+'级'])],x=>{event.atLevel=+x;proof.earnedLevel=+x;});
+      addCheck('DM 已核可本次学习数量',x=>{proof.dmApprovedUnknownKnownCount=x;});
+    }else if(type==='craftMagic'||type==='craftPhysical'){
+      addSelect('名称',[['','选择'],...[...names.values()].filter(x=>x.level<=ranger&&snap.known[x.name]&&x.kind===(type==='craftMagic'?'magic':'physical')).map(x=>[x.name,x.nameZh+
+        (x.kind==='magic'?' · '+x.slot+'环':' · '+x.costGP+'金币')])],x=>{event.trap=x;});
+      event.instanceId='trap-'+crypto.randomUUID();
+      if(type==='craftMagic'){proof.restSequence=snap.rest.sequence;proof.immediateAfterLongRest=true;
+        inputs.append(levelNode('small',snap.rest.batchOpen?'长休后可制作 '+(snap.rest.capacity-snap.rest.crafted)+' 件。':'当前没有打开长休制作窗口。'));
+      }else{
+        addSelect('制作时点',[['','选择'],['short','短休'],['long','长休']],x=>{proof.restKind=x;});
+        addNumber('已用分钟',x=>{proof.elapsedMinutes=x;},60,1440,60);
+        const space=levelNode('input');space.placeholder='坑／弹射装置施工点编号（其他留空）';
+        inputs.append(space);fields.push(()=>{proof.constructionSpace=space.value.trim();});proof.duringRest=true;
+      }
+    }else if(type==='deploy'){
+      const sel=addInstance(['crafted']);
+      const detail=levelNode('div');inputs.append(detail);
+      addNumber('至空地距离（尺）',x=>{proof.distanceFeet=x;},0,30);
+      addText('空地编号',x=>{proof.spaceId=x;});
+      proof.unoccupied=true;proof.action='action';
+      addNumber('施作者回合',x=>{proof.ownerTurn=x;},0,9999,turn);
+      const magic=[];
+      const repaint=()=>{
+        magic.length=0;detail.replaceChildren();
+        if(snap.instances[sel.value]?.kind!=='magic')return;
+        const fld=(label,max,def)=>{
+          const wrap=levelNode('label',label+' '),f=levelNode('input');f.type='number';f.required=true;f.min='0';f.max=String(max);f.value=def;wrap.append(f);detail.append(wrap);return f;
+        };
+        const rad=fld('触发半径（尺）',30,'0');
+        const sizes=levelNode('fieldset');sizes.append(levelNode('legend','触发体型（不勾选只允许远程触发）'));
+        const chosen=[];
+        for(const [id,label] of [['tiny','微型'],['small','小型'],['medium','中型'],['large','大型'],['huge','巨型'],['gargantuan','超巨型']]){
+          const wrap=levelNode('label'),checkbox=levelNode('input');checkbox.type='checkbox';wrap.append(checkbox,document.createTextNode(label));sizes.append(wrap);chosen.push([id,checkbox]);
+        }
+        detail.append(sizes);
+        const distances=[];
+        for(const [id,x] of available.filter(([,x])=>x.kind==='magic'&&x.site===site&&['pending','armed','gravitation'].includes(x.stage)))
+          distances.push([id,fld('至 '+(names.get(x.name)?.nameZh??x.name)+' '+id.slice(-6)+' 的中心距（尺）',999,'')]);
+        const wrap=levelNode('label'),c=levelNode('input');c.type='checkbox';
+        wrap.append(c,document.createTextNode(' DM 已批准恰好 40 尺'));detail.append(wrap);
+        magic.push(()=>{event.radius=rad.valueAsNumber;event.sizes=chosen.filter(([,x])=>x.checked).map(([id])=>id);
+          proof.distances=Object.fromEntries(distances.map(([id,f])=>[id,f.valueAsNumber]));proof.dmAllowsAtExactly40=c.checked;});
+      };
+      sel.addEventListener('change',repaint);repaint();fields.push(()=>magic.forEach(fn=>fn()));
+    }else if(type==='arm'){
+      addInstance(['pending']);addNumber('现处施作者本人回合',x=>{proof.ownerTurn=x;},0,9999,turn);proof.ownerTurnStarted=true;
+    }else if(type==='conceal'){
+      addInstance(['pending','armed']);addNumber('耗费分钟',x=>{proof.elapsedMinutes=x;},1,1440,1);
+    }else if(type==='trigger'){
+      addInstance(['armed']);
+      const via=addSelect('触发方式',[['','选择'],['creature','生物触发'],['remote','远程引爆']],x=>{event.via=x;});
+      const tail=levelNode('div');inputs.append(tail);
+      const local=[];
+      const redraw=()=>{
+        tail.replaceChildren();local.length=0;
+        const selectIn=(label,choices,update)=>{
+          const c=select(label,choices);tail.append(c.label);local.push(()=>{if(!c.field.value)throw new Error('请选择'+label);update(c.field.value);});return c.field;
+        };
+        const distance=(label,save)=>{
+          const x=levelNode('input');x.type='number';x.required=true;x.min='0';x.max='150';x.placeholder=label;tail.append(x);
+          local.push(()=>save(x.valueAsNumber));
+        };
+        if(via.value==='remote'){
+          selectIn('行动种类',[['','选择'],['bonus','附赠动作'],['reaction','反应']],x=>{proof.action=x;});
+          distance('实际距离（尺）',x=>{proof.distanceFeet=x;});
+        }else if(via.value==='creature'){
+          selectIn('触发者体型',[['','选择'],['tiny','微型'],['small','小型'],['medium','中型'],['large','大型'],['huge','巨型'],['gargantuan','超巨型']],x=>{proof.size=x;});
+          distance('至目标（尺）',x=>{proof.targetDistanceFeet=x;});
+          const units=state.当前遭遇?.参战单位??[];
+          selectIn('已核触发者',[['','选择'],...units.map((unit,i)=>['unit-'+i,unit.名称]),['dm-target','未建战斗档案，由 DM 确认']],x=>{proof.targetId=x;proof.triggerMatched=true;});
+        }
+      };via.addEventListener('change',redraw);redraw();fields.push(()=>local.forEach(fn=>fn()));
+    }else if(type==='disarm'){
+      const item=addInstance(['pending','armed']);
+      const via=addSelect('方式',[['','选择'],['owner-remote','本人远程拆除'],['check','近身检定']],x=>{event.via=x;});
+      const distance=addNumber('远程距离（尺）',x=>{if(event.via==='owner-remote')proof.distanceFeet=x;},0,150,0);
+      addCheck('近身拆除检定成功',x=>{if(event.via==='check'){proof.inReach=true;proof.succeeded=x;proof.toolOrSkill=snap.instances[item.value]?.kind==='magic'?'casting-arcana':'dex-thieves-tools';}});
+      addCheck('DM 判定尚未待发的陷阱也因失败触发',x=>{proof.pendingFailureTriggers=x;});
+      proof.action='action';
+    }else if(type==='collapse'){addInstance(['gravitation']);proof.expiredAtOwnerNextTurnEnd=true;
+    }else if(type==='move'){addInstance(['armed']);proof.moved=true;
+    }else if(type==='destroy'){addInstance(['crafted','pending','armed','tripped','disarmed']);proof.destroyed=true;
+    }else if(type==='salvage'){addInstance(['crafted','disarmed']);addNumber('耗费分钟',x=>{proof.elapsedMinutes=x;},10,1440,10);
+    }else if(type==='rearm'){addInstance(['tripped']); addNumber('耗费分钟',x=>{proof.elapsedMinutes=x;},1,1440,1);
+      fields.push(()=>{proof.spaceId=snap.instances[event.instanceId]?.constructionSpace;});
+    }else if(type==='selectBooby'){
+      addSelect('诡雷',[['','选择'],['Defibrillate','除颤'],['Dissolve','溶解'],['Entomb','埋葬'],['Self-Destruct','自毁']],x=>{event.choice=x;});
+      proof.immediateAfterLongRest=true;proof.restSequence=snap.rest.sequence;
+    }else if(type==='reactiveBooby'){
+      addText('实际回合编号（同回合只结算一次）',x=>{proof.turnId=x;});proof.hitByMelee=true;
+    }else if(type==='burstBooby'){
+      proof.droppedToZero=true;
+      addCheck('发生即死（不触发）',x=>{proof.instantDeath=x;});
+    }else if(type==='closeCraft')proof.restSequence=snap.rest.sequence;
+    let confirmed=false;
+    addCheck('DM 已核对事实；确认写入本楼层',x=>{confirmed=x;});
+    const submit=levelNode('button','确认'+alpha2TrapActions[type][0]);submit.type='submit';
+    const cancel=levelNode('button','取消');cancel.type='button';cancel.addEventListener('click',()=>{
+      picker.field.value='';inputs.replaceChildren();});
+    const warn=levelNode('small');warn.setAttribute('role','status');inputs.append(submit,cancel,warn);
+    const swipe=hudSwipeId();
+    form.onsubmit=async e=>{
+      e.preventDefault();if(submit.disabled)return;
+      try{
+        fields.forEach(fn=>fn());
+        if(!confirmed)throw new Error('尚未确认；未写入或扣除资源。');
+        if(!canWriteLevel(false)||hudGenerating||hudSwipeId()!==swipe)throw new Error('请回到对应分支最新楼层后操作。');
+        submit.disabled=true;cancel.disabled=true;
+        const ok=await adventureAction(now=>alpha2TrapApply(now,event,{confirmed,proof},capture));
+        if(!ok){submit.disabled=false;cancel.disabled=false;}
+        else {picker.field.value='';inputs.replaceChildren();}
+      }catch(e){warn.textContent=e.message;}
+    };
+  });
+}
+
 
 function renderPlayerTraits(state) {
   const player = state.主角;
@@ -5345,7 +7353,7 @@ function openHudCorrection() {
     addNumber(id+'临时生命',[...path,'生命值','临时'],actor.生命值?.临时,Math.max(99,actor.生命值?.临时 ?? 0),section);
     for (const [name,pool] of Object.entries(actor.法术位 ?? {}))
       addNumber(id+' · '+name+'剩余',[...path,'法术位',name,'剩余'],pool.剩余,pool.上限,section);
-    for (const [name,pool] of Object.entries(actor.职业资源 ?? {}).filter(([,pool]) => pool.恢复 === '短休'))
+    for (const [name,pool] of Object.entries(actor.职业资源 ?? {}).filter(([name,pool]) => pool.恢复 === '短休' || name==='灵能能量骰' && Object.keys(actor.职业等级??{}).some(k=>['灵能师','灵能使'].includes(k))))
       addNumber(id+' · '+name+'剩余',[...path,'职业资源',name,'剩余'],pool.剩余,pool.上限,section);
     const existing = actor.状况 ?? [];
     const expired = new Set();
@@ -5755,6 +7763,26 @@ function hpMeter(hp) {
   return meter;
 }
 
+function r22aHudRuleLines(actor,rulings,ids) {
+ const current=actor?.职业等级?.游侠;
+ const level=Number(current?.等级);
+ if(!Number.isInteger(level)||level<3||level>20||typeof current?.子职!=='string')return [];
+ const key=current.子职.trim();
+ if (ids.trapper.includes(key)){
+  const result=['已知数量待核 · 交由 DM 裁定'];
+  if(level>=5)result.push('瘴气 '+rulings.miasma.dice+'d'+rulings.miasma.sides+' '+rulings.miasma.damageType+' · 本卡暂定');
+  if(level>=17)result.push('重力井终结 '+rulings.gravityWell.collapse.dice+'d'+rulings.gravityWell.collapse.sides+' '+rulings.gravityWell.collapse.damageType+' · 本卡暂定');
+  return {label:'陷阱大师',lines:result};
+ }
+ const branch=actor.玩家职业专精?.恶魔猎手;
+ if(level>=5&&ids.hunter.includes(key)&&['浩劫','浩劫专精','Havoc'].includes(branch)){
+  const e=rulings.eyeBeam;
+  return {label:'恶魔猎手',lines:['眼棱 '+e.baseSlot+' 环 · 自 '+(e.baseSlot+1)+' 环起每环 +'+e.extraDicePerSlot+'d'+e.sides+' · 本卡暂定']};
+ }
+ return [];
+}
+const bg3R22aHudDisplay={"miasma":{"uid":5319,"dice":3,"sides":6,"damageType":"毒素","alternate":{"dice":3,"sides":8},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"gravityWell":{"uid":5319,"collapse":{"dice":6,"sides":8,"damageType":"力场"},"alternate":{"dice":8,"sides":6},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"eyeBeam":{"uid":5318,"baseSlot":2,"extraDicePerSlot":1,"sides":6,"baseDice":3,"damageType":"力场","alternate":"社区抄录字面 above 1，暂不采用","source":"https://dnd2024.wikidot.com/spell:eye-beam"}};
+const bg3R22aHudIds={"trapper":["陷阱大师","陷阱大师（Heliana’s）"],"hunter":["恶魔猎手","恶魔猎手（D&D×WoW 2026）"]};
 function combatHud(actor, compact = false) {
   const hp = actor.生命值;
   const armor = equipmentArmorBreakdown(actor,adventureEquipment);
@@ -5799,11 +7827,13 @@ function combatHud(actor, compact = false) {
     [`${name.replace(/^契约法术位（/,'契约（')} ${pool.剩余}/${pool.上限}`,'blue',pool]);
   const resources = Object.entries(actor.职业资源 ?? {}).filter(([name]) =>
     name !== '术法点' || actorSorcererLevel(actor) >= sorcererMetamagicLevel).map(([name,pool]) =>
-    [`${name} ${pool.剩余}/${pool.上限} · ${pool.恢复}`,'violet']);
+    [r22aResourceBadge(actor,name,pool,levelRules),'violet']);
   if (compact) addRow('', [...slots, ...resources].slice(0, 3));
   else {
     addRow('法术位', slots);
     addRow('职业资源', resources);
+    const classRulesR22a = r22aHudRuleLines(actor,bg3R22aHudDisplay,bg3R22aHudIds);
+    if (classRulesR22a.lines?.length) addRow(classRulesR22a.label,classRulesR22a.lines.map(text=>[text,'blue']));
     if (!slots.length && !resources.length) addRow('',[['暂无职业资源','gold']]);
     const limits = trackedCombatLimits(actor,levelRules);
     const distinction = [];
@@ -6021,7 +8051,7 @@ function render() {
   if (activeHudTab === 'map') renderAct1Map(state);
   const playerXp = getLevel('player-xp');
   if (player && document.createElement && playerXp.replaceChildren)
-    playerXp.replaceChildren(experienceWidget(levelActorChoices(state)[0],document.getElementById('player-milestone')));
+    playerXp.replaceChildren(experienceWidget(levelActorChoices(state)[0],document.getElementById('player-milestone')),r22aSpecPanel(state,'player',player),alpha2CareerTerminal(state));
   set('player', player
     ? [player.姓名,player.等级 + ' 级'].filter(Boolean).join(' · ')
     : '本楼层暂无主角档案');
@@ -6205,6 +8235,7 @@ function render() {
   renderCamp(state);
   paintHudRollLock(state);
   renderPlayerTraits(state);
+  alpha2RenderTrapper(state);
 }
 
 const switches = openingWorldbookEntries.map(item => ({ ...item, element: document.getElementById(item.button) }));
