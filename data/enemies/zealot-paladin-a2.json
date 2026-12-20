@@ -1,0 +1,30 @@
+{
+  "id": "zealot-paladin-a2",
+  "name": "狂热圣武士",
+  "aliases": [
+    "教团狂热圣武士",
+    "至上真神狂热圣武士",
+    "绝对教团狂热圣武士"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_moonrise",
+    "月出之塔",
+    "月出之塔大厅"
+  ],
+  "core": {
+    "hp": 80,
+    "ac": 18
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "至圣斩",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "门廊卡位",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

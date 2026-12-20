@@ -1,0 +1,98 @@
+{
+  "id": "myrkul-apostle-a2",
+  "name": "米尔寇使徒",
+  "aliases": [
+    "米尔寇的使徒",
+    "米尔寇化身"
+  ],
+  "act": "第二幕",
+  "places": [
+    "骨坛",
+    "深渊骨坛",
+    "深渊核心",
+    "a2_colony_core",
+    "夺心魔殖民地·骨坛",
+    "夺心魔殖民地骨坛"
+  ],
+  "form": "有限降临",
+  "cr": 19,
+  "core": {
+    "hp": 390,
+    "ac": 20,
+    "initiative": 0,
+    "ability": [
+      24,
+      10,
+      22,
+      16,
+      18,
+      20
+    ],
+    "pb": 6,
+    "saves": {
+      "体质": 12,
+      "感知": 10,
+      "魅力": 11
+    }
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "type": "不死生物",
+  "size": "巨型",
+  "resist": [
+    "黯蚀"
+  ],
+  "immune": [
+    "毒素"
+  ],
+  "vulnerable": [],
+  "actions": [
+    {
+      "name": "巨镰横扫",
+      "attack": 13,
+      "dice": "3d10+7",
+      "damage": "挥砍"
+    },
+    {
+      "name": "死亡凝视",
+      "dc": 19,
+      "dice": "4d8",
+      "damage": "黯蚀"
+    },
+    {
+      "name": "骨寒高台（离开高台可治疗）",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "吞噬已存活的死灵侍僧",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "死亡一指",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ],
+  "bonus": [],
+  "reactions": [],
+  "resources": {},
+  "legendary": {
+    "actions": [
+      {
+        "name": "死亡凝视",
+        "cost": 2
+      }
+    ],
+    "resistance": 3
+  },
+  "lair": [
+    {
+      "name": "骨坛侵蚀",
+      "dc": 18,
+      "dice": "2d8",
+      "damage": "黯蚀"
+    }
+  ],
+  "reward": {
+    "xp": "随实际章节节点结算"
+  },
+  "phase": []
+}

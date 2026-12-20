@@ -1,0 +1,2857 @@
+{
+  "version": "2026-12-08.1-act2-local.1",
+  "assets": [
+    {
+      "id": "withers",
+      "kind": "person",
+      "projectSource": "WB-CHAR-WITHERS",
+      "aliases": [
+        "守墓人",
+        "Withers"
+      ],
+      "sourceName": "Withers",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/亡灵/Portrait Withers.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Withers.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 3616
+    },
+    {
+      "id": "scratch",
+      "kind": "creature",
+      "projectSource": "WB-CHAR-WITHERS",
+      "aliases": [
+        "挠挠",
+        "白狗挠挠"
+      ],
+      "sourceName": "scratch",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/动物/edward-vanderghote-scratch.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/qebgER",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7356
+    },
+    {
+      "id": "owlbear-cub",
+      "kind": "creature",
+      "projectSource": "WB-CHAR-WITHERS",
+      "aliases": [
+        "枭熊幼崽",
+        "枭熊幼兽"
+      ],
+      "sourceName": "owlbear-cub",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/动物/edward-vanderghote-owlbear-cub.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/qebgER",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7784
+    },
+    {
+      "id": "raphael",
+      "kind": "person",
+      "projectSource": "WB-CHAR-RAPH",
+      "aliases": [
+        "拉斐尔",
+        "Raphael"
+      ],
+      "sourceName": "raphael-human",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/重点人物/edward-vanderghote-raphael-human.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7134
+    },
+    {
+      "id": "raphael-devil",
+      "kind": "form",
+      "projectSource": "WB-CHAR-RAPH",
+      "aliases": [
+        "拉斐尔（魔鬼形态）",
+        "拉斐尔（坎比翁形态）",
+        "Raphael (Devil Form)"
+      ],
+      "sourceName": "raphael-devil",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/重点人物/edward-vanderghote-raphael-devil.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8242,
+      "encounterOnly": true
+    },
+    {
+      "id": "mizora",
+      "kind": "person",
+      "projectSource": "WB-CHAR-WYLL",
+      "aliases": [
+        "米佐拉",
+        "Mizora",
+        "米佐拉（魔鬼形态）",
+        "Mizora (Devil Form)"
+      ],
+      "sourceName": "mizora-devil",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/重点人物/edward-vanderghote-mizora-devil.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6560
+    },
+    {
+      "id": "ravengard",
+      "kind": "person",
+      "projectSource": "WB-CHAR-WYLL",
+      "aliases": [
+        "大公爵雷文加德",
+        "雷文加德",
+        "乌尔德·雷文加德",
+        "乌尔德·雷文加德公爵",
+        "Ulder Ravengard"
+      ],
+      "sourceName": "Ulder Ravengard",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Duke Ulder Ravengard.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Duke_Ulder_Ravengard.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        938,
+        881
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7412
+    },
+    {
+      "id": "cazador",
+      "kind": "person",
+      "projectSource": "WB-CHAR-AST",
+      "aliases": [
+        "卡扎多尔",
+        "卡扎多尔·扎尔"
+      ],
+      "sourceName": "Cazador",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "01 高清渲染／重要人物/Edward-vanderghote-cazador.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Edward-vanderghote-cazador.webp",
+      "attribution": "Edward Vanderghote 作品，BG3 Wiki 收录，完整制作名单见出处",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6672
+    },
+    {
+      "id": "gortash",
+      "kind": "person",
+      "projectSource": "WB-CHAR-KAR",
+      "aliases": [
+        "戈塔什",
+        "恩维尔·戈塔什"
+      ],
+      "sourceName": "Enver Gortash",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "01 高清渲染／重要人物/Edward-vanderghote-gortash.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Edward-vanderghote-gortash.webp",
+      "attribution": "Edward Vanderghote 作品，BG3 Wiki 收录，完整制作名单见出处",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 10032
+    },
+    {
+      "id": "ketheric",
+      "kind": "person",
+      "projectSource": "WB-CHAR-MINTH",
+      "aliases": [
+        "凯瑟里克·索姆",
+        "凯瑟里克"
+      ],
+      "sourceName": "Ketheric Thorm",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "01 高清渲染／重要人物/Edward-vanderghote-ketheric.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Edward-vanderghote-ketheric.webp",
+      "attribution": "Edward Vanderghote 作品，BG3 Wiki 收录，完整制作名单见出处",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8626
+    },
+    {
+      "id": "kagha",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "卡哈",
+        "Kagha"
+      ],
+      "sourceName": "Kagha",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Kagha.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Kagha.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7028
+    },
+    {
+      "id": "rath",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "拉斯",
+        "Rath"
+      ],
+      "sourceName": "Rath",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Rath.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Rath.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8820
+    },
+    {
+      "id": "zevlor",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "赛夫洛",
+        "Zevlor"
+      ],
+      "sourceName": "Zevlor",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Zevlor-looks.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Zevlor-looks.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1560,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 9172
+    },
+    {
+      "id": "dammon",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "戴摩",
+        "达蒙",
+        "Dammon"
+      ],
+      "sourceName": "Dammon",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/提夫林难民/Portrait Dammon.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Dammon.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4758
+    },
+    {
+      "id": "mol",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "摩尔",
+        "Mol"
+      ],
+      "sourceName": "Mol",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/商人和工匠/Portrait Mol.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Mol.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 3858
+    },
+    {
+      "id": "arabella",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "阿拉贝尔",
+        "阿拉贝拉",
+        "Arabella"
+      ],
+      "sourceName": "Arabella",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/提夫林难民/Portrait Arabella.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Arabella.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 3694
+    },
+    {
+      "id": "alfira",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GROVE",
+      "aliases": [
+        "阿尔菲拉",
+        "Alfira"
+      ],
+      "sourceName": "Alfira",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/提夫林难民/Portrait Alfira.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Alfira.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4654
+    },
+    {
+      "id": "gut",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GOBLIN",
+      "aliases": [
+        "迦特",
+        "女祭司迦特",
+        "真魂者迦特",
+        "Priestess Gut",
+        "Gut"
+      ],
+      "sourceName": "Gut",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Priestess Gut.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Priestess_Gut.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8676
+    },
+    {
+      "id": "dror-ragzlin",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GOBLIN",
+      "aliases": [
+        "拉格兹林",
+        "大地精拉格兹林",
+        "德罗尔·拉格兹林",
+        "Dror Ragzlin"
+      ],
+      "sourceName": "Dror Ragzlin",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Dror Ragzlin.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Dror_Ragzlin.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1072,
+        1340
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 5318
+    },
+    {
+      "id": "volo",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GOBLIN",
+      "aliases": [
+        "瓦罗",
+        "Volo"
+      ],
+      "sourceName": "Volo",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/平民与艺人/Volo.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Volo.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        828,
+        1035
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 9366
+    },
+    {
+      "id": "sazza",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GOBLIN",
+      "aliases": [
+        "萨扎",
+        "Sazza"
+      ],
+      "sourceName": "Sazza",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Sazza.jpg",
+      "sourcePage": "https://bg3.wiki/wiki/File:Sazza.jpg",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        540,
+        577
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 3502
+    },
+    {
+      "id": "barcus",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-GOBLIN",
+      "aliases": [
+        "巴克斯",
+        "巴克斯·鲁特",
+        "Barcus Wroot"
+      ],
+      "sourceName": "Barcus Wroot",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/深地侏儒/Portrait Barcus Wroot.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Barcus_Wroot.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 2784
+    },
+    {
+      "id": "ethel",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-WILD",
+      "aliases": [
+        "埃赛尔婶婶",
+        "埃塞尔婶婶",
+        "埃赛尔",
+        "埃塞尔",
+        "Auntie Ethel"
+      ],
+      "sourceName": "Auntie Ethel",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/商人和工匠/Auntie Ethel Human.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Auntie_Ethel_Human.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 4760
+    },
+    {
+      "id": "mayrina",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-WILD",
+      "aliases": [
+        "梅丽娜",
+        "梅琳娜",
+        "Mayrina"
+      ],
+      "sourceName": "Mayrina",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/平民与艺人/Mayrina.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Mayrina.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 4376
+    },
+    {
+      "id": "florrick",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-WILD",
+      "aliases": [
+        "弗洛瑞克",
+        "弗洛瑞克顾问",
+        "Counsellor Florrick",
+        "Florrick"
+      ],
+      "sourceName": "Florrick",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Counsellor Florrick.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Counsellor_Florrick.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        850,
+        850
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 5578
+    },
+    {
+      "id": "omeluum",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-DEEP",
+      "aliases": [
+        "奥米伦",
+        "奥米鲁姆",
+        "Omeluum"
+      ],
+      "sourceName": "Omeluum",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/异怪/Portrait Omeluum.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Omeluum.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 3642
+    },
+    {
+      "id": "blurg",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-DEEP",
+      "aliases": [
+        "布尔格",
+        "Blurg"
+      ],
+      "sourceName": "Blurg",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/商人和工匠/Blurg.jpg",
+      "sourcePage": "https://bg3.wiki/wiki/File:Blurg.jpg",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        924,
+        1230
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 5414
+    },
+    {
+      "id": "spaw",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-DEEP",
+      "aliases": [
+        "斯伯",
+        "蕈人王斯伯",
+        "斯帕",
+        "蕈人王斯帕",
+        "Sovereign Spaw",
+        "Spaw"
+      ],
+      "sourceName": "Spaw",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/怪物与动物/Spaw.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Spaw.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        581,
+        581
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 15496
+    },
+    {
+      "id": "sovereign-glut",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-DEEP",
+      "aliases": [
+        "蕈人格拉特",
+        "蕈人王格拉特",
+        "蕈人君主格拉特",
+        "Sovereign Glut",
+        "Glut"
+      ],
+      "sourceName": "Glut",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/怪物与动物/Glut Cinematic.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Glut_Cinematic.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1126,
+        983
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6996
+    },
+    {
+      "id": "trader-grat",
+      "kind": "person",
+      "projectSource": "WB-LOC-A1-GROVE",
+      "aliases": [
+        "地精商人格拉特",
+        "商人格拉特",
+        "商贩格拉特",
+        "Grat the Trader",
+        "Grat"
+      ],
+      "sourceName": "Grat",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/商人和工匠/Portrait Grat.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Grat.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4874
+    },
+    {
+      "id": "nere",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-DEEP",
+      "aliases": [
+        "尼讷",
+        "呐雷",
+        "真魂者尼讷",
+        "True Soul Nere",
+        "Nere"
+      ],
+      "sourceName": "Nere",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Nere-face.jpg",
+      "sourcePage": "https://bg3.wiki/wiki/File:Nere-face.jpg",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        765,
+        1203
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6930
+    },
+    {
+      "id": "esther",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-CRECHE",
+      "aliases": [
+        "埃斯特",
+        "埃丝特",
+        "埃斯特女士",
+        "埃丝特女士",
+        "Lady Esther",
+        "Esther"
+      ],
+      "sourceName": "Esther",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/商人和工匠/Portrait Esther.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Esther.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4808
+    },
+    {
+      "id": "voss",
+      "kind": "person",
+      "projectSource": "WB-NPC-A1-CRECHE",
+      "aliases": [
+        "沃斯",
+        "百夫长沃斯",
+        "Kith'rak Voss",
+        "Voss"
+      ],
+      "sourceName": "Voss",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Voss first meeting.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Voss_first_meeting.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1452,
+        1167
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8866
+    },
+    {
+      "id": "us",
+      "kind": "creature",
+      "projectSource": "WB-LOC-PROLOGUE",
+      "aliases": [
+        "噬脑怪我们",
+        "噬脑怪乌斯",
+        "乌斯",
+        "噬脑怪「我们」",
+        "噬脑怪「乌斯」",
+        "Us"
+      ],
+      "sourceName": "Us",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/怪物与动物/Us.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Us.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1400,
+        1400
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6486
+    },
+    {
+      "id": "imp",
+      "kind": "creature",
+      "projectSource": "WB-LOC-PROLOGUE",
+      "aliases": [
+        "小魔鬼",
+        "小恶魔",
+        "劣等小魔鬼",
+        "Imp"
+      ],
+      "sourceName": "imp",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-imp.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6890
+    },
+    {
+      "id": "mind-flayer",
+      "kind": "creature",
+      "projectSource": "WB-LOC-PROLOGUE",
+      "aliases": [
+        "夺心魔",
+        "灵吸怪",
+        "舵室夺心魔",
+        "垂死夺心魔",
+        "Mind Flayer"
+      ],
+      "sourceName": "mindflayer",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/重点人物/edward-vanderghote-mindflayer.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7390
+    },
+    {
+      "id": "intellect-devourer",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-CRASH",
+      "aliases": [
+        "噬脑怪",
+        "食脑怪",
+        "残余噬脑怪",
+        "Intellect Devourer"
+      ],
+      "sourceName": "intellectdevourer",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-intellectdevourer.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8722
+    },
+    {
+      "id": "arron",
+      "kind": "person",
+      "projectSource": "WB-LOC-A1-GROVE",
+      "aliases": [
+        "艾隆",
+        "阿隆",
+        "Arron"
+      ],
+      "sourceName": "Arron",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/商人和工匠/Arron.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Arron.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6986
+    },
+    {
+      "id": "brem",
+      "kind": "person",
+      "projectSource": "WB-LOC-A1-SIDES",
+      "aliases": [
+        "布雷姆",
+        "Brem"
+      ],
+      "sourceName": "Brem",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/人类/Portrait Brem.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Brem.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4460
+    },
+    {
+      "id": "gnoll",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-SIDES",
+      "aliases": [
+        "豺狼人",
+        "Gnoll"
+      ],
+      "sourceName": "gnoll",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物二/edward-vanderghote-gnoll.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/el32a3",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 12214
+    },
+    {
+      "id": "phase-spider-matriarch",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-SIDES",
+      "aliases": [
+        "相位蜘蛛女王",
+        "蜘蛛女王",
+        "Phase Spider Matriarch"
+      ],
+      "sourceName": "spider-matriarch",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/动物/edward-vanderghote-spider-matriarch.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/qebgER",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8738
+    },
+    {
+      "id": "harpy",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-SIDES",
+      "aliases": [
+        "鸟妖",
+        "鹰身女妖"
+      ],
+      "sourceName": "harpy",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物二/edward-vanderghote-harpy.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/el32a3",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 9802
+    },
+    {
+      "id": "ogre",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-GROVE",
+      "aliases": [
+        "食人魔",
+        "Ogre"
+      ],
+      "sourceName": "male-ogre",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物二/edward-vanderghote-male-ogre.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/el32a3",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7588
+    },
+    {
+      "id": "minotaur",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "牛头人",
+        "米诺陶"
+      ],
+      "sourceName": "minotaur",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-minotaur.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7132
+    },
+    {
+      "id": "spectator",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "眼魔观察者",
+        "观察者眼魔",
+        "Spectator"
+      ],
+      "sourceName": "Spectator",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/异怪/Portrait Spectator.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Spectator.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4712
+    },
+    {
+      "id": "hook-horror",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "地底恐爪怪",
+        "恐爪怪",
+        "Hook Horror"
+      ],
+      "sourceName": "hookhorror",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-hookhorror.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8828
+    },
+    {
+      "id": "bernard",
+      "kind": "person",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "伯纳德",
+        "构装体伯纳德",
+        "Bernard"
+      ],
+      "sourceName": "Bernard",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/构装体/Portrait Bernard.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Bernard.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 5626
+    },
+    {
+      "id": "grym",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "格里姆",
+        "守卫魔像格里姆",
+        "Grym"
+      ],
+      "sourceName": "adamantine-golem",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-adamantine-golem.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8620
+    },
+    {
+      "id": "derryth",
+      "kind": "person",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "德里丝",
+        "德里丝·骨斗篷",
+        "Derryth Bonecloak"
+      ],
+      "sourceName": "Derryth Bonecloak",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/商人和工匠/Portrait Derryth Bonecloak.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Derryth_Bonecloak.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 3554
+    },
+    {
+      "id": "thulla",
+      "kind": "person",
+      "projectSource": "WB-LOC-A1-DEEP",
+      "aliases": [
+        "图拉",
+        "Thulla"
+      ],
+      "sourceName": "Thulla",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/深地侏儒/Portrait Thulla.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Thulla.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4196
+    },
+    {
+      "id": "kobold",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-CRECHE",
+      "aliases": [
+        "狗头人",
+        "醉酒狗头人",
+        "Kobold"
+      ],
+      "sourceName": "kobold",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物二/edward-vanderghote-kobold.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/el32a3",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 10692
+    },
+    {
+      "id": "giant-eagle",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A1-CRECHE",
+      "aliases": [
+        "巨鹰",
+        "Giant Eagle"
+      ],
+      "sourceName": "giant-eagle",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/动物/edward-vanderghote-giant-eagle.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/qebgER",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6376
+    },
+    {
+      "id": "boo",
+      "kind": "creature",
+      "projectSource": "WB-CHAR-MINSC",
+      "aliases": [
+        "布布",
+        "仓鼠布布"
+      ],
+      "sourceName": "boo",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/动物/edward-vanderghote-boo.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/qebgER",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 4696
+    },
+    {
+      "id": "orin",
+      "kind": "person",
+      "projectSource": "WB-CORE-07",
+      "aliases": [
+        "奥林",
+        "猩红奥林",
+        "Orin the Red"
+      ],
+      "sourceName": "Orin",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "01 高清渲染／重要人物/Edward-vanderghote-orin.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Edward-vanderghote-orin.webp",
+      "attribution": "Edward Vanderghote 作品，BG3 Wiki 收录，完整制作名单见出处",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8670,
+      "chapter": "第三幕"
+    },
+    {
+      "id": "sceleritas",
+      "kind": "person",
+      "projectSource": "dark-urge-companion-act1-copy.md",
+      "aliases": [
+        "斯凯勒里塔斯·费尔",
+        "斯凯勒里塔斯",
+        "Sceleritas Fel"
+      ],
+      "sourceName": "butler",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-butler.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 9318
+    },
+    {
+      "id": "karniss",
+      "kind": "person",
+      "projectSource": "WB-LOC-A2-SHADOW",
+      "entryId": 7311,
+      "aliases": [
+        "卡尔尼斯",
+        "Kar'niss",
+        "Karniss"
+      ],
+      "sourceName": "Kar'niss",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/怪物与动物/Kar'niss.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Kar%27niss.webp",
+      "sourceImage": "https://bg3.wiki/w/images/f/f8/Kar%27niss.webp",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        3234,
+        2160
+      ],
+      "size": [
+        210,
+        210
+      ],
+      "bytes": 8590,
+      "sha256": "1055e13c1e4f80c6fdbd4f22ecf4b2d5c086c1f852786c56db833dff8ecb65e5",
+      "sourceSha256": "f614581eca9ca449a1124b50e0941582f99aec1c45b06c6313e0c414b82f7ef6",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/怪物与动物/Kar'niss.webp",
+          "sha256": "f614581eca9ca449a1124b50e0941582f99aec1c45b06c6313e0c414b82f7ef6",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "note": "保留上身、发色与提灯，手绘或通用蛛化卓尔未入选。",
+      "path": "karniss.webp"
+    },
+    {
+      "id": "isobel",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "伊索贝尔",
+        "伊索贝尔·索姆",
+        "Isobel"
+      ],
+      "sourceName": "Isobel",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Isobel.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Isobel.png",
+      "sourceImage": "https://bg3.wiki/w/images/7/78/Isobel.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 10058,
+      "sha256": "a476fd60f52daca9d30803982a0edbeb50b782a6c2b9d919d3fca3b911f887e4",
+      "sourceSha256": "ebfdd3f393a246c5428b4a55a94152c914ba3456980eb62a82ffcaa62978687c",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Isobel.png",
+          "sha256": "ebfdd3f393a246c5428b4a55a94152c914ba3456980eb62a82ffcaa62978687c",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "isobel.webp"
+    },
+    {
+      "id": "marcus",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "马库斯",
+        "焰拳马库斯",
+        "Flaming Fist Marcus",
+        "Marcus"
+      ],
+      "sourceName": "marcus",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/重点人物/edward-vanderghote-marcus.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/49dJ04",
+      "sourceImage": "https://cdnb.artstation.com/p/assets/images/images/066/465/413/large/edward-vanderghote-marcus.jpg?1692957734",
+      "artistProject": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        210
+      ],
+      "bytes": 7206,
+      "sha256": "6cb9cb077d4c036d712c29d2fddfc5cd4182981936cc22ab4f301d2ec4737be5",
+      "sourceSha256": "c6c5ce1feab045e9ee8429ea3f6f55dd7f4496d9b666499006b7369c59336516",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+          "archivePath": "01 作者作品集/重点人物/edward-vanderghote-marcus.jpg",
+          "sha256": "c6c5ce1feab045e9ee8429ea3f6f55dd7f4496d9b666499006b7369c59336516",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "note": "无等价游戏图；保留作者作品集图及来源，未作公开素材授权判断。",
+      "path": "marcus.webp"
+    },
+    {
+      "id": "wulbren",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "乌尔布伦",
+        "乌尔布伦·邦格尔",
+        "Wulbren Bongle"
+      ],
+      "sourceName": "Wulbren Bongle",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Wulbren Bongle Act Two.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Wulbren_Bongle_Act_Two.png",
+      "sourceImage": "https://bg3.wiki/w/images/9/9a/Wulbren_Bongle_Act_Two.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 5400,
+      "sha256": "024080aa43aa63240b83641d014fabe4be467e1c80a4a48ac3411317b9b66b2c",
+      "sourceSha256": "6e762ec54dfaad7777ef2956126f23fd5a1d439ccb0ea24cd55551d016ff4760",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Wulbren Bongle Act Two.png",
+          "sha256": "6e762ec54dfaad7777ef2956126f23fd5a1d439ccb0ea24cd55551d016ff4760",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "wulbren.webp"
+    },
+    {
+      "id": "zrell",
+      "kind": "person",
+      "projectSource": "WB-CHAR-CHOSEN-KETH",
+      "entryId": 7313,
+      "aliases": [
+        "泽瑞尔",
+        "门徒泽瑞尔",
+        "Z'rell",
+        "Disciple Z'rell"
+      ],
+      "sourceName": "Z'rell",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Z'rell.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Z%27rell.png",
+      "sourceImage": "https://bg3.wiki/w/images/e/e4/Z%27rell.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 9702,
+      "sha256": "8a2d1274d2bacb3fdabe228e2b0de8e8e78594fbc724b4f1689145b87a947948",
+      "sourceSha256": "33bb42f6b9afa700b94ce0fdeccd0d1ef8a67a74007cd85868f7e7f5bc56a93c",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Z'rell.png",
+          "sha256": "33bb42f6b9afa700b94ce0fdeccd0d1ef8a67a74007cd85868f7e7f5bc56a93c",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "zrell.webp"
+    },
+    {
+      "id": "araj",
+      "kind": "person",
+      "projectSource": "WB-CHAR-CHOSEN-KETH",
+      "entryId": 7313,
+      "aliases": [
+        "阿拉吉",
+        "阿拉吉·欧布罗达",
+        "Araj Oblodra"
+      ],
+      "sourceName": "Araj Oblodra",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/商人和工匠/Araj Oblodra.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Araj_Oblodra.png",
+      "sourceImage": "https://bg3.wiki/w/images/2/20/Araj_Oblodra.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7002,
+      "sha256": "993cd87be0fb6c2a09661db1956c006cadcddb798ad5bd8c7fc6d09dd44b6b15",
+      "sourceSha256": "b140a731cb7a9f28ffb046d28bbdc0290aecf4dec306b9d58ac1ed729cdcc3fb",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/商人和工匠/Araj Oblodra.png",
+          "sha256": "b140a731cb7a9f28ffb046d28bbdc0290aecf4dec306b9d58ac1ed729cdcc3fb",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "note": "采用游戏截图而非重复低分辨率方头像。",
+      "path": "araj.webp"
+    },
+    {
+      "id": "balthazar",
+      "kind": "person",
+      "projectSource": "WB-LOC-A2-GAUNTLET",
+      "entryId": 7316,
+      "aliases": [
+        "巴尔萨泽",
+        "死灵法师巴尔萨泽",
+        "Balthazar"
+      ],
+      "sourceName": "Balthazar",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/同链接人物/Balthazar.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Balthazar.png",
+      "sourceImage": "https://bg3.wiki/w/images/c/c7/Balthazar.png",
+      "artistProject": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1214,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 10700,
+      "sha256": "bd95d9483ed91f94adfebc7d155ac59c1c0bc8096e3d77cdd00cce56aca4f54f",
+      "sourceSha256": "534458866ca4b8e92e2354d96c6bec8114549f3bf9c541381d5c42748da299f5",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/同链接人物/Balthazar.png",
+          "sha256": "534458866ca4b8e92e2354d96c6bec8114549f3bf9c541381d5c42748da299f5",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "note": "选择确属本人且不裁掉兜帽／半身识别点的游戏截图，淘汰同素材多版本。",
+      "path": "balthazar.webp"
+    },
+    {
+      "id": "malus-thorm",
+      "kind": "person",
+      "projectSource": "WB-LOC-A2-REITHWIN",
+      "entryId": 7314,
+      "aliases": [
+        "马鲁斯·索姆",
+        "马鲁斯",
+        "主治医师马鲁斯",
+        "Malus Thorm"
+      ],
+      "sourceName": "Malus Thorm",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/亡灵/Portrait Malus Thorm.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Malus_Thorm.png",
+      "sourceImage": "https://bg3.wiki/w/images/0/05/Portrait_Malus_Thorm.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 5370,
+      "sha256": "a6512fac39c6e641b9d5310f63f8322856e5c63c4e6018903447ba21b84ace7d",
+      "sourceSha256": "bfc116708bd5c4560cc74e6290f8efb95bdbcd0b94b01263eba8dcab269c6861",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "02 游戏方形头像/亡灵/Portrait Malus Thorm.png",
+          "sha256": "bfc116708bd5c4560cc74e6290f8efb95bdbcd0b94b01263eba8dcab269c6861",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "note": "双包唯一具名图为 152×152 原始游戏头像；不放大。",
+      "path": "malus-thorm.webp"
+    },
+    {
+      "id": "thisobald-thorm",
+      "kind": "person",
+      "projectSource": "WB-LOC-A2-REITHWIN",
+      "entryId": 7314,
+      "aliases": [
+        "西索巴德·索姆",
+        "西索巴德",
+        "提索巴德·索姆",
+        "提索巴德",
+        "Thisobald Thorm"
+      ],
+      "sourceName": "Thisobald Thorm",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/怪物与动物/Thisobald.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Thisobald.png",
+      "sourceImage": "https://bg3.wiki/w/images/2/28/Thisobald.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1066,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 13466,
+      "sha256": "4c51137ece3c430c4a3b112f74d71b0dd2826d32413f1203f3c01123d296d3a4",
+      "sourceSha256": "05a65a933d4893947e0e2c9df221394b7bdc5229ca40093d0f231cbdfaaf4160",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/怪物与动物/Thisobald.png",
+          "sha256": "05a65a933d4893947e0e2c9df221394b7bdc5229ca40093d0f231cbdfaaf4160",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "thisobald-thorm.webp"
+    },
+    {
+      "id": "gerringothe-thorm",
+      "kind": "person",
+      "projectSource": "WB-LOC-A2-REITHWIN",
+      "entryId": 7314,
+      "aliases": [
+        "格灵哥斯·索姆",
+        "格灵哥斯",
+        "格林格斯",
+        "格林戈丝",
+        "格林戈丝·索姆",
+        "Gerringothe Thorm"
+      ],
+      "sourceName": "Gerringothe Thorm",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/怪物与动物/Gerringothe.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Gerringothe.png",
+      "sourceImage": "https://bg3.wiki/w/images/a/ac/Gerringothe.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        886,
+        1000
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 13466,
+      "sha256": "ee967ffe5bddb357e72024250a1b8251305704b0cf8c1eeb3425c183c3c3440d",
+      "sourceSha256": "c3f0a3d26c49a63ff254bcbaa62ca270e51044ced1ffd6c0f47ed6301bb05007",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/怪物与动物/Gerringothe.png",
+          "sha256": "c3f0a3d26c49a63ff254bcbaa62ca270e51044ced1ffd6c0f47ed6301bb05007",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "gerringothe-thorm.webp"
+    },
+    {
+      "id": "aylin-captive",
+      "kind": "form",
+      "projectSource": "WB-LOC-A2-GAUNTLET",
+      "entryId": 7316,
+      "aliases": [
+        "艾琳",
+        "艾琳女士",
+        "暗夜之歌",
+        "Aylin",
+        "Dame Aylin",
+        "Nightsong"
+      ],
+      "sourceName": "Aylin",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Aylin Imprisoned.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Aylin_Imprisoned.png",
+      "sourceImage": "https://bg3.wiki/w/images/7/71/Aylin_Imprisoned.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 9232,
+      "sha256": "24278846f0f57e4f8ba9b83de6a26edce470ab84e98a2028c823062f5620c91e",
+      "sourceSha256": "d7c7c8986be159e6d2811a91aababa78ab85c489db52ce9ae27d9bc333e9f467",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/卫兵与各方势力/Aylin Imprisoned.png",
+          "sha256": "d7c7c8986be159e6d2811a91aababa78ab85c489db52ce9ae27d9bc333e9f467",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "note": "仅囚禁态，不能作默认或自由态。",
+      "path": "aylin-captive.webp",
+      "phase": "captive"
+    },
+    {
+      "id": "apostle-of-myrkul",
+      "kind": "form",
+      "projectSource": "WB-LOC-A2-COLONY",
+      "entryId": 7318,
+      "aliases": [
+        "米尔寇使徒",
+        "米尔寇的使徒",
+        "Apostle of Myrkul"
+      ],
+      "sourceName": "Apostle of Myrkul",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "01 高清渲染／怪物/Edward-vanderghote-apostleofmyrkul.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Edward-vanderghote-apostleofmyrkul.webp",
+      "sourceImage": "https://bg3.wiki/w/images/2/2c/Edward-vanderghote-apostleofmyrkul.webp",
+      "attribution": "Edward Vanderghote 作品，BG3 Wiki 收录，完整制作名单见出处",
+      "sourceKind": "artist-render",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": true,
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        210
+      ],
+      "bytes": 10568,
+      "sha256": "51c0e220a3415861328121ad8d80e693cb016514d752fab1f9e5665f71763caa",
+      "sourceSha256": "f84c74fa4bf77f09ed8c6440f2e5ef9884ced6655a1a9408ecae18481ecd6658",
+      "duplicateSources": [],
+      "visualInspection": "checked",
+      "note": "保留骨质头面与金色三角轮廓，与人形凯瑟里克独立。",
+      "path": "apostle-of-myrkul.webp",
+      "phase": "apostle"
+    },
+    {
+      "id": "lann-tarv",
+      "kind": "person",
+      "projectSource": "WB-CHAR-CHOSEN-KETH",
+      "entryId": 7313,
+      "aliases": [
+        "兰恩·塔夫",
+        "兰恩·塔尔夫",
+        "兰恩塔夫",
+        "Lann Tarv"
+      ],
+      "sourceName": "Lann Tarv",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/商人和工匠/Lann Tarv.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Lann_Tarv.png",
+      "sourceImage": "https://bg3.wiki/w/images/a/ab/Lann_Tarv.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1152,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 6476,
+      "sha256": "7cc237032bafd09defa373fe44185dab8cc89f2fd9acba86886643aa693d85c4",
+      "sourceSha256": "b663e039ae14f9aa79b6a489c333689f099727880739fd8431328b0a340e2ed5",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/商人和工匠/Lann Tarv.png",
+          "sha256": "b663e039ae14f9aa79b6a489c333689f099727880739fd8431328b0a340e2ed5",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "lann-tarv.webp"
+    },
+    {
+      "id": "roah-moonglow",
+      "kind": "person",
+      "projectSource": "WB-CHAR-CHOSEN-KETH",
+      "entryId": 7313,
+      "aliases": [
+        "罗阿·月辉",
+        "罗阿·月光",
+        "萝娅·月辉",
+        "Roah Moonglow"
+      ],
+      "sourceName": "Roah Moonglow",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/商人和工匠/Roah Moonglow.jpg",
+      "sourcePage": "https://bg3.wiki/wiki/File:Roah_Moonglow.jpg",
+      "sourceImage": "https://bg3.wiki/w/images/c/c2/Roah_Moonglow.jpg",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1222,
+        1440
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8332,
+      "sha256": "caf62ea69f5cae1f3423891775b9229ee618d43697b04afd447a6a13841dc9df",
+      "sourceSha256": "f0408c4d1fcbbd04d453bba089688263b32214d45b4f58d749ae3f84721fbb87",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/商人和工匠/Roah Moonglow.jpg",
+          "sha256": "f0408c4d1fcbbd04d453bba089688263b32214d45b4f58d749ae3f84721fbb87",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "roah-moonglow.webp"
+    },
+    {
+      "id": "nessa",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A2-GAUNTLET",
+      "entryId": 7316,
+      "aliases": [
+        "奈莎",
+        "奈萨",
+        "妮莎",
+        "置换兽奈莎",
+        "Nessa"
+      ],
+      "sourceName": "Nessa",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/野兽/Portrait Nessa.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Nessa.png",
+      "sourceImage": "https://bg3.wiki/w/images/8/88/Portrait_Nessa.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 3090,
+      "sha256": "bbb33ca9b92169e3c96ac0b564ff6f7a60a5c129f42c4b27630f26851c6559ce",
+      "sourceSha256": "572d539aeb8ca2d9a33b70700d63cca27874d2c05b6033f6515612a8ec9a3fa7",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "02 游戏方形头像/野兽/Portrait Nessa.png",
+          "sha256": "572d539aeb8ca2d9a33b70700d63cca27874d2c05b6033f6515612a8ec9a3fa7",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "nessa.webp"
+    },
+    {
+      "id": "cal",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "卡尔",
+        "Cal"
+      ],
+      "sourceName": "Cal",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/提夫林难民/Portrait Cal.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Cal.png",
+      "sourceImage": "https://bg3.wiki/w/images/a/a1/Portrait_Cal.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 4032,
+      "sha256": "bc49eb25ae816089aad781fec92a6ce34f3bd69014eba2dbcaf79947f4138c7a",
+      "sourceSha256": "51fca09667e9754228d792cf876d62b9b8914ec6137f5316bad91c53ed3f88a5",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "02 游戏方形头像/提夫林难民/Portrait Cal.png",
+          "sha256": "51fca09667e9754228d792cf876d62b9b8914ec6137f5316bad91c53ed3f88a5",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "cal.webp"
+    },
+    {
+      "id": "lakrissa",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "拉克拉",
+        "拉克丽莎",
+        "莱克丽莎",
+        "拉克丽萨",
+        "Lakrissa"
+      ],
+      "sourceName": "Lakrissa",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/平民与艺人/Lakrissa.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Lakrissa.png",
+      "sourceImage": "https://bg3.wiki/w/images/0/0f/Lakrissa.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1789,
+        1789
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 12378,
+      "sha256": "75b86e1f6fa07be22bcbb26496daf152a98ec6bc79f6d88c12058e68241e245c",
+      "sourceSha256": "829bc9f414bf637d20026d0bd107f48679dd2b5ecfa3e00802e53e4955168147",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/平民与艺人/Lakrissa.png",
+          "sha256": "829bc9f414bf637d20026d0bd107f48679dd2b5ecfa3e00802e53e4955168147",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "lakrissa.webp"
+    },
+    {
+      "id": "bex",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "贝克斯",
+        "贝克丝",
+        "Bex"
+      ],
+      "sourceName": "Bex",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/平民与艺人/Bex Dialogue.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Bex_Dialogue.png",
+      "sourceImage": "https://bg3.wiki/w/images/8/8f/Bex_Dialogue.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        575,
+        804
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 8944,
+      "sha256": "3a25591499e618dd3f4eeec3f9af0e12d0e0d13914531595db3bed90427e4cc5",
+      "sourceSha256": "83e332f71093d623f23f19fbb2c84ee0400625ef99ff760b2548f885bcfbfde0",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/平民与艺人/Bex Dialogue.png",
+          "sha256": "83e332f71093d623f23f19fbb2c84ee0400625ef99ff760b2548f885bcfbfde0",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "bex.webp"
+    },
+    {
+      "id": "danis",
+      "kind": "person",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "丹尼斯",
+        "Danis"
+      ],
+      "sourceName": "Danis",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "03 NPC 游戏截图/平民与艺人/Danis.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Danis.png",
+      "sourceImage": "https://bg3.wiki/w/images/d/da/Danis.png",
+      "attribution": "BG3 Wiki 角色页游戏截图或人物配图，具体见文件页",
+      "sourceKind": "game-screenshot",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        556,
+        777
+      ],
+      "size": [
+        210,
+        280
+      ],
+      "bytes": 7964,
+      "sha256": "74cc1164e78324b807ede1a6e17f9128ae13d4300f7c1c91eae9c688b8d122e0",
+      "sourceSha256": "0a2dd3eabe60dd27e5a02de5019a19467611389b3cef5e1a3dcd4289ccca2f44",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "03 NPC 游戏截图/平民与艺人/Danis.png",
+          "sha256": "0a2dd3eabe60dd27e5a02de5019a19467611389b3cef5e1a3dcd4289ccca2f44",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "danis.webp"
+    },
+    {
+      "id": "elminster",
+      "kind": "person",
+      "projectSource": "WB-LOC-A2-COLONY",
+      "entryId": 7318,
+      "aliases": [
+        "伊尔明斯特",
+        "Elminster"
+      ],
+      "sourceName": "Elminster",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "01 高清渲染／重要人物/Edward-vanderghote-elminster.webp",
+      "sourcePage": "https://bg3.wiki/wiki/File:Edward-vanderghote-elminster.webp",
+      "sourceImage": "https://bg3.wiki/w/images/2/2b/Edward-vanderghote-elminster.webp",
+      "artistProject": "https://edwardv.artstation.com/projects/49dJ04",
+      "attribution": "Edward Vanderghote 作品，BG3 Wiki 收录，完整制作名单见出处",
+      "sourceKind": "artist-render",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        210
+      ],
+      "bytes": 7942,
+      "sha256": "de4df96267684f0f8afb5d55c14ae778f6aaa8ee0fe2b01f7be3d5328d5a5a31",
+      "sourceSha256": "f069534cfeaf82eec87dfa099a24f9553273c28c14d430c30acdabcc27129167",
+      "duplicateSources": [],
+      "visualInspection": "checked",
+      "note": "保留原图作者标记，帽檐和白须均可辨。",
+      "path": "elminster.webp"
+    },
+    {
+      "id": "scrying-eye",
+      "kind": "creature",
+      "projectSource": "WB-NPC-A2-SHADOW",
+      "entryId": 7312,
+      "aliases": [
+        "探知之眼",
+        "探知眼",
+        "Scrying Eye"
+      ],
+      "sourceName": "scryingeye",
+      "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+      "archivePath": "01 作者作品集/怪物一/edward-vanderghote-scryingeye.jpg",
+      "sourcePage": "https://edwardv.artstation.com/projects/lDL06V",
+      "sourceImage": "https://cdna.artstation.com/p/assets/images/images/066/468/642/large/edward-vanderghote-scryingeye.jpg?1692964466",
+      "artistProject": "https://edwardv.artstation.com/projects/lDL06V",
+      "attribution": "Edward Vanderghote 作品集，姿势、角色美术等完整名单见项目页",
+      "sourceKind": "artist-render",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        1920,
+        1920
+      ],
+      "size": [
+        210,
+        210
+      ],
+      "bytes": 3654,
+      "sha256": "1e7fd6563a814bdb92f5fbdcdcb001a922d803fd92e7db87e3e0bc11e8619684",
+      "sourceSha256": "115ad2d0028a5b3e200b16177327a366cf896c47b76f9a4568e06876cc3b3b8d",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+          "archivePath": "01 作者作品集/怪物一/edward-vanderghote-scryingeye.jpg",
+          "sha256": "115ad2d0028a5b3e200b16177327a366cf896c47b76f9a4568e06876cc3b3b8d",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "scrying-eye.webp"
+    },
+    {
+      "id": "justiciar-crusader",
+      "kind": "creature",
+      "projectSource": "WB-LOC-A2-GAUNTLET",
+      "entryId": 7316,
+      "aliases": [
+        "黑暗法官十字军",
+        "Justiciar Crusader"
+      ],
+      "sourceName": "Justiciar Crusader",
+      "archive": "BG3-NPC-Portraits-2026-12-08.zip",
+      "archivePath": "02 游戏方形头像/亡灵/Portrait Justiciar Crusader.png",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Justiciar_Crusader.png",
+      "sourceImage": "https://bg3.wiki/w/images/8/8d/Portrait_Justiciar_Crusader.png",
+      "attribution": "Larian Studios 游戏资产，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "use": "reference-only",
+      "chapter": "第二幕",
+      "encounterOnly": false,
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 6140,
+      "sha256": "0476f72df6bc1ba6e10cedb282195263dccd1b56dd47f9d8ffd4c5f382cbba14",
+      "sourceSha256": "2e1075598df58ec1908e87d7e460ee123f907d46462b7583ce6e37b014d62467",
+      "duplicateSources": [
+        {
+          "archive": "BG3-NPC-头像素材库-2026-12-08.zip",
+          "archivePath": "02 游戏方形头像/亡灵/Portrait Justiciar Crusader.png",
+          "sha256": "2e1075598df58ec1908e87d7e460ee123f907d46462b7583ce6e37b014d62467",
+          "identical": true
+        }
+      ],
+      "visualInspection": "checked",
+      "path": "justiciar-crusader.webp"
+    }
+  ],
+  "act2Shared": {
+    "phase": "第二幕",
+    "entries": [
+      {
+        "key": "jaheira",
+        "label": "贾希拉",
+        "aliases": [
+          "贾希拉",
+          "Jaheira"
+        ],
+        "asset": "jaheira"
+      },
+      {
+        "key": "isobel",
+        "label": "伊索贝尔",
+        "aliases": [
+          "伊索贝尔",
+          "伊莎贝尔",
+          "Isobel",
+          "伊索贝尔·索姆"
+        ],
+        "asset": "isobel"
+      },
+      {
+        "key": "marcus",
+        "label": "马库斯",
+        "aliases": [
+          "马库斯",
+          "Marcus",
+          "焰拳马库斯",
+          "焰拳马库斯队长",
+          "Flaming Fist Marcus"
+        ],
+        "asset": "marcus"
+      },
+      {
+        "key": "karniss",
+        "label": "卡尔尼斯",
+        "aliases": [
+          "卡尔尼斯",
+          "Kar’niss",
+          "Kar'niss",
+          "Karniss",
+          "蛛化卓尔卡尔尼斯"
+        ],
+        "asset": "karniss"
+      },
+      {
+        "key": "ketheric",
+        "label": "凯瑟里克·索姆",
+        "aliases": [
+          "凯瑟里克·索姆",
+          "凯瑟里克",
+          "Ketheric Thorm",
+          "Ketheric"
+        ],
+        "asset": "ketheric"
+      },
+      {
+        "key": "balthazar",
+        "label": "巴尔萨泽",
+        "aliases": [
+          "巴尔萨泽",
+          "巴萨泽",
+          "Balthazar",
+          "死灵法师巴尔萨泽"
+        ],
+        "asset": "balthazar"
+      },
+      {
+        "key": "aylin",
+        "label": "艾琳",
+        "aliases": [
+          "艾琳",
+          "艾琳女士",
+          "暗夜之歌",
+          "Dame Aylin",
+          "Aylin",
+          "Nightsong"
+        ],
+        "asset": "",
+        "freeAsset": "",
+        "captiveAsset": "aylin-captive"
+      },
+      {
+        "key": "zrell",
+        "label": "泽瑞尔",
+        "aliases": [
+          "泽瑞尔",
+          "Zrell",
+          "Disciple Z'rell",
+          "Z'rell",
+          "门徒泽瑞尔"
+        ],
+        "asset": "zrell"
+      },
+      {
+        "key": "araj",
+        "label": "阿拉吉·欧布罗达",
+        "aliases": [
+          "阿拉吉·欧布罗达",
+          "阿拉吉",
+          "Araj Oblodra",
+          "Araj"
+        ],
+        "asset": "araj"
+      },
+      {
+        "key": "wulbren",
+        "label": "乌尔布伦",
+        "aliases": [
+          "乌尔布伦",
+          "乌尔布伦·邦格尔",
+          "Wulbren",
+          "Wulbren Bongle"
+        ],
+        "asset": "wulbren"
+      },
+      {
+        "key": "malus-thorm",
+        "label": "马鲁斯·索姆",
+        "aliases": [
+          "马鲁斯·索姆",
+          "马鲁斯",
+          "Malus",
+          "Malus Thorm",
+          "主治医师马鲁斯"
+        ],
+        "asset": "malus-thorm"
+      },
+      {
+        "key": "thisobald-thorm",
+        "label": "西奥博尔德·索姆",
+        "aliases": [
+          "西奥博尔德·索姆",
+          "西奥博尔德",
+          "提索博德",
+          "Thisobald Thorm",
+          "Thisobald",
+          "西索巴德·索姆",
+          "西索巴德",
+          "提索巴德·索姆",
+          "提索巴德"
+        ],
+        "asset": "thisobald-thorm"
+      },
+      {
+        "key": "gerringothe-thorm",
+        "label": "格灵哥斯·索姆",
+        "aliases": [
+          "格灵哥斯·索姆",
+          "格灵哥斯",
+          "格林格斯",
+          "盖林哥忒",
+          "Gerringothe Thorm",
+          "Gerringothe",
+          "格林戈丝",
+          "格林戈丝·索姆"
+        ],
+        "asset": "gerringothe-thorm"
+      },
+      {
+        "key": "apostle-of-myrkul",
+        "label": "米尔寇使徒",
+        "aliases": [
+          "米尔寇使徒",
+          "米尔寇的使徒",
+          "死神使徒",
+          "Apostle of Myrkul"
+        ],
+        "asset": "apostle-of-myrkul"
+      },
+      {
+        "key": "elminster",
+        "label": "伊尔明斯特",
+        "aliases": [
+          "伊尔明斯特",
+          "Elminster",
+          "Elminster Aumar"
+        ],
+        "asset": "elminster"
+      },
+      {
+        "key": "dammon",
+        "label": "戴摩",
+        "aliases": [
+          "戴摩",
+          "Dammon",
+          "达蒙"
+        ],
+        "asset": "dammon"
+      },
+      {
+        "key": "mol",
+        "label": "摩尔",
+        "aliases": [
+          "摩尔",
+          "Mol"
+        ],
+        "asset": "mol"
+      },
+      {
+        "key": "arabella",
+        "label": "阿拉贝拉",
+        "aliases": [
+          "阿拉贝拉",
+          "Arabella",
+          "阿拉贝尔"
+        ],
+        "asset": "arabella"
+      },
+      {
+        "key": "ravengard",
+        "label": "雷文加德",
+        "aliases": [
+          "雷文加德",
+          "乌尔德·雷文加德",
+          "大公爵雷文加德",
+          "雷文加德大公",
+          "Ulder Ravengard",
+          "Duke Ravengard",
+          "Grand Duke Ravengard",
+          "乌尔德·雷文加德公爵"
+        ],
+        "asset": "ravengard"
+      },
+      {
+        "key": "lann-tarv",
+        "label": "兰恩·塔夫",
+        "aliases": [
+          "兰恩·塔夫",
+          "兰·塔夫",
+          "兰恩塔夫",
+          "Lann Tarv",
+          "兰恩·塔尔夫"
+        ],
+        "asset": "lann-tarv"
+      },
+      {
+        "key": "roah-moonglow",
+        "label": "罗阿·月辉",
+        "aliases": [
+          "罗阿·月辉",
+          "罗阿",
+          "Roah Moonglow",
+          "Roah",
+          "罗阿·月光",
+          "萝娅·月辉"
+        ],
+        "asset": "roah-moonglow"
+      },
+      {
+        "key": "nessa",
+        "label": "奈萨",
+        "aliases": [
+          "奈萨",
+          "涅萨",
+          "Nessa",
+          "奈莎",
+          "妮莎",
+          "置换兽奈莎"
+        ],
+        "asset": "nessa"
+      },
+      {
+        "key": "alfira",
+        "label": "阿尔菲拉",
+        "aliases": [
+          "阿尔菲拉",
+          "Alfira"
+        ],
+        "asset": "alfira"
+      },
+      {
+        "key": "cal",
+        "label": "卡尔",
+        "aliases": [
+          "卡尔",
+          "Cal"
+        ],
+        "asset": "cal"
+      },
+      {
+        "key": "lakrissa",
+        "label": "莱克丽莎",
+        "aliases": [
+          "莱克丽莎",
+          "拉克拉",
+          "Lakrissa",
+          "拉克丽莎",
+          "拉克丽萨"
+        ],
+        "asset": "lakrissa"
+      },
+      {
+        "key": "bex",
+        "label": "贝克斯",
+        "aliases": [
+          "贝克斯",
+          "Bex",
+          "贝克丝"
+        ],
+        "asset": "bex"
+      },
+      {
+        "key": "danis",
+        "label": "丹尼斯",
+        "aliases": [
+          "丹尼斯",
+          "Danis"
+        ],
+        "asset": "danis"
+      },
+      {
+        "key": "florrick",
+        "label": "弗洛瑞克",
+        "aliases": [
+          "弗洛瑞克",
+          "弗洛里克",
+          "Counsellor Florrick",
+          "Florrick",
+          "弗洛瑞克顾问"
+        ],
+        "asset": "florrick"
+      },
+      {
+        "key": "barcus",
+        "label": "巴克斯",
+        "aliases": [
+          "巴克斯",
+          "巴克斯·鲁特",
+          "Barcus",
+          "Barcus Wroot"
+        ],
+        "asset": "barcus"
+      },
+      {
+        "key": "raphael",
+        "label": "拉斐尔",
+        "aliases": [
+          "拉斐尔",
+          "Raphael"
+        ],
+        "asset": "raphael"
+      },
+      {
+        "key": "zevlor",
+        "label": "赛夫洛",
+        "aliases": [
+          "赛夫洛",
+          "泽夫洛",
+          "Zevlor"
+        ],
+        "asset": "zevlor"
+      },
+      {
+        "key": "mizora",
+        "label": "米佐拉",
+        "aliases": [
+          "米佐拉",
+          "Mizora",
+          "米佐拉（魔鬼形态）",
+          "Mizora (Devil Form)"
+        ],
+        "asset": "mizora"
+      },
+      {
+        "key": "us",
+        "label": "噬脑怪「我们」",
+        "aliases": [
+          "噬脑怪「我们」",
+          "噬脑怪我们",
+          "Us",
+          "噬脑怪乌斯",
+          "乌斯",
+          "噬脑怪「乌斯」"
+        ],
+        "asset": "us"
+      },
+      {
+        "key": "gortash",
+        "label": "戈塔什",
+        "aliases": [
+          "戈塔什",
+          "恩维尔·戈塔什",
+          "Enver Gortash",
+          "Gortash"
+        ],
+        "asset": "gortash"
+      },
+      {
+        "key": "orin",
+        "label": "奥林",
+        "aliases": [
+          "奥林",
+          "红衣奥林",
+          "Orin the Red",
+          "Orin",
+          "猩红奥林"
+        ],
+        "asset": "orin"
+      },
+      {
+        "key": "dolly",
+        "label": "多莉",
+        "aliases": [
+          "多莉",
+          "皮克精多莉",
+          "Dolly",
+          "Dolly Dolly Dolly"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "thaniel",
+        "label": "赛尼尔",
+        "aliases": [
+          "赛尼尔",
+          "Thaniel"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "oliver",
+        "label": "奥利弗",
+        "aliases": [
+          "奥利弗",
+          "Oliver"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "art-cullagh",
+        "label": "阿尔特·库拉",
+        "aliases": [
+          "阿尔特·库拉",
+          "阿尔特",
+          "Art Cullagh"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "yurgir",
+        "label": "尤格",
+        "aliases": [
+          "尤格",
+          "Yurgir"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "warden",
+        "label": "地牢典狱长",
+        "aliases": [
+          "地牢典狱长",
+          "The Warden",
+          "Moonrise Warden"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "rolan",
+        "label": "罗兰",
+        "aliases": [
+          "罗兰",
+          "Rolan"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "lia",
+        "label": "莉娅",
+        "aliases": [
+          "莉娅",
+          "Lia"
+        ],
+        "asset": ""
+      },
+      {
+        "key": "minthara",
+        "label": "明萨拉",
+        "aliases": [
+          "明萨拉",
+          "Minthara"
+        ],
+        "asset": "minthara"
+      },
+      {
+        "key": "halsin",
+        "label": "哈尔辛",
+        "aliases": [
+          "哈尔辛",
+          "Halsin"
+        ],
+        "asset": "halsin"
+      },
+      {
+        "key": "scrying-eye",
+        "label": "探知之眼",
+        "aliases": [
+          "探知之眼",
+          "探知眼",
+          "Scrying Eye"
+        ],
+        "asset": "scrying-eye"
+      },
+      {
+        "key": "justiciar-crusader",
+        "label": "黑暗法官十字军",
+        "aliases": [
+          "黑暗法官十字军",
+          "Justiciar Crusader"
+        ],
+        "asset": "justiciar-crusader"
+      }
+    ],
+    "companionRefs": {
+      "jaheira": [
+        "贾希拉",
+        "jaheira.webp"
+      ],
+      "minthara": [
+        "明萨拉",
+        "minthara.webp"
+      ],
+      "halsin": [
+        "哈尔辛",
+        "halsin.webp"
+      ]
+    },
+    "referenceOnly": true
+  }
+}

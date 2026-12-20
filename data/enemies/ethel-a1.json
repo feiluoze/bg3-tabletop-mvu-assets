@@ -1,0 +1,73 @@
+{
+  "id": "ethel-a1",
+  "name": "埃塞尔",
+  "aliases": [
+    "埃塞尔婶婶",
+    "鬼婆埃塞尔",
+    "埃塞尔鬼婆",
+    "埃赛尔",
+    "埃赛尔婶婶"
+  ],
+  "act": "第一幕",
+  "places": [
+    "a1_swamp",
+    "河边茶室",
+    "河畔茶室",
+    "鬼婆巢穴",
+    "长满杂草的地道",
+    "古代居所"
+  ],
+  "form": "鬼婆",
+  "cr": 9,
+  "core": {
+    "hp": 136,
+    "ac": 17,
+    "initiative": 3,
+    "ability": [
+      18,
+      16,
+      18,
+      15,
+      16,
+      18
+    ],
+    "pb": 4,
+    "saves": {
+      "感知": 7,
+      "魅力": 8
+    }
+  },
+  "editorial": "author-pending",
+  "type": "妖精",
+  "size": "中型",
+  "resist": [],
+  "immune": [],
+  "vulnerable": [],
+  "actions": [
+    {
+      "name": "爪击",
+      "attack": 8,
+      "dice": "2d8+4",
+      "damage": "挥砍"
+    },
+    {
+      "name": "错身幻影",
+      "dc": 16,
+      "uses": "幻象"
+    }
+  ],
+  "bonus": [],
+  "reactions": [],
+  "resources": {
+    "幻象": 2
+  },
+  "legendary": {
+    "actions": [],
+    "resistance": 0
+  },
+  "lair": [],
+  "reward": {
+    "xp": "按章节投放，勿按 CR 直发"
+  },
+  "phase": []
+}

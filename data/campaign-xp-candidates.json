@@ -1,0 +1,567 @@
+{
+  "schema": 1,
+  "liveMode": "legacy",
+  "baseline": [
+    {
+      "level": 1,
+      "totalXp": 0,
+      "nextXp": 300
+    },
+    {
+      "level": 2,
+      "totalXp": 300,
+      "nextXp": 600
+    },
+    {
+      "level": 3,
+      "totalXp": 900,
+      "nextXp": 1800
+    },
+    {
+      "level": 4,
+      "totalXp": 2700,
+      "nextXp": 3800
+    },
+    {
+      "level": 5,
+      "totalXp": 6500,
+      "nextXp": 7500
+    },
+    {
+      "level": 6,
+      "totalXp": 14000,
+      "nextXp": 9000
+    },
+    {
+      "level": 7,
+      "totalXp": 23000,
+      "nextXp": 11000
+    },
+    {
+      "level": 8,
+      "totalXp": 34000,
+      "nextXp": 14000
+    },
+    {
+      "level": 9,
+      "totalXp": 48000,
+      "nextXp": 16000
+    },
+    {
+      "level": 10,
+      "totalXp": 64000,
+      "nextXp": 21000
+    },
+    {
+      "level": 11,
+      "totalXp": 85000,
+      "nextXp": 15000
+    },
+    {
+      "level": 12,
+      "totalXp": 100000,
+      "nextXp": 4400
+    },
+    {
+      "level": 13,
+      "totalXp": 104400,
+      "nextXp": 5000
+    },
+    {
+      "level": 14,
+      "totalXp": 109400,
+      "nextXp": 5800
+    },
+    {
+      "level": 15,
+      "totalXp": 115200,
+      "nextXp": 6600
+    },
+    {
+      "level": 16,
+      "totalXp": 121800,
+      "nextXp": 7600
+    },
+    {
+      "level": 17,
+      "totalXp": 129400,
+      "nextXp": 8600
+    },
+    {
+      "level": 18,
+      "totalXp": 138000,
+      "nextXp": 9600
+    },
+    {
+      "level": 19,
+      "totalXp": 147600,
+      "nextXp": 11000
+    },
+    {
+      "level": 20,
+      "totalXp": 158600,
+      "nextXp": 0
+    }
+  ],
+  "policies": {
+    "compact": {
+      "key": "compact",
+      "bands": {
+        "1": {
+          "level": 4,
+          "awards": [
+            125,
+            430,
+            800
+          ],
+          "cap": 1200
+        },
+        "2": {
+          "level": 10,
+          "awards": [
+            400,
+            1250,
+            2300
+          ],
+          "cap": 3450
+        },
+        "3": {
+          "level": 16,
+          "awards": [
+            950,
+            2900,
+            5200
+          ],
+          "cap": 7800
+        }
+      },
+      "xpTable": [
+        {
+          "level": 1,
+          "totalXp": 0,
+          "nextXp": 300
+        },
+        {
+          "level": 2,
+          "totalXp": 300,
+          "nextXp": 600
+        },
+        {
+          "level": 3,
+          "totalXp": 900,
+          "nextXp": 1300
+        },
+        {
+          "level": 4,
+          "totalXp": 2200,
+          "nextXp": 2800
+        },
+        {
+          "level": 5,
+          "totalXp": 5000,
+          "nextXp": 3000
+        },
+        {
+          "level": 6,
+          "totalXp": 8000,
+          "nextXp": 3000
+        },
+        {
+          "level": 7,
+          "totalXp": 11000,
+          "nextXp": 3000
+        },
+        {
+          "level": 8,
+          "totalXp": 14000,
+          "nextXp": 4000
+        },
+        {
+          "level": 9,
+          "totalXp": 18000,
+          "nextXp": 5000
+        },
+        {
+          "level": 10,
+          "totalXp": 23000,
+          "nextXp": 7000
+        },
+        {
+          "level": 11,
+          "totalXp": 30000,
+          "nextXp": 7500
+        },
+        {
+          "level": 12,
+          "totalXp": 37500,
+          "nextXp": 7700
+        },
+        {
+          "level": 13,
+          "totalXp": 45200,
+          "nextXp": 8500
+        },
+        {
+          "level": 14,
+          "totalXp": 53700,
+          "nextXp": 9300
+        },
+        {
+          "level": 15,
+          "totalXp": 63000,
+          "nextXp": 11000
+        },
+        {
+          "level": 16,
+          "totalXp": 74000,
+          "nextXp": 12000
+        },
+        {
+          "level": 17,
+          "totalXp": 86000,
+          "nextXp": 13000
+        },
+        {
+          "level": 18,
+          "totalXp": 99000,
+          "nextXp": 14000
+        },
+        {
+          "level": 19,
+          "totalXp": 113000,
+          "nextXp": 15000
+        },
+        {
+          "level": 20,
+          "totalXp": 128000,
+          "nextXp": 0
+        }
+      ]
+    },
+    "paced": {
+      "key": "paced",
+      "bands": {
+        "1": {
+          "level": 4,
+          "awards": [
+            125,
+            430,
+            800
+          ],
+          "cap": 1200
+        },
+        "2": {
+          "level": 10,
+          "awards": [
+            400,
+            1250,
+            2300
+          ],
+          "cap": 3450
+        },
+        "3": {
+          "level": 16,
+          "awards": [
+            950,
+            2900,
+            5200
+          ],
+          "cap": 7800
+        }
+      },
+      "xpTable": [
+        {
+          "level": 1,
+          "totalXp": 0,
+          "nextXp": 400
+        },
+        {
+          "level": 2,
+          "totalXp": 400,
+          "nextXp": 800
+        },
+        {
+          "level": 3,
+          "totalXp": 1200,
+          "nextXp": 1500
+        },
+        {
+          "level": 4,
+          "totalXp": 2700,
+          "nextXp": 2500
+        },
+        {
+          "level": 5,
+          "totalXp": 5200,
+          "nextXp": 2900
+        },
+        {
+          "level": 6,
+          "totalXp": 8100,
+          "nextXp": 3100
+        },
+        {
+          "level": 7,
+          "totalXp": 11200,
+          "nextXp": 3200
+        },
+        {
+          "level": 8,
+          "totalXp": 14400,
+          "nextXp": 5000
+        },
+        {
+          "level": 9,
+          "totalXp": 19400,
+          "nextXp": 6500
+        },
+        {
+          "level": 10,
+          "totalXp": 25900,
+          "nextXp": 6600
+        },
+        {
+          "level": 11,
+          "totalXp": 32500,
+          "nextXp": 7500
+        },
+        {
+          "level": 12,
+          "totalXp": 40000,
+          "nextXp": 8500
+        },
+        {
+          "level": 13,
+          "totalXp": 48500,
+          "nextXp": 9500
+        },
+        {
+          "level": 14,
+          "totalXp": 58000,
+          "nextXp": 10500
+        },
+        {
+          "level": 15,
+          "totalXp": 68500,
+          "nextXp": 11500
+        },
+        {
+          "level": 16,
+          "totalXp": 80000,
+          "nextXp": 12500
+        },
+        {
+          "level": 17,
+          "totalXp": 92500,
+          "nextXp": 13500
+        },
+        {
+          "level": 18,
+          "totalXp": 106000,
+          "nextXp": 14500
+        },
+        {
+          "level": 19,
+          "totalXp": 120500,
+          "nextXp": 15500
+        },
+        {
+          "level": 20,
+          "totalXp": 136000,
+          "nextXp": 0
+        }
+      ]
+    }
+  },
+  "simulations": [
+    {
+      "policy": "compact",
+      "routes": [
+        {
+          "name": "主线直推",
+          "segments": [
+            {
+              "act": 1,
+              "start": 1,
+              "startXp": 0,
+              "end": 5,
+              "endXp": 6820,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 2,
+              "start": 5,
+              "startXp": 6820,
+              "end": 11,
+              "endXp": 37005,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 3,
+              "start": 11,
+              "startXp": 37005,
+              "end": 19,
+              "endXp": 118005,
+              "maxLevelEvents": 0
+            }
+          ]
+        },
+        {
+          "name": "正常探索",
+          "segments": [
+            {
+              "act": 1,
+              "start": 1,
+              "startXp": 0,
+              "end": 7,
+              "endXp": 11335,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 2,
+              "start": 7,
+              "startXp": 11335,
+              "end": 13,
+              "endXp": 50095,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 3,
+              "start": 13,
+              "startXp": 50095,
+              "end": 20,
+              "endXp": 128000,
+              "maxLevelEvents": 8
+            }
+          ]
+        },
+        {
+          "name": "全量探索",
+          "segments": [
+            {
+              "act": 1,
+              "start": 1,
+              "startXp": 0,
+              "end": 8,
+              "endXp": 14440,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 2,
+              "start": 8,
+              "startXp": 14440,
+              "end": 14,
+              "endXp": 61415,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 3,
+              "start": 14,
+              "startXp": 61415,
+              "end": 20,
+              "endXp": 128000,
+              "maxLevelEvents": 27
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "paced",
+      "routes": [
+        {
+          "name": "主线直推",
+          "segments": [
+            {
+              "act": 1,
+              "start": 1,
+              "startXp": 0,
+              "end": 5,
+              "endXp": 6820,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 2,
+              "start": 5,
+              "startXp": 6820,
+              "end": 11,
+              "endXp": 37360,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 3,
+              "start": 11,
+              "startXp": 37360,
+              "end": 18,
+              "endXp": 119505,
+              "maxLevelEvents": 0
+            }
+          ]
+        },
+        {
+          "name": "正常探索",
+          "segments": [
+            {
+              "act": 1,
+              "start": 1,
+              "startXp": 0,
+              "end": 7,
+              "endXp": 11335,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 2,
+              "start": 7,
+              "startXp": 11335,
+              "end": 13,
+              "endXp": 50515,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 3,
+              "start": 13,
+              "startXp": 50515,
+              "end": 20,
+              "endXp": 136000,
+              "maxLevelEvents": 5
+            }
+          ]
+        },
+        {
+          "name": "全量探索",
+          "segments": [
+            {
+              "act": 1,
+              "start": 1,
+              "startXp": 0,
+              "end": 8,
+              "endXp": 14470,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 2,
+              "start": 8,
+              "startXp": 14470,
+              "end": 14,
+              "endXp": 62255,
+              "maxLevelEvents": 0
+            },
+            {
+              "act": 3,
+              "start": 14,
+              "startXp": 62255,
+              "end": 20,
+              "endXp": 136000,
+              "maxLevelEvents": 24
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "事件数量沿用 Alpha2 假设脚本，不是实测任务清单。",
+    "目前缺第三章真任务；未把模拟曲线写到成长护栏。",
+    "仅受信任程序应映射已确认目标ID；模型不能自行指定结算ID。"
+  ]
+}
