@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.2.2-cdn.1",
-  "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
-  "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27",
+  "release": "v1.2.3-cdn.1",
+  "componentsPath": "updater/releases/v1.2.3-cdn.1/components.json",
+  "componentsSha256": "e643e5fee8861d67aa50bdbe8733fcf8f02bb92916dffaffc0eb889cff7a0b2b",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -24,7 +24,11 @@
     "v1.2.2-cdn.1": {
       "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
       "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27"
+    },
+    "v1.2.3-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.3-cdn.1/components.json",
+      "componentsSha256": "e643e5fee8861d67aa50bdbe8733fcf8f02bb92916dffaffc0eb889cff7a0b2b"
     }
   },
-  "summary": "修复角色组件已升级、旧主世界书被跳过时无法重试的问题。更新后重新检测一次，可继续修复专属的旧版主世界书；不会覆盖共享书。"
+  "summary": "修复流式回复中的状态栏与旅记闪屏；补齐自定义装备类型登记和旧装备补填。世界书正文、存档结构不变。"
 }
