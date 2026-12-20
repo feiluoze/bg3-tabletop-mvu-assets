@@ -1,0 +1,86 @@
+{
+  "id": "minthara-a1",
+  "name": "明萨拉",
+  "aliases": [
+    "明萨拉·班瑞"
+  ],
+  "act": "第一幕",
+  "places": [
+    "a1_goblin",
+    "破碎圣所"
+  ],
+  "form": "战场领队",
+  "cr": 8,
+  "core": {
+    "hp": 110,
+    "ac": 17,
+    "initiative": 2,
+    "ability": [
+      18,
+      14,
+      16,
+      12,
+      14,
+      18
+    ],
+    "pb": 3,
+    "saves": {
+      "感知": 5,
+      "魅力": 7
+    }
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "type": "类人生物",
+  "size": "中型",
+  "resist": [],
+  "immune": [],
+  "vulnerable": [],
+  "actions": [
+    {
+      "name": "多重攻击",
+      "count": 2,
+      "attack": 7,
+      "dice": "1d8+4",
+      "damage": "挥砍"
+    },
+    {
+      "name": "至圣斩",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "灵魂烙印",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "防护光环",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "定身术",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "迷踪步",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ],
+  "bonus": [
+    {
+      "name": "战斗号令",
+      "uses": "号令"
+    }
+  ],
+  "reactions": [],
+  "resources": {
+    "号令": 2
+  },
+  "legendary": {
+    "actions": [],
+    "resistance": 0
+  },
+  "lair": [],
+  "reward": {
+    "xp": "按章节投放，勿按 CR 直发"
+  },
+  "phase": []
+}

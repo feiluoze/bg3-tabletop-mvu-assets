@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "styles": [
+    "game",
+    "anime"
+  ],
+  "portraits": {
+    "minsc": {
+      "default": "assets/portraits/nai/minsc.webp"
+    },
+    "jaheira": {
+      "default": "assets/portraits/nai/jaheira.webp"
+    },
+    "shadowheart": {
+      "default": "assets/portraits/nai/shadowheart.webp",
+      "white-hair": "assets/portraits/nai/shadowheart-white-hair.webp"
+    },
+    "karlach": {
+      "default": "assets/portraits/nai/karlach.webp"
+    },
+    "laezel": {
+      "default": "assets/portraits/nai/laezel.webp"
+    },
+    "minthara": {
+      "default": "assets/portraits/nai/minthara.webp"
+    },
+    "astarion": {
+      "default": "assets/portraits/nai/astarion.webp"
+    },
+    "wyll": {
+      "default": "assets/portraits/nai/wyll.webp",
+      "horned": "assets/portraits/nai/wyll-horned.webp"
+    },
+    "gale": {
+      "default": "assets/portraits/nai/gale.webp"
+    },
+    "halsin": {
+      "default": "assets/portraits/nai/halsin.webp"
+    },
+    "dark-urge": {
+      "default": "assets/portraits/nai/dark-urge.webp"
+    }
+  }
+}

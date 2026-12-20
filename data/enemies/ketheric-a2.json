@@ -1,0 +1,97 @@
+{
+  "id": "ketheric-a2",
+  "name": "凯瑟里克·索姆",
+  "aliases": [
+    "凯瑟里克",
+    "凯瑟里克·索姆（人形）"
+  ],
+  "act": "第二幕",
+  "places": [
+    "骨坛",
+    "深渊骨坛",
+    "深渊核心",
+    "a2_colony_core",
+    "夺心魔殖民地·骨坛",
+    "夺心魔殖民地骨坛"
+  ],
+  "form": "人形",
+  "cr": 16,
+  "core": {
+    "hp": 230,
+    "ac": 21,
+    "initiative": 1,
+    "ability": [
+      22,
+      12,
+      20,
+      14,
+      16,
+      20
+    ],
+    "pb": 5,
+    "saves": {
+      "体质": 10,
+      "感知": 8,
+      "魅力": 10
+    }
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "type": "类人生物",
+  "size": "中型",
+  "resist": [
+    "黯蚀"
+  ],
+  "immune": [],
+  "vulnerable": [],
+  "actions": [
+    {
+      "name": "多重攻击",
+      "count": 2,
+      "attack": 11,
+      "dice": "2d8+6",
+      "damage": "钝击"
+    },
+    {
+      "name": "黯蚀打击",
+      "dice": "3d8",
+      "damage": "黯蚀",
+      "uses": "黯蚀打击"
+    },
+    {
+      "name": "憎恨光环",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "灵魂牢笼（仅已证实束缚时）",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "至圣斩",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ],
+  "bonus": [],
+  "reactions": [],
+  "resources": {
+    "黯蚀打击": 3
+  },
+  "legendary": {
+    "actions": [
+      {
+        "name": "反击",
+        "cost": 1
+      }
+    ],
+    "resistance": 2
+  },
+  "lair": [],
+  "reward": {
+    "xp": "随实际章节节点结算"
+  },
+  "phase": [
+    {
+      "when": "人形被真正击败，或满足既有劝降条件",
+      "changes": "由第二幕状态机切换，不由敌人库强制切换"
+    }
+  ]
+}
