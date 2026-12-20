@@ -1,0 +1,243 @@
+{
+  "schema": "bg3.campaign-candidate/1",
+  "enabled": false,
+  "evidence": "Batch3 06/07/10/11/15; proposed numbers not approved or used by existing settlement",
+  "regions": {
+    "goblin": {
+      "places": [
+        "a1_goblin",
+        "破碎圣所"
+      ],
+      "rooms": [
+        "outpost",
+        "courtyard",
+        "chapel",
+        "sanctum",
+        "war-room",
+        "throne",
+        "worg-pens"
+      ],
+      "formations": {
+        "outpost": [
+          "goblin-tracker",
+          "goblin-warrior"
+        ],
+        "courtyard": [
+          "goblin-tracker",
+          "goblin-booyahg",
+          "goblin-brawler"
+        ],
+        "chapel": [
+          "priestess-gut-a1"
+        ],
+        "sanctum": [
+          "goblin-devout",
+          "goblin-warlock",
+          "goblin-warrior"
+        ],
+        "war-room": [
+          "minthara-a1",
+          "scrying-eye-a1",
+          "goblin-warrior",
+          "goblin-sharp-eye"
+        ],
+        "throne": [
+          "dror-ragzlin-a1",
+          "goblin-sharp-eye",
+          "worg-a1"
+        ],
+        "worg-pens": [
+          "worg-a1",
+          "goblin-warrior"
+        ]
+      }
+    },
+    "moonrise": {
+      "places": [
+        "a2_moonrise",
+        "a2_dungeon",
+        "a2_rooftop",
+        "a2_colony_core"
+      ],
+      "rooms": [
+        "main",
+        "prison",
+        "rooftop",
+        "altar"
+      ],
+      "formations": {
+        "main": [
+          "zrell-a2",
+          "zealot-absolute-a2",
+          "adept-absolute-a2"
+        ],
+        "prison": [
+          "warden-a2",
+          "scrying-eye-a2"
+        ],
+        "rooftop": [
+          "ketheric-rooftop-a2",
+          "necromite-a2",
+          "squire-a2",
+          "karniss-a2"
+        ],
+        "altar": [
+          "ketheric-a2",
+          "myrkul-apostle-a2",
+          "necromite-a2"
+        ]
+      }
+    }
+  },
+  "profiles": {
+    "minthara-a1": {
+      "original": {
+        "hp": [
+          52,
+          67
+        ],
+        "ac": 16
+      },
+      "current": {
+        "cr": 8,
+        "hp": 119,
+        "ac": 18
+      },
+      "proposal": {
+        "level": 6,
+        "hp": [
+          67,
+          82
+        ],
+        "ac": [
+          16,
+          17
+        ]
+      }
+    },
+    "dror-ragzlin-a1": {
+      "original": {
+        "hp": [
+          75,
+          97
+        ],
+        "ac": 14
+      },
+      "current": null,
+      "proposal": {
+        "level": 6,
+        "hp": [
+          97,
+          115
+        ],
+        "ac": [
+          14,
+          15
+        ]
+      }
+    },
+    "priestess-gut-a1": {
+      "original": {
+        "hp": [
+          36,
+          52
+        ],
+        "ac": 14
+      },
+      "current": null,
+      "proposal": {
+        "level": 4,
+        "hp": 52,
+        "ac": 14
+      }
+    },
+    "ketheric-rooftop-a2": {
+      "original": {
+        "hp": [
+          145,
+          218
+        ],
+        "ac": 22
+      },
+      "current": null,
+      "proposal": {
+        "level": [
+          11,
+          12
+        ],
+        "hp": [
+          218,
+          245
+        ],
+        "ac": 22
+      }
+    },
+    "ketheric-a2": {
+      "original": {
+        "hp": [
+          145,
+          218
+        ],
+        "ac": 22
+      },
+      "current": {
+        "cr": 16,
+        "hp": 212,
+        "ac": 20
+      },
+      "proposal": {
+        "level": 12,
+        "hp": 218,
+        "ac": 22
+      }
+    },
+    "myrkul-apostle-a2": {
+      "original": {
+        "hp": [
+          245,
+          390
+        ],
+        "ac": [
+          19,
+          20
+        ]
+      },
+      "current": {
+        "cr": 19,
+        "hp": 260,
+        "ac": 19
+      },
+      "proposal": {
+        "level": [
+          13,
+          14
+        ],
+        "hp": 390,
+        "ac": 20
+      }
+    }
+  },
+  "proposedExtraEnemyIds": [
+    "polma-a1",
+    "goblin-booyahg",
+    "goblin-devout",
+    "goblin-tracker",
+    "goblin-sharp-eye",
+    "goblin-brawler",
+    "goblin-warrior",
+    "goblin-warlock",
+    "worg-a1",
+    "bugbear-a1",
+    "giant-spider-a1",
+    "zrell-a2",
+    "warden-a2",
+    "radija-a2",
+    "squire-a2",
+    "karniss-a2",
+    "zealot-absolute-a2",
+    "adept-absolute-a2",
+    "scrying-eye-a2",
+    "necromite-a2",
+    "death-shepherd-a2"
+  ]
+}

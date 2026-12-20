@@ -1,0 +1,4637 @@
+{
+  "matrix": [
+    {
+      "race": "人类",
+      "subrace": "标准人类",
+      "ancestryId": "bg3:human",
+      "subraceId": "bg3:human:human",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "建卡额外自选一项技能熟练；负重上限提高25%（DM裁定）。",
+        "武器熟练：长矛、长枪、戟、长柄刀。",
+        "护甲熟练：轻甲、盾牌。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "人类",
+      "subrace": "变体人类（额外专长）",
+      "ancestryId": "bg3:human",
+      "subraceId": "bg3:human:ext-f25d4ba658663125",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "高精灵",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:high-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "武器熟练：长剑、短剑、长弓、短弓。",
+        "察觉熟练。",
+        "任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "精灵",
+      "subrace": "木精灵",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:wood-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 10.5 米；黑暗视觉 12 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "武器熟练：长剑、短剑、长弓、短弓。",
+        "察觉熟练。",
+        "自然掩护：隐匿熟练。"
+      ],
+      "speed": 10.5,
+      "darkvision": 12
+    },
+    {
+      "race": "精灵",
+      "subrace": "雅灵（Eladrin · MPMM）",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:ext-764d0ead40987548",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "影灵（Shadar-kai · MPMM）",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:ext-e9b4f23eb12f2e81",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "精灵",
+      "subrace": "海精灵（MPMM）",
+      "ancestryId": "bg3:elf",
+      "subraceId": "bg3:elf:ext-fb65e14347e18f58",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "对抗魅惑豁免优势；魔法不能令其入睡"
+      ]
+    },
+    {
+      "race": "卓尔",
+      "subrace": "席德瑞恩卓尔",
+      "ancestryId": "bg3:drow",
+      "subraceId": "bg3:drow:seldarine",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "舞光术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "妖火",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 24 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。",
+        "武器熟练：刺剑、短剑、手弩。",
+        "察觉熟练。"
+      ],
+      "speed": 9,
+      "darkvision": 24
+    },
+    {
+      "race": "卓尔",
+      "subrace": "罗丝誓约卓尔",
+      "ancestryId": "bg3:drow",
+      "subraceId": "bg3:drow:lolth-sworn",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "舞光术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "妖火",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 24 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。",
+        "武器熟练：刺剑、短剑、手弩。",
+        "察觉熟练。"
+      ],
+      "speed": 9,
+      "darkvision": 24
+    },
+    {
+      "race": "半精灵",
+      "subrace": "半高精灵",
+      "ancestryId": "bg3:half-elf",
+      "subraceId": "bg3:half-elf:high-half-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "武器熟练：长矛、长枪、戟、长柄刀。",
+        "护甲熟练：轻甲、盾牌。",
+        "任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "半精灵",
+      "subrace": "半木精灵",
+      "ancestryId": "bg3:half-elf",
+      "subraceId": "bg3:half-elf:wood-half-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 10.5 米；黑暗视觉 12 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "武器熟练：长矛、长枪、戟、长柄刀。",
+        "护甲熟练：轻甲、盾牌。",
+        "自然掩护：隐匿熟练。"
+      ],
+      "speed": 10.5,
+      "darkvision": 12
+    },
+    {
+      "race": "半精灵",
+      "subrace": "半卓尔",
+      "ancestryId": "bg3:half-elf",
+      "subraceId": "bg3:half-elf:drow-half-elf",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "舞光术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "妖火",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+        "武器熟练：长矛、长枪、戟、长柄刀。",
+        "护甲熟练：轻甲、盾牌。",
+        "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注；不继承卓尔武器熟练或卓尔视觉。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "半兽人",
+      "subrace": "标准半兽人",
+      "ancestryId": "bg3:half-orc",
+      "subraceId": "bg3:half-orc:half-orc",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "坚韧不屈：生命降到0但未即死时留1点生命，每次长休一次。",
+        "近战武器重击额外投一枚武器骰，不翻倍。",
+        "威吓熟练。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "半身人",
+      "subrace": "轻足半身人",
+      "ancestryId": "bg3:halfling",
+      "subraceId": "bg3:halfling:lightfoot",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5 米；无黑暗视觉。",
+        "半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。",
+        "无畏：对抗恐慌豁免优势。",
+        "隐匿检定优势。"
+      ],
+      "speed": 7.5,
+      "darkvision": 0
+    },
+    {
+      "race": "半身人",
+      "subrace": "壮心半身人",
+      "ancestryId": "bg3:halfling",
+      "subraceId": "bg3:halfling:strongheart",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5 米；无黑暗视觉。",
+        "半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。",
+        "无畏：对抗恐慌豁免优势。",
+        "毒素抗性且对抗中毒豁免优势。"
+      ],
+      "speed": 7.5,
+      "darkvision": 0
+    },
+    {
+      "race": "半身人",
+      "subrace": "鬼智半身人（SCAG）",
+      "ancestryId": "bg3:halfling",
+      "subraceId": "bg3:halfling:ext-261e9993c71a530d",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "对抗恐惧豁免优势"
+      ]
+    },
+    {
+      "race": "矮人",
+      "subrace": "黄金矮人",
+      "ancestryId": "bg3:dwarf",
+      "subraceId": "bg3:dwarf:gold",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 7.5 米；黑暗视觉 12 米。",
+        "矮人韧性：毒素抗性，对抗中毒豁免优势。",
+        "武器熟练：战斧、手斧、轻锤、战锤。",
+        "最大生命值每角色等级额外+1。"
+      ],
+      "speed": 7.5,
+      "darkvision": 12
+    },
+    {
+      "race": "矮人",
+      "subrace": "盾矮人",
+      "ancestryId": "bg3:dwarf",
+      "subraceId": "bg3:dwarf:shield",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 7.5 米；黑暗视觉 12 米。",
+        "矮人韧性：毒素抗性，对抗中毒豁免优势。",
+        "武器熟练：战斧、手斧、轻锤、战锤。",
+        "护甲熟练：轻甲、中甲。",
+        "额外具备轻甲和中甲熟练。"
+      ],
+      "speed": 7.5,
+      "darkvision": 12
+    },
+    {
+      "race": "矮人",
+      "subrace": "灰矮人（杜尔加）",
+      "ancestryId": "bg3:dwarf",
+      "subraceId": "bg3:dwarf:duergar",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "变巨术",
+          "ability": "无",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "隐形术",
+          "ability": "无",
+          "level": 5,
+          "rest": null,
+          "mode": "DM裁定"
+        }
+      ],
+      "facts": [
+        "中型／移动 7.5 米；黑暗视觉 24 米。",
+        "矮人韧性：毒素抗性，对抗中毒豁免优势。",
+        "武器熟练：战斧、手斧、轻锤、战锤。",
+        "灰矮人变巨术：3级，自身动作、不需专注、长休恢复。灰矮人隐形术：5级，自身动作、专注至长休，战斗中每场一次，非战斗不限次。攻击、另行施法、使用动作或附赠动作、操作物品、受到伤害会破隐。"
+      ],
+      "speed": 7.5,
+      "darkvision": 24
+    },
+    {
+      "race": "侏儒",
+      "subrace": "森林侏儒",
+      "ancestryId": "bg3:gnome",
+      "subraceId": "bg3:gnome:forest",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "动物交谈",
+          "ability": "无",
+          "level": 1,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "小型／移动 7.5 米；黑暗视觉 12 米。",
+        "侏儒狡黠：智力、感知、魅力豁免优势。",
+        "动物交谈：1级，自身动作，长休恢复1次，不耗法术位。"
+      ],
+      "speed": 7.5,
+      "darkvision": 12
+    },
+    {
+      "race": "侏儒",
+      "subrace": "岩侏儒",
+      "ancestryId": "bg3:gnome",
+      "subraceId": "bg3:gnome:rock",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5 米；黑暗视觉 12 米。",
+        "侏儒狡黠：智力、感知、魅力豁免优势。",
+        "历史双倍熟练。",
+        "历史检定双倍熟练，不与其他专精叠加。"
+      ],
+      "speed": 7.5,
+      "darkvision": 12
+    },
+    {
+      "race": "侏儒",
+      "subrace": "地底侏儒（斯奈布力）",
+      "ancestryId": "bg3:gnome",
+      "subraceId": "bg3:gnome:deep",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5 米；黑暗视觉 24 米。",
+        "侏儒狡黠：智力、感知、魅力豁免优势。",
+        "隐匿检定优势。"
+      ],
+      "speed": 7.5,
+      "darkvision": 24
+    },
+    {
+      "race": "提夫林",
+      "subrace": "阿斯蒙蒂斯提夫林",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:asmodeus",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "奇术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "炼狱叱喝",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "黑暗术",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "地狱抗性：火焰伤害减半。",
+        "燃火术为戏法；炼狱叱喝3级、以魅力反应施放；黑暗术5级、需要专注。两项限次法术各自长休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "提夫林",
+      "subrace": "梅菲斯特提夫林",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:mephistopheles",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "法师之手",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "燃烧之手",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "火焰刀",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "地狱抗性：火焰伤害减半。",
+        "法师之手1级、短休恢复；燃烧之手3级、火焰之刃5级，各自长休恢复。火焰之刃用附赠动作施放、无需专注，血统版本的攻击固定使用魅力。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "提夫林",
+      "subrace": "扎瑞尔提夫林",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:zariel",
+      "source": "BG3 / PHB",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "奇术",
+          "ability": "魅力",
+          "level": 1,
+          "rest": null,
+          "mode": "不计次数"
+        },
+        {
+          "name": "炽焰斩",
+          "ability": "魅力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "烙印斩",
+          "ability": "魅力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；黑暗视觉 12 米。",
+        "地狱抗性：火焰伤害减半。",
+        "奇术1级。炽焰斩3级、烙印斩5级；两项限次法术各自长休恢复，需要专注。"
+      ],
+      "speed": 9,
+      "darkvision": 12
+    },
+    {
+      "race": "提夫林",
+      "subrace": "格莱西雅/有翼提夫林（MToF/SCAG）",
+      "ancestryId": "bg3:tiefling",
+      "subraceId": "bg3:tiefling:ext-5db7d3666eb7a238",
+      "source": "BG3 / PHB",
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "中型／移动 9米",
+        "黑暗视觉12米；不穿透魔法黑暗",
+        "火焰抗性"
+      ]
+    },
+    {
+      "race": "吉斯洋基人",
+      "subrace": "吉斯洋基人",
+      "ancestryId": "bg3:githyanki",
+      "subraceId": "bg3:githyanki:githyanki",
+      "source": "BG3 / MPMM",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "法师之手",
+          "ability": "智力",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "强化跳跃",
+          "ability": "智力",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "迷踪步",
+          "ability": "智力",
+          "level": 5,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "星界知识",
+          "level": 1,
+          "rest": "长休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "星界知识每长休一次：选择一项属性，其相关技能获得熟练直到长休。",
+        "灵能法师之手1级、隐形；强化跳跃3级；迷踪步5级。这三项各自长休恢复。",
+        "武器熟练：短剑、长剑、巨剑。",
+        "护甲熟练：轻甲、中甲。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "吉斯洋基人",
+      "subrace": "吉斯泽莱人（MPMM）",
+      "ancestryId": "bg3:githyanki",
+      "subraceId": "bg3:githyanki:ext-3d68245a45cd7276",
+      "source": "BG3 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙裔",
+      "subrace": "红龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:red",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "金龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:gold",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "银龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:silver",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "蓝龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:blue",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "黑龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:black",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "绿龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:green",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "毒素抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "白龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:white",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "黄铜龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:brass",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "火焰抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "青铜龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:bronze",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "赤铜龙裔",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:copper",
+      "source": "BG3 / FTD",
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "龙息",
+          "ability": "体质",
+          "level": 1,
+          "rest": "短休",
+          "mode": "MVU次数"
+        }
+      ],
+      "facts": [
+        "中型／移动 9 米；无黑暗视觉。",
+        "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+        "强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+      ],
+      "speed": 9,
+      "darkvision": 0
+    },
+    {
+      "race": "龙裔",
+      "subrace": "宝石龙裔（费兹班 FTD）",
+      "ancestryId": "bg3:dragonborn",
+      "subraceId": "bg3:dragonborn:ext-2a422763a226f2f3",
+      "source": "BG3 / FTD",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿斯莫（Aasimar）",
+      "subrace": "守护者阿斯莫",
+      "ancestryId": "ext:a8f8972bf15e6f1d",
+      "subraceId": "ext:a8f8972bf15e6f1d:ext-ae369792c390cd07",
+      "source": "MPMM / VGtM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿斯莫（Aasimar）",
+      "subrace": "天谴阿斯莫",
+      "ancestryId": "ext:a8f8972bf15e6f1d",
+      "subraceId": "ext:a8f8972bf15e6f1d:ext-379f126590c72974",
+      "source": "MPMM / VGtM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿斯莫（Aasimar）",
+      "subrace": "堕落阿斯莫",
+      "ancestryId": "ext:a8f8972bf15e6f1d",
+      "subraceId": "ext:a8f8972bf15e6f1d:ext-a7c14738d50eea24",
+      "source": "MPMM / VGtM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "风元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-76093cb1b5456374",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "土元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-4439b84626581336",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "火元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-618150c594268e9b",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "元素裔（Genasi）",
+      "subrace": "水元素裔",
+      "ancestryId": "ext:f9d44928d213d26a",
+      "subraceId": "ext:f9d44928d213d26a:ext-3d439a56227ead33",
+      "source": "MPMM / EEPC",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "歌利亚（Goliath）",
+      "subrace": "高地歌利亚",
+      "ancestryId": "ext:a42e77e7e3eadb69",
+      "subraceId": "ext:a42e77e7e3eadb69:ext-85834b9da91f5bfa",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "斑猫人（Tabaxi）",
+      "subrace": "疾行猫人",
+      "ancestryId": "ext:6943e204c2ceedc1",
+      "subraceId": "ext:6943e204c2ceedc1:ext-efd131c621770173",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "变身人（Changeling）",
+      "subrace": "无面变身人",
+      "ancestryId": "ext:1d4a32ac4600d0a1",
+      "subraceId": "ext:1d4a32ac4600d0a1:ext-ea112843f4e7c1a8",
+      "source": "MPMM / 艾伯伦",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "机关人（Warforged）",
+      "subrace": "战锻构装体",
+      "ancestryId": "ext:14c47831c06ee4f4",
+      "subraceId": "ext:14c47831c06ee4f4:ext-dae376e6ff1dd061",
+      "source": "艾伯伦 ERftLW",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "半吸血鬼（Dhampir）",
+      "subrace": "渴血裔",
+      "ancestryId": "ext:b6e004fcb530cade",
+      "subraceId": "ext:b6e004fcb530cade:ext-68f2d81160da5903",
+      "source": "范里希滕 VRGR",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "重生者（Reborn）",
+      "subrace": "缝合/遗忘亡魂",
+      "ancestryId": "ext:5546514bbde375cb",
+      "subraceId": "ext:5546514bbde375cb:ext-c875b8f059e1bf43",
+      "source": "范里希滕 VRGR",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖精（Fairy）",
+      "subrace": "妖精荒野旅人",
+      "ancestryId": "ext:89baf1ed5e3fa2a9",
+      "subraceId": "ext:89baf1ed5e3fa2a9:ext-94b263b8f0ab1190",
+      "source": "MPMM / 妖精荒野",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "兔人（Harengon）",
+      "subrace": "跃行兔人",
+      "ancestryId": "ext:d92c2dfb9e9ad6f5",
+      "subraceId": "ext:d92c2dfb9e9ad6f5:ext-c0dc75eb0ef8665c",
+      "source": "MPMM / 妖精荒野",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "枭人 / 鸟羽人（Owlin / Aarakocra）",
+      "subrace": "枭人",
+      "ancestryId": "ext:b97b7a21feae465a",
+      "subraceId": "ext:b97b7a21feae465a:ext-7908b7962138dfd0",
+      "source": "斯翠海文 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "枭人 / 鸟羽人（Owlin / Aarakocra）",
+      "subrace": "鸟羽人",
+      "ancestryId": "ext:b97b7a21feae465a",
+      "subraceId": "ext:b97b7a21feae465a:ext-d54edb6c53dfab7f",
+      "source": "斯翠海文 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龟人（Tortle）",
+      "subrace": "漫游龟人",
+      "ancestryId": "ext:bb86f0a08153d23a",
+      "subraceId": "ext:bb86f0a08153d23a:ext-f297003cb7434193",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "蜥蜴人（Lizardfolk）",
+      "subrace": "沼泽蜥蜴人",
+      "ancestryId": "ext:56a5bc2423a00f67",
+      "subraceId": "ext:56a5bc2423a00f67:ext-87ec25c4806b6f3e",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "地精族（Goblinoid）",
+      "subrace": "地精",
+      "ancestryId": "ext:eb2bd0f7053c0dec",
+      "subraceId": "ext:eb2bd0f7053c0dec:ext-6a329926bc29bdaa",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "地精族（Goblinoid）",
+      "subrace": "大地精",
+      "ancestryId": "ext:eb2bd0f7053c0dec",
+      "subraceId": "ext:eb2bd0f7053c0dec:ext-6988a7b6f90fb36b",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "地精族（Goblinoid）",
+      "subrace": "熊地精",
+      "ancestryId": "ext:eb2bd0f7053c0dec",
+      "subraceId": "ext:eb2bd0f7053c0dec:ext-46a9bf62a2dd61fb",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狗头人（Kobold）",
+      "subrace": "龙血狗头人",
+      "ancestryId": "ext:8b47bb39fe1eec84",
+      "subraceId": "ext:8b47bb39fe1eec84:ext-0e65901b7b6cca7b",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "半羊人 / 人马（Satyr / Centaur）",
+      "subrace": "半羊人",
+      "ancestryId": "ext:50c8b4045e6a9e6d",
+      "subraceId": "ext:50c8b4045e6a9e6d:ext-62e65a7dc439830b",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "半羊人 / 人马（Satyr / Centaur）",
+      "subrace": "人马",
+      "ancestryId": "ext:50c8b4045e6a9e6d",
+      "subraceId": "ext:50c8b4045e6a9e6d:ext-40ade3164ef694de",
+      "source": "MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离梦人 / 化兽者（Kalashtar / Shifter）",
+      "subrace": "离梦人",
+      "ancestryId": "ext:059d1a52acfcf91d",
+      "subraceId": "ext:059d1a52acfcf91d:ext-3963d3e485329c10",
+      "source": "艾伯伦 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离梦人 / 化兽者（Kalashtar / Shifter）",
+      "subrace": "化兽者",
+      "ancestryId": "ext:059d1a52acfcf91d",
+      "subraceId": "ext:059d1a52acfcf91d:ext-dea9aff6f7938983",
+      "source": "艾伯伦 / MPMM",
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖术血裔（Hexblood · VRGR）",
+      "subrace": "鬼婆诅咒血脉",
+      "ancestryId": "ext:57afe7767e4dc7b6",
+      "subraceId": "ext:57afe7767e4dc7b6:ext-c9af80c21abc90be",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖术血裔（Hexblood · VRGR）",
+      "subrace": "妖精契约血脉",
+      "ancestryId": "ext:57afe7767e4dc7b6",
+      "subraceId": "ext:57afe7767e4dc7b6:ext-02de4fcfc06566d0",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "妖术血裔（Hexblood · VRGR）",
+      "subrace": "沼泽秘仪血脉",
+      "ancestryId": "ext:57afe7767e4dc7b6",
+      "subraceId": "ext:57afe7767e4dc7b6:ext-80be83cd049fbb10",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉斯泽莱人（Githzerai · MPMM）",
+      "subrace": "混沌海修道院",
+      "ancestryId": "ext:08bc26e5f0613643",
+      "subraceId": "ext:08bc26e5f0613643:ext-cbc93c9e5cb6d9c4",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉斯泽莱人（Githzerai · MPMM）",
+      "subrace": "星界隐修者",
+      "ancestryId": "ext:08bc26e5f0613643",
+      "subraceId": "ext:08bc26e5f0613643:ext-0b67ded486f4f924",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "影灵（Shadar-kai · MPMM）",
+      "subrace": "渡鸦女王侍从",
+      "ancestryId": "ext:e9b4f23eb12f2e81",
+      "subraceId": "ext:e9b4f23eb12f2e81:ext-315248aa28783279",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "影灵（Shadar-kai · MPMM）",
+      "subrace": "堕影冥界行者",
+      "ancestryId": "ext:e9b4f23eb12f2e81",
+      "subraceId": "ext:e9b4f23eb12f2e81:ext-b568f824f2e3c02e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "春之欢愉",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-7c315004f1b7f996",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "夏之炽烈",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-6497047d4f65c939",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "秋之沉静",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-b03087ad9e42fae0",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "雅灵（Eladrin · MPMM）",
+      "subrace": "冬之冷冽",
+      "ancestryId": "ext:764d0ead40987548",
+      "subraceId": "ext:764d0ead40987548:ext-e494c250a58a9f5b",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "海精灵（Sea Elf · MPMM）",
+      "subrace": "剑湾深海氏族",
+      "ancestryId": "ext:dd90a66349c8c302",
+      "subraceId": "ext:dd90a66349c8c302:ext-51ac8c070d145cd1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "海精灵（Sea Elf · MPMM）",
+      "subrace": "海港游历者",
+      "ancestryId": "ext:dd90a66349c8c302",
+      "subraceId": "ext:dd90a66349c8c302:ext-415d2a17c3927795",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "灰矮人（Duergar · MPMM）",
+      "subrace": "幽暗地域流亡者",
+      "ancestryId": "ext:71b651d9d286ed6c",
+      "subraceId": "ext:71b651d9d286ed6c:ext-c35c103a63409500",
+      "source": null,
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "变巨术",
+          "ability": "无",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "隐形术",
+          "ability": "无",
+          "level": 5,
+          "rest": null,
+          "mode": "DM裁定"
+        }
+      ],
+      "facts": [
+        "中型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "灰矮人（Duergar · MPMM）",
+      "subrace": "复仇之炉逃奴",
+      "ancestryId": "ext:71b651d9d286ed6c",
+      "subraceId": "ext:71b651d9d286ed6c:ext-db4c509f6717c8e8",
+      "source": null,
+      "scope": "原作资源／总等级实装",
+      "abilities": [
+        {
+          "name": "变巨术",
+          "ability": "无",
+          "level": 3,
+          "rest": "长休",
+          "mode": "MVU次数"
+        },
+        {
+          "name": "隐形术",
+          "ability": "无",
+          "level": 5,
+          "rest": null,
+          "mode": "DM裁定"
+        }
+      ],
+      "facts": [
+        "中型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "毒素抗性；对抗中毒豁免优势"
+      ]
+    },
+    {
+      "race": "地底侏儒（Deep Gnome · MPMM）",
+      "subrace": "铁手氏族分支",
+      "ancestryId": "ext:5d89ba785d1130f0",
+      "subraceId": "ext:5d89ba785d1130f0:ext-32bd87f04c5ce5f7",
+      "source": null,
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势",
+        "隐匿检定优势"
+      ]
+    },
+    {
+      "race": "地底侏儒（Deep Gnome · MPMM）",
+      "subrace": "幽暗岩矿斥候",
+      "ancestryId": "ext:5d89ba785d1130f0",
+      "subraceId": "ext:5d89ba785d1130f0:ext-0722e19ee9d05fb5",
+      "source": null,
+      "scope": "原作被动／DM态",
+      "abilities": [],
+      "facts": [
+        "小型／移动 7.5米",
+        "卓越黑暗视觉24米；不穿透魔法黑暗",
+        "智力、感知、魅力豁免优势",
+        "隐匿检定优势"
+      ]
+    },
+    {
+      "race": "费尔伯格人（Firbolg · MPMM）",
+      "subrace": "深林守望者",
+      "ancestryId": "ext:e2adafcfb9f39e65",
+      "subraceId": "ext:e2adafcfb9f39e65:ext-37772f2ad763a919",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "费尔伯格人（Firbolg · MPMM）",
+      "subrace": "荒野隐士",
+      "ancestryId": "ext:e2adafcfb9f39e65",
+      "subraceId": "ext:e2adafcfb9f39e65:ext-47c1aea9ab2dd49e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "蛇人（Yuan-ti · MPMM）",
+      "subrace": "伪装混血种",
+      "ancestryId": "ext:9210656e3badf1e1",
+      "subraceId": "ext:9210656e3badf1e1:ext-e9e859bb87f9991e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "蛇人（Yuan-ti · MPMM）",
+      "subrace": "古老蛇神遗脉",
+      "ancestryId": "ext:9210656e3badf1e1",
+      "subraceId": "ext:9210656e3badf1e1:ext-a92dd028f0302a21",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯库鸦人（Kenku · MPMM）",
+      "subrace": "暗巷仿声盗",
+      "ancestryId": "ext:87feded1c1d95914",
+      "subraceId": "ext:87feded1c1d95914:ext-af38290ec2456761",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯库鸦人（Kenku · MPMM）",
+      "subrace": "游历抄书匠",
+      "ancestryId": "ext:87feded1c1d95914",
+      "subraceId": "ext:87feded1c1d95914:ext-92ce4414b1873b6b",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "梭螺鱼人（Triton · MPMM）",
+      "subrace": "深海守卫贵族",
+      "ancestryId": "ext:eb5ad47ee0ace5a6",
+      "subraceId": "ext:eb5ad47ee0ace5a6:ext-c7b0f28082f86073",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "梭螺鱼人（Triton · MPMM）",
+      "subrace": "陆上远征者",
+      "ancestryId": "ext:eb5ad47ee0ace5a6",
+      "subraceId": "ext:eb5ad47ee0ace5a6:ext-55d19d15a085ddaa",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "米诺陶牛头人（Minotaur · MPMM）",
+      "subrace": "迷宫角斗士",
+      "ancestryId": "ext:3eda35febd0dc47d",
+      "subraceId": "ext:3eda35febd0dc47d:ext-a5827f2a0d3bcb1f",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "米诺陶牛头人（Minotaur · MPMM）",
+      "subrace": "航海先锋",
+      "ancestryId": "ext:3eda35febd0dc47d",
+      "subraceId": "ext:3eda35febd0dc47d:ext-212302441af1920a",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "纯血兽人（Orc · 2024/MPMM）",
+      "subrace": "剑湾佣兵部族",
+      "ancestryId": "ext:73ea90c78707d301",
+      "subraceId": "ext:73ea90c78707d301:ext-7702b7049dca1517",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "纯血兽人（Orc · 2024/MPMM）",
+      "subrace": "北方流浪者",
+      "ancestryId": "ext:73ea90c78707d301",
+      "subraceId": "ext:73ea90c78707d301:ext-829fda92b9bd5eca",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "星界精灵（Astral Elf · AAG）",
+      "subrace": "星海漫游者",
+      "ancestryId": "ext:fe398e1a1c2852a2",
+      "subraceId": "ext:fe398e1a1c2852a2:ext-0faa377ed4e5439d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "星界精灵（Astral Elf · AAG）",
+      "subrace": "银海遗民",
+      "ancestryId": "ext:fe398e1a1c2852a2",
+      "subraceId": "ext:fe398e1a1c2852a2:ext-0706c21e7a73d60e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "自动人偶（Autognome · AAG）",
+      "subrace": "岩侏儒精工型",
+      "ancestryId": "ext:f6f50d9b1939edaa",
+      "subraceId": "ext:f6f50d9b1939edaa:ext-8c43c9cc3ae10f66",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "自动人偶（Autognome · AAG）",
+      "subrace": "失控星界机械",
+      "ancestryId": "ext:f6f50d9b1939edaa",
+      "subraceId": "ext:f6f50d9b1939edaa:ext-0a339b30bb16f37d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "螳螂人（Thri-kreen · AAG）",
+      "subrace": "星界猎手",
+      "ancestryId": "ext:1fd9fa47cf052108",
+      "subraceId": "ext:1fd9fa47cf052108:ext-65273af4497f2460",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "螳螂人（Thri-kreen · AAG）",
+      "subrace": "荒漠游群",
+      "ancestryId": "ext:1fd9fa47cf052108",
+      "subraceId": "ext:1fd9fa47cf052108:ext-fccbaf043da72d9d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "流浆体（Plasmoid · AAG）",
+      "subrace": "透明凝胶态",
+      "ancestryId": "ext:ef1c9e2f37ae29f8",
+      "subraceId": "ext:ef1c9e2f37ae29f8:ext-469694bf63021b68",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "流浆体（Plasmoid · AAG）",
+      "subrace": "炼金觉醒体",
+      "ancestryId": "ext:ef1c9e2f37ae29f8",
+      "subraceId": "ext:ef1c9e2f37ae29f8:ext-4229732678b3f4a1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉夫河马人（Giff · AAG）",
+      "subrace": "星界炮兵老兵",
+      "ancestryId": "ext:430a2f1b99338a6a",
+      "subraceId": "ext:430a2f1b99338a6a:ext-7bdac805c2f06885",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "吉夫河马人（Giff · AAG）",
+      "subrace": "贵族探险家",
+      "ancestryId": "ext:430a2f1b99338a6a",
+      "subraceId": "ext:430a2f1b99338a6a:ext-94302a6929390fac",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "鼯猴人（Hadozee · AAG）",
+      "subrace": "星舰水手",
+      "ancestryId": "ext:6366b2c4b11af46f",
+      "subraceId": "ext:6366b2c4b11af46f:ext-6211bce70d7884f1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "鼯猴人（Hadozee · AAG）",
+      "subrace": "林冠斥候",
+      "ancestryId": "ext:6366b2c4b11af46f",
+      "subraceId": "ext:6366b2c4b11af46f:ext-259dc411d36852f8",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙纹家族裔（Dragonmarked · ERLW）",
+      "subrace": "寻踪/哨兵纹",
+      "ancestryId": "ext:23886efda22f6ba1",
+      "subraceId": "ext:23886efda22f6ba1:ext-9336cdf590a36b3b",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙纹家族裔（Dragonmarked · ERLW）",
+      "subrace": "医疗/阴影纹",
+      "ancestryId": "ext:23886efda22f6ba1",
+      "subraceId": "ext:23886efda22f6ba1:ext-b3e6a8f9f9f2e67c",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙纹家族裔（Dragonmarked · ERLW）",
+      "subrace": "风暴/通道纹",
+      "ancestryId": "ext:23886efda22f6ba1",
+      "subraceId": "ext:23886efda22f6ba1:ext-7d32877869542764",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狮人（Leonin · MOT）",
+      "subrace": "荣耀猎群",
+      "ancestryId": "ext:3949efc8e20625d4",
+      "subraceId": "ext:3949efc8e20625d4:ext-301fca9cb3374c98",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狮人（Leonin · MOT）",
+      "subrace": "独行狮卫",
+      "ancestryId": "ext:3949efc8e20625d4",
+      "subraceId": "ext:3949efc8e20625d4:ext-6c5e5d66ab4be06d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "象人（Loxodon · GGR）",
+      "subrace": "沉稳石匠",
+      "ancestryId": "ext:40b08e6ac9bd7ab7",
+      "subraceId": "ext:40b08e6ac9bd7ab7:ext-fe2ad13b766384ad",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "象人（Loxodon · GGR）",
+      "subrace": "教团守护者",
+      "ancestryId": "ext:40b08e6ac9bd7ab7",
+      "subraceId": "ext:40b08e6ac9bd7ab7:ext-37719789020812ce",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维达肯人（Vedalken · GGR）",
+      "subrace": "理性学者",
+      "ancestryId": "ext:0e9b57bca6b6de61",
+      "subraceId": "ext:0e9b57bca6b6de61:ext-303d4668c5cf3099",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维达肯人（Vedalken · GGR）",
+      "subrace": "精密工匠",
+      "ancestryId": "ext:0e9b57bca6b6de61",
+      "subraceId": "ext:0e9b57bca6b6de61:ext-6fa68f3e67983a65",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "析米克混血（Simic Hybrid · GGR）",
+      "subrace": "滑翔蝠翼/攀爬吸盘",
+      "ancestryId": "ext:49ba6bc90e48acbc",
+      "subraceId": "ext:49ba6bc90e48acbc:ext-af96ebbd5b95c29e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "析米克混血（Simic Hybrid · GGR）",
+      "subrace": "甲壳护甲/酸液腺体",
+      "ancestryId": "ext:49ba6bc90e48acbc",
+      "subraceId": "ext:49ba6bc90e48acbc:ext-215825ab99ab45f1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯德人（Kender · DSDQ）",
+      "subrace": "天生好奇客",
+      "ancestryId": "ext:638deee4dabed11f",
+      "subraceId": "ext:638deee4dabed11f:ext-332223784865cc9e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "肯德人（Kender · DSDQ）",
+      "subrace": "无畏旅人",
+      "ancestryId": "ext:638deee4dabed11f",
+      "subraceId": "ext:638deee4dabed11f:ext-5edb978700bf4bda",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维丹人（Verdan · Acq Inc.）",
+      "subrace": "初生小体型",
+      "ancestryId": "ext:07f7e21b68986968",
+      "subraceId": "ext:07f7e21b68986968:ext-1eac08eff7002517",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "维丹人（Verdan · Acq Inc.）",
+      "subrace": "成长中体型",
+      "ancestryId": "ext:07f7e21b68986968",
+      "subraceId": "ext:07f7e21b68986968:ext-c1642f74dac72d95",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "以太裔（Aetherborn · MTG 卡拉德许）",
+      "subrace": "夜宴雅士",
+      "ancestryId": "ext:4f738972d339f879",
+      "subraceId": "ext:4f738972d339f879:ext-0cdf7bb5a8ebdbe9",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "以太裔（Aetherborn · MTG 卡拉德许）",
+      "subrace": "以太汲取者",
+      "ancestryId": "ext:4f738972d339f879",
+      "subraceId": "ext:4f738972d339f879:ext-6bb906407b35b7d7",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "科尔族（Kor · MTG 赞迪卡）",
+      "subrace": "空中索桥旅人",
+      "ancestryId": "ext:7d39dd029fe94ff5",
+      "subraceId": "ext:7d39dd029fe94ff5:ext-c4380ef9d166de31",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "科尔族（Kor · MTG 赞迪卡）",
+      "subrace": "古遗迹向导",
+      "ancestryId": "ext:7d39dd029fe94ff5",
+      "subraceId": "ext:7d39dd029fe94ff5:ext-349b60a33b954d76",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿芒凯纳迦（Naga · MTG 阿芒凯）",
+      "subrace": "毒牙祭司",
+      "ancestryId": "ext:1f586c89a78eef22",
+      "subraceId": "ext:1f586c89a78eef22:ext-d9d5b55b37b4e841",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "阿芒凯纳迦（Naga · MTG 阿芒凯）",
+      "subrace": "缠绕卫士",
+      "ancestryId": "ext:1f586c89a78eef22",
+      "subraceId": "ext:1f586c89a78eef22:ext-0aaf87e5fc6ecf62",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）",
+      "subrace": "折翼炽天使",
+      "ancestryId": "ext:3f3130714c75e172",
+      "subraceId": "ext:3f3130714c75e172:ext-d7d0e70821cb36e5",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）",
+      "subrace": "深渊烙印裔",
+      "ancestryId": "ext:3f3130714c75e172",
+      "subraceId": "ext:3f3130714c75e172:ext-3d57df30103cabfb",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "换生灵人偶（Wechselkind · Grim Hollow）",
+      "subrace": "瓷偶替身",
+      "ancestryId": "ext:530864125df32c03",
+      "subraceId": "ext:530864125df32c03:ext-561bb0fd9cdcaed9",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "换生灵人偶（Wechselkind · Grim Hollow）",
+      "subrace": "木雕构装",
+      "ancestryId": "ext:530864125df32c03",
+      "subraceId": "ext:530864125df32c03:ext-05aa74ba4464aeb6",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离体幽魂裔（Disembodied · Grim Hollow）",
+      "subrace": "以太残影",
+      "ancestryId": "ext:4f6816a5f42db0b8",
+      "subraceId": "ext:4f6816a5f42db0b8:ext-a0845ee32e6d6b3d",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "离体幽魂裔（Disembodied · Grim Hollow）",
+      "subrace": "迷雾亡魂",
+      "ancestryId": "ext:4f6816a5f42db0b8",
+      "subraceId": "ext:4f6816a5f42db0b8:ext-e52189320475f518",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "林野兽灵裔（Humblewood 鸟/狐/鹿裔）",
+      "subrace": "狡黠狐裔（Vulpin）",
+      "ancestryId": "ext:2f54ef85e171ca09",
+      "subraceId": "ext:2f54ef85e171ca09:ext-f987cb63d9a4d387",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "林野兽灵裔（Humblewood 鸟/狐/鹿裔）",
+      "subrace": "林间鹿裔（Cervan）",
+      "ancestryId": "ext:2f54ef85e171ca09",
+      "subraceId": "ext:2f54ef85e171ca09:ext-cacaeeba7c400098",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "林野兽灵裔（Humblewood 鸟/狐/鹿裔）",
+      "subrace": "猛禽鸟裔（Raptor）",
+      "ancestryId": "ext:2f54ef85e171ca09",
+      "subraceId": "ext:2f54ef85e171ca09:ext-643c33622332d0e1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "发条偶人（Geppettin · Valda’s）",
+      "subrace": "精致瓷偶",
+      "ancestryId": "ext:eb4aca2da3966312",
+      "subraceId": "ext:eb4aca2da3966312:ext-c327aa9fa0a61fa0",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "发条偶人（Geppettin · Valda’s）",
+      "subrace": "破旧布偶",
+      "ancestryId": "ext:eb4aca2da3966312",
+      "subraceId": "ext:eb4aca2da3966312:ext-458e019edfac7b47",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "发条偶人（Geppettin · Valda’s）",
+      "subrace": "木雕提线偶",
+      "ancestryId": "ext:eb4aca2da3966312",
+      "subraceId": "ext:eb4aca2da3966312:ext-0ad46186c2aec510",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙希尔（Dracthyr · D&D×WoW）",
+      "subrace": "青铜/红龙亲和",
+      "ancestryId": "ext:e6d4193a1de1ed55",
+      "subraceId": "ext:e6d4193a1de1ed55:ext-a115068659909196",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "龙希尔（Dracthyr · D&D×WoW）",
+      "subrace": "黑/蓝/绿龙亲和",
+      "ancestryId": "ext:e6d4193a1de1ed55",
+      "subraceId": "ext:e6d4193a1de1ed55:ext-187f3ef1aee6a7dd",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "德莱尼（Draenei · D&D×WoW）",
+      "subrace": "圣光流亡者",
+      "ancestryId": "ext:ea769e391e15935c",
+      "subraceId": "ext:ea769e391e15935c:ext-88d0287549d0cbe1",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "德莱尼（Draenei · D&D×WoW）",
+      "subrace": "光铸分支",
+      "ancestryId": "ext:ea769e391e15935c",
+      "subraceId": "ext:ea769e391e15935c:ext-9e0f78e9d46dd378",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "土灵（Earthen · D&D×WoW）",
+      "subrace": "誓言守卫",
+      "ancestryId": "ext:7a50654fd135114a",
+      "subraceId": "ext:7a50654fd135114a:ext-503f6617fa39d285",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "土灵（Earthen · D&D×WoW）",
+      "subrace": "解缚行者",
+      "ancestryId": "ext:7a50654fd135114a",
+      "subraceId": "ext:7a50654fd135114a:ext-da2458fcc8c5df1e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "被遗忘者（Forsaken · D&D×WoW）",
+      "subrace": "幽暗城旧民",
+      "ancestryId": "ext:227e21c007b7f37b",
+      "subraceId": "ext:227e21c007b7f37b:ext-ec7f85b48324c455",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "被遗忘者（Forsaken · D&D×WoW）",
+      "subrace": "黑暗游侠",
+      "ancestryId": "ext:227e21c007b7f37b",
+      "subraceId": "ext:227e21c007b7f37b:ext-74935f3a1a5f5666",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "哈籁尼尔（Haranir · D&D×WoW）",
+      "subrace": "根须守望者",
+      "ancestryId": "ext:cded52a77b099b77",
+      "subraceId": "ext:cded52a77b099b77:ext-c3e8ce3ee6d7905e",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "哈籁尼尔（Haranir · D&D×WoW）",
+      "subrace": "幽光猎手",
+      "ancestryId": "ext:cded52a77b099b77",
+      "subraceId": "ext:cded52a77b099b77:ext-424becd948474f1f",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "机械侏儒（Mechagnome · D&D×WoW）",
+      "subrace": "精密发条改造",
+      "ancestryId": "ext:920159b267748d66",
+      "subraceId": "ext:920159b267748d66:ext-1467833cd2b34d55",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "机械侏儒（Mechagnome · D&D×WoW）",
+      "subrace": "全能工具义肢",
+      "ancestryId": "ext:920159b267748d66",
+      "subraceId": "ext:920159b267748d66:ext-99d37e6e1315bc21",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "熊猫人（Pandaren · D&D×WoW）",
+      "subrace": "土水派",
+      "ancestryId": "ext:c0781e232036f15b",
+      "subraceId": "ext:c0781e232036f15b:ext-72c7c3162d7442be",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "熊猫人（Pandaren · D&D×WoW）",
+      "subrace": "火金派",
+      "ancestryId": "ext:c0781e232036f15b",
+      "subraceId": "ext:c0781e232036f15b:ext-2f2500527b092cc3",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "牛头人（Tauren · D&D×WoW）",
+      "subrace": "雷霆崖氏族",
+      "ancestryId": "ext:3bd4964969faf02d",
+      "subraceId": "ext:3bd4964969faf02d:ext-111ceee2869673f6",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "牛头人（Tauren · D&D×WoW）",
+      "subrace": "至高岭分支",
+      "ancestryId": "ext:3bd4964969faf02d",
+      "subraceId": "ext:3bd4964969faf02d:ext-a16b0d40ce24d23c",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "巨魔（Troll · D&D×WoW）",
+      "subrace": "暗矛氏族",
+      "ancestryId": "ext:dec6833492d13f4b",
+      "subraceId": "ext:dec6833492d13f4b:ext-978dfe4e355f9380",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "巨魔（Troll · D&D×WoW）",
+      "subrace": "赞达拉氏族",
+      "ancestryId": "ext:dec6833492d13f4b",
+      "subraceId": "ext:dec6833492d13f4b:ext-d07b3d3dd5695740",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狐人（Vulpera · D&D×WoW）",
+      "subrace": "沙海行商队",
+      "ancestryId": "ext:ceb0b5fc23833dbd",
+      "subraceId": "ext:ceb0b5fc23833dbd:ext-bc9c33bea452ca03",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狐人（Vulpera · D&D×WoW）",
+      "subrace": "荒野拾荒客",
+      "ancestryId": "ext:ceb0b5fc23833dbd",
+      "subraceId": "ext:ceb0b5fc23833dbd:ext-99651e4a119bf6f9",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狼人（Worgen · D&D×WoW）",
+      "subrace": "吉尔尼斯绅士",
+      "ancestryId": "ext:414f13d6c1db2be0",
+      "subraceId": "ext:414f13d6c1db2be0:ext-c9383757876755b5",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    },
+    {
+      "race": "狼人（Worgen · D&D×WoW）",
+      "subrace": "野性猎手",
+      "ancestryId": "ext:414f13d6c1db2be0",
+      "subraceId": "ext:414f13d6c1db2be0:ext-abd6f4c30cde8e97",
+      "source": null,
+      "scope": "沿用项目现有目录，未新增自动资料",
+      "abilities": [],
+      "facts": []
+    }
+  ],
+  "source": {
+    "elf": "https://baldursgate3.game/",
+    "dragon": "https://baldursgate3.game/news/community-update-20-a-dragonborn-a-half-orc-a-monk-walk-into-a-tavern_76",
+    "dragonPatch": "https://forums.larian.com/ubbthreads.php?Number=886533&ubb=showflat",
+    "dragonTabletop": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races"
+  },
+  "coreDragonAncestry": [
+    {
+      "name": "红龙裔",
+      "id": "fire-red",
+      "damage": "火焰",
+      "shape": "锥形",
+      "aliases": [],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "金龙裔",
+      "id": "fire-gold",
+      "damage": "火焰",
+      "shape": "锥形",
+      "aliases": [],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "黄铜龙裔",
+      "id": "fire-brass",
+      "damage": "火焰",
+      "shape": "直线",
+      "aliases": [],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "蓝龙裔",
+      "id": "lightning-blue",
+      "damage": "闪电",
+      "shape": "直线",
+      "aliases": [],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "青铜龙裔",
+      "id": "lightning-bronze",
+      "damage": "闪电",
+      "shape": "直线",
+      "aliases": [],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "黑龙裔",
+      "id": "acid-black",
+      "damage": "强酸",
+      "shape": "直线",
+      "aliases": [],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "赤铜龙裔",
+      "id": "acid-copper",
+      "damage": "强酸",
+      "shape": "直线",
+      "aliases": [
+        "紫铜龙裔"
+      ],
+      "save": "敏捷",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "绿龙裔",
+      "id": "poison-green",
+      "damage": "毒素",
+      "shape": "锥形",
+      "aliases": [],
+      "save": "体质",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "银龙裔",
+      "id": "cold-silver",
+      "damage": "寒冷",
+      "shape": "锥形",
+      "aliases": [],
+      "save": "体质",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    },
+    {
+      "name": "白龙裔",
+      "id": "cold-white",
+      "damage": "寒冷",
+      "shape": "锥形",
+      "aliases": [
+        "白色龙裔"
+      ],
+      "save": "体质",
+      "meters": 5,
+      "originalScaling": {
+        "1": "2d6",
+        "6": "3d6",
+        "11": "4d6"
+      }
+    }
+  ],
+  "scope": "原作固定法术、资源归属、短长休、总等级派生、关键专项；扩展沿用原有实现；DM裁定效果未自动化",
+  "wow": {
+    "sources": [
+      "https://www.dndbeyond.com/species",
+      "https://www.dndbeyond.com/posts/2255-the-16-species-of-azeroth-come-to-d-d"
+    ],
+    "records": [
+      {
+        "id": "wow_dracthyr",
+        "label": "龙希尔",
+        "name": "龙希尔（Dracthyr · D&D×WoW）",
+        "kind": "龙类",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:e6d4193a1de1ed55",
+        "legacyBranches": [
+          {
+            "id": "ext:e6d4193a1de1ed55:ext-a115068659909196",
+            "label": "青铜/红龙亲和",
+            "canonical": null
+          },
+          {
+            "id": "ext:e6d4193a1de1ed55:ext-187f3ef1aee6a7dd",
+            "label": "黑/蓝/绿龙亲和",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【滑翔翼】被动。处于原生龙形态且未失能时，计算坠落伤害减免至多100尺，每下降1尺可水平滑翔2尺。",
+          "【天生武器(翼尾推击)】附赠动作。处于原生龙形态时，可用附赠动作以双翼或长尾发动徒手打击的推撞(Shove)选项。",
+          "【幻容形态】魔法动作。在原生龙形态与建卡时选定的类人幻容外观间切换；装备与游戏数值保持不变(生物类型仍为龙类)。",
+          "【龙翼飞行】5级；附赠动作，1次／长休。处于原生龙形态时，获得等同于步行速度(30尺)的飞行速度，持续10分钟。",
+          "幻容与原生外形仅切换形态；不变更装备、职业、变量中的种族或龙类身份。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_draenei",
+        "label": "德莱尼",
+        "name": "德莱尼（Draenei · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [
+          "INT",
+          "WIS",
+          "CHA"
+        ],
+        "legacyId": "ext:ea769e391e15935c",
+        "legacyBranches": [
+          {
+            "id": "ext:ea769e391e15935c:ext-88d0287549d0cbe1",
+            "label": "圣光流亡者",
+            "canonical": "wow_sub_draenei_std"
+          },
+          {
+            "id": "ext:ea769e391e15935c:ext-9e0f78e9d46dd378",
+            "label": "光铸分支",
+            "canonical": "wow_sub_lightforged"
+          }
+        ],
+        "facts": [
+          "【艾瑞达血统】血统施法，各法术长休免费1次；有合适法术位时可用法术位另施。选定一个血统，获得对应伤害抗性和角色1／3／5级的血统法术。",
+          "【英雄气概】触发，无需动作，1次／短休或长休。当你施放艾瑞达血统赋予的法术且当前没有英雄激励时，立刻获得英雄激励。"
+        ],
+        "branches": [
+          {
+            "id": "wow_sub_draenei_std",
+            "label": "德莱尼（标准）",
+            "sourceName": "Draenei",
+            "aliases": [
+              "德莱尼(标准)",
+              "标准德莱尼",
+              "圣光流亡者"
+            ],
+            "facts": [
+              "黯蚀伤害抗性。"
+            ],
+            "spells": [
+              {
+                "name": "维生术",
+                "en": "Spare the Dying",
+                "level": 1,
+                "rank": 0,
+                "summary": "动作；令一个生命值为0且仍活着的目标稳定；不恢复生命值。"
+              },
+              {
+                "name": "治愈真言",
+                "en": "Healing Word",
+                "level": 3,
+                "rank": 1
+              },
+              {
+                "name": "医疗祷言",
+                "en": "Prayer of Healing",
+                "level": 5,
+                "rank": 2,
+                "summary": "施法10分钟；30尺内至多5名能停留全程的生物各恢复2d8并获得短休效果；同一目标长休前不能再次从此法术受益。每升一环治疗+1d8（本卡按2024版改编）。"
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_lightforged",
+            "label": "光铸德莱尼",
+            "sourceName": "Lightforged",
+            "aliases": [
+              "光铸分支"
+            ],
+            "facts": [
+              "光耀伤害抗性。"
+            ],
+            "spells": [
+              {
+                "name": "圣火术",
+                "en": "Sacred Flame",
+                "level": 1,
+                "rank": 0
+              },
+              {
+                "name": "曳光弹",
+                "en": "Guiding Bolt",
+                "level": 3,
+                "rank": 1
+              },
+              {
+                "name": "支援术",
+                "en": "Aid",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_krokul",
+            "label": "破碎者（克罗库）",
+            "sourceName": "Krokul",
+            "aliases": [
+              "破碎者(克罗库)",
+              "破碎者"
+            ],
+            "facts": [
+              "毒素伤害抗性。"
+            ],
+            "spells": [
+              {
+                "name": "毒气喷溅",
+                "en": "Poison Spray",
+                "level": 1,
+                "rank": 0
+              },
+              {
+                "name": "致病射线",
+                "en": "Ray of Sickness",
+                "level": 3,
+                "rank": 1,
+                "summary": "动作；60尺，远程法术攻击，命中造成2d8毒素伤害并使目标中毒至施法者下回合结束；每升一环伤害+1d8（本卡按2024版改编）。"
+              },
+              {
+                "name": "人类定身术",
+                "en": "Hold Person",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_manari",
+            "label": "悔罪艾瑞达（玛纳瑞）",
+            "sourceName": "Man'ari",
+            "aliases": [
+              "悔罪艾瑞达(玛纳瑞)",
+              "悔罪艾瑞达"
+            ],
+            "facts": [
+              "火焰伤害抗性。"
+            ],
+            "spells": [
+              {
+                "name": "火焰箭",
+                "en": "Fire Bolt",
+                "level": 1,
+                "rank": 0
+              },
+              {
+                "name": "炼狱叱喝",
+                "en": "Hellish Rebuke",
+                "level": 3,
+                "rank": 1
+              },
+              {
+                "name": "黑暗术",
+                "en": "Darkness",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          }
+        ],
+        "spells": []
+      },
+      {
+        "id": "wow_dwarf",
+        "label": "矮人（艾泽拉斯）",
+        "name": "矮人（艾泽拉斯）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 120,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": "bg3_dwarf",
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": null,
+        "legacyBranches": [],
+        "facts": [
+          "【矮人韧性】被动。毒素伤害抗性；对抗中毒状态的豁免具有优势。",
+          "【矮人坚韧】被动，按角色总等级。最大生命值+1，此后每次升级最大生命值额外+1。",
+          "【石艺(震颤感知)】附赠动作，熟练加值次／长休。接触石质表面时获得60尺震颤感知，持续10分钟。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_earthen",
+        "label": "土灵",
+        "name": "土灵（Earthen · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 120,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:7a50654fd135114a",
+        "legacyBranches": [
+          {
+            "id": "ext:7a50654fd135114a:ext-503f6617fa39d285",
+            "label": "誓言守卫",
+            "canonical": null
+          },
+          {
+            "id": "ext:7a50654fd135114a:ext-da2458fcc8c5df1e",
+            "label": "解缚行者",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【艾泽里特涌动】攻击动作中替换一次攻击，熟练加值次／长休。15尺锥形：选定目标恢复等量生命值，其余目标敏捷豁免，失败受等量光耀伤害，成功减半。 替换一次攻击；敏捷豁免DC=8＋体质调整值＋熟练加值；伤害／治疗骰1d10，角色5／11／17级分别为2／3／4d10。",
+          "【土灵韧性】被动。毒素抗性且对抗中毒豁免具有优势。",
+          "【摄取矿物】被动。不会因营养不良(malnutrition)获得力竭。",
+          "【静谧冥思】被动，短休。短休消耗生命骰回血时，每颗生命骰额外+1 生命值。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_elf",
+        "label": "精灵（艾泽拉斯）",
+        "name": "精灵（艾泽拉斯）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [
+          "INT",
+          "WIS",
+          "CHA"
+        ],
+        "legacyId": null,
+        "legacyBranches": [],
+        "facts": [
+          "【精类血统】被动。对抗魅惑状态的豁免具有优势。",
+          "【敏锐感官】被动。获得洞悉、察觉或求生三选一技能熟练。",
+          "【出神】被动，长休。无需睡眠，4小时清醒冥想完成长休。"
+        ],
+        "branches": [
+          {
+            "id": "wow_sub_night_elf",
+            "label": "暗夜精灵",
+            "sourceName": "Night Elf",
+            "aliases": [],
+            "facts": [
+              "获得隐匿熟练；在微光或黑暗中可用附赠动作躲藏。"
+            ],
+            "spells": [
+              {
+                "name": "大步奔行",
+                "en": "Longstrider",
+                "level": 3,
+                "rank": 1
+              },
+              {
+                "name": "行动无踪",
+                "en": "Pass Without Trace",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_blood_elf",
+            "label": "血精灵",
+            "sourceName": "Blood Elf",
+            "aliases": [],
+            "facts": [
+              "以魔法伎俩为默认种族戏法；原版长休更换法师戏法由DM裁定。"
+            ],
+            "spells": [
+              {
+                "name": "魔法伎俩",
+                "en": "Prestidigitation",
+                "level": 1,
+                "rank": 0
+              },
+              {
+                "name": "侦测魔法",
+                "en": "Detect Magic",
+                "level": 3,
+                "rank": 1,
+                "summary": "动作或仪式；专注，至多10分钟；感应30尺内魔法，随后用动作察看可见魔法灵光及学派。既不鉴定属性也不揭露诅咒。"
+              },
+              {
+                "name": "奥术活力",
+                "en": "Arcane Vigor",
+                "level": 5,
+                "rank": 2,
+                "summary": "附赠动作，自身；消耗至多2颗未用生命骰，恢复掷骰总和＋施法属性调整值的生命值；每升一环可多用1颗生命骰。"
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_high_elf",
+            "label": "高等精灵（奎尔多雷）",
+            "sourceName": "High Elf",
+            "aliases": [
+              "高等精灵(奎尔多雷)",
+              "高等精灵"
+            ],
+            "facts": [
+              "以魔法伎俩为默认种族戏法；原版长休更换法师戏法由DM裁定。"
+            ],
+            "spells": [
+              {
+                "name": "魔法伎俩",
+                "en": "Prestidigitation",
+                "level": 1,
+                "rank": 0
+              },
+              {
+                "name": "侦测魔法",
+                "en": "Detect Magic",
+                "level": 3,
+                "rank": 1,
+                "summary": "动作或仪式；专注，至多10分钟；感应30尺内魔法，随后用动作察看可见魔法灵光及学派。既不鉴定属性也不揭露诅咒。"
+              },
+              {
+                "name": "迷踪步",
+                "en": "Misty Step",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_void_elf",
+            "label": "虚空精灵",
+            "sourceName": "Void Elf",
+            "aliases": [],
+            "facts": [
+              "黑暗视觉替换为120尺，不累计。"
+            ],
+            "spells": [
+              {
+                "name": "心灵鞭挞",
+                "en": "Mind Sliver",
+                "level": 1,
+                "rank": 0
+              },
+              {
+                "name": "熵蚀拥抱",
+                "en": "Entropic Embrace",
+                "level": 3,
+                "rank": 1,
+                "summary": "掷优势或劣势的两颗d20同点时以反应施展；持续1分钟，自动通过维持专注的体质豁免，轻度遮蔽。每回合一次，额外造成1d4黯蚀伤害或额外治疗1d4；每升一环增1d4。本卡改编，DM裁定。"
+              },
+              {
+                "name": "迷踪步",
+                "en": "Misty Step",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "darkvision": 120,
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_nightborne",
+            "label": "夜之子",
+            "sourceName": "Nightborne",
+            "aliases": [],
+            "facts": [
+              "黑暗视觉替换为120尺，不累计。"
+            ],
+            "spells": [
+              {
+                "name": "奥术脉冲",
+                "en": "Arcane Pulse",
+                "level": 1,
+                "rank": 0,
+                "summary": "动作，10尺灵光；体质豁免失败则受1d8力场伤害且速度−10尺至施法者下回合开始；角色5/11/17级伤害升为2/3/4d8。本卡改编，DM裁定。"
+              },
+              {
+                "name": "妖火",
+                "en": "Faerie Fire",
+                "level": 3,
+                "rank": 1
+              },
+              {
+                "name": "黑暗术",
+                "en": "Darkness",
+                "level": 5,
+                "rank": 2
+              }
+            ],
+            "darkvision": 120,
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          }
+        ],
+        "spells": []
+      },
+      {
+        "id": "wow_forsaken",
+        "label": "被遗忘者",
+        "name": "被遗忘者（Forsaken · D&D×WoW）",
+        "kind": "不死生物",
+        "size": "中型或小型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:227e21c007b7f37b",
+        "legacyBranches": [
+          {
+            "id": "ext:227e21c007b7f37b:ext-ec7f85b48324c455",
+            "label": "幽暗城旧民",
+            "canonical": null
+          },
+          {
+            "id": "ext:227e21c007b7f37b:ext-74935f3a1a5f5666",
+            "label": "黑暗游侠",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【亡者耐性】被动。获得黯蚀伤害抗性。",
+          "【永存之躯】被动。不会因脱水、营养不良或窒息获得力竭；免疫魔法睡眠，4小时清醒状态完成长休。",
+          "【亡灵之触】造成伤害时触发，1次／长休。造成伤害时附加熟练加值×d4点黯蚀伤害，并恢复等同于该额外伤害的生命值。",
+          "【被遗忘者的意志】被动。对抗魅惑与恐慌状态的豁免具有优势。",
+          "保留不死生物目标标签；是否适用治疗、复活、植入蝌蚪，依技能目标和剧情由DM判定，不默认免疫或阻断开局。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_gnome",
+        "label": "侏儒（艾泽拉斯）",
+        "name": "侏儒（艾泽拉斯）",
+        "kind": "类人生物",
+        "size": "小型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": "bg3_gnome",
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": null,
+        "legacyBranches": [],
+        "facts": [
+          "【侏儒狡黠】被动。智力、感知、魅力豁免具有优势。",
+          "【岩侏儒血统】施法或制作。习得修复术与戏法术，并可制作微型发条装置(同2024 PHB岩侏儒)。"
+        ],
+        "branches": [],
+        "spells": [
+          {
+            "name": "修复术",
+            "en": "Mending",
+            "level": 1,
+            "rank": 0
+          },
+          {
+            "name": "魔法伎俩",
+            "en": "Prestidigitation",
+            "level": 1,
+            "rank": 0
+          }
+        ]
+      },
+      {
+        "id": "wow_mechagnome",
+        "label": "机械侏儒",
+        "name": "机械侏儒（Mechagnome · D&D×WoW）",
+        "kind": "构装体",
+        "size": "小型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:920159b267748d66",
+        "legacyBranches": [
+          {
+            "id": "ext:920159b267748d66:ext-1467833cd2b34d55",
+            "label": "精密发条改造",
+            "canonical": null
+          },
+          {
+            "id": "ext:920159b267748d66:ext-99d37e6e1315bc21",
+            "label": "全能工具义肢",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【精密构造】掷出d20后触发，熟练加值次／长休。掷出d20检定后、得知结果前，结果额外+1d4。",
+          "【紧急安全机制】反应，1次／短休或长休。当你进入重伤(Bloodied)状态时，以反应消耗1颗生命骰并恢复掷骰+体质调整值(至少1)生命值。",
+          "【机械本质】被动。毒素抗性；对抗麻痹与中毒豁免优势；不因脱水、营养不良或窒息力竭。",
+          "【哨卫休眠】被动，长休。无需睡眠，6小时清醒低功耗状态完成长休。",
+          "【专精设计】被动。获得任意2项工具熟练。",
+          "保留构装生物目标标签；治疗、复活与开局依能力及剧情裁定，不同时获得普通侏儒特性。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_goblin",
+        "label": "地精（艾泽拉斯）",
+        "name": "地精（艾泽拉斯）",
+        "kind": "类人生物",
+        "size": "小型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": "dnd5e_goblin",
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": null,
+        "legacyBranches": [],
+        "facts": [
+          "【精类血统】被动。对抗魅惑豁免具有优势。",
+          "【小个子之怒】造成伤害时触发，熟练加值次／长休。每回合1次，对体型大于你的生物造成伤害时附加等同熟练加值的同类型伤害。",
+          "【迅捷逃脱】附赠动作。每回合可用附赠动作执行撤离或躲藏。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_haranir",
+        "label": "哈籁尼尔",
+        "name": "哈籁尼尔（Haranir · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 120,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [
+          "INT",
+          "WIS",
+          "CHA"
+        ],
+        "legacyId": "ext:cded52a77b099b77",
+        "legacyBranches": [
+          {
+            "id": "ext:cded52a77b099b77:ext-c3e8ce3ee6d7905e",
+            "label": "根须守望者",
+            "canonical": null
+          },
+          {
+            "id": "ext:cded52a77b099b77:ext-424becd948474f1f",
+            "label": "幽光猎手",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【世界树之赐】被动。获得自然与求生两项技能熟练。",
+          "【哈籁尼尔魔法】施法，各法术长休免费1次；有合适法术位时可用法术位另施。1级习得德鲁伊伎俩与荆棘之鞭；3级常驻准备纠缠术；5级常驻准备荆棘丛生。"
+        ],
+        "branches": [],
+        "spells": [
+          {
+            "name": "德鲁伊伎俩",
+            "en": "Druidcraft",
+            "level": 1,
+            "rank": 0
+          },
+          {
+            "name": "荆棘之鞭",
+            "en": "Thorn Whip",
+            "level": 1,
+            "rank": 0
+          },
+          {
+            "name": "纠缠术",
+            "en": "Entangle",
+            "level": 3,
+            "rank": 1
+          },
+          {
+            "name": "荆棘丛生",
+            "en": "Spike Growth",
+            "level": 5,
+            "rank": 2,
+            "summary": "动作；150尺内20尺半径变为困难地形，专注至多10分钟；区域内每移动5尺受到2d4穿刺伤害。遮蔽、察觉与路径由DM判定。"
+          }
+        ]
+      },
+      {
+        "id": "wow_human",
+        "label": "人类（艾泽拉斯）",
+        "name": "人类（艾泽拉斯）",
+        "kind": "类人生物",
+        "size": "中型或小型",
+        "speed": 30,
+        "darkvision": 0,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": "bg3_human",
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": null,
+        "legacyBranches": [],
+        "facts": [
+          "【足智多谋】被动，长休。完成长休时获得英雄激励。",
+          "【技艺娴熟】被动。获得任意1项技能熟练。",
+          "【多才多艺】被动。额外选择一项起源专长；没有自动授予的来源专长。",
+          "三项艾泽拉斯起源专长是可选资格，不是人类血统或自动赠送；同次种族专长选择只选一项。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_orc",
+        "label": "兽人（艾泽拉斯）",
+        "name": "兽人（艾泽拉斯）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 120,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": "dnd5e_orc",
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": null,
+        "legacyBranches": [],
+        "facts": [
+          "【肾上腺素冲刺】附赠动作，熟练加值次／短休或长休。附赠动作执行疾走，并获得等同于熟练加值的临时生命值。",
+          "【坚韧不屈】生命值降至0时触发，1次／长休。生命值降至0但未即死时改为降至1点。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_pandaren",
+        "label": "熊猫人",
+        "name": "熊猫人（Pandaren · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:c0781e232036f15b",
+        "legacyBranches": [
+          {
+            "id": "ext:c0781e232036f15b:ext-72c7c3162d7442be",
+            "label": "土水派",
+            "canonical": null
+          },
+          {
+            "id": "ext:c0781e232036f15b:ext-2f2500527b092cc3",
+            "label": "火金派",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【弹性体格】被动。仅对坠落造成的钝击伤害具有抗性。",
+          "【内心平静】被动，短休。短休消耗生命骰回血时，每颗生命骰额外+1 生命值。",
+          "【震山掌】近战命中时触发。你回合内以近战攻击命中某生物时，该生物本回合剩余时间内无法对你的移动发动借机攻击。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_tauren",
+        "label": "牛头人",
+        "name": "牛头人（Tauren · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 0,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:3bd4964969faf02d",
+        "legacyBranches": [
+          {
+            "id": "ext:3bd4964969faf02d:ext-111ceee2869673f6",
+            "label": "雷霆崖氏族",
+            "canonical": "wow_sub_tauren_mulgore"
+          },
+          {
+            "id": "ext:3bd4964969faf02d:ext-a16b0d40ce24d23c",
+            "label": "至高岭分支",
+            "canonical": "wow_sub_tauren_highmountain"
+          }
+        ],
+        "facts": [
+          "【巨角】攻击。徒手打击造成1d6+力量调整值点穿刺伤害。",
+          "【顶角冲刺】附赠动作。执行疾走并移动至少20尺后，以附赠动作发动1次徒手打击。",
+          "【重角顶撞】附赠动作。以攻击动作近战命中后，用附赠动作以巨角将5尺内目标推离至多10尺。",
+          "这是艾泽拉斯牛头人，不使用费伦米诺陶牛头人的种族包。",
+          "若牛头人血统能力要求豁免，DC=8＋熟练加值＋选定的力量、体质或感知调整值（本卡改编；DM裁定）。"
+        ],
+        "branches": [
+          {
+            "id": "wow_sub_tauren_mulgore",
+            "label": "莫高雷牛头人",
+            "sourceName": "Mulgore",
+            "aliases": [
+              "雷霆崖氏族"
+            ],
+            "facts": [
+              "战争践踏：替换1次攻击，5尺光环体质豁免失败者震慑至本回合结束(倒地/飞行/攀爬/游泳时不可用)。"
+            ],
+            "spells": [],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_tauren_highmountain",
+            "label": "至高岭牛头人",
+            "sourceName": "Highmountain",
+            "aliases": [
+              "至高岭分支"
+            ],
+            "facts": [
+              "蛮牛冲锋：动作移动不引发借机并穿越敌人，中型及以下力量豁免失败受熟练加值+力量伤害并倒地(每目标每回合1次)。"
+            ],
+            "spells": [],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_tauren_taunka",
+            "label": "牦牛人（诺森德）",
+            "sourceName": "Taunka",
+            "aliases": [
+              "牦牛人(诺森德)",
+              "牦牛人"
+            ],
+            "facts": [
+              "AC+1 且获得寒冷伤害抗性。"
+            ],
+            "spells": [],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          }
+        ],
+        "spells": []
+      },
+      {
+        "id": "wow_troll",
+        "label": "巨魔（艾泽拉斯）",
+        "name": "巨魔（Troll · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:dec6833492d13f4b",
+        "legacyBranches": [
+          {
+            "id": "ext:dec6833492d13f4b:ext-978dfe4e355f9380",
+            "label": "暗矛氏族",
+            "canonical": "wow_sub_troll_darkspear"
+          },
+          {
+            "id": "ext:dec6833492d13f4b:ext-d07b3d3dd5695740",
+            "label": "赞达拉氏族",
+            "canonical": "wow_sub_troll_zandalari"
+          }
+        ],
+        "facts": [
+          "【狂暴血性】被动。处于重伤(Bloodied，生命值≤一半)状态时，所有攻击检定具有优势。",
+          "【巨魔再生】被动，短休。短休消耗生命骰回血时，直接取骰面最大值(+体质调整值)而非掷骰。",
+          "这是艾泽拉斯的类人巨魔；不继承费伦怪物的再生、弱点与敌档。"
+        ],
+        "branches": [
+          {
+            "id": "wow_sub_troll_darkspear",
+            "label": "暗矛巨魔（丛林巨魔）",
+            "sourceName": "Darkspear",
+            "aliases": [
+              "暗矛巨魔(丛林巨魔)",
+              "暗矛巨魔",
+              "暗矛氏族"
+            ],
+            "facts": [
+              "执行疾走时，本回合无视冰雪/碎石/积雪/灌木等困难地形额外移动消耗。"
+            ],
+            "spells": [],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_troll_zandalari",
+            "label": "赞达拉巨魔",
+            "sourceName": "Zandalari",
+            "aliases": [
+              "赞达拉氏族"
+            ],
+            "facts": [
+              "d20检定掷出自然1时，本回合结束获得英雄激励。"
+            ],
+            "spells": [],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          },
+          {
+            "id": "wow_sub_troll_amani",
+            "label": "阿曼尼巨魔（森林巨魔）",
+            "sourceName": "Amani",
+            "aliases": [
+              "阿曼尼巨魔(森林巨魔)",
+              "阿曼尼巨魔"
+            ],
+            "facts": [
+              "消耗英雄激励时恢复1颗已消耗的生命骰。"
+            ],
+            "spells": [],
+            "status": "本卡改编；来源为联动资料所列分支，具体效果由DM裁定"
+          }
+        ],
+        "spells": []
+      },
+      {
+        "id": "wow_vulpera",
+        "label": "狐人（沃顿）",
+        "name": "狐人（Vulpera · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "小型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:ceb0b5fc23833dbd",
+        "legacyBranches": [
+          {
+            "id": "ext:ceb0b5fc23833dbd:ext-bc9c33bea452ca03",
+            "label": "沙海行商队",
+            "canonical": null
+          },
+          {
+            "id": "ext:ceb0b5fc23833dbd:ext-99651e4a119bf6f9",
+            "label": "荒野拾荒客",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【火焰抗性】被动。获得火焰伤害抗性。",
+          "【趋吉避凶】首度受伤时触发，每战掷先攻后一次。掷出先攻后首次受到伤害时，使该伤害减少等同于你角色等级的数值(最低降至0)。",
+          "【狐人灵巧】被动。可穿过体型比你大一档的生物占据的空间(不可停留在其空间内)。"
+        ],
+        "branches": [],
+        "spells": []
+      },
+      {
+        "id": "wow_worgen",
+        "label": "狼人（吉尔尼斯）",
+        "name": "狼人（Worgen · D&D×WoW）",
+        "kind": "类人生物",
+        "size": "中型",
+        "speed": 30,
+        "darkvision": 60,
+        "source": "D&D × 魔兽世界 · 艾泽拉斯",
+        "sourceUrl": "https://www.dndbeyond.com/species",
+        "relatedOnly": null,
+        "verification": "本卡改编；联动来源与特性名可核，未逐条核对出版数值",
+        "spellcastingChoices": [],
+        "legacyId": "ext:414f13d6c1db2be0",
+        "legacyBranches": [
+          {
+            "id": "ext:414f13d6c1db2be0:ext-c9383757876755b5",
+            "label": "吉尔尼斯绅士",
+            "canonical": null
+          },
+          {
+            "id": "ext:414f13d6c1db2be0:ext-abd6f4c30cde8e97",
+            "label": "野性猎手",
+            "canonical": null
+          }
+        ],
+        "facts": [
+          "【疾步夜行】附赠动作，熟练加值次／长休。变身为狼人形态持续1分钟(可附赠动作解除)，获2×熟练加值临时生命值；变身期间移速+10尺、获黯蚀抗性，且当敌人于5尺内结束回合时可以反应移动至多10尺不引发借机。",
+          "【本能变身】掷先攻时触发，无需动作，与疾步夜行共池。掷出先攻时若仍有疾步夜行次数，可不耗动作直接消耗1次进入狼人形态。",
+          "主动开启疾步夜行与掷先攻时本能开启用同一池，每次变身仅扣一次；外形变化不改种族或职业。"
+        ],
+        "branches": [],
+        "spells": []
+      }
+    ],
+    "scope": "本卡改编：公开目录核实身份；未独立复核的细则使用审定批次作为本卡裁定参考。",
+    "nonLineages": [
+      {
+        "id": "wow_sub_mechagnome",
+        "label": "机械侏儒",
+        "parent": "wow_mechagnome",
+        "kind": "reference_only"
+      },
+      {
+        "id": "wow_sub_kultiran",
+        "label": "海洋之子",
+        "parent": "wow_human",
+        "kind": "origin_feat_candidate",
+        "cultureLabel": "库尔提拉斯人",
+        "en": "Child of the Sea",
+        "fact": "游泳速度30尺；屏息时间2+体质调整值分钟（最少1分钟）。",
+        "eligibility": "仅艾泽拉斯人类；只能作为起源专长主动选择"
+      },
+      {
+        "id": "wow_sub_arathi",
+        "label": "阿拉希血统",
+        "parent": "wow_human",
+        "kind": "origin_feat_candidate",
+        "cultureLabel": "阿拉希帝国人类（混血精灵裔）",
+        "en": "Arathi Heritage",
+        "fact": "魅惑豁免优势；昏迷豁免失败可改为成功（1d4长休恢复）。",
+        "eligibility": "仅艾泽拉斯人类；只能作为起源专长主动选择"
+      },
+      {
+        "id": "wow_sub_stormwind",
+        "label": "求生意志",
+        "parent": "wow_human",
+        "kind": "origin_feat_candidate",
+        "cultureLabel": "暴风城 / 激流堡 / 达拉然人类",
+        "en": "Will to Survive",
+        "fact": "你回合内可无视失能状态（非昏迷），并承受1级力竭。",
+        "eligibility": "仅艾泽拉斯人类；只能作为起源专长主动选择"
+      },
+      {
+        "id": "wow_sub_dark_iron",
+        "label": "黑铁矮人",
+        "parent": "wow_dwarf",
+        "kind": "culture_only"
+      },
+      {
+        "id": "wow_sub_wildhammer_frostborn",
+        "label": "蛮锤矮人 / 霜脉矮人",
+        "parent": "wow_dwarf",
+        "kind": "culture_only"
+      },
+      {
+        "id": "wow_sub_maghar",
+        "label": "玛格汉兽人",
+        "parent": "wow_orc",
+        "kind": "culture_only"
+      },
+      {
+        "id": "wow_uninc_naga_murloc_ogre",
+        "label": "魔兽未收录经典族群（娜迦/鱼人/食人魔/蛇人/海象人）",
+        "parent": null,
+        "kind": "excluded_group"
+      }
+    ]
+  },
+  "bg3Batch2": {
+    "profiles": [
+      {
+        "race": "人类",
+        "subrace": "标准人类",
+        "raceId": "bg3:human",
+        "branchId": "bg3:human:human",
+        "sourceRaceId": "bg3_human",
+        "sourceBranchId": null,
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "建卡额外自选一项技能熟练；负重上限提高25%（DM裁定）。",
+          "武器熟练：长矛、长枪、戟、长柄刀。",
+          "护甲熟练：轻甲、盾牌。"
+        ],
+        "summary": [
+          "建卡额外自选一项技能熟练；负重上限提高25%（DM裁定）。"
+        ],
+        "extra": [],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [
+          "长矛",
+          "长枪",
+          "戟",
+          "长柄刀"
+        ],
+        "armorProficiencies": [
+          "轻甲",
+          "盾牌"
+        ],
+        "skillProficiencies": {},
+        "flexibleSkills": 1,
+        "saveAdvantages": [],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "精灵",
+        "subrace": "高精灵",
+        "raceId": "bg3:elf",
+        "branchId": "bg3:elf:high-elf",
+        "sourceRaceId": "bg3_elf",
+        "sourceBranchId": "sub_elf_high",
+        "aliases": [
+          "高等精灵"
+        ],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "武器熟练：长剑、短剑、长弓、短弓。",
+          "察觉熟练。",
+          "任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"
+        ],
+        "extra": [
+          "任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"
+        ],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "长剑",
+          "短剑",
+          "长弓",
+          "短弓"
+        ],
+        "armorProficiencies": [],
+        "skillProficiencies": {
+          "察觉": 1
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "精灵",
+        "subrace": "木精灵",
+        "raceId": "bg3:elf",
+        "branchId": "bg3:elf:wood-elf",
+        "sourceRaceId": "bg3_elf",
+        "sourceBranchId": "sub_elf_wood",
+        "aliases": [],
+        "facts": [
+          "中型／移动 10.5 米；黑暗视觉 12 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "武器熟练：长剑、短剑、长弓、短弓。",
+          "察觉熟练。",
+          "自然掩护：隐匿熟练。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"
+        ],
+        "extra": [
+          "自然掩护：隐匿熟练。"
+        ],
+        "speed": 10.5,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "长剑",
+          "短剑",
+          "长弓",
+          "短弓"
+        ],
+        "armorProficiencies": [],
+        "skillProficiencies": {
+          "察觉": 1,
+          "隐匿": 1
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "卓尔",
+        "subrace": "罗丝誓约卓尔",
+        "raceId": "bg3:drow",
+        "branchId": "bg3:drow:lolth-sworn",
+        "sourceRaceId": "bg3_drow",
+        "sourceBranchId": "sub_drow_lolth",
+        "aliases": [
+          "罗丝誓约",
+          "罗丝宣誓卓尔"
+        ],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 24 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。",
+          "武器熟练：刺剑、短剑、手弩。",
+          "察觉熟练。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。"
+        ],
+        "extra": [],
+        "speed": 9,
+        "darkvision": 24,
+        "vision": "黑暗视觉 24 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "刺剑",
+          "短剑",
+          "手弩"
+        ],
+        "armorProficiencies": [],
+        "skillProficiencies": {
+          "察觉": 1
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "卓尔",
+        "subrace": "席德瑞恩卓尔",
+        "raceId": "bg3:drow",
+        "branchId": "bg3:drow:seldarine",
+        "sourceRaceId": "bg3_drow",
+        "sourceBranchId": "sub_drow_seldarine",
+        "aliases": [
+          "席尔德琳卓尔",
+          "席德瑞恩",
+          "席德瑞恩的卓尔"
+        ],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 24 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。",
+          "武器熟练：刺剑、短剑、手弩。",
+          "察觉熟练。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。"
+        ],
+        "extra": [],
+        "speed": 9,
+        "darkvision": 24,
+        "vision": "黑暗视觉 24 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "刺剑",
+          "短剑",
+          "手弩"
+        ],
+        "armorProficiencies": [],
+        "skillProficiencies": {
+          "察觉": 1
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "半精灵",
+        "subrace": "半高精灵",
+        "raceId": "bg3:half-elf",
+        "branchId": "bg3:half-elf:high-half-elf",
+        "sourceRaceId": "bg3_half_elf",
+        "sourceBranchId": "sub_halfelf_high",
+        "aliases": [
+          "高等半精灵"
+        ],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "武器熟练：长矛、长枪、戟、长柄刀。",
+          "护甲熟练：轻甲、盾牌。",
+          "任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"
+        ],
+        "extra": [
+          "任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"
+        ],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "长矛",
+          "长枪",
+          "戟",
+          "长柄刀"
+        ],
+        "armorProficiencies": [
+          "轻甲",
+          "盾牌"
+        ],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "半精灵",
+        "subrace": "半木精灵",
+        "raceId": "bg3:half-elf",
+        "branchId": "bg3:half-elf:wood-half-elf",
+        "sourceRaceId": "bg3_half_elf",
+        "sourceBranchId": "sub_halfelf_wood",
+        "aliases": [
+          "木半精灵"
+        ],
+        "facts": [
+          "中型／移动 10.5 米；黑暗视觉 12 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "武器熟练：长矛、长枪、戟、长柄刀。",
+          "护甲熟练：轻甲、盾牌。",
+          "自然掩护：隐匿熟练。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"
+        ],
+        "extra": [
+          "自然掩护：隐匿熟练。"
+        ],
+        "speed": 10.5,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "长矛",
+          "长枪",
+          "戟",
+          "长柄刀"
+        ],
+        "armorProficiencies": [
+          "轻甲",
+          "盾牌"
+        ],
+        "skillProficiencies": {
+          "隐匿": 1
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "半精灵",
+        "subrace": "半卓尔",
+        "raceId": "bg3:half-elf",
+        "branchId": "bg3:half-elf:drow-half-elf",
+        "sourceRaceId": "bg3_half_elf",
+        "sourceBranchId": "sub_halfelf_drow",
+        "aliases": [
+          "卓尔半精灵"
+        ],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。",
+          "武器熟练：长矛、长枪、戟、长柄刀。",
+          "护甲熟练：轻甲、盾牌。",
+          "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注；不继承卓尔武器熟练或卓尔视觉。"
+        ],
+        "summary": [
+          "精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"
+        ],
+        "extra": [
+          "舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注；不继承卓尔武器熟练或卓尔视觉。"
+        ],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "长矛",
+          "长枪",
+          "戟",
+          "长柄刀"
+        ],
+        "armorProficiencies": [
+          "轻甲",
+          "盾牌"
+        ],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "魅惑"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "矮人",
+        "subrace": "黄金矮人",
+        "raceId": "bg3:dwarf",
+        "branchId": "bg3:dwarf:gold",
+        "sourceRaceId": "bg3_dwarf",
+        "sourceBranchId": "sub_dwarf_gold",
+        "aliases": [
+          "金矮人"
+        ],
+        "facts": [
+          "中型／移动 7.5 米；黑暗视觉 12 米。",
+          "矮人韧性：毒素抗性，对抗中毒豁免优势。",
+          "武器熟练：战斧、手斧、轻锤、战锤。",
+          "最大生命值每角色等级额外+1。"
+        ],
+        "summary": [
+          "矮人韧性：毒素抗性，对抗中毒豁免优势。"
+        ],
+        "extra": [
+          "最大生命值每角色等级额外+1。"
+        ],
+        "speed": 7.5,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "战斧",
+          "手斧",
+          "轻锤",
+          "战锤"
+        ],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "中毒"
+        ],
+        "resistances": [
+          "毒素"
+        ],
+        "breath": null
+      },
+      {
+        "race": "矮人",
+        "subrace": "盾矮人",
+        "raceId": "bg3:dwarf",
+        "branchId": "bg3:dwarf:shield",
+        "sourceRaceId": "bg3_dwarf",
+        "sourceBranchId": "sub_dwarf_shield",
+        "aliases": [],
+        "facts": [
+          "中型／移动 7.5 米；黑暗视觉 12 米。",
+          "矮人韧性：毒素抗性，对抗中毒豁免优势。",
+          "武器熟练：战斧、手斧、轻锤、战锤。",
+          "护甲熟练：轻甲、中甲。",
+          "额外具备轻甲和中甲熟练。"
+        ],
+        "summary": [
+          "矮人韧性：毒素抗性，对抗中毒豁免优势。"
+        ],
+        "extra": [
+          "额外具备轻甲和中甲熟练。"
+        ],
+        "speed": 7.5,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "战斧",
+          "手斧",
+          "轻锤",
+          "战锤"
+        ],
+        "armorProficiencies": [
+          "轻甲",
+          "中甲"
+        ],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "中毒"
+        ],
+        "resistances": [
+          "毒素"
+        ],
+        "breath": null
+      },
+      {
+        "race": "矮人",
+        "subrace": "灰矮人（杜尔加）",
+        "raceId": "bg3:dwarf",
+        "branchId": "bg3:dwarf:duergar",
+        "sourceRaceId": "bg3_dwarf",
+        "sourceBranchId": "sub_dwarf_duergar",
+        "aliases": [
+          "灰矮人",
+          "杜尔加"
+        ],
+        "facts": [
+          "中型／移动 7.5 米；黑暗视觉 24 米。",
+          "矮人韧性：毒素抗性，对抗中毒豁免优势。",
+          "武器熟练：战斧、手斧、轻锤、战锤。",
+          "灰矮人变巨术：3级，自身动作、不需专注、长休恢复。灰矮人隐形术：5级，自身动作、专注至长休，战斗中每场一次，非战斗不限次。攻击、另行施法、使用动作或附赠动作、操作物品、受到伤害会破隐。"
+        ],
+        "summary": [
+          "矮人韧性：毒素抗性，对抗中毒豁免优势。"
+        ],
+        "extra": [
+          "灰矮人变巨术：3级，自身动作、不需专注、长休恢复。灰矮人隐形术：5级，自身动作、专注至长休，战斗中每场一次，非战斗不限次。攻击、另行施法、使用动作或附赠动作、操作物品、受到伤害会破隐。"
+        ],
+        "speed": 7.5,
+        "darkvision": 24,
+        "vision": "黑暗视觉 24 米",
+        "size": "中型",
+        "weaponProficiencies": [
+          "战斧",
+          "手斧",
+          "轻锤",
+          "战锤"
+        ],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "中毒",
+          "幻术",
+          "魅惑",
+          "麻痹"
+        ],
+        "resistances": [
+          "毒素"
+        ],
+        "breath": null
+      },
+      {
+        "race": "半身人",
+        "subrace": "轻足半身人",
+        "raceId": "bg3:halfling",
+        "branchId": "bg3:halfling:lightfoot",
+        "sourceRaceId": "bg3_halfling",
+        "sourceBranchId": "sub_halfling_lightfoot",
+        "aliases": [],
+        "facts": [
+          "小型／移动 7.5 米；无黑暗视觉。",
+          "半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。",
+          "无畏：对抗恐慌豁免优势。",
+          "隐匿检定优势。"
+        ],
+        "summary": [
+          "半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。",
+          "无畏：对抗恐慌豁免优势。"
+        ],
+        "extra": [
+          "隐匿检定优势。"
+        ],
+        "speed": 7.5,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "小型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "恐慌"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "半身人",
+        "subrace": "壮心半身人",
+        "raceId": "bg3:halfling",
+        "branchId": "bg3:halfling:strongheart",
+        "sourceRaceId": "bg3_halfling",
+        "sourceBranchId": "sub_halfling_strongheart",
+        "aliases": [],
+        "facts": [
+          "小型／移动 7.5 米；无黑暗视觉。",
+          "半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。",
+          "无畏：对抗恐慌豁免优势。",
+          "毒素抗性且对抗中毒豁免优势。"
+        ],
+        "summary": [
+          "半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。",
+          "无畏：对抗恐慌豁免优势。"
+        ],
+        "extra": [
+          "毒素抗性且对抗中毒豁免优势。"
+        ],
+        "speed": 7.5,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "小型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "恐慌",
+          "中毒"
+        ],
+        "resistances": [
+          "毒素"
+        ],
+        "breath": null
+      },
+      {
+        "race": "侏儒",
+        "subrace": "森林侏儒",
+        "raceId": "bg3:gnome",
+        "branchId": "bg3:gnome:forest",
+        "sourceRaceId": "bg3_gnome",
+        "sourceBranchId": "sub_gnome_forest",
+        "aliases": [],
+        "facts": [
+          "小型／移动 7.5 米；黑暗视觉 12 米。",
+          "侏儒狡黠：智力、感知、魅力豁免优势。",
+          "动物交谈：1级，自身动作，长休恢复1次，不耗法术位。"
+        ],
+        "summary": [
+          "侏儒狡黠：智力、感知、魅力豁免优势。"
+        ],
+        "extra": [
+          "动物交谈：1级，自身动作，长休恢复1次，不耗法术位。"
+        ],
+        "speed": 7.5,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "小型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "智力",
+          "感知",
+          "魅力"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "侏儒",
+        "subrace": "地底侏儒（斯奈布力）",
+        "raceId": "bg3:gnome",
+        "branchId": "bg3:gnome:deep",
+        "sourceRaceId": "bg3_gnome",
+        "sourceBranchId": "sub_gnome_deep",
+        "aliases": [
+          "深地侏儒",
+          "地底侏儒",
+          "斯奈布力"
+        ],
+        "facts": [
+          "小型／移动 7.5 米；黑暗视觉 24 米。",
+          "侏儒狡黠：智力、感知、魅力豁免优势。",
+          "隐匿检定优势。"
+        ],
+        "summary": [
+          "侏儒狡黠：智力、感知、魅力豁免优势。"
+        ],
+        "extra": [
+          "隐匿检定优势。"
+        ],
+        "speed": 7.5,
+        "darkvision": 24,
+        "vision": "黑暗视觉 24 米",
+        "size": "小型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "智力",
+          "感知",
+          "魅力"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "侏儒",
+        "subrace": "岩侏儒",
+        "raceId": "bg3:gnome",
+        "branchId": "bg3:gnome:rock",
+        "sourceRaceId": "bg3_gnome",
+        "sourceBranchId": "sub_gnome_rock",
+        "aliases": [],
+        "facts": [
+          "小型／移动 7.5 米；黑暗视觉 12 米。",
+          "侏儒狡黠：智力、感知、魅力豁免优势。",
+          "历史双倍熟练。",
+          "历史检定双倍熟练，不与其他专精叠加。"
+        ],
+        "summary": [
+          "侏儒狡黠：智力、感知、魅力豁免优势。"
+        ],
+        "extra": [
+          "历史检定双倍熟练，不与其他专精叠加。"
+        ],
+        "speed": 7.5,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "小型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {
+          "历史": 2
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [
+          "智力",
+          "感知",
+          "魅力"
+        ],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "提夫林",
+        "subrace": "阿斯蒙蒂斯提夫林",
+        "raceId": "bg3:tiefling",
+        "branchId": "bg3:tiefling:asmodeus",
+        "sourceRaceId": "bg3_tiefling",
+        "sourceBranchId": "sub_tief_asmodeus",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "地狱抗性：火焰伤害减半。",
+          "燃火术为戏法；炼狱叱喝3级、以魅力反应施放；黑暗术5级、需要专注。两项限次法术各自长休恢复。"
+        ],
+        "summary": [
+          "地狱抗性：火焰伤害减半。"
+        ],
+        "extra": [
+          "燃火术为戏法；炼狱叱喝3级、以魅力反应施放；黑暗术5级、需要专注。两项限次法术各自长休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "火焰"
+        ],
+        "breath": null
+      },
+      {
+        "race": "提夫林",
+        "subrace": "梅菲斯特提夫林",
+        "raceId": "bg3:tiefling",
+        "branchId": "bg3:tiefling:mephistopheles",
+        "sourceRaceId": "bg3_tiefling",
+        "sourceBranchId": "sub_tief_mephistopheles",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "地狱抗性：火焰伤害减半。",
+          "法师之手1级、短休恢复；燃烧之手3级、火焰之刃5级，各自长休恢复。火焰之刃用附赠动作施放、无需专注，血统版本的攻击固定使用魅力。"
+        ],
+        "summary": [
+          "地狱抗性：火焰伤害减半。"
+        ],
+        "extra": [
+          "法师之手1级、短休恢复；燃烧之手3级、火焰之刃5级，各自长休恢复。火焰之刃用附赠动作施放、无需专注，血统版本的攻击固定使用魅力。"
+        ],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "火焰"
+        ],
+        "breath": null
+      },
+      {
+        "race": "提夫林",
+        "subrace": "扎瑞尔提夫林",
+        "raceId": "bg3:tiefling",
+        "branchId": "bg3:tiefling:zariel",
+        "sourceRaceId": "bg3_tiefling",
+        "sourceBranchId": "sub_tief_zariel",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "地狱抗性：火焰伤害减半。",
+          "奇术1级。炽焰斩3级、烙印斩5级；两项限次法术各自长休恢复，需要专注。"
+        ],
+        "summary": [
+          "地狱抗性：火焰伤害减半。"
+        ],
+        "extra": [
+          "奇术1级。炽焰斩3级、烙印斩5级；两项限次法术各自长休恢复，需要专注。"
+        ],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "火焰"
+        ],
+        "breath": null
+      },
+      {
+        "race": "吉斯洋基人",
+        "subrace": "吉斯洋基人",
+        "raceId": "bg3:githyanki",
+        "branchId": "bg3:githyanki:githyanki",
+        "sourceRaceId": "bg3_githyanki",
+        "sourceBranchId": null,
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "星界知识每长休一次：选择一项属性，其相关技能获得熟练直到长休。",
+          "灵能法师之手1级、隐形；强化跳跃3级；迷踪步5级。这三项各自长休恢复。",
+          "武器熟练：短剑、长剑、巨剑。",
+          "护甲熟练：轻甲、中甲。"
+        ],
+        "summary": [
+          "星界知识每长休一次：选择一项属性，其相关技能获得熟练直到长休。",
+          "灵能法师之手1级、隐形；强化跳跃3级；迷踪步5级。这三项各自长休恢复。"
+        ],
+        "extra": [],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [
+          "短剑",
+          "长剑",
+          "巨剑"
+        ],
+        "armorProficiencies": [
+          "轻甲",
+          "中甲"
+        ],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [],
+        "breath": null
+      },
+      {
+        "race": "龙裔",
+        "subrace": "黑龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:black",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_black",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "强酸"
+        ],
+        "breath": {
+          "damage": "强酸",
+          "shape": "直线",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "蓝龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:blue",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_blue",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "闪电"
+        ],
+        "breath": {
+          "damage": "闪电",
+          "shape": "直线",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "黄铜龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:brass",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_brass",
+        "aliases": [
+          "黄铜色龙裔",
+          "Brass Dragonborn"
+        ],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "火焰抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "火焰抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "火焰"
+        ],
+        "breath": {
+          "damage": "火焰",
+          "shape": "直线",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "青铜龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:bronze",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_bronze",
+        "aliases": [
+          "青铜色龙裔",
+          "Bronze Dragonborn"
+        ],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "闪电"
+        ],
+        "breath": {
+          "damage": "闪电",
+          "shape": "直线",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "赤铜龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:copper",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_copper",
+        "aliases": [
+          "赤铜色龙裔",
+          "红铜龙裔",
+          "Copper Dragonborn"
+        ],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "强酸"
+        ],
+        "breath": {
+          "damage": "强酸",
+          "shape": "直线",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "金龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:gold",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_gold",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "火焰"
+        ],
+        "breath": {
+          "damage": "火焰",
+          "shape": "锥形",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "绿龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:green",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_green",
+        "aliases": [
+          "绿色龙裔",
+          "Green Dragonborn"
+        ],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "毒素抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "毒素抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "毒素"
+        ],
+        "breath": {
+          "damage": "毒素",
+          "shape": "锥形",
+          "save": "体质",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "红龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:red",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_red",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "火焰"
+        ],
+        "breath": {
+          "damage": "火焰",
+          "shape": "锥形",
+          "save": "敏捷",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "银龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:silver",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_silver",
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "寒冷"
+        ],
+        "breath": {
+          "damage": "寒冷",
+          "shape": "锥形",
+          "save": "体质",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "龙裔",
+        "subrace": "白龙裔",
+        "raceId": "bg3:dragonborn",
+        "branchId": "bg3:dragonborn:white",
+        "sourceRaceId": "bg3_dragonborn",
+        "sourceBranchId": "sub_db_white",
+        "aliases": [
+          "白色龙裔",
+          "White Dragonborn"
+        ],
+        "facts": [
+          "中型／移动 9 米；无黑暗视觉。",
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。",
+          "寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+        ],
+        "summary": [
+          "血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"
+        ],
+        "extra": [
+          "寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"
+        ],
+        "speed": 9,
+        "darkvision": 0,
+        "vision": "无黑暗视觉",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {},
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [
+          "寒冷"
+        ],
+        "breath": {
+          "damage": "寒冷",
+          "shape": "锥形",
+          "save": "体质",
+          "meters": 5,
+          "shortRest": true,
+          "scaling": {
+            "1": "2d6",
+            "6": "3d6",
+            "11": "4d6"
+          }
+        }
+      },
+      {
+        "race": "半兽人",
+        "subrace": "标准半兽人",
+        "raceId": "bg3:half-orc",
+        "branchId": "bg3:half-orc:half-orc",
+        "sourceRaceId": "bg3_half_orc",
+        "sourceBranchId": null,
+        "aliases": [],
+        "facts": [
+          "中型／移动 9 米；黑暗视觉 12 米。",
+          "坚韧不屈：生命降到0但未即死时留1点生命，每次长休一次。",
+          "近战武器重击额外投一枚武器骰，不翻倍。",
+          "威吓熟练。"
+        ],
+        "summary": [
+          "坚韧不屈：生命降到0但未即死时留1点生命，每次长休一次。",
+          "近战武器重击额外投一枚武器骰，不翻倍。"
+        ],
+        "extra": [],
+        "speed": 9,
+        "darkvision": 12,
+        "vision": "黑暗视觉 12 米",
+        "size": "中型",
+        "weaponProficiencies": [],
+        "armorProficiencies": [],
+        "skillProficiencies": {
+          "威吓": 1
+        },
+        "flexibleSkills": 0,
+        "saveAdvantages": [],
+        "resistances": [],
+        "breath": null
+      }
+    ],
+    "referenceCount": 61
+  }
+}
