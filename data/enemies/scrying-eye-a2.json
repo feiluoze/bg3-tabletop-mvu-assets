@@ -1,0 +1,28 @@
+{
+  "id": "scrying-eye-a2",
+  "name": "探知之眼",
+  "aliases": [
+    "窥探魔眼"
+  ],
+  "act": "第二幕",
+  "places": [
+    "a2_dungeon",
+    "月出之塔地牢",
+    "月出之塔监狱"
+  ],
+  "core": {
+    "hp": 18,
+    "ac": null
+  },
+  "editorial": "Gemini Final Content 05; actions marked DM are narrative adjudication, not automated",
+  "actions": [
+    {
+      "name": "地牢警报",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    },
+    {
+      "name": "雷鸣易伤",
+      "trigger": "DM裁定，沿用现有命中、豁免和资源协议"
+    }
+  ]
+}

@@ -1,0 +1,533 @@
+{
+  "schemaVersion": 1,
+  "releaseTag": "v1.2.1-cdn.1",
+  "cardVersion": "1.2.1",
+  "worldbookVersion": "bg3-tabletop-mvu-1.2.0",
+  "files": {
+    "assets/maps/deck.webp": {
+      "bytes": 20148
+    },
+    "assets/maps/forge.webp": {
+      "bytes": 70726
+    },
+    "assets/maps/helm.webp": {
+      "bytes": 15294
+    },
+    "assets/maps/map-index.json": {
+      "bytes": 1867
+    },
+    "assets/maps/nursery.webp": {
+      "bytes": 42898
+    },
+    "assets/maps/pass.webp": {
+      "bytes": 41284
+    },
+    "assets/maps/surgery.webp": {
+      "bytes": 44378
+    },
+    "assets/maps/underdark.webp": {
+      "bytes": 84446
+    },
+    "assets/maps/wilderness.webp": {
+      "bytes": 155840
+    },
+    "assets/portraits/act2-sources.jsonl": {
+      "bytes": 32764
+    },
+    "assets/portraits/companions-index.json": {
+      "bytes": 601
+    },
+    "assets/portraits/companions/astarion.webp": {
+      "bytes": 12866
+    },
+    "assets/portraits/companions/dark-urge.webp": {
+      "bytes": 19024
+    },
+    "assets/portraits/companions/gale.webp": {
+      "bytes": 9708
+    },
+    "assets/portraits/companions/halsin.webp": {
+      "bytes": 11760
+    },
+    "assets/portraits/companions/jaheira.webp": {
+      "bytes": 11728
+    },
+    "assets/portraits/companions/karlach.webp": {
+      "bytes": 9624
+    },
+    "assets/portraits/companions/laezel.webp": {
+      "bytes": 12640
+    },
+    "assets/portraits/companions/minsc.webp": {
+      "bytes": 9258
+    },
+    "assets/portraits/companions/minthara.webp": {
+      "bytes": 9576
+    },
+    "assets/portraits/companions/shadowheart.webp": {
+      "bytes": 8434
+    },
+    "assets/portraits/companions/wyll.webp": {
+      "bytes": 8464
+    },
+    "assets/portraits/nai-index.json": {
+      "bytes": 1055
+    },
+    "assets/portraits/nai/astarion.webp": {
+      "bytes": 67848
+    },
+    "assets/portraits/nai/dark-urge.webp": {
+      "bytes": 69434
+    },
+    "assets/portraits/nai/gale.webp": {
+      "bytes": 53512
+    },
+    "assets/portraits/nai/halsin.webp": {
+      "bytes": 89588
+    },
+    "assets/portraits/nai/jaheira.webp": {
+      "bytes": 85560
+    },
+    "assets/portraits/nai/karlach.webp": {
+      "bytes": 51028
+    },
+    "assets/portraits/nai/laezel.webp": {
+      "bytes": 68434
+    },
+    "assets/portraits/nai/minsc.webp": {
+      "bytes": 68452
+    },
+    "assets/portraits/nai/minthara.webp": {
+      "bytes": 49256
+    },
+    "assets/portraits/nai/shadowheart-white-hair.webp": {
+      "bytes": 64622
+    },
+    "assets/portraits/nai/shadowheart.webp": {
+      "bytes": 64980
+    },
+    "assets/portraits/nai/wyll-horned.webp": {
+      "bytes": 50496
+    },
+    "assets/portraits/nai/wyll.webp": {
+      "bytes": 67784
+    },
+    "assets/portraits/npc-index.json": {
+      "bytes": 82326
+    },
+    "assets/portraits/npc/alfira.webp": {
+      "bytes": 4654
+    },
+    "assets/portraits/npc/apostle-of-myrkul.webp": {
+      "bytes": 10568
+    },
+    "assets/portraits/npc/arabella.webp": {
+      "bytes": 3694
+    },
+    "assets/portraits/npc/araj.webp": {
+      "bytes": 7002
+    },
+    "assets/portraits/npc/arron.webp": {
+      "bytes": 6986
+    },
+    "assets/portraits/npc/aylin-captive.webp": {
+      "bytes": 9232
+    },
+    "assets/portraits/npc/balthazar.webp": {
+      "bytes": 10700
+    },
+    "assets/portraits/npc/barcus.webp": {
+      "bytes": 2784
+    },
+    "assets/portraits/npc/bernard.webp": {
+      "bytes": 5626
+    },
+    "assets/portraits/npc/bex.webp": {
+      "bytes": 8944
+    },
+    "assets/portraits/npc/blurg.webp": {
+      "bytes": 5414
+    },
+    "assets/portraits/npc/boo.webp": {
+      "bytes": 4696
+    },
+    "assets/portraits/npc/brem.webp": {
+      "bytes": 4460
+    },
+    "assets/portraits/npc/cal.webp": {
+      "bytes": 4032
+    },
+    "assets/portraits/npc/cazador.webp": {
+      "bytes": 6672
+    },
+    "assets/portraits/npc/dammon.webp": {
+      "bytes": 4758
+    },
+    "assets/portraits/npc/danis.webp": {
+      "bytes": 7964
+    },
+    "assets/portraits/npc/derryth.webp": {
+      "bytes": 3554
+    },
+    "assets/portraits/npc/dror-ragzlin.webp": {
+      "bytes": 5318
+    },
+    "assets/portraits/npc/elminster.webp": {
+      "bytes": 7942
+    },
+    "assets/portraits/npc/esther.webp": {
+      "bytes": 4808
+    },
+    "assets/portraits/npc/ethel.webp": {
+      "bytes": 4760
+    },
+    "assets/portraits/npc/florrick.webp": {
+      "bytes": 5578
+    },
+    "assets/portraits/npc/gerringothe-thorm.webp": {
+      "bytes": 13466
+    },
+    "assets/portraits/npc/giant-eagle.webp": {
+      "bytes": 6376
+    },
+    "assets/portraits/npc/gnoll.webp": {
+      "bytes": 12214
+    },
+    "assets/portraits/npc/gortash.webp": {
+      "bytes": 10032
+    },
+    "assets/portraits/npc/grym.webp": {
+      "bytes": 8620
+    },
+    "assets/portraits/npc/gut.webp": {
+      "bytes": 8676
+    },
+    "assets/portraits/npc/harpy.webp": {
+      "bytes": 9802
+    },
+    "assets/portraits/npc/hook-horror.webp": {
+      "bytes": 8828
+    },
+    "assets/portraits/npc/imp.webp": {
+      "bytes": 6890
+    },
+    "assets/portraits/npc/intellect-devourer.webp": {
+      "bytes": 8722
+    },
+    "assets/portraits/npc/isobel.webp": {
+      "bytes": 10058
+    },
+    "assets/portraits/npc/justiciar-crusader.webp": {
+      "bytes": 6140
+    },
+    "assets/portraits/npc/kagha.webp": {
+      "bytes": 7028
+    },
+    "assets/portraits/npc/karniss.webp": {
+      "bytes": 8590
+    },
+    "assets/portraits/npc/ketheric.webp": {
+      "bytes": 8626
+    },
+    "assets/portraits/npc/kobold.webp": {
+      "bytes": 10692
+    },
+    "assets/portraits/npc/lakrissa.webp": {
+      "bytes": 12378
+    },
+    "assets/portraits/npc/lann-tarv.webp": {
+      "bytes": 6476
+    },
+    "assets/portraits/npc/malus-thorm.webp": {
+      "bytes": 5370
+    },
+    "assets/portraits/npc/marcus.webp": {
+      "bytes": 7206
+    },
+    "assets/portraits/npc/mayrina.webp": {
+      "bytes": 4376
+    },
+    "assets/portraits/npc/mind-flayer.webp": {
+      "bytes": 7390
+    },
+    "assets/portraits/npc/minotaur.webp": {
+      "bytes": 7132
+    },
+    "assets/portraits/npc/mizora.webp": {
+      "bytes": 6560
+    },
+    "assets/portraits/npc/mol.webp": {
+      "bytes": 3858
+    },
+    "assets/portraits/npc/nere.webp": {
+      "bytes": 6930
+    },
+    "assets/portraits/npc/nessa.webp": {
+      "bytes": 3090
+    },
+    "assets/portraits/npc/ogre.webp": {
+      "bytes": 7588
+    },
+    "assets/portraits/npc/omeluum.webp": {
+      "bytes": 3642
+    },
+    "assets/portraits/npc/orin.webp": {
+      "bytes": 8670
+    },
+    "assets/portraits/npc/owlbear-cub.webp": {
+      "bytes": 7784
+    },
+    "assets/portraits/npc/phase-spider-matriarch.webp": {
+      "bytes": 8738
+    },
+    "assets/portraits/npc/raphael-devil.webp": {
+      "bytes": 8242
+    },
+    "assets/portraits/npc/raphael.webp": {
+      "bytes": 7134
+    },
+    "assets/portraits/npc/rath.webp": {
+      "bytes": 8820
+    },
+    "assets/portraits/npc/ravengard.webp": {
+      "bytes": 7412
+    },
+    "assets/portraits/npc/roah-moonglow.webp": {
+      "bytes": 8332
+    },
+    "assets/portraits/npc/sazza.webp": {
+      "bytes": 3502
+    },
+    "assets/portraits/npc/sceleritas.webp": {
+      "bytes": 9318
+    },
+    "assets/portraits/npc/scratch.webp": {
+      "bytes": 7356
+    },
+    "assets/portraits/npc/scrying-eye.webp": {
+      "bytes": 3654
+    },
+    "assets/portraits/npc/sovereign-glut.webp": {
+      "bytes": 6996
+    },
+    "assets/portraits/npc/spaw.webp": {
+      "bytes": 15496
+    },
+    "assets/portraits/npc/spectator.webp": {
+      "bytes": 4712
+    },
+    "assets/portraits/npc/thisobald-thorm.webp": {
+      "bytes": 13466
+    },
+    "assets/portraits/npc/thulla.webp": {
+      "bytes": 4196
+    },
+    "assets/portraits/npc/trader-grat.webp": {
+      "bytes": 4874
+    },
+    "assets/portraits/npc/us.webp": {
+      "bytes": 6486
+    },
+    "assets/portraits/npc/volo.webp": {
+      "bytes": 9366
+    },
+    "assets/portraits/npc/voss.webp": {
+      "bytes": 8866
+    },
+    "assets/portraits/npc/withers.webp": {
+      "bytes": 3616
+    },
+    "assets/portraits/npc/wulbren.webp": {
+      "bytes": 5400
+    },
+    "assets/portraits/npc/zevlor.webp": {
+      "bytes": 9172
+    },
+    "assets/portraits/npc/zrell.webp": {
+      "bytes": 9702
+    },
+    "assets/skill-banners/artifact.webp": {
+      "bytes": 131890
+    },
+    "assets/skill-banners/barrier.webp": {
+      "bytes": 139716
+    },
+    "assets/skill-banners/bow.webp": {
+      "bytes": 103374
+    },
+    "assets/skill-banners/detox.webp": {
+      "bytes": 137804
+    },
+    "assets/skill-banners/earth.webp": {
+      "bytes": 125492
+    },
+    "assets/skill-banners/fire.webp": {
+      "bytes": 129496
+    },
+    "assets/skill-banners/heal.webp": {
+      "bytes": 105616
+    },
+    "assets/skill-banners/holy.webp": {
+      "bytes": 133704
+    },
+    "assets/skill-banners/ice.webp": {
+      "bytes": 131700
+    },
+    "assets/skill-banners/magic.webp": {
+      "bytes": 145768
+    },
+    "assets/skill-banners/martial.webp": {
+      "bytes": 122402
+    },
+    "assets/skill-banners/poison.webp": {
+      "bytes": 127400
+    },
+    "assets/skill-banners/shadow.webp": {
+      "bytes": 129446
+    },
+    "assets/skill-banners/summon.webp": {
+      "bytes": 133818
+    },
+    "assets/skill-banners/sword.webp": {
+      "bytes": 93474
+    },
+    "assets/skill-banners/thunder.webp": {
+      "bytes": 123724
+    },
+    "assets/skill-banners/water.webp": {
+      "bytes": 131010
+    },
+    "assets/skill-banners/wind.webp": {
+      "bytes": 118756
+    },
+    "data/act3-verified-xp.json": {
+      "bytes": 25022
+    },
+    "data/campaign-encounters-r2.json": {
+      "bytes": 4278
+    },
+    "data/campaign-xp-candidates.json": {
+      "bytes": 11128
+    },
+    "data/campaign-xp-catalog.json": {
+      "bytes": 77497
+    },
+    "data/choice-bundle.json": {
+      "bytes": 69882
+    },
+    "data/companion-approval-final.json": {
+      "bytes": 34365
+    },
+    "data/enemies/ethel-a1.json": {
+      "bytes": 1149
+    },
+    "data/enemies/goblin-caster-a1.json": {
+      "bytes": 713
+    },
+    "data/enemies/goblin-grunt-a1.json": {
+      "bytes": 709
+    },
+    "data/enemies/grym-a1.json": {
+      "bytes": 1794
+    },
+    "data/enemies/gut-a1.json": {
+      "bytes": 810
+    },
+    "data/enemies/ketheric-a2.json": {
+      "bytes": 1904
+    },
+    "data/enemies/ketheric-rooftop-a2.json": {
+      "bytes": 884
+    },
+    "data/enemies/mindflayer-colony-a2.json": {
+      "bytes": 627
+    },
+    "data/enemies/minthara-a1.json": {
+      "bytes": 1643
+    },
+    "data/enemies/myrkul-apostle-a2.json": {
+      "bytes": 1834
+    },
+    "data/enemies/necromite-a2.json": {
+      "bytes": 537
+    },
+    "data/enemies/nere-a1.json": {
+      "bytes": 1099
+    },
+    "data/enemies/polma-a1.json": {
+      "bytes": 587
+    },
+    "data/enemies/ragzlin-a1.json": {
+      "bytes": 916
+    },
+    "data/enemies/scrying-eye-a1.json": {
+      "bytes": 565
+    },
+    "data/enemies/scrying-eye-a2.json": {
+      "bytes": 604
+    },
+    "data/enemies/warden-a2.json": {
+      "bytes": 726
+    },
+    "data/enemies/wwargaz-a1.json": {
+      "bytes": 1537
+    },
+    "data/enemies/zealot-paladin-a2.json": {
+      "bytes": 679
+    },
+    "data/enemies/zrell-a2.json": {
+      "bytes": 985
+    },
+    "data/hud-bundle.json": {
+      "bytes": 648882
+    },
+    "data/lore-cards.json": {
+      "bytes": 5087
+    },
+    "data/opening-bundle.json": {
+      "bytes": 933529
+    },
+    "data/progression-rules.json": {
+      "bytes": 406881
+    },
+    "data/r22a-provisional-rulings.json": {
+      "bytes": 10449
+    },
+    "data/race-mechanics.json": {
+      "bytes": 154668
+    },
+    "runtime/campaign-encounters-r2.js": {
+      "bytes": 5403
+    },
+    "runtime/progression-runtime.js": {
+      "bytes": 1253197
+    },
+    "runtime/story-reader.css": {
+      "bytes": 85348
+    },
+    "ui/choice-bar.css": {
+      "bytes": 27515
+    },
+    "ui/choice-bar.js": {
+      "bytes": 119041
+    },
+    "ui/opening-wizard.css": {
+      "bytes": 54256
+    },
+    "ui/opening-wizard.js": {
+      "bytes": 541514
+    },
+    "ui/shared.css": {
+      "bytes": 3920
+    },
+    "ui/status-hud.css": {
+      "bytes": 55468
+    },
+    "ui/status-hud.js": {
+      "bytes": 682272
+    },
+    "worldbook/worldbook-bundle.json": {
+      "bytes": 2881673
+    }
+  }
+}

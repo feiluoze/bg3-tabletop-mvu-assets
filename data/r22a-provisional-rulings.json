@@ -1,0 +1,293 @@
+{
+  "status": "本卡暂定裁定；不是官方勘误",
+  "eyeBeam": {
+    "uid": 5318,
+    "baseSlot": 2,
+    "extraDicePerSlot": 1,
+    "sides": 6,
+    "baseDice": 3,
+    "damageType": "力场",
+    "alternate": "社区抄录字面 above 1，暂不采用",
+    "source": "https://dnd2024.wikidot.com/spell:eye-beam"
+  },
+  "miasma": {
+    "uid": 5319,
+    "dice": 3,
+    "sides": 6,
+    "damageType": "毒素",
+    "alternate": {
+      "dice": 3,
+      "sides": 8
+    },
+    "sources": {
+      "community": "https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article",
+      "crossCheck": "https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"
+    }
+  },
+  "gravityWell": {
+    "uid": 5319,
+    "collapse": {
+      "dice": 6,
+      "sides": 8,
+      "damageType": "力场"
+    },
+    "alternate": {
+      "dice": 8,
+      "sides": 6
+    },
+    "sources": {
+      "community": "https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article",
+      "crossCheck": "https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"
+    }
+  },
+  "trapper": {
+    "uid": 5319,
+    "knownByLevel": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null,
+      "6": null,
+      "7": null,
+      "8": null,
+      "9": null,
+      "10": null,
+      "11": null,
+      "12": null,
+      "13": null,
+      "14": null,
+      "15": null,
+      "16": null,
+      "17": null,
+      "18": null,
+      "19": null,
+      "20": null
+    },
+    "learningLevels": [
+      3,
+      5,
+      9,
+      13,
+      17
+    ],
+    "soulbind": {
+      "enabled": false,
+      "reason": "Preserve 原书效果待核",
+      "sources": {
+        "community": "https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article",
+        "crossCheck": "https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"
+      }
+    },
+    "traps": [
+      {
+        "name": "Bear Trap",
+        "nameZh": "捕熊夹",
+        "level": 3,
+        "kind": "physical",
+        "slot": null,
+        "costGP": 4,
+        "enabled": true,
+        "effect": "豁免失败受到 2d8 点穿刺伤害且速度降至0；受困生物或触及内盟友可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。",
+        "save": "敏捷豁免 (DEX Save)；挣脱需动作力量（运动）对抗DC",
+        "area": "5尺方格",
+        "duration": "直至挣脱"
+      },
+      {
+        "name": "Tanglevine",
+        "nameZh": "纠缠藤蔓",
+        "level": 3,
+        "kind": "magic",
+        "slot": 1,
+        "costGP": null,
+        "enabled": true,
+        "effect": "触发后在半径20尺区域产生法术《纠缠术》(entangle) 效果，无需专注。",
+        "save": "同法术 Entangle（力量豁免，DC=游侠法术DC）",
+        "area": "半径20尺（触发体型与≤30尺距离自定，或150尺远程引爆）",
+        "duration": "1分钟（无需专注）"
+      },
+      {
+        "name": "Snare Trap",
+        "nameZh": "套索陷阱",
+        "level": 3,
+        "kind": "physical",
+        "slot": null,
+        "costGP": 2,
+        "enabled": true,
+        "effect": "豁免失败陷入倒地 (Prone) 且速度降至0；可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。",
+        "save": "力量豁免 (STR Save)；挣脱需动作力量（运动）对抗DC",
+        "area": "5尺方格",
+        "duration": "直至挣脱"
+      },
+      {
+        "name": "Solestriker",
+        "nameZh": "刺足荆棘",
+        "level": 3,
+        "kind": "magic",
+        "slot": 1,
+        "costGP": null,
+        "enabled": true,
+        "effect": "触发后在半径20尺区域产生法术《荆棘丛生》(spike growth) 效果，无需专注。",
+        "save": "同法术 Spike Growth（察觉DC=游侠法术DC）",
+        "area": "半径20尺",
+        "duration": "1分钟（无需专注）"
+      },
+      {
+        "name": "Immolation",
+        "nameZh": "焚身爆燃",
+        "level": 5,
+        "kind": "magic",
+        "slot": 2,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内每个生物须进行敏捷豁免，失败受到 6d6 点火焰伤害，成功减半。",
+        "save": "敏捷豁免 (DEX Save)",
+        "area": "半径20尺球状区域",
+        "duration": "立即 (Instantaneous)"
+      },
+      {
+        "name": "Miasma",
+        "nameZh": "瘴气毒云",
+        "level": 5,
+        "kind": "magic",
+        "slot": 2,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内生物须进行体质豁免，失败受到 3d6 点毒素伤害并陷入中毒状态，且维持专注的体质豁免具有劣势。",
+        "save": "体质豁免 (CON Save)",
+        "area": "半径20尺球状区域",
+        "duration": "1分钟（或被强风吹散）"
+      },
+      {
+        "name": "Soulbind",
+        "nameZh": "缚魂封印",
+        "level": 5,
+        "kind": "magic",
+        "slot": 2,
+        "costGP": null,
+        "enabled": false,
+        "effect": null,
+        "save": null,
+        "area": null,
+        "duration": null
+      },
+      {
+        "name": "Pit Trap",
+        "nameZh": "陷坑陷阱",
+        "level": 5,
+        "kind": "physical",
+        "slot": null,
+        "costGP": 2,
+        "enabled": true,
+        "effect": "豁免失败坠坑倒地，若铺设尖刺则额外受 4d8 点穿刺伤害；豁免成功则倒地于邻近格，超出DC 5点及以上则不倒地。",
+        "save": "敏捷豁免 (DEX Save)",
+        "area": "5尺方格、深7尺（仅限建造处原位部署，不可移动）",
+        "duration": "永久地形（触发后1分钟重置）"
+      },
+      {
+        "name": "Bewilderment",
+        "nameZh": "惑乱心智",
+        "level": 9,
+        "kind": "magic",
+        "slot": 3,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内生物须进行感知豁免，失败受到 3d10 点心灵伤害并陷入法术《困惑术》(confusion) 效果，每回合结束可重复感知豁免解除。",
+        "save": "感知豁免 (WIS Save，每回合结束重复豁免)",
+        "area": "半径20尺球状区域",
+        "duration": "1分钟（无需专注）"
+      },
+      {
+        "name": "Net Trap",
+        "nameZh": "捕网陷阱",
+        "level": 9,
+        "kind": "physical",
+        "slot": null,
+        "costGP": 10,
+        "enabled": true,
+        "effect": "豁免失败陷入束缚 (Restrained) 并被吊升至空中20尺；可用动作进行力量检定挣脱或对捕网（AC 10）造成5点挥砍伤害破网；若捕获巨型 (Huge) 或更大体型生物则捕网断裂。",
+        "save": "敏捷豁免 (DEX Save)；挣脱需动作力量检定或对AC10造成5点挥砍伤害",
+        "area": "20尺方格（含5尺触发格）",
+        "duration": "直至挣脱或破网"
+      },
+      {
+        "name": "Thunder Charge",
+        "nameZh": "雷鸣爆破",
+        "level": 9,
+        "kind": "magic",
+        "slot": 3,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内生物须进行体质豁免，失败受到 8d6 点雷鸣伤害并耳聋1分钟；爆炸巨响在2000尺内可闻。",
+        "save": "体质豁免 (CON Save)",
+        "area": "半径30尺球状区域",
+        "duration": "立即（耳聋持续1分钟）"
+      },
+      {
+        "name": "Catapult Trap",
+        "nameZh": "弹射陷阱",
+        "level": 13,
+        "kind": "physical",
+        "slot": null,
+        "costGP": 15,
+        "enabled": true,
+        "effect": "豁免失败被抛飞60尺落地倒地并受 6d10 点钝击伤害；豁免成功可消耗反应移出范围；若目标为超巨型 (Gargantuan) 则陷阱损坏。",
+        "save": "敏捷豁免 (DEX Save；成功可用反应移出区域)",
+        "area": "20尺方格（含5尺触发格；仅限建造处原位部署，不可移动）",
+        "duration": "立即 (Instantaneous)"
+      },
+      {
+        "name": "Infection",
+        "nameZh": "瘟疫感染",
+        "level": 13,
+        "kind": "magic",
+        "slot": 4,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内生物须进行体质豁免，失败染上由你选定的一种《疫病术》(contagion) 疾病。",
+        "save": "体质豁免 (CON Save)",
+        "area": "半径20尺球状区域",
+        "duration": "同法术 Contagion"
+      },
+      {
+        "name": "Snapfrost",
+        "nameZh": "瞬冻寒爆",
+        "level": 13,
+        "kind": "magic",
+        "slot": 4,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内生物须进行体质豁免，失败受到 6d6 点寒冷伤害，且直至其下回合开始前速度减半并失去反应；豁免成功受一半伤害。",
+        "save": "体质豁免 (CON Save)",
+        "area": "半径20尺球状区域",
+        "duration": "1分钟（无需专注）"
+      },
+      {
+        "name": "Banisher",
+        "nameZh": "放逐力场",
+        "level": 17,
+        "kind": "magic",
+        "slot": 5,
+        "costGP": null,
+        "enabled": true,
+        "effect": "区域内生物须进行魅力豁免，失败被放逐至一处无害半位面持续1分钟。",
+        "save": "魅力豁免 (CHA Save)",
+        "area": "半径10尺球状区域",
+        "duration": "1分钟（无需专注）"
+      },
+      {
+        "name": "Gravity Well",
+        "nameZh": "重力井",
+        "level": 17,
+        "kind": "magic",
+        "slot": 5,
+        "costGP": null,
+        "enabled": true,
+        "effect": "形成半径30尺困难地形直至你下回合结束。触发时区域内生物敏捷豁免失败倒地、体质豁免失败打断专注；生物回合开始时力量豁免失败受 2d8 力场伤害并向中心拉近15尺；你下回合结束时坍缩，区域内生物力量豁免失败倒地、被拉向中心并受 6d8 力场伤害，成功减半。",
+        "save": "触发：敏捷豁免+体质豁免；回合开始：力量豁免；终结坍缩：力量豁免",
+        "area": "半径30尺圆形区域",
+        "duration": "持续至你下回合结束（无需专注）"
+      }
+    ]
+  }
+}
