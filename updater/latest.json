@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.1.1-cdn.1",
-  "componentsPath": "updater/releases/v1.1.1-cdn.1/components.json",
-  "componentsSha256": "a3f154acd39c91d7c960d6529cf7249c5109ee4faff7af8c54faa95532ee93e2",
+  "release": "v1.2.1-cdn.1",
+  "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
+  "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -12,6 +12,15 @@
     "v1.1.1-cdn.1": {
       "componentsPath": "updater/releases/v1.1.1-cdn.1/components.json",
       "componentsSha256": "a3f154acd39c91d7c960d6529cf7249c5109ee4faff7af8c54faa95532ee93e2"
+    },
+    "v1.2.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.0-cdn.1/components.json",
+      "componentsSha256": "5870a8312d6742567e7dc14e87997fdf5bd87a209278d2c90d4f98c2c0ae7029"
+    },
+    "v1.2.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
+      "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f"
     }
-  }
+  },
+  "summary": "恢复随卡热更新并接入头像风格设置；保留原有战役、玩法和主世界书内容。"
 }
