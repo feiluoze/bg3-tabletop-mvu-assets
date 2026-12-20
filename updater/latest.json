@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.2.1-cdn.1",
-  "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
-  "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f",
+  "release": "v1.2.2-cdn.1",
+  "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
+  "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -20,7 +20,11 @@
     "v1.2.1-cdn.1": {
       "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
       "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f"
+    },
+    "v1.2.2-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
+      "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27"
     }
   },
-  "summary": "恢复随卡热更新并接入头像风格设置；保留原有战役、玩法和主世界书内容。"
+  "summary": "修复角色组件已升级、旧主世界书被跳过时无法重试的问题。更新后重新检测一次，可继续修复专属的旧版主世界书；不会覆盖共享书。"
 }
