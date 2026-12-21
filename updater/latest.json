@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.8",
-  "componentsPath": "updater/releases/v1.3.0-cdn.8/components.json",
-  "componentsSha256": "895da5859178fe19a2531a0ab84d9868d29e76ee0993940da180c5c671fbd6b6",
+  "release": "v1.3.0-cdn.9",
+  "componentsPath": "updater/releases/v1.3.0-cdn.9/components.json",
+  "componentsSha256": "47fbc76cd8cd73c185cd336c4e44968e8084c539a3cbdbc6981b2cc418dacd1e",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -68,7 +68,11 @@
     "v1.3.0-cdn.8": {
       "componentsPath": "updater/releases/v1.3.0-cdn.8/components.json",
       "componentsSha256": "895da5859178fe19a2531a0ab84d9868d29e76ee0993940da180c5c671fbd6b6"
+    },
+    "v1.3.0-cdn.9": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.9/components.json",
+      "componentsSha256": "47fbc76cd8cd73c185cd336c4e44968e8084c539a3cbdbc6981b2cc418dacd1e"
     }
   },
-  "summary": "修复选择装备后开局列表消失、原创伙伴完整回复已收到但界面仍显示生成中；玩家抉择跟随曜石夜，正文桌面放宽。世界书与存档结构不变。"
+  "summary": "修复原创伙伴选择「邪念」身份后无法使用「邪念」作为姓名的问题。保留真实重名限制和一队只能有一位邪念的规则；世界书与存档结构不变。"
 }
