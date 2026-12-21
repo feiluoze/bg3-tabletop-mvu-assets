@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.3.0-cdn.8",
+  "releaseTag": "v1.3.0-cdn.9",
   "cardVersion": "1.3.0",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -515,7 +515,7 @@
       "bytes": 54401
     },
     "ui/opening-wizard.js": {
-      "bytes": 675732
+      "bytes": 676152
     },
     "ui/shared.css": {
       "bytes": 3920

@@ -5353,14 +5353,23 @@ function normalizeCompanionDraft(person, catalog) {
   return normalized;
 }
 
+function unavailableCompanionNames(person, draft, catalog) {
+  const official = draft.darkUrgeCompanion?.enabled;
+  const reservesDarkUrgeName = official || !(person.isDarkUrge || person.legacyDurge);
+  return new Set([
+    ...(reservesDarkUrgeName ? ['邪念'] : []),
+    ...(official ? [catalog.darkUrgeCompanionConfig?.officialPreset?.name] : []),
+    '贾希拉', '明斯克', '__proto__', 'constructor', 'prototype',
+    describeOpening(draft, catalog).name,
+    ...catalog.recruitableCompanions.map(entry => entry.id),
+    ...draft.customCompanions.filter(other => !other.legacyParked && other !== person &&
+      (!person.id || other.id !== person.id)).map(other => other.name),
+    ...draft.relations.map(other => other.name),
+  ].map(value => value?.trim()).filter(Boolean));
+}
+
 function companionNameTaken(name, person, draft, catalog) {
-  const target = name.trim();
-  return [ ...(!person.legacyDurge || draft.darkUrgeCompanion?.enabled ? ['邪念'] : []),
-    '贾希拉','明斯克','__proto__','constructor','prototype', describeOpening(draft, catalog).name,
-    ...catalog.recruitableCompanions.map(entry => entry.id)].includes(target) ||
-    draft.customCompanions.some(other => !other.legacyParked && other !== person &&
-      (!person.id || other.id !== person.id) && other.name.trim() === target) ||
-    draft.relations.some(other => other.name.trim() === target);
+  return unavailableCompanionNames(person, draft, catalog).has(name.trim());
 }
 
 function companionSetupIssues(person, draft, catalog) {
@@ -5370,7 +5379,13 @@ function companionSetupIssues(person, draft, catalog) {
   const raceInfo = findRaceInfo(person.race, catalog);
   const issues = [];
   const require = (condition, section, message) => { if (!condition) issues.push({ section, message }); };
-  require(person.name.trim() && !companionNameTaken(person.name, person, draft, catalog), 'identity', '请填写不重复的伙伴姓名。');
+  const name = person.name.trim();
+  require(name, 'identity', '请填写伙伴姓名。');
+  if (name === '邪念' && !person.isDarkUrge && !person.legacyDurge) {
+    require(false, 'identity', '「邪念」是起源姓名。请先将这位伙伴设为邪念，或使用其他姓名。');
+  } else if (name) {
+    require(!companionNameTaken(name, person, draft, catalog), 'identity', '这个姓名已被占用，请为伙伴选择其他姓名。');
+  }
   require(config.relationships.some(item => item.id === person.relationship) &&
     config.entryModes.some(item => item.id === person.entryMode), 'identity', '请选择关系与出场方式。');
   if (person.isDarkUrge) {
@@ -6365,8 +6380,7 @@ function buildCompanionAiMessages(person, idea, action, section, catalog, draft,
       来源口径指令:copy.ai?.originRules?.[person.originScope],
       只读伙伴身份:person.isDarkUrge ? { 身份:'邪念', 血欲底色:person.tendency } : { 身份:'普通伙伴' },
       只读主角:{ 姓名:main.name, 出身:draft.mode, 种族:main.race, 职业:main.career },
-      不可用姓名:[describeOpening(draft,catalog).name, '邪念', ...draft.customCompanions.filter(other => other.id !== person.id).map(other => other.name),
-        ...draft.relations.map(other => other.name), ...catalog.recruitableCompanions.map(item => item.id), '贾希拉','明斯克'],
+      不可用姓名:[...unavailableCompanionNames(person,draft,catalog)],
       当前伙伴:Object.fromEntries(Object.keys(companionLabels)
         .filter(key => action !== 'companion_all' || key !== 'appearance' || !fields.includes(key))
         .filter(key => !writesPersona || !['abilities','bonusTwo','bonusOne','skills'].includes(key) || fields.includes(key))
