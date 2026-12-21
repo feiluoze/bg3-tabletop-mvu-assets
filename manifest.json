@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.3.0-cdn.4",
+  "releaseTag": "v1.3.0-cdn.5",
   "cardVersion": "1.3.0",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -479,13 +479,13 @@
       "bytes": 985
     },
     "data/hud-bundle.json": {
-      "bytes": 690807
+      "bytes": 688237
     },
     "data/lore-cards.json": {
       "bytes": 5087
     },
     "data/opening-bundle.json": {
-      "bytes": 1491013
+      "bytes": 1488443
     },
     "data/progression-rules.json": {
       "bytes": 474175
@@ -515,7 +515,7 @@
       "bytes": 54401
     },
     "ui/opening-wizard.js": {
-      "bytes": 667178
+      "bytes": 670514
     },
     "ui/shared.css": {
       "bytes": 3920

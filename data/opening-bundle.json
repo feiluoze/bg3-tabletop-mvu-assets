@@ -5569,47 +5569,47 @@
         "subclasses": [
           {
             "name": "兽血守护者",
-            "summary": "本职 3 级 · Primal Warrior: Prof in Animal Handling/Nature/Survival + CON mod (min +1) bonus to checks; Bloodied Fury: start of turn if Bloodied, Advantage on attacks until end of turn (1/Init "
+            "summary": "本职 3 级 · 擅长驯兽、自然和求生；重伤时可获得攻击优势，还能用吼声推开近身敌人，阻止其发动借机攻击。"
           },
           {
             "name": "腐败君王",
-            "summary": "本职 3 级 · Infest: BA, 30 ft, 1d6 Piercing (1d8@5, 1d10@11, 1d12@17) and -1d6 on next D20 test before start of your next turn. Versatile Vermin: 1/turn (no action) vermin manipulate object wit"
+            "summary": "本职 3 级 · 驱使虫群叮咬远处敌人，使其下一次二十面骰检定减去 1d6；也能命令虫群搬动小物件。"
           },
           {
             "name": "信魔者",
-            "summary": "本职 3 级 · Devil's Advocate: Fiendish Empathy (Fiends must pass WIS save DC 8+CON+PB to attack you or miss); Fire Resistance; Prof in Deception/Intimidation/Persuasion + CON mod (min +1). Infe"
+            "summary": "本职 3 级 · 拥有火焰抗性，邪魔要通过感知豁免才能打中你；还能以附赠动作施放命令术，不消耗法术位。"
           },
           {
             "name": "龙血后裔",
-            "summary": "本职 3 级 · Spellcasting (1/3 Sorcerer, CHA, Arcane Focus): Cantrips 2 (3@10); Prep Spells: 3@3, 4@4–6, 5@7, 6@8–9, 7@10, 8@11–12, 9@13, 10@14–15, 11@16–18, 12@19, 13@20. Slots: 1st: 2@3, 3@4–6"
+            "summary": "本职 3 级 · 用魅力施展术士法术；可花费生命骰重掷法术伤害骰，或把用动作施放的法术改为附赠动作。"
           },
           {
             "name": "神誓者",
-            "summary": "本职 3 级 · Anointed Block: Ally under Block within 5 ft gets +1d4 to attacks & saves. Divine Mandate: 2 Cleric cantrips (WIS); Religion prof + CON mod (min +1); Radiant Resistance."
+            "summary": "本职 3 级 · 为近身盟友格挡时，对方的攻击和豁免可加 1d4；你获得光耀抗性和两个以感知施放的牧师戏法。"
           },
           {
             "name": "夜影魇卫",
-            "summary": "本职 3 级 · Death's Gambit: Dealing damage to Challenge target leaving it below 2×Warden level HP drops it to 0 HP. Grave Keeper: 60 ft Darkvision (+60 ft); Necrotic Resistance; Undead Empathy "
+            "summary": "本职 3 级 · 打击被你挑战的敌人，若伤后生命值低于你守望者等级的两倍，可令其直接降至 0；另有黑暗视觉和黯蚀抗性。"
           },
           {
             "name": "霜誓者",
-            "summary": "本职 3 级 · North Wind: On Block/Challenge vs Large or smaller, pull 10 ft or push up to 10 ft. Polar Acclimation: Cold Resistance; Frozen Weapons (weapon/unarmed deals Cold or normal); Frigid "
+            "summary": "本职 3 级 · 格挡或挑战时，能把大型或更小的敌人拉近或推远；武器和徒手攻击可改为寒冷伤害，也能用减速武器精通。"
           },
           {
             "name": "石心守卫",
-            "summary": "本职 3 级 · Stonewall: On Block while wielding shield, reduce BPS damage to you or ally by shield's AC bonus. Earthshatter: Replace 1 attack: grounded Large or smaller within 5 ft (10 ft@14) ST"
+            "summary": "本职 3 级 · 持盾替自己或盟友格挡时，按盾牌提供的护甲等级加值减免钝击、穿刺和挥砍伤害；也能震地击倒敌人。"
           },
           {
             "name": "风暴哨卫",
-            "summary": "本职 3 级 · Thunderblast: Grasp deals 1d8 Lightning to chosen creatures in aura. Seafarer: Outdoor Lightning/Thunder display; Lightning or Thunder Resistance; Swim speed = Speed."
+            "summary": "本职 3 级 · 用擒束能力时，可令范围内选定的生物受到 1d8 闪电伤害；游泳速度等于移动速度，并能选择闪电或雷鸣抗性。"
           },
           {
             "name": "翠林守护者",
-            "summary": "本职 3 级 · Grasping Vines: Grasp aura is 10 ft for grounded creatures (15 ft@14). Cultivator: Prof in Nature/Stealth/Survival + CON mod (min +1); ignore Difficult Terrain; immune to Spike Grow"
+            "summary": "本职 3 级 · 藤蔓扩大你对地面敌人的擒束范围；你擅长自然、隐匿和求生，无视困难地形，并不受荆棘丛生和植物滋长影响。"
           },
           {
             "name": "猎巫者",
-            "summary": "本职 3 级 · Witchbane Arsenal: Blessed Flask (Magic Action create Holy Water lasting 10 min, 3/LR); Cerulean Medallion (BA detect Celestials/Fey/Fiends/Undead type & location in 30 ft, 3/LR); G"
+            "summary": "本职 3 级 · 用圣水、侦测徽章、怪物图鉴和银磨刀石猎魔；与被你挑战的目标相距 30 尺以内时，对它造成的效果进行豁免有优势。"
           }
         ]
       },
@@ -5622,35 +5622,35 @@
         "subclasses": [
           {
             "name": "指挥官风范",
-            "summary": "本职 1 级 · 获重甲、盾牌、军用武器熟练及开局集结移动（WIS×5 尺）"
+            "summary": "本职 1 级 · 擅长重甲、盾牌和军用武器；战斗开场可指挥集结，移动距离为感知调整值的 5 倍（尺）。"
           },
           {
             "name": "酋长风范",
-            "summary": "本职 1 级 · 获盾牌、军用武器、威吓及狼群冲锋"
+            "summary": "本职 1 级 · 熟练使用盾牌和军用武器，擅长威吓；以狼群冲锋带队抢占战斗位置。"
           },
           {
             "name": "贵族风范",
-            "summary": "本职 1 级 · 获刺剑、长剑、游说，并在 3/9/15 级各 +1 领导骰"
+            "summary": "本职 1 级 · 熟练使用刺剑和长剑，擅长游说；督军 3、9、15 级时各多获得一枚领导骰。"
           },
           {
             "name": "头狼风范",
-            "summary": "本职 1 级 · 获军用武器、求生、草药或毒药工具及潜行伏击准备"
+            "summary": "本职 1 级 · 擅长军用武器和求生，可选草药工具或制毒工具熟练；能在交战前布置潜行伏击。"
           },
           {
             "name": "完人风范",
-            "summary": "本职 1 级 · 获重甲、盾牌、军用武器及先攻 +CHA 与开局临生（CHA+PB）"
+            "summary": "本职 1 级 · 熟练使用重甲、盾牌和军用武器；先攻加上魅力调整值，开战获得等于魅力调整值加熟练加值的临时生命值。"
           },
           {
             "name": "战术家风范",
-            "summary": "本职 1 级 · 获历史/调查、先攻 +INT 且可与 60 尺友军互换先攻"
+            "summary": "本职 1 级 · 擅长历史和调查，先攻加上智力调整值；可和 60 尺内一名盟友交换先攻。"
           },
           {
             "name": "舞者风范",
-            "summary": "本职 1 级 · 表演熟练/专精 + 无甲防御 AC = 10 + DEX + CHA + 优雅进场"
+            "summary": "本职 1 级 · 擅长表演，已有熟练时可获专精；无甲时护甲等级为 10＋敏捷调整值＋魅力调整值，并擅长优雅进场。"
           },
           {
             "name": "恐惧领主风范",
-            "summary": "本职 1 级 · 获重甲、威吓与开局威慑"
+            "summary": "本职 1 级 · 熟练穿戴重甲，擅长威吓；战斗开场以威慑压制敌人。"
           }
         ]
       },
@@ -5663,55 +5663,55 @@
         "subclasses": [
           {
             "name": "古物学者",
-            "summary": "本职 3 级 · Artifact Hoarder (+1 Trinket use/LR) Trinkets: Hateful Arrowhead (Ray of Enfeeblement/Scorching Ray), Warped Prism (Blur/Shield), Razortooth Bandages (Cure Wounds/Inflict Wounds; ad"
+            "summary": "本职 3 级 · 每次长休多一次饰物使用机会；用箭镞削弱敌人或发射灼热射线，用棱镜防身，用绷带治疗或造成伤害。"
           },
           {
             "name": "档案管理员",
-            "summary": "本职 3 级 · Thesis (swap on level-up; free Grimoire spells): Corpus (Jump, Alter Self, Gaseous Form, Fabricate, Passwall), Mentis (Charm Person, Zone of Truth, Major Image, Hallucinatory Terrai"
+            "summary": "本职 3 级 · 选一门关于躯体、心智、死亡或洞察的研究课题，为魔典增加对应法术，升级时可改选；另有侦测魔法和理解语言等饰物。"
           },
           {
             "name": "阴谋论者",
-            "summary": "本职 3 级 · Paranoid Instincts: Adv on Initiative Trinkets: Masonic Charm (BA, 1 min, crit on chosen 10–19 or 20), Three-Headed Coin (Adv on 1 D20 Test), Unfathomable Metal (BA, 5 ft, 1 min, 2d"
+            "summary": "本职 3 级 · 先攻检定有优势；可用护符改变重击点数、用硬币为一次二十面骰检定取得优势，或用异金属灼伤近身敌人。"
           },
           {
             "name": "收容专家",
-            "summary": "本职 3 级 · Cover Story: reroll failed Deception/detected lie (1/SR or LR) Trinkets: Antibell (BA Silence), Black Bag (BA 1 min, 12 non-magical/magical items ≤50 lb in individual Antimagic Fiel"
+            "summary": "本职 3 级 · 说谎失败时可重掷；随身饰物能制造沉默、用防魔夹层收容物件，或追踪遗失物品。"
           },
           {
             "name": "探长",
-            "summary": "本职 3 级 · Uncanny Hunch: +Investigator Lv to INT or WIS (Insight) checks (INT mod/LR) Trinkets: Fogstone Periapt (Misty Step), Glass Medallion (BA self Invisibility), Skeleton's Key (BA silen"
+            "summary": "本职 3 级 · 灵光一闪可把调查员等级加到智力检定或感知（洞悉）检定；饰物还能让你瞬移、隐身或无声开锁。"
           },
           {
             "name": "驱魔人",
-            "summary": "本职 3 级 · Silvered Shield: Medium armor & Shield prof, use INT instead of DEX in Medium armor Trinkets: Consecrated Whetstone (BA Magic Weapon), Gilded Dragon Scale (BA 1 min Resistance to Ac"
+            "summary": "本职 3 级 · 擅长中甲和盾牌，穿中甲时用智力替代敏捷计算护甲等级；饰物可强化武器、提供多种抗性或在命中时追加强酸伤害。"
           },
           {
             "name": "地狱行者",
-            "summary": "本职 3 级 · Fiendish Familiar: free Find Familiar via Rushed Incantation (Imp, Quasit, Pseudodragon; BA Spiteful Distraction gives Disadv) Trinkets: Demon's Eye (BA 120 ft Devil's Sight 1 min),"
+            "summary": "本职 3 级 · 可用急速仪式召来会分散敌人注意的小魔鬼、夸塞魔或伪龙；饰物可看穿魔法黑暗、施展炼狱叱喝或给敌人下咒。"
           },
           {
             "name": "审判官",
-            "summary": "本职 3 级 · Exorcist's Doctrines: free Consecrated Armor (base AC 13 + DEX); Religion reliable-10 Trinkets: Alabaster Balm (BA Lesser Restoration), Hallowed Chalice (BA create up to 5 Holy Wate"
+            "summary": "本职 3 级 · 可免费施展圣化护甲，基础护甲等级为 13＋敏捷调整值；宗教检定有保底，还能做圣水、缓解异常并读出负面情绪。"
           },
           {
             "name": "小侦探",
-            "summary": "本职 3 级 · Animal Sidekick: free Find Familiar via Rushed Incantation (+Goat/Mastiff/Weasel, INT 10, speaks language, +2 skill/tool profs) Trinkets: Bag of Traps (BA conjure+Use up to 5 traps/"
+            "summary": "本职 3 级 · 魔宠能说话，并获得两项技能或工具熟练；你还可用随身饰物布置陷阱、给临时生命值或辨认生物类型。"
           },
           {
             "name": "通灵者",
-            "summary": "本职 3 级 · Foretelling: 2 Portent-style d20s/LR Trinkets: Dead Ringer (Speak with Dead, 1 question), Heptagonal Spectacles (BA See Invisibility), Lucent Mirror (BA 1 min partial Ethereal: 10 f"
+            "summary": "本职 3 级 · 长休后预掷两颗二十面骰，之后用预见结果替换掷骰；饰物能问话亡者、看破隐形，或短暂进入半灵体状态。"
           },
           {
             "name": "间谍",
-            "summary": "本职 3 级 · Bravado: +INT mod (min +1) to Deception & Persuasion Trinkets: Glass Dust (BA 5-ft sphere invisibility cloud 1 rnd), Horn-Rimmed Glasses (BA Disguise Self), Martini Glass (BA Charm "
+            "summary": "本职 3 级 · 以智力强化欺瞒和游说；随身饰物能制造隐形烟幕、改变外貌或魅惑对方。"
           },
           {
             "name": "时间特工",
-            "summary": "本职 3 级 · Borrowed Time: 1/turn extra Action (1 Attack/Dash/Disengage/Hide/Utilize), 2/LR Trinkets: Blank Tablet (Magic Action cure Blinded/Deafened/Paralyzed/Poisoned ≤1 min old), Quicksilve"
+            "summary": "本职 3 级 · 每次长休两次借来额外动作，可攻击一次、疾走、撤离、躲藏或使用物件；饰物还能解除刚发生的数种异常。"
           },
           {
             "name": "退役官",
-            "summary": "本职 3 级 · Trinkets: Biodynamic Quadcorder (BA 30 ft learn type & resistances), Electric Sheep Generator (BA Technical Difficulties + Stuns Constructs CR≤Lv on WIS save even if immune), Interr"
+            "summary": "本职 3 级 · 擅长数据分析和系统入侵；可用随身仪器辨认生物类型及抗性、干扰构装体，或建立测谎场。"
           }
         ]
       },
@@ -5724,63 +5724,63 @@
         "subclasses": [
           {
             "name": "暴政之责",
-            "summary": "本职 3 级 · Diabolic Presence: Intimidation prof + WIS mod bonus Vengeful Reprisal: Radiant damage via Reprisal grants Adv on attacks vs target until end of your next turn. Spells: 3:Bane, Comm"
+            "summary": "本职 3 级 · 擅长威吓；以神圣报复对敌人造成光耀伤害后，对该目标攻击有优势，持续到你的下一回合结束。"
           },
           {
             "name": "真理之责",
-            "summary": "本职 3 级 · Compelling Message: Persuasion prof + WIS mod (min +1) Forewarning: Magic Action warn self/ally within 60 ft (lasts until LR or replaced): consume on hit for +5 AC vs that attack (1"
+            "summary": "本职 3 级 · 擅长游说；可预警 60 尺内的自己或盟友，对方被命中时消耗预警，对这次攻击的护甲等级提高 5。"
           },
           {
             "name": "轻佻之责",
-            "summary": "本职 3 级 · Ne'er-Do-Well: Deception prof + WIS mod (min +1) Sacrificial Shenanigans: On Sacrificial Strike, inflict Disadv on next attack before start of your next turn OR Prone. Spells: 3:Dis"
+            "summary": "本职 3 级 · 擅长欺瞒；牺牲打击命中后，可令目标倒地，或使其在你下一回合开始前的下一次攻击具有劣势。"
           },
           {
             "name": "仁慈之责",
-            "summary": "本职 3 级 · Balm: On Divine Healing, target ally within 60 ft heals 1d8/HD + cure Blinded/Deafened/Poisoned Merciful Healing: No Radiant damage for Burden spells. Spells: 3:Cure Wounds, Protect"
+            "summary": "本职 3 级 · 神圣治疗可为 60 尺内盟友恢复生命，并治愈目盲、耳聋或中毒；施放职责法术无需承受对应的光耀伤害。"
           },
           {
             "name": "匿名之责",
-            "summary": "本职 3 级 · Bonus Profs: Stealth, Thieves' Tools Fade from View: On Initiative, become Invisible until end of next turn (ends on attack/damage/spell; 1/SR or LR, or 5 Radiant). Spells: 3:Disgui"
+            "summary": "本职 3 级 · 获得隐匿和盗贼工具熟练；掷先攻时可隐形，攻击、造成伤害或施法会提前解除。"
           },
           {
             "name": "纷争之责",
-            "summary": "本职 3 级 · Havoc: On melee weapon hit, roll d10 Havoc table (1/SR or LR, or 5 Radiant): 1:toy(1 dmg); 2:heal 5; 3:ignite 5 ft; 4:push both 20 ft; 5:teleport held item 15 ft; 6:Prone; 7:+1d6 Co"
+            "summary": "本职 3 级 · 近战武器命中后可掷十面骰引发纷争，效果可能是推开、传送、治疗、追加伤害、重击等。"
           },
           {
             "name": "终结之责",
-            "summary": "本职 3 级 · Mystical Wisdom: Arcana prof + WIS mod (min +1) Spell Recovery: On SR, regain WIS mod (min 1) Spell Uses (1/LR). Spells: 3:Chromatic Orb, Protection from Evil and Good, Sacred Flame"
+            "summary": "本职 3 级 · 擅长奥秘；每次长休有一次机会在短休时恢复等于感知调整值的施法次数（至少 1 次）。"
           },
           {
             "name": "革命之责",
-            "summary": "本职 3 级 · Revolutionary Spirit: Ranged Reprisal (60 ft); Sacrificial Inspiration (BA, 5 Radiant → Heroic Inspiration to ally in 60 ft). Spells: 3:Command, Heroism; 5:Hold Person, Magic Weapon"
+            "summary": "本职 3 级 · 可对 60 尺内目标发动神圣报复；也能承受 5 点光耀伤害，以附赠动作让范围内盟友获得英雄激励。"
           },
           {
             "name": "赎罪之责",
-            "summary": "本职 3 级 · Redirection: Reaction when visible attacker hits ally within [MISSING RANGE NUMBER: 位于你尺内] → hits you instead (1/SR or LR, or 5 Radiant). Spells: 3:Cure Wounds, Sanctuary; 5:Calm Em"
+            "summary": "本职 3 级 · 看到攻击者命中盟友时，可用反应替盟友承受这次命中；可在休息后使用，也可承受光耀伤害换取额外使用。"
           },
           {
             "name": "飞升之责",
-            "summary": "本职 3 级 · Herculean Surge: BA 1 min, STR & DEX +4 if ≤14 else +2, max 22 (1/SR or LR, or 5 Radiant) Spells: 3:Divine Favor, Heroism; 5:Enhance Ability, Locate Object; 9:Beacon of Hope, Protec"
+            "summary": "本职 3 级 · 以附赠动作临时提高力量和敏捷，原值不高于 14 则加 4，否则加 2，最高 22，持续 1 分钟。"
           },
           {
             "name": "灾厄之责",
-            "summary": "本职 3 级 · Aura of Calamity: Magic Action 10-ft aura (1 min), Acid/Cold/Fire/Lightning/Poison/Thunder; DEX save or Prone + 1d8 (2d8@5, 3d8@11, 4d8@17), half (1/SR or LR, or 5 Radiant). Spells:"
+            "summary": "本职 3 级 · 开启 10 尺灾厄光环并选择伤害类型；敌人未通过敏捷豁免会受伤并倒地，通过仍受一半伤害。"
           },
           {
             "name": "奥德赛之责",
-            "summary": "本职 3 级 · Voyager's Agility: Speed +10 ft (+10 more until EOT when using Sacrifice); use Reprisal on your turn without Reaction. Spells: 3:Expeditious Retreat, Feather Fall; 5:Gust of Wind, M"
+            "summary": "本职 3 级 · 移动速度增加 10 尺，使用牺牲能力的当回合还能再多移 10 尺；自己的回合可不花反应发动神圣报复。"
           },
           {
             "name": "名声之责",
-            "summary": "本职 3 级 · Celebrity: Performance prof + WIS mod (min +1) Starstruck: Cast 1st-level Charm Person with no Radiant, no combat Adv on save. Spells: 3:Charm Person, Unseen Servant; 5:Misty Step, "
+            "summary": "本职 3 级 · 擅长表演；可不承受光耀伤害施放一环魅惑人类，目标也不会因身处战斗而获得豁免优势。"
           },
           {
             "name": "重生之责",
-            "summary": "本职 3 级 · Natural Companion: Cast Find Familiar & Speak with Animals with no HP/use cost. Spells: 3:Entangle, Find Familiar, Goodberry, Shillelagh, Speak with Animals; 5:Pass Without Trace, S"
+            "summary": "本职 3 级 · 施放寻找魔宠和动物交谈不消耗生命值或施法次数；职责法术以自然、动物和重生为主。"
           },
           {
             "name": "觉醒之责",
-            "summary": "本职 3 级 · Psionic Awakening: Magic Action read emotional state in 30 ft; invisible Mage Hand; cast Word of Force 1/SR or LR (no HP/use cost) Mind Mastery: +1 Weapon Mastery (even non-proficie"
+            "summary": "本职 3 级 · 能读取附近生物的情绪、使用隐形法师之手并免费施放力能真言；另可获得并切换一种武器精通。"
           }
         ]
       },
@@ -5793,59 +5793,59 @@
         "subclasses": [
           {
             "name": "暗黑魔法",
-            "summary": "本职 3 级 · Hex: Decay (60 ft, CON save or 1d6 [2d6@5, 3d6@11, 4d6@17] Necrotic ignoring res/imm, repeats EOT) Spells 3:Exhume, Gentle Repose, Hex: Decay, Inflict Wounds, Ray of Enfeeblement; 5"
+            "summary": "本职 3 级 · 用腐朽巫咒对 60 尺内敌人施加持续黯蚀伤害，无视抗性和免疫；伤害骰随女巫等级增加。"
           },
           {
             "name": "鲜血魔法",
-            "summary": "本职 3 级 · Hex: Blood Curse (60 ft, CON save; if damaged & <5 HP [10@5, 15@11, 20@17], drops to 0 HP) Novice Hemomancy (blood replaces non-costed/non-consumed M) Arcane Bloodletting (take 5 un"
+            "summary": "本职 3 级 · 鲜血诅咒：60 尺内目标若未通过体质豁免，受伤后生命值低于 5 点便降至 0；女巫 5、11、17 级时阈值升至 10、15、20。可用血代替无标价且不消耗的施法材料；也可承受 5 点无法减免的黯蚀伤害，把一个施法时间为一个动作的法术改为附赠动作施放，每次长休可用次数等于魅力调整值。"
           },
           {
             "name": "湛蓝魔法",
-            "summary": "本职 3 级 · Blue Magic Duplication: Reaction when hit by/in AoE of 1st–5th spell affecting you → permanently prepare it (2 per level 1–5, max 10, swap within level) Arcane Awareness (free Detec"
+            "summary": "本职 3 级 · 当一至五环法术影响到你时，可用反应复制并永久准备它；每环最多两个。另外能免费侦测魔法并感知附近施法。"
           },
           {
             "name": "芬芳魔法",
-            "summary": "本职 3 级 · Fragrant Aura (Magic Action 30-ft aura 1 min: Adv WIS, wake/anti-Charm/Sleep, or Adv CON; 1/SR or LR or slot) + Smoke Rings Spells 3:Calm Emotions, Color Spray, Enhance Ability, Fog"
+            "summary": "本职 3 级 · 散出 30 尺香氛光环，可选择增强感知或体质豁免，或唤醒伙伴并帮助抵御魅惑和睡眠。"
           },
           {
             "name": "姜饼魔法",
-            "summary": "本职 3 级 · Hex: Sweet Tooth (Touch 1-ft cube object → edible candy 1 rnd) Gingerbread Familiar (10 ft Blindsight, 5-ft distracting aura, HP bonus = 1×Lv) Spells 3:Arcane Lock, Enhance Ability,"
+            "summary": "本职 3 级 · 能把一尺见方的小物件短暂变为糖果；姜饼魔宠具有盲视、能分散附近敌人的注意力，并随你升级获得更多生命值。"
           },
           {
             "name": "苍翠魔法",
-            "summary": "本职 3 级 · Elder Tongue (free Speak with Animals) + Primal Ally (familiar +3×Lv HP) Spells 3:Barkskin, Druidcraft, Entangle, Goodberry, Locate Animals or Plants; 5:Plant Growth, Speak with Pla"
+            "summary": "本职 3 级 · 可免费使用动物交谈；魔宠额外获得等于女巫等级三倍的生命值，法术偏向植物和野兽。"
           },
           {
             "name": "月曜魔法",
-            "summary": "本职 3 级 · Moonsight (+60 ft Darkvision) + Hexlight (1/LR free Moonbeam, modifiable to 1-rnd duration extended by Cackle + moved with Cackle BA) Spells 3:Bane, Darkness, Moonbeam, Sleep, Starr"
+            "summary": "本职 3 级 · 黑暗视觉增加 60 尺；每次长休可免费施放一次月华之光，并能用女巫的咯咯笑延长或移动它。"
           },
           {
             "name": "幻紫魔法",
-            "summary": "本职 3 级 · Hex: Hallucination (60 ft WIS save; Reaction impose Disadv on its D20 Test) Spells 3:Disguise Self, Hex: Hallucination, Invisibility, Silent Image, Suggestion; 5:Hypnotic Pattern, M"
+            "summary": "本职 3 级 · 幻觉巫咒作用于 60 尺内目标；若目标未通过感知豁免，你可用反应使它的一次二十面骰检定具有劣势。"
           },
           {
             "name": "赤红魔法",
-            "summary": "本职 3 级 · Hex: Imperil (60 ft CON save; remove Resistance or downgrade Immunity→Resistance to 1 type for 1 rnd) Spells 3:Burning Hands, Dragon's Breath, Hex: Imperil, Magic Missile, Scorching"
+            "summary": "本职 3 级 · 诅咒 60 尺内敌人；未通过体质豁免时，一种伤害抗性短暂失效，或把该类型的伤害免疫降为抗性，持续一轮。"
           },
           {
             "name": "天穹魔法",
-            "summary": "本职 3 级 · Feathered Heels (Fly = Speed until EOT when casting Hex or slotted spell) + Cushioned Fall (free self Feather Fall) Spells 3:Feather Fall, Fog Cloud, Gust of Wind, Message, Misty St"
+            "summary": "本职 3 级 · 使用巫咒或消耗法术位施法时，可飞行直到回合结束；也能免费对自己施放羽落术。"
           },
           {
             "name": "钢铁魔法",
-            "summary": "本职 3 级 · Martial Training (non-Heavy Martial weapons, Medium armor, Shields) + Soulsteel (BA dismiss familiar into melee weapon until end of next turn, extendable via Cackle: +1d6 Force/Necr"
+            "summary": "本职 3 级 · 擅长中甲、盾牌和非重型军用武器；可把魔宠融入近战武器，使其成为法器，并附加 1d6 力场、黯蚀或光耀伤害。"
           },
           {
             "name": "茶道魔法",
-            "summary": "本职 3 级 · Tasseography (BA roll portent d20 usable within 60 ft until start of next turn, CHA mod/LR) + Tea Ceremonyl [sic] (SR/LR tea for you + 6 allies reduces 1 Exhaustion) Spells 3:Augury"
+            "summary": "本职 3 级 · 以茶叶占卜预掷二十面骰，用结果影响 60 尺内的掷骰；休息时还可用茶仪为自己与至多六名盟友减少一层力竭。"
           },
           {
             "name": "缤纷魔法",
-            "summary": "本职 3 级 · Hex: Musical Interlude (30-ft aura, 1d6 [2d6@5, 3d6@11, 4d6@17] Temp HP) + Animal Friends (Animal Handling prof+CHA mod; pocket-dimension beast pet) Spells 3:Animal Messenger, Color"
+            "summary": "本职 3 级 · 用乐曲为 30 尺内伙伴提供随等级成长的临时生命值；擅长驯兽，还能让小动物待在自己的异次元空间。"
           },
           {
             "name": "纯白魔法",
-            "summary": "本职 3 级 · Remedy (Lv × d6 healing pool, Action [+CHA] or BA, spend up to CHA mod dice/use, 60 ft, regain all/LR) Spells 3:Bless, Cure Wounds, Lesser Restoration, Prayer of Healing, Spare the "
+            "summary": "本职 3 级 · 拥有女巫等级个六面骰的治疗骰池，可用动作或附赠动作为 60 尺内伙伴治疗；用动作可额外加魅力调整值，长休补满骰池。"
           }
         ]
       },
@@ -5858,39 +5858,39 @@
         "subclasses": [
           {
             "name": "情圣",
-            "summary": "本职 3 级 · Charmer: Prof Deception & Persuasion (use INT); brew Philter of Love for 1 reagent. Pheromone Bomb [Formula]: No dmg, WIS save, Charmed until start of next turn or damaged."
+            "summary": "本职 3 级 · 用智力施展欺瞒和游说；可消耗试剂配制爱情灵药，或扔出不伤人的费洛蒙炸弹，魅惑未通过感知豁免的目标。"
           },
           {
             "name": "药剂师",
-            "summary": "本职 3 级 · Physician's Studies: Prof Medicine + INT mod (min +1). Painkiller Bomb [Formula]: No dmg, grants Temp HP = Alchemist Lv (INT mod/LR, min 1); Empowered Bomb adds +1d10 Temp HP/reagen"
+            "summary": "本职 3 级 · 以智力强化医药；止痛炸弹不造成伤害，改为提供等于炼金术士等级的临时生命值，还可花试剂强化。"
           },
           {
             "name": "疯狂炸弹人",
-            "summary": "本职 3 级 · Blasting Specialty: Bombs deal double dmg to objects/structures. Black Powder Bomb [Formula]: d12 dmg dice; fire resistance ignored, fire immunity -> resistance (INT mod/LR, min 1)."
+            "summary": "本职 3 级 · 炸弹对物件和建筑伤害翻倍；黑火药炸弹改用十二面骰，无视火焰抗性，并将火焰免疫视为抗性。"
           },
           {
             "name": "突变学者",
-            "summary": "本职 3 级 · Bonus Proficiencies: Acrobatics or Athletics. Mutagens: BA, 1 min (until replaced): STR +3 (cap 23) + natural weapon Unarmed Strike 1d8 + STR/DEX B/P/S; or DEX +3 (cap 23) + speed +"
+            "summary": "本职 3 级 · 以附赠动作选用突变剂：增强力量与徒手打击、增强敏捷与移动，或增强体质并获得临时生命值。"
           },
           {
             "name": "泥怪牧者",
-            "summary": "本职 3 级 · Ooze Resilience: Acid resistance; oozes attacking you make WIS save vs Alchemist DC or miss (immune 24h on success). Slime Bomb [Formula]: No dmg, coated targets cannot take BA, Das"
+            "summary": "本职 3 级 · 拥有强酸抗性，泥怪要通过感知豁免才打得中你；黏液炸弹可限制附赠动作、疾走、撤离和闪避，目标可用动作清理。"
           },
           {
             "name": "色彩师",
-            "summary": "本职 3 级 · Painter: Painter's Supplies prof + INT mod (min +1); create 1 gal pigment on SR/LR. Paint Bombs: Free formula; duration extended to end of next turn; choose color -> target takes +1"
+            "summary": "本职 3 级 · 擅长绘画，可在休息时制作颜料；颜料炸弹按所选颜色给目标附加一种伤害，如蓝色寒冷、红色火焰或黄色闪电。"
           },
           {
             "name": "共鸣师",
-            "summary": "本职 3 级 · Playback Device: Record 1 min sounds, store 8h, 3× volume (100+ GP on SR/LR to replace). Conical Bomb [Formula]: Thunder dmg, 10-ft cone (+5 ft/reagent), CON save."
+            "summary": "本职 3 级 · 随身装置能录音、保存并放大播放；锥形炸弹造成雷鸣伤害，范围可以花试剂扩大。"
           },
           {
             "name": "毒匠",
-            "summary": "本职 3 级 · Poisoner: Free Alchemy of Poison discovery ignoring L5 prereq (cannot replace). Laughing Gas Bombs: Free formula; d10 dice; nat 1 on Explode save -> Prone & speed 0 until start of y"
+            "summary": "本职 3 级 · 可提前学会毒药炼金术；笑气炸弹改用十面骰，目标豁免掷出自然 1 时倒地，且短暂无法移动。"
           },
           {
             "name": "异种炼金师",
-            "summary": "本职 3 级 · Xenobiology: Prof Arcana/Nature/Medicine; Adv on checks to ID/study monsters. Mad Scientist: 2 Common/Uncommon Monstrous Grafts; no HD loss or recovery time; use INT for graft unarm"
+            "summary": "本职 3 级 · 擅长辨认怪物并获得两项低稀有度的怪物移植；睡眠炸弹能先使敌人失能，若再次豁免失败则陷入昏迷。"
           }
         ]
       },
@@ -5903,35 +5903,35 @@
         "subclasses": [
           {
             "name": "精神师",
-            "summary": "本职 1 级 · Advanced Psychology: Eldritch Blast + Arcana. Spells: L1 Charm Person, Tasha's Hideous Laughter"
+            "summary": "本职 1 级 · 研究心智，获得奥秘熟练和魔能爆；起始法术包括魅惑人类和塔莎狂笑术。"
           },
           {
             "name": "化学家",
-            "summary": "本职 1 级 · Chemical Compound: Alchemist's Supplies, Fire Bolt + 1 Wizard Evocation cantrip. Spells: L1 Burning Hands, Grease"
+            "summary": "本职 1 级 · 擅长炼金工具，学会火焰箭并额外选一个法师塑能戏法；起始法术包括燃烧之手和油腻术。"
           },
           {
             "name": "驱邪师",
-            "summary": "本职 1 级 · Spiritual Study: Heavy armor, Religion, holy symbol focus, 1 Cleric cantrip. Spells: L1 Bless, Protection from Evil and Good 5.5E UA Major Rework (168706.0): L3 Spiritual Study (Hea"
+            "summary": "本职 1 级 · 获重甲和宗教熟练，可用圣徽施法并选一个牧师戏法；起始法术包括祝福术和防护善恶。"
           },
           {
             "name": "突变者",
-            "summary": "本职 1 级 · Natural Philosophy: Alchemist's Supplies + Herbalism/Poisoner's, 2 languages, Nature. Spells: L1 Jump, Toxic Shield"
+            "summary": "本职 1 级 · 擅长炼金与自然，可再选草药或制毒工具并习得两门语言；起始法术包括跳跃术和毒性护盾。"
           },
           {
             "name": "病原师",
-            "summary": "本职 1 级 · Plague Proficiency: Chill Touch, Herbalism Kit. Spells: L1 Infect, Inflict Wounds"
+            "summary": "本职 1 级 · 专研疫病，获得草药工具熟练和冻寒之触；起始法术包括侵染术和致伤术。"
           },
           {
             "name": "掘坟人",
-            "summary": "本职 1 级 · Spark of Life: Shocking Grasp, Spare the Dying. Spells: L1 False Life, Inflict Wounds"
+            "summary": "本职 1 级 · 用电火花维系生命，掌握电爪和维生术；起始法术包括虚假生命和致伤术。"
           },
           {
             "name": "电磁学家",
-            "summary": "本职 3 级 · Galvanic Studies: Shocking Grasp (30 ft range). Spells: L1 Shocking Blast, Thunderwave Create Conductor, Shatter Electric Charges: Gain 1 charge when dealing Lightning/Thunder dmg w"
+            "summary": "本职 3 级 · 可在 30 尺内使用电爪；用药剂师戏法造成闪电或雷鸣伤害会积蓄电荷，最多三层，电荷用于电流技法。"
           },
           {
             "name": "植物学家",
-            "summary": "本职 3 级 · Green Thumb: 2 Druid cantrips + Animal Handling/Nature/Survival. Spells: L1 Entangle, Blood Thorns Barkskin, Spike Growth Awaken Seedling: Action, summon Small plant within 10 ft (1"
+            "summary": "本职 3 级 · 掌握两个德鲁伊戏法，擅长自然生存；还能召唤幼苗并指挥它拉拽束缚、散布毒孢子或以自身生命治疗伙伴。"
           }
         ]
       },
@@ -5944,23 +5944,23 @@
         "subclasses": [
           {
             "name": "超绝分会",
-            "summary": "本职 3 级 · Counter Strike: If Weapon Parry reduces dmg to 0, make 1h melee attack in reach (auto-crit if stunned); spending Adrenaline on an Art grants Adv on next weapon attack until end of n"
+            "summary": "本职 3 级 · 武器格挡把伤害降到 0 时可立刻用单手近战武器反击；轻甲或无甲且不持盾时，移动更快，敌人借机攻击你有劣势。"
           },
           {
             "name": "异端分会",
-            "summary": "本职 3 级 · Heretic Magic: 1/3 Pact-style INT casting (2->3 cantrips at L10; 2->9 Warlock spells prepared; 1->2 Pact slots at L5, scaling 1st->4th lv at L19). Arcane Arts: Eldritch Invocations "
+            "summary": "本职 3 级 · 以智力使用魔契式施法和魔能祈唤；施法后可消耗激斗点，以附赠动作追加一次武器攻击。"
           },
           {
             "name": "劫掠分会",
-            "summary": "本职 3 级 · Path of Gore: Free Great Cleave Finisher (Two-Handed melee hit -> spend all dice, 10 ft reach, +1 Momentum Die dmg, cleave to dice spent adjacent targets; recover 1 pt per kill). Ma"
+            "summary": "本职 3 级 · 用双手近战武器提升架势骰，命中后可消耗全部骰子发动横扫，击杀敌人可回收激斗点；中甲可用体质计算护甲加值。"
           },
           {
             "name": "救赎分会",
-            "summary": "本职 3 级 · Art of Salvation: Free Prayer of Salvation Art (BA + 1 pt, you & ally within 60 ft heal 1 Momentum Die + equal Temp HP). Savior's Focus: Ally drops to 0 HP -> gain 1 pt (1/min)."
+            "summary": "本职 3 级 · 可花激斗点，以附赠动作为自己和 60 尺内盟友同时治疗并提供等量临时生命值；队友倒下时可回收激斗点。"
           },
           {
             "name": "染赤分会",
-            "summary": "本职 3 级 · Vital Consumption: Sanguine DC 8+PB+INT/CON. Free Blood Drain Finisher (BA, 15 ft CON save, deal sum of dice Necrotic, half on save; heal half dmg dealt, overflow as Temp HP; Bloodi"
+            "summary": "本职 3 级 · 消耗骰子发动吸血终结技：伤害取决于所掷骰点，并按实际伤害的一半疗伤；自身陷入重伤时可恢复激斗点与架势骰。"
           }
         ]
       }

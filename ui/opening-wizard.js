@@ -6282,8 +6282,20 @@ function buildCompanionAiMessages(person, idea, action, section, catalog, draft,
   if (fields.includes('relationship')) catalogHints.relationships = cfg.relationships.map(item => item.id);
   if (fields.includes('abilities')) catalogHints.abilities = rules.abilities.standardArray;
   if (fields.includes('skills')) catalogHints.skills = named(rules.skills);
-  if (fields.includes('spellIds') || fields.includes('featChoices')) catalogHints.spells = rules.spellsAndFeatures
-    .filter(openingSpellAllowed).map(({ id, name, classes, category, subclasses }) => [id, name, classes, category, subclasses ?? []]);
+  if (fields.includes('spellIds') || fields.includes('featChoices')) {
+    const all = rules.spellsAndFeatures.filter(openingSpellAllowed);
+    const fixedCareer = person.className && !fields.includes('className') && !fields.includes('subclass');
+    const currentBuild = companionOpeningDraft(person,draft,catalog);
+    const byEligibility = new Map();
+    for (const spell of all) {
+      if (fixedCareer && !fields.includes('featChoices') && !openingCompanionSpellAllowed(spell,currentBuild,catalog)) continue;
+      const group = JSON.stringify([spell.classes,spell.category,spell.subclasses ?? []]);
+      if (!byEligibility.has(group)) byEligibility.set(group, []);
+      byEligibility.get(group).push([spell.id,spell.name]);
+    }
+    catalogHints.spells = [...byEligibility].map(([key,entries]) => [...JSON.parse(key),entries]);
+    catalogHints.法术表格式 = '每组：[职业列表，类别，子职限制，[[ID, 名称],…]]；没有对应资格不要填写。';
+  }
   if (fields.includes('featIds') || fields.includes('featChoices')) {
     catalogHints.feats = rules.featsCatalog.map(({ id, name, cost }) => [id, name, cost]);
     catalogHints.featChoices = rules.featSubChoices;
@@ -7976,6 +7988,42 @@ function enhanceSubclassPicker(select,labelText='子职选择') {
 }
 
 let editingCompanionId = '';
+const companionResumeKey = () => chatKey ? `bg3-tabletop-mvu:partner-editor:v1:${chatKey}` : '';
+function rememberCompanionView(id) {
+  if (!companionResumeKey()) return;
+  try {
+    if (id) window.sessionStorage?.setItem(companionResumeKey(),id);
+    else window.sessionStorage?.removeItem(companionResumeKey());
+  } catch { /* Browser may block session storage. The current editor still works. */ }
+}
+function restoreCompanionView() {
+  if (!companionResumeKey() || !openingIsCurrent() || session.archive) return false;
+  let id;
+  try { id = window.sessionStorage?.getItem(companionResumeKey()); } catch { return false; }
+  if (!id) return false;
+  const index = catalog.steps.findIndex(item => item.id === 'relations');
+  if (index < 0 || !session.draft.customCompanions.some(item => item.id === id && item.build && !item.legacyParked)) {
+    rememberCompanionView('');
+    return false;
+  }
+  portalOpen = false;
+  step = index;
+  peopleTab = 'companion';
+  editingCompanionId = id;
+  return true;
+}
+function companionAiAnchor(id, previous) {
+  const getAnchor = () => {
+    if (lifecycle.signal.aborted || !openingIsCurrent() || editingCompanionId !== id ||
+      el('opening-builder')?.getAttribute('data-page') !== 'companion') return null;
+    return el('inline-ai-companion') ?? el('form-companion');
+  };
+  const anchor = getAnchor();
+  if (!anchor) return;
+  if (!previous) return anchor;
+  anchor.focus?.({preventScroll:true});
+  anchor.scrollIntoView?.({block:'nearest',behavior:'instant'});
+}
 let companionGearTab = 0;
 let companionSerial = 0;
 const companionPolish = new Map();
@@ -8587,6 +8635,7 @@ function syncInlineAiBars() {
 function renderInlineAi(target, { id, title, hint, placeholder, actions, targetPicker, readIdea, writeIdea }) {
   const box = make('section');
   box.id = id;
+  if (id === 'inline-ai-companion') box.tabIndex = -1;
   box.className = 'inline-ai-box';
   box.setAttribute('aria-label', title);
 
@@ -9311,12 +9360,16 @@ function render() {
   el('step-title').setAttribute('data-step-index', String(step + 1).padStart(2, '0') + ' / ' + catalog.steps.length);
   const target = el('step-content');
   inlineAiBars = [];
-  target.replaceChildren();
+  if (!companion) target.replaceChildren();
   target.disabled = session.busy;
   const renderSteps = [renderOriginV5, renderPersonaV5, renderCharacterOnly, renderSpellsV5, renderAbilitiesV5, renderTraitsV5,
     renderGearV5, renderRelationsV5, renderCampaign, renderPreview];
-  if (companion) renderCompanionEditor(target, session.draft, companion);
-  else {
+  if (companion) {
+    // Build off-screen so the host iframe never observes an empty companion view.
+    const content = document.createDocumentFragment();
+    renderCompanionEditor(content, session.draft, companion);
+    target.replaceChildren(content);
+  } else {
     renderSteps[step](target, session.draft);
     renderOverview();
   }
@@ -9331,6 +9384,7 @@ function render() {
   el('manual').hidden = !manual;
   el('manual-text').value = manual;
   setText('feedback', feedback);
+  rememberCompanionView(companion?.id);
 }
 
 const completedSteps = new Set();
@@ -9607,7 +9661,8 @@ function mountAiAssist() {
         companionIdeas.delete(undefined);
       }
       if (action === 'companion_polish') companionPolish.delete(id);
-      render();
+      // The selected editor already exists; don't tear it down while starting a request.
+      if (!options.companionId) syncInlineAiBars();
     }
     const original = session.draft;
     if (!models && !companionAction && !gearAction && action !== 'create_relation') {
@@ -9632,7 +9687,8 @@ function mountAiAssist() {
         : buildAiAssistMessages(original, idea, action, catalog, options);
       const generationId = `bg3-opening-${globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random()}`;
       const result = await runAiAssist(selected, { messages, signal: controller.signal, models,
-        generateRaw: raw, stopGenerationById: stop, generationId });
+        generateRaw: raw, stopGenerationById: stop, generationId,
+        timeout: companionAction && ['companion_all','companion_empty'].includes(action) ? 180000 : 45000 });
       if (controller.signal.aborted || lifecycle.signal.aborted || activeKey() !== chatKey || session.archive || session.busy) return;
       if (models) {
         const optionsNode = el('ai-model-options');
@@ -9666,6 +9722,7 @@ function mountAiAssist() {
         }
         const labels = { ...companionLabels,...companionCopy(catalog).labels };
         const summary = updatedFields.map(field => labels[field]).join('、');
+        const priorAnchor = companionAiAnchor(target.id);
         if (action === 'companion_polish') {
           companionPolish.set(target.id, { original:target, preview:person, fields:updatedFields });
           render();
@@ -9674,6 +9731,7 @@ function mountAiAssist() {
           patchCompanion(target.id,person);
           tell(`${person.name || '未命名伙伴'}已填入${summary}。可逐项修改，再确认档案。`);
         }
+        if (priorAnchor) window.requestAnimationFrame(() => companionAiAnchor(target.id, priorAnchor));
         return;
       }
       if (['mode', 'origin', 'scene', 'className'].some(field => current[field] !== original[field])) {
@@ -9715,7 +9773,9 @@ function mountAiAssist() {
     } catch (error) {
       if (request === controller && !lifecycle.signal.aborted) {
         const safeMessage=redactAiKey(error.message || '生成失败，请重试。',selected.key.trim());
-        tell(safeMessage); if(gearAction)options.gearStatus?.(controller.signal.aborted?'已取消生成。':safeMessage);
+        const timedOut = companionAction && /请求超时|HTTP (?:408|504)|网关超时/.test(safeMessage);
+        tell(timedOut ? '伙伴生成超时，草稿已保留。可用「仅补全本步空白项」分步生成；系统不会自动重试。' : safeMessage);
+        if(gearAction)options.gearStatus?.(controller.signal.aborted?'已取消生成。':safeMessage);
       }
     } finally {
       if (request === controller) {
@@ -9845,7 +9905,9 @@ if (openingFloor) {
   el('opening-portal').before(portraitSettings);
   const syncPortraitSettings = bg3Portrait.mountControl(document,portraitSettings,portraits['影心']);
   bg3Portrait.listen(()=>{syncPortraitSettings();render();},lifecycle.signal);
+  const resumedCompanion = restoreCompanionView();
   render();
+  if (resumedCompanion) window.requestAnimationFrame(() => companionAiAnchor(editingCompanionId, true));
   probeBook();
 } else {
   el('opening-wizard').hidden = true;
