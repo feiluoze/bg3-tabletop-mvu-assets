@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.3.0-cdn.5",
+  "releaseTag": "v1.3.0-cdn.6",
   "cardVersion": "1.3.0",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -521,7 +521,7 @@
       "bytes": 3920
     },
     "ui/status-hud.css": {
-      "bytes": 61220
+      "bytes": 63854
     },
     "ui/status-hud.js": {
       "bytes": 925758
