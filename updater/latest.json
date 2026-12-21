@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.6",
-  "componentsPath": "updater/releases/v1.3.0-cdn.6/components.json",
-  "componentsSha256": "af9a53e817c82d4d61d6448f0366a9b145c259f1a894065d04a348d1767e354d",
+  "release": "v1.3.0-cdn.7",
+  "componentsPath": "updater/releases/v1.3.0-cdn.7/components.json",
+  "componentsSha256": "2fe37bb412320dd899ada2cb71260faa7fe7787387b6945df05ef36531f2c2f3",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -60,7 +60,11 @@
     "v1.3.0-cdn.6": {
       "componentsPath": "updater/releases/v1.3.0-cdn.6/components.json",
       "componentsSha256": "af9a53e817c82d4d61d6448f0366a9b145c259f1a894065d04a348d1767e354d"
+    },
+    "v1.3.0-cdn.7": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.7/components.json",
+      "componentsSha256": "2fe37bb412320dd899ada2cb71260faa7fe7787387b6945df05ef36531f2c2f3"
     }
   },
-  "summary": "提高「熟练来源与最终熟练」面板可读性：羊皮纸深墨字、夜间浅字，统一中文无衬线字体。熟练规则、世界书和存档不变。"
+  "summary": "开局定制装备可直接选择手套、靴子等部位，奇物可登记到对应饰品槽；保留熟练面板清晰字体。世界书与存档结构不变。"
 }
