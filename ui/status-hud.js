@@ -1,3 +1,382 @@
+/* Candidate UI: never calls the model, writes MVU, or resolves an action itself. */
+(function(root){
+'use strict';
+const MODE={narrative:'叙事战斗',manual:'本地手动',auto:'本地自动'};
+const TIMING={action:'每次行动后',round:'每轮结束后',end:'仅战斗结束后'};
+const ABILITY={str:'力量',dex:'敏捷',con:'体质',int:'智力',wis:'感知',cha:'魅力'};
+const DAMAGE={bludgeoning:'钝击',piercing:'穿刺',slashing:'挥砍',fire:'火焰',cold:'寒冷',lightning:'闪电',acid:'强酸',poison:'毒素',psychic:'心灵',necrotic:'黯蚀',radiant:'光耀',force:'力场',thunder:'雷鸣'};
+const OUTCOME={victory:'胜利',defeat:'战败',fled:'撤退',retreat:'撤退',truce:'停战',interrupt:'已中断'};
+const KIND={action:'动作',bonus:'附赠动作',reaction:'反应',free:'自由',move:'移动',ruling:'裁定',passive:'被动'};
+const nameOf=x=>x?.name??x?.label??x?.id??'未命名';
+const actorList=s=>Array.isArray(s?.actors)?s.actors:Object.values(s?.actors??{});
+const options=o=>Object.entries(o);
+const emptyEnemy=()=>({name:'',count:1,hp:'',currentHp:'',ac:'',initiative:0,speed:30,position:30,attackBonus:'',dice:'',damageType:'slashing',range:5,rewardXP:0});
+const actorName=(s,id)=>nameOf(actorList(s).find(a=>a.id===id)??{name:id});
+let commandCounter=0;
+function id(){return root.crypto?.randomUUID?.()??('combat-ui-'+Date.now()+'-'+(++commandCounter));}
+function mount(element, host){
+ if (!element||typeof host?.getView!=='function') throw new TypeError('战斗面板需要有效容器与状态适配器。');
+ const doc=element.ownerDocument, panel=doc.createElement('section');
+ panel.className='bg3c-pane';panel.setAttribute('aria-label','本地战斗');element.append(panel);
+ const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n;};
+ let dead=false,busy=false,hostBusy=false,error='',lastPreference='',prefDraft=null,partySel=new Map(),partyPositions=new Map(),enemies=null,environment='',rewardXP=0,rewardGold=0;
+ let displayedSeq, runningSeq;
+ let selected='',chosen=new Set(),choice={},freeText='',featureId='',ruling=null,moveTo=null,lastTurn='',lastBattle='',logOpen=false,detailsOpen=false;
+ const dispatch=cmd=>host.dispatch({id:id(),seq:runningSeq,...cmd});
+ const grid=(...ns)=>box('bg3c-grid',...ns), row=(...ns)=>box('bg3c-actions',...ns);
+ function box(cls,...ns){const b=el('div',null,cls);b.append(...ns.filter(Boolean));return b;}
+ function run(work){
+   if(dead||busy||hostBusy)return;
+   runningSeq=displayedSeq;busy=true;error='';render();
+   Promise.resolve().then(work).catch(e=>{error=e?.message||'操作未能完成，请重试。';}).finally(()=>{runningSeq=undefined;busy=false;render();});
+ }
+ function btn(text,action,{primary=false,off=false,rerender=true,title=''}={}){
+   const b=el('button',text,primary?'bg3c-primary':null);b.type='button';b.disabled=Boolean(off||busy||hostBusy);
+   if(title)b.title=title;
+   b.onclick=()=>{if(rerender)run(action);else action();};
+   return b;
+ }
+ function tagged(target,label,input) {
+   const lab=el('label');lab.append(el('span',label),input);if(target)target.append(lab);return lab;
+ }
+ function select(label,rows,value,save,off=false){
+   const n=el('select');for(const [key,title] of rows){const opt=el('option',title);opt.value=String(key);n.append(opt);}
+   n.value=String(value??'');n.disabled=Boolean(off||busy||hostBusy);n.onchange=()=>save(n.value);return tagged(null,label,n);
+ }
+ function field(label,value,save,{type='text',min,max,step,maxLength=120,placeholder=''}={}){
+   const n=el(type==='textarea'?'textarea':'input');if(type==='textarea')n.rows=3;else n.type=type;
+   n.value=value??'';n.disabled=busy||hostBusy;
+   if(type==='number'){if(min!==undefined)n.min=String(min);if(max!==undefined)n.max=String(max);if(step!==undefined)n.step=String(step);}else n.maxLength=maxLength;
+   if(placeholder)n.placeholder=placeholder;
+   n.oninput=()=>save(n.value);return tagged(null,label,n);
+ }
+ function check(text,checked,save){
+   const lab=el('label',null,'bg3c-check');const b=el('input');b.type='checkbox';b.checked=checked;b.disabled=busy||hostBusy;b.onchange=()=>save(b.checked);lab.append(b,doc.createTextNode(text));return lab;
+ }
+ function note(text){return el('p',text,'bg3c-dim');}
+ function section(title,...contents){const s=el('section',null,'bg3c-block');s.append(el('h4',title),...contents.filter(Boolean));return s;}
+ function numeric(v,label,min,max,allowFloat=false) {
+   if(v==='')throw new Error('请填写'+label+'。');const x=Number(v);
+   if(!Number.isFinite(x)||(!allowFloat&&!Number.isInteger(x))||x<min||x>max)throw new Error(label+'超出范围。');
+   return x;
+ }
+ function adaptEnemy(e,i){
+   const a=e.attack??{};
+   return {
+     ...emptyEnemy(),...e,name:e.name??e.名称??'',
+     hp:e.hp?.max??e.maxHp??e.生命值?.最大??e.hp??'',currentHp:e.hp?.current??e.生命值?.当前??(Number.isFinite(e.hp)?e.hp:''),
+     ac:e.ac??e.护甲等级??'',initiative:e.initiative??e.先攻修正??0,
+     attackBonus:e.attackBonus??a.bonus??'',dice:e.dice??a.dice??'',damageType:e.damageType??a.damageType??'slashing',
+     range:e.range??a.range??5,position:e.position??30
+   };
+ }
+ function newSetup(view){
+   const e=view.encounter??{};
+   enemies=(e.enemies??(Array.isArray(e)?e:[])).slice(0,24).map(adaptEnemy);
+   if(!enemies.length)enemies=[emptyEnemy()];
+   rewardXP=e.reward?.xp??0;rewardGold=e.reward?.gold??0;environment=typeof e.environment==='string'?e.environment:'';
+   partySel=new Map((view.party??[]).filter(x=>!!x).map(a=>[a.id,true]));
+   partyPositions=new Map((view.party??[]).filter(x=>!!x).map(a=>[a.id,a.position??0]));
+ }
+ function prefs(view){
+   const found=view.preferences??{};
+   const key=(view.snapshot?.id??'')+':'+JSON.stringify(found);
+   if(lastPreference!==key){prefDraft={mode:found.mode??'narrative',narration:found.narration??'end'};lastPreference=key;}
+   return prefDraft;
+ }
+ function preferenceFields(view,active){
+   const p=prefs(view);
+   const mode=select('战斗模式',options(MODE),p.mode,value=>{
+      if(active)return;
+      const next={mode:value,narration:value==='auto'?'end':p.narration};prefDraft=next;
+      run(()=>host.setPreferences?.(next));
+   },active||Boolean(view.readOnly));
+   const frequency=select('AI 演绎频率',options(TIMING),view.snapshot?.narration??p.narration,value=>{
+     const next={mode:view.snapshot?.mode??p.mode,narration:value};prefDraft=next;
+     run(()=>host.setPreferences?.(next));
+   },Boolean(view.readOnly)||(!host.setPreferences&&active));
+   return grid(mode, frequency);
+ }
+ function createEncounter(view) {
+   if(!enemies)newSetup(view);
+   const p=prefs(view);
+   if(p.mode==='narrative')return note('沿用原有文本战斗与 MVU 结算。切换为本地手动或自动后，可以编排遭遇。');
+   const party=view.party??[], allies=el('fieldset');allies.append(el('legend','参战队伍'));
+   for(const a of party){
+     if(!partySel.has(a.id))partySel.set(a.id,true);
+     allies.append(grid(check(nameOf(a)+' · HP '+(a.hp??'—')+'/'+(a.maxHp??'—')+' · AC '+(a.ac??'—'),partySel.get(a.id),value=>{partySel.set(a.id,value);render();}),partySel.get(a.id)?field(nameOf(a)+' · 初始位置（尺）',partyPositions.get(a.id)??a.position??0,val=>partyPositions.set(a.id,val),{type:'number',min:-10000,max:10000}):null));
+   }
+   if(!party.length)allies.append(note('尚无可用队伍：须从有效楼层加载已建好的角色。'));
+   const list=el('div',null,'bg3c-grid');
+   enemies.forEach((e,i)=>{
+     const b=el('fieldset');b.append(el('legend','敌人 '+(i+1)));
+     const f=(key,label,opts)=>field(label,e[key],x=>{e[key]=x;},opts);
+     const number=(key,label,min,max,step=1)=>f(key,label,{type:'number',min,max,step});
+     b.append(grid(f('name','名称',{maxLength:60}),number('count','数量',1,12),number('hp','最大生命',1,5000),number('currentHp','当前生命（留空为满血）',1,5000),number('ac','护甲等级',1,35),number('initiative','先攻修正',-20,50),number('position','初始位置（尺）',-10000,10000),number('speed','移动速度（尺）',0,300),number('attackBonus','攻击修正',-20,50),f('dice','武器伤害骰',{placeholder:'例如 1d6+2',maxLength:22}),select('伤害类型',options(DAMAGE),e.damageType,x=>e.damageType=x),number('range','攻击射程（尺）',5,1200)));
+     if(e.requireAttackReview&&!e.dice)b.append(note('原遭遇只记生命、护甲和先攻结果。开战前请填写这名敌人的攻击加值、伤害骰。'));
+     if(e.notes)b.append(note(e.notes));
+     b.append(btn('移除此敌人',()=>{enemies.splice(i,1);render();},{off:enemies.length<2,rerender:false}));list.append(b);
+   });
+   const add=row(btn('添加敌人',()=>{enemies.push(emptyEnemy());render();},{off:enemies.length>=24,rerender:false}),view.encounter?btn('重新载入已有遭遇',()=>{newSetup(view);render();},{rerender:false}):null);
+   const submit=btn('确认参战并掷先攻',async()=>{
+     const actors=party.filter(a=>partySel.get(a.id)).map(a=>({...a,position:numeric(partyPositions.get(a.id)??a.position??0,'队伍初始位置',-10000,10000)}));if(!actors.length)throw Error('至少选择一位参战角色。');
+     const payload=[];for(const [index,e] of enemies.entries()){
+       const name=e.name.trim();if(!name)throw Error('请输入第 '+(index+1)+' 组敌人的名称。');
+       const maxHp=numeric(e.hp,'最大生命',1,5000),hp=e.currentHp===''?maxHp:numeric(e.currentHp,'当前生命',1,maxHp),ac=numeric(e.ac,'护甲等级',1,35),count=numeric(e.count,'敌人数量',1,12);
+       const dice=e.dice.trim();if(!/^\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?$/i.test(dice))throw Error('武器伤害请写成 1d6+2 的格式。');
+       const attack={...(e.attack??{}),bonus:numeric(e.attackBonus,'攻击修正',-20,50),dice,damageType:e.damageType,range:numeric(e.range,'射程',5,1200)};
+       const common={...e,name,side:'enemy',hp,maxHp,ac,initiative:numeric(e.initiative,'先攻',-20,50),position:numeric(e.position,'初始位置',-10000,10000),speed:numeric(e.speed,'移动速度',0,300),attack};
+       for(let index=0;index<count;index++)payload.push({...common,id:count===1&&e.id?String(e.id):'enemy-'+id(),name:count>1?name+' '+(index+1):name,count:1});
+     }
+     if(payload.length>24)throw Error('候选版一次最多支持 24 位敌人。');
+     await host.start({actors,partyIds:actors.map(a=>a.id),partyPositions:Object.fromEntries(actors.map(a=>[a.id,a.position])),enemies:payload,environment:environment.trim(),mode:p.mode,narration:p.narration,reward:{xp:numeric(rewardXP,'经验奖励',0,100000),gold:numeric(rewardGold,'金币奖励',0,100000)}});
+   },{primary:true,off:!party.length||!host.start||Boolean(view.readOnly)});
+   return section('确认遭遇',note('沿用当前队伍面板。编辑敌人和环境后再开战；位置以尺计。'),allies,list,add,field('环境与障碍（选填）',environment,x=>environment=x,{type:'textarea',maxLength:600}),grid(field('胜利经验奖励',rewardXP,x=>rewardXP=x,{type:'number',min:0,max:100000}),field('胜利金币奖励',rewardGold,x=>rewardGold=x,{type:'number',min:0,max:100000})),row(submit));
+ }
+ function statusOf(a){
+   const conditions=Array.isArray(a.effects)?a.effects:Object.values(a.conditions??{});
+   return [a.status==='dead'?'死亡':a.status==='retreated'?'已撤退':a.status==='stable'?'稳定':a.status==='down'?'倒地':null,
+     a.concentrating?'维持专注':null,
+     ...conditions.map(v=>typeof v==='string'?v:({restrained:'束缚',prone:'倒地',poisoned:'中毒',stunned:'震慑',frightened:'恐慌',dodge:'闪避',disengage:'撤离',bless:'祝福',shield:'护盾'})[v.kind]??nameOf(v))].filter(Boolean).join(' · ')||'正常';
+ }
+ function stats(s,a,now){
+   const item=el('div',null,'bg3c-card');if(a.id===now?.id)item.setAttribute('aria-current','true');
+   const current=Number.isFinite(a.hp)?a.hp:0,max=Number.isFinite(a.maxHp)?Math.max(1,a.maxHp):1;
+   const meter=el('progress');meter.max=max;meter.value=current;meter.setAttribute('aria-label',nameOf(a)+' 生命值');
+   item.append(el('strong',nameOf(a)),el('div',a.side==='enemy'?'敌方':'我方',a.side==='enemy'?'bg3c-foe':'bg3c-friend'),
+     el('div','HP '+current+'/'+max+(a.tempHp?' ＋'+a.tempHp+' 临时生命':'')),meter,
+     el('div','AC '+(root.BG3Combat?.effectiveAC?.(a)??a.ac??'—')+' · 先攻 '+(s.initiative?.[a.id]??a.initiative??'—')),
+     note(statusOf(a)+(now&&a.id!==now.id&&Number.isFinite(a.position)&&Number.isFinite(now.position)?' · '+Math.abs(a.position-now.position)+'尺':''))
+   );return item;
+ }
+ function passives(a){const p=[];if(a.skills?.includes('sneak_attack'))p.push('偷袭随合乎条件的命中生效');if(a.skills?.includes('shield'))p.push('护盾术在满足条件的命中前询问');if(a.skills?.includes('divine_smite'))p.push('至圣斩在符合条件的命中后询问');return p.join(' · ');}
+ function eState(a,s) {
+   const e=a?.economy??s?.economy??{};
+   const describe=(key,alias)=>e[key]!==undefined?e[key]? '可用':'已用':e[alias]!==undefined?e[alias]?'已用':'可用':'—';
+   return ['动作 '+describe('action','actionUsed'),'附赠 '+describe('bonus','bonusUsed'),'反应 '+describe('reaction','reactionUsed'),'剩余移动 '+(e.move??e.movement??a?.movementRemaining??'—')+'尺'];
+ }
+ function resourceName(key){
+   const m=/^(?:slot[:.-]?|spellslot[:.-]?)(\d)$/i.exec(key);
+   if(m)return '环位 '+m[1]+'环';
+   return ({leadership:'领导骰',intercept:'拦截',healing_potion:'治疗药水'})[key]??key;
+ }
+ function spendable(a){return Object.entries(a?.resources??{}).map(([key,value])=>resourceName(key)+' '+(typeof value==='number'?value:value?.remaining??value?.current??'—'));}
+ function legalTarget(c){return (c?.targets??[]).map(x=>typeof x==='string'?x:x?.id).filter(Boolean);}
+ function control(view,s,engine,a){
+   const absolute=Boolean(view.readOnly||s.status!=='active'||s.pending);
+   const legal=engine.legal(s)??[];
+   const choices=legal.filter(x=>!['movement','turn','ruling'].includes(x.kind));
+   const skill=choices.find(x=>x.id===selected);
+   const usable=legalTarget(skill);chosen=new Set([...chosen].filter(i=>usable.includes(i)));
+   const actionSelect=select('技能与行动',[['','选择能力'],...choices.map(v=>[v.id,(KIND[v.kind]?'〔'+KIND[v.kind]+'〕 ':'')+(v.label??v.name??v.id)+(v.reason?' · '+v.reason:'')])],selected,x=>{selected=x;chosen=new Set();choice={};render();},absolute);
+   const targetList=el('fieldset');targetList.append(el('legend','确认目标'));
+   const max=skill?.maxTargets??(usable.length?1:0),min=skill?.minTargets??(usable.length?1:0);
+   for(const targetId of usable){
+     const t=actorList(s).find(b=>b.id===targetId);
+     const d=Number.isFinite(t?.position)&&Number.isFinite(a?.position)?' · '+Math.abs(t.position-a.position)+'尺':'';
+     targetList.append(check(actorName(s,targetId)+d,chosen.has(targetId),val=>{if(val){if(max===1)chosen.clear();if(chosen.size<max)chosen.add(targetId);}else chosen.delete(targetId);render();}));
+   }
+   const variants=Array.isArray(skill?.variants)?skill.variants:[];
+   const variation=variants.length?select('可选手段',[['','默认'],...variants.map(v=>typeof v==='string'?[v,v]:[v.id??v.value,v.label??v.name??v.id])],choice.variant??'',x=>{choice.variant=x;render();},absolute):null;
+   const follower=actorList(s).find(x=>x.id===[...chosen][0]);
+   const isArea=skill?.id==='fireball';
+   const commands=skill?.id==='command_strike'&&follower?actorList(s).filter(x=>x.side!==follower.side&&!['dead','retreated'].includes(x.status)&&Math.abs(x.position-follower.position)<=follower.attack?.range):[];
+   const commandTarget=skill?.id==='command_strike'?select('指挥该盟友攻击的敌人',[['','选择敌人'],...commands.map(x=>[x.id,nameOf(x)])],choice.command??'',x=>{choice.command=x;render();},absolute):null;
+   function areaView() {
+     const coord=isArea&&choice.center!==undefined&&String(choice.center).trim()!==''?Number(choice.center):null;
+     const center=coord??follower?.position;
+     const valid=isArea&&coord!==null&&Number.isInteger(coord)&&Math.abs(coord-a.position)<=150&&Math.abs(coord)<=10000;
+     const within=Number.isInteger(center)?actorList(s).filter(x=>!['dead','retreated'].includes(x.status)&&Math.abs(x.position-center)<=20):[];
+     return {coord,center,valid,within};
+   }
+   function blocked() {
+     const area=areaView();
+     return absolute||!skill||Boolean(skill.reason)||(!area.valid&&chosen.size<min)||chosen.size>max||
+       (isArea&&area.coord!==null&&(!area.valid||!area.within.length))||
+       (skill.id==='command_strike'&&!commands.some(x=>x.id===choice.command));
+   }
+   function areaText(){const {coord,center,valid,within}=areaView();
+     if(coord!==null&&!valid)return '请输入距行动者 150 尺以内的整数位置。';
+     if(!Number.isInteger(center))return '可点选单位作为区域中心，也可输入位置；不要误伤盟友。';
+     return within.length?'20尺半径内的敌我均会受影响：'+within.map(nameOf).join('、'):'区域内没有目标。';
+   }
+   const area=isArea?note(areaText()):null;
+   const start=btn('确认行动',()=>{
+      const position=areaView().coord;
+      return dispatch({type:'skill',actor:a.id,skill:selected,targets:position==null?[...chosen]:[],...(position==null?{}:{position}),...(choice.command?{choice:choice.command}:{})});
+   },{primary:true,off:blocked()});
+   const areaInput=isArea?field('或指定区域中心（尺）',choice.center??'',x=>{choice.center=x;start.disabled=Boolean(blocked()||busy||hostBusy);area.textContent=areaText();},{type:'number',min:-10000,max:10000}):null;
+   const pos=field('目标位置（尺）',moveTo??a.position??0,x=>moveTo=x,{type:'number',min:-10000,max:10000,step:1});
+   const currentNote=note('当前位置 '+(a.position??0)+'尺；位移与射程在本地校验。');
+   return section('行动 · '+nameOf(a),note(eState(a,s).join(' · ')),passives(a)?note(passives(a)):null,spendable(a).length?note('资源：'+spendable(a).join(' / ')):null,
+     actionSelect,variation,skill?.reason?note(skill.reason):null,skill&&!skill.reason&&usable.length>0?targetList:null,commandTarget,areaInput,area,row(start),
+     currentNote,grid(pos),row(btn('移动',()=>dispatch({type:'move',position:numeric(moveTo??a.position??0,'目标位置',-10000,10000)}),{off:absolute||Boolean(legal.find(x=>x.id==='move')?.reason),title:legal.find(x=>x.id==='move')?.reason}),btn('结束回合',()=>dispatch({type:'end'}),{off:absolute})));
+ }
+ function reaction(view,s){
+   const r=s.pending;if(!r)return null;
+   const choices=Array.isArray(r.choices)?r.choices:Array.isArray(r.options)?r.options:[];
+   return section('待决定 · '+(r.label??(r.kind==='shield'?'护盾术':'追加至圣斩')),note(r.detail??r.description??(((r.actorId??r.actor)?actorName(s,r.actorId??r.actor)+'：':'')+'可确认或略过。略过不消耗资源。')),
+   row(...choices.map(c=>btn(typeof c==='string'?c:c.label??c.name??c.id,()=>dispatch({type:'react',choice:typeof c==='string'?c:c.id??c.value}),{primary:true,off:view.readOnly||Boolean(c?.reason),title:c?.reason})),
+     ...(choices.length?[]:[btn(r.kind==='shield'?'施放护盾术':'追加至圣斩',()=>dispatch({type:'react',actor:r.actor,choice:true}),{primary:true,off:view.readOnly})]),
+     btn('略过',()=>dispatch({type:'pass'}),{off:view.readOnly})));
+ }
+ function freeAction(view,s,engine,a){
+   const supplied=(view.unported??[]).filter(x=>!x.actorId||x.actorId===a.id);
+   const unported=[...supplied,...(engine.legal(s)??[]).filter(x=>x.kind==='ruling'&&x.id!=='ruling'&&!supplied.some(u=>u.id===x.id)).map(x=>({id:x.id,name:x.label,description:x.note}))];
+   const detail=unported.find(x=>x.id===featureId);
+   const limited=Boolean(view.readOnly||s.pending||s.status!=='active');
+   const input=field('描述行动',freeText,x=>freeText=x,{type:'textarea',maxLength:400,placeholder:'例如：射断悬挂吊灯的绳索。'});
+   const menu=unported.length?select('尚未本地化的能力',[['','选择并查阅规则'],...unported.map(x=>[x.id,nameOf(x)])],featureId,x=>{featureId=x;render();},limited):null;
+   const proposal=()=>({label:freeText.trim()||nameOf(detail??{name:'自由行动'}),cost:'action',resource:'',ability:'dex',dc:12,kind:'none',dice:'',damageType:'bludgeoning',effect:'restrained',targetId:chosen.size===1?[...chosen][0]:'',duration:1,distance:5,direction:'away',extra:null});
+   async function useMatch(){
+     const known=engine.match?.(freeText);
+     if(!known)return false;
+     if(known.type==='skill'){
+       if(!(engine.legal(s)??[]).some(row=>row.id===known.skill))throw Error('当前行动者尚未取得该能力。');
+       selected=known.skill;chosen=new Set();choice={};ruling=null;
+     }else await dispatch({...known,actor:a.id});
+     return true;
+   }
+   const open=btn('本地匹配 / 手动裁定',async()=>{
+     if(!freeText.trim()&&!detail)throw Error('先描述行动，或从上方选择一项未适配能力。');
+     if(!await useMatch())ruling=proposal();
+   },{off:limited});
+   const suggest=typeof host.suggest==='function'?btn('请求现有 AI 提出裁定',async()=>{
+     if(!freeText.trim()&&!detail)throw new Error('请先描述行动。');
+     if(await useMatch())return;
+     const result=await host.suggest({text:freeText.trim()||'尝试使用「'+nameOf(detail)+'」',actorId:a.id,targets:[...chosen],abilityId:featureId});
+     if(!result)return;
+     const wrapped=result.ruling??result;
+     const normalized=engine.normalizeRuling(wrapped);
+     const e=normalized.effects[0]??{kind:'none'};
+     ruling={...proposal(),...normalized,ability:normalized.check?.ability??'',dc:normalized.check?.dc??12,
+       targetId:result.targets?.[0]??result.targetId??proposal().targetId,
+       kind:['damage','heal','tempHp','effect','move','stabilize'].includes(e.kind)?e.kind:'none',
+       dice:e.dice??'',damageType:e.damageType??'bludgeoning',duration:e.duration??1,effect:e.effect??'restrained',distance:e.distance??5,direction:e.direction??'away',
+       explanation:typeof result.note==='string'?result.note.slice(0,320):'',
+       extra:normalized.effects.length>1||(result.targets?.length??0)>1||e.kind==='summon'||e.save||normalized.check?.mod||normalized.check?.advantage?JSON.stringify({targets:result.targets??(result.targetId?[result.targetId]:[]),ruling:normalized},null,2):null
+     };
+   },{off:limited}):null;
+   const body=el('details');body.open=detailsOpen;body.ontoggle=()=>{detailsOpen=body.open;};body.append(el('summary','自由行动与未适配能力'));
+   body.append(menu||note('指定目标，或描述特殊环境互动。'));
+   if(detail)body.append(note(detail.description??detail.detail??'请按该能力在角色档案中的规则裁定。'));
+   body.append(input,row(open,suggest));
+   if(ruling){
+     const r=ruling;
+     const fieldR=(key,label,opts)=>field(label,r[key],val=>r[key]=val,opts);
+     const picks=[['','选择目标'],...actorList(s).filter(x=>!['dead','retreated'].includes(x.status)).map(x=>[x.id,nameOf(x)+' · '+x.id])];
+     const costs=[['action','动作'],['bonus','附赠动作'],['reaction','反应'],['','不占动作']];
+     const fields=grid(
+       fieldR('label','行动名称',{maxLength:160}),select('行动成本',costs,r.cost??'',v=>r.cost=v,limited),
+       select('消耗已有资源',[['','无'],...Object.keys(a.resources??{}).map(k=>[k,resourceName(k)])],r.resource??'',v=>r.resource=v,limited),
+       select('检定属性',[['','不掷检定'],...options(ABILITY)],r.ability,v=>r.ability=v,limited),
+       fieldR('dc','难度 DC',{type:'number',min:1,max:40}),
+       select('效果',[['damage','伤害'],['heal','治疗'],['tempHp','临时生命'],['effect','状态'],['move','位移'],['stabilize','稳定倒地者'],['none','无附加效果']],r.kind,x=>{r.kind=x;render();},limited),
+       select('目标',picks,r.targetId,x=>r.targetId=x,limited),
+       ['damage','heal','tempHp'].includes(r.kind)?fieldR('dice','效果骰',{placeholder:'2d6+1',maxLength:22}):null,
+       r.kind==='damage'?select('伤害类型',options(DAMAGE),r.damageType,v=>r.damageType=v,limited):null,
+       r.kind==='effect'?select('状态',[['restrained','束缚'],['prone','倒地'],['poisoned','中毒'],['stunned','震慑'],['frightened','恐慌']],r.effect,v=>r.effect=v,limited):null,
+       r.kind==='effect'?fieldR('duration','持续回合',{type:'number',min:1,max:10}):null,
+       r.kind==='move'?fieldR('distance','位移距离（尺）',{type:'number',min:1,max:120}):null,
+       r.kind==='move'?select('位移方向',[['away','远离行动者'],['toward','接近行动者']],r.direction,v=>r.direction=v,limited):null
+     );
+     body.append(section('确认裁定',
+       note('此处只填写检定与效果；真实骰点和数值由引擎计算。'),r.explanation?note('裁定建议：'+r.explanation):null,
+       r.extra!==null?fieldR('extra','复合裁定 JSON（可查看、调整，仍经本地规则校验）',{type:'textarea',maxLength:8000}):fields,
+       row(btn('确认并由本地掷骰',async()=>{
+         let targets,rules;
+         if(r.extra!==null){
+           let data;
+           try{data=JSON.parse(r.extra);}catch{throw Error('复合裁定不是有效 JSON。');}
+           rules=engine.normalizeRuling(data?.ruling);targets=data?.targets;
+           if(!Array.isArray(targets)||!targets.every(t=>typeof t==='string'))throw Error('目标必须为角色 ID 列表。');
+         }else{
+           const effect={kind:r.kind};const effects=[];
+           if(r.kind!=='none'){
+             if(!r.targetId)throw Error('请选择效果目标。');
+             if(['damage','heal','tempHp'].includes(r.kind)){effect.dice=String(r.dice).trim();if(!effect.dice)throw Error('请输入效果骰或固定值。');}
+             if(r.kind==='damage')effect.damageType=r.damageType;
+             if(r.kind==='move'){effect.distance=numeric(r.distance,'位移',1,120);effect.direction=r.direction;}
+             if(r.kind==='effect'){effect.effect=r.effect;effect.duration=numeric(r.duration,'持续回合',1,10);}
+             effects.push(effect);
+           }
+           targets=r.targetId?[r.targetId]:[];
+           rules=engine.normalizeRuling({label:r.label,cost:r.cost||null,resource:r.resource||null,check:r.ability?{ability:r.ability,dc:numeric(r.dc,'检定难度',1,40)}:null,effects});
+         }
+         await dispatch({type:'ruling',actor:a.id,targets,ruling:rules});ruling=null;freeText='';
+       },{primary:true,off:limited}),btn('取消',()=>{ruling=null;render();},{rerender:false}))));
+   }
+   return body;
+ }
+ function logText(item){
+   if(typeof item==='string')return item;
+   const base=item?.text||item?.summary||item?.message||item?.label||'状态更新';
+   const dice=(item?.rolls??[]).map(r=>(r.label??'掷骰')+' '+r.dice+' ['+(r.rolls??[]).join(',')+']'+(r.mod?' 修正 '+(r.mod>0?'+':'')+r.mod:'')+(r.bless?' 祝福 +'+r.bless:'')+'＝'+r.total);
+   return '第'+(item?.round??'—')+'轮 · '+base+(dice.length?' ｜ '+dice.join('；'):'');
+ }
+ function renderBattle(view,s,engine){
+   const all=actorList(s),active=engine.current(s);
+   const marker=(s.id??'')+'/'+(s.seqTurn??'')+'/'+(active?.id??'');
+   if(marker!==lastTurn){lastTurn=marker;selected='';chosen=new Set();choice={};ruling=null;moveTo=null;}
+   const order=(s.order??all.map(a=>a.id)).map(x=>typeof x==='string'?all.find(a=>a.id===x):x).filter(Boolean);
+   const summary=section('第 '+s.round+' 轮 · '+(s.status==='active'?(s.paused?'已暂停':MODE[s.mode]??'本地战斗'):OUTCOME[s.outcome]??'已结束'),
+     active&&s.status==='active'?el('p','当前行动者：'+nameOf(active)):null,
+     (s.environment??view.environment)?note('环境：'+(s.environment??view.environment)):null,
+     note(order.map(a=>(active?.id===a.id?'▶ ':'')+nameOf(a)).join(' → ')),
+     grid(...order.map(a=>stats(s,a,active))));
+   const log=el('details');log.open=logOpen;log.ontoggle=()=>{logOpen=log.open;};
+   const list=el('ol',null,'bg3c-log');list.setAttribute('aria-label','战斗日志');
+   for(const line of (s.log??[]).slice(-50))list.append(el('li',logText(line)));
+   log.append(el('summary','战斗日志 · 最近 '+Math.min(50,s.log?.length??0)+' 条'),list);
+   const act=s.status==='active', locked=Boolean(view.readOnly);
+   const switches=row(
+     act&&s.mode==='auto'?btn(s.paused?'继续自动战斗':'暂停自动战斗',()=>dispatch({type:s.paused?'resume':'pause'}),{off:locked}):null,
+     act&&s.mode==='auto'?btn('玩家接管',()=>host.takeover?host.takeover():dispatch({type:'takeover'}),{primary:true,off:locked}):null,
+     act?btn('撤退',()=>dispatch({type:'finish',outcome:'retreat'}),{off:locked||Boolean(s.pending)}):null,
+     act?btn('中断本地战斗',()=>dispatch({type:'finish',outcome:'interrupt'}),{off:locked||Boolean(s.pending)}):null,
+     act?btn('谈判停战',()=>dispatch({type:'finish',outcome:'truce'}),{off:locked||Boolean(s.pending)}):null,
+     view.pendingReport&&host.handoff?btn('提交待演绎战报',()=>host.handoff(),{primary:!act,off:locked||Boolean(s.pending),title:s.pending?'请先处理待定反应。':''}):null,
+     !act&&view.pendingReport&&host.skipHandoff?btn('跳过本场续写',()=>host.skipHandoff(),{off:locked}):null,
+     !act&&!view.pendingReport&&host.reset?btn('返回遭遇设置',()=>{enemies=null;return host.reset();},{off:locked}):null
+   );
+   const manual=act&&(s.mode==='manual'||s.paused);
+   const actionable=manual&&active&&(active.side!=='enemy'||view.allowEnemyControl);
+   return [summary,switches,reaction(view,s),actionable?control(view,s,engine,active):null,
+     manual&&active?.side==='enemy'&&!view.allowEnemyControl?note('敌方按同一行动规则托管。'):null,
+     actionable?freeAction(view,s,engine,active):null,log];
+ }
+ let lastExternalKey='';
+ function render(){ 
+   if(dead)return;
+   const view=host.getView()??{},s=view.snapshot,engine=root.BG3Combat;
+   hostBusy=Boolean(view.busy);
+   displayedSeq=s?.seq;
+   lastExternalKey=viewSignature(view);
+   if(s?.id!==lastBattle){if(lastBattle&&s?.id)enemies=null;lastBattle=s?.id;}
+   panel.replaceChildren(el('h3','遭遇 · 战斗模式'));
+   if(view.readOnly)panel.append(note(typeof view.readOnly==='string'?view.readOnly:'历史楼层只读。'));
+   if(error){const message=el('p',error,'bg3c-error');message.setAttribute('role','alert');panel.append(message);}
+   if(busy||hostBusy)panel.append(note('正在处理…'));
+   if(view.notice)panel.append(note(view.notice));
+   if(view.unavailable)panel.append(note(view.unavailable));
+   if(!engine){panel.append(note('本地战斗组件尚未加载；仍可使用原叙事模式。'));return;}
+   panel.append(preferenceFields(view,Boolean(s)));
+   if(!s){panel.append(createEncounter(view));return;}
+   panel.append(...renderBattle(view,s,engine).filter(Boolean));
+ }
+ render();
+ function viewSignature(view) {
+   const s=view.snapshot;
+   return JSON.stringify([s?.id,s?.seq,s?.status,s?.paused,s?.mode,s?.narration,view.readOnly,view.busy,view.notice,view.unavailable,view.pendingReport,view.preferences, 
+     (view.party??[]).map(a=>[a.id,a.hp,a.ac]),view.encounter?.id,view.encounter?.enemies?.length??view.encounter?.length,
+     (view.unported??[]).map(a=>[a.actorId,a.id])]);
+ }
+ return {render(force=false){if(force||lastExternalKey!==viewSignature(host.getView()??{}))render();},destroy(){dead=true;panel.remove();}};
+}
+root.BG3CombatUI=Object.freeze({mount});
+})(typeof globalThis!=='undefined'?globalThis:window);
+
+;
 const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
 
 function gearRcTemplate(row){
@@ -6790,6 +7169,7 @@ function hudLevelMvu() { return globalThis.Mvu ?? window.parent.Mvu; }
 function hudLevelHelper() { return globalThis.TavernHelper ?? globalThis; }
 
 function canWriteLevel(needsChat = true) {
+  if(window.parent?.BG3LocalCombatHost?.locksNative()) return false;
   const mvu = hudLevelMvu();
   const last = hudLevelHelper().getLastMessageId?.() ?? (host?.chat ? host.chat.length - 1 : null);
   return Number(last) === messageId && last !== null && Boolean(hudChatId) && host?.getCurrentChatId?.() === hudChatId &&
@@ -11142,10 +11522,47 @@ function tileList(id, items, fallback, pictureFor = () => '', extraFor) {
   if (!items.length) target.textContent = fallback;
 }
 
+let bg14Ui;
+let bg14UiOwner;
+function bg14HudMount(panel,state){
+ const bridge=window.parent?.BG3LocalCombatHost;
+ if(!panel||!state?.主角){
+   bg14Ui?.destroy();bg14Ui=null;bg14UiOwner=null;return false;
+ }
+ const fresh=hudContext()?.chat?.findLastIndex(r=>r&&!r.is_user&&!r.is_system)===messageId;
+ if(!bridge||!fresh){
+   bg14Ui?.destroy();bg14Ui=null;bg14UiOwner=null;return false;
+ }
+ if(bg14UiOwner!==bridge){
+   bg14Ui?.destroy();
+   globalThis.BG3Combat=bridge.engine;
+   bg14Ui=globalThis.BG3CombatUI.mount(panel,{
+     getView:()=>bridge.getView(),
+     start:o=>bridge.start(o),dispatch:c=>bridge.dispatch(c),setPreferences:o=>bridge.setPreferences(o),
+     suggest:r=>bridge.suggest(r),handoff:()=>bridge.handoff(),reset:()=>bridge.reset(),skipHandoff:()=>bridge.skipHandoff(),
+   });
+   bg14UiOwner=bridge;
+ }else bg14Ui?.render();
+ return true;
+}
+function bg14HudWatch(){
+ if(disposed)return;
+ const root=document.getElementById('hud-encounter');
+ if(bg14HudMount(root,levelRefreshState)){
+   root.hidden=false;
+   const fight=document.querySelector('[data-shortcut="encounter"]');
+   if(fight){fight.disabled=false;fight.textContent='当前战局';}
+ }
+}
+window.parent?.addEventListener('bg3-local-combat:changed',bg14HudWatch);
+window.addEventListener('pagehide',()=>{window.parent?.removeEventListener('bg3-local-combat:changed',bg14HudWatch);bg14Ui?.destroy();},{once:true});
+
 function renderEncounter(encounter, chapter, result, state) {
   const units = encounter?.参战单位 ?? [];
   const active = Boolean(encounter?.战斗中);
-  document.getElementById('hud-encounter').hidden = !active && !units.length && !result;
+  const localPanel=document.getElementById('hud-encounter');
+  const localAvailable=bg14HudMount(localPanel,state);
+  localPanel.hidden = !active && !units.length && !result && !localAvailable;
   const chip = document.getElementById('hud-combat-chip');
   chip.hidden = !active;
   chip.textContent = active ? `⚔ 战斗中 · R${encounter.回合数}` : '';
@@ -11217,7 +11634,7 @@ function render() {
   if (shortcuts.querySelector) {
     set('hud-shortcut-hp',player?.生命值 ? hudHpBadge(player.生命值)[0] : '');
     const fight = shortcuts.querySelector('[data-shortcut="encounter"]');
-    fight.disabled = !state.当前遭遇?.战斗中;
+    fight.disabled = !state.当前遭遇?.战斗中 && !bg14Ui;
     fight.textContent = fight.disabled ? '当前脱战' : '当前战局';
     shortcuts.querySelector('[data-shortcut="correct"]').disabled = correct.disabled;
   }

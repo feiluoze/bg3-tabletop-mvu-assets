@@ -1,3 +1,799 @@
+/* BG3 1.4 isolated local combat. Snapshot/commands are JSON, all arithmetic is deterministic. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.BG3Combat = api;
+})(typeof globalThis === 'object' ? globalThis : this, function () {
+  'use strict';
+  class RuleError extends Error { constructor(message) { super(message); this.name = 'RuleError'; } }
+  const assert = (ok, msg) => { if (!ok) throw new RuleError(msg); };
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  const int = (x, d = 0, lo = -100, hi = 100) => x !== null && x !== '' && Number.isFinite(Number(x)) ? clamp(Math.trunc(Number(x)),lo,hi) : d;
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const clean = (x, n = 96) => String(x ?? '').replace(/[\u0000-\u001f\u007f<>]/g,' ').trim().slice(0,n);
+  const key = (x) => { const k = clean(x); assert(k && !['__proto__','constructor','prototype'].includes(k),'无效的标识'); return k; };
+  const AB = ['str','dex','con','int','wis','cha'];
+  const TYPES = ['acid','bludgeoning','cold','fire','force','lightning','necrotic','piercing','poison','psychic','radiant','slashing','thunder'];
+  const DMG = { 强酸:'acid', 酸蚀:'acid', 酸液:'acid', 钝击:'bludgeoning', 寒冷:'cold', 火焰:'fire', 火:'fire', 力场:'force', 闪电:'lightning', 雷电:'lightning', 黯蚀:'necrotic', 死灵:'necrotic', 坏死:'necrotic', 穿刺:'piercing', 毒素:'poison', 毒:'poison', 心灵:'psychic', 心灵伤害:'psychic', 光耀:'radiant', 挥砍:'slashing', 雷鸣:'thunder', 音波:'thunder' };
+  const TYPE_LABEL={acid:'强酸',bludgeoning:'钝击',cold:'寒冷',fire:'火焰',force:'力场',lightning:'闪电',necrotic:'黯蚀',piercing:'穿刺',poison:'毒素',psychic:'心灵',radiant:'光耀',slashing:'挥砍',thunder:'雷鸣'};
+  const AB_LABEL={str:'力量',dex:'敏捷',con:'体质',int:'智力',wis:'感知',cha:'魅力'};
+  const rawType = (v) => {const k=clean(v,35).toLowerCase();return own(DMG,k)?DMG[k]:TYPES.includes(k)?k:null;};
+  const typeOf = (v) => rawType(v) || 'bludgeoning';
+  const STATUS = new Set(['standing','down','stable','dead','retreated']);
+  const BUFF = new Set(['attack_bonus','ac_bonus','save_bonus','speed_bonus']);
+  const PERIODIC = new Set(['periodic_damage','periodic_heal']);
+  const COND = new Set(['restrained','prone','poisoned','stunned','frightened','dodge','disengage','bless','shield']);
+  const SKILLS = Object.freeze({
+    attack:{label:'近战攻击',cost:'action',target:'enemy',attack:'attack'},
+    ranged:{label:'远程攻击',cost:'action',target:'enemy',attack:'ranged'},
+    offhand:{label:'副手攻击',cost:'bonus',target:'enemy',attack:'offhand'},
+    fireball:{label:'火球术',cost:'action',target:'area',range:150,radius:20,resource:'slot3',effects:[{kind:'damage',dice:'8d6',damageType:'fire',save:'dex',onSave:'half',shared:true}]},
+    healing_word:{label:'治愈真言',cost:'bonus',target:'ally',range:60,resource:'slot1',effects:[{kind:'heal',dice:'2d4',spellMod:true}]},
+    bless:{label:'祝福术',cost:'action',target:'ally',range:30,maxTargets:3,resource:'slot1',concentration:10,effects:[{kind:'effect',effect:'bless',duration:10}]},
+    shield:{label:'护盾术',cost:'reaction',target:'self',resource:'slot1'},
+    sneak_attack:{label:'偷袭',cost:'passive',target:'enemy'},
+    divine_smite:{label:'至圣斩',cost:'bonus',target:'enemy',resource:'slot1'},
+    command_strike:{label:'指挥打击（本卡适配）',cost:'action',target:'ally',range:30,resource:'leadership',effects:[{kind:'commandAttack'}]},
+    potion:{label:'饮用治疗药水',cost:'bonus',target:'self',resource:'healing_potion',effects:[{kind:'heal',dice:'2d4+2'}]},
+    dodge:{label:'闪避',cost:'action',target:'self',effects:[{kind:'effect',effect:'dodge',duration:1}]},
+    dash:{label:'疾走',cost:'action',target:'self',effects:[{kind:'dash'}]}
+  });
+  const SKILL_ALIASES = {'火球术':'fireball','治愈真言':'healing_word','治疗真言':'healing_word','祝福术':'bless','护盾术':'shield','偷袭':'sneak_attack','至圣斩':'divine_smite','指挥打击':'command_strike','治疗药水':'potion','近战攻击':'attack','远程攻击':'ranged','副手攻击':'offhand','闪避':'dodge','疾走':'dash','magic shield':'shield','healing word':'healing_word','divine smite':'divine_smite','sneak attack':'sneak_attack'};
+  const skillId = (k) => {const v=String(k ?? '').trim().toLowerCase(); return own(SKILL_ALIASES,v)? SKILL_ALIASES[v]:v.replace(/\s+/g,'_');};
+  const known = (a,id) => a.skills.includes(id);
+  const resourceName = {slot1:'一环法术位',slot2:'二环法术位',slot3:'三环法术位',leadership:'领导骰',healing_potion:'治疗药水'};
+  const economy = (speed) => ({action:1,bonus:1,reaction:1,move:speed});
+  const dist = (a,b) => Math.abs(a.position-b.position);
+  const effect = (a,e) => a.effects.some(x=>x.kind===e);
+  const actor = (s,id) => s.actors.find(x=>x.id===id);
+  const current = (s) => actor(s,s.order[s.currentIndex]) || null;
+  const alive = (a) => a && !['dead','retreated'].includes(a.status);
+  const standing = (a) => a && a.status==='standing';
+  const parseDice = (v,maxN=40,maxSides=100,maxMod=1000) => {
+    const str = String(v).normalize('NFKC').replace(/\s+/g,'').replace(/−/g,'-').toLowerCase();
+    if (/^[+-]?\d{1,4}$/.test(str)) {
+      let b=Number(str); assert(Math.abs(b)<=maxMod,'固定数值超出范围'); return {count:0,sides:0,mod:b,expr:str};
+    }
+    const m = /^(\d{1,2})d(\d{1,3})([+-]\d{1,4})?$/.exec(str);
+    assert(m,'骰式无效（示例 2d6+3）');
+    const n=+m[1],d=+m[2],b=+(m[3]||0);
+    assert(n>=1 && n<=maxN && d>=2 && d<=maxSides && Math.abs(b)<=maxMod,'骰式超出范围');
+    return {count:n,sides:d,mod:b,expr:str};
+  };
+  const normalizeAttack = (w, fallback, range) => {
+    if (!w) return null;
+    const dice=parseDice(w.dice ?? fallback).expr;
+    return {label:clean(w.label||'武器攻击'),bonus:int(w.bonus),dice,damageType:typeOf(w.damageType),range:int(w.range,range,5,1200),advantage:int(w.advantage,0,-1,1),
+      extra:Array.isArray(w.extra)?w.extra.slice(0,6).map(e=>({dice:parseDice(e.dice).expr,damageType:typeOf(e.damageType)})):null,itemId:w.itemId?key(w.itemId):null,finesse:!!w.finesse};
+  };
+  function normalizeActor(input) {
+    assert(input && typeof input==='object','参战者无效');
+    assert(['party','enemy'].includes(input.side),'阵营无效');
+    const maxHp=int(input.maxHp,10,1,99999), hp=int(input.hp,maxHp,0,maxHp);
+    const status=STATUS.has(input.status) ? input.status : (hp>0?'standing':input.side==='party'?'down':'dead');
+    assert(status==='retreated' || (hp>0)===(status==='standing'),'参战者生命与状态冲突');
+    const speed=int(input.speed,30,0,300);
+    const resources = Object.fromEntries(Object.entries(input.resources||{}).slice(0,100).map(([k,v])=>[key(k),int(v,0,0,999)]));
+    const rawSkills=Array.isArray(input.skills)?input.skills.slice(0,256):[];
+    const skills = [...new Set(['attack','dodge','dash',...(input.ranged?['ranged']:[]),...(input.offhand?['offhand']:[]),...(resources.healing_potion>0?['potion']:[]),...rawSkills.map(x=>skillId(typeof x==='string'?x:x.id))])];
+    const abilities=Object.fromEntries(AB.map(k=>[k,int(input.abilities?.[k],0,-30,30)]));
+    const saves=Object.fromEntries(AB.map(k=>[k,int(input.saves?.[k],abilities[k],-40,40)]));
+    let effects=[];
+    if(Array.isArray(input.effects)) effects=input.effects.slice(0,25).filter(x=>x&&COND.has(x.kind)).map(x=>({kind:x.kind,source:x.source?key(x.source):null,expires:x.expires==null?null:int(x.expires,1,1,500),concentration:null}));
+    const savesAdvantage=Object.fromEntries(AB.map(k=>[k,int((input.saveAdvantage??input.savesAdvantage)?.[k],0,-1,1)]));
+    return {id:key(input.id),name:clean(input.name||input.id),side:input.side,hp,maxHp,tempHp:int(input.tempHp,0,0,9999),ac:int(input.ac,10,0,100),initiative:int(input.initiative,abilities.dex,-60,60),position:int(input.position,input.side==='party'?0:30,-10000,10000),
+      attack:normalizeAttack(input.attack||{bonus:abilities.str,dice:'1',damageType:'bludgeoning'},'1',5),ranged:normalizeAttack(input.ranged,'1d6',80),offhand:normalizeAttack(input.offhand,'1d4',5),speed,abilities,saves,savesAdvantage,concentrationSave:input.concentrationSave==null?null:int(input.concentrationSave,0,-40,40),concentrationSaveAdvantage:int(input.concentrationSaveAdvantage,0,-1,1),deathSave:int(input.deathSave,0,-40,40),deathSaveAdvantage:int(input.deathSaveAdvantage,0,-1,1),skills,resources,spellDC:int(input.spellDC,12,1,45),spellMod:int(input.spellMod,0,-40,40),
+      spellDCBySkill:Object.fromEntries(Object.entries(input.spellDCBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,12,1,45)])),
+      spellModBySkill:Object.fromEntries(Object.entries(input.spellModBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)])),
+      sneakDice:parseDice(input.sneakDice||'1d6',20,100,100).expr,leadershipDice:parseDice(input.leadershipDice||'1d6',4,100,100).expr, extraAttacks:int(input.extraAttacks,1,1,8),
+      resistances:(Array.isArray(input.resistances)?input.resistances:[]).map(rawType).filter(Boolean),immunities:(Array.isArray(input.immunities)?input.immunities:[]).map(rawType).filter(Boolean),vulnerabilities:(Array.isArray(input.vulnerabilities)?input.vulnerabilities:[]).map(rawType).filter(Boolean),
+      status,deathSuccess:int(input.deathSuccess,0,0,3),deathFailure:int(input.deathFailure,0,0,3),economy:economy(speed),turns:0,effects,concentrating:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name)?{kind:'external',name:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name),until:int(input.concentrating?.until,0,0,500)||null}:null,concentrationLost:false,once:{},attackChain:0,autopilot:!!input.autopilot,creatureType:clean(input.creatureType||''),sourceId:input.sourceId?key(input.sourceId):null,owner:input.owner?key(input.owner):null};
+  }
+  function die(s, faces) { s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0; return 1+Math.floor((s.rng/4294967296)*faces); }
+  function roll(s,value,label,crit=false){
+    const p=parseDice(value), rolls=Array.from({length:p.count*(crit?2:1)},()=>die(s,p.sides));
+    const total=rolls.reduce((a,b)=>a+b,p.mod);
+    s._rec.rolls.push({label,dice:p.expr,rolls,mod:p.mod,total,crit});
+    return total;
+  }
+  function d20(s,mod,label,adv=0,blessed=false) {
+    const a=die(s,20), b=adv?die(s,20):null;
+    const natural=adv>0?Math.max(a,b):adv<0?Math.min(a,b):a;
+    const bless=blessed?die(s,4):0, total=natural+mod+bless;
+    s._rec.rolls.push({label,dice:'1d20',rolls:b==null?[a]:[a,b],natural,mod,bless,adv,total});
+    return {natural,total,adv};
+  }
+  const say=(s,t)=>s._rec.parts.push(t);
+  const change=(s,a,key,before,after)=>{ if(before!==after) s._rec.changes.push({id:a.id,key,before,after}); };
+  function endConcentration(s,a){
+    const focus=a.concentrating;
+    if(!focus)return;
+    if(focus.kind==='local'){
+      for(const t of s.actors)t.effects=t.effects.filter(x=>x.concentration!==focus.id);
+    }else a.concentrationLost=true;
+    change(s,a,'concentrating',focus.name,null);
+    a.concentrating=null; say(s,a.name+'失去'+focus.name+'专注');
+  }
+  function setStatus(s,a,to){
+    change(s,a,'status',a.status,to); a.status=to;
+    if(to!=='standing') endConcentration(s,a);
+  }
+  const sumEffect=(a,kind)=>a.effects.reduce((n,x)=>n+(x.kind===kind?x.amount||0:0),0);
+  function effectiveAC(a){return Math.max(0,a.ac+(effect(a,'shield')?5:0)+sumEffect(a,'ac_bonus'));}
+  function effectiveSpeed(a){return Math.max(0,a.speed+sumEffect(a,'speed_bonus'));}
+
+  function save(s,a,ab,dc,override=null,advOverride=0){
+    const restrained=effect(a,'restrained')&&ab==='dex', stunned=effect(a,'stunned')&&['str','dex'].includes(ab);
+    if(stunned){say(s,a.name+'豁免自动失败');return false;}
+    const inherited=advOverride||a.savesAdvantage?.[ab]||0, adv=restrained?(inherited>0?0:-1):inherited;
+    const r=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus'),a.name+' '+AB_LABEL[ab]+'豁免 DC'+dc,adv,effect(a,'bless'));
+    say(s,a.name+'豁免'+r.total+'/'+dc+(r.total>=dc?'成功':'失败'));
+    return r.total>=dc;
+  }
+  function damage(s,a,amount,type,crit=false){return damages(s,a,[{amount,type}],crit);}
+  function damages(s,a,packets,crit=false){
+    if(!alive(a)) return 0;
+    const items=packets.map(({amount,type})=>{
+      const raw=Math.max(0,int(amount,0,0,99999));
+      const value=a.immunities.includes(type)?0:(a.resistances.includes(type)?Math.floor(raw/2):raw)*(a.vulnerabilities.includes(type)?2:1);
+      return {type,value};
+    });
+    const adjusted=items.reduce((n,k)=>n+k.value,0);
+    const details=items.map(item=>item.value+TYPE_LABEL[item.type]).join('+');
+    if(!adjusted){say(s,a.name+'未受伤害（'+details+'）');return 0;}
+    const beforeHP=a.hp,beforeTemp=a.tempHp;
+    const absorbed=Math.min(adjusted,beforeTemp); a.tempHp-=absorbed;
+    const injury=adjusted-absorbed;
+    a.hp=Math.max(0,a.hp-injury);
+    change(s,a,'hp',beforeHP,a.hp);change(s,a,'tempHp',beforeTemp,a.tempHp);
+    say(s,a.name+'受'+details+'伤害'+(absorbed?'（临时生命吸收'+absorbed+'）':'')+'，剩'+a.hp+'HP');
+    if(!a.hp){
+      if(injury>=beforeHP+a.maxHp || a.side==='enemy'){setStatus(s,a,'dead');say(s,a.name+'死亡');}
+      else if(beforeHP>0){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');say(s,a.name+'倒地');}
+      else if(injury>0){if(a.status==='stable'){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');} a.deathFailure+=crit?2:1;if(a.deathFailure>=3){setStatus(s,a,'dead');say(s,a.name+'死亡');}}
+    }else if(a.concentrating && !save(s,a,'con',Math.max(10,Math.floor(adjusted/2)),a.concentrationSave,a.concentrationSaveAdvantage)) endConcentration(s,a);
+    return adjusted;
+  }
+  function heal(s,a,amount){
+    if(!alive(a)) return;
+    const old=a.hp; a.hp=clamp(a.hp+Math.max(0,amount),0,a.maxHp);
+    if(a.hp>0){setStatus(s,a,'standing');a.deathSuccess=0;a.deathFailure=0;}
+    change(s,a,'hp',old,a.hp); say(s,a.name+'恢复'+(a.hp-old)+'HP，剩'+a.hp+'HP');
+  }
+  function addEffect(a,kind,duration,source,concentration=null,anchor=a,options={}){
+    const until=anchor.turns+duration;
+    const index=a.effects.findIndex(x=>x.kind===kind && x.source===source.id);
+    const e={kind,source:source.id,anchor:anchor.id,expires:until,concentration,...options};
+    if(index!==-1)a.effects[index]=e;else a.effects.push(e);
+  }
+  function spend(s,a,cost,resource){
+    if(cost){assert(a.economy[cost]>0,'没有剩余'+({action:'动作',bonus:'附赠动作',reaction:'反应'}[cost]||cost));a.economy[cost]--;}
+    if(resource){const before=a.resources[resource];assert(before>0,'资源不足');a.resources[resource]--;change(s,a,'resources.'+resource,before,before-1);say(s,a.name+' '+(resourceName[resource]||resource)+' '+before+'→'+(before-1));}
+  }
+  function canSneak(s,a,t,w,r){
+    if(!known(a,'sneak_attack')||a.once.sneak===s.seqTurn||r.adv<0)return false;
+    return (w===a.ranged||w.finesse) && (r.adv>0 || s.actors.some(x=>x.id!==a.id&&x.side===a.side&&standing(x)&&dist(x,t)<=5&&!effect(x,'stunned')));
+  }
+  function resolveAttack(s,p,{shield=false,smite=false}={}){
+    const a=actor(s,p.source), t=actor(s,p.target), w=a[p.weapon];
+    if(shield){spend(s,t,'reaction','slot1');addEffect(t,'shield',1,t);say(s,t.name+'施放护盾术，AC +5 至其下回合开始');}
+    const hit=p.natural===20 || p.natural!==1 && p.total>=effectiveAC(t);
+    say(s,a.name+'：'+p.total+' 对 '+t.name+' AC '+effectiveAC(t)+(hit?(p.natural===20?'，重击':'，命中'):'，未命中'));
+    if(!hit)return;
+    let packets=[{value:roll(s,w.dice,w.label+'伤害',p.natural===20),type:w.damageType},...(w.extra||[]).map(e=>({value:roll(s,e.dice,'附加伤害',p.natural===20),type:e.damageType}))];
+    if(p.leadership) packets.push({value:roll(s,p.leadership,'领导骰',p.natural===20),type:w.damageType});
+    if(canSneak(s,a,t,w,p)){packets.push({value:roll(s,a.sneakDice,'偷袭',p.natural===20),type:w.damageType});a.once.sneak=s.seqTurn;say(s,a.name+'触发偷袭');}
+    if(smite){
+      spend(s,a,'bonus','slot1');
+      packets.push({value:roll(s,['undead','fiend','不死','邪魔'].includes(t.creatureType)?'3d8':'2d8','至圣斩',p.natural===20),type:'radiant'});
+      say(s,a.name+'使用至圣斩');
+    }
+        for(const e of a.effects.filter(x=>x.kind==='on_hit'))packets.push({value:roll(s,e.dice,'命中触发',p.natural===20),type:e.damageType});
+    const grouped={}; for(const item of packets) grouped[item.type]=(grouped[item.type]||0)+item.value;
+    damages(s,t,Object.entries(grouped).map(([type,amount])=>({type,amount})),p.natural===20);
+  }
+  function smitePrompt(s,p){
+    const a=actor(s,p.source),t=actor(s,p.target);
+    const can=p.weapon==='attack' && p.natural!==1 && (p.natural===20 || p.total>=effectiveAC(t)) && known(a,'divine_smite') && a.economy.bonus>0 && a.resources.slot1>0 && !p._shield;
+    if(can && p.wantSmite===true) return resolveAttack(s,p,{smite:true});
+    if(can && p.wantSmite!==false){s.pending={kind:'smite',actor:a.id,attack:p};say(s,a.name+'可在命中时选择至圣斩');return;}
+    return resolveAttack(s,p,{shield:p._shield});
+  }
+  function startAttack(s,a,t,weapon,options={}){
+    const w=a[weapon]; assert(w&&standing(a)&&alive(t)&&dist(a,t)<=w.range,'攻击超出射程或目标不可用');
+    const advantage=w.advantage>0||effect(t,'restrained')||t.status!=='standing'||effect(t,'prone')&&dist(a,t)<=5;
+    const disadvantage=w.advantage<0||effect(a,'poisoned')||effect(a,'frightened')||effect(a,'restrained')||effect(t,'dodge')||effect(t,'prone')&&dist(a,t)>5||weapon==='ranged'&&s.actors.some(x=>x.side!==a.side&&standing(x)&&dist(a,x)<=5);
+    const adv=advantage===disadvantage?0:advantage?1:-1;
+    const r=d20(s,w.bonus+sumEffect(a,'attack_bonus'),a.name+' '+w.label,adv,effect(a,'bless'));
+    const p={source:a.id,target:t.id,weapon,natural:t.status!=='standing'&&dist(a,t)<=5&&r.natural!==1&&r.total>=effectiveAC(t)?20:r.natural,total:r.total,adv,wantSmite:options.smite,leadership:options.leadership};
+    if(p.natural!==20 && p.natural!==1 && p.total>=effectiveAC(t) && p.total<effectiveAC(t)+5 && standing(t) && known(t,'shield') && t.economy.reaction>0 && t.resources.slot1>0 && !effect(t,'shield')){
+      s.pending={kind:'shield',actor:t.id,attack:p};
+      say(s,t.name+'可使用护盾术反应（命中投骰'+p.total+'）');return;
+    }
+    smitePrompt(s,p);
+  }
+  function deathSave(s,a){
+    if(a.status!=='down')return;
+    const r=d20(s,a.deathSave+sumEffect(a,'save_bonus'),a.name+' 死亡豁免',a.deathSaveAdvantage,effect(a,'bless'));
+    if(r.natural===20){heal(s,a,1);return;}
+    if(r.natural===1) a.deathFailure+=2;
+    else if(r.total>=10)a.deathSuccess++;
+    else a.deathFailure++;
+    if(a.deathFailure>=3){setStatus(s,a,'dead');say(s,a.name+'死亡');}
+    else if(a.deathSuccess>=3){setStatus(s,a,'stable');say(s,a.name+'生命稳定');}
+    else say(s,a.name+'死亡豁免 '+a.deathSuccess+'成功/'+a.deathFailure+'失败');
+  }
+  function enterTurn(s,a){
+    s.seqTurn++; a.turns++;a.attackChain=0;
+    const ticks=a.effects.filter(e=>PERIODIC.has(e.kind));
+    for(const e of ticks){
+      if(!alive(a))break;
+      if(e.kind==='periodic_damage')damage(s,a,roll(s,e.dice,'持续伤害'),e.damageType);
+      else heal(s,a,roll(s,e.dice,'持续治疗'));
+    }
+    for(const t of s.actors)t.effects=t.effects.filter(e=>(e.anchor||t.id)!==a.id || e.expires===null || e.expires>a.turns);
+    a.economy=economy(effectiveSpeed(a));
+    if(a.concentrating?.kind==='local' && !s.actors.some(t=>t.effects.some(e=>e.concentration===a.concentrating.id)))endConcentration(s,a);
+    if(effect(a,'stunned'))endConcentration(s,a);
+    deathSave(s,a);
+  }
+  function finish(s,outcome){
+    assert(['victory','defeat','retreat','truce','interrupt'].includes(outcome),'战斗结局不合法');
+    s.status='finished';s.outcome=outcome;s.pending=null;s.paused=true;
+    say(s,'战斗结束：'+{victory:'胜利',defeat:'战败',retreat:'撤退',truce:'停战',interrupt:'中断'}[outcome]);
+  }
+  function checkFinish(s){
+    if(s.status!=='active'||s.pending) return;
+    if(!s.actors.some(x=>x.side==='enemy'&&alive(x)))finish(s,'victory');
+    else if(!s.actors.some(x=>x.side==='party'&&standing(x)))finish(s,'defeat');
+  }
+  function next(s){
+    if(s.status!=='active') return;
+    for(let i=0;i<s.order.length;i++){
+      s.currentIndex=(s.currentIndex+1)%s.order.length;
+      if(s.currentIndex===0)s.round++;
+      const a=current(s);
+      if(alive(a)){enterTurn(s,a);say(s,'下一行动者 '+a.name);return;}
+    }
+  }
+  function create(options) {
+    assert(options && Array.isArray(options.actors)&&options.actors.length>=2&&options.actors.length<=60,'需要 2–60 名参战者');
+    const actors=options.actors.map(normalizeActor);
+    assert(new Set(actors.map(a=>a.id)).size===actors.length && actors.some(a=>a.side==='party'&&standing(a)) && actors.some(a=>a.side==='enemy'&&alive(a)), '参战标识重复或缺少有效敌我');
+    const s={schema:1,id:key(options.id||('encounter-'+Date.now())),actors,order:[],currentIndex:0,round:1,seq:0,seqTurn:0,log:[],commands:{},rng:(options.seed??Math.floor(Math.random()*4294967296))>>>0,status:'active',outcome:null,pending:null,paused:false,
+      mode:options.mode==='auto'?'auto':'manual',narration:['action','round','end'].includes(options.narration)?options.narration:options.mode==='auto'?'end':'round',
+      reward:{xp:int(options.reward?.xp,0,0,999999),gold:int(options.reward?.gold,0,0,999999)},
+      _rec:{parts:[],rolls:[],changes:[]}};
+    const init=actors.map((a,i)=>({id:a.id,i,mod:a.initiative,value:d20(s,a.initiative,a.name+' 先攻').total}));
+    init.sort((a,b)=>b.value-a.value||b.mod-a.mod||a.i-b.i);
+    s.order=init.map(x=>x.id); s.initiative=Object.fromEntries(init.map(x=>[x.id,x.value]));
+    s.currentIndex=s.order.findIndex(id=>alive(actor(s,id)));
+    enterTurn(s,current(s));
+    say(s,'先攻：'+init.map(x=>actor(s,x.id).name+' '+x.value).join('、'));
+    record(s,'start',current(s)?.id);
+    return s;
+  }
+  function record(s,type,id){
+    const r=s._rec;
+    s.log.push({seq:s.seq,round:r.round||s.round,actor:id||null,type,text:r.parts.join('；'),changes:r.changes,rolls:r.rolls});
+    delete s._rec;
+  }
+  function available(s,a){
+    return standing(a)&&!effect(a,'stunned');
+  }
+  function targetAllowed(a,t,spec,w){
+    if(!alive(t))return false;
+    if(spec.target==='self')return t.id===a.id;
+    if(spec.target==='enemy'&&t.side===a.side)return false;
+    if(spec.target==='ally'&&t.side!==a.side)return false;
+    if(w&&t.side===a.side)return false;
+    if(spec.effects?.some(e=>e.kind==='commandAttack') && (t.id===a.id||!standing(t)||t.economy.reaction<=0))return false;
+    return dist(a,t)<=(w?.range||spec.range||50000);
+  }
+  function legal(s){
+    if(s.status!=='active') return [];
+    if(s.pending){
+      return [{id:'react',label:s.pending.kind==='shield'?'使用护盾术':'追加至圣斩',kind:s.pending.kind==='shield'?'reaction':'bonus',targets:[],minTargets:0,maxTargets:0,reason:''},{id:'pass',label:'放弃，不消耗资源',kind:'reaction',targets:[],minTargets:0,maxTargets:0,reason:''}];
+    }
+    const a=current(s);
+    if(!a)return [];
+    const rows=a.skills.map((id)=>{
+      const spec=own(SKILLS,id)?SKILLS[id]:null;
+      if(!spec)return {id,label:id,kind:'ruling',targets:s.actors.filter(alive).map(x=>x.id),minTargets:0,maxTargets:8,reason:'',note:'交由自由行动裁定'};
+      if(['reaction','passive'].includes(spec.cost)||id==='divine_smite')return null;
+      const w=spec.attack?a[spec.attack]:null;
+      let reason=!available(s,a)?'当前不能行动':spec.attack&&!w?'未装备对应武器':spec.resource&&!(a.resources[spec.resource]>0)?'资源不足':!(a.economy[spec.cost]>0)&&!(spec.cost==='action'&&spec.attack&&a.attackChain>0)?'动作已用尽':'';
+      const gained=s.actors.filter(t=>targetAllowed(a,t,spec,w)).map(x=>x.id);
+      if(!gained.length&&!reason&&spec.target!=='area')reason='没有射程内的合法目标';
+      return {id,label:spec.label,kind:spec.cost,targets:gained,minTargets:1,maxTargets:spec.maxTargets||1,reason};
+    }).filter(Boolean);
+    rows.push({id:'move',label:'移动',kind:'movement',targets:[],minTargets:0,maxTargets:0,reason:!available(s,a)||effect(a,'restrained')||a.economy.move<=0?'不能移动':''},{id:'ruling',label:'自由行动／裁定',kind:'ruling',targets:s.actors.filter(alive).map(x=>x.id),minTargets:0,maxTargets:8,reason:available(s,a)?'':'当前不能行动'},{id:'end',label:'结束回合',kind:'turn',targets:[],minTargets:0,maxTargets:0,reason:''});
+    return rows;
+  }
+  function move(s,a,position,forced=false){
+    assert(Number.isInteger(position)&&Math.abs(position)<=10000&&position!==a.position,'请输入有效位置（尺）');
+    const length=Math.abs(position-a.position);
+    if(!forced){assert(available(s,a)&&!effect(a,'restrained')&&length<=a.economy.move,'移动距离超限或受限制');a.economy.move-=length;}
+    const old=a.position;a.position=position;change(s,a,'position',old,a.position);say(s,a.name+(forced?'被移动':'移动')+length+'尺');
+  }
+  function skill(s,a,c){
+    const id=skillId(c.skill), row=legal(s).find(x=>x.id===id), spec=own(SKILLS,id)?SKILLS[id]:null;
+    assert(row&&spec,'不支持本地结算，走自由行动裁定');assert(!row.reason,row.reason);
+    const ids=Array.isArray(c.targets)?c.targets.slice():[];
+    if(spec.target==='self'&&!ids.length)ids.push(a.id);
+    let center=null;
+    if(spec.target==='area'){
+      assert(ids.length<=1&&(!ids.length||row.targets.includes(ids[0])),'区域法术请指定一个射程内中心');
+      center=Number.isInteger(c.position)?c.position:actor(s,ids[0])?.position;
+      assert(Number.isInteger(center)&&Math.abs(center)<=10000&&Math.abs(center-a.position)<=spec.range,'区域法术中心超出射程');
+    }else assert(ids.length>=row.minTargets&&ids.length<=row.maxTargets&&new Set(ids).size===ids.length&&ids.every(id=>row.targets.includes(id)),'目标超出射程、数量或阵营限制');
+    let targets=spec.target==='area'?s.actors.filter(t=>alive(t)&&Math.abs(t.position-center)<=spec.radius):ids.map(id=>actor(s,id));
+    assert(targets.length>0,'范围没有目标');
+    if(spec.attack && spec.cost==='action' && a.attackChain>0)a.attackChain--;
+    else {spend(s,a,spec.cost,spec.resource); if(spec.attack&&spec.cost==='action')a.attackChain=a.extraAttacks-1;}
+    say(s,a.name+'使用'+spec.label+(spec.target==='self'?'':' → '+targets.map(x=>x.name).join('、')));
+    if(spec.attack)return startAttack(s,a,targets[0],spec.attack,{smite:c.smite});
+    let concentration=null;
+    if(spec.concentration){endConcentration(s,a);concentration=s.id+':'+s.seq;a.concentrating={id:concentration,kind:'local',name:spec.label,until:s.round+spec.concentration};change(s,a,'concentrating',null,spec.label);}
+    for(const e of spec.effects??[])applyEffect(s,a,targets,e,{concentration,spec,skill:id,command:c});
+  }
+  function applyEffect(s,a,targets,e,ctx={}){
+    const shared=e.kind==='damage'&&e.shared?roll(s,e.dice,(ctx.spec?.label||'范围效果')+'伤害'):null;
+    for(const t of targets){
+      if(e.kind==='damage'){
+        const value=shared??roll(s,e.dice,'伤害'), passed=e.save?save(s,t,e.save,e.dc??a.spellDCBySkill[ctx.skill]??a.spellDC):false;
+        damage(s,t,passed?(e.onSave==='half'?Math.floor(value/2):0):value,e.damageType);
+      }else if(e.kind==='heal')heal(s,t,roll(s,e.dice,'治疗')+(e.spellMod?(a.spellModBySkill[ctx.skill]??a.spellMod):0));
+      else if(e.kind==='effect'){addEffect(t,e.effect,e.duration,a,ctx.concentration,ctx.concentration?a:t);if(e.effect==='stunned')endConcentration(s,t);say(s,t.name+'获得'+({bless:'祝福',dodge:'闪避',disengage:'撤离',restrained:'束缚',prone:'倒地姿态',poisoned:'中毒',stunned:'震慑',frightened:'恐慌'}[e.effect]||e.effect));}
+      else if(e.kind==='tempHp'){const before=t.tempHp;t.tempHp=Math.max(before,roll(s,e.dice,'临时生命'));change(s,t,'tempHp',before,t.tempHp);say(s,t.name+'临时生命 '+before+'→'+t.tempHp);}
+      else if(e.kind==='move'){const dir=e.direction==='toward'?(a.position>=t.position?1:-1):(a.position<=t.position?1:-1);const targetPosition=clamp(t.position+dir*e.distance,-10000,10000);if(targetPosition!==t.position)move(s,t,targetPosition,true);}
+      else if(BUFF.has(e.kind)){addEffect(t,e.kind,e.duration,a,null,t,{amount:e.amount});say(s,t.name+'获得'+e.kind+' '+e.amount+'（'+e.duration+'回合）');}
+      else if(PERIODIC.has(e.kind)||e.kind==='on_hit'){addEffect(t,e.kind,e.duration,a,null,t,{dice:e.dice,damageType:e.damageType});say(s,t.name+'获得'+({periodic_damage:'持续伤害',periodic_heal:'持续治疗',on_hit:'命中附伤'}[e.kind])+'（'+e.duration+'回合）');}
+      else if(e.kind==='dash'){const speed=effectiveSpeed(a);a.economy.move+=speed;say(s,a.name+'增加'+speed+'尺移动');}
+      else if(e.kind==='stabilize' && t.status==='down'){t.deathFailure=0;t.deathSuccess=0;setStatus(s,t,'stable');say(s,t.name+'生命稳定');}
+      else if(e.kind==='commandAttack'){
+        const foes=s.actors.filter(x=>x.side!==t.side&&alive(x)&&dist(x,t)<=t.attack.range).sort((x,y)=>x.hp-y.hp);
+        const foe=ctx.command?.choice?foes.find(x=>x.id===ctx.command.choice):foes[0];
+        assert(foe,'目标同伴没有射程内的敌人，未消耗任何资源');
+        spend(s,t,'reaction',null);startAttack(s,t,foe,'attack',{leadership:a.leadershipDice,smite:false});
+      }
+    }
+  }
+  function ruling(s,a,c){
+    assert(available(s,a),'当前不能行动');
+    const r=normalizeRuling(c.ruling); const ids=c.targets||[];
+    assert(Array.isArray(ids)&&ids.length<=8&&new Set(ids).size===ids.length&&ids.every(id=>alive(actor(s,id))),'裁定目标无效');
+    if(r.effects.length)assert(ids.length||r.effects.every(e=>e.kind==='summon'),'裁定需要有效目标');
+    assert(!r.resource||own(a.resources,r.resource),'资源不是该角色现有项');
+    spend(s,a,r.cost,r.resource);
+    say(s,a.name+'：'+r.label);
+    if(r.check){
+      const dc=r.check.dc,res=d20(s,a.abilities[r.check.ability]+r.check.mod,a.name+' 检定 DC'+dc,r.check.advantage);
+      say(s,'检定 '+res.total+'/'+dc+(res.total>=dc?'成功':'失败'));
+      if(res.total<dc)return;
+    }
+    const targets=ids.map(id=>actor(s,id));
+    for(const e of r.effects){
+      if(e.kind==='summon'){
+        assert(s.actors.length<60,'参战者已达上限');
+        const n=normalizeActor({...e.actor,id:s.id+':summon:'+s.seq+':'+s.actors.length,side:a.side,owner:a.id,position:a.position});
+        s.actors.push(n);s.order.push(n.id);s.initiative[n.id]=0;say(s,a.name+'召唤 '+n.name);
+      } else applyEffect(s,a,targets,e);
+    }
+  }
+  function normalizeRuling(r) {
+    assert(r&&typeof r==='object'&&!Array.isArray(r),'请提供已确认的规则裁定');
+    const label=clean(r.label,160);
+    assert(label,'裁定必须有行动名称');
+    assert(['action','bonus','reaction',null].includes(r.cost??'action'),'无效的行动成本');
+    const cost=r.cost===null?null:(r.cost||'action');
+    let check=null;
+    if(r.check){
+      assert(AB.includes(r.check.ability)&&Number.isInteger(r.check.dc)&&r.check.dc>=1&&r.check.dc<=40,'检定属性或 DC 无效');
+      check={ability:r.check.ability,dc:r.check.dc,mod:int(r.check.mod,0,-20,20),advantage:int(r.check.advantage,0,-1,1)};
+    }
+    const raw=r.effects||[];
+    assert(Array.isArray(raw)&&raw.length<=6,'裁定效果超出上限');
+    const effects=raw.map(e=>{
+      assert(e&&(['damage','heal','effect','tempHp','move','stabilize','summon','on_hit'].includes(e.kind)||BUFF.has(e.kind)||PERIODIC.has(e.kind)),'不支持该裁定效果');
+      const out={kind:e.kind};
+      if(['damage','heal','tempHp','on_hit'].includes(e.kind)||PERIODIC.has(e.kind))out.dice=parseDice(e.dice,20,100,200).expr;
+      if(['damage','periodic_damage','on_hit'].includes(e.kind)){
+        assert(rawType(e.damageType),'伤害类型无效');
+        out.damageType=typeOf(e.damageType); out.shared=!!e.shared;
+        if(e.save!=null){assert(AB.includes(e.save)&&Number.isInteger(e.dc)&&e.dc>=1&&e.dc<=40,'豁免类型或 DC 无效');out.save=e.save;out.dc=e.dc;out.onSave=e.onSave==='half'?'half':'none';}
+      }
+      if(BUFF.has(e.kind)||PERIODIC.has(e.kind)||e.kind==='on_hit'){
+        assert(Number.isInteger(e.duration)&&e.duration>=1&&e.duration<=10,'不支持的时长');out.duration=e.duration;
+        if(BUFF.has(e.kind)){const limit=e.kind==='speed_bonus'?60:10;assert(Number.isInteger(e.amount)&&e.amount!==0&&Math.abs(e.amount)<=limit,'修正值超出范围');out.amount=e.amount;}
+      }
+      if(e.kind==='effect'){assert(COND.has(e.effect)&&Number.isInteger(e.duration)&&e.duration>=1&&e.duration<=10,'不支持的状态或时长');out.effect=e.effect;out.duration=e.duration;}
+      if(e.kind==='move'){assert(Number.isInteger(e.distance)&&e.distance>0&&e.distance<=120,'裁定位移超出范围');out.distance=e.distance;out.direction=e.direction==='toward'?'toward':'away';}
+      if(e.kind==='summon'){
+        assert(e.actor&&clean(e.actor.name)&&Number.isInteger(e.actor.maxHp)&&e.actor.maxHp>0&&e.actor.maxHp<=200,'召唤物数据无效');
+        out.actor={name:clean(e.actor.name),maxHp:e.actor.maxHp,ac:int(e.actor.ac,10,5,35),speed:int(e.actor.speed,30,0,90),attack:normalizeAttack(e.actor.attack||{dice:'1d4'},'1d4',5)};
+      }
+      return out;
+    });
+    return {label,cost,resource:r.resource?key(r.resource):null,check,effects};
+  }
+  function dispatch(snapshot,command){
+    assert(snapshot?.schema===1 && command && typeof command==='object','战斗快照或指令无效');
+    const id=key(command.id);
+    if(own(snapshot.commands,id))return snapshot;
+    assert(command.seq===undefined||command.seq===snapshot.seq,'战斗已推进，请重新确认操作');
+    assert(snapshot.status==='active','战斗已结束');
+    const s=copy(snapshot), a=current(s), pending=s.pending;
+    s.seq++;s.commands[id]=s.seq;s._rec={round:s.round,parts:[],changes:[],rolls:[]};
+    if(command.actor!=null)assert(command.actor===(pending?.actor||a?.id),'当前不是该角色的行动机会');
+    if(!['pause','resume','takeover','finish','retreat','react','pass'].includes(command.type))assert(!pending,'请先处理待定反应');
+    if(command.type==='skill')skill(s,a,command);
+    else if(command.type==='move')move(s,a,command.position);
+    else if(command.type==='end')next(s);
+    else if(command.type==='ruling')ruling(s,a,command);
+    else if(command.type==='react'||command.type==='pass'){
+      assert(pending,'没有待定反应'); s.pending=null;
+      const use=command.type==='react'&&command.choice!==false;
+      if(pending.kind==='shield'){
+        if(use)resolveAttack(s,pending.attack,{shield:true});else smitePrompt(s,pending.attack);
+      }else if(pending.kind==='smite')resolveAttack(s,pending.attack,{smite:use});
+      else throw new RuleError('待定反应类型无效');
+    }else if(command.type==='pause'){s.paused=true;say(s,'自动战斗已暂停');}
+    else if(command.type==='resume'){s.paused=false;s.mode='auto';say(s,'自动战斗已继续');}
+    else if(command.type==='takeover'){s.mode='manual';s.paused=false;say(s,'切换手动战斗');}
+    else if(command.type==='finish'){assert(['truce','retreat','interrupt'].includes(command.outcome),'胜负由战斗状态判定');finish(s,command.outcome);}
+    else if(command.type==='retreat'){assert(!pending,'请先处理待定反应');setStatus(s,a,'retreated');say(s,a.name+'退出战斗');next(s);}
+    else throw new RuleError('未知行动类型');
+    checkFinish(s);
+    record(s,command.type,pending?.actor||a?.id);
+    return s;
+  }
+  function auto(s) {
+    if(s.status!=='active'||s.paused)return null;
+    const a=current(s), p=s.pending;
+    const cmd=(type,rest={})=>({id:'auto:'+s.seq,seq:s.seq,actor:p?.actor||a.id,type,...rest});
+    if(p)return cmd('react');
+    if(!available(s,a))return cmd('end');
+    const rows=legal(s).filter(x=>!x.reason);
+    const skill=(id,targets,rest={})=>cmd('skill',{skill:id,targets,...rest});
+    const can=(id)=>rows.find(x=>x.id===id);
+    const dying=s.actors.filter(x=>x.side===a.side&&alive(x)&&x.hp<=Math.ceil(x.maxHp/3)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp);
+    if(can('healing_word')){const t=dying.find(x=>can('healing_word').targets.includes(x.id));if(t)return skill('healing_word',[t.id]);}
+    if(can('potion')&&dying.includes(a))return skill('potion',[a.id]);
+    const closest=s.actors.filter(t=>t.side!==a.side&&alive(t)).sort((x,y)=>dist(a,x)-dist(a,y)||x.hp-y.hp);
+    if(can('fireball')){
+      const centers=closest.filter(x=>can('fireball').targets.includes(x.id)).map(x=>({x,zone:s.actors.filter(t=>alive(t)&&dist(t,x)<=20)})).filter(e=>!e.zone.some(t=>t.side===a.side)).sort((x,y)=>y.zone.length-x.zone.length);
+      if(centers[0]?.zone.length>=2)return skill('fireball',[centers[0].x.id]);
+    }
+    if(can('bless')&&!a.concentrating){const ts=can('bless').targets.filter(id=>standing(actor(s,id))&&!effect(actor(s,id),'bless')).slice(0,3);if(ts.length>=2)return skill('bless',ts);}
+    for(const id of ['attack','ranged','offhand']){
+      if(can(id)){const t=closest.filter(x=>can(id).targets.includes(x.id)).sort((x,y)=>Number(standing(y))-Number(standing(x))||x.hp-y.hp)[0];if(t)return skill(id,[t.id],{smite:t.hp>6});}
+    }
+    if(can('command_strike')){for(const id of can('command_strike').targets){const t=actor(s,id);const foe=closest.find(e=>dist(e,t)<=t.attack.range);if(foe)return skill('command_strike',[id],{choice:foe.id});}}
+    if(closest.length && can('move') && (a.economy.action||a.attackChain)){
+      const t=closest[0], delta=t.position-a.position, step=Math.min(a.economy.move,Math.max(0,Math.abs(delta)-a.attack.range));
+      if(step)return cmd('move',{position:a.position+Math.sign(delta)*step});
+    }
+    if(can('dodge'))return skill('dodge',[a.id]);return cmd('end');
+  }
+  function match(text){
+    const words=clean(text,160);
+    const direct=skillId(words);
+    if(own(SKILLS,direct)&&!['shield','divine_smite','sneak_attack'].includes(direct))return {type:'skill',skill:direct};
+    if(/^(?:结束回合|过回合)$/.test(words))return {type:'end'};
+    const move=/^(?:移动到|移动至)\s*(-?\d+)\s*尺?$/.exec(words);
+    if(move)return {type:'move',position:+move[1]};
+    return null;
+  }
+  return Object.freeze({create,dispatch,legal,auto,current,actor,match,normalizeRuling,parseDice,effectiveAC,skills:SKILLS,skillId,RuleError});
+});
+
+;
+/* Local combat prompt boundary. No direct writes, rolls, network or host listeners. */
+(function(root, factory) {
+  'use strict';
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.BG3LocalCombatProjection = api;
+})(globalThis, function() {
+  'use strict';
+  const PROTOCOL = '本楼采用本地战斗：面板是唯一战斗数值来源。已经投骰的结果只演绎，不重投、不改判、不补算；不改 HP、临时生命、状态/专注、环位、职业/装备资源、用过的道具、战利品、遭遇与经验。只叙述已确认结果的物理和人物表现，保留玩家决定权；剧情、关系、任务仍可正常推进。不得因为一条战报替玩家选择新行动、自动开下一场战斗或宣告未确认结果。';
+  const RULE_BRIDGE = '【本地裁定建议】你只提出可编辑建议，绝不直接叙述成败、投骰、消耗资源或修改状态。只回一个 <BG3CombatRuling>JSON</BG3CombatRuling> 块。';
+  const UPDATE = '只记录本楼真实新增的剧情、同伴关系或任务变化，不写战斗变量或战报内已结算的数值。无合法更新用 <UpdateVariable><analysis>本地战斗，无剧情变量变化</analysis><JSONPatch>[]</JSONPatch></UpdateVariable>。有更新时使用一个同结构的块。允许的冒险事件仅限可证实的剧情、任务、地图和人物事件；不得以事件重新发放战斗奖励、执行检定或回补/消耗资源。';
+  const EXTRA = '变量由独立 MVU 通道更新；正文不附 UpdateVariable。';
+  const REVIEW = '本楼只请求裁定建议，不提交任何变量，禁止写剧情成败。';
+  const ACTOR_FIELDS = new Set(['生命值','生命状态','状态','位置','护甲等级','规则生命上限','法术位','职业资源','装备次数','专注','状况','特质充能','穿戴','启用武器组','护甲待确认','金币','关键物品','持有物品','物品栏','经验','死亡豁免','抗性','免疫']);
+  const ROOT_FIELDS = new Set(['当前遭遇','回合结算','战役经验','跑团检定']);
+  const REST_FIELDS = new Set(['战斗中','短休剩余','营地补给']);
+  const EVENTS = new Set(['地点已知','路线通行','确认抵达','城市通行','第二幕结算','临时友方','获得激励','取得样本','梦访指引','接取任务','任务进展','任务完成','完成任务']);
+  const STATUS = {standing:'', normal:'', down:'倒地', stable:'稳定', dead:'死亡', retreated:'撤离'};
+  const OUTCOME = {victory:'胜利', win:'胜利', defeat:'战败', loss:'战败', retreat:'撤离', fled:'撤离', truce:'停战', interrupt:'中断', interrupted:'中断'};
+  const BAD_KEYS = new Set(['__proto__','prototype','constructor']);
+  const own = (obj,k) => Object.prototype.hasOwnProperty.call(obj ?? {},k);
+  const clean = (value,size=80) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f<>]/gu,' ').replace(/\s+/gu,' ').trim().slice(0,size) : '';
+  const int = (value,lo=0,hi=10000000) => Number.isInteger(value)&&value>=lo&&value<=hi ? value : null;
+  const array = input => Array.isArray(input) ? input : [];
+  const actors = snapshot => Array.isArray(snapshot?.actors) ? snapshot.actors : Object.values(snapshot?.actors??{});
+  const actorMap = snapshot => new Map(actors(snapshot).map(a => [a.id,a]));
+  const currentActor = snapshot => actorMap(snapshot).get(snapshot?.order?.[snapshot.currentIndex ?? snapshot.turn ?? 0]);
+  const actorName = actor => clean(actor?.name,48) || '未命名单位';
+  const active = context => Boolean(context?.snapshot && context.protect !== false);
+  const isRuling = context => context?.handoff?.kind==='ruling';
+  const abilityLabels={str:'力量',dex:'敏捷',con:'体质',int:'智力',wis:'感知',cha:'魅力'};
+  const ability = key => abilityLabels[key]||clean(key,10);
+  const nameById = (map,id) => map.has(id) ? actorName(map.get(id)) : clean(id,48);
+  const formatStatus = actor => STATUS[actor?.status] ?? clean(actor?.status,24);
+  const ident = value => typeof value==='string' && value.length>0 && value.length<=140 && !/[\u0000-\u001f\u007f<>]/u.test(value) && !BAD_KEYS.has(value);
+  const dicePattern = /^(?:[1-9]|1\d|20)d(?:4|6|8|10|12|20|100)(?:[+-](?:[1-9]|[1-4]\d|50))?$/i;
+  const damageTypes=new Set(['挥砍','穿刺','钝击','火焰','寒冷','闪电','雷鸣','强酸','毒素','光耀','暗蚀','黯蚀','力场','心灵',
+    'slashing','piercing','bludgeoning','fire','cold','lightning','thunder','acid','poison','radiant','necrotic','force','psychic']);
+  const englishDamage={挥砍:'slashing',穿刺:'piercing',钝击:'bludgeoning',火焰:'fire',寒冷:'cold',闪电:'lightning',雷鸣:'thunder',强酸:'acid',毒素:'poison',光耀:'radiant',暗蚀:'necrotic',黯蚀:'necrotic',力场:'force',心灵:'psychic'};
+  const conditions={倒地:'prone',束缚:'restrained',震慑:'stunned',恐慌:'frightened',中毒:'poisoned'};
+  const resourceLabel=r => ({slot1:'一环位',slot2:'二环位',slot3:'三环位',leadership:'领导骰',healing_potion:'治疗药水'})[r]??clean(r,20);
+  function participants(context) {
+    const out = [];
+    for (const p of array(context?.participants)) {
+      if (p?.root==='主角' && !out.some(x=>x.root==='主角')) out.push({root:'主角'});
+      if (p?.root==='同伴档案' && ident(p.name) && !out.some(x=>x.name===p.name)) out.push({root:'同伴档案',name:p.name});
+    }
+    return out;
+  }
+  function currentScene(state,context) {
+    const snapshot=context.snapshot;
+    const scene=state?.世界与场景??{};
+    const rows=actors(snapshot);
+    const alive = list => list.slice(0,16).map(a=>actorName(a)+(formatStatus(a)?'('+formatStatus(a)+')':'')).join('、');
+    const protagonist=state?.主角;
+    const id=[clean(protagonist?.姓名,48),clean(protagonist?.种族,35),clean(protagonist?.出身类型,25)].filter(Boolean).join('／');
+    const party=alive(rows.filter(a=>a.side==='party'));
+    const foe=alive(rows.filter(a=>a.side!=='party'));
+    const who=currentActor(snapshot);
+    return [
+      '【局势索引】'+[clean(scene.当前地点,64)||clean(scene.当前区域,64),clean(snapshot.environment??context.environment,180)].filter(Boolean).join('｜'),
+      id && '玩家角色：'+id+'。',
+      party && '队伍：'+party+'。',
+      foe && '对手：'+foe+'。',
+      snapshot.outcome ? '战斗已结束：'+(OUTCOME[snapshot.outcome]??clean(snapshot.outcome,28))+'。' :
+        '第'+(int(snapshot.round,1)??1)+'轮'+(who?'，当前行动者 '+actorName(who):'')+'。'
+    ].filter(Boolean).join('\n');
+  }
+  function rollSummary(row,map,body) {
+    const pieces=[];
+    for (const r of array(row.rolls).slice(0,8)) {
+      if (typeof r==='string') { const t=clean(r,70); if(t) pieces.push(t); continue; }
+      if (!r||typeof r!=='object') continue;
+      const total=int(r.total??r.result??r.value??r.roll,-1000,100000);
+      if (total===null) continue;
+      const what=clean(r.label??r.kind??r.type,26) || (r.dice?'骰':'结果');
+      const target=r.target ? nameById(map,r.target)+' ' : '';
+      const dc=int(r.dc??Number(/DC(\d+)/.exec(what)?.[1]),1,40);
+      const dice=clean(r.dice??r.expression,14);
+      if(dc!==null&&body.includes('豁免'+total+'/'+dc)) continue;
+      pieces.push(target+what.replace(/\s*DC\d+$/u,'')+(dice?' '+dice:'')+'='+total+(dc===null?'':'／DC'+dc)+(typeof r.success==='boolean'?(r.success?'成功':'失败'):''));
+    }
+    return pieces.join('，');
+  }
+  function changeSummary(row,map) {
+    const pieces=[];
+    for(const c of array(row.changes).slice(0,10)) {
+      if (typeof c==='string') { const t=clean(c,75); if(t) pieces.push(t); continue; }
+      if (!c||typeof c!=='object') continue;
+      const target=nameById(map,c.actor??c.target??c.id);
+      const hp=int(c.hp??c.afterHp??c.remainingHp??(c.key==='hp'?c.after:undefined));
+      if (hp!==null) { pieces.push(target+'余'+hp+'HP'); continue; }
+      if(c.key==='status'&&typeof c.after==='string'&&STATUS[c.after]) { pieces.push(target+STATUS[c.after]); continue; }
+      const resource=c.resource??(typeof c.key==='string'&&c.key.startsWith('resources.') ? c.key.slice(10) : undefined);
+      if (resource&&int(c.before)!==null&&int(c.after)!==null)
+        pieces.push(target+resourceLabel(resource)+c.before+'→'+c.after);
+    }
+    return pieces.join('，');
+  }
+  function buildDelta(context) {
+    const h = context?.handoff, s = context?.snapshot;
+    if (h?.kind!=='narrate'||!s) return '';
+    const latest=int(s.seq)??0, from=int(h.fromSeq,-1), through=int(h.toSeq,0,latest);
+    if(from===null||through===null||through<=from) return '';
+    const scope = array(s.log).filter(r=>Number.isInteger(r?.seq)&&r.seq>from&&r.seq<=through);
+    const relevant=scope.filter(r=> !['pause','resume'].includes(r.type)&&(!['end','move-empty','round'].includes(r.type)||r.rolls?.length||r.changes?.length||r.text&&!r.text.startsWith('下一行动者 ')));
+    const map=actorMap(s);
+    // Keep the opening beat and the last six action details if there is a long wait.
+    const rows=relevant.length>7?[relevant[0],...relevant.slice(-6)]:relevant;
+    const visible=rows.map(row => {
+      const complete=clean(row.text??row.summary,10000);
+      const body=complete.slice(0,152);
+      const who=nameById(map,row.actor??row.actorId);
+      const detail=[body,complete.length>body.length?changeSummary(row,map):'',rollSummary(row,map,body)].filter(Boolean).join('；').slice(0,270);
+      return detail ? '第'+(int(row.round,1)??int(s.round,1)??1)+'轮｜'+(who&&!body.includes(who)?who+'：':'')+detail : '';
+    }).filter(Boolean);
+    const old = scope.length>0 && relevant.length > rows.length ?
+      '本批另有'+(relevant.length-rows.length)+'条中段日志，仅按下列关键结果承接。' : '';
+    const skipped = !scope.length || scope[0]?.seq>from+1;
+    const reward=s.outcome==='victory' && context.settled===true ? [int(s.reward?.xp)?'经验 '+s.reward.xp:'',int(s.reward?.gold)?'金币 '+s.reward.gold:''].filter(Boolean).join('，') : '';
+    const states= s.outcome || old || skipped ? actors(s).slice(0,20).map(a=>actorName(a)+' '+(int(a.hp)??'?')+'HP'+(formatStatus(a)?' '+formatStatus(a):'')).join('，') : '';
+    return ['【未演绎本地战报】', old, ...visible, states && '目前：'+states, s.outcome&&'结局：'+(OUTCOME[s.outcome]??clean(s.outcome,28))+'。', reward&&'已结算：'+reward+'；勿再发放。'].filter(Boolean).join('\n');
+  }
+  function rulingPrompt(context) {
+    const req=context.handoff?.request ?? {};
+    const s=context.snapshot, map=actorMap(s), user=map.get(req.actorId)??currentActor(s);
+    const targets=array(req.targetIds).filter(id=>map.has(id)).slice(0,8).map(id=>({id,name:actorName(map.get(id)),distance:Number.isFinite(user?.position)&&Number.isFinite(map.get(id)?.position)?Math.abs(user.position-map.get(id).position):undefined}));
+    const json='格式：{"ability":"str","dc":15,"mode":"normal","targets":["目标ID"],"effect":{"type":"damage","dice":"2d6","damageType":"钝击"},"note":"简短建议"}。能力可选 str/dex/con/int/wis/cha；模式 normal/advantage/disadvantage；无需检定用 ability:null、dc:null。效果可选 none、damage、heal、condition、shift；condition 用 condition 与 duration（1–10轮）；shift 用 feet（负数向近端，正数向远端）；无效果仍可提出有意义的检定与后续建议。';
+    return [RULE_BRIDGE,json,
+      clean(s.environment??context.environment,150)&&'相关环境：'+clean(s.environment??context.environment,150),
+      '行动者：'+actorName(user)+(Number.isFinite(user?.hp)?'（'+user.hp+'HP）':'')+'。',
+      '允许目标（仅使用给定ID）：'+JSON.stringify(targets),
+      '玩家尝试：'+clean(req.text,500),
+      clean(req.abilityRule??req.rule,680) && '本项已知规则：'+clean(req.abilityRule??req.rule,680),
+      '禁止写掷骰结果、HP、经验、代码、非表内ID，以及任何额外键。'].filter(Boolean).join('\n');
+  }
+  function generationPrompts(state, context, extraUpdate, readerPrompt) {
+    if(!active(context)) return null;
+    const out= (id,content,should_scan=false,position='in_chat') => ({id,role:'system',position,depth:0,should_scan,content});
+    const scene=state?.世界与场景??{};
+    const scan=[scene.章节,scene.当前区域,scene.当前地点].map(x=>clean(x,65)).filter(Boolean);
+    const ruling=isRuling(context);
+    return [
+      ...(!ruling&&scan.length?[out('bg3-local-location',scan.join('\n'),true,'none')]:[]),
+      out('bg3-local-protocol',ruling? REVIEW : PROTOCOL+'\n'+(extraUpdate?EXTRA:UPDATE)),
+      ...(ruling?[out('bg3-local-ruling',rulingPrompt(context))]:[]),
+      ...(!ruling&&context.handoff?.kind==='narrate'&&buildDelta(context)?[out('bg3-local-delta',buildDelta(context))]:[]),
+      ...(!ruling&&readerPrompt?[readerPrompt]:[]),
+    ];
+  }
+  function rewriteLore(lores, book, state, context,{extra=false,ejsAvailable=true}={}) {
+    if(!active(context)) return false;
+    for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore]) {
+      if(!Array.isArray(list))continue;
+      for(let i=0;i<list.length;i++) {
+        const e=list[i];
+        if(!e||e.world!==book)continue;
+        const uid=Number(e.uid??e.id), title=e.comment??e.name??'', sourceId=e.source_id??e.extensions?.source_id??e.extra?.source_id;
+        const core=(n,titlePrefix)=>uid===n&&(!sourceId||sourceId==='WB-CORE-'+({1001:'01',1002:'02',1003:'03',1004:'04',1008:'08',1009:'09',1010:'04A',1011:'04B'}[n]))&&title.includes(titlePrefix);
+        const rules=title.includes('[规则层]')||(core(1008,'D&D 规则层按需激活')) || title.includes('[法术库]') || title.includes('[装备库]');
+        const combat=core(1010,'战斗、检定与遭遇更新'), gear=core(1011,'装备、炼金、休整与资产更新');
+        const choice=core(1009,'BG3 对话与行动选择栏');
+        // These are existing campaign templates, not parts of this round's rules. In an
+        // earlier chapter they cannot contribute; never send raw template code if EJS isn't installed.
+        const act3=title.startsWith('[mvu_plot][第三幕]')||title.startsWith('[mvu_plot][第三幕终局]');
+        const foreignAct=act3&&!!state?.世界与场景?.章节&&state.世界与场景.章节!=='第三幕';
+        const rawTemplate=!ejsAvailable&&/<%[_=\-]?/u.test(e.content??'');
+        if(foreignAct||rawTemplate||rules||combat||gear||(choice&&!context.snapshot.outcome)||isRuling(context)) {
+          list[i]={...e,disable:true,constant:false,content:''}; continue;
+        }
+        if(e.disable) continue;
+        if(core(1003,'[状态投影] 当前跑团状态')) {
+          list[i]={...e,content:currentScene(state,context)};
+        } else if(core(1004,'变量最小更新核心')) {
+          // Main prompt carries the same short protocol already. Extra analysis
+          // uses its own WI pass, so keep only the rules and explicit ownership.
+          list[i]={...e,content:extra?UPDATE:''};
+        } else if(core(1001,'跑团DM口径与检定规则')) {
+          const body=String(e.content??'').replace(/\n+【(?:真实系 D&D 5e 数值与隐性表现准则|穿戴、专注与状态|舵室战斗、夺宝与坠机承接铁律|术士超魔|参战单位补丁格式)】[\s\S]*?(?=\n+【|$)/g,'');
+          list[i]={...e,content:body};
+        } else if(core(1002,'主角身份与全角色适配规则')) {
+          const body=String(e.content??'').replace(/^每轮叙事前[^\n]*\n/u,'先核对本楼局势索引与既有角色事实；不要请求或重建角色全档案。\n');
+          list[i]={...e,content:body};
+        }
+      }
+    }
+    return true;
+  }
+  function blockedPath(parts,context) {
+    if(!parts.length||parts.some(key=>!key||BAD_KEYS.has(key)))return true;
+    const [top,name,field]=parts;
+    if(ROOT_FIELDS.has(top)) return true;
+    if(top==='世界与场景') return !name||REST_FIELDS.has(name);
+    const shows=participants(context);
+    if(top==='主角'&&shows.some(p=>p.root==='主角')) return !name||ACTOR_FIELDS.has(name);
+    if(top==='同伴档案') return !name || shows.some(p=>p.root==='同伴档案'&&p.name===name)&&(!field||ACTOR_FIELDS.has(field));
+    return false;
+  }
+  function safeEvent(e,context) {
+    if(!e || Array.isArray(e) || typeof e!=='object' || !EVENTS.has(e.类型))return false;
+    if(e.类型==='临时友方'&&actors(context.snapshot).some(x=>x?.name===e.姓名))return false;
+    return true;
+  }
+  function filterCommands(commands,context,parsePath) {
+    if(!active(context)||!Array.isArray(commands))return commands;
+    if(isRuling(context)) { commands.splice(0); return commands; }
+    const kept=[];
+    for(const cmd of commands) {
+      if(!cmd||!Array.isArray(cmd.args))continue;
+      const {type,args}=cmd;
+      const path=parsePath(args[0]);
+      const inserted=(type==='insert'&&args.length===3)||(type==='delete'&&args.length===2);
+      const injected=inserted?parsePath('['+args[1]+']'):undefined;
+      const effective=inserted&&injected?.length===1?[...path,injected[0]]:path;
+      if(blockedPath(effective,context)||type==='move'&&(blockedPath(parsePath(args[1]),context)||parsePath(args[1])[0]==='冒险事件'))continue;
+      if(path[0]==='冒险事件') {
+        if(!['set','insert'].includes(type)||effective.length>2||effective.length===2&&effective[1]!=='-')continue;
+        const serialized=args.at(-1);
+        const decode=value => typeof value==='string'?JSON.parse(value):value;
+        try {
+          const p=decode(serialized); const value= typeof p==='string'?decode(p):p;
+          if(Array.isArray(value)) { const filtered=value.filter(e=>safeEvent(e,context)); if(filtered.length!==value.length) args[args.length-1]=JSON.stringify(filtered); }
+          else if(!safeEvent(value,context)) continue;
+        } catch { continue; }
+      }
+      kept.push(cmd);
+    }
+    commands.splice(0,commands.length,...kept);
+    return commands;
+  }
+  function retainFields(dest, source, fields) {
+    const out={...dest};
+    for(const k of fields) if(own(source,k)) out[k]=source[k]; else delete out[k];
+    return out;
+  }
+  function restoreOwnedState(after, before, context) {
+    if(!active(context)||!before||!after) return after;
+    if(isRuling(context)) return before;
+    const auth=context.authoritative?.stat_data??context.authoritative;
+    const roots={...before};
+    for(const k of ROOT_FIELDS) if(own(auth,k))roots[k]=auth[k];
+    const next=retainFields(after,roots,ROOT_FIELDS);
+    if(next.世界与场景&&before.世界与场景) next.世界与场景=retainFields(next.世界与场景,before.世界与场景,REST_FIELDS);
+    for(const p of participants(context)) {
+      if(p.root==='主角'&&before.主角) {
+        next.主角=retainFields(next.主角??before.主角,{...before.主角,...auth?.主角},ACTOR_FIELDS);
+      } else if(p.root==='同伴档案'&&own(before.同伴档案,p.name)) {
+        const old=before.同伴档案[p.name];
+        next.同伴档案={...next.同伴档案,[p.name]:retainFields(next.同伴档案?.[p.name]??old,{...old,...auth?.同伴档案?.[p.name]},ACTOR_FIELDS)};
+      }
+    }
+    return next;
+  }
+  function getRuntimeContext(context) {
+    if(context?.host?.chat && context.chat && context.host.chat!==context.chat) return null;
+    try {
+      const bridge=globalThis.BG3LocalCombatHost??globalThis.window?.parent?.BG3LocalCombatHost;
+      const result=bridge?.projectionContext?.(context);
+      return active(result) ? result : null;
+    } catch(error) {
+      console.warn('[BG3 1.4] 无法读取本地战斗演绎状态',error);
+      return null;
+    }
+  }
+  return {PROTOCOL,active,isRuling,buildDelta,generationPrompts,rewriteLore,filterCommands,restoreOwnedState,getRuntimeContext,parseRuling,rulingPrompt,currentScene};
+  function parseRuling(reply, request={}) {
+    if(typeof reply!=='string'||reply.length>12000)return null;
+    const matches=[...reply.matchAll(/<BG3CombatRuling>\s*([\s\S]*?)\s*<\/BG3CombatRuling>/gi)];
+    if(matches.length!==1||matches[0][1].length>2000||reply.trim()!==matches[0][0].trim())return null;
+    let obj; try {obj=JSON.parse(matches[0][1]);} catch {return null;}
+    const only=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
+    if(!only(obj,['ability','dc','mode','targets','effect','note'])||
+      (obj.ability!==null&&typeof obj.ability!=='string')||(obj.note!==undefined&&typeof obj.note!=='string'))return null;
+    const abilityKey=String(obj.ability??'').toLowerCase();
+    if(!(obj.ability===null&&obj.dc===null)&&(!own(abilityLabels,abilityKey)||int(obj.dc,1,35)===null))return null;
+    const mode=obj.mode??'normal';
+    if(!['normal','advantage','disadvantage'].includes(mode))return null;
+    if(!Array.isArray(obj.targets)||obj.targets.length>8||new Set(obj.targets).size!==obj.targets.length||obj.targets.some(t=>!ident(t)||!array(request.targetIds).includes(t)))return null;
+    if(!only(obj.effect,['type','dice','damageType','condition','duration','feet']))return null;
+    const e=obj.effect;
+    const note=clean(obj.note,160);
+    const effects={
+      none:()=>only(e,['type']),
+      damage:()=>only(e,['type','dice','damageType'])&&typeof e.dice==='string'&&dicePattern.test(e.dice)&&damageTypes.has(e.damageType),
+      heal:()=>only(e,['type','dice'])&&typeof e.dice==='string'&&dicePattern.test(e.dice),
+      condition:()=>only(e,['type','condition','duration'])&&['prone','restrained','stunned','frightened','poisoned','倒地','束缚','震慑','恐慌','中毒'].includes(e.condition)&&int(e.duration,1,10)!==null,
+      shift:()=>only(e,['type','feet'])&&e.feet!==0&&int(e.feet,-120,120)!==null,
+    };
+    if(!own(effects,e.type)||!effects[e.type]() ||e.type!=='none'&&!obj.targets.length)return null;
+    const effect=e.type==='damage'?{kind:'damage',dice:e.dice.toLowerCase(),damageType:englishDamage[e.damageType]??e.damageType} :
+      e.type==='heal'?{kind:'heal',dice:e.dice.toLowerCase()} :
+      e.type==='condition'?{kind:'effect',effect:conditions[e.condition]??e.condition,duration:e.duration} :
+      e.type==='shift'?{kind:'move',distance:Math.abs(e.feet),direction:e.feet<0?'toward':'away'} : null;
+    const ruling={
+      label:clean(request.text,130)||'自由行动',
+      cost:'action',
+      ...(abilityKey?{check:{ability:abilityKey,dc:obj.dc,advantage:mode==='advantage'?1:mode==='disadvantage'?-1:0}}:{}),
+      effects:effect?[effect]:[],
+    };
+    return {ruling,targets:[...obj.targets],note};
+  }
+});
+
+;
 const gear13Core=(()=>{
 // Canonical 1.3 equipment projection and pure transactions. No host IO.
 const BATTLE_SLOTS=Object.freeze(['头部','披风','护甲','手套','靴子','项链','戒指1','戒指2','近战主手','近战副手','远程主手','远程副手','腰带','特殊饰品1','特殊饰品2']);
@@ -234,6 +1030,11 @@ function transactEquipment(actors,action,{catalog,occupiedIds:existingIds}={}) {
 
 return {BATTLE_SLOTS,APPEARANCE_SLOTS,SLOTS,normalizeActor,resolveItem,allowedSlots,transactEquipment,migrationIssues,collectOccupiedGearIds};
 })();
+const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
+
+function gearRcTemplate(row){
+ return gearRcTemplates.find(x=>x.id===row?.目录ID);
+}
 export function mount(ctx) {
 const bg3Portrait = (function makePortraitStyle(window, ctx, atlas = {}) {
   const parent = window.parent || window;
@@ -5009,11 +5810,6 @@ const statusPresent = (actor,name) => actor.状况?.some(row=>row.名称===name)
 const gear13RaceSpeeds=[["人类","标准人类","bg3:human","bg3:human:human",9],["精灵","高精灵","bg3:elf","bg3:elf:high-elf",9],["精灵","木精灵","bg3:elf","bg3:elf:wood-elf",10.5],["卓尔","席德瑞恩卓尔","bg3:drow","bg3:drow:seldarine",9],["卓尔","罗丝誓约卓尔","bg3:drow","bg3:drow:lolth-sworn",9],["半精灵","半高精灵","bg3:half-elf","bg3:half-elf:high-half-elf",9],["半精灵","半木精灵","bg3:half-elf","bg3:half-elf:wood-half-elf",10.5],["半精灵","半卓尔","bg3:half-elf","bg3:half-elf:drow-half-elf",9],["半兽人","标准半兽人","bg3:half-orc","bg3:half-orc:half-orc",9],["半身人","轻足半身人","bg3:halfling","bg3:halfling:lightfoot",7.5],["半身人","壮心半身人","bg3:halfling","bg3:halfling:strongheart",7.5],["矮人","黄金矮人","bg3:dwarf","bg3:dwarf:gold",7.5],["矮人","盾矮人","bg3:dwarf","bg3:dwarf:shield",7.5],["矮人","灰矮人（杜尔加）","bg3:dwarf","bg3:dwarf:duergar",7.5],["侏儒","森林侏儒","bg3:gnome","bg3:gnome:forest",7.5],["侏儒","岩侏儒","bg3:gnome","bg3:gnome:rock",7.5],["侏儒","地底侏儒（斯奈布力）","bg3:gnome","bg3:gnome:deep",7.5],["提夫林","阿斯蒙蒂斯提夫林","bg3:tiefling","bg3:tiefling:asmodeus",9],["提夫林","梅菲斯特提夫林","bg3:tiefling","bg3:tiefling:mephistopheles",9],["提夫林","扎瑞尔提夫林","bg3:tiefling","bg3:tiefling:zariel",9],["吉斯洋基人","吉斯洋基人","bg3:githyanki","bg3:githyanki:githyanki",9],["龙裔","红龙裔","bg3:dragonborn","bg3:dragonborn:red",9],["龙裔","金龙裔","bg3:dragonborn","bg3:dragonborn:gold",9],["龙裔","银龙裔","bg3:dragonborn","bg3:dragonborn:silver",9],["龙裔","蓝龙裔","bg3:dragonborn","bg3:dragonborn:blue",9],["龙裔","黑龙裔","bg3:dragonborn","bg3:dragonborn:black",9],["龙裔","绿龙裔","bg3:dragonborn","bg3:dragonborn:green",9],["龙裔","白龙裔","bg3:dragonborn","bg3:dragonborn:white",9],["龙裔","黄铜龙裔","bg3:dragonborn","bg3:dragonborn:brass",9],["龙裔","青铜龙裔","bg3:dragonborn","bg3:dragonborn:bronze",9],["龙裔","赤铜龙裔","bg3:dragonborn","bg3:dragonborn:copper",9]];
 
 
-const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
-
-function gearRcTemplate(row){
- return gearRcTemplates.find(x=>x.id===row?.目录ID);
-}
 function gearRcMake(rule,form,previous={}){
  const def={...previous};
  for(const field of ['dice','family','category','stat','kind','twoHanded','light'])delete def[field];
@@ -11746,6 +12542,9 @@ function buildCheckRequestOptions(state, skills = []) {
   return { skills, partyNames, playerName, companionAliases };
 }
 
+// BG3 1.4 local combat projection boundary.
+const bg3LocalProjectionApi = () => globalThis.BG3LocalCombatProjection ?? globalThis.window?.parent?.BG3LocalCombatProjection;
+const bg3LocalProjectionContext = args => bg3LocalProjectionApi()?.getRuntimeContext(args) ?? null;
 function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel, choiceInput, journalEnabled = () => true }) {
   const provisions = new WeakMap();
   const checkWrites = new WeakMap();
@@ -11801,6 +12600,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
     if (receipt)
       for (let i=commands.length-1;i>=0;i--)
         if (fullPath(commands[i].args[0])[0] === '跑团检定') commands.splice(i,1);
+    const localCombat = bg3LocalProjectionContext({phase:'commands',host:host(),chat,state:variables.stat_data,reply,extra:!!mvu()?.isDuringExtraAnalysis?.()});
+    if (localCombat) bg3LocalProjectionApi().filterCommands(commands,localCombat,fullPath);
     protectProgressionCommands(commands,variables.stat_data,firstOpening,firstOpening ? firstOpeningPositions(chat) : {});
     if (typeof reply === 'string') provisions.set(variables,reply);
     const rollCommands = commands.filter(command => fullPath(command.args[0])[0] === '跑团检定');
@@ -11811,7 +12612,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
   };
   const names = mvu()?.events;
   return [
-    ...(events?.CHAT_CHANGED ? [on(events.CHAT_CHANGED,()=>{galeTurn=undefined;galeLatePrompt?.uninject();galeLatePrompt=undefined;})] : []),
+    ...(events?.CHAT_CHANGED ? [on(events.CHAT_CHANGED,()=>{galeTurn=undefined;galeLatePrompt?.uninject();galeLatePrompt=undefined;turnPrompts?.uninject();turnPrompts=undefined;})] : []),
+    ...(events?.GENERATION_STOPPED ? [on(events.GENERATION_STOPPED,()=>{turnPrompts?.uninject();turnPrompts=undefined;})] : []),
     ...(events?.MESSAGE_SENT ? [on(events.MESSAGE_SENT,id=>{
       const h=host(), t=galeTurn, row=h?.chat?.[id];
       if(!t || t.chat!==h.chat || t.chatId!==h.getCurrentChatId?.() || t.player || !row?.is_user || row.is_system ||
@@ -11852,7 +12654,14 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const chat = host()?.chat;
         const userIndex = chat?.findLastIndex(item => !item.is_system && item.is_user) ?? -1;
         const message = chat?.[userIndex]?.mes;
-        if (before?.stat_data && (mixedStory(chat) || waitingReply(chat,before.stat_data))) {
+        const localCombat = bg3LocalProjectionContext({phase:'settlement',host:host(),chat,state:before?.stat_data??variables.stat_data,extra:!!mvu()?.isDuringExtraAnalysis?.()});
+        if (localCombat && bg3LocalProjectionApi().isRuling(localCombat)) {
+          if (before?.stat_data) variables.stat_data = before.stat_data;
+          variables.bg3_turn_delta = [];
+          provisions.delete(variables); checkWrites.delete(variables);
+          return;
+        }
+        if (before?.stat_data && (mixedStory(chat) || (!localCombat && waitingReply(chat,before.stat_data)))) {
           variables.stat_data = before.stat_data;
           variables.bg3_turn_delta = [];
           provisions.delete(variables);
@@ -11876,7 +12685,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const combatInput=bg3GearProtectAttunement(bg3ThirdpartyScene(bg3Wow13ProtectRouteClaims(rawCombatInput,racePrior),racePrior),racePrior);
         const martialPrior=racePrior?wow13MartialSyncState(racePrior,racePrior):null;
         const raceNext = wow13MartialSyncState(bg3Race.stateSync(combatInput,racePrior??null),martialPrior);
-        const settled = reconcileCombatTurn(raceNext,martialPrior,reply,rules.bladeNote,rules.effectCatalog,restricted,message);
+        const settled = localCombat ? raceNext : reconcileCombatTurn(raceNext,martialPrior,reply,rules.bladeNote,rules.effectCatalog,restricted,message);
         const recent = settled.跑团检定?.最近检定;
         const invalidDeathSave = divineFavorRescued(settled,before?.stat_data) && recent?.检定项 === '死亡豁免' &&
           ['主角',settled.主角.姓名].includes(recent.发起人);
@@ -11916,7 +12725,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           const pre=before?.stat_data?.同伴档案?.影心?.暗夜之歌点数 ?? 0;
           variables.stat_data={...variables.stat_data,同伴档案:{...variables.stat_data.同伴档案,影心:{...a3bShadow,暗夜之歌点数:pre}}};
         }
-        variables.stat_data = bg3CampaignXP.settle(variables.stat_data,before?.stat_data,reply,rules,{failed:failedAct2,events:withAllies.冒险事件,assistantFloor:Boolean(narrative?.trim())});
+        if (!localCombat) variables.stat_data = bg3CampaignXP.settle(variables.stat_data,before?.stat_data,reply,rules,{failed:failedAct2,events:withAllies.冒险事件,assistantFloor:Boolean(narrative?.trim())});
         variables.stat_data=bg3ApprovalFinal.apply(variables.stat_data,before?.stat_data,withAllies.冒险事件,reply,{failed:['失败','大失败'].includes(a2Result?.判定)});
         const declared = checkWrites.get(variables);
         const actual = variables.stat_data.跑团检定?.最近检定;
@@ -11942,7 +12751,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
             (declared || JSON.stringify(actual) !== JSON.stringify(before.stat_data.跑团检定?.最近检定)))
           variables.stat_data = rejectAutomaticCheck(variables.stat_data,before.stat_data);
         if (verified) rememberStoryRoll(chat,chat.length-1);
-        variables.bg3_turn_delta = combatTurnDelta(variables.stat_data,before?.stat_data);
+        if(localCombat && before?.stat_data) variables.stat_data = bg3LocalProjectionApi().restoreOwnedState(variables.stat_data,before.stat_data,localCombat);
+        variables.bg3_turn_delta = localCombat ? [] : combatTurnDelta(variables.stat_data,before?.stat_data);
         delete variables.bg3_manual_correction;
         provisions.delete(variables);
         checkWrites.delete(variables);
@@ -12124,6 +12934,14 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       const playerIndex = playerReady ? chat.lastIndexOf(playerReady) : chat?.length ?? 0;
       const index = chat?.findLastIndex((row,i) => i < playerIndex && !row.is_user && !row.is_system) ?? -1;
       const state = mvu()?.getMvuData({type:'message',message_id:index < 0 ? 'latest' : index})?.stat_data;
+      const localCombat = bg3LocalProjectionContext({phase:'generate',host:journalHost,chat,state,type,options,player:playerReady??player,index});
+      if (localCombat) {
+        const reader = readerEnabled ? {id:readerPromptId,role:'system',position:'in_chat',depth:0,should_scan:false,content:BG3_STORY_READER_PROMPT}:null;
+        const compact = bg3LocalProjectionApi().generationPrompts(state,localCombat,extraUpdate,reader);
+        turnPrompts?.uninject(); gatePrompt?.uninject(); gatePrompt = undefined;
+        turnPrompts = helper.injectPrompts(compact,{once:true});
+        return;
+      }
       if (!state?.主角 || !state?.世界与场景) return;
       // Never narrate actions from the very reply being replaced. An already
       // appended player message still belongs to the preceding assistant floor.
@@ -16046,6 +16864,679 @@ async function progressionChannel(book, host = progressionHost()) {
     if (isBg3MvuBook(bound)) return bookMvuChannel(bound,host.extensionSettings?.mvu_settings);
   } catch { /* An invalid override is reported by the native MVU configuration panel. */ }
 }
+// Injected into progression mount; no changes to the user's app configuration.
+function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal,party,encounter,identity,award,health,validate}) {
+ const key='bg3_local_combat_v1', receipt='bg3_local_handoff_v1', readyEvent='bg3-local-combat:changed';
+ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const playerRow=x=>x?.is_user&&!x.is_system;
+ const botRow=x=>x&&!x.is_user&&!x.is_system;
+ const none={mode:'narrative',narration:'end'};
+ const handoffText='【本地战斗：请按程序已结算的结果续写】';
+ const cut=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
+ const clamp=(n,max)=>Number.isSafeInteger(n)?Math.max(0,Math.min(max,n)):0;
+ const copy=structuredClone;
+ const uid=()=>win.crypto.randomUUID();
+ const currentId=h=>h?.getCurrentChatId?.()??h?.chatId;
+ const ownerOf=h=>String(h?.groupId??h?.characters?.[h?.characterId]?.avatar??h?.characterId??'single');
+ const sv=r=>Number.isInteger(r?.swipe_id)?r.swipe_id:0;
+ function fingerprint(r){return [String(r?.send_date??''),String(r?.mes??'').length,String(r?.mes??'').slice(0,90),String(r?.mes??'').slice(-70)].join('\u001f')}
+ const extra=r=>Array.isArray(r?.swipe_info)&&r.swipe_info[sv(r)] ? (r.swipe_info[sv(r)].extra??{}) : (r?.extra??{});
+ const messageScope=i=>({type:'message',message_id:i});
+ const anchor=(h,idx)=>({chat:String(currentId(h)),owner:ownerOf(h),idx,swipe:sv(h.chat[idx]),stamp:fingerprint(h.chat[idx])});
+ const matches=(h,a)=>a&&a.chat===String(currentId(h))&&a.owner===ownerOf(h)&&a.idx>=0&&sv(h.chat[a.idx])===a.swipe&&fingerprint(h.chat[a.idx])===a.stamp;
+ const sameAnchor=(a,b)=>a&&b&&a.chat===b.chat&&a.owner===b.owner&&a.idx===b.idx&&a.swipe===b.swipe&&a.stamp===b.stamp;
+ const safeVars=(h,i)=>{try{return mvu()?.getMvuData?.(messageScope(i));}catch{return null}};
+ const statusMap={standing:'正常',down:'倒地',stable:'稳定',dead:'死亡',retreated:'撤退'};
+ const outcomes={victory:'胜利',defeat:'失败',retreat:'撤离',truce:'脱险',interrupt:'撤离'};
+ let closed=false, busy=false, generating=false, pendingGen=null, timer=null, detail='', autoQueued=false;
+ let prefs={...none}, prefChat=null, hiddenEncounter=null;
+ const isBusy=()=>closed||busy||generating||Boolean(win.document?.body?.dataset?.generating==='true');
+ const emit=()=>{if(!closed)win.dispatchEvent(new win.Event(readyEvent))};
+ const error=s=>{throw Error(s)};
+ const reportError=e=>{detail=cut(e?.message||String(e),260);emit()};
+ function last(h=context()){
+   if(closed||!Array.isArray(h?.chat)||currentId(h)==null)return null;
+   const index=h.chat.findLastIndex(botRow);
+   if(index<0)return null;
+   const row=h.chat[index];
+   return {h,chat:h.chat,index,row,anchor:anchor(h,index),vars:safeVars(h,index)};
+ }
+ function readEnvelope(h, upto){
+   if(!h?.chat||currentId(h)==null)return null;
+   for(let i=Math.min(upto,h.chat.length-1);i>=0;i--){
+     if(!botRow(h.chat[i]))continue;
+     const v=safeVars(h,i)?.[key];
+     if(v?.version!==1||v.anchor?.idx!==i||!matches(h,v.anchor)||!Array.isArray(v.participants)||v.snapshot?.schema!==1)continue;
+     // Reject a carry-forward copied by MVU into another branch. A newer local write
+     // additionally records the exact original floor+swipe that consented to its encounter.
+     if(!matches(h,v.origin))continue;
+     return v;
+   }
+   return null;
+ }
+ function findPending(h,env,upto=h.chat.length-1){
+   if(!env)return null;
+   const userIndex=h.chat.findLastIndex((row,i)=>i<=upto&&playerRow(row));
+   if(userIndex<0)return null;
+   const marker=h.chat[userIndex].extra?.[receipt];
+   if(!marker||marker.id!==env.snapshot.id||!Number.isInteger(marker.fromSeq)||!Number.isInteger(marker.toSeq)||
+     marker.fromSeq<-1||marker.toSeq<marker.fromSeq||marker.toSeq>env.snapshot.seq||!matches(h,marker.anchor)||
+     marker.anchor.idx>=userIndex)return null;
+   return {marker,userIndex};
+ }
+ function delivery(h,env,upto){
+   if(env.skipped===true)return env.snapshot.seq;
+   let through=env.delivered??-1;
+   const upper=Math.min(upto,h.chat.length-1);
+   for(let i=env.origin.idx+1;i<=upper;i++){
+     const r=h.chat[i], item=botRow(r)&&extra(r)[receipt];
+     const u=h.chat[i-1], offered=playerRow(u)&&u.extra?.[receipt];
+     if(item?.id!==env.snapshot.id||!offered||offered.attempt!==item.attempt||item.seq!==offered.toSeq||
+       item.stamp!==fingerprint(r)||!matches(h,offered.anchor))continue;
+     if(through>=offered.fromSeq)through=Math.max(through,item.seq);
+   }
+   return Math.min(through,env.snapshot.seq);
+ }
+ function prefsFor(h){
+   const id=h&&ownerOf(h)+':'+String(currentId(h));
+   if(id!==prefChat){
+     prefChat=id; prefs={...none};
+     try{const t=JSON.parse(win.sessionStorage?.getItem(key+':'+id)??'null');if(obj(t))prefs=validPrefs(t)}catch{}
+   }
+   return prefs;
+ }
+ function validPrefs(value){
+   const mode=['manual','auto','narrative'].includes(value?.mode)?value.mode:'narrative';
+   return {mode,narration:['action','round','end'].includes(value?.narration)?value.narration:'end'};
+ }
+ function projectionContext(args={}){
+   const h=args.host?.chat?args.host:context(), chat=h?.chat;
+   if(!chat||currentId(h)==null)return null;
+   // Regenerate/swipes should not see actions authored on the reply being replaced.
+   const latest=chat.findLastIndex(botRow);
+   const replacing=['regenerate','swipe'].includes(args.type) || (args.phase==='lore' && ['regenerate','swipe'].includes(pendingGen?.type));
+   const replacementIndex=replacing&&botRow(chat.at(-1))?chat.length-1:null;
+   const src=readEnvelope(h,(replacementIndex??(latest+1))-1);
+   if(!src)return null;
+   const pending=findPending(h,src,replacementIndex==null?chat.length-1:replacementIndex-1);
+   const responded=delivery(h,src,latest);
+   const userIndex=pending?.userIndex;
+   const handoff=pending && (replacing || userIndex===chat.length-1 || (userIndex===chat.length-2&&botRow(chat.at(-1))&&responded<pending.marker.toSeq))
+      ? {kind:'narrate',fromSeq:pending.marker.fromSeq,toSeq:pending.marker.toSeq} : undefined;
+   if(src.snapshot.status!=='active'&&!handoff&&!(pendingGen?.marker.id===src.snapshot.id))return null;
+   return {snapshot:src.snapshot,participants:src.participants,handoff,protect:true,
+     environment:src.environment,settled:Object.hasOwn(args.state?.回合结算?.已结算??{},'local-'+src.snapshot.id),authoritative:args.state?apply(args.state,src,{reward:false,strict:false}):null};
+ }
+ function view(){
+   const at=last(), state=at?.vars?.stat_data, env=at&&readEnvelope(at.h,at.index);
+   const preferences=at?prefsFor(at.h):prefs;
+   const got=at&&env?delivery(at.h,env,at.index):-1;
+   return {snapshot:env?.snapshot?.id===hiddenEncounter?null:env?.snapshot??null,
+     party:state?.主角?party(state).map(x=>x.actor):[], encounter:state?.主角?encounter(state):{enemies:[],environment:''},
+     preferences:{mode:env?.snapshot?.status==='active'?env.snapshot.mode:preferences.mode,narration:env?.snapshot?.status==='active'?env.snapshot.narration:preferences.narration},
+     unported:state?.主角?party(state).flatMap(x=>x.unported):[], pendingReport:!!env&&got<env.snapshot.seq,
+     busy:isBusy(), readOnly:at && at.h.chat.at(-1)!==at.row?'先完成当前酒馆回复。':false, notice:detail, unavailable:!state?.主角?'请先完成建卡并等待当前楼层变量同步。':'',
+     environment:env?.environment??''};
+ }
+ function apply(state,env,{reward=true,strict=true}={}){
+   const s=env.snapshot;
+   let player=state.主角, companions={...state.同伴档案};
+   const assert=(truth,msg)=>{if(!truth&&strict)error(msg);return truth};
+   for(const p of env.participants){
+     const a=s.actors.find(x=>x.id===p.id);
+     const current=p.root==='主角'?player:Object.hasOwn(companions,p.name)?companions[p.name]:null;
+     if(!assert(a&&current&&identity(current,p.root,p.name)===p.signature,'参战身份已变化，请停止本地战斗并核对本楼。'))continue;
+     let next={...current,生命值:{当前:clamp(a.hp,a.maxHp),最大:a.maxHp,临时:clamp(a.tempHp,999999)}};
+     next[p.root==='主角'?'生命状态':'状态']=health(next.生命值);
+     const track=(current.状况??[]).filter(e=>e.来源!=='本地战斗·生命');
+     const finalMarker=a.hp===0&&a.status==='dead'?'死亡':a.hp===0&&a.status==='stable'?'伤势稳定':null;
+     if(finalMarker)track.push({名称:finalMarker,来源:'本地战斗·生命',结束:'DM确认'});
+     if(current.状况!==undefined||track.length)next.状况=track;
+     if(p.root==='同伴档案'&&finalMarker==='死亡'&&s.status==='finished')next.位置='阵亡';
+     for(const [field,ref] of Object.entries(p.resources??{})){
+       if(!Number.isSafeInteger(a.resources[field]))continue;
+       if(['法术位','职业资源','特质充能'].includes(ref.root)){
+         const pool=next[ref.root]?.[ref.key];
+         if(!assert(pool&&Number.isSafeInteger(pool.上限)&&a.resources[field]<=pool.上限,'资源上限或来源已变化，请核对角色。'))continue;
+         next[ref.root]={...next[ref.root],[ref.key]:{...pool,剩余:a.resources[field]}};
+       }else if(ref.root==='关键物品'&&a.resources[field]!==ref.quantity){
+         const list=next.关键物品??[];
+         const i=list.findIndex(x=>x.实例ID===ref.key && x.名称===ref.name);
+         if(i===-1&&a.resources[field]===0)continue;
+         if(!assert(i!==-1&&a.resources[field]<=list[i].数量&&ref.quantity>=list[i].数量,'道具实例或数量已变化，请核对背包。'))continue;
+         next.关键物品=list.flatMap((x,j)=>j!==i?[x]:a.resources[field]>0?[{...x,数量:a.resources[field]}]:[]);
+       }
+     }
+     // Duration states already consumed inside the local rules engine. Preserve unrelated long-running effects.
+     if(a.concentrating?.kind==='local'&&a.concentrating.name==='祝福术')next.专注=s.status==='active'?{名称:'祝福术',来源:'本地战斗',结束条件:'专注结束或持续时间到期',结束:'第几回合',回合:a.concentrating.until??s.round+10}:null;
+     else if(current.专注?.来源==='本地战斗'||a.concentrationLost===true)next.专注=null;
+     if(p.root==='主角')player=next;
+     else companions[p.name]=next;
+   }
+   const prev=state.当前遭遇??{};
+   const active=s.status==='active';
+   const units=s.actors.filter(a=>a.side!=='party'||!env.participants.some(p=>p.id===a.id)).map(a=>{
+     const src=env.units?.[a.id];
+     return {名称:a.name,阵营:a.side==='party'?'友军':'敌对',生命值:{当前:a.hp,最大:a.maxHp,临时:a.tempHp??0},
+       护甲等级:Math.max(1,Math.min(35,a.ac)),先攻:Math.max(-10,Math.min(40,s.initiative?.[a.id]??10)),
+       状态与专注:statusMap[a.status]??'正常',备注:cut(src?.备注,500),
+       ...(['grym-a1','nere-a1','wwargaz-a1'].includes(src?.来源遭遇档案)?{来源遭遇档案:src.来源遭遇档案}:{}),
+       ...(src?.来源资产实例?{来源资产实例:src.来源资产实例}:{})};
+   });
+   const next={...state,主角:player,同伴档案:companions,当前遭遇:{...prev,战斗中:active,回合数:s.round,参战单位:active?units:[]}};
+   if(!active){
+     const ledger=state.回合结算??{已结算:{}};
+     const paid='local-'+s.id;
+     const result=outcomes[s.outcome]??'撤离';
+     const XP=s.outcome==='victory'?(s.reward?.xp??0):0, gold=s.outcome==='victory'?(s.reward?.gold??0):0;
+     if(reward&&!Object.hasOwn(ledger.已结算??{},paid)){
+       if(XP>0){
+         next.主角=award(next.主角,XP,rules);
+         for(const p of env.participants)if(p.root==='同伴档案'&&Object.hasOwn(companions,p.name))companions[p.name]=award(companions[p.name],XP,rules);
+       }
+       if(gold>0)next.主角={...next.主角,金币:(next.主角.金币??0)+gold};
+       delete next.当前遭遇.本遭遇援军;
+       next.回合结算={...ledger,已结算:{...ledger.已结算,[paid]:true},最近遭遇:{结果:result,依据:'本地战斗结算 · 第'+s.round+'轮'}};
+     }
+   }
+   return next;
+ }
+ async function commit(at,env,{initial=false}={}){
+   const now=last();
+   if(!now||now.chat!==at.chat||!sameAnchor(now.anchor,at.anchor)||at.h.chat.at(-1)!==at.row)error('聊天或分支已切换，未写入战斗。');
+   const next={...env,version:1,anchor:at.anchor,origin:initial?at.anchor:env.origin};
+   const state=apply(now.vars.stat_data,next);
+   if(validate){const checked=await validate(state);if(!checked?.success){const first=checked?.issues?.[0];error('变量未写入：'+(first? first.path.join(' / ')+' '+first.message:'本卡校验未就绪'));}}
+   if(!sameAnchor(last()?.anchor,at.anchor))error('校验时聊天楼层已切换，未写入。');
+   const v={...now.vars,stat_data:state,[key]:next};
+   const api=mvu();
+   if(typeof api?.replaceMvuData!=='function'||typeof at.h.saveChat!=='function')error('当前酒馆缺少 MVU 或保存接口。');
+   await api.replaceMvuData(v,messageScope(at.index));
+   const after=safeVars(at.h,at.index);
+   if(after?.[key]?.snapshot?.seq!==next.snapshot.seq||after[key].snapshot.id!==next.snapshot.id)error('MVU 未接受本轮写入，请刷新后重试。');
+   if(context()?.chat===at.chat&&matches(at.h,at.anchor))await at.h.saveChat();
+   emit();
+   return next;
+ }
+ function verifyLatest(at){
+   if(!at?.vars?.stat_data?.主角)error('当前楼层没有已同步的角色数据。');
+   if(at.h.chat.at(-1)!==at.row)error('请先完成或删除当前待回复楼层。');
+ }
+ async function start(options){
+   if(isBusy())error('有操作在进行，等它完成后再开战。');
+   const at=last();verifyLatest(at);
+   const old=readEnvelope(at.h,at.index);
+   if(old?.snapshot.status==='active'||old&&delivery(at.h,old,at.index)<old.snapshot.seq)error('请先结束并交接上一场本地战斗。');
+   const pref=validPrefs(options);
+   if(pref.mode==='narrative')error('叙事模式无需另开本地战斗。');
+   const all=party(at.vars.stat_data);
+   const picks=options.partyIds??options.actors;
+   const requested=Array.isArray(picks)?new Set(picks.map(x=>typeof x==='string'?x:x?.id)):null;
+   const picked=requested?all.filter(x=>requested.has(x.actor.id)):all;
+   if(!picked.length)error('至少选一名参战角色。');
+   if(!Array.isArray(options.enemies)||options.enemies.length<1||options.enemies.length>30)error('敌方数量必须在 1 到 30 之间。');
+   const units={}, enemies=options.enemies.flatMap((raw,i)=>{
+     const n=raw.quantity??raw.count??1;
+     if(!Number.isSafeInteger(n)||n<1||n>12)error('每组敌方数量必须在 1 到 12 之间。');
+     return Array.from({length:n},(_,j)=>{
+       const stable=cut(raw.id,100);
+       const id=/^[\w:-]+$/u.test(stable)&&n===1?stable:'enemy-'+(i+1)+'-'+(j+1);
+       if(raw.sourceId||raw.source)units[id]={...(obj(raw.source)?raw.source:{}),来源遭遇档案:raw.sourceId??raw.source?.来源遭遇档案};
+       if(raw.name?.trim()===''||!Number.isSafeInteger(raw.hp)||raw.hp<1||!Number.isSafeInteger(raw.ac)||raw.ac<1||raw.ac>35)error('请填写有效敌方名称、生命和 AC。');
+       const a=raw.attack??{};
+       return {...raw,id,side:'enemy',name:cut(raw.name,70)+(n>1?' '+(j+1):''),maxHp:raw.maxHp??raw.hp,
+         attack:{bonus:a.bonus??0,dice:a.dice??'1d4',damageType:a.damageType??'bludgeoning',range:a.range??5,...a}};
+     });
+   });
+   const id=uid();
+   hiddenEncounter=null;
+   const participants=picked.map(x=>x.participant);
+   busy=true;detail='';
+   try {
+     const snapshot=engine.create({id,mode:pref.mode,narration:pref.narration,
+       actors:[...picked.map(x=>{const ft=options.partyPositions?.[x.actor.id];return Number.isSafeInteger(ft)&&Math.abs(ft)<=10000?{...x.actor,position:ft}:x.actor;}),...enemies],reward:options.reward, seed:win.crypto.getRandomValues(new Uint32Array(1))[0]});
+     await commit(at,{snapshot,participants,units,environment:cut(options.environment,300),delivered:-1},{initial:true});
+     prefs=pref;
+   } finally {busy=false;emit();}
+   schedule();
+ }
+ async function dispatch(command){
+   if(isBusy())error('有操作在进行，避免重复扣除。');
+   const at=last();verifyLatest(at);
+   const env=readEnvelope(at.h,at.index);
+   if(!env||env.snapshot.status!=='active')error('没有可操作的本地战斗。');
+   const prev=env.snapshot;
+   const next=engine.dispatch(prev,{...command,id:command.id??uid(),seq:command.seq??prev.seq});
+   if(next===prev)return prev;
+   busy=true;detail='';
+   let committed;
+   try {committed=await commit(at,{...env,snapshot:next,delivered:delivery(at.h,env,at.index)});}
+   finally{busy=false;emit();}
+   const lastChange=next.log.at(-1);
+   const significant=!!lastChange?.changes?.length || !!lastChange?.rolls?.length || ['skill','ruling','move','react','pass','retreat'].includes(command.type);
+   const threshold=!next.pending&&(next.status==='finished'||next.narration==='action'&&significant||next.narration==='round'&&next.round>prev.round);
+   if(threshold) await handoff(true).catch(reportError);
+   if(!detail)schedule();
+   return committed.snapshot;
+ }
+ function saveReceipt(h,row,marker){
+   const value={id:marker.id,attempt:marker.attempt,seq:marker.toSeq,stamp:fingerprint(row)};
+   (row.extra??={})[receipt]=value;
+   const active=row.swipe_info?.[sv(row)];
+   if(active)(active.extra??={})[receipt]=value;
+ }
+ const acceptableReply=r=>botRow(r)&&!!r.gen_finished&&/[^\s]/u.test((r.mes??'').replace(/<UpdateVariable[\s\S]*?<\/UpdateVariable>/giu,''));
+ async function handoff(auto=false){
+   if(isBusy())error('等当前动作或回复完成后再交接。');
+   const at=last();
+   if(!at?.vars?.stat_data?.主角)error('没有能交接的有效楼层。');
+   let env=readEnvelope(at.h,at.index);
+   if(!env)return;
+   const previous=delivery(at.h,env,at.index);
+   if(previous>=env.snapshot.seq)return;
+   if(env.snapshot.pending)error('先处理待定反应，再向主持交接。');
+   const h=at.h, text=handoffText;
+   if(typeof h.generate!=='function'||typeof helper.createChatMessages!=='function')error('酒馆续写接口不可用，可稍后重试。');
+   // The visible message is a neutral transport trigger. The report itself is injected only once in world info.
+   const offered=findPending(h,env);
+   let marker, retryReply=false;
+   if(offered&&offered.marker.toSeq===env.snapshot.seq&&offered.marker.fromSeq===previous&&offered.userIndex>=h.chat.length-2){
+     marker=offered.marker;retryReply=botRow(h.chat.at(-1));
+   }else{
+     if(h.chat.at(-1)!==at.row)error('聊天里已有待处理消息。战报尚未发送。');
+     marker={id:env.snapshot.id,attempt:uid(),anchor:at.anchor,fromSeq:previous,toSeq:env.snapshot.seq};
+   }
+   busy=true;detail='';
+   const gate={h,chat:h.chat,marker,stopped:false,type:retryReply?'regenerate':'normal'};
+   pendingGen=gate;
+   try{
+     if(h.chat[offered?.userIndex]?.extra?.[receipt]!==marker && h.chat[offered?.userIndex]?.extra?.[receipt]?.attempt!==marker.attempt){
+       await helper.createChatMessages([{role:'user',message:text,extra:{[receipt]:marker}}],{refresh:'affected'});
+     }
+     const userIndex=h.chat.findLastIndex(r=>playerRow(r)&&r.extra?.[receipt]?.attempt===marker.attempt);
+     if(userIndex<0||context()?.chat!==h.chat)error('未能在当前聊天建立交接消息。');
+     const result=await h.generate(gate.type,{automatic_trigger:true});
+     const row=h.chat[userIndex+1];
+     if(gate.stopped||result===undefined||context()?.chat!==gate.chat||!acceptableReply(row)||userIndex+1!==h.chat.length-1)error('续写未完成；结算已保存，可重试交接。');
+     saveReceipt(h,row,marker);
+     const replyAt=last();
+     if(replyAt?.row===row){
+       const previousState=at.vars.stat_data, latestVars=replyAt.vars??{};
+       const source=latestVars.stat_data??previousState;
+       const protectedState=projection?.restoreOwnedState?.(source,previousState,{snapshot:env.snapshot,participants:env.participants,protect:true,authoritative:previousState})??source;
+       const checked=validate?await validate(protectedState):{success:true};
+       if(checked?.success&&last()?.row===row&&context()?.chat===gate.chat){
+         const advanced={...env,anchor:replyAt.anchor,delivered:marker.toSeq};
+         await mvu().replaceMvuData({...latestVars,stat_data:protectedState,[key]:advanced},messageScope(replyAt.index));
+       }
+     }
+     await h.saveChat?.();
+   } finally{
+     if(pendingGen===gate)pendingGen=null;
+     busy=false;emit();
+   }
+   schedule();
+ }
+ async function setPreferences(value){
+   prefs=validPrefs(value); const at=last();
+   const env=at&&readEnvelope(at.h,at.index);
+   if(env?.snapshot.status==='active'&&env.snapshot.narration!==prefs.narration){
+     if(isBusy())error('请等当前操作结束后更改演绎频率。');
+     busy=true;try{await commit(at,{...env,snapshot:{...env.snapshot,narration:prefs.narration},delivered:delivery(at.h,env,at.index)});}finally{busy=false;}
+   }
+   if(at){prefChat=ownerOf(at.h)+':'+String(currentId(at.h));try{win.sessionStorage?.setItem(key+':'+prefChat,JSON.stringify(prefs))}catch{}}
+   emit();
+ }
+ async function suggest(request){
+   if(isBusy())error('等当前动作完成再申请裁定。');
+   const at=last();verifyLatest(at);const env=readEnvelope(at.h,at.index);
+   if(env?.snapshot.status!=='active'||env.snapshot.pending||typeof helper.generateRaw!=='function')error('当前不能请求主持裁定，可手动填写。');
+   const a=engine.current(env.snapshot);const text=cut(request.text,420);
+   if(!text||a.id!==request.actorId)error('行动已变化，请重新选择。');
+   const ids=[...new Set(request.targets??[])].filter(id=>env.snapshot.actors.some(a=>a.id===id)).slice(0,6);
+   const abilityRule=party(at.vars.stat_data).flatMap(x=>x.unported).find(x=>x.actorId===a.id&&x.id===request.abilityId)?.description;
+   const q={text,actorId:a.id,targetIds:ids,abilityRule:cut(abilityRule,600)};
+   if(!projection?.rulingPrompt||!projection?.parseRuling)error('主持裁定尚未就绪，可手动填写。');
+   busy=true;detail='';
+   try{
+     const prompt=projection.rulingPrompt({snapshot:env.snapshot,handoff:{kind:'ruling',request:q},environment:env.environment});
+     const raw=await helper.generateRaw({should_silence:true,should_stream:false,max_chat_history:0,ordered_prompts:[{role:'system',content:prompt},{role:'user',content:'请按指定结构给出裁定建议。'}]});
+     if(!sameAnchor(last()?.anchor,at.anchor)||readEnvelope(at.h,at.index)?.snapshot.seq!==env.snapshot.seq)error('战斗已推进，建议未应用。');
+     const parsed=projection.parseRuling(raw,{...q,snapshot:env.snapshot});
+     if(!parsed)error('主持返回的裁定格式未通过校验，可重新请求或手动填写。');
+     return parsed;
+   } finally {busy=false;emit();}
+ }
+ function schedule(){
+   if(isBusy()||timer!==null||detail)return;
+   const at=last(), env=at&&readEnvelope(at.h,at.index), s=env?.snapshot;
+   if(!s||s.status!=='active'||s.paused||at.h.chat.at(-1)!==at.row)return;
+   const owner=s.pending?s.actors.find(a=>a.id===s.pending.actor):engine.current(s);
+   if(s.mode!=='auto'&&owner?.side!=='enemy')return;
+   timer=win.setTimeout(async()=>{
+     timer=null;if(isBusy())return;
+     const current=last(), latest=current&&readEnvelope(current.h,current.index);
+     if(!latest||!sameAnchor(at.anchor,current.anchor)||latest.snapshot.id!==s.id||latest.snapshot.seq!==s.seq){schedule();return;}
+     const command=engine.auto(latest.snapshot);
+     if(command){try{await dispatch(command)}catch(e){reportError(e)}}
+   },s.mode==='auto'?440:260);
+ }
+ function event(kind, ...args){
+   if(kind==='start'&&!args[2]&&['normal','regenerate','swipe','continue'].includes(args[0]))generating=true;
+   if(kind==='ended'||kind==='stopped'){generating=false;if(kind==='stopped'&&pendingGen)pendingGen.stopped=true;}
+   if(kind==='chat'){generating=false;detail='';hiddenEncounter=null;if(pendingGen)pendingGen.stopped=true;}
+   if(['chat','branch','stopped','start'].includes(kind)&&timer!==null){win.clearTimeout(timer);timer=null;}
+   // Native retry via the loaded handoff user marker: no resource writes or rerolls.
+   if(kind==='received'&&!pendingGen){
+     const at=last(), r=at?.h.chat[args[0]];
+     const prev=at&&readEnvelope(at.h,at.index-1);
+     const hand=prev&&findPending(at.h,prev,at.index-1);
+     if(r===at?.row&&hand?.userIndex===at.index-1&&acceptableReply(r)&&!generating){
+       saveReceipt(at.h,r,hand.marker);
+     }
+   }
+   emit();
+   if(['chat','ended','branch','received'].includes(kind))schedule();
+ }
+ function stop(){closed=true;if(timer!==null)win.clearTimeout(timer);if(pendingGen)pendingGen.stopped=true;}
+ signal?.addEventListener('abort',stop,{once:true});
+ async function skipHandoff(){
+   if(isBusy())error('等当前回复完成或停止后再跳过。');
+   let at=last();const env=at&&readEnvelope(at.h,at.index);
+   if(env?.snapshot.status!=='finished'||delivery(at.h,env,at.index)>=env.snapshot.seq)return;
+   busy=true;
+   try {
+     const tail=at.h.chat.at(-1);
+     if(tail!==at.row){
+       const pending=findPending(at.h,env);
+       if(!pending||at.h.chat[pending.userIndex]!==tail||tail.mes!==handoffText||typeof helper.deleteChatMessages!=='function')error('当前有其它待回复消息，未作删除或跳过。');
+       await helper.deleteChatMessages([pending.userIndex],{refresh:'affected'});
+       at=last();
+     }
+     verifyLatest(at);
+     await commit(at,{...env,skipped:true,delivered:delivery(at.h,env,at.index)});
+     detail='已跳过本场续写，保留所有本地结算。';
+   }finally{busy=false;emit();}
+ }
+ function reset(){
+   const at=last(),env=at&&readEnvelope(at.h,at.index);
+   if(env?.snapshot.status==='finished'&&delivery(at.h,env,at.index)>=env.snapshot.seq){hiddenEncounter=env.snapshot.id;emit();}
+ }
+ function locksNative(){const at=last();return !!at&&readEnvelope(at.h,at.index)?.snapshot.status==='active';}
+ return {getView:view,start,dispatch,setPreferences,suggest,reset,skipHandoff,locksNative,handoff:()=>handoff(false).catch(e=>{reportError(e);throw e}),
+   projectionContext,event,stop,schedule,keys:{key,receipt},test:{readEnvelope,delivery,projectionContext,apply}};
+}
+
+;
+/* BG3 1.4 core bridge: local read-only actor and encounter projection.
+ * Loaded inside progression mount so gear and build engines remain single authority.
+ */
+const bg14Attr={力量:'str',敏捷:'dex',体质:'con',智力:'int',感知:'wis',魅力:'cha'};
+const bg14SpellAttr={法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力',女巫:'魅力',调查员:'智力',殉道者:'感知',药剂师:'智力'};
+const bg14NamedSpells={fireball:['火球术'],healing_word:['治愈真言','治疗真言'],bless:['祝福术'],shield:['护盾术']};
+const bg14CoreRange=Object.freeze({wp_handcrossbow:30,wp_lightcrossbow:80,wp_heavycrossbow:100,wp_shortbow:80,wp_longbow:150,
+ wp_hand_crossbow:30,wp_light_crossbow:80,wp_heavy_crossbow:100,wp_short_bow:80,wp_long_bow:150,wp_hand_crossbows:30,wp_shadow_longbow_plus1:150,wp_sling:30,wp_whip:10});
+const bg14Text=(x,max=240)=>typeof x==='string'?x.replace(/[<>\u0000-\u001f\u007f]/gu,' ').trim().slice(0,max):'';
+const bg14Plain=x=>bg14Text(x).normalize('NFKC').replace(/\s*\([^()]*\)\s*$/u,'').trim();
+const bg14Mode=x=>x==='优势'?1:x==='劣势'?-1:0;
+const bg14Int=(x)=>Number.isSafeInteger(x)?x:undefined;
+const bg14Record=(x)=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+const bg14Token=x=>Array.from(String(x),c=>/[A-Za-z0-9_-]/u.test(c)?c:'~'+c.codePointAt(0).toString(36)+'.').join('');
+function bg14AllocateId(prefix,value,used) {
+  const raw=prefix+bg14Token(value), base=raw.slice(0,80);
+  let id=base, i=1;
+  while(used.has(id))id=base+':'+ ++i;
+  used.add(id);
+  return id;
+}
+function bg14DamageTerm(value) {
+  const d=gear13Damage(value);
+  return gear13DamageTypes.includes(d)?d:undefined;
+}
+function bg14Weapon(actor,slot,companion,catalog) {
+  const row=gear13Row(actor,slot), atk=gearAttack(actor,slot,companion);
+  if(!atk||!row||!Number.isInteger(atk.hit))return null;
+  const rule=gear13Rule(row,actor), def=gear13Definition(row), stock=gear13StockId(row);
+  const cat=catalog.find(x=>x.id===stock||x.id===row.目录ID);
+  const label=bg14Text(row.名称,80)||'武器攻击';
+  const damageType=bg14DamageTerm(rule?.kind);
+  if(!damageType||!/^\d+d\d+$/u.test(atk.die))return null;
+  // This is an adapter only: gearAttack has already incorporated training,
+  // offhand ability rules, enhancements, compatible effects and racial boons.
+  const ranged=slot.startsWith('远程');
+  const tags=(cat?.tags??[]).join(' ');
+  const range=Number.isSafeInteger(def.range)&&def.range>=5&&def.range<=1200?def.range:
+    bg14CoreRange[stock]??(ranged?(/手弩/u.test(label)?30:/重弩/u.test(label)?100:/长弓/u.test(label)?150:/轻弩|短弓/u.test(label)?80:null):(/长柄|触及/u.test(tags)?10:5));
+  if(!range)return null; // custom range missing: DM entry, no guessed range
+  const extra=atk.extra.flatMap(x=>{
+    if(!gear13ExtraValid(x))return [];
+    const m=/^(\d+d\d+|\d+)\s+(.+)$/u.exec(x);
+    return m&&bg14DamageTerm(m[2])?[{dice:m[1],damageType:bg14DamageTerm(m[2])}]:[];
+  });
+  return {label,itemId:row.实例ID,finesse:rule.stat==='灵巧',bonus:atk.hit,
+    dice:atk.die+(atk.amount? (atk.amount>0?'+':'')+atk.amount:''),damageType,
+    advantage:bg14Mode(atk.mode),range,extra};
+}
+function bg14EffectRows(actor,encounterRound) {
+  const known={束缚:'restrained',倒地:'prone',伏地:'prone',中毒:'poisoned',震慑:'stunned',恐惧:'frightened',
+    闪避:'dodge',撤离:'disengage',祝福术:'bless',护盾术:'shield'};
+  return (actor.状况??[]).flatMap(row=>{
+    const kind=Object.hasOwn(known,row?.名称)?known[row.名称]:null;
+    if(!kind)return [];
+    if(row.结束==='第几回合'&&Number.isSafeInteger(row.回合)&&row.回合<=encounterRound)return [];
+    return [{kind,expires:row.结束==='第几回合'&&Number.isSafeInteger(row.回合)?Math.max(1,row.回合-encounterRound):null}];
+  });
+}
+function bg14SpellChoice(actor,label,standard,progression,gearView) {
+  if(!standard||armorTrainingState(actor).untrained.length)return;
+  // Existing ownership is exact; normalize only presentation suffixes. A name
+  // in the catalogue is not equivalent to that actor knowing the spell.
+  const known=new Set((actor.已掌握法术与特性??[]).map(bg14Plain));
+  for(const v of r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex))known.add(bg14Plain(v));
+  const grants=wow13CasterGranted(actor,progression.choiceSpells??[]);
+  for(const v of grants)known.add(bg14Plain(v));
+  if(!known.has(label))return;
+  const row=(progression.choiceSpells??[]).find(x=>bg14Plain(x.plainName??x.name)===label);
+  if(!row)return;
+  const classKeys=row.classes??(row.wow13EvokerChoice&&grants.has(row.name)?['术士']:[]);
+  let candidates=classKeys.filter(c=>(actor.职业等级?.[c]?.等级??0)>0&&bg14SpellAttr[c]);
+  const provenance=(actor.能力来源?.entries??[]).filter(x=>x?.field==='已掌握法术与特性'&&bg14Plain(x.name)===label);
+  const exact=candidates.filter(c=>provenance.some(x=>x.id===c||x.id.startsWith(c+':')||x.id.startsWith(c+'·')));
+  if(exact.length)candidates=exact;
+  const attrs=[...new Set(candidates.map(c=>bg14SpellAttr[c]))];
+  const keys=attrs.length===1?attrs:[]; // ambiguous multiclass or nonstandard costs: keep adjudication entry instead
+  if(!keys.length)return;
+  const key=keys[0], stat=gearView.spell.find(x=>x.ability===key);
+  if(!stat||!Number.isSafeInteger(stat.dc))return;
+  return {key,dc:stat.dc,mod:combatAbilityModifier(gearView.ability[key])};
+}
+function bg14SkillText(row) {
+  const text=row?.description??row?.effectText??row?.summary??row?.text??'按既有职业、种族或来源规则裁定；本地确认并掷骰。';
+  return bg14Text([row?.cost,text].filter(Boolean).join(' · '),540);
+}
+function bg14Catalog(progression) {
+  // progression.rules already contains source-stable names; full HUD details installed
+  // by the host are optional and are never included in stock model prompt projection.
+  const rows=Array.isArray(ctx.rules.bg14LocalSkillIndex)?ctx.rules.bg14LocalSkillIndex:Array.isArray(ctx.bg14SkillCatalog)?ctx.bg14SkillCatalog:[];
+  return [...rows,...(progression.choiceSpells??[])];
+}
+function bg14Skills(state,id,owner,actor,gearView,resources,progression) {
+  const skills=[], localNames=new Set(), unported=new Map(), spellDCBySkill={},spellModBySkill={};
+  const learned=(actor.已掌握法术与特性??[]).slice();
+  for(const name of r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex))learned.push(name);
+  for(const name of wow13CasterGranted(actor,progression.choiceSpells??[]))learned.push(name);
+  for(const [skillId,labels] of Object.entries(bg14NamedSpells)) {
+    for(const label of labels) {
+      const hasSlot=Object.hasOwn(resources,skillId==='fireball'?'slot3':'slot1');
+      const cast=bg14SpellChoice(actor,label,hasSlot,progression,gearView);
+      if(!cast)continue;
+      localNames.add(label); skills.push(skillId);
+      spellDCBySkill[skillId]=cast.dc; spellModBySkill[skillId]=cast.mod;
+      break;
+    }
+  }
+  const {游荡者:rogue,圣武士:paladin,督军:warlord}=actor.职业等级??{};
+  if(rogue?.等级>=1){skills.push('sneak_attack');localNames.add('偷袭');}
+  // A Black Blade death knight explicitly replaces the ordinary Paladin ability.
+  if(paladin?.等级>=2&&Object.hasOwn(resources,'slot1')&&!armorTrainingState(actor).untrained.length&&
+    !wow13MartialRoute(actor,5302,1)){
+    skills.push('divine_smite');localNames.add('至圣斩');localNames.add('圣武斩');
+  }
+  if(warlord?.等级>=2&&Object.hasOwn(resources,'leadership'))skills.push('command_strike');
+  const entries=bg14Catalog(progression);
+  const define=(key,name,description,actorId=id)=>{
+    if(!name||localNames.has(bg14Plain(name))||unported.has(key))return;
+    unported.set(key,{id:key,name,description,actorId});
+  };
+  for(const name of learned) {
+    const plain=bg14Plain(name);
+    if(!plain||localNames.has(plain))continue;
+    const row=entries.find(x=>x.name===name||bg14Plain(x.name)===plain||bg14Plain(x.plainName)===plain);
+    define('skill:'+(row?.id??bg14Token(plain).slice(0,64)),bg14Text(name,100),bg14SkillText(row));
+  }
+  for(const row of bg3RcActions(state,owner,entries)){
+    define('rc1:'+row.key,row.label,bg14Text(row.help,540));
+  }
+  for(const row of gearView.active??[]){
+    const key=row.instance??row.实例ID??row.itemId??'gear';
+    const name=row.name??row.名称;
+    define('gear:'+key+':'+(row.id??''),bg14Text(name,80),bg14SkillText(row));
+  }
+  return {skills,unported:[...unported.values()],spellDCBySkill,spellModBySkill,
+    sneakDice:String(Math.ceil((rogue?.等级||1)/2))+'d6',leadershipDice:'1d'+bg3RcLeadDie(warlord?.等级??0)};
+}
+function bg14Identity(raw,root,name) {
+  const owner=root==='主角'?'主角':name;
+  if(!raw)return null;
+  const sourceId=bg14Text(raw.原作起源ID??raw.同伴ID??raw.角色ID??'',80)||null;
+  return JSON.stringify([owner,raw.姓名??null,raw.来源??null,raw.出身类型??null,sourceId]);
+}
+function bg14Party(state) {
+  const progression=progressionRules, gear=progression.effectCatalog?.weaponsAndArmor??[];
+  const source=[['主角',state?.主角],...Object.entries(state?.同伴档案??{}).filter(([,a])=>a?.位置==='在队')];
+  const used=new Set(), out=[];
+  for(const [key,raw] of source) {
+    if(!raw?.生命值||!Number.isSafeInteger(raw.生命值.最大)||!Number.isSafeInteger(raw.生命值.当前))continue;
+    const isPlayer=key==='主角'&&raw===state.主角, owner=isPlayer?'主角':key;
+    const id=isPlayer?'pc':bg14AllocateId('ally:',key,used);
+    const view=gear13ProjectActor(raw,gear); // never backfill item IDs until an authorized equipment operation
+    const gv=effectiveGearStats(view,gear), resources={}, paths={};
+    for(const [slot,rank] of [...'一二三四五六七八九'].map((k,i)=>[k+'环',i+1])){
+      const pool=raw.法术位?.[slot];
+      if(!Number.isSafeInteger(pool?.剩余))continue;
+      paths['slot'+rank]={root:'法术位',key:slot};
+      resources['slot'+rank]=pool.剩余;
+    }
+    if(Number.isSafeInteger(raw.职业资源?.领导骰?.剩余)){
+      paths.leadership={root:'职业资源',key:'领导骰'}; resources.leadership=raw.职业资源.领导骰.剩余;
+    }
+    const potionRows=(raw.关键物品??[]).filter(x=>(x.目录ID==='it_healing_potion'||itemIds.get(x.名称)==='it_healing_potion')&&
+      Number.isSafeInteger(x.数量)&&x.数量>0);
+    if(potionRows.length===1&&potionRows[0].实例ID) {
+      const p=potionRows[0];
+      paths.healing_potion={root:'关键物品',name:p.名称,key:p.实例ID,quantity:p.数量};
+      resources.healing_potion=p.数量;
+    }
+    const {skills,unported,...skillStats}=bg14Skills(state,id,owner,view,gv,resources,progression);
+    // Only the currently active weapon set's bonuses are used. A different set
+    // is never silently credited in parallel. Fist remains available if empty.
+    const primary=bg14Weapon(view,'近战主手',isPlayer?undefined:key,gear);
+    const ranged=bg14Weapon(view,'远程主手',isPlayer?undefined:key,gear);
+    const offhand=bg14Weapon(view,gv.weaponGroup==='远程'?'远程副手':'近战副手',isPlayer?undefined:key,gear);
+    for(const slot of ['近战主手','远程主手','近战副手','远程副手']){
+      if(!gear13ActiveSlot(view,slot))continue;
+      const row=gear13Row(view,slot), rule=gear13Rule(row,view);
+      if(!row||!rule||bg14Weapon(view,slot,isPlayer?undefined:key,gear))continue;
+      unported.push({id:'weapon:'+slot,actorId:id,name:row.名称,description:'该武器的熟练、射程或伤害未能确认，走自由裁定；不替玩家猜测。'});
+    }
+    const baseClass=Object.keys(view.职业等级??{})[0];
+    const prof=equipmentTraining(view,isPlayer?undefined:key).saves;
+    const baseSaves=progression.openingBuildRules?.classProgression?.[baseClass]?.savingThrows??[];
+    const training=new Set([...prof,...baseSaves].map(s=>String(s).replace(/豁免$/u,'')));
+    const proficiency=growthProficiency(view.等级??1);
+    const abilityMods=Object.fromEntries(Object.entries(bg14Attr).map(([name,k])=>[k,combatAbilityModifier(gv.ability[name])]));
+    const stat=(name)=>actorCheckBonus(view,name,progression.skills??[]).value;
+    const saves=Object.fromEntries(Object.entries(bg14Attr).map(([name,k])=>[k,stat(name+'豁免')+(training.has(name)?proficiency:0)]));
+    const saveAdvantage=Object.fromEntries(Object.entries(bg14Attr).map(([name,k])=>[k,bg14Mode(gearCheckMode(view,name+'豁免','常规',name))]));
+    const str=abilityMods.str;
+    const fist={label:'徒手打击',bonus:str+proficiency,dice:String(Math.max(0,1+str)),damageType:'钝击',range:5,
+      advantage:bg14Mode(gearCheckMode(view,'武器攻击','常规','力量'))};
+    const extraClasses=['战士','圣武士','野蛮人','游侠','武僧','血猎手','地狱骑士','枪手','督军'];
+    const extraAttacks=(view.职业等级?.战士?.等级??0)>=20?4:(view.职业等级?.战士?.等级??0)>=11?3:
+      extraClasses.some(c=>view.职业等级?.[c]?.等级>=5)?2:1;
+    const statusText=raw.生命状态??raw.状态;
+    const status=raw.生命值.当前>0?'standing':(/阵亡|死亡/u.test(statusText)||raw.位置==='阵亡'||statusPresent(view,'死亡'))?'dead':
+      statusPresent(view,'伤势稳定')?'stable':'down';
+    const sourceId=bg14Text(raw.原作起源ID??raw.同伴ID??raw.角色ID??'',80)||undefined;
+    const signature=bg14Identity(raw,isPlayer?'主角':'同伴档案',key);
+    if(raw.专注?.名称&&!bg14EffectRows(view,Number(state?.当前遭遇?.回合数)||0).some(x=>x.kind==='bless')){
+      unported.push({id:'imported:focus',actorId:id,name:'既有专注：'+raw.专注.名称,description:'已保留旧档专注记录；此法术的现存目标与余时须由主持确认。'});
+    }
+    const presentEffects=bg14EffectRows(view,Number(state?.当前遭遇?.回合数)||0);
+    if(potionRows.length&&!Object.hasOwn(resources,'healing_potion'))unported.push({id:'item:potion-review',actorId:id,name:'治疗药水（核对背包）',description:'治疗药水缺少唯一实例，或分属多个药水栈；在物品工坊确认后再授权消耗。'});
+    const actor={id,side:'party',name:bg14Text(raw.姓名,90)||owner,sourceId,position:0,
+      hp:gv.hp,maxHp:gv.maxHp,tempHp:view.生命值.临时??0,ac:gv.ac,initiative:gv.initiative,
+      speed:gv.movement===null?undefined:Math.round(gv.movement/0.3),status,
+      abilities:abilityMods,saves,saveAdvantage,concentrating:raw.专注?.名称?{name:raw.专注.名称,until:raw.专注.结束==='第几回合'?Math.max(1,(raw.专注.回合??1)-(state?.当前遭遇?.回合数??0)):undefined}:null,concentrationSave:stat('专注豁免')+(training.has('体质')?proficiency:0),
+      deathSave:stat('死亡豁免'),deathSaveAdvantage:bg14Mode(gearCheckMode(view,'死亡豁免','常规','')),
+      attack:primary??fist,ranged,offhand,skills,resources,...skillStats,extraAttacks,
+      resistances:gv.resistances.map(bg14DamageTerm).filter(Boolean),immunities:gv.immunities.map(bg14DamageTerm).filter(Boolean),effects:presentEffects};
+    out.push({actor,participant:{root:isPlayer?'主角':'同伴档案',...(isPlayer?{}:{name:key}),id,signature,resources:paths},unported});
+  }
+  return out;
+}
+function bg14Encounter(state) {
+  const sc=state?.世界与场景, enc=state?.当前遭遇;
+  const used=new Set();
+  const enemies=alphaEnemyEncounterRows(state).flatMap((unit,index)=>{
+    if(unit.阵营!=='敌对'||!unit.生命值||!(unit.生命值.当前>0))return [];
+    const row=alphaEnemyIdentify(ctx.rules.alphaEnemyIndex,unit,state,act1PlaceId);
+    const maxHp=bg14Int(unit.生命值.最大)??bg14Int(row?.hp);
+    const hp=bg14Int(unit.生命值.当前);
+    const ac=bg14Int(unit.护甲等级)??bg14Int(row?.ac);
+    if(hp===undefined||!maxHp||ac===undefined)return [];
+    const sourceId=unit.来源遭遇档案??row?.id??undefined;
+    const name=bg14Text(unit.名称,90)||'敌对单位';
+    const id=bg14AllocateId('e:',sourceId??unit.名称,used);
+    return [{id,name,side:'enemy',sourceId,sourceIndex:index,hp,maxHp,ac,tempHp:unit.生命值.临时??0,
+      // 1.3 先攻 is a rolled total, NOT a modifier. New local combat rolls its own.
+      priorInitiative:bg14Int(unit.先攻),position:30,
+      attack:null,requireAttackReview:true,notes:bg14Text(unit.备注,180),source:{备注:unit.备注,来源遭遇档案:unit.来源遭遇档案,来源资产实例:unit.来源资产实例},
+      statusNotes:bg14Text(unit.状态与专注,120)}];
+  });
+  return {enemies,environment:bg14Text([sc?.当前地点,sc?.当前区域].filter(Boolean).join(' · '),180),
+    sourceRound:bg14Int(enc?.回合数)??0};
+}
+
+;
+const bg14Window=window.parent;
+const bg14Bridge=bg14CreateBridge({
+ win:bg14Window,context:progressionHost,helper:progressionApi,mvu:currentMvu,
+ rules:progressionRules,engine:globalThis.BG3Combat,projection:globalThis.BG3LocalCombatProjection,signal:ctx.signal,
+ party:bg14Party,encounter:bg14Encounter,identity:bg14Identity,
+ award:(actor,xp,rules)=>settleExperience({...actor,经验:{...(actor.经验??baseExperience()),当前经验:(actor.经验?.当前经验??0)+xp}},rules),
+ health:combatHealthStatus,
+ validate:async state=>(await bg14Window.Bg3TabletopMvuRegister_1_3_1?.())?.validateStatData(state)
+});
+const bg14Api=Object.freeze({...bg14Bridge,engine:globalThis.BG3Combat});
+globalThis.BG3LocalCombatHost=bg14Window.BG3LocalCombatHost=bg14Api;
+const bg14Sub=[];
+for(const [name,kind] of [
+ ['GENERATION_AFTER_COMMANDS','start'],['GENERATION_ENDED','ended'],['GENERATION_STOPPED','stopped'],
+ ['CHAT_CHANGED','chat'],['MESSAGE_RECEIVED','received'],['MESSAGE_DELETED','branch'],['MESSAGE_SWIPED','branch'],
+ ['MESSAGE_EDITED','branch'],['MESSAGE_UPDATED','branch']
+]){
+ const event=globalThis.tavern_events?.[name];
+ if(event)bg14Sub.push(registerOn(event,(...args)=>bg14Bridge.event(kind,...args)));
+}
+function bg14Stop(){
+ bg14Bridge.stop();
+ for(const sub of bg14Sub)sub?.stop?.();
+ if(bg14Window.BG3LocalCombatHost===bg14Api)delete bg14Window.BG3LocalCombatHost;
+ if(globalThis.BG3LocalCombatHost===bg14Api)delete globalThis.BG3LocalCombatHost;
+}
+bg14Window.dispatchEvent(new bg14Window.Event('bg3-local-combat:changed'));
+
 const progressionSubscriptions = bindProgression({
   on: registerOn,
   first: typeof registerFirst === 'function' ? registerFirst : registerOn,
@@ -16065,8 +17556,13 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
     const state = currentMvu()?.getMvuData({type:'message',message_id:'latest'})?.stat_data;
     const chat = globalThis.SillyTavern?.getContext?.()?.chat;
     const player = chat?.findLast(row => !row.is_system && row.is_user);
-    activateBoundRules(lores,book,state);
-    gear13RewriteBoundProjection(lores,book,state,player?.mes,progressionRules.effectCatalog);
+    const localCombat = bg3LocalProjectionContext({phase:'lore',host:progressionHost(),chat,player,state,extra:!!currentMvu()?.isDuringExtraAnalysis?.()});
+    if (localCombat) {
+      bg3LocalProjectionApi().rewriteLore(lores,book,state,localCombat,{extra:!!currentMvu()?.isDuringExtraAnalysis?.(),ejsAvailable:typeof (window.top??window.parent)?.EjsTemplate?.evalTemplate==='function'});
+    } else {
+      activateBoundRules(lores,book,state);
+      gear13RewriteBoundProjection(lores,book,state,player?.mes,progressionRules.effectCatalog);
+    }
     if(typeof (window.top ?? window.parent)?.EjsTemplate?.evalTemplate!=='function'){
       const newEjs=new Set([300101,300301,300302,300303,300304,300401,300402,300501,300502,300601,300602,300603,200706,200707,200709,200710,300701,300702,300703,300704,300705,300801,300802,300803,731102,731104,731106,731107,751101,751102,751103,751104,751105]);
       for(const name of ['characterLore','globalLore','chatLore','personaLore']){
@@ -16075,7 +17571,7 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
       }
     }
     const extra = currentMvu()?.isDuringExtraAnalysis?.();
-    activateSceneRules(lores,book,state,player?.mes,extra,phaseTwoCampNotes(chat,player),extra && pendingD20Reply(chat,state));
+    if(!localCombat) activateSceneRules(lores,book,state,player?.mes,extra,phaseTwoCampNotes(chat,player),extra && pendingD20Reply(chat,state));
     routeBg3MvuEntries(lores,book,await progressionChannel(book));
   }));
 }
@@ -16121,6 +17617,7 @@ const bg3TerminalHistory = (() => {
   } catch (error) { console.warn('[剑湾快照] 保留原状态栏',error?.message); }
 })();
 function stop() {
+  bg14Stop();
   bg3ReaderRuntime?.stop();
   bg3TerminalHistory?.();
   for (const listener of progressionSubscriptions) listener?.stop?.();
