@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.7",
-  "componentsPath": "updater/releases/v1.3.0-cdn.7/components.json",
-  "componentsSha256": "2fe37bb412320dd899ada2cb71260faa7fe7787387b6945df05ef36531f2c2f3",
+  "release": "v1.3.0-cdn.8",
+  "componentsPath": "updater/releases/v1.3.0-cdn.8/components.json",
+  "componentsSha256": "895da5859178fe19a2531a0ab84d9868d29e76ee0993940da180c5c671fbd6b6",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -64,7 +64,11 @@
     "v1.3.0-cdn.7": {
       "componentsPath": "updater/releases/v1.3.0-cdn.7/components.json",
       "componentsSha256": "2fe37bb412320dd899ada2cb71260faa7fe7787387b6945df05ef36531f2c2f3"
+    },
+    "v1.3.0-cdn.8": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.8/components.json",
+      "componentsSha256": "895da5859178fe19a2531a0ab84d9868d29e76ee0993940da180c5c671fbd6b6"
     }
   },
-  "summary": "开局定制装备可直接选择手套、靴子等部位，奇物可登记到对应饰品槽；保留熟练面板清晰字体。世界书与存档结构不变。"
+  "summary": "修复选择装备后开局列表消失、原创伙伴完整回复已收到但界面仍显示生成中；玩家抉择跟随曜石夜，正文桌面放宽。世界书与存档结构不变。"
 }
