@@ -3,7 +3,7 @@
   "project": "bg3-tabletop-mvu-card-1.1",
   "release": "v1.3.0-cdn.1",
   "componentsPath": "updater/releases/v1.3.0-cdn.1/components.json",
-  "componentsSha256": "75c3e613497bf9b00f0c3452842567b1011781313dee0c810911a370d97e43de",
+  "componentsSha256": "7169c6710e856587c9f18e59ff93379b1efb45349f3b353f175ba5f71cb38740",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -29,13 +29,9 @@
       "componentsPath": "updater/releases/v1.2.3-cdn.1/components.json",
       "componentsSha256": "e643e5fee8861d67aa50bdbe8733fcf8f02bb92916dffaffc0eb889cff7a0b2b"
     },
-    "v1.2.4-cdn.1": {
-      "componentsPath": "updater/releases/v1.2.4-cdn.1/components.json",
-      "componentsSha256": "ebb89eefd8587c6d36411686205423c4bd787b4c9409265f9e9b4ce6212b530e"
-    },
     "v1.3.0-cdn.1": {
       "componentsPath": "updater/releases/v1.3.0-cdn.1/components.json",
-      "componentsSha256": "75c3e613497bf9b00f0c3452842567b1011781313dee0c810911a370d97e43de"
+      "componentsSha256": "7169c6710e856587c9f18e59ff93379b1efb45349f3b353f175ba5f71cb38740"
     }
   },
   "summary": "新版装备、战斗熟练及新增职业；先检查专属主世界书。"
