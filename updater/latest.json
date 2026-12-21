@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.3",
-  "componentsPath": "updater/releases/v1.3.0-cdn.3/components.json",
-  "componentsSha256": "be19b6feaf4f489d955dc2106195eb51495343623d0e5243d39df4a2a43550c8",
+  "release": "v1.3.0-cdn.4",
+  "componentsPath": "updater/releases/v1.3.0-cdn.4/components.json",
+  "componentsSha256": "34a1265d361d55485af4a11763f9da162c04300d8e279769340eae1867c1016f",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -48,7 +48,11 @@
     "v1.3.0-cdn.3": {
       "componentsPath": "updater/releases/v1.3.0-cdn.3/components.json",
       "componentsSha256": "be19b6feaf4f489d955dc2106195eb51495343623d0e5243d39df4a2a43550c8"
+    },
+    "v1.3.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.4/components.json",
+      "componentsSha256": "34a1265d361d55485af4a11763f9da162c04300d8e279769340eae1867c1016f"
     }
   },
-  "summary": "原卡直接升到 1.3。此次一起备份并更新角色组件和本卡主世界书，不需要安装中间版本或重导 PNG。更新完成后只需刷新一次。"
+  "summary": "统一开局职业卡标题。八张新职业卡保留插画，改用与旧职业相同的标题栏；职业、世界书与存档结构不变。"
 }
