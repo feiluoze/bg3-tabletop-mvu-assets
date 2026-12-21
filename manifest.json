@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.3.0-cdn.9",
+  "releaseTag": "v1.3.0-cdn.10",
   "cardVersion": "1.3.0",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -500,10 +500,10 @@
       "bytes": 5403
     },
     "runtime/progression-runtime.js": {
-      "bytes": 1537810
+      "bytes": 1541028
     },
     "runtime/story-reader.css": {
-      "bytes": 86334
+      "bytes": 86544
     },
     "ui/choice-bar.css": {
       "bytes": 27515

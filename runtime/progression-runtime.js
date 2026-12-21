@@ -13722,11 +13722,33 @@ function storyPortraitOptions(catalog, originals, blocks, state, chapter, visual
 function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,avatars,alternatePortraits={},skillBanners={},trustedAvatars,branchKey,checkBranches,pendingCheckStatus}) {
   const doc=win.document;
   const records=new Map(), pending=new Set(), retryTimers=new Set();
+  const seenStory=new WeakMap();
+  const settleMs=230;
   let alive=true, style, observer, observed, job, currentChat, currentId, currentScope, all=true;
+  let eventGenerating=false, generationToken=0, settleTimer, settling=false;
+  const nativeGenerating=()=>doc.body?.dataset?.generating==='true';
+  const holdNative=()=>nativeGenerating() || eventGenerating || settling;
+  const markStream=active=>observed?.toggleAttribute('data-bg3-story-stream',active);
+  const markReader=active=>observed?.toggleAttribute('data-bg3-story-reader',active);
+  const clearSettle=()=>{
+    if (settleTimer!==undefined) win.clearTimeout(settleTimer);
+    settleTimer=undefined;settling=false;
+  };
+  const settle=()=>{
+    clearSettle();settling=true;
+    settleTimer=win.setTimeout(()=>{
+      settleTimer=undefined;settling=false;
+      if (!alive || holdNative()) return;
+      schedule();
+    },settleMs);
+  };
   const localStyle=()=>{
     if (style?.isConnected) return;
     style=doc.createElement('style');
-    style.textContent=css+'\n.bg3-story-native[hidden],.bg3-check-pending-note[hidden],.bg3-story-pending-hidden[hidden]{display:none!important}.bg3-story-edge-start,.bg3-story-edge-end{display:none!important}';
+    // Disable only the native stream's per-segment fade while this card owns
+    // the reader. Leave the text itself visible and do not change host settings.
+    const noStreamFade='\n#chat[data-bg3-story-reader] .mes[is_user="false"][is_system="false"] .mes_text .text_segment:not(.bg3-story-mount *){animation:none!important;transition:none!important;opacity:1!important}';
+    style.textContent=css+noStreamFade+'\n.bg3-story-native[hidden],.bg3-check-pending-note[hidden],.bg3-story-pending-hidden[hidden]{display:none!important}.bg3-story-edge-start,.bg3-story-edge-end{display:none!important}';
     doc.head.append(style);
   };
   const collectPendingNotes=box=>{
@@ -13764,18 +13786,13 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     } catch {}
   };
   const go=(ctx,id,force=false)=>{
-    if (!bg3JournalEnabled(win,ctx)) return;
+    if (holdNative() || !bg3JournalEnabled(win,ctx)) return;
     const chat=ctx?.chat,row=chat?.[id],floor=observed?.querySelector('.mes[mesid="'+id+'"]'),box=floor?.querySelector('.mes_text');
     if (!row || row.is_user || row.is_system || !box) return;
     if (box.closest('.mes')!==floor || floor.querySelector('.edit_textarea') || box.closest('.is-editing')) {reset(box);return;}
     const old=records.get(box);
     if (old?.parts.some(p=>p.root.parentNode!==box || p.native.parentNode!==box)) reset(box);
     const history=id!==latestId(chat);
-    // SillyTavern replaces the latest .mes_text throughout a reply. Let the
-    // native stream do that without remounting a full journal on each chunk.
-    // For continue/swipe, leave an intact prior view in place until the host
-    // itself replaces it; never move or hide native sibling controls here.
-    if (!history && doc.body?.dataset?.generating==='true') return;
     // The original view stays in place until both rendered markers and a valid story exist.
     if (!box.querySelector(readerStart) || !box.querySelector(readerEnd)) {reset(box);return;}
     const text=String(row.mes??'');
@@ -13821,7 +13838,9 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     bg3Portrait.migrate(ctx);
     const portraits=storyPortraitOptions(alternatePortraits,avatars,parsed.blocks,portraitState,portraitState?.世界与场景?.章节,
       portraitState?.世界与场景?.章节==='第二幕' ? bg3Act2Index.evidence(chat.slice(Math.max(0,id-13), id+1)) : []);
-    const options={history,scope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
+    const seen=seenStory.get(row)??new Set();
+    const skipEntry=!history && seen.has(swipe);
+    const options={history,skipEntry,scope,playerName:snapshot?.主角?.姓名??before?.主角?.姓名,chapter:scene?.章节,
       region:scene?.当前区域,location:displayMapLocation(scene?.当前地点),time:sceneClockText(scene),period:scene?.时间段,
       date:sceneDayText(scene),
       waiting,...portraits,portraitStyle:bg3Portrait.get(),skillBanners,trustedAvatars,mountFx,onRefresh:()=>go(host(),id,true)};
@@ -13857,6 +13876,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
             ...(showCheck?{check,checkDetail,pending:pendingMode,pendingError}:{}),thoughts:segment?[]:parsed.thoughts??[],
             confirmed:(_block,index)=>ok[from+index]===true});
       });
+      seen.add(swipe);seenStory.set(row,seen);
     } catch (e) {
       reset(box);
       win.console?.warn?.('[剑湾旅记] 已回退到正文原文',e?.message);
@@ -13867,27 +13887,31 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
     if (!alive) return;
     const chatRoot=doc.querySelector('#chat');
     if (chatRoot!==observed) {
-      observer?.disconnect();observed=chatRoot;all=true;
+      observer?.disconnect();markStream(false);markReader(false);observed=chatRoot;all=true;
       if (observed) observer?.observe(observed,{childList:true,subtree:true,attributes:true,attributeFilter:['src','srcset','class','style','mesid'],characterData:true});
       // The host can emit stop/end before clearing the body attribute. The
       // transition itself is the last fallback, including transport errors.
-      if (doc.body) observer?.observe(doc.body,{attributes:true,attributeFilter:['data-generating']});
+      if (doc.body) observer?.observe(doc.body,{attributes:true,attributeOldValue:true,attributeFilter:['data-generating']});
     }
     const ctx=host();
     if (!ctx?.chat || !observed) return;
-    const id=ctx.chatId,scope=ctx.groupId??ctx.characterId;
-    if (currentChat!==ctx.chat || currentId!==id || currentScope!==scope) {
+    const id=ctx.chatId??ctx.getCurrentChatId?.(),scope=ctx.groupId??ctx.characterId;
+    if (!currentChat || currentId!==id || currentScope!==scope || (id==null && currentChat!==ctx.chat)) {
+      if (currentChat) {eventGenerating=false;clearSettle();}
       for (const box of records.keys()) reset(box);
-      currentChat=ctx.chat;currentId=id;currentScope=scope;all=true;
+      currentId=id;currentScope=scope;all=true;
     }
-    if (!bg3JournalEnabled(win,ctx)) { unwrapAll(); return; }
+    currentChat=ctx.chat;
+    if (!bg3JournalEnabled(win,ctx)) { markStream(false);markReader(false);unwrapAll(); return; }
+    localStyle();markReader(true);
+    if (holdNative()) { markStream(true);return; }
     for (const box of records.keys()) if (!box.isConnected) reset(box);
     if (all) for (const floor of observed.querySelectorAll('.mes[mesid]')) {
       const id=Number(floor.getAttribute('mesid')); if (Number.isInteger(id)) pending.add(id);
     }
     all=false;pending.add(latestId(ctx.chat));
     for (const id of pending) if (id>=0) go(ctx,id);
-    pending.clear();
+    pending.clear();markStream(false);
   };
   const schedule=id=>{
     if (!alive) return;
@@ -13897,7 +13921,8 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   observer=typeof win.MutationObserver==='function' ? new win.MutationObserver(changes=>{
     for (const change of changes) {
       if (change.type==='attributes' && change.target===doc.body && change.attributeName==='data-generating') {
-        if (doc.body.dataset.generating!=='true') schedule(latestId(host()?.chat));
+        if (nativeGenerating()) { clearSettle();schedule(); }
+        else if (change.oldValue==='true') { eventGenerating=false;settle();schedule(); }
         continue;
       }
       const target=change.target,node=target.nodeType===1 ? target : target.parentElement;
@@ -13906,7 +13931,15 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
       if (change.type==='attributes' && !box && !node?.matches('.mes')) continue;
       if (records.get(box)?.islands.some(el=>el.contains(target))) continue;
       const floor=node?.closest('.mes[mesid]');
-      schedule(floor ? Number(floor.getAttribute('mesid')) : undefined);
+      const floorId=floor ? Number(floor.getAttribute('mesid')) : undefined;
+      if (holdNative()) {
+        // TavernHelper can replace the final markup after the native stop event.
+        // Extend the quiet window only for structural/text changes to the reply.
+        if (settling && !nativeGenerating() && !eventGenerating && change.type!=='attributes' &&
+            (box || node===observed) && (floorId===undefined || floorId===latestId(host()?.chat))) settle();
+        continue;
+      }
+      schedule(floorId);
     }
   }) : null;
   function unwrapAll() {
@@ -13917,7 +13950,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   function prefsChanged(event) {
     const ctx=host(), key=event.type==='storage' ? event.key : event.detail;
     if (key != null && key !== bg3JournalScopeKey(ctx)) return;
-    if (!bg3JournalEnabled(win,ctx)) unwrapAll();
+    if (!bg3JournalEnabled(win,ctx)) { markStream(false);markReader(false);unwrapAll(); }
     else schedule();
   }
   const disposePortraitPref=bg3Portrait.listen(()=>schedule());
@@ -13926,8 +13959,29 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   const eventKeys=['CHARACTER_MESSAGE_RENDERED','MESSAGE_RECEIVED','MESSAGE_UPDATED','MESSAGE_EDITED','MESSAGE_SWIPED',
     'MESSAGE_DELETED','CHAT_CHANGED','MORE_MESSAGES_LOADED','GENERATION_ENDED','GENERATION_STOPPED'];
   const listeners=[];
+  const startEvent=events?.GENERATION_AFTER_COMMANDS ?? events?.GENERATION_STARTED;
+  if (startEvent) listeners.push(listen(startEvent,(type,options,dryRun)=>{
+    if (dryRun || !['normal','continue','regenerate','swipe','append','appendFinal'].includes(type)) return;
+    const token=++generationToken;
+    eventGenerating=true;clearSettle();schedule();
+    // Cancellation before the host opens the stream UI may not emit GENERATION_ENDED.
+    if (options?.signal?.addEventListener) {
+      const owner=host()?.chat;
+      const stop=()=>{if (alive && generationToken===token && host()?.chat===owner && eventGenerating && !nativeGenerating()) {
+        eventGenerating=false;settle();schedule();
+      }};
+      options.signal.addEventListener('abort',stop,{once:true});
+    }
+  }));
   for (const key of eventKeys) if (events?.[key]) listeners.push(listen(events[key],id=>{
     const target=/^MESSAGE_|^CHARACTER_MESSAGE/.test(key) && Number.isInteger(id) ? id : undefined;
+    if (key==='CHAT_CHANGED') {eventGenerating=false;clearSettle();}
+    if (key==='GENERATION_ENDED' || key==='GENERATION_STOPPED') {eventGenerating=false;settle();}
+    // Some hosts/extensions deliver a complete message without a stop event.
+    if (key==='CHARACTER_MESSAGE_RENDERED' && eventGenerating && !nativeGenerating() &&
+        target===latestId(host()?.chat) && host()?.chat?.[target]?.gen_finished) {
+      eventGenerating=false;settle();
+    }
     schedule(target);
     if (/GENERATION_ENDED|GENERATION_STOPPED|MESSAGE_RECEIVED|MESSAGE_SWIPED/.test(key)) delayed(target);
   }));
@@ -13944,7 +13998,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
   schedule();
   return {stop(){
     if (!alive) return;
-    alive=false;observer?.disconnect();
+    alive=false;observer?.disconnect();clearSettle();markStream(false);markReader(false);
     disposePortraitPref();
     win.removeEventListener?.('storage',prefsChanged);
     win.removeEventListener?.('bg3-journal-prefs',prefsChanged);
@@ -14404,6 +14458,7 @@ function renderStoryReader(root, parsed, options = {}) {
   seam.append(el('span', '', '✦'));
 
   article.dataset.history = options.history ? 'yes' : 'no';
+  article.dataset.entry = options.skipEntry ? 'no' : 'yes';
   article.dataset.realm = info.realm;
   if (headless) {
     article.dataset.segment='continuation';
