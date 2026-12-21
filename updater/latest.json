@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.9",
-  "componentsPath": "updater/releases/v1.3.0-cdn.9/components.json",
-  "componentsSha256": "47fbc76cd8cd73c185cd336c4e44968e8084c539a3cbdbc6981b2cc418dacd1e",
+  "release": "v1.3.0-cdn.10",
+  "componentsPath": "updater/releases/v1.3.0-cdn.10/components.json",
+  "componentsSha256": "560bc731b0d1059f9aca7ad2d95599ac7796fd9f29b55788515faa0a0eb9f7b9",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -72,7 +72,11 @@
     "v1.3.0-cdn.9": {
       "componentsPath": "updater/releases/v1.3.0-cdn.9/components.json",
       "componentsSha256": "47fbc76cd8cd73c185cd336c4e44968e8084c539a3cbdbc6981b2cc418dacd1e"
+    },
+    "v1.3.0-cdn.10": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.10/components.json",
+      "componentsSha256": "560bc731b0d1059f9aca7ad2d95599ac7796fd9f29b55788515faa0a0eb9f7b9"
     }
   },
-  "summary": "修复原创伙伴选择「邪念」身份后无法使用「邪念」作为姓名的问题。保留真实重名限制和一队只能有一位邪念的规则；世界书与存档结构不变。"
+  "summary": "修复流式生成正文反复闪烁：回复生成时持续显示原文，结束稳定后再渲染旅记；变量同步不重复播放进场效果。世界书与存档结构不变。"
 }
