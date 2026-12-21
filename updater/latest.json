@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.10",
-  "componentsPath": "updater/releases/v1.3.0-cdn.10/components.json",
-  "componentsSha256": "560bc731b0d1059f9aca7ad2d95599ac7796fd9f29b55788515faa0a0eb9f7b9",
+  "release": "v1.4.0-cdn.1",
+  "componentsPath": "updater/releases/v1.4.0-cdn.1/components.json",
+  "componentsSha256": "143f0cee736afb195449055479d9e85fa044011a312f9b7fdd7c096a941344eb",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -76,7 +76,11 @@
     "v1.3.0-cdn.10": {
       "componentsPath": "updater/releases/v1.3.0-cdn.10/components.json",
       "componentsSha256": "560bc731b0d1059f9aca7ad2d95599ac7796fd9f29b55788515faa0a0eb9f7b9"
+    },
+    "v1.4.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.4.0-cdn.1/components.json",
+      "componentsSha256": "143f0cee736afb195449055479d9e85fa044011a312f9b7fdd7c096a941344eb"
     }
   },
-  "summary": "修复流式生成正文反复闪烁：回复生成时持续显示原文，结束稳定后再渲染旅记；变量同步不重复播放进场效果。世界书与存档结构不变。"
+  "summary": "合并 1.3.1 穿戴及邪念伙伴变量兼容修复；新增本地手动、自动战斗、反应与自由裁定、刷新续战和增量战报。默认叙事战斗，世界书和原有剧情保留。"
 }
