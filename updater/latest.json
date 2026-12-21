@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.5",
-  "componentsPath": "updater/releases/v1.3.0-cdn.5/components.json",
-  "componentsSha256": "76349ad07a7223901979b39f4512e35937c5647de45091b967a539793e2c3d19",
+  "release": "v1.3.0-cdn.6",
+  "componentsPath": "updater/releases/v1.3.0-cdn.6/components.json",
+  "componentsSha256": "af9a53e817c82d4d61d6448f0366a9b145c259f1a894065d04a348d1767e354d",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -56,7 +56,11 @@
     "v1.3.0-cdn.5": {
       "componentsPath": "updater/releases/v1.3.0-cdn.5/components.json",
       "componentsSha256": "76349ad07a7223901979b39f4512e35937c5647de45091b967a539793e2c3d19"
+    },
+    "v1.3.0-cdn.6": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.6/components.json",
+      "componentsSha256": "af9a53e817c82d4d61d6448f0366a9b145c259f1a894065d04a348d1767e354d"
     }
   },
-  "summary": "汉化 83 个新子职的开局及升级预览；原创伙伴生成后留在编辑页，一键等待 180 秒、分项 45 秒，超时保留草稿且不自动重试。世界书和存档结构不变。"
+  "summary": "提高「熟练来源与最终熟练」面板可读性：羊皮纸深墨字、夜间浅字，统一中文无衬线字体。熟练规则、世界书和存档不变。"
 }
