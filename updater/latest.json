@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.3.0-cdn.4",
-  "componentsPath": "updater/releases/v1.3.0-cdn.4/components.json",
-  "componentsSha256": "34a1265d361d55485af4a11763f9da162c04300d8e279769340eae1867c1016f",
+  "release": "v1.3.0-cdn.5",
+  "componentsPath": "updater/releases/v1.3.0-cdn.5/components.json",
+  "componentsSha256": "76349ad07a7223901979b39f4512e35937c5647de45091b967a539793e2c3d19",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -52,7 +52,11 @@
     "v1.3.0-cdn.4": {
       "componentsPath": "updater/releases/v1.3.0-cdn.4/components.json",
       "componentsSha256": "34a1265d361d55485af4a11763f9da162c04300d8e279769340eae1867c1016f"
+    },
+    "v1.3.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.5/components.json",
+      "componentsSha256": "76349ad07a7223901979b39f4512e35937c5647de45091b967a539793e2c3d19"
     }
   },
-  "summary": "统一开局职业卡标题。八张新职业卡保留插画，改用与旧职业相同的标题栏；职业、世界书与存档结构不变。"
+  "summary": "汉化 83 个新子职的开局及升级预览；原创伙伴生成后留在编辑页，一键等待 180 秒、分项 45 秒，超时保留草稿且不自动重试。世界书和存档结构不变。"
 }
