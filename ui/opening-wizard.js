@@ -7793,7 +7793,7 @@ function renderOpeningClassTileArt(doc,key,artMap) {
   const titled=Object.values(bg3Rc1ClassArtKeys).includes(key);
   if(typeof src!=='string'||src.length>(titled?36000:20700)||!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(src))return null;
   const img=doc.createElement('img');
-  img.className='class-tile-cover';
+  img.className=titled?'class-tile-cover class-tile-cover-printed':'class-tile-cover';
   img.alt='';
   img.width=titled?288:180;
   img.height=titled?384:240;
@@ -8769,7 +8769,7 @@ function renderClassPicker(target, draft, classInfo) {
       grid.classList.add('class-gallery');
       tile.classList.add('class-tile-art');
       tile.dataset.classArt = artKey;
-      plate.className = Object.values(bg3Rc1ClassArtKeys).includes(artKey) ? 'bg3-rc1-class-title-accessible' : 'class-tile-plate';
+      plate.className = 'class-tile-plate';
       tile.append(control,cover,plate);
     } else tile.append(control,createClassIcon(isCustom ? '' : name),plate);
     grid.append(tile);
