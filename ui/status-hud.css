@@ -908,3 +908,46 @@ dialog[open] {border:3px double var(--leaf-edge);box-shadow:0 10px 45px #110c1d6
 #player-trait-detail .trait-flavor { color:#ba966b; }
 
 #camp-withers-respec button{min-height:44px} #camp-withers-respec select{min-height:44px;max-width:100%} #bg3-level-workshop #level-stages button{min-height:44px} #level-content summary{min-height:44px;display:list-item;cursor:pointer;align-content:center} #level-content{overflow-wrap:anywhere}
+
+/* Paper doll is scoped to the existing equipment dialog. */
+#hud-equipment{width:min(840px,calc(100% - 18px));box-sizing:border-box;max-width:none}
+.bg3g13{--g-gold:#d6b57d;--g-edge:#6f5a3e;--g-text:#f5ebd6;--g-soft:#cbb99d;color:var(--g-text);background:radial-gradient(ellipse at 50% 22%,#282331 0,transparent 40%),linear-gradient(155deg,#1b1a21,#10141a 80%);padding:clamp(8px,3vw,20px);border:1px solid var(--g-edge);border-radius:10px;min-width:0;overflow-wrap:anywhere;box-sizing:border-box}
+.bg3g13 *{box-sizing:border-box;min-width:0}
+.bg3g13 button,.bg3g13 select,.bg3g13 input{color:var(--g-text);background:#1b1d26;border:1px solid #64543e;border-radius:7px;font:inherit;font-size:13px;min-height:44px;padding:6px 10px}
+.bg3g13 button:not([disabled]){cursor:pointer}
+.bg3g13 button[disabled]{opacity:.54}
+.bg3g13 button:is(:focus-visible,[aria-pressed=true]),.bg3g13 select:focus-visible,.bg3g13 input:focus-visible{outline:2px solid #e0bd77;outline-offset:-2px;background:#333039}
+.bg3g13 [data-quality=非普通]{border-color:#719e73}.bg3g13 [data-quality=稀有]{border-color:#7a9ed0}.bg3g13 [data-quality=非常稀有]{border-color:#b482d9}.bg3g13 :is([data-quality=传说],[data-quality=神器]){border-color:#dca969}
+.bg3g13 h3,.bg3g13 h4,.bg3g13 h5,.bg3g13 p{margin:0}.bg3g13 h3,.bg3g13 h4,.bg3g13 h5{color:var(--g-gold)}.bg3g13 h3{font-size:clamp(17px,4vw,23px)}
+.bg3g13-party,.bg3g13-actions,.bg3g13-categories,.bg3g13-filters,.bg3g13-footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-block:10px}
+.bg3g13-party{flex-wrap:nowrap;overflow:auto;padding:2px 0 5px}.bg3g13-party button{flex:none}
+.bg3g13-heading{text-align:center;padding:8px;margin-bottom:8px;border-block:1px solid #5a4a37}.bg3g13-heading span{color:var(--g-soft);font-size:13px}
+.bg3g13-paper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.32fr) minmax(0,1fr);gap:7px;max-width:670px;margin-inline:auto;align-items:stretch}
+.bg3g13-side{display:grid;grid-auto-rows:minmax(50px,1fr);gap:7px}.bg3g13-slot{width:100%;display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:5px;align-content:center;text-align:left;min-height:50px!important}
+.bg3g13-slot span:not(.bg3g13-icon),.bg3g13-item small{font-size:11px;color:var(--g-soft)}
+.bg3g13-slot strong,.bg3g13-item strong{font-weight:650;line-height:1.2;font-size:12px}
+.bg3g13-slot.filled{background:linear-gradient(110deg,#33303b,#211f29);border-color:#9a7b50}
+.bg3g13-icon{color:#d9b77c;font-size:20px;grid-row:span 2;text-align:center;align-self:center}
+.bg3g13-avatar{margin:0;isolation:isolate;position:relative;display:grid;min-height:130px;align-items:center;text-align:center;border:1px solid #766143;border-radius:90px 90px 8px 8px;overflow:hidden;background:radial-gradient(ellipse,#3f3441 0,#20232b 64%,#17191e 100%)}
+.bg3g13-avatar img{position:absolute;inset:0;margin:auto;width:100%;height:auto;max-height:100%;object-fit:contain;object-position:center;mask-image:linear-gradient(#000 82%,transparent 100%)}
+.bg3g13-avatar figcaption{align-self:end;z-index:1;letter-spacing:.09em;background:linear-gradient(transparent,#11141a 83%);padding:22px 3px 5px;color:#e6c88d}
+.bg3g13-sigil{font-size:clamp(48px,13vw,82px);position:absolute;inset:13% 0 auto;color:#bfa677;line-height:1}
+.bg3g13-foot,.bg3g13-weapon{grid-column:1/-1;display:grid;gap:6px;max-width:100%}
+.bg3g13-foot{grid-template-columns:repeat(3,minmax(0,1fr))}.bg3g13-foot .bg3g13-slot:only-child{grid-column:2}.bg3g13-weapon{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bg3g13-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:5px;background:#13171d;border-block:1px solid #635137;padding:8px 5px}
+.bg3g13-stats>div{display:grid;text-align:center;line-height:1.3}.bg3g13-stats small,.bg3g13-muted,.bg3g13-footer{color:var(--g-soft)}.bg3g13-stats strong{color:#f2d392;font-size:15px}
+.bg3g13-stat-detail,.bg3g13-compare-wrap,.bg3g13-detail{padding:9px;border:1px solid #60513e;border-radius:7px;background:#171920}
+.bg3g13-stat-detail p+p,.bg3g13-compare-wrap p,.bg3g13-detail>p{margin-block:5px}
+.bg3g13-bag-title{margin-block-start:18px!important;border-block-start:1px solid #635137;padding-top:11px}
+.bg3g13-filters input{flex:1 1 120px}.bg3g13-categories button{padding-inline:6px}
+.bg3g13-bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,118px),1fr));gap:6px}
+.bg3g13-item{display:grid;grid-template-columns:23px minmax(0,1fr);gap:2px 5px;text-align:left;min-height:53px!important}
+.bg3g13-footer{justify-content:space-between;font-size:12px}.bg3g13-status:not(:empty){margin-block:8px;color:#f9d39b}
+.bg3g13-detail{margin-top:9px;display:grid;gap:6px}.bg3g13-detail>button{justify-self:start}.bg3g13-compare,.bg3g13-facts{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:4px 9px;margin:4px 0}
+.bg3g13 dt{color:var(--g-soft)}.bg3g13 dd{margin:0}.bg3g13 .gain{color:#a8d4ad}.bg3g13 .loss{color:#ffb3a5}
+.bg3g13-power{display:grid;gap:4px}.bg3g13-power+.bg3g13-power{margin-top:8px}
+@media(max-width:460px){.bg3g13-slot{padding:4px!important;column-gap:2px;grid-template-columns:16px minmax(0,1fr)}.bg3g13-slot .bg3g13-icon{font-size:14px}.bg3g13-weapon{grid-template-columns:repeat(2,minmax(0,1fr))}.bg3g13-bag{grid-template-columns:repeat(2,minmax(0,1fr))}.bg3g13-stats{grid-template-columns:repeat(auto-fit,minmax(69px,1fr))}}
+.bg3g13-training-warning{border-inline-start:3px solid #d4ae68;padding:5px 8px;background:#30271f;color:#fbe3bb}
+.gear13-training-dossier .bg3g13-facts{display:grid;grid-template-columns:minmax(70px,max-content) 1fr;gap:4px 9px;margin:6px 0}
+.gear13-training-dossier .bg3g13-facts dd{margin:0;overflow-wrap:anywhere}
+.gear13-training-source{font-size:.9em;padding-inline-start:18px;margin:4px 0}

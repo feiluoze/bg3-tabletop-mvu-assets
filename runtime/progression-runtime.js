@@ -1,3 +1,239 @@
+const gear13Core=(()=>{
+// Canonical 1.3 equipment projection and pure transactions. No host IO.
+const BATTLE_SLOTS=Object.freeze(['头部','披风','护甲','手套','靴子','项链','戒指1','戒指2','近战主手','近战副手','远程主手','远程副手','腰带','特殊饰品1','特殊饰品2']);
+const APPEARANCE_SLOTS=Object.freeze(['营地服装','营地鞋','内衣']);
+const SLOTS=Object.freeze([...BATTLE_SLOTS,...APPEARANCE_SLOTS]);
+const groups={
+  戒指:['戒指1','戒指2'], 特殊饰品:['特殊饰品1','特殊饰品2'],
+  近战武器:['近战主手','近战副手'], 远程武器:['远程主手','远程副手']
+};
+const aliases={主手:'近战主手',副手:'近战副手',远程:'远程主手'};
+const legacyAcc=new Set(['饰品','饰品2','饰品3']);
+const twoIds=new Set(['wp_greatsword','wp_greataxe','wp_runeblade','wp_maul','wp_halberd','wp_twin_daggers','wp_warglaives','wp_shortsword_pair','wp_frost_handaxe','wp_everburn_blade','wp_longbow','wp_shortbow','wp_heavy_crossbow','wp_shadow_longbow_plus1','wp_hand_crossbows','wp_flintlock_pair']);
+const originalOffhand=new Set(['wp_lute','wp_psionic_focus','wp_arcane_orb_focus','wp_scimitar']);
+const own=(o,k)=>Object.hasOwn(o,k);
+const rowsOf=catalog=> Array.isArray(catalog)?catalog:catalog?.adventureEquipment??catalog?.weaponsAndArmor??[];
+const specialPart={tr_ring_tymoras_coin:'特殊饰品',tr_bag_handy_pouch:'腰带'};
+const safeCount=n=>Number.isSafeInteger(n)&&n>0?n:0;
+const activeModes=new Set(['近战','远程']);
+const EVERBURN={id:'wp_everburn_blade',name:'永燃之刃',slot:'武器',tags:['近战']};
+const keys=(row)=>String(row?.名称??'');
+const slotGroup=p=> p==='戒指1'||p==='戒指2'?'戒指':p==='特殊饰品1'||p==='特殊饰品2'?'特殊饰品':
+  p==='近战主手'||p==='近战副手'?'近战武器':p==='远程主手'||p==='远程副手'?'远程武器':p;
+const validPart=p=>SLOTS.includes(p)||own(groups,p);
+
+function anatomicalPart(row, item) {
+  if (item?.id && own(specialPart,item.id)) return specialPart[item.id];
+  if (item?.id?.startsWith('tr_amulet_')) return '项链';
+  if (item?.id?.startsWith('tr_ring_')) return '戒指';
+  const name=keys(row);
+  const exact = [
+    ['营地服装',/(?:营地服装|营地衣服|camp clothes)$/i],
+    ['营地鞋',/(?:营地鞋|营地便鞋|camp shoes)$/i],
+    ['内衣',/(?:内衣|underwear)$/i],
+    ['头部',/(?:头盔|兜帽|头环|头巾|头饰|帽子|冠冕|单片镜|helm(?:et)?|circlet)$/i],
+    ['披风',/(?:披风|斗篷|大氅|cloak|cape)$/i],
+    ['手套',/(?:手套|护腕|护手|gauntlets?|gloves?|bracers?)$/i],
+    ['靴子',/(?:靴|靴子|鞋|战靴|boots?)$/i],
+    ['项链',/(?:项链|吊坠|挂坠|necklace|pendant|amulet)$/i],
+    ['戒指',/(?:戒指|指环|银戒|金戒|ring)$/i],
+    ['腰带',/(?:腰带|束带|腰包|belt)$/i]
+  ];
+  return exact.find(([,pattern])=>pattern.test(name))?.[0] ??
+    exact.find(([,pattern])=>(item?.tags??[]).some(tag=>pattern.test(tag)))?.[0];
+}
+
+function knownPart(row,item) {
+  if (!item) return undefined;
+  if (validPart(item.part)) return slotGroup(item.part);
+  if (item.slot==='盾牌') return '近战副手';
+  if (item.slot?.includes('护甲')) return '护甲';
+  if (item.slot==='武器') return (item.tags??[]).some(t=>/远程|火器/.test(t))?'远程武器':'近战武器';
+  if (item.slot==='饰品') return anatomicalPart(row,item)??'特殊饰品';
+  return undefined;
+}
+
+function resolveItem(row,catalog) {
+  if (!row) return undefined;
+  const list=rowsOf(catalog);
+  const item=(row.装备定义 && !row.目录ID ? undefined : ((row.目录ID&&list.find(r=>r.id===row.目录ID) || list.find(r=>r.name===row.名称))??(row.目录ID===EVERBURN.id||row.名称===EVERBURN.name?EVERBURN:undefined)));
+  const type=row.装备类型;
+  const explicit=validPart(row.装备部位)?slotGroup(row.装备部位):undefined;
+  const shield=item?.slot==='盾牌'||type==='盾牌';
+  const fixed=(explicit&&gearRcTemplate(row)?.forms&&['A','B'].includes(row.装备形态)?explicit:knownPart(row,item))??(shield?'近战副手':type==='护甲'?'护甲':undefined);
+  const weaponPart=type==='远程武器'?'远程武器':['单手武器','双手武器'].includes(type)?'近战武器':undefined;
+  const anatomical=type==='饰品'||explicit?anatomicalPart(row,item):undefined;
+  const part=fixed??weaponPart??anatomical??explicit;
+  const tags=item?.tags??[];
+  const ranged=part==='远程武器';
+  const twoHanded=!!(type==='双手武器'||twoIds.has(item?.id)||item?.twoHanded||row.装备定义?.twoHanded||
+    (ranged&&(/(?:长弓|短弓|重弩|轻弩|步枪|火铳)$/.test(keys(row))||tags.some(t=>/双手|重型/.test(t)))));
+  const light=!twoHanded&&!!(item?.light||row.装备定义?.light||tags.some(t=>/轻型/.test(t))||
+    (!ranged&&/(?:匕首|短剑|弯刀|手斧)$/.test(keys(row)))||ranged&&/手弩$/.test(keys(row)));
+  return {...item,id:item?.id??row.目录ID,name:row.名称,part,twoHanded,light,shield,catalogued:!!item,
+    offhandException:originalOffhand.has(item?.id),definition:row.装备定义};
+}
+
+function allowedSlots(row,catalog) {
+  const item=resolveItem(row,catalog);
+  if (!item?.part) return [];
+  if (item.part==='近战武器') return item.twoHanded?['近战主手']:item.light||item.offhandException?groups.近战武器.slice():['近战主手'];
+  if (item.part==='远程武器') return item.twoHanded||!item.light?['远程主手']:groups.远程武器.slice();
+  return own(groups,item.part)?groups[item.part].slice():[item.part];
+}
+
+const ROW_KEYS=['关键物品','穿戴'];
+const allRows=(a)=>[...(a.关键物品??[]),...Object.values(a.穿戴??{})].filter(Boolean);
+const groupOf=slot=>slot.startsWith('近战')?'近战':slot.startsWith('远程')?'远程':null;
+const mainOf=group=>group+'主手';
+const offOf=group=>group+'副手';
+const canPair=(main,off,catalog)=>{
+  if (!main||!off) return true;
+  const m=resolveItem(main,catalog),o=resolveItem(off,catalog);
+  if (m?.twoHanded) return false;
+  return !!(o?.shield||o?.offhandException||m?.light&&o?.light);
+};
+const ownerKey=owner=>Array.from(String(owner??'主角')).slice(0,32).map(c=>c.codePointAt(0).toString(36)).join('-');
+
+// Stable over repeated loads of the same snapshot. Origin owner is a namespace only;
+// transferred items retain their original ID in the recipient's own bag.
+function normalizeActor(actor,{owner='主角',catalog,occupiedIds,onReview}={}) {
+  if (!actor||typeof actor!=='object') throw new Error('未找到装备归属角色。');
+  const input=allRows(actor);
+  if (input.length===0&&!ROW_KEYS.some(k=>own(actor,k))) return actor;
+  const allOriginalIds=new Set(input.map(r=>r.实例ID).filter(Boolean));
+  const assigned=new Set();
+  const ids=new Set([...(occupiedIds??[]),...allOriginalIds]);
+  const bag=[];
+  const worn={};
+  const makeRows=(row,origin,force=false)=>{
+    if (!row||typeof row!=='object') return [];
+    const count=safeCount(row.数量??1);
+    if (!count) return [];
+    const item=resolveItem(row,catalog);
+    if (!item?.part&&!row.实例ID&&!force) return [row];
+    // Legacy stack counters have no per-copy provenance. Conservatively keep
+    // the same remaining count on each split copy, never reset it to full.
+    if (count>250) throw new Error('单组待迁移装备过多，原物品未改动。');
+    return Array.from({length:count},(_,i)=>{
+      let id=i===0&&typeof row.实例ID==='string'&&row.实例ID?row.实例ID:null;
+      if(id&&assigned.has(id)) throw new Error('存档有重复装备实例；原物品未改动。');
+      if (!id) {
+        const stem='g13:'+ownerKey(owner)+':'+origin+':'+(i+1);
+        id=stem;
+        for(let clash=1;ids.has(id);clash++) id=stem+':'+clash;
+      }
+      ids.add(id); assigned.add(id); if (occupiedIds) occupiedIds.add(id);
+      const out={...row,数量:1,实例ID:id};
+      if(item.catalogued&&!row.装备定义&&!row.目录ID) out.目录ID=item.id;
+      if(i>0&&row.剩余次数!==undefined) out.剩余次数=row.剩余次数;
+      return out;
+    });
+  };
+  // Existing canonical occupants win, so an old extra ring cannot displace one.
+  const wearEntries=Object.entries(actor.穿戴??{}).sort(([a],[b])=>Number(SLOTS.includes(b))-Number(SLOTS.includes(a)));
+  for (const [i,[slot,row]] of wearEntries.entries()) {
+    const items=makeRows(row,'w'+i,true);
+    if(!items.length) continue;
+    let [one,...extras]=items;
+    if(!resolveItem(one,catalog).part) {
+      const inferred=legacyAcc.has(slot)?anatomicalPart(one):own(aliases,slot)?aliases[slot]:slot==='护甲'?'护甲':null;
+      if(inferred) one={...one,装备部位:slotGroup(inferred)};
+    }
+    const resolved=resolveItem(one,catalog);
+    let candidates=allowedSlots(one,catalog);
+    if (SLOTS.includes(slot)&&candidates.includes(slot)) candidates=[slot];
+    else if (own(aliases,slot)&&candidates.includes(aliases[slot])) candidates=[aliases[slot]];
+    else if (legacyAcc.has(slot)&&!resolved.part) candidates=[];
+    // Do not reinterpret an old shoddy armor/shield name as a confirmed physical type.
+    const target=candidates.find(k=>!worn[k]);
+    if (target) {worn[target]=one; bag.push(...extras);}
+    else {
+      bag.push(...items);
+      onReview?.({名称:keys(one),实例ID:one.实例ID,原栏位:slot,原因:candidates.length ? '栏位冲突' : '部位待确认'});
+    }
+  }
+  for(const group of activeModes) {
+    if(!canPair(worn[mainOf(group)],worn[offOf(group)],catalog)) {
+      const off=worn[offOf(group)];
+      onReview?.({名称:keys(off),实例ID:off.实例ID,原栏位:offOf(group),原因:'武器组冲突'});
+      bag.push(off);delete worn[offOf(group)];
+    }
+  }
+  for (const [i,row] of (actor.关键物品??[]).entries()) bag.push(...makeRows(row,'b'+i));
+  const mode=activeModes.has(actor.启用武器组)?actor.启用武器组:'近战';
+  return {...actor,穿戴:worn,关键物品:bag,启用武器组:mode};
+}
+
+function migrationIssues(actor,options={}) {
+  const result=[];
+  normalizeActor(actor,{...options,onReview:issue=>result.push(issue)});
+  return result;
+}
+
+function collectOccupiedGearIds(actors,{throwDuplicate=false}={}) {
+  const ids=new Set();
+  for (const actor of Object.values(actors??{})) if(actor) for(const row of allRows(actor)) if(row.实例ID) {
+    if(throwDuplicate&&ids.has(row.实例ID)) throw new Error('存档有重复装备实例；操作已取消。');
+    ids.add(row.实例ID);
+  }
+  return ids;
+}
+
+function transactEquipment(actors,action,{catalog,occupiedIds:existingIds}={}) {
+  const {owner,instanceId,slot,toOwner,mode,op}=action??{};
+  if(!actors||typeof owner!=='string'||!own(actors,owner)) throw new Error('装备角色当前不可管理。');
+  if(op==='transfer'&&(typeof toOwner!=='string'||toOwner===owner||!own(actors,toOwner))) throw new Error('请选择可交接装备的其他队友。');
+  const occupiedIds=collectOccupiedGearIds(actors,{throwDuplicate:true});
+  for (const id of existingIds??[]) occupiedIds.add(id);
+  const load=(who)=>normalizeActor(actors[who],{owner:who,catalog,occupiedIds});
+  const source=load(owner);
+  const worn={...source.穿戴},bag=[...(source.关键物品??[])];
+  const index=typeof instanceId==='string'&&instanceId?bag.findIndex(r=>r.实例ID===instanceId):-1;
+  const row=index>=0?bag[index]:null;
+  const at=typeof instanceId==='string'&&instanceId?Object.keys(worn).find(k=>worn[k]?.实例ID===instanceId):null;
+  const nextActor=()=>({...source,穿戴:worn,关键物品:bag});
+  if(op==='switch') {
+    if(!activeModes.has(mode)) throw new Error('无法识别该武器组。');
+    return {...actors,[owner]:{...source,启用武器组:mode}};
+  }
+  if(op==='classify') {
+    // Untyped stacked inventory has no identity. An explicitly addressed,
+    // latest host row can be sorted without assigning a rule based on prose.
+    const bagIndex=row?index:action.bagIndex;
+    const original=bag[bagIndex];
+    if(!original||(!row&&(original.实例ID||!action.expectedRow||JSON.stringify(original)!==JSON.stringify(action.expectedRow)))||
+       !validPart(slot)||resolveItem(original,catalog)?.part) throw new Error('该物品已归类或无法确认，请刷新装备背包。');
+    bag[bagIndex]={...original,装备部位:slotGroup(slot)};
+    return {...actors,[owner]:normalizeActor(nextActor(),{owner,catalog,occupiedIds})};
+  }
+  if(op==='equip') {
+    if(!row||!SLOTS.includes(slot)||!allowedSlots(row,catalog).includes(slot)) throw new Error('背包没有这件适用的装备。');
+    bag.splice(index,1);
+    if(worn[slot]) bag.push(worn[slot]);
+    worn[slot]=row;
+    const group=groupOf(slot);
+    if(group&&!canPair(worn[mainOf(group)],worn[offOf(group)],catalog)) {
+      if(slot===offOf(group)) throw new Error('当前武器与副手不兼容。');
+      const off=worn[offOf(group)];
+      bag.push(off);delete worn[offOf(group)];
+    }
+  } else if(op==='unequip') {
+    if(!SLOTS.includes(slot)||!worn[slot]||!at||at!==slot) throw new Error('原装备已变更，请重新选择。');
+    bag.push(worn[slot]);delete worn[slot];
+  } else if(op==='transfer') {
+    if(!row&&!at) throw new Error('装备已不在原角色处。');
+    const received=row??worn[at];
+    if(received.任务物品===true||received.装备定义?.transferable===false) throw new Error('此装备不能转交。');
+    const recipient=load(toOwner);
+    if(row)bag.splice(index,1); else delete worn[at];
+    return {...actors,[owner]:nextActor(),[toOwner]:{...recipient,关键物品:[...(recipient.关键物品??[]),received]}};
+  } else throw new Error('不支持该装备操作。');
+  return {...actors,[owner]:nextActor()};
+}
+
+return {BATTLE_SLOTS,APPEARANCE_SLOTS,SLOTS,normalizeActor,resolveItem,allowedSlots,transactEquipment,migrationIssues,collectOccupiedGearIds};
+})();
 export function mount(ctx) {
 const bg3Portrait = (function makePortraitStyle(window, ctx, atlas = {}) {
   const parent = window.parent || window;
@@ -3234,19 +3470,127 @@ function wowIdentity(value,subrace=''){
  return matches[0]??null;
 }
 const wowPb=actor=>Math.ceil(Math.min(20,Math.max(1,Number(actor?.等级)||1))/4)+1;
+// Closed, bilingual identity vocabulary. Card row IDs stay unchanged.
+const bg3WowAbilityNames=Object.freeze({INT:'智力',WIS:'感知',CHA:'魅力',STR:'力量',CON:'体质'});
+const bg3WowBaseAbility=Object.freeze({wow_draenei:'WIS',wow_elf:'INT',wow_gnome:'INT',wow_haranir:'WIS'});
+const bg3WowElfSwap=new Set(['wow_sub_blood_elf','wow_sub_high_elf']);
+const bg3WowTools=Object.freeze(['炼金工具','酿酒工具','书法工具','木匠工具','制图工具','鞋匠工具','厨师用具','玻璃匠工具','珠宝匠工具','皮革匠工具','石匠工具','画家用具','陶匠工具','铁匠工具','修补匠工具','织布工具','木雕工具','易容工具','伪造工具','草药工具','导航工具','制毒工具','盗贼工具','骰子套组','纸牌套组','长笛','鲁特琴','鼓','里拉琴','号角','诗琴','维奥尔琴']);
+const bg3WowSkillList=Object.freeze(['运动','体操','巧手','隐匿','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','求生','欺瞒','威吓','表演','游说']);
+const bg3WowCantrips=Object.freeze({
+ prestidigitation:['魔法伎俩','Prestidigitation'],fire_bolt:['火焰箭','Fire Bolt'],ray_of_frost:['冷冻射线','Ray of Frost'],
+ mage_hand:['法师之手','Mage Hand'],minor_illusion:['初级幻影','Minor Illusion'],friends:['交友术','Friends'],
+ bone_chill:['冻寒之触','Chill Touch'],poison_spray:['毒气喷溅','Poison Spray'],light_cantrip:['光亮术','Light'],
+ shocking_grasp:['电爪','Shocking Grasp'],mending:['修复术','Mending'],
+});
+function bg3WowSpeciesOptions(actorOrRace,subrace) {
+ const info=wowIdentity(typeof actorOrRace==='string'?actorOrRace:actorOrRace?.种族,subrace);
+ if(!info)return null;
+ const {r,b}=info;
+ return {
+  id:r.id,branch:b?.id??null,
+  casting:r.id==='wow_gnome'?['INT','WIS','CHA']:[...r.spellcastingChoices],
+  saveAbility:['wow_sub_tauren_mulgore','wow_sub_tauren_highmountain'].includes(b?.id)?['STR','CON','WIS']:[],
+  size:r.size==='中型或小型'?['中型','小型']:[],
+  tools:r.id==='wow_mechagnome'?[...bg3WowTools]:[],
+  skill:r.id==='wow_elf'?['洞悉','察觉','求生']:r.id==='wow_human'?[...bg3WowSkillList]:[],
+  fixedSkills:r.id==='wow_haranir'?['自然','求生']:b?.id==='wow_sub_night_elf'?['隐匿']:[],
+  cantrip: bg3WowElfSwap.has(b?.id)?Object.entries(bg3WowCantrips).map(([id,[label]])=>({id,label})):[]
+ };
+}
+function bg3WowSpeciesChoose(actor,pick={},options={}) {
+ const opt=bg3WowSpeciesOptions(actor);
+ if(!opt)return actor;
+ const old=actor.艾泽拉斯起源??{};
+ const next={...old};
+ if(opt.casting.includes(pick.施法属性))next.施法属性=pick.施法属性;
+ if(opt.saveAbility.includes(pick.血统豁免属性))next.血统豁免属性=pick.血统豁免属性;
+ if(opt.size.includes(pick.体型))next.体型=pick.体型;
+ if(opt.tools.length&&Array.isArray(pick.工具熟练)&&pick.工具熟练.length===2&&new Set(pick.工具熟练).size===2&&
+    pick.工具熟练.every(x=>opt.tools.includes(x)))next.工具熟练=pick.工具熟练.slice();
+ if(opt.skill.includes(pick.技能熟练))next.技能熟练=pick.技能熟练;
+ if(options.restDay!==undefined&&next.可换戏法日===options.restDay&&next.戏法更换日!==options.restDay&&
+    opt.cantrip.some(row=>row.id===pick.精灵戏法)&&pick.精灵戏法!==(next.精灵戏法??'prestidigitation')) {
+   next.精灵戏法=pick.精灵戏法;next.戏法更换日=options.restDay;
+ }
+ const skill=[...opt.fixedSkills,...(opt.skill.includes(next.技能熟练)?[next.技能熟练]:[])];
+ return {...actor,...(Object.keys(next).length?{艾泽拉斯起源:next}:{}),
+  ...(skill.length?{技能熟练:[...new Set([...(actor.技能熟练??[]),...skill])]}:{})};
+}
+function bg3WowAfterRest(actor,day) {
+ if(!Number.isInteger(day)||day<1||!bg3WowSpeciesOptions(actor)?.cantrip.length)return actor;
+ return {...actor,艾泽拉斯起源:{...actor.艾泽拉斯起源,可换戏法日:day}};
+}
+function bg3WowSpellAsset(actor,info,spell) {
+ const state=actor.艾泽拉斯起源;
+ const key=bg3WowSpeciesOptions(actor)?.casting.includes(state?.施法属性)?state.施法属性:bg3WowBaseAbility[info.r.id];
+ if(!key)return spell;
+ const ability=bg3WowAbilityNames[key],score=typeof gearAbility==='function'?gearAbility(actor,ability):actor.六维属性?.[ability];
+ const base=wowPb(actor)+(Number.isFinite(score)?Math.floor((score-10)/2):0);
+ const gear=typeof gear13Dynamic==='function'?gear13Dynamic(actor):null;
+ const effect=typeof equippedBonuses==='function'?equippedBonuses(actor):null;
+ return {...spell,ability,hit:base+(effect?.spell??0),dc:8+base+(gear?.spellDC??0)};
+}
+function bg3WowLineageSpells(actor,info) {
+ const cantrip=bg3WowElfSwap.has(info.b?.id)?bg3WowCantrips[actor.艾泽拉斯起源?.精灵戏法]:null;
+ return [...info.r.spells,...(info.b?.spells??[])].map(s=>{
+   const spell=cantrip&&s.rank===0&&s.en==='Prestidigitation'?{...s,name:cantrip[0],en:cantrip[1]}:s;
+   const aliases=spell.en==='Mind Sliver'?['心灵之楔','Mind Sliver']:[spell.en].filter(Boolean);
+   return bg3WowSpellAsset(actor,info,{...spell,aliases,rest:'长休',max:1,isSpell:true,unlimited:s.rank===0,wow:true,detail:s.summary??''});
+ });
+}
+function bg3WowWalkFeet(actor,base) {
+ let effective;
+ if(typeof effectiveGearStats==='function') effective=effectiveGearStats(actor)?.movement;
+ if(Number.isFinite(effective))return Math.round(effective/.3*10)/10;
+ const value=actor?.移动力??actor?.移动速度;
+ return Number.isFinite(value)?Math.round(value/.3*10)/10:base;
+}
+function bg3WowTaurenAc(value) {
+ return wowIdentity(value)?.b?.id==='wow_sub_tauren_taunka';
+}
+function bg3WowResists(actor) {
+ const info=wowIdentity(actor?.种族);
+ if(!info)return [];
+ if(info.b?.id==='wow_sub_tauren_taunka')return ['寒冷'];
+ const match=[...info.r.facts,...(info.b?.facts??[])].map(s=>/(寒冷|光耀|黯蚀|毒素|火焰)(?:伤害)?抗性/.exec(s)?.[1]).filter(Boolean);
+ return [...new Set(match)];
+}
+
+function bg3WowAzeriteSurge(actor) {
+ if(wowIdentity(actor?.种族)?.r?.id!=='wow_earthen')return null;
+ const level=Math.max(1,Number(actor.等级)||1),pb=wowPb(actor);
+ const con=typeof gearAbility==='function'?gearAbility(actor,'体质'):actor.六维属性?.体质;
+ const count=level>=17?4:level>=11?3:level>=5?2:1;
+ const dc=8+pb+(Number.isFinite(con)?Math.floor((con-10)/2):0);
+ return {range:15,dice:count+'d10',dc,max:pb};
+}
+
+function bg3WowBloodiedAttack(actor,check) {
+ if(!/^(?:(?:近战|远程|武器|法术|徒手)(?:攻击|命中)|攻击检定|攻击掷骰|命中检定)(?:检定|掷骰)?$/u.test(check??''))return false;
+ const hp=actor?.生命值;
+ if(wowIdentity(actor?.种族)?.r?.id!=='wow_troll'||!Number.isFinite(hp?.当前)||!Number.isFinite(hp?.最大)||hp.最大<1)return false;
+ return hp.当前>0&&hp.当前*2<=hp.最大;
+}
+
+function bg3WowTaurenSave(actor) {
+ const options=bg3WowSpeciesOptions(actor),key=actor?.艾泽拉斯起源?.血统豁免属性;
+ if(!options?.saveAbility.includes(key))return null;
+ const ability=bg3WowAbilityNames[key],score=typeof gearAbility==='function'?gearAbility(actor,ability):actor.六维属性?.[ability];
+ if(!Number.isFinite(score))return null;
+ return {ability,dc:8+wowPb(actor)+Math.floor((score-10)/2)};
+}
 function wowRaceRows(actor){
  const info=wowIdentity(actor?.种族);
  if(!info)return null;
  const {r,b}=info;
  const m=(name,max=1,rest='长休',aliases=[],min=1)=>({name,level:min,rest,aliases,max,isSpell:false,wow:true});
- const spellAbility={'wow_draenei':'感知','wow_elf':'智力','wow_gnome':'智力','wow_haranir':'感知'}[r.id];
- const spells=[...r.spells,...(b?.spells??[])].map(s=>({...s,ability:spellAbility,rest:'长休',max:1,isSpell:true,unlimited:s.rank===0,wow:true, detail:s.summary??''}));
+ const spells=bg3WowLineageSpells(actor,info);
  const pb=wowPb(actor);
  const act={
   wow_dracthyr:[m('龙翼飞行',1,'长休',[],5)],
   wow_draenei:[{...m('英雄气概',1,'短休'),unmanaged:true,detail:'按血统施法触发；激励与次数由 DM 记账。'}],
   wow_dwarf:[m('石艺',pb,'长休',['震颤感知'])],
-  wow_earthen:[m('艾泽里特涌动',pb)],
+  wow_earthen:[{...m('艾泽里特涌动',pb),detail:'替换攻击动作中的一次攻击；同一次锥形依实际目标分别结算，非单独治疗动作。'}],
   wow_forsaken:[m('亡灵之触')],
   wow_mechagnome:[m('精密构造',pb),{...m('紧急安全机制',1,'短休'),unmanaged:true,detail:'反应、生命骰消耗、回血与该次数一起由 DM 裁定。'}],
   wow_goblin:[m('小个子之怒',pb)],
@@ -3255,15 +3599,44 @@ function wowRaceRows(actor){
  }[r.id]??[];
  return [...spells,...act];
 }
+
 function wowRenderFacts(actor){
  const info=wowIdentity(actor?.种族);if(!info)return null;
- const {r,b,unmapped}=info;
- return ['艾泽拉斯／'+r.label+(b?' · '+b.label:'')+'；'+r.kind+'、'+r.size+'；步行 '+r.speed+' 尺'+(r.darkvision?'；黑暗视觉 '+r.darkvision+' 尺（非魔法黑暗）':''),
- ...r.facts,...(b?.facts??[]),
- ...(r.branches.length&&!b?['此旧记录未对应可核血统，保留身份，不自动授予新血统能力。']:[]),
- ...(['龙类','不死生物','不死','构装体','构装'].includes(r.kind)?['类型条件按所用能力或法术文本裁定；种族不改写蝌蚪、营地服务和已发生的复活剧情。']:[]),
- ...(r.id==='wow_worgen'||r.id==='wow_dracthyr'?['幻容或变身仅改变当前表现及相应效果；不得改写种族、职业、装备或剧情。']:[]),
- ...(r.spells.length||b?.spells.length?['血统法术按角色总等级解锁；1级戏法不计次数；3/5级分别有一次长休免费施放，也可另用相应法术位。默认施法属性属本卡改编；不并入职业已知配额。']:[])];
+ const {r,b}=info,options=bg3WowSpeciesOptions(actor),saved=actor.艾泽拉斯起源;
+ const darkvision=b?.darkvision??r.darkvision,walk=bg3WowWalkFeet(actor,r.speed);
+ const size=options.size.includes(saved?.体型)?saved.体型:r.size;
+ const facts=r.facts.map(s=>r.id==='wow_dracthyr'?s.replace('步行速度(30尺)','当前实际步行速度'):
+   r.id==='wow_vulpera'?s.replace('体型比你大一档','体型严格大于你') : s);
+ if(r.id==='wow_earthen'){
+  const {range,dice,dc,max}=bg3WowAzeriteSurge(actor);
+  const i=facts.findIndex(s=>s.startsWith('【艾泽里特涌动】'));
+  if(i>=0)facts[i]='【艾泽里特涌动】替换攻击动作中的一次攻击。'+range+'尺锥形，选中的友方各恢复 '+dice+'；其余生物作敏捷豁免（DC '+dc+'），失败受 '+dice+' 光耀伤害，成功减半。长休恢复，共 '+max+' 次。锥形实际目标与位置未确认时由 DM 裁定。';
+ }
+ const branch=(b?.facts??[]).flatMap(s=>/^黑暗视觉替换为120尺/.test(s)?[]:
+    bg3WowElfSwap.has(b?.id)&&/默认种族戏法/.test(s)?['默认种族戏法为魔法伎俩，实际完成长休后可更换为已收录的法师戏法。']: [s]);
+ if(r.id==='wow_tauren'){
+  const i=facts.findIndex(s=>s.startsWith('若牛头人血统能力要求豁免'));
+  if(i>=0)facts.splice(i,1);
+  if(options.saveAbility.length){
+   const current=bg3WowTaurenSave(actor);
+   branch.push(current?'血统能力豁免 DC '+current.dc+'（'+current.ability+'）；不占职业施法属性。':
+     '血统能力豁免属性可选力量、体质或感知；未登记时由 DM 明确选定，不凭职业自动推断。');
+  }
+ }
+ const chosen=options.casting.includes(saved?.施法属性)?bg3WowAbilityNames[saved.施法属性]:null;
+ const out=['艾泽拉斯／'+r.label+(b?' · '+b.label:'')+'；'+r.kind+'、'+size+'；步行 '+walk+' 尺'+(darkvision?'；黑暗视觉 '+darkvision+' 尺（非魔法黑暗）':''),
+    ...facts,...branch,
+    ...(r.branches.length&&!b?['此旧记录未对应可核血统，保留身份，不自动授予新血统能力。']:[])];
+ if(['龙类','不死生物','不死','构装体','构装'].includes(r.kind))out.push('生物类型依所用能力或法术裁定，不自动改写战役事实。');
+ if(r.id==='wow_dracthyr')out.push('龙翼飞行生效时等同当前步行速度 '+walk+' 尺；必需原生龙形态。');
+ if(r.id==='wow_human'&&(actor.已选专长??[]).some(s=>/^海洋之子(?:$|[（(])/.test(s)))out.push('当前海洋之子游泳速度 '+walk+' 尺，与实际步行速度一致。');
+ if(r.id==='wow_mechagnome'){
+  out.push('机械侏儒 60 尺黑暗视觉为本卡改编；不继承岩侏儒狡黠或戏法。');
+  if(saved?.工具熟练?.length)out.push('专精工具：'+saved.工具熟练.join('、')+'。');
+ }
+ if(r.spells.length||b?.spells.length)out.push('血统法术按角色总等级解锁，戏法不计次数，已解锁的限次法术各自长休恢复。'+
+   (chosen?'施法属性：'+chosen+'。':'旧档未选施法属性时沿用原默认 '+(bg3WowAbilityNames[bg3WowBaseAbility[r.id]]??'')+'。')+'不并入职业已知配额。');
+ return out;
 }
 function wowCheckMode(race,check){
  const info=wowIdentity(race);if(!info)return null;
@@ -3277,7 +3650,7 @@ function wowCheckMode(race,check){
 function wowRacialSpell(actor,item){
  const n=wowNorm(item?.plainName??item?.name).split('(')[0];
  return (wowRaceRows(actor)??[]).find(s=>s.isSpell&&s.level<=Math.max(1,Number(actor?.等级)||1)&&
-   wowNorm(s.name)===n);
+   [s.name,...(s.aliases??[])].some(name=>wowNorm(name)===n));
 }
 
 const b2Profiles=[{"race":"人类","subrace":"标准人类","raceId":"bg3:human","branchId":"bg3:human:human","sourceRaceId":"bg3_human","sourceBranchId":null,"aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","建卡额外自选一项技能熟练；负重上限提高25%（DM裁定）。","武器熟练：长矛、长枪、戟、长柄刀。","护甲熟练：轻甲、盾牌。"],"summary":["建卡额外自选一项技能熟练；负重上限提高25%（DM裁定）。"],"extra":[],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":["长矛","长枪","戟","长柄刀"],"armorProficiencies":["轻甲","盾牌"],"skillProficiencies":{},"flexibleSkills":1,"saveAdvantages":[],"resistances":[],"breath":null},{"race":"精灵","subrace":"高精灵","raceId":"bg3:elf","branchId":"bg3:elf:high-elf","sourceRaceId":"bg3_elf","sourceBranchId":"sub_elf_high","aliases":["高等精灵"],"facts":["中型／移动 9 米；黑暗视觉 12 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","武器熟练：长剑、短剑、长弓、短弓。","察觉熟练。","任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"],"extra":["任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["长剑","短剑","长弓","短弓"],"armorProficiencies":[],"skillProficiencies":{"察觉":1},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"精灵","subrace":"木精灵","raceId":"bg3:elf","branchId":"bg3:elf:wood-elf","sourceRaceId":"bg3_elf","sourceBranchId":"sub_elf_wood","aliases":[],"facts":["中型／移动 10.5 米；黑暗视觉 12 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","武器熟练：长剑、短剑、长弓、短弓。","察觉熟练。","自然掩护：隐匿熟练。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"],"extra":["自然掩护：隐匿熟练。"],"speed":10.5,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["长剑","短剑","长弓","短弓"],"armorProficiencies":[],"skillProficiencies":{"察觉":1,"隐匿":1},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"卓尔","subrace":"罗丝誓约卓尔","raceId":"bg3:drow","branchId":"bg3:drow:lolth-sworn","sourceRaceId":"bg3_drow","sourceBranchId":"sub_drow_lolth","aliases":["罗丝誓约","罗丝宣誓卓尔"],"facts":["中型／移动 9 米；黑暗视觉 24 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。","武器熟练：刺剑、短剑、手弩。","察觉熟练。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。"],"extra":[],"speed":9,"darkvision":24,"vision":"黑暗视觉 24 米","size":"中型","weaponProficiencies":["刺剑","短剑","手弩"],"armorProficiencies":[],"skillProficiencies":{"察觉":1},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"卓尔","subrace":"席德瑞恩卓尔","raceId":"bg3:drow","branchId":"bg3:drow:seldarine","sourceRaceId":"bg3_drow","sourceBranchId":"sub_drow_seldarine","aliases":["席尔德琳卓尔","席德瑞恩","席德瑞恩的卓尔"],"facts":["中型／移动 9 米；黑暗视觉 24 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。","武器熟练：刺剑、短剑、手弩。","察觉熟练。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注。"],"extra":[],"speed":9,"darkvision":24,"vision":"黑暗视觉 24 米","size":"中型","weaponProficiencies":["刺剑","短剑","手弩"],"armorProficiencies":[],"skillProficiencies":{"察觉":1},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"半精灵","subrace":"半高精灵","raceId":"bg3:half-elf","branchId":"bg3:half-elf:high-half-elf","sourceRaceId":"bg3_half_elf","sourceBranchId":"sub_halfelf_high","aliases":["高等半精灵"],"facts":["中型／移动 9 米；黑暗视觉 12 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","武器熟练：长矛、长枪、戟、长柄刀。","护甲熟练：轻甲、盾牌。","任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"],"extra":["任选一个法师戏法作为种族戏法，使用智力而不占职业配额。"],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["长矛","长枪","戟","长柄刀"],"armorProficiencies":["轻甲","盾牌"],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"半精灵","subrace":"半木精灵","raceId":"bg3:half-elf","branchId":"bg3:half-elf:wood-half-elf","sourceRaceId":"bg3_half_elf","sourceBranchId":"sub_halfelf_wood","aliases":["木半精灵"],"facts":["中型／移动 10.5 米；黑暗视觉 12 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","武器熟练：长矛、长枪、戟、长柄刀。","护甲熟练：轻甲、盾牌。","自然掩护：隐匿熟练。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"],"extra":["自然掩护：隐匿熟练。"],"speed":10.5,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["长矛","长枪","戟","长柄刀"],"armorProficiencies":["轻甲","盾牌"],"skillProficiencies":{"隐匿":1},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"半精灵","subrace":"半卓尔","raceId":"bg3:half-elf","branchId":"bg3:half-elf:drow-half-elf","sourceRaceId":"bg3_half_elf","sourceBranchId":"sub_halfelf_drow","aliases":["卓尔半精灵"],"facts":["中型／移动 9 米；黑暗视觉 12 米。","精类血统：对抗魅惑豁免优势，魔法无法使其入睡。","武器熟练：长矛、长枪、戟、长柄刀。","护甲熟练：轻甲、盾牌。","舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注；不继承卓尔武器熟练或卓尔视觉。"],"summary":["精类血统：对抗魅惑豁免优势，魔法无法使其入睡。"],"extra":["舞光术1级；妖火3级、黑暗术5级，各自长休恢复。三个血统法术用魅力、均需专注；不继承卓尔武器熟练或卓尔视觉。"],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["长矛","长枪","戟","长柄刀"],"armorProficiencies":["轻甲","盾牌"],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["魅惑"],"resistances":[],"breath":null},{"race":"矮人","subrace":"黄金矮人","raceId":"bg3:dwarf","branchId":"bg3:dwarf:gold","sourceRaceId":"bg3_dwarf","sourceBranchId":"sub_dwarf_gold","aliases":["金矮人"],"facts":["中型／移动 7.5 米；黑暗视觉 12 米。","矮人韧性：毒素抗性，对抗中毒豁免优势。","武器熟练：战斧、手斧、轻锤、战锤。","最大生命值每角色等级额外+1。"],"summary":["矮人韧性：毒素抗性，对抗中毒豁免优势。"],"extra":["最大生命值每角色等级额外+1。"],"speed":7.5,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["战斧","手斧","轻锤","战锤"],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["中毒"],"resistances":["毒素"],"breath":null},{"race":"矮人","subrace":"盾矮人","raceId":"bg3:dwarf","branchId":"bg3:dwarf:shield","sourceRaceId":"bg3_dwarf","sourceBranchId":"sub_dwarf_shield","aliases":[],"facts":["中型／移动 7.5 米；黑暗视觉 12 米。","矮人韧性：毒素抗性，对抗中毒豁免优势。","武器熟练：战斧、手斧、轻锤、战锤。","护甲熟练：轻甲、中甲。","额外具备轻甲和中甲熟练。"],"summary":["矮人韧性：毒素抗性，对抗中毒豁免优势。"],"extra":["额外具备轻甲和中甲熟练。"],"speed":7.5,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":["战斧","手斧","轻锤","战锤"],"armorProficiencies":["轻甲","中甲"],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["中毒"],"resistances":["毒素"],"breath":null},{"race":"矮人","subrace":"灰矮人（杜尔加）","raceId":"bg3:dwarf","branchId":"bg3:dwarf:duergar","sourceRaceId":"bg3_dwarf","sourceBranchId":"sub_dwarf_duergar","aliases":["灰矮人","杜尔加"],"facts":["中型／移动 7.5 米；黑暗视觉 24 米。","矮人韧性：毒素抗性，对抗中毒豁免优势。","武器熟练：战斧、手斧、轻锤、战锤。","灰矮人变巨术：3级，自身动作、不需专注、长休恢复。灰矮人隐形术：5级，自身动作、专注至长休，战斗中每场一次，非战斗不限次。攻击、另行施法、使用动作或附赠动作、操作物品、受到伤害会破隐。"],"summary":["矮人韧性：毒素抗性，对抗中毒豁免优势。"],"extra":["灰矮人变巨术：3级，自身动作、不需专注、长休恢复。灰矮人隐形术：5级，自身动作、专注至长休，战斗中每场一次，非战斗不限次。攻击、另行施法、使用动作或附赠动作、操作物品、受到伤害会破隐。"],"speed":7.5,"darkvision":24,"vision":"黑暗视觉 24 米","size":"中型","weaponProficiencies":["战斧","手斧","轻锤","战锤"],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["中毒","幻术","魅惑","麻痹"],"resistances":["毒素"],"breath":null},{"race":"半身人","subrace":"轻足半身人","raceId":"bg3:halfling","branchId":"bg3:halfling:lightfoot","sourceRaceId":"bg3_halfling","sourceBranchId":"sub_halfling_lightfoot","aliases":[],"facts":["小型／移动 7.5 米；无黑暗视觉。","半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。","无畏：对抗恐慌豁免优势。","隐匿检定优势。"],"summary":["半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。","无畏：对抗恐慌豁免优势。"],"extra":["隐匿检定优势。"],"speed":7.5,"darkvision":0,"vision":"无黑暗视觉","size":"小型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["恐慌"],"resistances":[],"breath":null},{"race":"半身人","subrace":"壮心半身人","raceId":"bg3:halfling","branchId":"bg3:halfling:strongheart","sourceRaceId":"bg3_halfling","sourceBranchId":"sub_halfling_strongheart","aliases":[],"facts":["小型／移动 7.5 米；无黑暗视觉。","半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。","无畏：对抗恐慌豁免优势。","毒素抗性且对抗中毒豁免优势。"],"summary":["半身人幸运：攻击、属性检定或豁免掷出自然1时重掷，必须采用新结果。","无畏：对抗恐慌豁免优势。"],"extra":["毒素抗性且对抗中毒豁免优势。"],"speed":7.5,"darkvision":0,"vision":"无黑暗视觉","size":"小型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["恐慌","中毒"],"resistances":["毒素"],"breath":null},{"race":"侏儒","subrace":"森林侏儒","raceId":"bg3:gnome","branchId":"bg3:gnome:forest","sourceRaceId":"bg3_gnome","sourceBranchId":"sub_gnome_forest","aliases":[],"facts":["小型／移动 7.5 米；黑暗视觉 12 米。","侏儒狡黠：智力、感知、魅力豁免优势。","动物交谈：1级，自身动作，长休恢复1次，不耗法术位。"],"summary":["侏儒狡黠：智力、感知、魅力豁免优势。"],"extra":["动物交谈：1级，自身动作，长休恢复1次，不耗法术位。"],"speed":7.5,"darkvision":12,"vision":"黑暗视觉 12 米","size":"小型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["智力","感知","魅力"],"resistances":[],"breath":null},{"race":"侏儒","subrace":"地底侏儒（斯奈布力）","raceId":"bg3:gnome","branchId":"bg3:gnome:deep","sourceRaceId":"bg3_gnome","sourceBranchId":"sub_gnome_deep","aliases":["深地侏儒","地底侏儒","斯奈布力"],"facts":["小型／移动 7.5 米；黑暗视觉 24 米。","侏儒狡黠：智力、感知、魅力豁免优势。","隐匿检定优势。"],"summary":["侏儒狡黠：智力、感知、魅力豁免优势。"],"extra":["隐匿检定优势。"],"speed":7.5,"darkvision":24,"vision":"黑暗视觉 24 米","size":"小型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":["智力","感知","魅力"],"resistances":[],"breath":null},{"race":"侏儒","subrace":"岩侏儒","raceId":"bg3:gnome","branchId":"bg3:gnome:rock","sourceRaceId":"bg3_gnome","sourceBranchId":"sub_gnome_rock","aliases":[],"facts":["小型／移动 7.5 米；黑暗视觉 12 米。","侏儒狡黠：智力、感知、魅力豁免优势。","历史双倍熟练。","历史检定双倍熟练，不与其他专精叠加。"],"summary":["侏儒狡黠：智力、感知、魅力豁免优势。"],"extra":["历史检定双倍熟练，不与其他专精叠加。"],"speed":7.5,"darkvision":12,"vision":"黑暗视觉 12 米","size":"小型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{"历史":2},"flexibleSkills":0,"saveAdvantages":["智力","感知","魅力"],"resistances":[],"breath":null},{"race":"提夫林","subrace":"阿斯蒙蒂斯提夫林","raceId":"bg3:tiefling","branchId":"bg3:tiefling:asmodeus","sourceRaceId":"bg3_tiefling","sourceBranchId":"sub_tief_asmodeus","aliases":[],"facts":["中型／移动 9 米；黑暗视觉 12 米。","地狱抗性：火焰伤害减半。","燃火术为戏法；炼狱叱喝3级、以魅力反应施放；黑暗术5级、需要专注。两项限次法术各自长休恢复。"],"summary":["地狱抗性：火焰伤害减半。"],"extra":["燃火术为戏法；炼狱叱喝3级、以魅力反应施放；黑暗术5级、需要专注。两项限次法术各自长休恢复。"],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["火焰"],"breath":null},{"race":"提夫林","subrace":"梅菲斯特提夫林","raceId":"bg3:tiefling","branchId":"bg3:tiefling:mephistopheles","sourceRaceId":"bg3_tiefling","sourceBranchId":"sub_tief_mephistopheles","aliases":[],"facts":["中型／移动 9 米；黑暗视觉 12 米。","地狱抗性：火焰伤害减半。","法师之手1级、短休恢复；燃烧之手3级、火焰之刃5级，各自长休恢复。火焰之刃用附赠动作施放、无需专注，血统版本的攻击固定使用魅力。"],"summary":["地狱抗性：火焰伤害减半。"],"extra":["法师之手1级、短休恢复；燃烧之手3级、火焰之刃5级，各自长休恢复。火焰之刃用附赠动作施放、无需专注，血统版本的攻击固定使用魅力。"],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["火焰"],"breath":null},{"race":"提夫林","subrace":"扎瑞尔提夫林","raceId":"bg3:tiefling","branchId":"bg3:tiefling:zariel","sourceRaceId":"bg3_tiefling","sourceBranchId":"sub_tief_zariel","aliases":[],"facts":["中型／移动 9 米；黑暗视觉 12 米。","地狱抗性：火焰伤害减半。","奇术1级。炽焰斩3级、烙印斩5级；两项限次法术各自长休恢复，需要专注。"],"summary":["地狱抗性：火焰伤害减半。"],"extra":["奇术1级。炽焰斩3级、烙印斩5级；两项限次法术各自长休恢复，需要专注。"],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["火焰"],"breath":null},{"race":"吉斯洋基人","subrace":"吉斯洋基人","raceId":"bg3:githyanki","branchId":"bg3:githyanki:githyanki","sourceRaceId":"bg3_githyanki","sourceBranchId":null,"aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","星界知识每长休一次：选择一项属性，其相关技能获得熟练直到长休。","灵能法师之手1级、隐形；强化跳跃3级；迷踪步5级。这三项各自长休恢复。","武器熟练：短剑、长剑、巨剑。","护甲熟练：轻甲、中甲。"],"summary":["星界知识每长休一次：选择一项属性，其相关技能获得熟练直到长休。","灵能法师之手1级、隐形；强化跳跃3级；迷踪步5级。这三项各自长休恢复。"],"extra":[],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":["短剑","长剑","巨剑"],"armorProficiencies":["轻甲","中甲"],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":[],"breath":null},{"race":"龙裔","subrace":"黑龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:black","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_black","aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["强酸"],"breath":{"damage":"强酸","shape":"直线","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"蓝龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:blue","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_blue","aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["闪电"],"breath":{"damage":"闪电","shape":"直线","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"黄铜龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:brass","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_brass","aliases":["黄铜色龙裔","Brass Dragonborn"],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","火焰抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["火焰抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["火焰"],"breath":{"damage":"火焰","shape":"直线","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"青铜龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:bronze","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_bronze","aliases":["青铜色龙裔","Bronze Dragonborn"],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["闪电抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["闪电"],"breath":{"damage":"闪电","shape":"直线","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"赤铜龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:copper","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_copper","aliases":["赤铜色龙裔","红铜龙裔","Copper Dragonborn"],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["强酸抗性；动作吐息，5米直线，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["强酸"],"breath":{"damage":"强酸","shape":"直线","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"金龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:gold","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_gold","aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["火焰"],"breath":{"damage":"火焰","shape":"锥形","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"绿龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:green","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_green","aliases":["绿色龙裔","Green Dragonborn"],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","毒素抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["毒素抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["毒素"],"breath":{"damage":"毒素","shape":"锥形","save":"体质","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"红龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:red","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_red","aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["火焰抗性；动作吐息，5米锥形，敏捷豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["火焰"],"breath":{"damage":"火焰","shape":"锥形","save":"敏捷","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"银龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:silver","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_silver","aliases":[],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["寒冷"],"breath":{"damage":"寒冷","shape":"锥形","save":"体质","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"龙裔","subrace":"白龙裔","raceId":"bg3:dragonborn","branchId":"bg3:dragonborn:white","sourceRaceId":"bg3_dragonborn","sourceBranchId":"sub_db_white","aliases":["白色龙裔","White Dragonborn"],"facts":["中型／移动 9 米；无黑暗视觉。","血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。","寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"],"summary":["血统决定对应元素抗性和吐息。吐息是种族动作，不耗法术位。"],"extra":["寒冷抗性；动作吐息，5米锥形，体质豁免成功减半，短休恢复。"],"speed":9,"darkvision":0,"vision":"无黑暗视觉","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{},"flexibleSkills":0,"saveAdvantages":[],"resistances":["寒冷"],"breath":{"damage":"寒冷","shape":"锥形","save":"体质","meters":5,"shortRest":true,"scaling":{"1":"2d6","6":"3d6","11":"4d6"}}},{"race":"半兽人","subrace":"标准半兽人","raceId":"bg3:half-orc","branchId":"bg3:half-orc:half-orc","sourceRaceId":"bg3_half_orc","sourceBranchId":null,"aliases":[],"facts":["中型／移动 9 米；黑暗视觉 12 米。","坚韧不屈：生命降到0但未即死时留1点生命，每次长休一次。","近战武器重击额外投一枚武器骰，不翻倍。","威吓熟练。"],"summary":["坚韧不屈：生命降到0但未即死时留1点生命，每次长休一次。","近战武器重击额外投一枚武器骰，不翻倍。"],"extra":[],"speed":9,"darkvision":12,"vision":"黑暗视觉 12 米","size":"中型","weaponProficiencies":[],"armorProficiencies":[],"skillProficiencies":{"威吓":1},"flexibleSkills":0,"saveAdvantages":[],"resistances":[],"breath":null}];
@@ -3395,6 +3768,7 @@ function makeRaceEngine(){
  ];
  const level=actor=>Math.max(1,Math.min(20,Number(actor?.等级)||1));
  const racialRows=actor=>{
+  const kh=bg3KhRows(actor);if(kh)return kh;
   const wow=wowRaceRows(actor);if(wow)return wow;
   const t=tags(actor), has=(...names)=>names.some(n=>t.has(key(n)));
   const dragon=dragons.find(([n,,, ,aliases])=>has(n,...aliases));
@@ -3491,7 +3865,17 @@ function makeRaceEngine(){
  function stateSync(state,before=state){
   if(!state?.主角)return state;
   const allies=state.同伴档案??{};
-  const normalize=(actor,old)=>sync(lockIdentity(actor,old),old??null);
+  const normalize=(actor,old)=>{
+    let next=lockIdentity(actor,old);
+    if(next&&old&&knownAncestry(old)&&bg3KhIdentity(next.种族)){next={...next};if(bg3KhState(old))next.科拉瓦传承=old.科拉瓦传承;else delete next.科拉瓦传承;}
+    if(!next||!bg3WowSpeciesOptions(next))return sync(next,old??null);
+    const registered={...next};
+    if(old&&knownAncestry(old)){
+      if(old.艾泽拉斯起源)registered.艾泽拉斯起源=old.艾泽拉斯起源;
+      else delete registered.艾泽拉斯起源;
+    }
+    return sync(bg3WowSpeciesChoose(registered),old??null);
+  };
   return {...state,主角:normalize(state.主角,before?.主角),同伴档案:Object.fromEntries(Object.entries(allies).map(([id,a])=>[id,normalize(a,before?.同伴档案?.[id])]))};
  }
  const available=(row,actor,inCombat)=>row.unlimited||row.outsideCombatUnlimited&&!inCombat||(actor?.职业资源?.[poolName(row)]?.剩余??1)>0;
@@ -3513,7 +3897,7 @@ function makeRaceEngine(){
   const active=unlocked(actor),inCombat=true;
   const abilities=active.map(row=>{
    const ability=row.ability==='无'||!row.ability?'':'（'+row.ability+'）';
-   const displayName=[row.name,ability].join('');
+   const displayName=[row.name,ability,(row.wow||row.khoravar)&&row.isSpell&&Number.isFinite(row.hit)?'（法术攻击 '+(row.hit>=0?'+':'')+row.hit+'／豁免 DC '+row.dc+'）':''].join('');
    if(row.unmanaged)return [displayName,row.detail].join(' ');
    if(row.unlimited)return [displayName,'不占位',row.detail].filter(Boolean).join(' ');
    const cap=row.max??1;const remaining=(actor.职业资源?.[poolName(row)]?.剩余??cap)+'/'+cap;
@@ -3541,6 +3925,7 @@ function compactRaceCatalog(raceGroups) {
   }
   return raceGroups.flatMap(group => (group?.items ?? []).map(item => ({
     name: item.name,
+    ancestryId:item.ancestryId,origin:item.origin,subraceIds:item.subraceIds??{},
     source: item.source ?? '',
     summary: item.summary ?? '',
     subraces: Array.isArray(item.subraces) ? item.subraces : [],
@@ -3655,6 +4040,7 @@ function resolveRacialCatalogEntry(raceValue, subraceValue = '', raceCatalog = c
 }
 
 function racialAcRules(raceValue) {
+  if (bg3WowTaurenAc(raceValue)) return {bonus:1,label:'牦牛人天生防护 AC +1'};
   const { tags } = parseAncestry(raceValue);
   if (tags.has('龟人')) {
     return { fixedUnarmored: 17, bonus: 0, label: '龟人天生龟壳（未穿甲固定 AC 17，可持盾）' };
@@ -3757,7 +4143,7 @@ function racialCantripHint(raceValue, subraceValue = '') {
   return '当前种族含额外 1 个种族戏法名额（切至「戏法」分类可挑选）';
 }
 
-function racialProficiencyGrants(raceValue) {
+function legacyRacialProficiencyGrants(raceValue) {
   const { baseRace, baseSubrace, tags } = parseAncestry(raceValue);
   const weapons = new Set();
   const armor = new Set();
@@ -3811,7 +4197,66 @@ function racialMechanicalHighlights(actor) {
   return [...new Set([...items,...bg3Race.prompt(actor)])];
 }
 
+
+const bg3KhSkills=['运动','体操','巧手','隐匿','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','求生','欺瞒','威吓','表演','游说'];
+const bg3KhTools=['炼金工具','酿酒工具','书法工具','木匠工具','制图工具','鞋匠工具','厨师用具','玻璃匠工具','珠宝匠工具','皮革匠工具','石匠工具','画家用具','陶匠工具','铁匠工具','修补匠工具','织布工具','木雕工具','易容工具','伪造工具','草药工具','导航工具','制毒工具','盗贼工具','骰子套组','纸牌套组','长笛','鲁特琴','鼓','里拉琴','号角','诗琴','维奥尔琴'];
+const bg3KhAbilities={INT:'智力',WIS:'感知',CHA:'魅力'};
+const bg3KhCantrips={"fire_bolt":{"name":"火焰箭"},"ray_of_frost":{"name":"冷冻射线"},"mage_hand":{"name":"法师之手"},"minor_illusion":{"name":"初级幻影"},"guidance":{"name":"神导术"},"sacred_flame":{"name":"圣火术"},"thaumaturgy":{"name":"奇术"},"friends":{"name":"交友术"},"shillelagh":{"name":"橡棍术"},"produce_flame":{"name":"燃火术"},"thorn_whip":{"name":"荆棘之鞭"},"bone_chill":{"name":"冻寒之触"},"booming_blade":{"name":"轰鸣剑（TCE）"},"prestidigitation":{"name":"魔法伎俩"},"green_flame_blade":{"name":"翠炎剑（TCE）"},"poison_spray":{"name":"毒气喷溅"},"light_cantrip":{"name":"光亮术"},"shocking_grasp":{"name":"电爪"},"toll_the_dead":{"name":"亡者丧钟（XGE）"},"mending":{"name":"修复术"},"mind_sliver":{"name":"心灵鞭挞（TCE）"},"druidcraft":{"name":"德鲁伊伎俩"}};
+function bg3KhIdentity(value){return /^(?:科拉瓦(?:[（(]艾伯伦[）)])?|dnd5e_khoravar)$/u.test(String(value??'').trim());}
+function bg3KhInitial(race,pick){
+  if(!bg3KhIdentity(race)||!Object.hasOwn(bg3KhAbilities,pick?.khAbility??''))return null;
+  const choice=String(pick.khTraining??'');
+  const i=choice.indexOf(':'); if(i<0)return null;
+  const k=choice.slice(0,i),label=choice.slice(i+1);
+  if(!(k==='skill'?bg3KhSkills:k==='tool'?bg3KhTools:[]).includes(label))return null;
+  return {施法属性:pick.khAbility,熟练类别:k,熟练:label,戏法:'friends'};
+}
+function bg3KhState(a){
+ const r=a?.科拉瓦传承;
+ if(!bg3KhIdentity(a?.种族)||!r||!Object.hasOwn(bg3KhCantrips,r.戏法))return null;
+ return bg3KhInitial(a.种族,{khAbility:r.施法属性,khTraining:r.熟练类别+':'+r.熟练})?r:null;
+}
+function bg3KhTraining(a,k){
+ const s=bg3KhState(a);return s?.熟练类别===k?[s.熟练]:[];
+}
+function bg3KhRest(a,day){
+ const s=bg3KhState(a);return s&&Number.isInteger(day)&&day>0&&s.可更换日!==day?{...a,科拉瓦传承:{...s,可更换日:day,已改戏法:false,已改熟练:false}}:a;
+}
+function bg3KhSwap(a,day,key,v){
+ const s=bg3KhState(a);
+ if(!s||!Number.isInteger(day)||day<1||s.可更换日!==day)return a;
+ if(key==='spell'&&!s.已改戏法&&s.戏法!==v&&Object.hasOwn(bg3KhCantrips,v))return {...a,科拉瓦传承:{...s,戏法:v,已改戏法:true}};
+ if(key==='training'&&!s.已改熟练){
+  const next=bg3KhInitial(a.种族,{khAbility:s.施法属性,khTraining:v});
+  if(next&&(next.熟练!==s.熟练||next.熟练类别!==s.熟练类别))return {...a,科拉瓦传承:{...s,熟练类别:next.熟练类别,熟练:next.熟练,已改熟练:true}};
+ }
+ return a;
+}
+function bg3KhRows(a){
+ const s=bg3KhState(a);if(!s)return null;
+ const ability=bg3KhAbilities[s.施法属性], item=bg3KhCantrips[s.戏法];
+ const score=typeof gearAbility==='function'?gearAbility(a,ability):a.六维属性?.[ability]??10;
+ const bonus=2+Math.floor((Math.max(1,Math.min(20,Number(a.等级)||1))-1)/4)+Math.floor((score-10)/2);
+ const spellBonus=typeof equippedBonuses==='function'?equippedBonuses(a).spell??0:0;
+ const dcBonus=typeof gear13Dynamic==='function'?gear13Dynamic(a).spellDC??0:0;
+ return [{name:item.name,level:1,ability,isSpell:true,unlimited:true,wow:false,hit:bonus+spellBonus,dc:8+bonus+dcBonus,khoravar:true,
+          detail:'精类赠礼，不占职业戏法配额。'}];
+}
+function bg3KhDescription(a){
+ if(!bg3KhIdentity(a?.种族))return null;
+ const s=bg3KhState(a);
+ if(!s)return ['科拉瓦旧角色：保留此前实际获得的熟练、法术及桌面裁定，不自动转换为 2025 版。'];
+ return ['科拉瓦（2025）：中型类人生物，30 尺步行，60 尺黑暗视觉；防止或解除魅惑的豁免具有优势。',
+  '当前种族额外'+(s.熟练类别==='skill'?'技能':'工具')+'熟练：'+s.熟练+'；不追加武器、护甲或另一类熟练。长休后可以替换。',
+  '抗昏睡（DM 裁定）：将一次防止或解除昏迷的失败豁免改为成功，再使用前需完成 1d4 次长休。不等同于魔法睡眠免疫。'];
+}
+
+
 function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
+  const kh=bg3KhDescription(actor);if(kh)return [...kh,...(typeof bg3Race!=="undefined"?bg3Race.prompt(actor):[])].join(" ｜ ");
+  const wowFacts=wowRenderFacts(actor);
+  if(wowFacts)return wowFacts[0];
+
   const raceValue = String(actor?.种族 ?? '').trim();
   if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return '';
   const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
@@ -3828,6 +4273,15 @@ function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
 }
 
 function racialHudDetail(actor, raceCatalog = configuredRaceCatalog) {
+  const kh=bg3KhDescription(actor);if(kh)return {title:actor.种族,source:bg3KhState(actor)?"Eberron: Forge of the Artificer (2025)":"旧角色",summary:kh.join(" "),subraceDetail:"",mechanical:bg3Race.prompt(actor)};
+  const wowFacts=wowRenderFacts(actor);
+  if(wowFacts){
+    const racial=(wowRaceRows(actor)??[]).filter(row=>row.isSpell&&row.level<=Math.max(1,Number(actor.等级)||1));
+    return {title:String(actor.种族),source:'D&D×魔兽世界 · 艾泽拉斯',summary:wowFacts.join(' '),subraceDetail:'',
+      mechanical:racial.map(row=>row.name+(row.ability?'（'+row.ability+'／攻击 '+(row.hit>=0?'+':'')+row.hit+'／DC '+row.dc+'）':'')+
+        (row.unlimited?'':' '+(actor.职业资源?.[bg3Race.poolName(row)]?.剩余??row.max)+'/'+row.max+'／'+row.rest))};
+  }
+
   const raceValue = String(actor?.种族 ?? '').trim();
   if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return null;
   const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
@@ -3923,6 +4377,7 @@ function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
   if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
+  if (name === "守望者" && subclass === "龙血后裔" && career.等级 >= 3) return "third";
   if(name==='地狱骑士'&&rules.classProgression?.[name]?.architectOfRuin&&career.等级>=3&&["筑灭师","契约建筑师"].includes(subclass))return 'illArchitect';
   if (['枪手','铳士'].includes(name) && rules.classProgression[name]?.spellslingerThirdCaster===true && career.等级>=3 && ['魔导符文枪手','魔弹客'].includes(subclass)) return 'third';
   return rules.classProgression[name]?.casterType;
@@ -3994,6 +4449,11 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const oldResources = previous.职业资源 ?? {};
   const templates = rules.classResourceTemplates;
   const resourceLimits = classResourceLimits(classes,abilities,templates);
+  const wowShapePool=bg3WowPartyShapeData({...previous,职业等级:classes});
+  if(wowShapePool)resourceLimits.荒野变形={上限:wowShapePool.uses,恢复:'短休'};
+  const wowDice=bg3WowPartySuperiority(bg3WowPartyFighter({...previous,职业等级:classes}));
+  if(wowDice)resourceLimits.卓越骰={上限:wowDice.上限,恢复:'短休'};
+  if(wow13CasterVariant({...previous,职业等级:classes},'牧师',5192))resourceLimits.噬灵瘟疫={上限:Math.max(1,combatAbilityModifier(abilities.感知)),恢复:'长休'};
   for (const rank of bg3ArcanumRanks(classes.邪术师?.等级 ?? 0)) {
     if ((previous.已掌握法术与特性 ?? []).some(name => bg3ArcanumNameRank(name) === rank)) resourceLimits[bg3ArcanumName(rank)]={上限:1,恢复:'长休'};
   }
@@ -4004,7 +4464,7 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const 职业资源 = Object.fromEntries(Object.entries(resourceLimits).map(([name, pool]) =>
     [name,{ ...pool, 剩余:Math.max(0,pool.上限 - spent(oldResources[name])) }]));
   const managed = new Set(Object.values(templates).flat().map(resource => resource.name));
-  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name) && !bg3ArcanumPoolRank(name))), ...职业资源 } };
+  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => name!=='噬灵瘟疫' && !managed.has(name) && !bg3ArcanumPoolRank(name))), ...职业资源 } };
 }
 
 function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
@@ -4029,12 +4489,15 @@ function trackedCombatLimits(actor, rules) {
   const classes = actor.职业等级 ?? {};
   const known = Object.keys(classes).length && Object.keys(classes).every(name => Object.hasOwn(rules.classProgression,name));
   return { hp:actor.规则生命上限,
-    ...(known ? combatPools(classes,actor.六维属性,rules,{已掌握法术与特性:actor.已掌握法术与特性},actor.已选专长 ?? []) : {}),
+    ...(known ? combatPools(classes,actor.六维属性,rules,{已掌握法术与特性:actor.已掌握法术与特性,魔兽职业路线:actor.魔兽职业路线},actor.已选专长 ?? []) : {}),
   };
 }
 
 function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
   if(['等待重塑','永久死亡'].includes(actor.职业巫妖化?.阶段))return actor;
+  actor=gear13RecoverActions(actor,long?'长休':'短休');
+  actor=wow13MartialSyncPools(actor,actor,long);
+  const wowShapeRest=bg3WowPartyShapePool(actor,actor,!long);
   const hp = actor.生命值 ?? combatHpFromStatus(actor[statusKey]);
   const restore = (pools, recovers) => Object.fromEntries(Object.entries(pools ?? {}).map(([name,pool]) =>
     [name, long || recovers(name,pool) ? { ...pool, 剩余:pool.上限 } : pool]));
@@ -4043,7 +4506,7 @@ function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
       最大:hp.最大, 临时:long ? 0 : hp.临时 },
     法术位:restore(actor.法术位,name => name.startsWith(pactPrefix)),
     职业资源:Object.fromEntries(Object.entries(restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休')).map(([name,pool])=>
-      [name,!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
+      [name,name==='荒野变形'&&wowShapeRest?wowShapeRest:!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
         ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)}
         : !long && name==='灵光一闪' && actor.职业等级?.奇械师?.等级>=14
           ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)} : pool])),
@@ -4302,6 +4765,14 @@ const martialTraining = ['简易武器','军用武器'];
 const wizardTraining = ['匕首','飞镖','投石索','长棍','轻弩'];
 const martialLiteTraining = ['简易武器','手弩','长剑','细剑','短剑'];
 const gearClassTraining = {
+  "守望者":[["简易武器","军用武器"],["轻甲","中甲","盾牌","重甲"],["军用武器"],["轻甲","中甲","盾牌"]],
+  "督军":[["简易武器"],["轻甲","中甲"],[],["轻甲","中甲"]],
+  "调查员":[["简易武器","军用武器"],["轻甲"],["军用武器"],["轻甲"]],
+  "殉道者":[["简易武器","军用武器"],["轻甲","盾牌"],[],["轻甲","盾牌"]],
+  "女巫":[["简易武器"],["轻甲"],[],["轻甲"]],
+  "炼金术士":[["简易武器","炸弹"],["轻甲"],[],["轻甲"]],
+  "药剂师":[["简易武器","短剑","手弩"],["轻甲","中甲"],[],["轻甲"]],
+  "猎鸥":[["简易武器","军用武器"],["轻甲","中甲","盾牌"],["军用武器"],["轻甲","中甲","盾牌"]],
   战士:[martialTraining,heavyProtection,martialTraining,shieldProtection],
   圣武士:[martialTraining,heavyProtection,martialTraining,shieldProtection],
   游侠:[martialTraining,shieldProtection,martialTraining,shieldProtection],
@@ -4318,9 +4789,13 @@ const gearClassTraining = {
   地狱骑士:[martialTraining,shieldProtection,martialTraining,shieldProtection],
   灵能师:[['简易武器'],[],[],[]],
   死灵领主:[['简易武器'],[],[],[]],
-  枪手:[['简易武器','火器'],lightProtection,['火器'],[]],
+  枪手:[['简易武器','军用远程武器','火器'],lightProtection,['军用远程武器','火器'],[]],
 };
 const gearSubclassTraining = {
+  "督军":{"指挥官风范":[1,["军用武器"],["重甲","盾牌"]],"酋长风范":[1,["军用武器"],["盾牌"]],"贵族风范":[1,["长剑","细剑"],[]],"头狼风范":[1,["军用武器"],[]],"完人风范":[1,["军用武器"],["重甲","盾牌"]],"恐惧领主风范":[1,[],["重甲"]]},
+  "调查员":{"驱魔人":[3,[],["中甲","盾牌"]]},
+  "女巫":{"钢铁魔法":[3,["战斧","连枷","长剑","晨星锤","细剑","弯刀","短剑","三叉戟","战锤","鞭","吹箭筒","手弩","网"],["中甲","盾牌"]]},
+  "药剂师":{"驱邪师":[1,[],["重甲"]]},
   邪术师:{
     咒剑宗主:[1,martialTraining,shieldProtection],
   },
@@ -4332,7 +4807,8 @@ const gearSubclassTraining = {
   },
   吟游诗人:{剑刃学院:[3,['弯刀'],['中甲']], 勇气学院:[3,martialTraining,['中甲','盾牌']]},
   奇械师:{装甲师:[3,[],['重甲']], 战地匠师:[3,martialTraining,[]]},
-  地狱骑士:{痛苦骑士:[3,[],['重甲']]},
+  地狱骑士:{痛苦骑士:[3,[],['重甲']], 恐惧屠戮者:[3,[],['重甲']]},
+  死灵领主:{噬魂使:[3,[],['中甲']]},
 };
 function gearRuleKey(value) {
   return String(value ?? '').split(/[（(]/u)[0].trim();
@@ -4345,58 +4821,174 @@ function applyAncestryTraining(value, weapons, protection) {
 
 // Derived from canonical MVU actor fields; old saves need no write or migration.
 // 职业等级 uses insertion order (original career first, new careers appended).
-function equipmentTraining(actor, companionName) {
-  const weapons = new Set();
-  const protection = new Set();
-  const add = (weaponGrants=[],armorGrants=[]) => {
-    weaponGrants.forEach(name=>weapons.add(name));
-    armorGrants.forEach(name=>protection.add(name));
+function prof13ReadLabels(raw){return new Set(Array.isArray(raw)?raw.filter(x=>typeof x==='string'&&x.trim()):typeof raw==='string'?raw.split(/[、，,]/u).map(x=>x.trim()).filter(Boolean):[]);}
+
+function prof13Norm(value){return String(value??'').normalize('NFKC').trim();}
+function prof13WeaponFamily(value){
+  const name=prof13Norm(value);
+  return ({镰剑:'长剑',寇佩什:'长剑',科佩什:'长剑',Khopesh:'长剑',khopesh:'长剑',
+    标枪:'投枪',Javelin:'投枪',javelin:'投枪',长矛:'矛',长枪:'矛',长柄刀:'戟',长戟:'戟',战戟:'戟'})[name]??name;
+}
+function prof13RaceInput(value,selection){
+  const raw=prof13Norm(value), selected=selection&&typeof selection==='object'?selection:null;
+  const ancestryId=prof13Norm(selected?.ancestryId??selected?.id);
+  const subId=prof13Norm(selected?.subraceId);
+  const origin=prof13Norm(selected?.origin??selected?.source);
+  const rows=typeof configuredRaceCatalog!=='undefined'?configuredRaceCatalog:[];
+  let exact=rows.find(e=>ancestryId&&prof13Norm(e.ancestryId)===ancestryId);
+  if(!exact&&!ancestryId)exact=rows.find(e=>prof13Norm(e.name)===raw||prof13Norm(e.ancestryId)===raw);
+  if(!exact&&!ancestryId&&raw){
+    exact=[...rows].sort((a,b)=>String(b.name??'').length-String(a.name??'').length)
+      .find(e=>raw.startsWith(prof13Norm(e.name)+'(')&&raw.endsWith(')'));
+    if(!exact)exact=rows.find(e=>Object.values(e.subraceIds??{}).map(prof13Norm).includes(raw));
+  }
+  const structuralId=ancestryId||prof13Norm(exact?.ancestryId)||raw;
+  const azeroth=origin==='azeroth'||exact?.origin==='azeroth'||/^wow_(?:sub_)?[a-z][a-z0-9_]*$/u.test(structuralId)||
+    /^wow_(?:sub_)?[a-z][a-z0-9_]*$/u.test(subId)||/\(艾泽拉斯\)/u.test(raw)||(typeof wowIdentity==='function'&&Boolean(wowIdentity(raw)));
+  if(azeroth)return {kind:'azeroth',label:exact?.name??String(value??''),value:raw,uncertain:false};
+  const khenra=structuralId==='ps_khenra'||(!ancestryId&&!exact&&['肯拉','肯拉(阿芒凯)'].includes(raw));
+  if(khenra)return {kind:'khenra',label:'肯拉（阿芒凯）',value:raw,uncertain:false};
+  if(ancestryId&&!exact)return {kind:'unknown',label:String(value??''),value:'',uncertain:true};
+  if(exact){
+    const possibleSub=prof13Norm(selected?.subrace)||Object.entries(exact.subraceIds??{}).find(([,id])=>id===subId||prof13Norm(id)===raw)?.[0];
+    const exactName=prof13Norm(exact.name);
+    return {kind:'legacy',label:selected?.name??String(value??exact.name),value:possibleSub
+      ? exact.name+'（'+possibleSub+'）':raw!==exactName&&raw.startsWith(exactName+'(')?String(value??''):exact.name,uncertain:false};
+  }
+  // Historical saves may contain the original complete display string, not stable fields.
+  const known=raw===prof13Norm('人类（标准人类）')||raw===prof13Norm('人类（变体人类）')||Boolean(resolveRacialCatalogEntry(value));
+  return {kind:'legacy',value:known||!rows.length?value:'',label:String(value??''),uncertain:!known};
+}
+const bg3Rc1RaceTraining={"fr-star-elf":{"weapons":["细剑","短弓"]},"fr-azer":{"weapons":["战锤","轻锤"],"tools":["铁匠工具"]}};
+
+function bg3Rc1RaceExtras(value,selection,resolved){
+ if(resolved?.kind==='azeroth'||resolved?.kind==='unknown')return null;
+ const exact=String(selection?.ancestryId??selection?.id??'');
+ const rows=typeof configuredRaceCatalog!=='undefined'?configuredRaceCatalog:[];
+ const flat=rows.flatMap(r=>r?.items??[r]);
+ const wire=flat.find(r=>Object.hasOwn(bg3Rc1RaceTraining,r?.ancestryId)&&[r.name,r.ancestryId].some(n=>prof13Norm(n)===prof13Norm(value)));
+ const id=Object.hasOwn(bg3Rc1RaceTraining,exact)&&wire?.ancestryId===exact?exact:wire?.ancestryId;
+ return id?bg3Rc1RaceTraining[id]:null;
+}
+function racialProficiencyGrants(raceValue,selection){
+  const resolved=prof13RaceInput(raceValue,selection);
+  if(resolved.kind==='azeroth'||resolved.kind==='unknown')return {weapons:[],armor:[],...resolved};
+  if(resolved.kind==='khenra')return {weapons:['长剑','矛','投枪'],armor:[],...resolved};
+  const carry=legacyRacialProficiencyGrants(resolved.value);
+  const added=bg3Rc1RaceExtras(raceValue,selection,resolved);
+  if(added)return {...resolved,weapons:[...new Set([...carry.weapons,...added.weapons].map(prof13WeaponFamily))],armor:[...new Set(carry.armor)],tools:added.tools??[],label:resolved.label+" · 本卡适配"};
+  return {...resolved,weapons:[...new Set(carry.weapons.map(prof13WeaponFamily))],armor:[...new Set(carry.armor)]};
+}
+const bg3ThirdpartyRuleRank=Object.freeze({"5297":1,"5298":1,"5304":2,"5324":2,"5325":2});
+function bg3ThirdpartyAdapted(a){return a?.第三方子职口径==='stage24';}
+function bg3ThirdpartyActorGate(a,uid,baseline){
+  return bg3ThirdpartyAdapted(a)&&Object.hasOwn(bg3ThirdpartyRuleRank,uid)?3:baseline;
+}
+function bg3ThirdpartySceneActor(next,prior){
+  if(!next||typeof next!=='object'||next.第三方子职口径===prior?.第三方子职口径)return next;
+  const {第三方子职口径:_proposal,...actor}=next;
+  return bg3ThirdpartyAdapted(prior)?{...actor,第三方子职口径:'stage24'}:actor;
+}
+function bg3ThirdpartyScene(state,prior){
+  if(!state?.主角||!prior?.主角)return state;
+  return {...state,主角:bg3ThirdpartySceneActor(state.主角,prior.主角),
+    同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([n,a])=>[n,
+    bg3ThirdpartySceneActor(a,prior.同伴档案&&Object.hasOwn(prior.同伴档案,n)?prior.同伴档案[n]:undefined)]))};
+}
+function bg3B12AncillaryTraining(actor,race,skills,tools){
+ const skillSet=new Set(skills), toolSet=new Set([...tools,...(race?.tools??[])]), rows=new Map();
+ const k0=(x)=>String(x??"").replace(/（专精）$/u,"");
+ const allowed=new Set(["种族","亚种","出身","初始职业","后续兼职","子职","职业专精","专长","来源待定"]);
+ const add=(kind,label,field,value)=>{const key=kind+"|"+label;const r=rows.get(key)??{kind,label,skills:new Set(),tools:new Set(),weapons:[],protection:[]};r[field].add(value);rows.set(key,r);};
+ for(const x of Array.isArray(actor?.能力来源?.entries)?actor.能力来源.entries:[]){if(!allowed.has(x?.kind)||!["技能熟练","工具熟练"].includes(x.field)||typeof x.name!=="string")continue;const field=x.field==="技能熟练"?"skills":"tools";const actual=[...(field==="skills"?skillSet:toolSet)].find(t=>k0(t)===k0(x.name));if(actual)add(x.kind,x.kind+"记录",field,actual);}
+ for(const x of race?.tools??[])add("种族",race.label,"tools",x);
+ for(const x of bg3KhTraining(actor,"skill"))add("种族","科拉瓦", "skills",x);
+ for(const x of bg3KhTraining(actor,"tool"))add("种族","科拉瓦", "tools",x);
+ const stamp=actor?.艾泽拉斯起源, raw=String(actor?.种族??"").normalize("NFKC");
+ const mech=(typeof wowIdentity==="function"&&wowIdentity(actor?.种族)?.r?.id==="wow_mechagnome")||["wow_mechagnome","机械侏儒","机械侏儒(艾泽拉斯)","机械侏儒(Mechagnome · D&D×WoW)"].includes(raw);
+ if(race.kind==="azeroth"&&mech&&Array.isArray(stamp?.工具熟练)){
+   const valid=stamp.工具熟练.filter(t=>typeof t==="string"&&bg3KhTools.includes(t));if(valid.length===2&&new Set(valid).size===2)for(const t of valid){toolSet.add(t);add("种族","机械侏儒", "tools",t);}
+ }
+ const opt=typeof bg3WowSpeciesOptions==="function"?bg3WowSpeciesOptions(actor):null;
+ for(const x of [...(opt?.fixedSkills??[]),...(opt?.skill?.includes(stamp?.技能熟练)?[stamp.技能熟练]:[])]){
+  skillSet.add(x);add("种族","艾泽拉斯来源","skills",x);
+ }
+ return {skills:[...skillSet],tools:[...toolSet],sources:[...rows.values()].map(r=>({...r,skills:[...r.skills],tools:[...r.tools]}))};
+}
+const bg3Rc1ClassProficiency={"守望者":{"saves":["力量","体质"],"tools":[]},"督军":{"saves":["感知","魅力"],"tools":[]},"调查员":{"saves":["敏捷","智力"],"tools":[]},"殉道者":{"saves":["力量","感知"],"tools":[]},"女巫":{"saves":["感知","魅力"],"tools":["草药工具"]},"炼金术士":{"saves":["敏捷","智力"],"tools":["炼金工具"]},"药剂师":{"saves":["智力","感知"],"tools":[]},"猎鸥":{"saves":["敏捷","智力"],"tools":[]}};
+function equipmentTraining(actor,companionName,selection){
+  const weapons=new Set(), protection=new Set(), sources=[];
+  const add=(kind,label,w=[],p=[],uncertain=false)=>{
+    const w2=[...new Set(w.map(prof13WeaponFamily).filter(Boolean))],p2=[...new Set(p)];
+    for(const x of w2)weapons.add(x);
+    for(const x of p2)protection.add(x);
+    sources.push({kind,label,weapons:w2,protection:p2,uncertain});
   };
-  let complete = false;
-  let hasUnknownCareer = false;
-  Object.entries(actor.职业等级 ?? {}).filter(([,info])=>info?.等级>0).forEach(([career,info],index) => {
-    const name = gearRuleKey(career);
-    const base = Object.hasOwn(gearClassTraining,name) ? gearClassTraining[name] : undefined;
-    if (!base) hasUnknownCareer = true;
-    else {
-      complete = true;
-      add(...(index ? base.slice(2) : base.slice(0,2)));
-    }
-    const subclass = gearRuleKey(info.子职);
-    const upgrades = Object.hasOwn(gearSubclassTraining,name) ? gearSubclassTraining[name] : {};
-    const grant = Object.hasOwn(upgrades,subclass) ? upgrades[subclass] : undefined;
-    if (grant && info.等级 >= grant[0]) add(grant[1],grant[2]);
-  });
-  applyAncestryTraining(actor.种族,weapons,protection);
-  if (actor.原作起源ID === '威尔' || (companionName === '威尔' && actor.来源 === '起源同伴')) weapons.add('细剑');
-  for (const feat of actor.已选专长 ?? []) {
-    switch (gearRuleKey(feat)) {
-      case '轻甲熟练': case '轻度武装': case '轻甲使': add([],['轻甲']); break;
-      case '中甲熟练': case '中度武装': case '中甲使': add([],['中甲','盾牌']); break;
-      case '重甲熟练': case '重度武装': case '重甲使': add([],['重甲']); break;
-      case '枪炮手': case '火枪手': case '枪械专家': add(['火器']); break;
+  const race=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
+  if(race.label)add('种族',race.label+(race.kind==='azeroth'?' · 艾泽拉斯来源':''),race.weapons,race.armor,race.uncertain);
+  let complete=false, hasUnknownCareer=false;
+  const careers=Object.entries(actor?.职业等级??{}).filter(([,info])=>Number.isInteger(info?.等级)&&info.等级>0);
+  for(const [index,[career,info]] of careers.entries()){
+    const name=gearRuleKey(career), subclass=gearRuleKey(info.子职);
+    const base=Object.hasOwn(gearClassTraining,name)?gearClassTraining[name]:null;
+    const lookup=Object.hasOwn(gearSubclassTraining,name)?gearSubclassTraining[name]:null;
+    const g=lookup&&Object.hasOwn(lookup,subclass)?lookup[subclass]:null;
+    if(!base){hasUnknownCareer=true;add(index?'兼职':'首职',career,[],[],true);}
+    else{complete=true;add(index?'兼职':'首职',career,...(index?base.slice(2):base.slice(0,2)));}
+    const isNewHex=subclass==='咒剑宗主'&&name==='邪术师'&&bg3ThirdpartyAdapted(actor);
+    const min=isNewHex?3:g?.[0];
+    if(g&&info.等级>=min&&(!isNewHex||['咒剑宗主','咒剑宗主(XGE)'].includes(String(info.子职??'').normalize('NFKC').trim())))add('子职',subclass,g[1],g[2]);
+  }
+  if(actor?.原作起源ID==='威尔'||companionName==='威尔'&&actor?.来源==='起源同伴')add('起源','威尔',['细剑']);
+  for(const feat of actor?.已选专长??[]){
+    const label=gearRuleKey(feat);
+    switch(label){
+      case '轻甲熟练':case '轻度武装':case '轻甲使':add('专长',label,[],['轻甲']);break;
+      case '中甲熟练':case '中度武装':case '中甲使':add('专长',label,[],['中甲','盾牌']);break;
+      case '重甲熟练':case '重度武装':case '重甲使':add('专长',label,[],['重甲']);break;
+      case '枪炮手':case '火枪手':case '枪械专家':add('专长',label,['火器']);break;
     }
   }
-  return { weapons, protection, complete:complete&&!hasUnknownCareer };
+  const side=bg3B12AncillaryTraining(actor,race,[...prof13ReadLabels(actor?.技能熟练),...bg3KhTraining(actor,"skill")],[...prof13ReadLabels(actor?.工具熟练),...bg3KhTraining(actor,"tool"),...Object.keys(actor?.职业等级??{}).flatMap(name=>bg3Rc1ClassProficiency[name]?.tools??[])]);
+  return {weapons,protection,complete:complete&&!hasUnknownCareer&&!race.uncertain,sources:[...sources,...side.sources],
+    skills:side.skills,tools:side.tools,
+    saves:new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])]),languages:prof13ReadLabels(actor?.语言)};
+}
+function equipmentTrainingView(actor,companionName,selection) {
+  const ancestry=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
+  const effective=equipmentTraining(actor,companionName,selection);
+  const list=(x,f)=>[...x].join('、')||f;
+  const noRace=actor?.种族?'当前规则未登记额外熟练':'待选择种族';
+  const empty=effective.complete?'无':'职业资料待补全';
+  return {ancestry,effective,lines:[
+    '种族额外武器熟练：'+list(ancestry.weapons,noRace),
+    '种族额外护甲与盾牌熟练：'+list(ancestry.armor,noRace),
+    ...effective.sources.filter(x=>x.kind!=='种族'&&!x.skills&&!x.tools).map(x=>x.kind+' · '+x.label+'：武器 '+list(x.weapons,x.uncertain?'资料待补':'无新增')+'；护甲与盾牌 '+list(x.protection,x.uncertain?'资料待补':'无新增')),
+    ...effective.sources.filter(x=>x.skills?.length||x.tools?.length).map(x=>x.kind+' · '+x.label+'：'+[x.skills?.length?'技能 '+x.skills.join('、'):'',x.tools?.length?'工具 '+x.tools.join('、'):''].filter(Boolean).join('；')),
+    '当前武器熟练：'+list(effective.weapons,empty),
+    '当前护甲与盾牌熟练：'+list(effective.protection,empty),
+    ...(!effective.complete?['职业资料未齐，仅列已证实的熟练。']:[])
+  ]};
 }
 
 function weaponTrainingStatus(actor, row, profile) {
-  const family = weaponFamilies[itemIds.get(row?.名称)];
-  if (!family) return 'unknown';
-  const category = family === '火器' ? family : simpleWeaponFamilies.has(family) ? '简易武器' : '军用武器';
-  return profile.weapons.has(family) || profile.weapons.has(category) ? 'trained' : profile.complete ? 'untrained' : 'unknown';
+  const def=gear13Definition(row);
+  const family = prof13WeaponFamily(wow13WarglaiveTemplate(row)?.family??weaponFamilies[gear13StockId(row)]??(gear13Str(def.family,30)||((def.dice||row?.装备类型?.includes("武器"))?row?.名称:"")));
+  if (!family && !['简易武器','军用武器','火器'].includes(def.category)) return 'unknown';
+  const category = ['简易武器','军用武器','火器'].includes(def.category)?def.category:family === '火器' ? family : simpleWeaponFamilies.has(family) ? '简易武器' : '军用武器';
+  return profile.weapons.has(family) || profile.weapons.has(category) || (category==='军用武器' && ['长弓','手弩','重弩','吹箭筒','吹管','网'].includes(family) && profile.weapons.has('军用远程武器')) ? 'trained' : profile.complete ? 'untrained' : 'unknown';
 }
 
 function armorTrainingState(actor, profile = equipmentTraining(actor)) {
   const untrained = [];
   const unknown = [];
-  const worn = actor.穿戴 ?? {};
-  for (const slot of ['护甲','副手']) {
-    const row = worn[slot];
+  for (const slot of ['护甲',actor.启用武器组==='远程'?'远程副手':'近战副手']) {
+    const row = gear13Row(actor,slot);
     if (!row) continue;
     const name = row.名称;
-    const id = itemIds.get(name);
-    const exact = protectiveTrainingType(id) ?? (row.装备类型 === '盾牌' ? '盾牌' : null);
+    const id = gear13StockId(row);
+    const definition=gear13Definition(row);
+    const exact = protectiveTrainingType(id) ?? (['轻甲','中甲','重甲'].includes(definition.armorType)?definition.armorType:definition.shieldAC||row.装备类型 === '盾牌' ? '盾牌' : null);
     if (exact && !profile.protection.has(exact)) (profile.complete ? untrained : unknown).push(name);
     else if (!id && !exact && slot === '护甲') unknown.push(name);
   }
@@ -4414,16 +5006,663 @@ function gearTrainingText(actor) {
 const stockRule = name => loadoutRules[itemIds.get(name)];
 const bonusLabel = n => (n >= 0 ? '+' : '')+n;
 const statusPresent = (actor,name) => actor.状况?.some(row=>row.名称===name);
-function gearAbility(actor,key) {
-  const raw = actor.六维属性?.[key];
-  return key === '力量' && statusPresent(actor,'巨人之力') ? Math.max(raw,21) : raw;
+const gear13RaceSpeeds=[["人类","标准人类","bg3:human","bg3:human:human",9],["精灵","高精灵","bg3:elf","bg3:elf:high-elf",9],["精灵","木精灵","bg3:elf","bg3:elf:wood-elf",10.5],["卓尔","席德瑞恩卓尔","bg3:drow","bg3:drow:seldarine",9],["卓尔","罗丝誓约卓尔","bg3:drow","bg3:drow:lolth-sworn",9],["半精灵","半高精灵","bg3:half-elf","bg3:half-elf:high-half-elf",9],["半精灵","半木精灵","bg3:half-elf","bg3:half-elf:wood-half-elf",10.5],["半精灵","半卓尔","bg3:half-elf","bg3:half-elf:drow-half-elf",9],["半兽人","标准半兽人","bg3:half-orc","bg3:half-orc:half-orc",9],["半身人","轻足半身人","bg3:halfling","bg3:halfling:lightfoot",7.5],["半身人","壮心半身人","bg3:halfling","bg3:halfling:strongheart",7.5],["矮人","黄金矮人","bg3:dwarf","bg3:dwarf:gold",7.5],["矮人","盾矮人","bg3:dwarf","bg3:dwarf:shield",7.5],["矮人","灰矮人（杜尔加）","bg3:dwarf","bg3:dwarf:duergar",7.5],["侏儒","森林侏儒","bg3:gnome","bg3:gnome:forest",7.5],["侏儒","岩侏儒","bg3:gnome","bg3:gnome:rock",7.5],["侏儒","地底侏儒（斯奈布力）","bg3:gnome","bg3:gnome:deep",7.5],["提夫林","阿斯蒙蒂斯提夫林","bg3:tiefling","bg3:tiefling:asmodeus",9],["提夫林","梅菲斯特提夫林","bg3:tiefling","bg3:tiefling:mephistopheles",9],["提夫林","扎瑞尔提夫林","bg3:tiefling","bg3:tiefling:zariel",9],["吉斯洋基人","吉斯洋基人","bg3:githyanki","bg3:githyanki:githyanki",9],["龙裔","红龙裔","bg3:dragonborn","bg3:dragonborn:red",9],["龙裔","金龙裔","bg3:dragonborn","bg3:dragonborn:gold",9],["龙裔","银龙裔","bg3:dragonborn","bg3:dragonborn:silver",9],["龙裔","蓝龙裔","bg3:dragonborn","bg3:dragonborn:blue",9],["龙裔","黑龙裔","bg3:dragonborn","bg3:dragonborn:black",9],["龙裔","绿龙裔","bg3:dragonborn","bg3:dragonborn:green",9],["龙裔","白龙裔","bg3:dragonborn","bg3:dragonborn:white",9],["龙裔","黄铜龙裔","bg3:dragonborn","bg3:dragonborn:brass",9],["龙裔","青铜龙裔","bg3:dragonborn","bg3:dragonborn:bronze",9],["龙裔","赤铜龙裔","bg3:dragonborn","bg3:dragonborn:copper",9]];
+
+
+const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
+
+function gearRcTemplate(row){
+ return gearRcTemplates.find(x=>x.id===row?.目录ID);
+}
+function gearRcMake(rule,form,previous={}){
+ const def={...previous};
+ for(const field of ['dice','family','category','stat','kind','twoHanded','light'])delete def[field];
+ const {label,part,...physical}=rule?.forms?.[form]??{};
+ const manual=def.effects?.manual??rule.manual;
+ const effects={...def.effects,...(manual?{manual}:{})};
+ const result={...def,...physical,...(Object.keys(effects).length?{effects}:{}),
+  ...(previous.enhancement===undefined&&rule.enhancement?{enhancement:rule.enhancement}:{}),
+  ...(rule.requiresAttunement?{requiresAttunement:true}:{})};
+ return {def:result,part:part??'特殊饰品',label};
+}
+function gearRcShape(row,rule,form,acquire=false){
+ const {def,part}=gearRcMake(rule,form,row.装备定义);
+ const kind=part==='近战武器'?(def.twoHanded?'双手武器':'单手武器'):part==='远程武器'?'远程武器':'饰品';
+ return {...row,目录ID:rule.id,装备部位:part,装备类型:kind,装备定义:def,
+   ...(rule.forms?{装备形态:form}:{}),
+   ...(acquire?{品质:rule.rarity,来源:rule.source}: {})};
+}
+function gearRcTransform(roster,action,catalog,occupiedIds,transactions){
+ const a=roster[action.owner];
+ if(!a||typeof action.instanceId!=='string')throw Error('找不到这件变形武器的持有者。');
+ const inBag=a.关键物品?.find(x=>x.实例ID===action.instanceId);
+ const slot=Object.keys(a.穿戴??{}).find(key=>a.穿戴[key]?.实例ID===action.instanceId);
+ const row=inBag??a.穿戴?.[slot], rule=gearRcTemplate(row);
+ if(!row||row.数量!==1||!rule?.forms||!['A','B'].includes(action.form))throw Error('这件物品无法变形。');
+ if((row.装备形态??'A')===action.form)throw Error('物品已处于所选形态。');
+ if(slot&&inBag)throw Error('该物品实例同时出现在两个栏位。');
+ const config={catalog,occupiedIds};
+ let next=slot?transactions.transactEquipment(roster,{op:'unequip',owner:action.owner,slot,instanceId:row.实例ID},config):roster;
+ const holder=next[action.owner],changed=gearRcShape(row,rule,action.form);
+ next={...next,[action.owner]:{...holder,关键物品:holder.关键物品.map(x=>x.实例ID===row.实例ID?changed:x)}};
+ if(!slot)return next;
+ const allowed=transactions.allowedSlots(changed,catalog);
+ const destination=allowed.includes(slot)?slot:allowed.find(x=>!holder.穿戴?.[x]);
+ if(!destination||holder.穿戴?.[destination])throw Error('新形态需要空出对应装备栏；原物品未改变。');
+ const worn=transactions.transactEquipment(next,{op:'equip',slot:destination,owner:action.owner,instanceId:row.实例ID},config);
+ const group=destination.startsWith('远程')?'远程':destination.startsWith('近战')?'近战':null;
+ return group&&a.启用武器组===slot.slice(0,2)?{...worn,[action.owner]:{...worn[action.owner],启用武器组:group}}:worn;
 }
 
+
+function bg3GearAttunementRequired(row){
+ return row?.装备定义?.requiresAttunement===true;
+}
+function bg3GearAttuned(actor,row){
+ return !bg3GearAttunementRequired(row) ||
+ Boolean(row.实例ID&&Array.isArray(actor?.装备同调)&&actor.装备同调.includes(row.实例ID)&&
+ !/^(?:死亡|阵亡)$/u.test(actor.生命状态??actor.状态??''));
+}
+function bg3GearAttunementRows(actor){
+ const items=[...Object.values(actor?.穿戴??{}),...(actor?.关键物品??[])];
+ const map=new Map(items.filter(r=>r?.实例ID&&bg3GearAttunementRequired(r)).map(r=>[r.实例ID,r]));
+ return [...new Set(actor?.装备同调??[])].flatMap(id=>map.has(id)?[map.get(id)]:[]);
+}
+function bg3GearAttunementKey(row){
+ return row?.目录ID||String(row?.名称??'').normalize('NFKC').trim().toLowerCase();
+}
+function bg3GearFocus(actor,id,end=false){
+ if(!actor||!/^[A-Za-z0-9][A-Za-z0-9:_-]{0,239}$/u.test(String(id??'')))throw new Error('请重新选择物品实例。');
+ if(/^(?:死亡|阵亡)$/u.test(actor.生命状态??actor.状态??'')||actor.生命值?.当前===0)throw new Error('角色目前不能完成同调短休。');
+ const items=[...Object.values(actor.穿戴??{}),...(actor.关键物品??[])];
+ const matches=items.filter(r=>r?.实例ID===id);
+ if(matches.length!==1||matches[0].数量!==1||!bg3GearAttunementRequired(matches[0]))throw new Error('这个物品不在该角色处，或未明确登记需要同调。');
+ const row=matches[0], current=bg3GearAttunementRows(actor);
+ if(!end&&gearRcTemplate(row)?.action&&!(actor.职业等级?.督军?.等级>=1))throw Error('只有实际具有督军职业等级的角色才能同调这面战旗。');
+ const bound=current.some(r=>r.实例ID===id);
+ if(end){
+   if(!bound)throw new Error('此角色没有与这件物品同调。');
+   if(row.装备定义?.attunementLocked===true)throw new Error('这件物品不能主动解除同调，请先按实际规则解除诅咒。');
+   return {...actor,装备同调:current.filter(r=>r.实例ID!==id).map(r=>r.实例ID)};
+ }
+ if(bound)throw new Error('此物品已经同调，无须短休。');
+ if(current.length>=3)throw new Error('已占满 3 个同调名额。');
+ if(current.some(r=>bg3GearAttunementKey(r)===bg3GearAttunementKey(row)))throw new Error('不能同时同调同一物品的多份副本。');
+ return {...actor,装备同调:[...current.map(r=>r.实例ID),id]};
+}
+function bg3GearDropAttunement(actor,id){
+ return actor?.装备同调?.includes(id)?{...actor,装备同调:actor.装备同调.filter(x=>x!==id)}:actor;
+}
+function bg3GearProtectAttunement(after,before){
+ if(!after?.主角||!before?.主角)return after;
+ function actor(a,b){
+  if(!a)return a;
+  if(/^(?:死亡|阵亡)$/u.test(a.生命状态??a.状态??'')){
+   if(!Object.hasOwn(a,'装备同调'))return a;
+   const {装备同调:_,...n}=a;return n;
+  }
+  if(Array.isArray(b?.装备同调))return {...a,装备同调:b.装备同调};
+  if(!Object.hasOwn(a,'装备同调'))return a;
+  const {装备同调:_,...n}=a;return n;
+ }
+ return {...after,主角:actor(after.主角,before.主角),同伴档案:Object.fromEntries(
+    Object.entries(after.同伴档案??{}).map(([id,a])=>[id,actor(a,Object.hasOwn(before.同伴档案??{},id)?before.同伴档案[id]:undefined)]))};
+}
+
+
+const gear13BattleSlots = ['头部','披风','护甲','手套','靴子','项链','戒指1','戒指2','近战主手','近战副手','远程主手','远程副手','腰带','特殊饰品1','特殊饰品2'];
+const gear13Legacy = {'近战主手':'主手','近战副手':'副手','远程主手':'远程'};
+const gear13Abilities = ['力量','敏捷','体质','智力','感知','魅力'];
+const gear13DamageTypes = ['挥砍','穿刺','钝击','火焰','寒冷','闪电','雷鸣','强酸','毒素','光耀','黯蚀','死灵','心灵','力场'];
+const gear13Int = (v, min=-30,max=30) => Number.isInteger(v)&&v>=min&&v<=max?v:0;
+const gear13Str = (v,n=240) => typeof v==='string'?v.trim().slice(0,n):'';
+const gear13List = (v) => Array.isArray(v)?v.map(s=>gear13Str(s)).filter(Boolean).slice(0,40):[];
+const gear13Damage = (v) => ({死灵:'黯蚀',坏死:'黯蚀',酸蚀:'强酸',雷电:'闪电',音波:'雷鸣',酸液:'强酸',毒:'毒素',心灵伤害:'心灵'})[v]??v;
+function gear13Row(actor,slot) {
+  return actor?.穿戴?.[slot]??actor?.穿戴?.[gear13Legacy[slot]];
+}
+function gear13ActiveSlot(actor,slot) {
+  const group = actor?.启用武器组==='远程'?'远程':'近战';
+  return !/^(近战|远程)/u.test(slot)||slot.startsWith(group);
+}
+function gear13Rows(actor,active=true) {
+  const rows = gear13BattleSlots.filter(slot=>!active||gear13ActiveSlot(actor,slot)).map(slot=>[slot,gear13Row(actor,slot)]);
+  for (const slot of ['饰品','饰品2','饰品3']) if(actor?.穿戴?.[slot]) rows.push([slot,actor.穿戴[slot]]);
+  const ids=new Set();
+  return rows.filter(([,r])=>r&&(!r.实例ID||(!ids.has(r.实例ID)&&ids.add(r.实例ID))));
+}
+function gear13Definition(row) {
+  const x=row?.装备定义;
+  return x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+}
+function gear13StockId(row) {
+  if(row?.目录ID&&Object.hasOwn(loadoutRules,row.目录ID))return row.目录ID;
+  return itemIds.get(row?.名称);
+}
+function gear13Stock(row) { return loadoutRules[gear13StockId(row)]; }
+function gear13Rule(row,actor) {
+  if(!bg3GearAttuned(actor,row)){
+    const def=gear13Definition(row),stock=gear13Stock(row);
+    const dice=/^\d{1,2}d(?:4|6|8|10|12|20|100)$/u.test(def.dice??"")?def.dice:stock?.dice;
+    return dice?{dice,kind:row?.目录ID==='tw_galvanized_claw'?'挥砍':def.kind??stock?.kind??"挥砍",stat:def.stat??stock?.stat??"力量",two:stock?.two,bow:stock?.bow,pair:stock?.pair}:null;
+  }
+  const template=wow13WarglaiveTemplate(row), base=gear13Stock(row), def=gear13Definition(row);
+  const stock=template?{...base,...template.rule,pair:false}:base;
+  if(stock?.dice&&!def.dice&&!gear13Int(def.enhancement,1,3)&&!def.effects?.hit&&!def.effects?.damage)return stock;
+  const dice = /^\d{1,2}d(?:4|6|8|10|12|20|100)$/u.test(def.dice??'')&&parseInt(def.dice,10)>0?def.dice:stock?.dice;
+  if(!dice)return stock;
+  const stat = [...gear13Abilities,'灵巧'].includes(def.stat)?def.stat:stock?.stat??(def.category==='火器'?'敏捷':'力量');
+  return {...stock,dice,stat,kind:gear13DamageTypes.includes(def.kind)?def.kind:stock?.kind??'挥砍',
+    magic:Math.max(stock?.magic??0,gear13Int(def.enhancement,1,3)), hit:(stock?.hit??0)+gear13Int(def.effects?.hit),
+    damage:gear13Int(def.effects?.damage)};
+}
+/* RC1 local professions, existing actor resources/statuses only. */
+const bg3RcSource='职业·RC1';
+const bg3RcNames=['守望者','督军','调查员','殉道者','女巫','炼金术士','药剂师','猎鸥'];
+const bg3RcRing=['一环','二环','三环','四环','五环','六环','七环','八环','九环'];
+const bg3RcHpCost=[0,5,10,20,30,40];
+const bg3RcRestOne=new Set(['阻断','生命之泉','灵异饰物','急速咒文','试剂']);
+const bg3RcTransient=new Set(['架势骰','挫志骰']);
+const bg3RcFormula=rank=>'高等配方·'+rank+'环';
+const bg3RcManaged=new Set([...Array.from({length:4},(_,i)=>bg3RcFormula(6+i)),...bg3RcRestOne,...bg3RcTransient,'领导骰','殉道术次数','药剂法术位','肾上腺激增','临时炼金药水','可怖魔宠','深邃学识','抄录额度']);
+const bg3RcProf=a=>2+Math.floor((Math.min(20,Math.max(1,Number(a?.等级)||1))-1)/4);
+function bg3RcAbility(actor,key){const n=typeof gearAbility==='function'?gearAbility(actor,key):actor?.六维属性?.[key];return Math.floor(((Number(n)||10)-10)/2);}
+const bg3RcLvl=(a,k)=>a?.职业等级?.[k]?.等级??0;
+const bg3RcSub=(a,k)=>a?.职业等级?.[k]?.子职??'';
+const bg3RcPool=(a,name)=>a?.职业资源?.[name];
+const bg3RcActor=(s,id)=>id==='主角'?s.主角:Object.hasOwn(s.同伴档案??{},id)&&s.同伴档案[id]?.位置==='在队'?s.同伴档案[id]:null;
+const bg3RcReplace=(s,id,a)=>id==='主角'?{...s,主角:a}:{...s,同伴档案:{...s.同伴档案,[id]:a}};
+const bg3RcNow=s=>s.当前遭遇?.战斗中===true&&Number.isInteger(s.当前遭遇.回合数)?s.当前遭遇.回合数:null;
+const bg3RcHas=(a,title)=>a?.状况?.find(r=>r.来源===bg3RcSource&&r.名称===title);
+function bg3RcStatus(a,name,desc,until='DM确认',round){
+ return {...a,状况:[...(a.状况??[]).filter(r=>!(r.来源===bg3RcSource&&r.名称===name)),
+  {名称:name,来源:bg3RcSource,说明:String(desc).slice(0,160),结束:until,...(until==='第几回合'&&{回合:round})}]};
+}
+function bg3RcRemove(a,match){return {...a,状况:(a.状况??[]).filter(r=>r.来源!==bg3RcSource||!match(r))};}
+function bg3RcSpend(a,name,n=1){
+ const pool=bg3RcPool(a,name);
+ if(!Number.isInteger(n)||n<1||!Number.isInteger(pool?.剩余)||pool.剩余<n)throw Error(name+'不足。');
+ return {...a,职业资源:{...a.职业资源,[name]:{...pool,剩余:pool.剩余-n}}};
+}
+function bg3RcSet(a,name,n,max,recovery){
+ return {...a,职业资源:{...a.职业资源,[name]:{上限:max,剩余:Math.min(max,Math.max(0,n)),恢复:recovery}}};
+}
+const bg3RcMartyrRank=lv=>lv<1?0:lv<5?1:lv<9?2:lv<13?3:lv<17?4:5;
+const bg3RcApothRank=lv=>lv<1?0:Math.min(5,Math.ceil(lv/2));
+const bg3RcWard=(a)=>bg3RcLvl(a,'守望者')>=2&&a.生命值?.当前>0&&a.生命值.当前*2<=a.生命值.最大;
+function bg3RcWardResists(actor,types){
+ if(!bg3RcWard(actor))return [];
+ if(bg3RcLvl(actor,'守望者')<15)return ['钝击','穿刺','挥砍'];
+ return types.filter(k=>!['力场','黯蚀','死灵','心灵','光耀'].includes(k));
+}
+const bg3RcRoundName='本轮动作·';
+function bg3RcPayAction(a,action,round){
+ if(!action||round===null)return a;
+ const key=bg3RcRoundName+action;
+ if((bg3RcHas(a,key)?.回合??0)>round)throw Error('本回合已使用'+action+'，未额外消耗。');
+ return bg3RcStatus(a,key,'本回合已登记'+action+'。','第几回合',round+1);
+}
+function bg3RcDelta(a,kind,delta){
+ const hp=a.生命值;
+ if(!Number.isInteger(hp?.当前)||!Number.isInteger(hp?.最大))throw Error('缺少已登记的生命。');
+ if(kind==='自伤'&&hp.当前-delta<1)throw Error('殉道支付至少须留下 1 点当前生命；未消耗施法次数。');
+ return {...a,生命值:{...hp,...(kind==='临时'?{临时:Math.max(hp.临时??0,delta)}:
+   {当前:kind==='自伤'?hp.当前-delta:Math.min(hp.最大,hp.当前+delta)})}};
+}
+function bg3RcRankedChoices(actor,klass,rows){
+ const known=new Set(actor?.已掌握法术与特性??[]);
+ const lv=bg3RcLvl(actor,klass), max=klass==='殉道者'?bg3RcMartyrRank(lv):klass==='药剂师'?bg3RcApothRank(lv):Math.min(6,Math.ceil(lv/2));
+ return (rows??[]).filter(r=>typeof r?.name==='string'&&known.has(r.name)&&r.classes?.includes(klass)&&Number.isInteger(r.spellLevel)&&r.spellLevel>=1&&r.spellLevel<=max&&
+   (klass!=='调查员'||(r.spellLevel<=max&&(r.ritual===true||r.isRitual===true||/仪式|ritual/iu.test([r.cost,r.summary,r.tags].join(' '))))));
+}
+const bg3RcPotions=[
+ ['疗伤药水',1,1,'饮用回复 2d4+2 生命。'],['抗性药水',1,1,'酿造时与主持确认一种元素伤害；饮用后该类型抗性 1 小时。'],
+ ['水下呼吸药水',1,1,'饮用后可在水下呼吸 1 小时。'],['高等治疗药水',5,2,'饮用回复 4d4+4 生命。'],
+ ['隐形药水',5,2,'饮用后隐形至多 1 小时，首次攻击或施法即结束。'],['优异治疗药水',9,3,'饮用回复 8d4+8 生命。'],
+ ['飞行药水',13,5,'饮用后获得等于步行速度的飞行速度，持续 1 小时。'],['速度药水',17,9,'获得加速术效果 1 分钟，不要求专注。']
+];
+const bg3RcAlchMed='炼金术士·现酿药水';
+function bg3RcAllyProfile(kind,a){
+ const lv=bg3RcLvl(a,kind==='尸锻生物'?'药剂师':'女巫'), pb=bg3RcProf(a);
+ if(kind==='尸锻生物')return 'AC '+(14+pb)+'；HP '+(5+5*lv)+'；生命骰 '+lv+'d12；步行30尺；附赠动作指挥，主人后行动，近战1d8+'+(2+pb)+'钝击；0 HP退出。已知AC/HP公式，其余本卡适配。';
+ if(kind==='强化魔宠')return 'AC '+(13+pb)+'；HP '+(6+2*lv)+'；步行30尺、飞行40尺；紧邻主人先攻，攻击使用主人法术命中，伤害1d6+'+pb+'力场；0 HP退出。本卡适配。';
+ return 'AC '+(12+pb)+'；HP '+(3+2*lv)+'；步行30尺、飞行30尺；紧邻主人先攻，攻击使用主人法术命中，伤害1d4+'+pb+'穿刺；0 HP退出。本卡适配。';
+}
+function bg3RcSummon(state,id,a,kind){
+ const family=kind==='尸锻生物'?'尸锻生物':'女巫魔宠';
+ const name=id+'·'+family, old=state.临时友方?.[name];
+ if(old?.状态==='随行'&&(kind==='尸锻生物'||old.备注?.startsWith(kind+'；')))throw Error('该召唤体已经在场，不重复召唤。');
+ if(kind==='尸锻生物'&&old?.状态==='死亡'&&bg3RcHas(a,'尸锻生物已构作'))throw Error('尸锻生物死亡须于长休后再构作，或由主持执行一小时内的材料复生。');
+ if(kind==='尸锻生物')a=bg3RcStatus(a,'尸锻生物已构作','已构作；死亡若不复生，至长休后再造。','长休');
+ const helpers={...state.临时友方,[name]:{状态:'随行',备注:kind+'；'+bg3RcAllyProfile(kind,a)}};
+ return {actor:a,state:{...state,临时友方:helpers}};
+}
+function bg3RcActions(state,id,rows){
+ const a=bg3RcActor(state,id);if(!a)return [];
+ const list=[];const add=(key,label,level,klass,help,extra={})=>{if(bg3RcLvl(a,klass)>=level)list.push({key,label,help,...extra});};
+ const friends=[['主角',state.主角],...Object.entries(state.同伴档案??{}).filter(([,m])=>m?.位置==='在队')].filter(([,m])=>m?.生命值?.当前>0).map(([name])=>name);
+ const foes=(state.当前遭遇?.参战单位??[]).filter(x=>x?.阵营==='敌对'||x?.阵营==='敌军'||x?.阵营==='敌人').filter(x=>x.生命值?.当前!==0).map(x=>x.名称).filter(n=>typeof n==='string');
+ add('block','护卫·格挡',2,'守望者','附赠动作；5尺内可见盟友跟随守望者较高 AC，14级10尺；下一回合初结束。须现场保持距离、二人可行动。',{options:friends.filter(n=>n!==id)});
+ add('challenge','护卫·挑战',2,'守望者','附赠动作；5尺内可见可闻敌人攻击其他目标劣势，14级10尺。移动出范围或下一回合初结束。',{options:foes});
+ add('grasp','护卫·牵制',2,'守望者','附赠动作；5尺光环，14级10尺；敌人须撤离动作才可主动远离，下一回合开始前有效。');
+ add('interrupt','阻断',5,'守望者','反应、扣1次；敌人在5尺内宣告多重攻击前，已知其选项后取消一击或附加能力，不取消整个动作。',{options:foes});
+ add('font','生命之泉',13,'守望者','本回合开始扣1次，无需动作，移除所选的一项允许状态。',{options:(a.状况??[]).map(x=>x.名称).filter(n=>['目盲','失明','魅惑','耳聋','恐慌','恐惧','麻痹','中毒','震慑','束缚'].includes(n))});
+ add('handoff','战场风范',1,'督军','放弃本人的攻击动作中一次攻击；可见可闻盟友下次攻击动作多一击，不消耗盟友反应；同一盟友不叠加。',{options:friends.filter(n=>n!==id)});
+ add('urgent','紧急命令',2,'督军','附赠动作，掷1枚领导骰；60尺内盟友以反应移动最多速度、不触发借机，并取得相等临时生命。',{options:friends.filter(n=>n!==id)});
+ add('mark','振奋印记',2,'督军','附赠动作，掷1枚领导骰；60尺敌人下回合开始前，盟友命中由主持追加该伤害并回复等量生命。',{options:foes});
+ add('help','助力之言',2,'督军','附赠动作，消耗1枚领导骰；30尺内援助已选择盟友一次攻击/检定。',{options:friends.filter(n=>n!==id)});
+ if(/恐惧领主/.test(bg3RcSub(a,'督军')))add('demoralize','挫志反应',3,'督军','60尺内已标明的敌人攻击；掷挫志骰减该次命中，若未触发则不结算。',{options:foes});
+ add('ritual','魔典：仪式',1,'调查员','用魔典已登记的仪式，原施法时长加 10 分钟；不扣法术位。',{spells:bg3RcRankedChoices(a,'调查员',rows)});
+ add('rush','魔典：急速咒文',2,'调查员','可急速的魔典仪式改为附赠动作，忽略不超过100金币材料，扣1次急速咒文。',{spells:bg3RcRankedChoices(a,'调查员',rows).filter(r=>!/(?:10|一|十)分(?:钟)?|小时/u.test(r.castTime??r.castingTime??r.cost??''))});
+ add('trinket','灵异饰物',3,'调查员','使用已选子职饰物，扣1次；按该子职的动作、对象、豁免与时长，主持裁定，不能同时使用两种饰物。');
+ add('martyr','殉道施法',1,'殉道者','同时支付生命和1次，1至5环依次 5/10/20/30/40 HP，无视减免并穿透临时HP；至少保留1HP，禁止自疗。',{spells:bg3RcRankedChoices(a,'殉道者',rows)});
+ add('reprisal','殉道·复仇',2,'殉道者','可见敌人在5尺内命中你后，你用反应反击；向已确认攻击者报光耀伤害。',{options:foes});
+ add('familiar','召唤魔宠（10分钟）',2,'女巫','免位，非战斗；每位主人同一时间仅一个魔宠，不替代遭遇结算。');
+ add('familiarPlus','强化魔宠（10分钟）',7,'女巫','替换同一只现有的基础魔宠，不能与基础同时在场。');
+ add('hex','女巫·发动巫咒',1,'女巫','发动已习得的巫咒，另起巫咒会结束先前维持的巫咒；按所选规则确认目标与豁免。',{spells:(rows??[]).filter(x=>x.rc1Special==='witch-hex'&&(a.已掌握法术与特性??[]).includes(x.name)&&(x.minClassLevel??1)<=bg3RcLvl(a,'女巫'))});
+ add('cackle','狂笑续巫咒',2,'女巫','附赠动作、有语言成分；向主持确认目前有效、仍在射程内的一个本人巫咒延长1轮。');
+ add('bomb','引爆炸弹',1,'炼金术士','一次攻击动作，只使用这枚炸弹；30尺内、5尺爆炸，敏捷豁免，成功半伤；可选0至熟练加值个试剂，每枚追加1d10和最多5尺。',{options:Array.from({length:bg3RcProf(a)+1},(_,i)=>String(i))});
+ add('makeBomb','制作普通炸弹',1,'炼金术士','本卡适配：仅脱战，有所需材料、工具与时间时可从队伍金币支付2金，写入一枚可引爆炸弹。');
+ add('brew','酿造临时药水（10分钟）',1,'炼金术士','扣对应试剂，写入背包；同时活跃上限为智力调整值（最少1）。下次长休后失效。',{options:bg3RcPotions.filter(r=>r[1]<=bg3RcLvl(a,'炼金术士')).map(r=>r[0])});
+ add('formula','高等配方施放',11,'药剂师','独立高环配方，按该环阶短休不恢复；不动普通槽和药剂法术位。',{spells:(rows??[]).filter(x=>x.rc1Special==='apoth-formula'&&x.spellLevel>=6&&x.spellLevel<=9&&bg3RcLvl(a,'药剂师')>=11+2*(x.spellLevel-6)&&(a.已掌握法术与特性??[]).includes(x.name))});
+ add('apoth','药剂法术施放',1,'药剂师','花1个独立短休位，以本职槽阶施放；不动邪术师或普通槽。',{spells:bg3RcRankedChoices(a,'药剂师',rows)});
+ if(/掘坟人|尸锻|Reanimator/iu.test(bg3RcSub(a,'药剂师')))add('corpse','构作尸锻生物',3,'药剂师','脱战按已有子职，在场唯一；死亡后须长休或主持按材料复生。');
+ add('parry','武器格挡',1,'猎鸥','受击时反应，扣1激斗点。掷当前武器单个基础骰，减伤为骰＋力量/敏捷调整值较高者＋猎鸥本职等级。');
+ add('dodge','闪步',1,'猎鸥','受击时反应，扣1激斗点；移5尺且不触发借机，敏捷豁免 DC=攻击总值，成功免伤，失败半伤。');
+ add('finisher','残酷终结技',2,'猎鸥','本人已命中时消耗全部架势骰，额外武器伤害；目标下回合前倒地的激斗恢复须主持确认。');
+ add('surge','肾上腺激增',2,'猎鸥','掷先攻时，每长休一次：补满激斗并掷1架势骰加到先攻，不能在战斗中途触发。');
+ return list;
+}
+function bg3RcRest(rested,prior,mode){
+ let a=mode==='long'?{...rested,关键物品:(rested.关键物品??[]).filter(x=>x.来源!==bg3RcAlchMed)}:rested;
+ if(!bg3RcNames.some(k=>bg3RcLvl(rested,k)>0))return a;
+ for(const name of bg3RcManaged){
+  const old=bg3RcPool(prior,name),cur=bg3RcPool(a,name)??old;
+  if(!cur)continue;
+  if(bg3RcTransient.has(name)){
+   a=bg3RcSet(a,name,0,cur.上限,cur.恢复);continue;
+  }
+  if(mode==='long')a=bg3RcSet(a,name,cur.上限,cur.上限,cur.恢复);
+  else if(mode==='short'){
+    const amt=bg3RcRestOne.has(name)?Math.min(cur.上限,(old?.剩余??cur.剩余)+1):
+      cur.恢复==='短休'?cur.上限:old?.剩余??cur.剩余;
+    a=bg3RcSet(a,name,amt,cur.上限,cur.恢复);
+  }
+ }
+ if(mode==='long')a={...a,关键物品:(a.关键物品??[]).filter(x=>x.来源!==bg3RcAlchMed)};
+ return bg3RcRemove(a,row=>row.名称.startsWith(bg3RcRoundName)||row.名称.startsWith('领导骰已用·')||row.名称==='架势维持'||row.名称==='挫志维持'||mode==='long'&&row.结束==='长休');
+}
+function bg3RcLead(a,n,r){
+ const lv=bg3RcLvl(a,'督军'), max=lv>=17?4:lv>=11?3:lv>=6?2:1;
+ const k='领导骰已用·'+r, used=Number(bg3RcHas(a,k)?.说明)||0;
+ if(r!==null&&used+n>max)throw Error('超过该督军本回合领导骰上限 '+max+'。');
+ a=bg3RcSpend(a,'领导骰',n);
+ if(r!==null)a=bg3RcStatus(a,k,String(used+n),'第几回合',r+1);
+ if(r!==null&&lv>=3&&/恐惧领主/.test(bg3RcSub(a,'督军'))){
+  const p=bg3RcPool(a,'挫志骰');if(p){
+   a=bg3RcSet(a,'挫志骰',(p.剩余??0)+n,p.上限,p.恢复);
+   a=bg3RcStatus(a,'挫志维持','持续至末次获得或消耗后10回合。','第几回合',r+10);
+  }
+ }
+ return a;
+}
+const bg3RcLeadDie=lv=>lv>=17?12:lv>=13?10:lv>=9?8:6;
+const bg3RcJaegerDie=lv=>lv>=17?10:lv>=11?8:6;
+function bg3RcMomentum(a,r,n=1){
+ const lv=bg3RcLvl(a,'猎鸥');
+ if(lv<2)return a;
+ const max=Math.max(1,bg3RcProf(a)+Math.max(bg3RcAbility(a,'力量'),bg3RcAbility(a,'敏捷')));
+ return bg3RcStatus(bg3RcSet(a,'架势骰',(bg3RcPool(a,'架势骰')?.剩余??0)+n,max,'长休'),'架势维持','骰持续至下回合末；如再次获得，重新起算。','第几回合',r+2);
+}
+const bg3RcBombId='rc1_alchemist_bomb';
+function bg3RcUse(state,id,key,target,rows,roll=(n)=>1+Math.floor(Math.random()*n)){
+ let a=bg3RcActor(state,id);if(!a||!a.生命值?.当前||a.状况?.some(r=>['昏迷','失能','石化','麻痹','震慑'].includes(r.名称))&&key!=='font')throw Error('角色不在场或不能发动。');
+ const action=bg3RcActions(state,id,rows).find(r=>r.key===key);if(!action)throw Error('该角色本职还未解锁能力。');
+ const round=bg3RcNow(state);let note='';
+ const fight=()=>{if(round===null)throw Error('仅可在活跃遭遇的合法动作窗口发动。');};
+ const all=()=>{if(!action.options?.includes(target))throw Error('请选择有效的当场对象。');};
+ const spell=()=>{const s=action.spells?.find(x=>x.name===target);if(!s)throw Error('未登记此法术，或本职不能使用该环。');return s;};
+ const dice=(num,sides)=>Array.from({length:num},()=>roll(sides)).reduce((x,y)=>x+y,0);
+ const count=(str,n)=> Number.isInteger(Number(str))&&Number(str)>=0&&Number(str)<=n ? Number(str) : -1;
+ switch(key){
+ case 'block': case 'challenge': case 'grasp': {
+  fight();if(key!=='grasp')all();a=bg3RcPayAction(a,'附赠动作',round);
+  a=bg3RcRemove(a,s=>s.名称.startsWith('护卫战术·'));
+  a=bg3RcStatus(a,'护卫战术·'+action.label.slice(3),[target||'近身光环',action.help].join(' · '),'第几回合',round+1);
+  if(key==='block'){
+   const t=bg3RcActor(state,target); if(!t||t.状况?.some(r=>['昏迷','失能','石化','麻痹','震慑'].includes(r.名称)))throw Error('盟友不能接受格挡。');
+   const guard=Math.min(35,Number(a.护甲等级)||10);
+   state=bg3RcReplace(state,target,bg3RcStatus(t,'守望格挡下限',String(guard),'第几回合',round+1));
+   note='盟友本回合在有效距离内 AC 不低于 '+guard+'；脱离射程时由主持立即停止。';
+  }
+  break;}
+ case 'interrupt':
+  fight();all();a=bg3RcSpend(bg3RcPayAction(a,'反应',round),'阻断');
+  note='阻止 '+target+' 宣告的一个多重攻击选项，保留其他攻击；主持不再扣次数。';break;
+ case 'font':
+  fight();all();a=bg3RcSpend(a,'生命之泉');a={...a,状况:a.状况.filter(x=>x.名称!==target)};note='已移除自身状态：'+target;break;
+ case 'handoff': {
+  fight();all();a=bg3RcPayAction(a,'让渡一次攻击',round);const ally=bg3RcActor(state,target);
+  if(bg3RcHas(ally,'督军让渡攻击')?.回合>round)throw Error('同一盟友已获本次让渡，不能叠加。');
+  state=bg3RcReplace(state,target,bg3RcStatus(ally,'督军让渡攻击','下回合攻击动作可追加一次攻击；不替目标发动、不用反应。','第几回合',round+2));
+  note='督军放弃自身的一次攻击；'+target+'其下次攻击动作可追加1次。';break;}
+ case 'urgent':case 'mark':case 'help':{
+  fight();all();a=bg3RcLead(bg3RcPayAction(a,'附赠动作',round),1,round);
+  const rolled=key==='help'?0:dice(1,bg3RcLeadDie(bg3RcLvl(a,'督军')));
+  if(key==='urgent')state=bg3RcReplace(state,target,bg3RcDelta(bg3RcActor(state,target),'临时',rolled));
+  note=target+'：'+(key==='urgent'?'已登记临时 HP '+rolled+'，现场如能用反应即可按规则移动。':key==='mark'?'印记骰 '+rolled+'，有效至督军下一回合开始；符合条件的首次命中增伤和回血各 '+rolled+'，主持结算。':'完成一次远距援助，下一次符合条件的攻击/检定取优势。');
+  a=bg3RcStatus(a,'督军·'+action.label,note,'第几回合',round+1);break;}
+ case 'demoralize': {
+  fight();all();if(!((bg3RcHas(a,'挫志维持')?.回合??0)>round))throw Error('没有有效的挫志骰。');
+  a=bg3RcSpend(bg3RcPayAction(a,'反应',round),'挫志骰');
+  a=bg3RcStatus(a,'挫志维持','持续至末次获得或消耗后10回合。','第几回合',round+10);
+  note=target+'本次攻击命中修正 −'+dice(1,bg3RcLeadDie(bg3RcLvl(a,'督军')))+'；由主持验证攻击是否落空。';break;}
+ case 'ritual':case 'rush':{
+  const x=spell();
+  if(key==='ritual'&&round!==null)throw Error('仪式耗时过长，不能在战斗中立即完成。');
+  if(key==='rush')a=bg3RcSpend(bg3RcPayAction(a,'附赠动作',round),'急速咒文');
+  note=x.name+'：'+x.summary+'（已走魔典，不扣普通法术位。）';break;}
+ case 'trinket':
+  a=bg3RcSpend(bg3RcPayAction(a,'附赠动作',round),'灵异饰物');note='使用 '+bg3RcSub(a,'调查员')+' 对应饰物一次。按已选饰物条目确认动作或反应窗口及效果。';break;
+ case 'martyr':case 'apoth':case 'formula':{
+  const x=spell();
+  if(typeof armorTrainingState==='function'&&armorTrainingState(a).untrained.length)throw Error('当前穿着不熟练护甲，不能施法。');
+  const castKind=/反应/u.test(x.castingTime??x.cost??'')?'反应':/附赠动作/u.test(x.castingTime??x.cost??'')?'附赠动作':'魔法动作';
+  a=bg3RcPayAction(a,castKind==='魔法动作'?'动作':castKind,round);
+  if(key==='martyr'){
+   const hp=bg3RcHpCost[x.spellLevel];a=bg3RcDelta(bg3RcSpend(a,'殉道术次数'),'自伤',hp);
+   note=x.name+'，'+x.spellLevel+'环：已付 '+hp+' 当前HP及1次殉道施法。不可用本人所施法术回复自身，主持按法术效果结算。不再扣除普通槽。';
+  }else if(key==='formula'){
+   const label=bg3RcFormula(x.spellLevel),lv=bg3RcLvl(a,'药剂师');
+   if(!bg3RcPool(a,label)){const max=x.spellLevel===6&&lv>=19||x.spellLevel===7&&lv>=20?2:1;a=bg3RcSet(a,label,max,max,'长休');}
+   a=bg3RcSpend(a,label);
+   note=x.name+'，已扣该环独立高等配方次数，长休恢复。';
+  }else{
+   a=bg3RcSpend(a,'药剂法术位');note=x.name+'，按药剂师本职 '+bg3RcApothRank(bg3RcLvl(a,'药剂师'))+' 环结算，已付独立药剂法术位。';
+  }
+  note+=' '+(x.summary??'');
+  if(x.concentration===true||typeof x.duration==='string'&&/^(?:需要)?专注/u.test(x.duration))
+   a={...a,专注:{名称:x.name,来源:action.label,结束条件:String(x.duration||'主持按法术确认时限')+'；另起专注、失能或被打断即止',...(round===null?{}:{结束:'遭遇结束'})}};
+  break;}
+ case 'reprisal':
+  fight();all();a=bg3RcPayAction(a,'反应',round);{const lv=bg3RcLvl(a,'殉道者');note=target+'承受 '+dice(lv>=17?4:lv>=11?3:lv>=5?2:1,6)+' 光耀伤害；主持核对目标在5尺并确实命中。';}break;
+ case 'familiar':case 'familiarPlus':case 'corpse':{
+  if(round!==null)throw Error('召唤或构作需要时间，不可在战斗中瞬发。');
+  const out=bg3RcSummon(state,id,a,key==='corpse'?'尸锻生物':key==='familiarPlus'?'强化魔宠':'基础魔宠');a=out.actor;state=out.state;
+  note='已登记单一临时友方。其攻击和场景行动由主持按临时友方档案执行。';break;}
+ case 'hex':{
+  fight();const x=spell();a=bg3RcPayAction(a,/反应/u.test(x.castingTime??'')?'反应':/附赠动作/u.test(x.castingTime??'')?'附赠动作':'动作',round);
+  if(x.duration!=='即时')a=bg3RcStatus(a,'女巫·维持巫咒',x.name,'第几回合',round+1);
+  note=x.name+'；无需支付法术位。 '+x.summary;break;}
+ case 'cackle':{
+  fight();const curse=bg3RcHas(a,'女巫·维持巫咒');
+  if(!curse||curse.回合<=round)throw Error('没有仍有效的本人巫咒。');
+  a=bg3RcStatus(bg3RcPayAction(a,'附赠动作',round),curse.名称,curse.说明,'第几回合',curse.回合+1);
+  note='已延长 '+curse.说明+' 1轮；射程和目标当前合法性由主持核对。';break;}
+ case 'makeBomb':{
+  if(round!==null)throw Error('制作炸弹需要脱战。');
+  if(!Number.isSafeInteger(state.主角?.金币)||state.主角.金币<2)throw Error('队伍金币不足。');
+  const items=a.关键物品??[],existing=items.findIndex(x=>x.目录ID===bg3RcBombId);
+  a={...a,关键物品:existing===-1?[...items,{名称:'普通炸弹',数量:1,来源:'职业·炼金自制',目录ID:bg3RcBombId,备注:'炼金术士引爆，武器基础1d10火焰，投掷30/90尺，使用销毁。'}]:items.map((x,i)=>i===existing?{...x,数量:x.数量+1}:x)};
+  state={...state,主角:{...state.主角,金币:state.主角.金币-2}};
+  if(id==='主角')a={...a,金币:state.主角.金币};
+  note='队伍已支付2金币，背包增加一枚普通炸弹。';break;}
+ case 'bomb':{
+  fight();all();const n=count(target,bg3RcProf(a));if(n<0)throw Error('试剂选择无效。');
+  a=bg3RcPayAction(a,'动作',round);if(n)a=bg3RcSpend(a,'试剂',n);
+  const items=a.关键物品??[],index=items.findIndex(x=>(x.目录ID===bg3RcBombId||x.名称==='普通炸弹')&&x.数量>0);
+  if(index<0)throw Error('背包没有可引爆的普通炸弹，未消耗动作或试剂。');
+  a={...a,关键物品:items.flatMap((x,i)=>i!==index?[x]:x.数量>1?[{...x,数量:x.数量-1}]:[])};
+  const stat=Math.max(bg3RcAbility(a,'力量'),bg3RcAbility(a,'敏捷'));
+  const lv=bg3RcLvl(a,'炼金术士'), dmg=Math.max(0,dice((lv>=17?4:lv>=11?3:lv>=5?2:1)+n,10)+Math.min(0,stat)+bg3RcAbility(a,'智力'));
+  note='已消耗一枚普通炸弹。火焰 '+dmg+'（敏捷豁免 DC '+(8+bg3RcProf(a)+stat)+'，成功半伤），5尺半径，可选择最多 '+(5*n)+' 尺扩展；命中对象由主持按现场确认。';break;}
+ case 'brew': {
+  if(round!==null)throw Error('酿造需要10分钟，战斗中不能直接完成。');all();
+  const recipe=bg3RcPotions.find(r=>r[0]===target);
+  if((a.关键物品??[]).filter(x=>x.来源===bg3RcAlchMed).reduce((sum,x)=>sum+x.数量,0)>=Math.max(1,bg3RcAbility(a,'智力')))throw Error('同时活跃的临时药水已满。');
+  a=bg3RcSpend(a,'试剂',recipe[2]);
+  a={...a,关键物品:[...(a.关键物品??[]),{名称:target,来源:bg3RcAlchMed,数量:1,备注:recipe[3]+' 下次长休时失效。'}]};
+  note='已写入背包 '+target+'，仅扣一次试剂 '+recipe[2]+'。';break;}
+ case 'parry':case 'dodge': {
+  fight();a=bg3RcMomentum(bg3RcSpend(bg3RcPayAction(a,'反应',round),'激斗点'),round);
+  if(key==='parry'){
+   const weapon=typeof gear13Row==='function'?gear13Row(a,'近战主手'):a.穿戴?.近战主手;
+   const rule=typeof gear13Rule==='function'?gear13Rule(weapon,a):null;
+   const sides=/\bd(4|6|8|10|12|20)\b/i.exec(rule?.dice??weapon?.装备定义?.dice??'')?.[1]??/d(4|6|8|10|12|20)/i.exec(rule?.dice??weapon?.装备定义?.dice??'')?.[1];
+   if(!weapon||!sides)throw Error('当前近战武器未登记伤害骰，不能确认武器格挡。');
+   const rollValue=dice(1,Number(sides)), damage=rollValue+Math.max(bg3RcAbility(a,'力量'),bg3RcAbility(a,'敏捷'))+bg3RcLvl(a,'猎鸥');
+   note='本次减伤 '+Math.max(0,damage)+'；'+(rollValue===Number(sides)?'若减至0，攻击者须作体质豁免，失败震慑至下回合开始。':'未触发震慑。');
+  }
+  break;}
+ case 'finisher': {
+  fight();const p=bg3RcPool(a,'架势骰');if(!p?.剩余||!((bg3RcHas(a,'架势维持')?.回合??0)>round))throw Error('无有效架势骰。');
+  a=bg3RcRemove(bg3RcSpend(a,'架势骰',p.剩余),v=>v.名称==='架势维持');
+  note='已掷全数架势骰，共 '+dice(p.剩余,bg3RcJaegerDie(bg3RcLvl(a,'猎鸥')))+' 额外武器伤害。';break;}
+ case 'surge':{
+  fight();if(round>1)throw Error('只能在先攻窗口激增。');
+  a=bg3RcSpend(a,'肾上腺激增');const p=bg3RcPool(a,'激斗点');
+  a=bg3RcSet(a,'激斗点',p.上限,p.上限,p.恢复);
+  note='激斗点已补满；先攻追加 '+dice(1,bg3RcJaegerDie(bg3RcLvl(a,'猎鸥')))+'。';break;}
+ }
+ const write=bg3RcReplace(state,id,a);
+ return {state:write,note:id+' · '+action.label+'：'+(note||action.help)+' 这是玩家界面已经结算的选择；主持只接现场效果，勿重复扣除或发放。'};
+}
+function bg3RcPreserve(state,before){
+ if(!before)return state;
+ for(const [id,old] of [['主角',before.主角],...Object.entries(before.同伴档案??{})]){
+  const cur=id==='主角'?state.主角:state.同伴档案?.[id];
+  if(!old||!cur)continue;
+  const affected=Object.keys(old.职业资源??{}).filter(k=>bg3RcNames.some(c=>bg3RcLvl(old,c)>0)&&(bg3RcManaged.has(k)||k==='激斗点'));
+  const pools={...cur.职业资源};
+  for(const k of affected)pools[k]=old.职业资源[k];
+  const round=bg3RcNow(state);
+  const keep=(old.状况??[]).filter(r=>r.来源===bg3RcSource&&
+    (r.结束!=='第几回合'||round!==null&&r.回合>round)&&
+    (r.名称!=='守望格挡下限'||!cur.状况?.some(x=>['昏迷','失能','石化','麻痹','震慑'].includes(x.名称))));
+  for(const [name,status] of [['架势骰','架势维持'],['挫志骰','挫志维持']])
+   if(pools[name]&&!keep.some(r=>r.名称===status))pools[name]={...pools[name],剩余:0};
+  if(affected.length||keep.length||cur.状况?.some(x=>x.来源===bg3RcSource))
+   state=bg3RcReplace(state,id,{...cur,职业资源:pools,状况:[...(cur.状况??[]).filter(r=>r.来源!==bg3RcSource),...keep]});
+ }
+ return state;
+}
+
+function gear13Dynamic(actor) {
+  const out={ability:{},fixed:{},skills:{},saves:{},advantage:new Set(),disadvantage:new Set(),resistances:new Set(),immunities:new Set(),manual:[],extra:[],ac:0,hit:0,damage:0,initiative:0,movement:0,maxHp:0,save:0,spell:0,spellDC:0};
+  for (const [slot,row] of gear13Rows(actor)) {
+    const def=gear13Definition(row), e=bg3GearAttuned(actor,row)?def.effects??{}:{};
+    if(slot==='护甲'&&def.stealth===true)out.disadvantage.add('隐匿');
+    for (const k of ['ac','initiative','movement','maxHp','save','spell','spellDC']) out[k]+=gear13Int(e[k]);
+    for (const k of ['ability','fixed','skills','saves']) {
+      for (const [name,v] of Object.entries(e[k]??{}).slice(0,30)) {
+        if(!name||['__proto__','constructor','prototype'].includes(name)||((k==='ability'||k==='fixed')&&!gear13Abilities.includes(name))) continue;
+        if(k==='fixed') out[k][name]=Math.max(out[k][name]??0,gear13Int(v,1,30));
+        else out[k][name]=(out[k][name]??0)+gear13Int(v);
+      }
+    }
+    for(const k of ['advantage','disadvantage'])for(const s of gear13List(e[k]))out[k].add(s);
+    for(const k of ['resistances','immunities'])for(const s of gear13List(e[k]))if(gear13DamageTypes.includes(gear13Damage(s)))out[k].add(gear13Damage(s));
+    for(const s of gear13List(e.manual))if(!out.manual.includes(s))out.manual.push(s);
+    if(!/^(近战|远程)/u.test(slot)){
+      out.hit+=gear13Int(e.hit);out.damage+=gear13Int(e.damage);
+    }
+    // Weapon-specific extra damage is attached only to its own attack.
+    if(!/^(近战|远程)/u.test(slot))for(const s of gear13List(e.extra))if(gear13ExtraValid(s)&&!out.extra.includes(s))out.extra.push(s);
+  }
+  for(const k of bg3RcWardResists(actor,gear13DamageTypes))out.resistances.add(k);
+  return out;
+}
+function gear13ExtraValid(v) {
+  const m=/^(?:[1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)\s+(.+)$/u.exec(v);
+  return !!m&&gear13DamageTypes.includes(gear13Damage(m[1]));
+}
+function gear13AbilityValue(actor,key,derived) {
+  const raw=actor?.六维属性?.[key];
+  if(!Number.isFinite(raw))return raw;
+  const dynamic=derived??gear13Dynamic(actor);
+  return Math.max(1,Math.min(30,Math.max(raw+(dynamic.ability[key]??0),dynamic.fixed[key]??0,key==='力量'&&statusPresent(actor,'巨人之力')?21:0)));
+}
+function gear13AttackSlot(slot) {
+  return ({主手:'近战主手',副手:'近战副手',远程:'远程主手'})[slot]??slot;
+}
+function gear13ActionRows(row) {
+  if(!Array.isArray(gear13Definition(row).actions))return [];
+  return gear13Definition(row).actions.slice(0,12).filter(r=>r&&typeof r==='object'&&/^[a-z0-9_-]{1,40}$/iu.test(r.id)&&gear13Str(r.name,80)&&gear13Int(r.max,1,20));
+}
+
+function gear13StockCharge(row) {
+  const r=gear13Stock(row), power=r?.active;
+  return power?{id:'stock_'+({微储:'warmth',解毒:'antivenom',止血:'vitality'})[power],name:power,max:1,recovery:'长休'}:null;
+}
+function gear13StockRemaining(row) {
+  const s=gear13StockCharge(row);
+  return !s?0:Object.hasOwn(row.装备次数??{},s.id)?gear13Int(row.装备次数[s.id],0,1):1;
+}
+function gear13CarryLegacyCharges(actor) {
+  let out=actor;
+  for(const s of actor?.状况??[]){
+    if(!['微储已用','解毒已用','止血已用'].includes(s.名称)||!s.来源)continue;
+    const match=r=>r?.名称===s.来源&&gear13StockCharge(r)?.name+'已用'===s.名称;
+    const worn=Object.entries(out.穿戴??{}).filter(([,r])=>match(r));
+    const bag=(out.关键物品??[]).filter(match);
+    if([...worn.map(([,r])=>r),...bag].some(r=>Object.hasOwn(r.装备次数??{},gear13StockCharge(r).id)))continue;
+    const persist=r=>({...r,装备次数:{...r.装备次数,[gear13StockCharge(r).id]:0}});
+    if(worn.length){const [k,r]=worn[0];out={...out,穿戴:{...out.穿戴,[k]:persist(r)}};}
+    else if(bag.length)out={...out,关键物品:out.关键物品.map(r=>r===bag[0]?persist(r):r)};
+  }
+  return out;
+}
+
+function gear13RecoverActions(actor,kind) {
+  const restore = row=>{
+    let map=row?.装备次数;
+    if(!map||typeof map!=='object')return row;
+    for(const a of [...gear13ActionRows(row),gear13StockCharge(row)].filter(Boolean)) {
+      const allowed=a.recovery===kind||(kind==='长休'&&a.recovery==='短休');
+      if(allowed&&Object.hasOwn(map,a.id)&&map[a.id]!==a.max)map={...map,[a.id]:a.max};
+    }
+    return map===row?.装备次数?row:{...row,装备次数:map};
+  };
+  const worn=Object.entries(actor?.穿戴??{}), bag=actor?.关键物品??[];
+  const w=worn.map(([k,r])=>[k,restore(r)]), b=bag.map(restore);
+  return w.some(([,r],i)=>r!==worn[i][1])||b.some((r,i)=>r!==bag[i])?{...actor,穿戴:Object.fromEntries(w),关键物品:b}:actor;
+}
+function gear13Actions(actor) {
+  return gear13Rows(actor).flatMap(([slot,row])=>row.实例ID&&bg3GearAttuned(actor,row)?gear13ActionRows(row).map(a=>({instance:row.实例ID,slot,id:a.id,name:gear13Str(a.name,80),item:row.名称,
+    remaining:Object.hasOwn(row.装备次数??{},a.id)?gear13Int(row.装备次数[a.id],0,a.max):a.max,
+    max:a.max,recovery:['短休','长休','回合'].includes(a.recovery)?a.recovery:'无',
+    description:gear13Str(a.description),mode:a.mode==='治疗'&&gear13Int(a.amount,1,100)?a.mode:a.mode==='施法'?'施法':'裁定',amount:gear13Int(a.amount,1,100)})):[]);
+}
+function gear13SpendAction(actor,instance,id,statusKey='生命状态') {
+  const action=gear13Actions(actor).find(a=>a.instance===instance&&a.id===id);
+  if(!action)throw new Error('装备技能未装备或当前武器组未启用。');
+  if(!action.remaining)throw new Error('装备技能本次恢复前已耗尽。');
+  if(action.mode==='施法'&&armorTrainingState(actor).untrained.length)throw new Error('未熟练防具阻止施法。');
+  const key=Object.hasOwn(actor.穿戴,action.slot)?action.slot:gear13Legacy[action.slot];
+  const row=actor.穿戴[key];
+  const result={...actor,穿戴:{...actor.穿戴,[key]:{...row,装备次数:{...row.装备次数,[id]:action.remaining-1}}}};
+  if(action.mode!=='治疗')return result;
+  const hp=actor.生命值;
+  if(!hp||hp.当前<=0||hp.当前>=hp.最大)throw new Error('仅可治疗有伤且未倒地的当前佩戴者。');
+  return withCombatHealth({...result,生命值:{...hp,当前:Math.min(hp.最大,hp.当前+action.amount)}},statusKey);
+}
+function gear13HpBonus(actor) {
+  const e=gear13Dynamic(actor), base=actor?.六维属性?.体质??10;
+  return e.maxHp+(combatAbilityModifier(gear13AbilityValue(actor,'体质',e)??base)-combatAbilityModifier(base))*Math.max(1,actor?.等级??1);
+}
+function gearReconcileVitals(before,after,statusKey='生命状态') {
+  const difference=gear13HpBonus(after)-gear13HpBonus(before);
+  if(!difference||!after.生命值)return after;
+  const hp=after.生命值,max=Math.max(1,hp.最大+difference);
+  return withCombatHealth({...after,生命值:{...hp,最大:max,当前:Math.min(hp.当前,max)}},statusKey);
+}
+function gear13TypedDamage(actor,amount,type) {
+  const e=gear13Dynamic(actor), key=gear13Damage(type), incoming=gear13Int(amount,0,9999);
+  return e.immunities.has(key)?0:(e.resistances.has(key)||bg3WowResists(actor).includes(key)||wow13MartialDamageResistance(actor,key))?Math.floor(incoming/2):incoming;
+}
+
+function gear13BaseMovement(actor) {
+  const existing=actor.移动力??actor.移动速度;
+  if(Number.isFinite(existing))return existing;
+  const name=String(actor.种族??'').normalize('NFKC').trim();
+  const wow=typeof wowIdentity==='function'?wowIdentity(name):null;
+  if(wow&&Number.isFinite(wow.r.speed))return wow.r.speed*.3; // same 30 ft / 9 m game conversion
+  if(['肯拉','肯拉(阿芒凯)','ps_khenra'].includes(name))return 10.5;
+  const normalize=x=>String(x??'').normalize('NFKC').trim();
+  const rows=gear13RaceSpeeds.filter(([race,sub,id,sid])=>{
+    const label=normalize(race), branch=normalize(sub);
+    return name&&[label,id,sid,branch,label+'('+branch+')',label+'('+branch.split('(')[0]+')'].includes(name);
+  });
+  const values=new Set(rows.map(r=>r[4]));
+  if(values.size===1)return [...values][0];
+  return null;
+}
+
+function effectiveGearStats(actor,catalog=[]) {
+  const e=gear13Dynamic(actor), effects=equippedBonuses(actor), worn=actor?.穿戴??{};
+  const ability=Object.fromEntries(gear13Abilities.map(k=>[k,gear13AbilityValue(actor,k,e)]));
+  const map={女巫:'魅力',调查员:'智力',殉道者:'感知',药剂师:'智力',...(actor.职业等级?.守望者?.等级>=3&&gearRuleKey(actor.职业等级.守望者.子职)==='龙血后裔'?{守望者:'魅力'}:{}),法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力',
+      ...(actor.职业等级?.武僧?.等级>=3&&gearRuleKey(actor.职业等级.武僧.子职)==='秘术宗'?{武僧:'感知'}:{}),
+      ...(actor.职业等级?.地狱骑士?.等级>=3&&['契约建筑师','筑灭师'].includes(gearRuleKey(actor.职业等级.地狱骑士.子职))?{地狱骑士:'魅力'}:{})};
+  const spell=[...new Set(Object.keys(actor.职业等级??{}).map(k=>map[k]).filter(Boolean))].map(key=>{
+    const base=growthProficiency(actor.等级??1)+combatAbilityModifier(ability[key]);
+    return {ability:key,hit:base+effects.spell,dc:8+base+e.spellDC};
+  });
+  const weaponGroup=actor.启用武器组==='远程'?'远程':'近战';
+  const armorRow=gear13Row(actor,'护甲'), armor=gear13Definition(armorRow), stockArmor=gear13StockId(armorRow);
+  const requiredStrength=gear13Int(armor.minStrength,1,30)||({ar_chain_mail:13,ar_splint_mail:15})[stockArmor]||0;
+  const heavy=armor.armorType==='重甲'||armorTypes[stockArmor]?.type==='heavy';
+  const heavyPenalty=heavy&&requiredStrength&&Number.isFinite(ability.力量)&&ability.力量<requiredStrength?3:0;
+  const realMovement=gear13BaseMovement(actor);
+  const wowBrewSpeed=bg3WowPartySpeed(actor);
+  return {ability,ac:(bg3WowPartyShapeAC(actor)??equipmentAc(actor,catalog,worn)??actor.护甲等级??null),hp:actor.生命值?.当前,maxHp:actor.生命值?.最大,
+    initiative:Number(actorInitiativeLabel(actor)),movement:Number.isFinite(realMovement)?Math.max(0,realMovement+e.movement-heavyPenalty+wowBrewSpeed):null,
+    movementBonus:e.movement-heavyPenalty+wowBrewSpeed,spell,skills:effects.skills,saves:e.saves,save:effects.save,
+    resistances:[...new Set([...e.resistances,...bg3WowResists(actor)])],immunities:[...e.immunities],advantage:[...e.advantage],disadvantage:[...e.disadvantage],active:gear13Actions(actor),manual:e.manual,weaponGroup};
+}
+
+function gear13CombatDamage(state,before,events,reply,log) {
+  const candidates=new Map();
+  for(const ev of events??[]){
+    if(ev?.类型!=='装备承伤'||typeof ev.角色!=='string')continue;
+    const n=candidates.get(ev.角色)??[];
+    n.push(ev); candidates.set(ev.角色,n);
+  }
+  for(const [id,list] of candidates){
+    // Existing HP patches only encode aggregate deltas. Multiple blows or mixed treatment are DM territory.
+    if(list.length!==1)continue;
+    const ev=list[0];
+    if(!/^[a-z0-9_-]{1,80}$/iu.test(ev.事件??'')||Object.hasOwn(log.已结算,ev.事件))continue;
+    const old=activePartyActor(before,id), current=activePartyActor(state,id), proof=ev.依据;
+    const hp=old?.生命值, next=current?.生命值;
+    const raw=gear13Int(ev.伤害,1,9999), type=gear13Damage(ev.伤害类型);
+    if(!hp||!next||hp.当前<=0||hp.最大!==next.最大||!raw||!gear13DamageTypes.includes(type)||typeof proof!=='string'||proof.length>120)continue;
+    const line=reply.split(/[。！？.!?；;\r\n]+/u).find(x=>x.includes(proof));
+    if(!line||/(?:如果|假如|本会|未曾|没有|并未|不受|不会|可能|打算|似乎|尚未|将要|额外可造成)/u.test(line)||!/(?:受到|承受|遭受|受到了|吃下)/u.test(proof))continue;
+    if(![id,old.姓名,...(id==='主角'?['你']:[])].some(name=>name&&line.includes(name)))continue;
+    if(![type,ev.伤害类型].some(t=>t&&proof.includes(t))||!new RegExp('(?:^|[^0-9])'+raw+'(?:[^0-9]|$)','u').test(proof))continue;
+    const net=gear13TypedDamage(old,raw,type);
+    if(net===raw)continue;
+    const remaining=amount=>({ ...hp,临时:Math.max(0,(hp.临时??0)-amount),当前:Math.max(0,hp.当前-Math.max(0,amount-(hp.临时??0))) });
+    const without=remaining(raw), withMitigation=remaining(net);
+    const matches=h=>h.当前===next.当前&&(h.临时??0)===(next.临时??0);
+    if(matches(withMitigation)){log.已结算[ev.事件]=true;continue;}
+    if(!matches(without))continue;
+    log.已结算[ev.事件]=true;
+    const effect=withCombatHealth({...current,生命值:withMitigation},id==='主角'?'生命状态':'状态');
+    // The concentration guard later sees corrected HP. A raw damage event may not enqueue the same save twice.
+    state=replacePartyActor(state,id,effect);
+  }
+  return state;
+}
+
+function gearAbility(actor,key) { return gear13AbilityValue(actor,key); }
+
 function equippedBonuses(actor) {
-  const effects = new Set(Object.values(actor.穿戴 ?? {}).map(row=>stockRule(row.名称)).filter(Boolean));
+  const effects = new Set(gear13Rows(actor).map(([,row])=>bg3GearAttuned(actor,row)?gear13Stock(row):null).filter(Boolean));
   for (const row of actor.关键物品 ?? []) {
     const rule = stockRule(row.名称);
-    if (rule?.carry) effects.add(rule);
+    if (rule?.carry&&bg3GearAttuned(actor,row)) effects.add(rule);
   }
   for (const row of actor.状况 ?? []) {
     const rule = stockRule(row.来源);
@@ -4437,21 +5676,437 @@ function equippedBonuses(actor) {
     if (rule.stealthAdv) out.stealth++;
     if (rule.onHit) out.extra.push(rule.onHit);
   }
+  const custom=gear13Dynamic(actor);
+  for(const [name,v] of Object.entries(custom.skills))out.skills[name]=(out.skills[name]??0)+v;
+  out.save+=custom.save; out.spell+=custom.spell; out.extra.push(...custom.extra);
   return out;
 }
 
 function gearCheckMode(actor,check,mode,ability = check?.replace(/豁免$/u,'')) {
   if (fixedTraitFlaw(actor,check)) return '劣势';
   const stealth = check === '隐匿' ? equippedBonuses(actor).stealth : 0;
-  const racialAdv = Boolean(racialCheckAdvantage(actor?.种族,check));
+  const racialAdv = Boolean(racialCheckAdvantage(actor?.种族,check)) || Boolean(bg3KhState(actor)&&/^(?:对抗)?魅惑豁免$/u.test(check)) || bg3WowBloodiedAttack(actor,check);
   const armored = ['力量','敏捷'].includes(ability) && armorTrainingState(actor).untrained.length > 0;
-  const advantage = mode === '优势' || stealth > 0 || racialAdv;
-  const disadvantage = mode === '劣势' || armored || stealth < 0;
+  const d=gear13Dynamic(actor);
+  const advantage = d.advantage.has(check)||d.advantage.has(ability)||mode === '优势' || stealth > 0 || racialAdv;
+  const disadvantage = d.disadvantage.has(check)||d.disadvantage.has(ability)||mode === '劣势' || armored || stealth < 0;
   return advantage === disadvantage ? '常规' : advantage ? '优势' : '劣势';
 }
 
+
+const wow13MartialNames=Object.freeze({coil:'死亡缠绕骰',runeStrike:'符文打击·免费',shard:'灵魂残片',mastery:'符文掌控',horseman:'天启骑士化身'});
+function wow13MartialRoute(actor,uid,min=1){
+ const key=uid===5302?'圣武士':uid===5318?'游侠':'';
+ if(!key||typeof bg3Wow13Active!=='function')return null;
+ const chosen=bg3Wow13Active(actor,key,undefined,min);
+ const level=actor?.职业等级?.[key]?.等级;
+ return chosen&&Number(chosen.uid??chosen.子职UID)===uid&&Number.isInteger(level)&&level>=min?{...chosen,level,key}:null;
+}
+function wow13MartialBranch(route){
+ const x=String(route?.variant??route?.变体??'');
+ const id=String(route?.id??route?.路线ID??'');
+ return ({
+   鲜血:'Blood',冰霜:'Frost',邪恶:'Unholy',噬灭:'Devourer',吞噬:'Devourer',浩劫:'Havoc',复仇:'Vengeance',
+   blood:'Blood',frost:'Frost',unholy:'Unholy',devourer:'Devourer',havoc:'Havoc',vengeance:'Vengeance'
+ })[x]??(/(?:^|[._-])(blood|frost|unholy|devourer|havoc|vengeance)$/u.exec(id)?.[1]||'').replace(/^./,s=>s.toUpperCase())??null;
+}
+function wow13MartialMod(actor,key){
+ // A mechanical pool has a stable capacity between actual long rests or character progression.
+ // Equipment must not mint capacity through wear/unwear loops.
+ const score=actor?.六维属性?.[key];
+ return Number.isFinite(score)?Math.floor((score-10)/2):0;
+}
+function wow13MartialPoolSpec(actor){
+ const out={};
+ const dk=wow13MartialRoute(actor,5302), dh=wow13MartialRoute(actor,5318,3);
+ const put=(name,max)=>{out[name]={上限:max,恢复:'长休'};};
+ if(dk){
+   put(wow13MartialNames.coil,Math.max(1,1+wow13MartialMod(actor,'魅力')));
+   if(dk.level>=2)put(wow13MartialNames.runeStrike,1);
+   if(dk.level>=15)put(wow13MartialNames.mastery,1);
+   if(dk.level>=20)put(wow13MartialNames.horseman,1);
+ }
+ if(dh)put(wow13MartialNames.shard,Math.max(1,wow13MartialMod(actor,'感知'))+(dh.level>=17?2:dh.level>=13?1:0));
+ return out;
+}
+function wow13MartialSyncPools(actor,before=actor,longRest=false){
+ if(!actor)return actor;
+ const dk=wow13MartialRoute(actor,5302), dh=wow13MartialRoute(actor,5318);
+ if(!dk&&!dh&&!wow13MartialRoute(before,5302)&&!wow13MartialRoute(before,5318))return actor;
+ const spec=wow13MartialPoolSpec(actor);
+ const current=actor.职业资源??{}, prior=before?.职业资源??{}, next={...current};
+ const removable=Object.values(wow13MartialNames);
+ for(const name of removable)if(!Object.hasOwn(spec,name))delete next[name];
+ if(dk)delete next.圣疗池;
+ for(const [name,row] of Object.entries(spec)){
+   const old=prior[name];
+   const fallback=name===wow13MartialNames.shard?0:row.上限;
+   const tracked=Number.isSafeInteger(old?.剩余)&&Number.isSafeInteger(old?.上限);
+   let balance=tracked?Math.max(0,row.上限-Math.max(0,old.上限-old.剩余)):fallback;
+   if(name===wow13MartialNames.shard&&!tracked)balance=0;
+   if(tracked&&name!==wow13MartialNames.shard&&Number.isInteger(current[name]?.剩余))
+     balance=Math.min(balance,current[name].剩余);
+   if(longRest)balance=row.上限;
+   next[name]={...row,剩余:Math.max(0,Math.min(row.上限,balance))};
+ }
+ return Object.keys(next).length===Object.keys(current).length&&Object.entries(next).every(([k,v])=>JSON.stringify(v)===JSON.stringify(current[k]))?actor:{...actor,职业资源:next};
+}
+function wow13MartialSyncState(state,before,longRest=false){
+ const sync=(a,b)=>wow13MartialSyncPools(a,b??null,longRest);
+ return {...state,主角:sync(state.主角,before?.主角),同伴档案:Object.fromEntries(
+   Object.entries(state.同伴档案??{}).map(([id,a])=>[id,sync(a,before?.同伴档案?.[id])]))};
+}
+function wow13MartialDamageResistance(actor,type){
+ return ['寒冷','黯蚀','心灵'].includes(type)&&Boolean(wow13MartialRoute(actor,5302,7))&&
+   actor.生命值?.当前>0&&!actor.状况?.some(x=>['失能','昏迷','麻痹','震慑','石化','昏睡'].includes(x.名称));
+}
+function wow13RuneInstance(row){
+ const id=row?.实例ID;
+ return typeof id==='string'&&id&&id.length<=120?'装备实例:'+id:null;
+}
+function wow13RuneItem(actor,rune){
+ if(!rune||actor?.启用武器组==='远程')return null;
+ const held=actor?.穿戴??{};
+ const main=held.近战主手??held.主手, off=held.近战副手??held.副手;
+ if(String(rune.武器??'').startsWith('装备实例:')){
+   const matches=[main,off].filter(row=>wow13RuneInstance(row)===rune.武器);
+   return matches.length===1?matches[0]:null;
+ }
+ const row=rune.栏位==='主手'?main:rune.栏位==='副手'?off:null;
+ const old=row?.名称?[row.名称,row.备注??'',row.装备类型??''].join('\u001f'):null;
+ return old&&old===rune.武器?row:null;
+}
+function wow13RangedOrLightAttack(actor,slot){
+ const normalized=gear13AttackSlot(slot);
+ return normalized.startsWith('近战');
+}
+function wow13MartialAttackExtras(actor,slot){
+ const lines=[];
+ if(wow13RangedOrLightAttack(actor,slot)&&wow13MartialRoute(actor,5302,11))lines.push('1d8 黯蚀');
+ if(wow13RangedOrLightAttack(actor,slot)&&wow13MartialRoute(actor,5318,9)&&
+   actor.状况?.some(x=>x.名称==='魔兽·恶魔变形·浩劫'))lines.push('1d6 火焰');
+ return lines;
+}
+function wow13MartialPrompt(actor,id){
+ const dk=wow13MartialRoute(actor,5302),dh=wow13MartialRoute(actor,5318), lines=[];
+ if(dk){
+   lines.push('本人死亡骑士 · 圣武士'+dk.level+'级。生物类型不死；死亡缠绕替换圣疗，使用死亡缠绕骰，按实际选择和结果结算，不能同时使用圣疗或旧替代。');
+   if(dk.level>=2)lines.push('符文打击替换至圣斩：近战或徒手命中后才可选择；每长休一次免费（消费「符文打击·免费」），否则用真实法术位，二选一。');
+   if(dk.level>=3){const rune=actor?.玩家职业专精?.黑锋符文,item=wow13RuneItem(actor,rune);
+     lines.push(item?'已持握符文：'+rune.符文+' · '+item.名称+'。同一实例，不得抄给其他武器。':'当前没有持握有效的符文熔铸武器；换手仍按实例，远程组、卸下、转走时暂停。');
+   }
+   if(dk.level>=7)lines.push('守护灵光有效时抗寒冷、黯蚀、心灵；不再使用旧反魔法护罩。邻近盟友必须实际在范围内，由DM确认。');
+   if(dk.level>=11)lines.push('近战或徒手命中附1d8黯蚀，替换光耀打击。已计入装备攻击投影时不得再加。');
+   if(dk.level>=14)lines.push('强化死亡缠绕替换复原之触。');
+   if(dk.level>=20)lines.push('天启骑士化身由玩家选择并以附赠动作启用，消耗1次同名职业资源；本次启动不耗法术位。耗一个五环位可恢复化身次数而非启动；化身有效时耗一个四环位可恢复符文掌控而非发动掌控。分别用真实消耗资源事件，次数已满时不能再扣。');
+ }
+ if(dh){
+   lines.push('本人恶魔猎手 · 游侠'+dh.level+'级；用奥术法器而非德鲁伊法器。');
+   if(dh.level>=3)lines.push('10尺盲视；灵魂残片是职业资源，不是可交易背包物品。碎片用法按实际持有、动作与结果判断。');
+   if(dh.level>=7)lines.push('折磨只对本人实际用猎人印记标记的目标生效，不是恶魔变形。7级没有免费恶魔形态。');
+   if(dh.level>=9)lines.push('恶魔变形需要明确选形态、花至少三环位与1枚灵魂残片，程序原子扣费；不写职业资源与物品绝对差额。');
+   if(dh.level>=15)lines.push('灵魂破碎已达资格：分裂伤害按本职规则，先攻为0时恢复1枚须有真实先攻。');
+   if(dh.level>=18)lines.push('强化幽灵视觉替野性感官：30尺真视。');
+ }
+ return lines.length?'【'+id+' · 魔兽职业本人事实】'+lines.join(' '):'';
+}
+
+function wow13MartialExpense(actor,event,clause,meta=false){
+ if(!actor||actor.生命值?.当前===0||!clause||!event)return false;
+ const line=clause.body;
+ if(!line||/(?:如果|若要|若能|准备|试图|可能|未曾|未能|没有|尚未|将要|据说|回忆|取消)/u.test(line))return false;
+ const names=event.角色==='主角'?[actor.姓名,'你','主角','玩家']:[actor.姓名,event.角色];
+ if(!names.some(x=>x&&String(line).trim().startsWith(x)))return false;
+ const quantity=event.数量, resource=event.资源;
+ if(!Number.isInteger(quantity)||quantity<1)return false;
+ if(resource===wow13MartialNames.runeStrike||meta&&resource===wow13MartialNames.shard)return quantity===1&&/命中|击中|打中/u.test(line)&&/施放|施展|释放|发动/u.test(line)&&/符文打击|Rune Strike/u.test(line)&&
+   /近战|徒手/u.test(line)&&!/(?:远程|没有命中)/u.test(line);
+ if(resource===wow13MartialNames.coil)return quantity<=Math.max(0,wow13MartialMod(actor,'魅力'))&&/死亡缠绕|凋零缠绕|Death Coil/u.test(line)&&/施放|施展|释放|发动/u.test(line);
+ if(resource===wow13MartialNames.shard){
+   const dh=wow13MartialRoute(actor,5318,3);
+   if(!dh||!/消耗|耗去|耗费/u.test(line)||!/(?:灵魂残片|灵魂碎片)/u.test(line))return false;
+   if(/恶魔变形|Metamorphosis/u.test(line))return false; // handled atomically with the spell slot
+   if(/中断|打断|法术反制|Counterspell/u.test(line))return dh.level>=11&&quantity===2&&/反应/u.test(line);
+   if(/战刃精通|投掷利刃|Throw Glaive/u.test(line))return dh.level>=11&&quantity===1&&/附赠动作/u.test(line);
+   return quantity===1&&/二段跳|二重跳|双重跳|羽落术|跳跃术|灵魂劈裂|灵魂顺劈|Soul Cleave/u.test(line);
+ }
+ if(resource===wow13MartialNames.mastery)return quantity===1&&Boolean(wow13RuneOption(actor,line))&&/符文掌控|Runic Mastery/u.test(line)&&/施放|施展|释放|发动|反应/u.test(line);
+ if(resource===wow13MartialNames.horseman)return quantity===1&&!actor.状况?.some(x=>x.名称===wow13HorsemanMark)&&/附赠动作/u.test(line)&&/天启骑士化身|Aspect of the Horsemen/u.test(line)&&/施放|施展|释放|发动|化为/u.test(line);
+ return true;
+}
+function wow13MartialFreeRune(actor,event,clause){
+ return event?.类型==='消耗资源'&&event.资源类型==='职业资源'&&event.资源===wow13MartialNames.runeStrike&&
+   Boolean(wow13MartialRoute(actor,5302,2))&&(actor.职业资源?.[wow13MartialNames.runeStrike]?.剩余??0)>=1&&
+   wow13MartialExpense(actor,event,clause)&&!armorTrainingState(actor).untrained.length;
+}
+function wow13MetaShape(clause){
+ return ({吞噬:'吞噬',噬灭:'吞噬',浩劫:'浩劫',复仇:'复仇'})[/(?:化为|化作|变为|进入|变成|转为|显出)\s*(吞噬|噬灭|浩劫|复仇)\s*形态/u.exec(clause?.body??'')?.[1]]??null;
+}
+function wow13MetaApply(actor,previous,shape,state){
+ if(!actor||!previous||!shape)return actor;
+ const rounds=state.当前遭遇?.战斗中?state.当前遭遇.回合数:null;
+ const expired=actor.状况?.find(x=>x.名称?.startsWith('魔兽·恶魔变形·'));
+ if(expired)return actor;
+ const effect={名称:'魔兽·恶魔变形·'+shape,来源:'恶魔变形',结束:Number.isInteger(rounds)&&rounds>=1?'第几回合':'DM确认',
+   ...(Number.isInteger(rounds)&&rounds>=1?{回合:rounds+10}:{}),说明:'持续1分钟；不需专注。'};
+ if(shape==='吞噬')effect.说明+='力场伤害骰1或2视为3（由DM按实际投掷）。';
+ if(shape==='浩劫')effect.说明+='近战武器伤害已计入1d6火焰；勿双算。';
+ if(shape==='复仇')effect.说明+='AC+2。生命增益仅在生命最大值明确未另改时自动计入。';
+ const held={...actor,状况:[...(actor.状况??[]),effect]};
+ if(shape!=='复仇'||!actor.生命值||actor.生命值.最大!==previous.生命值?.最大)return held;
+ return {...held,生命值:{...actor.生命值,最大:actor.生命值.最大+5,当前:actor.生命值.当前+5},状况:[...(actor.状况??[]),{...effect,说明:effect.说明+' 自动生命增量已入账。'}]};
+}
+function wow13MetaPruneHp(before,after){
+ const prior=before?.状况?.find(x=>x.名称==='魔兽·恶魔变形·复仇'&&x.说明?.includes('自动生命增量已入账'));
+ const still=after?.状况?.some(x=>x.名称==='魔兽·恶魔变形·复仇');
+ if(!prior||still||!after.生命值)return after;
+ const hp=after.生命值,max=Math.max(1,hp.最大-5);
+ return {...after,生命值:{...hp,最大:max,当前:Math.min(max,hp.当前)}};
+}
+
+function wow13ClearMetaAfterRest(actor) {
+  if(!actor?.状况?.some(x=>(x.名称===wow13HorsemanMark||x.名称?.startsWith('魔兽·恶魔变形·'))))return actor;
+  return wow13MetaPruneHp(actor,{...actor,状况:actor.状况.filter(x=>x.名称!==wow13HorsemanMark&&!x.名称?.startsWith('魔兽·恶魔变形·'))});
+}
+function wow13MartialInscriptionRest(state,before,message,reply){
+ const day=state?.世界与场景?.经过天数;
+ if(!before||!Number.isInteger(day)||day<=before.世界与场景?.经过天数||
+   state.世界与场景?.短休剩余!==2||state.世界与场景?.时间段!=='清晨'||
+   state.当前遭遇?.战斗中||before.当前遭遇?.战斗中||!bg3Race.acknowledgedRest('长休',message,reply))return state;
+ const transform=a=>wow13MartialRoute(a,5302,3)?wow13GrantBloodRune({...a,玩家职业专精:{...a.玩家职业专精,长休可铭刻日:day}}):a;
+ return {...state,主角:transform(state.主角),同伴档案:Object.fromEntries(
+   Object.entries(state.同伴档案??{}).map(([id,a])=>[id,['在队','营地'].includes(a.位置)?transform(a):a]))};
+}
+
+function wow13DhInitiativeRecovery(state,before,reply){
+ const scope=state?.当前遭遇;
+ if(!scope?.战斗中||before?.当前遭遇?.战斗中)return state;
+ const lines=String(reply??'').split(/[。！？.!?；;\r\n]+/u);
+ for(const [id,a] of [['主角',state.主角],...Object.entries(state.同伴档案??{}).filter(([,a])=>a.位置==='在队')]){
+   if(!wow13MartialRoute(a,5318,15)||a.生命值?.当前===0)continue;
+   const pool=a.职业资源?.[wow13MartialNames.shard];
+   if(!pool||pool.剩余!==0||pool.上限<1)continue;
+   const names=id==='主角'?['主角','你',a.姓名]:[id,a.姓名];
+   const actual=(scope.参战单位??[]).filter(u=>u.阵营==='友军'&&names.some(n=>n&&[u.名称,u.姓名].includes(n))&&Number.isInteger(u.先攻));
+   if(actual.length!==1)continue;
+   const score=actual[0].先攻;
+   const proof=lines.some(l=>names.some(n=>n&&l.trim().startsWith(n))&&!/(如果|准备|没有|尚未|可能)/u.test(l)&&
+     /(?:掷出|投掷|掷得|掷了|投出|完成).{0,12}先攻|先攻.{0,12}(?:掷出|投出|掷得|总值|结果)/u.test(l)&&
+     new RegExp('(?:^|[^0-9])'+score+'(?:[^0-9]|$)','u').test(l));
+   if(!proof)continue;
+   state=replacePartyActor(state,id,{...a,职业资源:{...a.职业资源,[wow13MartialNames.shard]:{...pool,剩余:1}}});
+ }
+ return state;
+}
+
+function wow13DhReactionRecovery(state,before,reply,player,log){
+ if(!before?.当前遭遇?.战斗中||!state?.当前遭遇?.战斗中||
+   !/(?:反应|用反应)/u.test(player??'')||!/(?:灵魂残片|灵魂碎片)/u.test(player??''))return state;
+ const prior=before.当前遭遇.参战单位??[], units=state.当前遭遇.参战单位??[];
+ const possible=prior.filter(x=>x.阵营==='敌对'&&x.名称&&x.生命值?.当前>0&&
+   prior.filter(y=>y.名称===x.名称).length===1&&units.filter(y=>y.名称===x.名称).length===1&&
+   units.some(y=>y.名称===x.名称&&y.阵营==='敌对'&&y.生命值?.当前===0&&/(?:死亡|阵亡|已死|已击杀)/u.test(y.状态与专注??'')));
+ const candidates=[['主角',state.主角],...Object.entries(state.同伴档案??{}).filter(([,a])=>a.位置==='在队')];
+ const clauses=String(reply??'').split(/[。！？.!?；;\r\n]+/u);
+ for(const [id,a] of candidates){
+   if(!wow13MartialRoute(a,5318,3)||a.生命值?.当前===0||(id!=='主角'&&![id,a.姓名].some(n=>n&&player.includes(n))))continue;
+   const pool=a.职业资源?.[wow13MartialNames.shard];
+   if(!pool||pool.剩余>=pool.上限)continue;
+   const names=id==='主角'?['主角','你',a.姓名]:[id,a.姓名];
+   const target=possible.find(x=>[x.名称].some(n=>player.includes(n))&&clauses.some(l=>{
+     if(!names.some(n=>n&&l.trim().startsWith(n))||!l.includes(x.名称)||!/(?:明见|亲眼|看见|目击|可见)/u.test(l)||
+      !/(?:倒地身亡|死亡|阵亡|当场毙命|确认死亡)/u.test(l)||!/(?:反应).{0,20}(?:收回|吸收|恢复).{0,12}(?:灵魂残片|灵魂碎片)/u.test(l)||
+      /(?:如果|没有|未曾|尚未|可能|试图)/u.test(l))return false;
+     const distance=/(?:相距|相隔|距离|距你|距其)\s*(\d{1,2})\s*尺/u.exec(l);
+     return distance&&Number(distance[1])<=30;
+   }));
+   if(!target)continue;
+   const key='wow13-shard-reaction:'+id+':'+state.世界与场景?.经过天数+':'+state.世界与场景?.当前地点+':'+state.当前遭遇.回合数+':'+(target.来源资产实例??target.名称);
+   if(Object.hasOwn(log.已结算,key))continue;
+   log.已结算[key]=true;
+   state=replacePartyActor(state,id,{...a,职业资源:{...a.职业资源,[wow13MartialNames.shard]:{...pool,剩余:pool.剩余+1}}});
+ }
+ return state;
+}
+
+function wow13WarglaiveTemplate(row){
+ if(gear13StockId(row)!=='wp_warglaives')return null;
+ const family=prof13WeaponFamily(gear13Definition(row).family);
+ const templates={
+   战斧:{dice:'1d8',two:'1d10',kind:'挥砍',stat:'力量'},
+   手斧:{dice:'1d6',kind:'挥砍',stat:'力量'},
+   长剑:{dice:'1d8',two:'1d10',kind:'挥砍',stat:'力量'},
+   弯刀:{dice:'1d6',kind:'挥砍',stat:'灵巧'}
+ };
+ const rule=Object.hasOwn(templates,family)?templates[family]:null;
+ return rule?{family,rule}:null;
+}
+
+function wow13RunicPowerEvent(actor,event,clause) {
+ return Boolean(wow13MartialRoute(actor,5302,3)&&event?.类型==='消耗资源'&&event.资源类型==='职业资源'&&event.资源==='引导神力'&&
+    /符文能量|Runic Power/u.test(clause?.body??event.依据??''));
+}
+function wow13ApplyRunicPower(state,before,events,reply,player,log){
+ if(!/符文能量|Runic Power|引导神力/u.test(player??''))return state;
+ const prior=before.回合结算?.已结算??{}, perReceipt=new Set();
+ for(const e of events??[]){
+    const actor=activePartyActor(state,e.角色),previous=activePartyActor(before,e.角色), clause=alpha2ExpenseClause(reply,e.依据);
+    if(!actor||!previous||actor.生命值?.当前===0||!clause||!wow13RunicPowerEvent(previous,e,clause)||e.数量!==1||
+       Object.hasOwn(log.已结算,e.事件)||/(如果|试图|未能|尚未|没有|可能|准备)/u.test(clause.body))continue;
+    const names=e.角色==='主角'?['主角','你','玩家',previous.姓名]:[e.角色,previous.姓名];
+    if(!names.some(n=>n&&clause.body.trim().startsWith(n))||
+       e.角色!=='主角'&&!names.some(n=>n&&player.includes(n))||
+       !/(消费|消耗|用掉|耗用).{0,16}(?:引导神力|Channel Divinity)/u.test(clause.body))continue;
+    const branch=wow13RuneOption(previous,clause.body);
+    if(!branch)continue;
+    const accepted=events.find(other=>{
+      if(other.角色!==e.角色||other.类型!=='消耗资源'||!Object.hasOwn(log.已结算,other.事件)||Object.hasOwn(prior,other.事件)||
+         !/符文打击|Rune Strike/u.test(other.依据??'')||perReceipt.has(other.事件))return false;
+      const strike=alpha2ExpenseClause(reply,other.依据);
+      if(!strike||strike.key>clause.key)return false;
+      return other.资源类型==='法术位'||other.资源类型==='职业资源'&&other.资源===wow13MartialNames.runeStrike;
+    });
+    const pool=actor.职业资源?.引导神力;
+    if(!accepted||!pool||pool.剩余<1)continue;
+    perReceipt.add(accepted.事件);log.已结算[e.事件]=true;
+    let next={...actor,职业资源:{...actor.职业资源,引导神力:{...pool,剩余:pool.剩余-1}}};
+    // Only exact actual damage can drive the automatic Blood heal. Other target
+    // interactions are still DM adjudication and must not be simulated from names.
+    if(branch==='鲜血'&&actor.生命值&&previous.生命值&&actor.生命值.当前===previous.生命值.当前){
+      const line=alpha2ExpenseClause(reply,accepted.依据)?.body??'';
+      const actual=/符文打击.{0,55}实际(?:造成|承受|受到)\s*([1-9]\d{0,2})\s*点(?:黯蚀|暗蚀|死灵)伤害/u.exec(line);
+      if(actual){const hp=actor.生命值;next=withCombatHealth({...next,生命值:{...hp,当前:Math.min(hp.最大,hp.当前+Number(actual[1]))}},e.角色==='主角'?'生命状态':'状态');}
+    }
+    state=replacePartyActor(state,e.角色,next);
+ }
+ return state;
+}
+
+function wow13RuneStrikeProof(actor,event,clause) {
+ const proof=clause?.body??'';
+ if(!/(?:符文打击|Rune Strike)/u.test(proof)||!/(?:击中|命中|打中)/u.test(proof)||
+    /(?:远程|弓弩|远射|未击中|未命中|没有命中|没能命中)/u.test(proof))return false;
+ const names=event.角色==='主角'?['你','主角',actor?.姓名]:[event.角色,actor?.姓名];
+ if(!names.some(x=>x&&proof.trim().startsWith(x)))return false;
+ return /(?:近战|徒手)/u.test(proof)||(!actor.启用武器组||actor.启用武器组==='近战')&&
+   ['近战主手','近战副手'].some(slot=> {const row=gear13Row(actor,slot);return row?.名称&&gear13Rule(row)?.dice&&proof.includes(row.名称);});
+}
+
+function wow13BloodRune(actor){
+ const dk=wow13MartialRoute(actor,5302,3),rune=actor?.玩家职业专精?.黑锋符文;
+ return dk&&rune?.符文==='鲜血'&&wow13RuneItem(actor,rune)&&actor.生命值?.当前>0
+   ?Math.max(0,dk.level+combatAbilityModifier(gearAbility(actor,'魅力'))):0;
+}
+function wow13GrantBloodRune(actor){
+ const hp=actor?.生命值, value=wow13BloodRune(actor);
+ if(!hp||!value||value<=(hp.临时??0))return actor;
+ return {...actor,生命值:{...hp,临时:value}};
+}
+function wow13BloodRuneOnKill(state,before,reply,log){
+ if(!before.当前遭遇?.战斗中)return state;
+ const prior=before.当前遭遇.参战单位??[], now=state.当前遭遇?.参战单位??[];
+ const defeated=prior.filter(unit=>unit.阵营==='敌对'&&unit.生命值?.当前>0&&unit.名称&&
+   prior.filter(v=>v.名称===unit.名称).length===1&&now.filter(v=>v.名称===unit.名称).length===1&&
+   now.some(v=>v.名称===unit.名称&&v.阵营==='敌对'&&v.生命值?.当前===0));
+ const sentences=String(reply??'').split(/[。！？.!?；;\r\n]+/u);
+ for(const id of ['主角',...Object.keys(before.同伴档案??{})]){
+   const old=activePartyActor(before,id), actor=activePartyActor(state,id);
+   if(!old||!actor||!wow13BloodRune(old)||!wow13BloodRune(actor))continue;
+   const names=id==='主角'?[old.姓名,'你','主角']:[id,old.姓名];
+   const target=defeated.find(x=>sentences.some(l=>names.some(n=>n&&l.trim().startsWith(n))&&l.includes(x.名称)&&
+      /(?:击杀|斩杀|杀死|打至\s*0|击倒.+降至\s*0|使其生命值降至\s*0)/u.test(l)&&
+      !/(?:如果|本会|试图|可能|尚未|没有)/u.test(l)));
+   if(!target)continue;
+   const key='wow13-blood-kill:'+id+':'+state.世界与场景?.经过天数+':'+state.世界与场景?.当前地点+':'+before.当前遭遇.回合数+':'+(target.来源资产实例??target.名称);
+   if(Object.hasOwn(log.已结算,key))continue;
+   log.已结算[key]=true;
+   state=replacePartyActor(state,id,wow13GrantBloodRune(actor));
+ }
+ return state;
+}
+function wow13RuneOffense(actor,slot,row){
+ if(!wow13MartialRoute(actor,5302,3)||!slot.startsWith('近战'))return '';
+ const rune=actor?.玩家职业专精?.黑锋符文, item=wow13RuneItem(actor,rune);
+ if(!item)return '';
+ if(rune.符文==='冰霜')return '冰霜：此人武器攻击的寒冷伤害忽略抗性；只有轻型特性授予的额外攻击命中才额外1d4寒冷（非每击）。';
+ if(rune.符文==='邪恶'){
+   const same=wow13RuneInstance(row)&&wow13RuneInstance(row)===wow13RuneInstance(item);
+   const heavy=/重型/u.test(gear13Rule(row)?.traits??'')||gear13Definition(row).heavy===true;
+   const bonus=same&&heavy?'这件已刻印重型武器每回合首次命中额外 '+Math.max(1,combatAbilityModifier(gearAbility(actor,'魅力')))+' 黯蚀。':'';
+   return '邪恶：此人武器攻击的黯蚀伤害忽略抗性。'+bonus;
+ }
+ return '';
+}
+
+const wow13HorsemanMark='魔兽·天启骑士化身';
+function wow13RuneOption(actor,line){
+ const actual=actor?.玩家职业专精?.黑锋符文;
+ if(actor?.状况?.some(x=>x.名称===wow13HorsemanMark)&&wow13MartialRoute(actor,5302,20)){
+   const named=['鲜血','冰霜','邪恶'].filter(s=>String(line??'').includes(s));
+   return named.length===1?named[0]:null;
+ }
+ if(!wow13RuneItem(actor,actual)||!['鲜血','冰霜','邪恶'].includes(actual.符文))return null;
+ const named=['鲜血','冰霜','邪恶'].filter(s=>String(line??'').includes(s));
+ return !named.length||named.length===1&&named[0]===actual.符文?actual.符文:null;
+}
+function wow13HorsemanActivate(actor,state) {
+ const start=state.当前遭遇?.战斗中?state.当前遭遇?.回合数:null;
+ if(!actor||actor.状况?.some(x=>x.名称===wow13HorsemanMark))return actor;
+ return {...actor,状况:[...(actor.状况??[]),{
+   名称:wow13HorsemanMark,来源:'天启骑士化身',结束:Number.isInteger(start)&&start>=1?'第几回合':'DM确认',
+   ...(Number.isInteger(start)&&start>=1?{回合:start+100}:{}),
+   说明:'10分钟；使用符文能量／符文掌控时可明确任选鲜血、冰霜、邪恶之一。四环位可恢复符文掌控。'
+ }]};
+}
+function wow13HorsemanRefill(actor,event,clause,player) {
+ if(!wow13MartialRoute(actor,5302,20)||event?.资源类型!=='法术位'||event.数量!==1||!clause)return null;
+ const line=clause.body, active=actor.状况?.some(x=>x.名称===wow13HorsemanMark);
+ if(!/(?:恢复|重置|充能)/u.test(line)||!/(?:消耗|用掉|耗费)/u.test(line)||
+    /(?:如果|可能|准备|试图|未能|未消耗|没有|尚未)/u.test(line))return null;
+ const names=event.角色==='主角'?['主角','你',actor.姓名]:[event.角色,actor.姓名];
+ if(!names.some(n=>n&&line.trim().startsWith(n))||event.角色!=='主角'&&!names.some(n=>n&&String(player??'').includes(n)))return null;
+ if(event.资源==='五环'&&/五环/u.test(line)&&/天启骑士化身/u.test(line)&&/天启骑士化身/u.test(player??''))
+   return wow13MartialNames.horseman;
+ if(event.资源==='四环'&&active&&/四环/u.test(line)&&/符文掌控/u.test(line)&&/符文掌控/u.test(player??''))
+   return wow13MartialNames.mastery;
+ return null;
+}
+
+const bg3Rc1BloodRites=Object.freeze([
+ ['烈焰血仪','火焰',2],['冻结血仪','寒冷',2],['风暴血仪','闪电',2],['死亡血仪','暗蚀',14],['神谕血仪','心灵',14],['轰鸣血仪','雷鸣',14]
+]);
+function bg3Rc1BloodDie(level){return level>=17?10:level>=11?8:level>=5?6:4;}
+function bg3Rc1BloodOptions(a){
+ const n=a?.职业等级?.血猎手?.等级??0;
+ return bg3Rc1BloodRites.filter(([name,kind,rank])=>n>=rank&&a.已掌握法术与特性?.includes(name));
+}
+function bg3Rc1BloodEffect(a,row){
+ if(!row?.实例ID)return [];
+ const tag='RC1猩红仪式:'+row.实例ID;
+ const effect=(a?.状况??[]).find(x=>x.名称==='猩红仪式'&&x.来源===tag&&x.结束==='短休');
+ const rite=bg3Rc1BloodOptions(a).find(([n])=>n===effect?.说明);
+ return rite?['1d'+bg3Rc1BloodDie(a.职业等级.血猎手.等级)+' '+rite[1]]:[];
+}
+function bg3Rc1BloodCommit(actor,row,rite,roll,state){
+ if(!row?.实例ID||!bg3Rc1BloodOptions(actor).some(x=>x[0]===rite)||bg3Rc1BloodEffect(actor,row).length)throw Error('须为自己尚无血仪的实际在手武器，且已学会所选血仪。');
+ const hp=actor.生命值;
+ const die=bg3Rc1BloodDie(actor.职业等级.血猎手.等级);
+ if(!hp||hp.当前<=die)throw Error('生命不足以安全激活（本卡适配：不允许在装备菜单将自己降至0）。');
+ const round=state?.当前遭遇?.战斗中?state.当前遭遇.回合数:0, bonus='猩红仪式·本回合附赠动作';
+ if(round&&(actor.状况??[]).some(x=>x.名称===bonus&&x.回合>=round))throw Error('本轮已经用附赠动作发起猩红仪式。');
+ const paid=roll(die);
+ if(!Number.isInteger(paid)||paid<1||paid>die)throw Error('血仪骰面无效。');
+ const effect={名称:'猩红仪式',来源:'RC1猩红仪式:'+row.实例ID,结束:'短休',说明:rite};
+ return {actor:{...actor,生命值:{...hp,当前:hp.当前-paid},状况:[...(actor.状况??[]),effect,
+   ...(round?[{名称:bonus,来源:'本卡适配',结束:'第几回合',回合:round,说明:'本轮已用附赠动作。'}]:[])]},paid};
+}
+
 function gearAttack(actor,slot,companionName) {
-  const rule = stockRule(actor.穿戴?.[slot]?.名称);
+  slot=gear13AttackSlot(slot);
+  if(!gear13ActiveSlot(actor,slot))return;
+  const row=gear13Row(actor,slot), def=gear13Definition(row);
+  const rule=gear13Rule(row,actor);
+  const offhand=slot.endsWith('副手');
   if (!rule?.dice) return;
   const stats = equippedBonuses(actor);
   const options = rule.stat === '灵巧' ? ['力量','敏捷'] : [rule.stat];
@@ -4461,20 +6116,26 @@ function gearAttack(actor,slot,companionName) {
   const mod = Math.floor(((gearAbility(actor,key) ?? 10)-10)/2);
   const proficient = growthProficiency(actor.等级);
   const profile = equipmentTraining(actor,companionName);
-  const training = weaponTrainingStatus(actor,actor.穿戴[slot],profile);
-  const mode = ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
-  const baseHit = mod+(rule.magic ?? 0)+(rule.hit ?? 0)+Number(Boolean(statusPresent(actor,'锋锐整备')));
+  const training = weaponTrainingStatus(actor,row,profile);
+  const mode = bg3WowBloodiedAttack(actor,'武器攻击') ? gearCheckMode(actor,'武器攻击','常规',key) : ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
+  const dynamic=gear13Dynamic(actor);
+  const baseHit = mod+(rule.magic ?? 0)+(rule.hit ?? 0)+dynamic.hit+Number(Boolean(statusPresent(actor,'锋锐整备')));
   const hit = baseHit + (training === 'trained' ? proficient : 0);
-  const die = rule.two && !actor.穿戴.副手 ? rule.two : rule.dice;
-  const base = (rule.magic ?? 0)+(rule.bow ? stats.bowDamage : slot==='远程' ? 0 : stats.meleeDamage);
-  const amount = base+(slot==='副手' ? Math.min(0,mod) : mod);
-  const extra = [rule.extra,...stats.extra].filter(Boolean);
+  const die = rule.two && !offhand && !gear13Row(actor,slot.replace('主手','副手')) ? rule.two : rule.dice;
+  const base = (rule.magic ?? 0)+(rule.damage??0)+dynamic.damage+(rule.bow ? stats.bowDamage : slot.startsWith('远程') ? 0 : stats.meleeDamage);
+  const firearm = def.category==='火器' || weaponFamilies[gear13StockId(row)]==='火器';
+  const gunslinger = actor.职业等级?.枪手?.等级??0;
+  const overkill = gunslinger>=11 && slot.startsWith('远程');
+  const firearmUsesNoMod=firearm&&gunslinger>0&&gunslinger<11;
+  const damageMod = firearmUsesNoMod ? 0 : mod;
+  const amount = base+(!offhand||overkill?damageMod:Math.min(0,damageMod));
+  const extra = [...new Set([rule.extra,...stats.extra,...(bg3GearAttuned(actor,row)?gear13List(def.effects?.extra).filter(gear13ExtraValid):[]),...wow13MartialAttackExtras(actor,slot),...bg3Rc1BloodEffect(actor,row),...(overkill&&!firearm&&(!offhand||mod<0)?['1d8 '+rule.kind]:[])].filter(Boolean))];
   const damage = die+(amount ? bonusLabel(amount):'')+' '+rule.kind+(extra.length ? ' + '+extra.join(' + '):'');
   return {key,hit:training === 'unknown' ? null : hit,training,mode,damage,die,amount,extra,
     summary:key+' · '+(training === 'unknown' ? '基础命中 '+bonusLabel(baseHit)+'（熟练待确认）' :
       '命中 '+bonusLabel(hit)+(training === 'trained' ? '（熟练）' : '（未熟练）'))+
-    (mode === '劣势' ? ' · 攻击劣势' : '')+' · 伤害 '+damage+
-    (rule.pair ? '；附赠副手另判命中，基础 '+die+bonusLabel(base+Math.min(0,mod)):'')};
+    (mode === '常规' ? '' : ' · 攻击'+mode)+' · 伤害 '+damage+
+    (rule.pair ? '；附赠副手另判命中，基础 '+die+bonusLabel(base+(overkill?damageMod:Math.min(0,damageMod))):'')+(wow13RuneOffense(actor,slot,row)?' · '+wow13RuneOffense(actor,slot,row):'')};
 }
 
 function gearPassiveText(actor) {
@@ -4489,19 +6150,22 @@ function gearPassiveText(actor) {
   if (effects.bowDamage) lines.push('弓弩伤害 +'+effects.bowDamage);
   if (effects.meleeDamage) lines.push('近战伤害 +'+effects.meleeDamage);
   if (statusPresent(actor,'巨人之力')) lines.push('有效力量 '+gearAbility(actor,'力量'));
-  if (effects.spell && actor.六维属性) {
+  if ((effects.spell||gear13Dynamic(actor).spellDC) && actor.六维属性) {
     const casting = {法师:'智力',奇械师:'智力',灵能师:'智力',死灵领主:'智力',
-      牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力'};
+      牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力',
+      ...(actor.职业等级?.武僧?.等级>=3&&gearRuleKey(actor.职业等级.武僧.子职)==='秘术宗'?{武僧:'感知'}:{}),
+      ...(actor.职业等级?.地狱骑士?.等级>=3&&['契约建筑师','筑灭师'].includes(gearRuleKey(actor.职业等级.地狱骑士.子职))?{地狱骑士:'魅力'}:{})};
     const keys = new Set(Object.keys(actor.职业等级 ?? {}).map(key=>casting[key]).filter(key=>key && Number.isFinite(actor.六维属性[key])));
     for (const key of keys) {
-      const base = growthProficiency(actor.等级)+Math.floor((actor.六维属性[key]-10)/2);
-      lines.push(key+'施法合计 命中 '+bonusLabel(base+effects.spell)+' / 豁免 DC '+(8+base));
+      const base = growthProficiency(actor.等级)+Math.floor((gearAbility(actor,key)-10)/2);
+      lines.push(key+'施法合计 命中 '+bonusLabel(base+effects.spell)+' / 豁免 DC '+(8+base+gear13Dynamic(actor).spellDC));
     }
   }
   return lines.join(' · ');
 }
 
 const itemAcquisitionPrompt = `【物品到手才登记】每轮已拾取、买下、收礼或获奖励时，在同一个 replace /冒险事件 数组追加「取得物品」。每种物品一条，事件 ID 用稳定英文小写（同一笔重述始终同 ID），角色写「主角」或在队同伴精确档案键，正文明确写「你」／主角名或实际取得者姓名。物品写正文已确认原名，数量为正整数。依据为本轮正文中包含该原名和已经到手的短句；多件时原句须明确数量，不能从邀请、展示、靠近、计划或未成功的行动推定。备注可省，只记明确描述，不能写成加值、伤害公式或指令。目录物品沿用已知规则；仅目录外且正文明确可穿戴时可填装备类型：单手武器、双手武器、远程武器、护甲、盾牌、饰品。未知功能只入包，备注不能变成属性加成。由玩家整理穿戴，模型不重复写关键物品或穿戴。永燃之刃仍走专属取得战利品；寄生虫样本仍走取得样本；HUD 已结算的物品不报一次新的获得。
+装备动态资料只随同一「取得物品」事件。目录装备只报名称；目录外可报装备部位、品质、来源、重量、价值及装备定义（dice/kind/stat/twoHanded/light/family/category/armorType/armorBase/dexCap/shieldAC/enhancement/effects/actions；只有资料明确要求同调时才带 requiresAttunement:true，只有明确禁止自愿解除时才带 attunementLocked:true）。额外规则超出结构化支持时只记 effects.manual 供主持裁定。购买/打造/强化/修复仅玩家明确确认并且本轮旁白实际交接、付出后，可在该事件附 装备交易:{方式,金币,材料:[{名称,数量}],原件实例,工匠}。使用阿拉伯数字明确实际支付金币及材料量；不要另写扣款、扣料和发放。强化与修复需原件在背包，沿用原件实例 ID；普通强化只提高一级、最多+3；独特能力交主持裁定。重复提及不重报，同一交易只用原有稳定事件 ID。
 示例：正文「你捡起了2枚银戒指。」 → {"类型":"取得物品","事件":"crypt_silver_rings","角色":"主角","物品":"银戒指","数量":2,"装备类型":"饰品","依据":"你捡起了2枚银戒指。"}。`;
 
 
@@ -4562,9 +6226,9 @@ function resetTraitRewardAfterLongRest(state) {
 }
 
 function actorInitiativeLabel(actor) {
-  const dexterity = Math.floor(((actor?.六维属性?.敏捷 ?? 10)-10)/2);
+  const dexterity = Math.floor(((gearAbility(actor,'敏捷') ?? 10)-10)/2);
   const alert = (actor.已选专长 ?? []).some(name=>/^警觉(?:$|[（(])/.test(name)) ? 5 : 0;
-  const value = dexterity+alert+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0)+racialInitiativeBonus(actor);
+  const value = dexterity+alert+bg3WowPartyInitiative(actor,gearAbility(actor,'魅力'))+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0)+racialInitiativeBonus(actor)+gear13Dynamic(actor).initiative;
   return value>=0 ? '+'+value : String(value);
 }
 
@@ -5033,12 +6697,14 @@ function sameEquipmentStack(a,b) {
 }
 
 function actorHasStoryProtection(worn,gear) {
-  return ['护甲','副手'].some(slot => {
-    const item = inventoryEquipment(gear,worn[slot]);
-    return item?.narrativeGear && (item.type === '护甲' || item.type === '盾牌');
-  });
+  for(const slot of ["护甲","近战副手","远程副手"]){
+    const row=gear13Row({穿戴:worn},slot); if(!row)continue;
+    const d=gear13Definition(row), id=gear13StockId(row), item=inventoryEquipment(gear,row);
+    if(slot==="护甲" && !armorTypes[id] && !gear13Int(d.armorBase,1,25) && item?.narrativeGear)return true;
+    if(slot!=="护甲" && (row.装备类型==="盾牌"||item?.type==="盾牌") && !shieldIds.has(id) && !gear13Int(d.shieldAC,1,10))return true;
+  }
+  return false;
 }
-
 function equipmentSlot(item) {
   if (item.narrativeGear) return item.slot;
   if (item.slot === '盾牌') return '副手';
@@ -5064,13 +6730,131 @@ function offhandOccupied(actor,gear) {
 }
 
 function equipmentAc(actor, gear, worn) {
-  const entries = Object.values(worn).map(row => inventoryEquipment(gear,row));
-  if (entries.some(item => !item)) return null;
-  // Narrative equipment has no authoritative numeric rule. Only catalog entries change AC.
-  return openingArmorClass(Object.keys(actor.职业等级 ?? {})[0],actor.六维属性 ?? {},[...new Set(entries.filter(item=>!item.narrativeGear).map(item => item.id))],actor.种族);
+  const view={...actor,穿戴:worn};
+  const rows=gear13Rows(view);
+  const dex=gearAbility(view,'敏捷')??10, dexMod=combatAbilityModifier(dex);
+  const score=Object.fromEntries(gear13Abilities.map(key=>[key,gearAbility(view,key)]));
+  const shield=rows.find(([,r])=>shieldIds.has(gear13StockId(r)) || gear13Int(gear13Definition(r).shieldAC,1,10));
+  const baseIds=shield&&shieldIds.has(gear13StockId(shield[1]))?[gear13StockId(shield[1])]:shield?['ar_shield']:[];
+  const armor=gear13Row(view,'护甲'), def=gear13Definition(armor), armorId=gear13StockId(armor);
+  const className=Object.keys(actor.职业等级??{})[0];
+  if(armorId&&armorTypes[armorId])baseIds.push(armorId);
+  let standard=openingArmorClass(className,score,baseIds,actor.种族);
+  const bravado=actor.职业等级?.地狱骑士?.等级>=2&&(actor.已掌握法术与特性??[]).some(name=>
+    /^(?:战斗风格：|战斗精通：)?傲慢(?:（战斗精通）|（Bravado）| \(Bravado\))?$/u.test(name));
+  if(!armor&&bravado)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));
+  // A typed armor defines one base, never stacks with natural or class unarmored defense.
+  if(armor&&gear13Int(def.armorBase,1,25)) {
+    const cap = def.armorType==='重甲'?0:Number.isInteger(def.dexCap)?Math.max(0,Math.min(10,def.dexCap)):def.armorType==='中甲'?2:10;
+    standard=def.armorBase+(def.armorType==='重甲'?0:Math.min(cap,dexMod))+(shield?2:0)+(racialAcRules(actor.种族).bonus??0);
+  }
+  if(shield)standard+=(gear13Int(gear13Definition(shield[1]).shieldAC,1,10)||2)-2;
+  const ward=new Set(rows.filter(([,r])=>bg3GearAttuned(view,r)).map(([,r])=>gear13StockId(r)).filter(id=>acBonusIds.has(id)));
+  const armorExtra=armor&&bg3GearAttuned(view,armor)?gear13Int(def.enhancement,1,3):0;
+  const shieldExtra=shield&&bg3GearAttuned(view,shield[1])?gear13Int(gear13Definition(shield[1]).enhancement,1,3):0;
+  return Math.max(1,Math.min(35,Math.max(standard+ward.size+armorExtra+shieldExtra+gear13Dynamic(view).ac,Number(bg3RcHas(actor,"守望格挡下限")?.说明)||0)));
 }
 
-function openingEquipment(inventory, gear, selectedIds, actor) {
+
+// Bound main-worldbook projection only. This never writes MVU, turns, preferences, or book files.
+function gear13PromptState(state, input, catalog) {
+  const text=typeof input==='string'?input.slice(0,5000).normalize('NFKC').toLowerCase():'';
+  const cut=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+  const protectedFields=new Set(['关键物品','穿戴','装备次数','启用武器组']);
+  const compact=(actor, owner, present)=>{
+    if(!actor||typeof actor!=='object')return actor;
+    const next=Object.fromEntries(Object.entries(actor).filter(([k])=>!protectedFields.has(k)));
+    if(!present)return next;
+    const raw=Array.isArray(actor.关键物品)?actor.关键物品:[];
+    const matches=[];
+    for(let i=0;i<raw.length&&matches.length<6;i++){
+      const row=raw[i];const name=cut(row?.名称,120);
+      if(name.length<2||!text.includes(name.normalize('NFKC').toLowerCase()))continue;
+      matches.push({索引:i,名称:name,数量:row.数量,...(row.实例ID?{实例ID:row.实例ID}:{}),...(row.装备部位?{装备部位:row.装备部位}:{})});
+    }
+    if(matches.length)next.相关背包条目=matches;
+    const view=gear13ProjectActor(actor,catalog,owner);
+    const stats=effectiveGearStats(view,catalog);
+    const activeSlots=Object.entries(view.穿戴??{}).filter(([slot,row])=>row?.名称&&gear13Core.BATTLE_SLOTS.includes(slot)&&
+      (!/^(近战|远程)/u.test(slot)||slot.startsWith(stats.weaponGroup)));
+    next.生效穿戴=Object.fromEntries(activeSlots.map(([slot,row])=>[slot,cut(row.名称,120)]));
+    next.装备投影={AC:stats.ac,属性:stats.ability,先攻:stats.initiative,移动力:stats.movement,法术:stats.spell,
+      可用装备技能:(stats.active??[]).filter(x=>(x.remaining??x.剩余??1)>0).slice(0,8).map(x=>({名称:cut(x.name??x.名称,90),剩余:x.remaining??x.剩余??null})),
+      抗性:stats.resistances.slice(0,10),免疫:stats.immunities.slice(0,10)};
+    return next;
+  };
+  return {...state,主角:compact(state.主角,'主角',true),同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{})
+    .map(([name,actor])=>[name,compact(actor,name,['在队','随行'].includes(actor.位置))]))};
+}
+function gear13RewriteBoundProjection(lores, book, state, input, catalog) {
+  if(!state?.主角)return;
+  for(const [i,e] of (lores.characterLore??[]).entries()){
+    if(e?.world!==book||e.disable||Number(e.uid)!==1003||e.comment!=='[状态投影] 当前跑团状态')continue;
+    const id=e.source_id??e.extensions?.source_id??e.extra?.source_id;
+    if(id&&id!=='WB-CORE-03')continue;
+    if(!e.content?.includes('{{get_message_variable::stat_data}}'))continue;
+    const next=gear13PromptState(state,input,catalog);
+    lores.characterLore[i]={...e,content:e.content.replace('{{get_message_variable::stat_data}}',()=>JSON.stringify(next))+
+      '\n装备投影只列当前有效状态和相关背包索引。未显示不等于物品丢失；索引仍指原背包。队友的装备状态不代表角色知道其详情。'};
+  }
+}
+
+
+function gear13ProjectActor(raw,gear,owner,occupiedIds) {
+  // A legacy save with no explicit wear keeps the state's old inference rules.
+  // This is a view only; no previous floor is rewritten during import/render.
+  const seed=raw.穿戴 ? raw : {...raw,...legacyOpeningEquipment(raw.关键物品??[],Array.isArray(gear)?gear:gear?.adventureEquipment??gear?.weaponsAndArmor??[])};
+  const charged=typeof gear13CarryLegacyCharges==='function'?gear13CarryLegacyCharges(seed):seed;
+  const next=gear13Core.normalizeActor(charged,{owner,catalog:gear,occupiedIds});
+  if (owner) return next;
+  // Generic visual/use projections don't know the actor key. Keep original IDs
+  // and defer granting new durable IDs to authorized operations.
+  const known=new Set([...(raw.关键物品??[]),...Object.values(raw.穿戴??{})].map(r=>r?.实例ID).filter(Boolean));
+  const hide=(row)=> {
+    if(!row?.实例ID||known.has(row.实例ID)) return row;
+    const {实例ID:_ephemeral,...item}=row;
+    return item;
+  };
+  return {...next,穿戴:Object.fromEntries(Object.entries(next.穿戴??{}).map(([slot,row])=>[slot,hide(row)])),
+    关键物品:(next.关键物品??[]).map(hide)};
+}
+function openingEquipment(inventory,gear,selectedIds,actor,owner) {
+  if (!selectedIds) return legacyOpeningEquipment(inventory,gear,selectedIds,actor);
+  const isCustom=row=>row?.装备定义&&!row.目录ID;
+  const original=legacyOpeningEquipment(inventory.filter(row=>!isCustom(row)),gear,selectedIds,actor);
+  original.关键物品.push(...inventory.filter(isCustom));
+  let actors={ [owner??'主角']:gear13ProjectActor(original,gear,owner??'主角') };
+  const key=owner??'主角';
+  for(const id of selectedIds) {
+    const current=actors[key];
+    const already=Object.values(current.穿戴).some(item=>gear13Core.resolveItem(item,gear)?.id===id);
+    if(already) continue;
+    const row=current.关键物品.find(item=>gear13Core.resolveItem(item,gear)?.id===id);
+    if(!row?.实例ID) continue;
+    for(const slot of gear13Core.allowedSlots(row,gear)) {
+      if(current.穿戴[slot]) continue;
+      try {actors=gear13Core.transactEquipment(actors,{op:'equip',owner:key,slot,instanceId:row.实例ID},{catalog:gear});break;}
+      catch { /* e.g. alternate offhand currently occupies both hands */ }
+    }
+  }
+  const next=owner?actors[key]:gear13ProjectActor(actors[key],gear,undefined);
+  if(owner)return {穿戴:next.穿戴,关键物品:next.关键物品};
+  const inputIds=new Set(inventory.map(row=>row?.实例ID).filter(Boolean));
+  const defer=row=>{
+     if(!row?.实例ID||inputIds.has(row.实例ID))return row;
+     const {实例ID:_ephemeral,...item}=row;
+     return item;
+  };
+  return {穿戴:Object.fromEntries(Object.entries(next.穿戴).map(([slot,row])=>[slot,defer(row)])),关键物品:next.关键物品.map(defer)};
+}
+function equipmentView(actor,gear) {
+  const view=gear13ProjectActor(actor,gear);
+  const wear=view.穿戴??{};
+  const legacyCheck=legacyEquipmentView(actor,gear).护甲待确认;
+  return {穿戴:wear,关键物品:view.关键物品??[],启用武器组:view.启用武器组,
+    护甲待确认:Boolean(legacyCheck||actor.护甲待确认)};
+}
+function legacyOpeningEquipment(inventory, gear, selectedIds, actor) {
   const worn = {};
   const indexBySlot = new Map();
   const selectedOrder = selectedIds ? [...inventory.keys()].sort((a,b) => {
@@ -5102,11 +6886,11 @@ function openingEquipment(inventory, gear, selectedIds, actor) {
   return { 穿戴:worn,关键物品:bag.filter(row => row.数量 > 0) };
 }
 
-function equipmentView(actor, gear) {
+function legacyEquipmentView(actor, gear) {
   if (actor.穿戴) return { 穿戴:actor.穿戴,关键物品:actor.关键物品 ?? [],
     护甲待确认:actorHasStoryProtection(actor.穿戴,gear) ||
       Boolean(actor.护甲待确认 && equipmentAc(actor,gear,actor.穿戴) !== actor.护甲等级) };
-  const projected = openingEquipment(actor.关键物品 ?? [],gear);
+  const projected = legacyOpeningEquipment(actor.关键物品 ?? [],gear);
   return { ...projected,护甲待确认:equipmentAc(actor,gear,projected.穿戴) !== actor.护甲等级 };
 }
 
@@ -5144,7 +6928,7 @@ function changeEquipment(actor, gear, slot, selected) {
 function openingWornAc(actor,gear) { return equipmentAc(actor,gear,actor.穿戴); }
 
 function temporaryGearArmor(actor) {
-  return (statusPresent(actor,'加速') ? 2 : 0) + (statusPresent(actor,'护盾术') ? 5 : 0) + (statusPresent(actor,'信仰之盾') ? 2 : 0);
+  return (statusPresent(actor,'加速') ? 2 : 0) + (statusPresent(actor,'护盾术') ? 5 : 0) + (statusPresent(actor,'信仰之盾') ? 2 : 0) + (statusPresent(actor,'魔兽·恶魔变形·复仇')?2:0);
 }
 
 function equipmentArmorBreakdown(actor,gear) {
@@ -5158,6 +6942,7 @@ function equipmentArmorBreakdown(actor,gear) {
 }
 
 function equipmentAfterLevelUp(before,after,gear) {
+  after=gearReconcileVitals(before,after,Object.hasOwn(after,'生命状态')?'生命状态':'状态');
   if (!before.穿戴 || equipmentView(before,gear).护甲待确认) return after;
   const oldAc = equipmentAc(before,gear,before.穿戴);
   const newAc = equipmentAc(after,gear,before.穿戴);
@@ -5217,12 +7002,12 @@ function loadoutLines(actor, catalog, companionName) {
   actor = {...actor,穿戴:worn};
   const training = gearTrainingText(actor);
   const lines = training ? [training] : [];
-  for (const [slot,row] of Object.entries(worn)) {
+  for (const [slot,row] of gear13Rows(actor)) {
     const item = catalogItem(catalog.weaponsAndArmor,row.名称);
-    if (!item) continue;
-    const r = stockRule(row.名称);
+    if (!item && !row.装备定义) continue;
+    const r = gear13Stock(row);
     const used = r?.active && statusPresent(actor,r.active+'已用');
-    lines.push(slot+' · '+row.名称+'：'+itemBenefit(item,worn)+(used ? '（本次长休前已用）':''));
+    lines.push(slot+' · '+row.名称+'：'+(item ? itemBenefit(item,worn) : [row.装备部位,row.装备类型].filter(Boolean).join(" · "))+(used ? '（本次长休前已用）':''));
     const attack = gearAttack(actor,slot,companionName);
     if (attack) lines.push(slot+'攻击合计：'+attack.summary);
   }
@@ -5230,6 +7015,17 @@ function loadoutLines(actor, catalog, companionName) {
   if (temporary && actor.护甲等级) lines.push('当前总 AC '+(actor.护甲等级+temporary)+'（含临时 +'+temporary+'）');
   const totals = gearPassiveText(actor);
   if (totals) lines.push('装备与状态合计（勿重复添加）：'+totals);
+  const g=effectiveGearStats(actor,catalog.weaponsAndArmor);
+  const d=gear13Dynamic(actor);
+  for(const [k,v] of Object.entries(d.ability))if(v||d.fixed[k])lines.push(k+"有效值 "+g.ability[k]);
+  for(const [k,v] of Object.entries(d.fixed))if(v&&!Object.hasOwn(d.ability,k))lines.push(k+"有效值 "+g.ability[k]);
+  if(d.ac)lines.push("装备护甲已计入 AC："+g.ac);
+  if(d.initiative)lines.push("有效先攻 "+bonusLabel(g.initiative));
+  if(g.movementBonus)lines.push("装备移动力调整 "+bonusLabel(g.movementBonus)+" 米");
+  if(g.resistances.length)lines.push("抗性 "+g.resistances.join("、")+"：采用每种类型最终伤害，减半向下取整，勿重复折减；明确记录减免前数值时可附冒险事件 装备承伤（事件、角色、依据=正文明确受伤短句、伤害=减免前整数、伤害类型），不能用实际伤害填原伤");
+  if(g.immunities.length)lines.push("免疫 "+g.immunities.join("、")+"：对应类型最终伤害为零；需要程序核对时使用装备承伤事件及明确减免前数值");
+  g.active.forEach(a=>lines.push("装备技能 "+a.name+"（"+a.remaining+"/"+a.max+"，"+a.recovery+"恢复）"+(a.mode==="治疗"?"：恢复自身 "+a.amount+" HP":a.description?"："+a.description:"")));
+  if(g.manual.length)lines.push("装备 DM 裁定："+g.manual.join("；"));
   return lines;
 }
 
@@ -5491,14 +7287,40 @@ function resetActorEffects(actor, long) {
   return next;
 }
 
+function bg3AuditSorceryRest(actor,previous,mode){
+ const level=actor?.职业等级?.术士?.等级;
+ if(!actor||!Number.isInteger(level)||level<5||['等待重塑','永久死亡'].includes(actor.职业巫妖化?.阶段))return actor;
+ const source=previous?.职业资源, target=actor.职业资源??{};
+ const points=target.术法点, prior=source?.术法点??points;
+ if(!points||!prior||!Number.isInteger(points.上限)||!Number.isInteger(prior.剩余))return actor;
+ const used=source?.术法复苏?.剩余??(target.术法复苏?.剩余??1);
+ if(mode==='long')return {...actor,职业资源:{...target,术法复苏:{上限:1,剩余:1,恢复:'长休'}}};
+ const before=Math.max(0,Math.min(prior.剩余,points.上限));
+ const base=Math.min(Number.isInteger(points.剩余)?Math.max(0,points.剩余):before,before);
+ const amount=mode==='short'&&used>0?Math.min(points.上限-base,Math.floor(level/2)):0;
+ if(!amount&&target.术法复苏?.剩余===(used>0?1:0)&&base===points.剩余)return actor;
+ return {...actor,职业资源:{...target,术法点:{...points,剩余:base+amount},术法复苏:{上限:1,剩余:amount||!used?0:1,恢复:'长休'}}};
+}
 function effectAfterTurn(actor,previous,state,before,message,reply) {
+  if(previous){const carry=(previous.状况??[]).filter(x=>x.名称==='猩红仪式'&&String(x.来源).startsWith('RC1猩红仪式:')); const statuses=(actor.状况??[]).filter(x=>!String(x.来源).startsWith('RC1猩红仪式:'));if(carry.length||statuses.length!==(actor.状况??[]).length)actor={...actor,状况:[...statuses,...carry]};}
   const afterFight = state.当前遭遇;
   const priorFight = before.当前遭遇;
   const long = state.世界与场景.经过天数 > before.世界与场景.经过天数 &&
     state.世界与场景.短休剩余 === 2 && state.世界与场景.时间段 === '清晨';
   const short = state.世界与场景.短休剩余 < before.世界与场景.短休剩余;
 
-  if (long) return resetActorTraitCharges(resetActorEffects(!priorFight?.战斗中&&!afterFight?.战斗中&&bg3Race.acknowledgedRest('长休',message,reply)?bg3Race.sync(actor,actor,'长休'):actor,true));
+  const safeRest=(k)=>!priorFight?.战斗中&&!afterFight?.战斗中&&bg3Race.acknowledgedRest(k,message,reply);
+  if(long&&safeRest('长休'))actor=bg3RcRest(actor,previous,'long');
+  else if(short&&safeRest('短休'))actor=bg3RcRest(actor,previous,'short');
+  if(long&&safeRest('长休'))actor=bg3KhRest(bg3Shaman13.rest(actor,true),state.世界与场景.经过天数);
+  if(short&&safeRest('短休'))actor=bg3Shaman13.rest(actor,false);
+  if(long&&safeRest('长休'))actor=bg3AuditSorceryRest(actor,previous,'long');
+  else if(short)actor=bg3AuditSorceryRest(actor,previous,safeRest('短休')&&/术法复苏|术法复原/u.test(message??'')&&!/不(?:用|使用|触发)|不用术法/u.test(message??'')&&/术法复苏|术法复原/u.test(reply??'')?'short':'pass');
+  if(long&&safeRest('长休'))actor=wow13ClearMetaAfterRest(wow13MartialSyncPools(gear13RecoverActions(actor,'长休'),actor,true));
+  if(short&&safeRest('短休'))actor=wow13ClearMetaAfterRest(actor);
+  if(short&&safeRest('短休'))actor=gear13RecoverActions(actor,'短休');
+  if(afterFight?.战斗中&&priorFight?.战斗中&&afterFight.回合数>priorFight.回合数)actor=gear13RecoverActions(actor,'回合');
+  if (long) return wow13MetaPruneHp(actor,resetActorTraitCharges(resetActorEffects(!priorFight?.战斗中&&!afterFight?.战斗中&&bg3Race.acknowledgedRest('长休',message,reply)?bg3Race.sync(actor,actor,'长休'):actor,true)));
   if (short) {
     const rested = resetActorEffects(!priorFight?.战斗中&&!afterFight?.战斗中&&bg3Race.acknowledgedRest('短休',message,reply)?bg3Race.sync(actor,actor,'短休'):actor,false);
     return rested.状况?.some(item=>item.名称==='锋锐整备') ?
@@ -5520,14 +7342,18 @@ function effectAfterTurn(actor,previous,state,before,message,reply) {
       Math.max(0,(previous.生命值.临时 ?? 0)-(actor.生命值.临时 ?? 0));
     if (damaged) concentration = { ...concentration,待豁免DC:Math.max(concentration.待豁免DC ?? 0,10,Math.floor(damaged/2)) };
   }
-  return { ...actor,状况:effects,专注:concentration ?? null };
+  return wow13MetaPruneHp(actor,{ ...actor,状况:effects,专注:concentration ?? null });
 }
 
 function applyActorEvent(state,event,before,message,reply) {
+  if((event.类型==='添加状态'||event.类型==='结束状态')&&(event.名称===bg3WowPartyBrewStatus||event.来源===bg3WowPartyBrewOrigin||event.来源===bg3WowPartyShapeOrigin||/^联动·(?:猎豹|熊)形态$/u.test(event.名称??'')))return state;
+  if(event.类型==='添加状态'&&bg3Shaman13.condition(state,event.角色,event.名称,false))return state;
+
   const actor = activePartyActor(state,event.角色);
   if (!actor) return state;
+  if(event.名称===wow13HorsemanMark)return state;
   const old = actor.状况 ?? [];
-  if (['微储已用','解毒已用','止血已用','锋锐整备'].includes(event.名称)) return state;
+  if (wow13CasterMark.test(event.名称??'') || /^魔兽·恶魔变形·/.test(event.名称??'') || ['微储已用','解毒已用','止血已用','锋锐整备'].includes(event.名称)) return state;
   let next;
   switch (event.类型) {
     case '添加状态': {
@@ -6454,7 +8280,7 @@ function adventureStatePrompt(state,catalog,action = '') {
   const lines = [['主角',state.主角],...Object.entries(state.同伴档案 ?? {}).filter(([,actor]) => actor.位置 === '在队')]
     .map(([name,actor]) => {
       const racial = racialPromptSummary(actor);
-      const initiative = hasActorTrait(actor,'trait_battle_scarred') || racialInitiativeBonus(actor) > 0 ? '先攻修正 '+actorInitiativeLabel(actor) : '';
+      const initiative = bg3WowPartyOutlaw(actor) || hasActorTrait(actor,'trait_battle_scarred') || racialInitiativeBonus(actor) > 0 ? '先攻修正 '+actorInitiativeLabel(actor) : '';
       const equipment = Object.entries(actor.穿戴 ?? {}).filter(([,row]) => !catalog || !catalogItem(catalog.weaponsAndArmor,row.名称)).map(([slot,item]) => slot+' '+item.名称).join('、');
       const rules = catalog ? loadoutLines(actor,catalog,name) : [];
       let remaining = action;
@@ -6557,7 +8383,200 @@ function pickupProof(event, reply, name, state) {
   return JSON.stringify([name,position]);
 }
 
-function reconcilePickups(state,before,events,reply,log,catalog,restricted) {
+function bg3Gear13Text(s,n=160) {
+  return typeof s==='string' ? Array.from(s.replace(/[\u0000-\u001f\u007f<>]/gu,' ').trim()).slice(0,n).join('') : '';
+}
+const bg3Gear13Types=['单手武器','双手武器','远程武器','护甲','盾牌','饰品'];
+const bg3Gear13Tiers=['common','uncommon','rare','very_rare','legendary','artifact','quest'];
+const bg3Gear13Slots=['头部','披风','护甲','手套','靴子','项链','戒指','戒指1','戒指2','近战武器','近战主手','近战副手','远程武器','远程主手','远程副手','腰带','特殊饰品','特殊饰品1','特殊饰品2','营地服装','营地鞋','内衣'];
+function bg3Gear13Num(v,low,high) { return typeof v==='number'&&Number.isFinite(v)&&v>=low&&v<=high ? v : undefined; }
+function bg3Gear13Definition(input,mode='free') {
+  if(!input || typeof input!=='object' || Array.isArray(input)) return {};
+  const out={}, effects={}, inputFx=input.effects||{}, free=mode==='free';
+  const number=(obj,k,lo,hi,target=out)=>{const v=bg3Gear13Num(obj[k],lo,hi);if(v!==undefined&&(Number.isInteger(v)||k==='weight'||k==='value'))target[k]=v;};
+  const str=(k,n)=>{const v=bg3Gear13Text(input[k],n);if(v)out[k]=v;};
+  for(const key of ['kind','family','description','source','proficiency','restriction']) str(key,key==='description'?800:100);
+  if(['力量','敏捷','灵巧','智力','感知','魅力'].includes(input.stat))out.stat=input.stat;
+  if(['轻甲','中甲','重甲','布甲'].includes(input.armorType))out.armorType=input.armorType;
+  if(['简易武器','军用武器','火器'].includes(input.category))out.category=input.category;
+  if(typeof input.transferable==='boolean')out.transferable=input.transferable;
+  if(input.requiresAttunement===true){out.requiresAttunement=true;if(input.attunementLocked===true)out.attunementLocked=true;}
+  if(typeof input.dice==='string'&&/^[1-6]d(?:4|6|8|10|12|20)$/ui.test(input.dice)&&
+    (free||/^(?:1d(?:4|6|8|10|12)|2d6)$/ui.test(input.dice)))out.dice=input.dice.toLowerCase();
+  for(const k of ['twoHanded','light','stealth'])if(typeof input[k]==='boolean')out[k]=input[k];
+  for(const [k,a,b] of [['weight',0,10000],['value',0,1000000],['armorBase',10,free?24:16],['dexCap',0,8],['minStrength',1,30],
+    ['shieldAC',1,free?6:2],['enhancement',0,free?3:0]])number(input,k,a,b);
+  for(const [k,max] of Object.entries({ac:5,hit:5,damage:15,initiative:10,movement:18,maxHp:100,save:10,spell:5,spellDC:5}))
+    if(free)number(inputFx,k,-max,max,effects);
+  const ability=['力量','敏捷','体质','智力','感知','魅力'];
+  const skills=['运动','体操','巧手','隐匿','潜行','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','生存','欺瞒','威吓','表演','游说','说服'];
+  if(free)for(const k of ['ability','fixed','skills','saves']){
+    const accepted=Object.create(null);
+    for(const name of k==='skills'?skills:ability)number(inputFx[k]||{},name,k==='fixed'?1:-10,k==='fixed'?30:10,accepted);
+    if(Object.keys(accepted).length)effects[k]=accepted;
+  }
+  for(const k of ['advantage','disadvantage','resistances','immunities','extra','manual']){
+    if(k==='manual'&&typeof inputFx[k]==='string') {
+      const manual=bg3Gear13Text(inputFx[k],1600);if(manual)effects.manual=[manual];continue;
+    }
+    if((!free&&k!=='manual')||!Array.isArray(inputFx[k]))continue;
+    const a=[...new Set(inputFx[k].slice(0,12).map(x=>bg3Gear13Text(x,k==='manual'?300:48)).filter(Boolean))];
+    if(a.length)effects[k]=a;
+  }
+  if(Object.keys(effects).length)out.effects=effects;
+  if(free&&Array.isArray(input.actions)){
+    const seen=new Set();
+    out.actions=input.actions.slice(0,5).flatMap((row,i)=>{
+      if(!row||typeof row!=='object')return [];
+      const name=bg3Gear13Text(row.name,60), id=bg3Gear13Text(row.id,50)||'action-'+(i+1);
+      if(!name||!/^[a-z][a-z0-9_-]*$/u.test(id)||seen.has(id))return [];
+      seen.add(id);
+      const max=bg3Gear13Num(row.max,1,20);
+      return [{id,name,max:Number.isInteger(max)?max:1,
+        recovery:['短休','长休','回合','无'].includes(row.recovery)?row.recovery:'长休',
+        description:bg3Gear13Text(row.description,600),mode:['治疗','施法'].includes(row.mode)?row.mode:'裁定',
+        ...(row.mode==='治疗'&&Number.isInteger(row.amount)&&row.amount>0&&row.amount<=100?{amount:row.amount}:{})}];
+    });
+    if(!out.actions.length)delete out.actions;
+  }
+  return out;
+}
+function bg3Gear13Draft(input,power='balanced',key=''){
+  if(!input||typeof input!=='object'||Array.isArray(input))return null;
+  const name=bg3Gear13Text(input.name,70);
+  const slot=bg3Gear13Slots.includes(input.slot)?input.slot:'';
+  if(!name||!slot)return null;
+  const mode=power==='free'?'free':'balanced';
+  const givenRarity=input.rarity==='veryRare'?'very_rare':input.rarity;
+  const rarity=bg3Gear13Tiers.includes(givenRarity)&&(mode==='free'||['common','uncommon'].includes(givenRarity))?givenRarity:'common';
+  const definition=bg3Gear13Definition(input.definition,mode);
+  const requireDM=bg3Gear13Text(input.dmEffect,1200);
+  const dropped=mode==='free'&&input.definition&&typeof input.definition==='object'?Object.keys(input.definition).filter(k=>!Object.hasOwn(definition,k)).map(k=>[k,input.definition[k]]):[];
+  const extra= dropped.length ? bg3Gear13Text('未自动执行的自定义内容：'+JSON.stringify(Object.fromEntries(dropped)),800):'';
+  if(requireDM||extra)definition.effects={...definition.effects,manual:[...new Set([...(definition.effects?.manual??[]),requireDM,extra].filter(Boolean))]};
+  const derivedType=/武器|主手|副手/u.test(slot)
+    ? slot.startsWith('远程')?'远程武器':input.equipmentType==='盾牌'?'盾牌':definition.twoHanded?'双手武器':'单手武器'
+    : slot==='护甲'?'护甲':'饰品';
+  const cost=bg3Gear13Num(input.cost,0,100000);
+  const result={ name,kind:'item',equipmentType:derivedType,type:'自定义',rarity,cost:Number.isInteger(cost)?cost:0,
+    location:'',status:'',summary:bg3Gear13Text(input.summary,1600),slot,definitionText:JSON.stringify(definition),power:mode };
+  return key&&JSON.stringify(result).includes(key)?null:result;
+}
+function bg3Gear13ParseDefinition(text, mode){
+  try{return bg3Gear13Definition(JSON.parse(text),mode);}catch{return {};}
+}
+
+function bg3Gear13SplitDefinition(definition){
+  const {weight,value,source,...data}=definition;
+  if(Array.isArray(data.effects?.manual)){
+    const manual=bg3Gear13Text(data.effects.manual.join('；'),1600);data.effects={...data.effects,manual};
+  }
+  return {definition:data,weight,value,source};
+}
+
+function bg3Gear13Transaction({event,actor,before,reply,player,scene,seen}) {
+  const t=event.装备交易;
+  if(!t)return {actor,original:null};
+  if(!['购买','打造','强化','修复'].includes(t.方式)||event.数量!==1||
+    !new RegExp(t.方式==='购买'?'购买|买下|买|支付|成交|付款':'打造|制作|锻造|强化|附魔|修复|修理','u').test(player)||
+    /(?:不要|不想|不愿|不打算|打听|多少钱|能否|如果|是否)/u.test(player))return null;
+  const lines=act2NarrativeSentences(reply.replace(/<\/?bg3-story\b[^>]*>/giu,'')).filter(line=>line.trim());
+  const name=event.物品.trim(), fingerprint=JSON.stringify([event.角色,name,t.方式]);
+  if(seen.has(fingerprint))return null;
+  const denied=/(?:还没|并未|尚未|没有|没能|未能|打算|准备|可能|希望|可以|假如|拒绝|不再|取消|只需|需要|报价|开价|只要|待会)/u;
+  const result=lines.find(l=>l.includes(name)&&!denied.test(l)&&
+    (t.方式==='购买'?/买下|买到|购得|购入|成交/u:/打造完成|锻造完成|强化完成|修复完成|完工|完成了|修好了|交还|交付|铸成|成功打造|已强化|已修复|打造了/u).test(l));
+  if(!result)return null;
+  const price=t.金币??0;
+  const resources=t.材料??[];
+  const isForge=t.方式!=='购买';
+  if(!Number.isSafeInteger(price)||price<0||price>1000000||!Array.isArray(resources)||resources.length>10||
+    (!isForge&&(price===0||resources.length||t.原件实例)))return null;
+  const paid=price===0||lines.some(l=>!denied.test(l)&&/支付|付出|付给|付了|交给|花费|扣除|收取/u.test(l)&&
+    [...l.matchAll(/(?:^|[^\d])(\d+)\s*(?:枚金币|金币|GP)(?!\w)/giu)].some(m=>Number(m[1])===price));
+  if(!paid||price>Math.min(actor.金币??0,before.金币??0)||
+    (price>0&&actor.金币!==before.金币))return null;
+  if(isForge){
+    const smith=bg3Gear13Text(t.工匠,80);
+    if(!smith||(!price&&!resources.length)||
+      !lines.some(l=>!denied.test(l)&&l.includes(smith)&&/工匠|铁匠|锻造|打造|修复|修理|强化|附魔/u.test(l))||
+      !(/铁匠|工坊|锻造|熔炉|铸造|商店|营地|铁砧|武器铺|护甲铺|装备铺/u.test(scene)||
+        lines.some(l=>!denied.test(l)&&l.includes(smith)&&/眼前|在场|面前|当场|到场|工坊里|铁砧旁/u.test(l))))return null;
+  }
+  let bag=[...(actor.关键物品??[])], original=null;
+  const priorBag=before.关键物品??[], sum=(rows,n)=>rows.filter(r=>r.名称===n).reduce((s,r)=>s+r.数量,0);
+  const used=new Set();
+  for(const material of resources){
+    if(!material||typeof material.名称!=='string'||!Number.isSafeInteger(material.数量)||material.数量<=0||
+      material.数量>10000||material.名称===name||used.has(material.名称))return null;
+    const n=material.名称;
+    if(sum(bag,n)!==sum(priorBag,n)||sum(bag,n)<material.数量||
+      !lines.some(l=>!denied.test(l)&&/消耗|交出|用掉|耗去|扣除|交付了|交给|投入/u.test(l)&&
+         [...l.matchAll(/(?:^|[^\d])(\d+)\s*(?:件|块|枚|份|瓶|条|个|颗|根|片|张)?\s*/gu)]
+           .some(m=>Number(m[1])===material.数量&&l.slice(m.index+m[0].length).startsWith(n)))) return null;
+    let remain=material.数量;
+    bag=bag.flatMap(r=>{
+      if(r.名称!==n||r.装备类型||r.装备部位||r.任务物品||r.品质==='quest'||r.品质==='artifact'||r.实例ID||remain===0)return [r];
+      const consumed=Math.min(r.数量,remain);remain-=consumed;
+      return r.数量>consumed?[{...r,数量:r.数量-consumed}]:[];
+    });
+    if(remain)return null;used.add(n);
+  }
+  if(t.原件实例){
+    if(!['强化','修复'].includes(t.方式))return null;
+    const i=bag.findIndex(r=>r.实例ID===t.原件实例&&r.数量===1&&!r.任务物品);
+    if(i<0||!priorBag.some(r=>r.实例ID===t.原件实例&&r.数量===1&&!r.任务物品)) return null;
+    original=bag[i];bag.splice(i,1);
+    if(original.品质==='quest'||!lines.some(l=>!denied.test(l)&&l.includes(original.名称)&&/强化|修复|修理|附魔/u.test(l)))return null;
+  }else if(t.方式==='强化'||t.方式==='修复')return null;
+  return {actor:{...actor,金币:(actor.金币??0)-price,关键物品:bag},original,fingerprint};
+}
+function bg3Gear13PickupRow(event,definition,catalog,known,original) {
+  const row={名称:event.物品.trim(),数量:event.数量,备注:bg3Gear13Text(event.备注,160)};
+  const slot=bg3Gear13Slots.includes(event.装备部位)?event.装备部位:undefined;
+  const type=bg3Gear13Types.includes(event.装备类型)?event.装备类型:undefined;
+  if(known&&!original){
+    if(known.id)row.目录ID=known.id;
+    const variant=gearRcTemplate(row);
+    if(variant){
+     if(event.数量!==1)return null;
+     const withDefinition={...row,实例ID:'evt:'+event.事件+':0',装备定义:variant.action?{actions:[variant.action]}:{}};
+     return gearRcShape(withDefinition,variant,'A',true);
+    }
+    return row;
+  }
+  if(!original&&catalog?.consumablesAndTools?.some(item=>item.name===row.名称))return row;
+  if(!slot&&!type&&!original)return row;
+  if(event.数量>250)return null;
+  if(type)row.装备类型=type;
+  if(slot)row.装备部位=slot;
+  if(event.数量===1)row.实例ID='evt:'+event.事件+':0';
+  const parts=bg3Gear13SplitDefinition(definition);
+  if(Object.keys(parts.definition).length)row.装备定义=parts.definition;
+  if(bg3Gear13Tiers.includes(event.品质))row.品质=event.品质;
+  const weight=bg3Gear13Num(event.重量,0,10000)??parts.weight,value=event.价值??parts.value;
+  if(weight!==undefined)row.重量=weight;
+  if(Number.isInteger(value)&&value>=0&&value<=10000000)row.价值=value;
+  if(event.任务物品===true)row.任务物品=true;
+  const source=bg3Gear13Text(event.来源,120)||parts.source;
+  if(source)row.来源=source;
+  if(!original)return row;
+  // Repair never trades away an existing identity, charges or independent metadata;
+  // enhancement is locally constrained and defined mechanics otherwise stay put.
+  const merged={...original,备注:row.备注||original.备注,来源:row.来源||original.来源};
+  if(event.装备交易.方式==='强化'){
+    const prior=original.装备定义??{};
+    const next=definition.enhancement;
+    const old=Math.max(prior.enhancement??0,typeof known?.magic==='number'?known.magic:0);
+    if(known?.id)merged.目录ID=known.id;
+    if(!Number.isInteger(next)||next!==old+1||next>3)return null;
+    merged.装备定义={...prior,enhancement:next};
+  }
+  return merged;
+}
+
+function reconcilePickups(state,before,events,reply,log,catalog,restricted,player='') {
+  const transactions=new Set();
   const gear = catalog?.weaponsAndArmor ?? [];
   const seen = new Set();
   const owned = new Set();
@@ -6584,13 +8603,21 @@ function reconcilePickups(state,before,events,reply,log,catalog,restricted) {
         /(?:蝌蚪|寄生虫).*样本|灵吸怪寄生虫|永燃之刃/.test(name)) continue;
     const proof = pickupProof(event,reply,name,state);
     if (!proof || seen.has(proof)) continue;
-    const row = { 名称:name,数量:event.数量,备注:event.备注?.trim() ?? '' };
-    if (event.装备类型 && !catalogItem(gear,name) && !catalog?.consumablesAndTools?.some(item=>item.name === name))
-      row.装备类型 = event.装备类型;
+    const known=catalogItem(gear,name);
+    if (event.装备交易 && (before.当前遭遇?.战斗中||state.当前遭遇?.战斗中)) continue;
+    if (!actor.穿戴 && event.装备交易) actor={...actor,...equipmentView(actor,gear)};
+    const scene=[before.世界与场景?.当前区域,before.世界与场景?.当前地点].join(' ');
+    const tx=bg3Gear13Transaction({event,actor,before:old,reply,player,scene,seen:transactions});
+    if (!tx||tx.original&&tx.original.名称!==name) continue;
+    actor=tx.actor;
+    if(!event.装备交易&&!known&&(event.装备部位||event.装备类型)&&/买下|买到|购入|购得|打造|锻造|强化|修复/u.test(event.依据))continue;
+    const definition=bg3Gear13Definition(event.装备定义,'free');
+    const row=bg3Gear13PickupRow(event,definition,catalog,known,tx.original);
+    if(!row)continue;
     // Freeze a legacy save's virtual loadout BEFORE the new item is inserted.
     if (!actor.穿戴) actor = { ...actor,...equipmentView(actor,gear) };
     const bag = [...(actor.关键物品 ?? [])];
-    const index = bag.findIndex(item=>sameEquipmentStack(item,row));
+    const index = row.实例ID||row.装备部位||row.装备定义?-1:bag.findIndex(item=>!item.实例ID&&!item.装备部位&&!item.装备定义&&sameEquipmentStack(item,row));
     if (index === -1) bag.push(row);
     else {
       const total = bag[index].数量+row.数量;
@@ -6599,6 +8626,7 @@ function reconcilePickups(state,before,events,reply,log,catalog,restricted) {
     }
     state = replacePartyActor(state,event.角色,{ ...actor,关键物品:bag });
     seen.add(proof);
+    if(tx.fingerprint)transactions.add(tx.fingerprint);
     log.已结算[event.事件] = true;
   }
   return state;
@@ -6681,7 +8709,7 @@ function alpha2R2ShardInventory(beforeRows, currentRows, spend) {
   return newRows;
 }
 function alpha2R2MetaProof(clause, actor, event) {
-  const direct=clause?.body??'';
+  const direct=(clause?.body??'').replace(/灵魂碎片/gu,'灵魂残片').replace(/噬灭/gu,'吞噬');
   const plain=direct.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,m=>{
     const label=m.slice(1,-1);
     return ['恶魔变形','Metamorphosis','灵魂残片','吞噬','浩劫','复仇'].includes(label)?label:'';
@@ -6712,17 +8740,253 @@ function alpha2WowAdmit(row,actor,event,clause,owned,armorOK=true,materialOK=fal
  const attributable=typeof event?.角色==='string'&&(event.角色==='主角'?/你|玩家/u.test(plain)||Boolean(actor?.姓名&&plain.includes(actor.姓名)):plain.includes(event.角色)||Boolean(actor?.姓名&&plain.includes(actor.姓名)));
  const rank='一二三四五六七八九'.indexOf(event?.资源?.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1]??'无')+1;
  const forcedImpact=/命中后立即/u.test(row.casting_time??'');
+ if(english==='Rune Strike'&&wow13MartialRoute(actor,5302,2)&&!wow13RuneStrikeProof(actor,event,clause))return {ok:false};
  const needsMaterial=row.spell_name_en==='Metamorphosis';
  const ongoing=row.spell_name_en==='Eye Beam'&&actor?.专注?.名称===label&&/(?:再次|继续|维持|重新喷射|后续)/u.test(plain);
  const namedImpact=/(?:击中|命中|打中)/u.test(plain)&&!/(?:未|没|没有|并未)(?:能)?(?:击中|命中|打中)/u.test(plain);
  const base=Number.parseInt(row.spell_level,10);
  const may=Boolean(actor)&&actor.生命值?.当前!==0&&armorOK&&attributable&&match&&cast&&!hypothetical.test(plain)&&
-   (owned||explicitlyKnown)&&Number.isInteger(base)&&rank>=base&&event.资源类型==='法术位'&&event.数量===1&&
+   (owned||explicitlyKnown&&!((Number(row.uid)===5302||Number(row.uid)===5318)&&wow13MartialRoute(actor,Number(row.uid))))&&Number.isInteger(base)&&rank>=base&&event.资源类型==='法术位'&&event.数量===1&&
    (!forcedImpact||namedImpact)&&(!needsMaterial||owned&&materialOK)&&!ongoing;
  const result={ok:may,rank,base,label,needsMaterial,ongoing,focus:row.concentration==='是',action:row.casting_time,hitOrSave:row.attack_or_save,duration:row.duration,
    effect:row.effect_summary_zh,upcast:row.higher_level_scaling_zh??null,origin:owned?'subclass':'explicit-learned'};
  return result;
 }
+const wow13CasterOptionData={"feats":[{"id":"wow13_clearcasting","name":"节能施法（艾泽拉斯）","summary":"法术攻击取得重击时可用反应施放原需一个动作的戏法；法术力场伤害骰掷出1按2。","tag":"通用专长","minCharacterLevel":4},{"id":"wow13_fingers_of_frost","name":"寒冰指（艾泽拉斯）","summary":"法术无视寒冷抗性而非免疫；以法术对受束缚生物造成寒冷伤害时，追加等同熟练加值枚d4的寒冷伤害。","tag":"通用专长","minCharacterLevel":4},{"id":"wow13_hot_streak","name":"炽热连击（艾泽拉斯）","summary":"法术无视火焰抗性而非免疫；火焰法术对目标施加燃烧，已燃烧目标再次受到火焰时追加1d4持续燃烧伤害。","tag":"通用专长","minCharacterLevel":4}],"invocations":[{"id":"wow13_pact_legion","name":"军团魔契（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"以魔法动作免位施展寻获魔宠，可召邪能小鬼；攻击动作可放弃一次攻击，让魔宠用反应攻击。","spellLevel":null,"minClassLevel":1,"need":null},{"id":"wow13_health_funnel","name":"生命通道（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"附赠动作，消耗任意未用生命骰；每枚按掷骰＋魅力调整值给自己控制的仆从临时生命。","spellLevel":null,"minClassLevel":2,"need":null},{"id":"wow13_curse_corruption","name":"腐蚀诅咒（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"只对你自己的法术所诅咒的目标生效；目标回合开始魅力豁免，失败承受你的魅力调整值的暗蚀伤害。","spellLevel":null,"minClassLevel":2,"need":null},{"id":"wow13_master_demonologist","name":"恶魔学识大师（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"你控制的邪魔命中你的脆弱诅咒目标时，按你本人攻击触发脆弱诅咒。","spellLevel":null,"minClassLevel":5,"need":null},{"id":"wow13_call_void","name":"虚空召唤（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"军团魔契可改召虚空行者；附赠动作令其攻击（采用你的法术攻击加值）；可用反应挡护其所受的当前伤害。","spellLevel":null,"minClassLevel":5,"need":"wow13_pact_legion"},{"id":"wow13_summon_legion","name":"召唤燃烧军团（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"每长休一次免位施展异界誓缚，仅作用于你自己召唤的恶魔卫士、地狱猎犬、魅魔或梦魔。","spellLevel":null,"minClassLevel":9,"need":"wow13_pact_legion"},{"id":"wow13_expendable_minions","name":"牺牲仆从（祈唤）","category":"invocation","school":"异能","cost":"见联动规则","classes":["邪术师"],"summary":"自己控制的魔宠或召唤物死亡时，自己或60尺内所选目标可恢复邪术师本职等级＋魅力调整值。","spellLevel":null,"minClassLevel":9,"need":null}]};
+
+function wow13CasterInvocationRoute(actor){
+  const route=typeof bg3Wow13Active==='function'?bg3Wow13Active(actor,'邪术师'):null;
+  return (route?.id??route?.路线ID??'').startsWith('warlock-');
+}
+function wow13CasterInvocationCap(level,starting=2){
+  return Math.max(starting,level>=18?10:level>=15?9:level>=12?8:level>=9?7:level>=7?6:level>=5?5:level>=2?3:1);
+}
+function wow13CasterKnownInvocationCount(actor,rules){
+  const names=new Set(actor.已掌握法术与特性??[]);
+  return rules.spellsAndFeatures.filter(x=>x.category==='invocation'&&x.classes.includes('邪术师')&&names.has(x.name)).length;
+}
+function wow13CasterInvocationEligible(actor,item,level,rules){
+  return !String(item.id).startsWith('wow13_')||item.category!=='invocation'||
+    (wow13CasterInvocationRoute(actor)&&level>=item.minClassLevel&&
+    (!item.need||wow13CasterOptionData.invocations.some(x=>x.id===item.need&&actor.已掌握法术与特性?.includes(x.name)))&&
+    wow13CasterKnownInvocationCount(actor,rules)<wow13CasterInvocationCap(level,rules.classProgression?.邪术师?.startingLimits?.invocation));
+}
+
+
+const wow13CasterSpellFacts={"繁彩球":{"rank":1},"龙息术":{"rank":2},"灼热射线":{"rank":2},"飞行术":{"rank":3},"火球术":{"rank":3},"秘法眼":{"rank":4},"龙类召唤术":{"rank":5},"黑檀之力":{"rank":1,"en":"Ebon Might","action":"动作","range":"自身（10尺）","duration":"立即","save":"力场"},"喷发":{"rank":2,"en":"Eruption","action":"动作","range":"60尺（20尺区域）","duration":"立即","save":"敏捷豁免，火焰"},"碧蓝打击":{"rank":1,"en":"Azure Strike","action":"动作","range":"60尺","duration":"1轮","save":"远程法术攻击，力场"},"梦境吐息":{"rank":2,"en":"Dream Breath","action":"动作","range":"自身（15尺区域）","duration":"立即"},"活化烈焰":{"rank":1,"en":"Living Flame","action":"动作","range":"60尺","duration":"立即","save":"远程法术攻击，火焰"},"炽火龙鳞":{"rank":3,"en":"Blistering Scales","action":"附赠动作","range":"30尺","duration":"专注至多1分钟","save":"火焰","focus":true},"翡翠之花":{"rank":3,"en":"Emerald Blossom","action":"附赠动作","range":"60尺（10尺区域）","duration":"专注至多1分钟","save":null,"focus":true},"地壳激变":{"rank":4,"en":"Upheaval","action":"动作","range":"90尺（20尺区域）","duration":"立即","save":"敏捷豁免"},"余烬风暴":{"rank":4,"en":"Emberstorm","action":"动作","range":"60尺（20尺区域）","duration":"立即","save":"体质豁免，火焰"},"时间膨胀":{"rank":4,"en":"Time Dilation","action":"反应","range":"60尺","duration":"立即"},"亘古吐息":{"rank":4,"en":"Breath of Eons","action":"动作","range":"自身","duration":"专注至多1分钟","save":"力场","focus":true},"碎裂星辰":{"rank":5,"en":"Shattering Star","action":"动作","range":"90尺","duration":"立即","save":"远程法术攻击，力场"},"梦境飞行":{"rank":5,"en":"Dream Flight","action":"动作","range":"自身","duration":"专注至多1分钟","save":null,"focus":true},"疗伤术":{"rank":1},"治疗真言":{"rank":1},"次级复原术":{"rank":2},"治疗祷言":{"rank":2},"解除魔法":{"rank":3},"群体治疗真言":{"rank":3},"生命灵光":{"rank":4},"防死结界":{"rank":4},"高等复原术":{"rank":5},"群体疗伤术":{"rank":5},"奥术活力":{"rank":2},"曳光弹":{"rank":1},"魔化武器":{"rank":2},"虔诚护盾":{"rank":1},"愈合祷言":{"rank":3},"防护能量伤害":{"rank":3},"信仰守卫":{"rank":4},"石肤术":{"rank":4},"力量法阵":{"rank":5},"毁灭波":{"rank":5},"疯狂冠冕":{"rank":2},"不谐低语":{"rank":1},"心灵尖刺":{"rank":2},"暗言术：痛":{"rank":1,"en":"Shadow Word: Pain","action":"动作","range":"60尺","duration":"1分钟","save":"感知豁免"},"召唤亡灵":{"rank":3},"吸血鬼之触":{"rank":3},"艾伐黑触手":{"rank":4},"心灵惊骇":{"rank":4,"en":"Psychic Horror","action":"动作","range":"30尺","duration":"立即","save":"感知豁免"},"支配人类":{"rank":5},"虚空喷发":{"rank":5,"en":"Void Eruption","action":"附赠动作","range":"120尺（20尺区域）","duration":"专注至多1分钟","save":"体质豁免","focus":true}};
+const wow13EvokerTiers = {
+  3:{common:['繁彩球','龙息术'],augmentation:['黑檀之力','喷发'],devastation:['碧蓝打击','灼热射线'],preservation:['梦境吐息','活化烈焰']},
+  5:{common:['飞行术'],augmentation:['炽火龙鳞'],devastation:['火球术'],preservation:['翡翠之花']},
+  7:{common:['秘法眼'],augmentation:['地壳激变'],devastation:['余烬风暴'],preservation:['时间膨胀']},
+  9:{common:['龙类召唤术'],augmentation:['亘古吐息'],devastation:['碎裂星辰'],preservation:['梦境飞行']}
+};
+
+const wow13EvokerSpec={augmentation:'增辉',devastation:'湮灭',preservation:'恩护'};
+function wow13CasterVariant(actor,klass,uid){
+  if(typeof bg3Wow13Active!=='function')return null;
+  const r=bg3Wow13Active(actor,klass,undefined,3);
+  if(!r)return null;
+  const id=r.路线ID??r.id;
+  if(uid===5037&&klass==='术士'&&id?.startsWith('evoker-')&&Object.hasOwn(wow13EvokerSpec,id.slice(7)))return id;
+  if(uid===5303&&klass==='圣武士'&&id==='paladin-holy')return id;
+  if(uid===5305&&klass==='牧师'&&id==='priest-discipline')return id;
+  if(uid===5192&&klass==='牧师'&&id==='priest-shadow')return id;
+  return null;
+}
+function wow13EvokerList(variant,level){
+  const spec=variant?.slice(7);
+  if(!variant?.startsWith('evoker-')||!Object.hasOwn(wow13EvokerSpec,spec))return [];
+  return Object.entries(wow13EvokerTiers).filter(([at])=>level>=Number(at)).flatMap(([,row])=>[...row.common,...row[spec]]);
+}
+const wow13CasterOath={3:['疗伤术','治疗真言'],5:['次级复原术','治疗祷言'],9:['解除魔法','群体治疗真言'],13:['生命灵光','防死结界'],17:['高等复原术','群体疗伤术']};
+const wow13CasterDiscipline={3:['奥术活力','曳光弹','魔化武器','虔诚护盾'],5:['愈合祷言','防护能量伤害'],7:['信仰守卫','石肤术'],9:['力量法阵','毁灭波']};
+const wow13CasterShadow={3:['疯狂冠冕','不谐低语','心灵尖刺','暗言术：痛'],5:['召唤亡灵','吸血鬼之触'],7:['艾伐黑触手','心灵惊骇'],9:['支配人类','虚空喷发']};
+function wow13CasterSpellAt(table,level){return Object.entries(table).filter(([at])=>level>=Number(at)).flatMap(([,s])=>s);}
+function wow13CasterSpellKey(item){return item?.plainName??item?.name?.split(/[（(]/u)[0];}
+function wow13CasterGranted(actor,catalog){
+  const picked=wow13CasterVariant(actor,'术士',5037);
+  const names=new Set(wow13EvokerList(picked,actor?.职业等级?.术士?.等级).filter(n=>Object.hasOwn(wow13CasterSpellFacts,n)));
+  if(wow13CasterVariant(actor,'圣武士',5303)) for(const name of wow13CasterSpellAt(wow13CasterOath,actor.职业等级.圣武士.等级)) names.add(name);
+  if(wow13CasterVariant(actor,'牧师',5305)) for(const name of wow13CasterSpellAt(wow13CasterDiscipline,actor.职业等级.牧师.等级)) names.add(name);
+  if(wow13CasterVariant(actor,'牧师',5192)) for(const name of wow13CasterSpellAt(wow13CasterShadow,actor.职业等级.牧师.等级)) names.add(name);
+  return new Set(catalog.filter(item=>names.has(wow13CasterSpellKey(item))).map(item=>item.name));
+}
+function wow13CasterRows(variant,level,content){
+  if(variant?.startsWith('evoker-')){
+    // Authored core features remain; only replace the verified legacy automatic-spell block.
+    const body=content.split('\n');
+    const at=body.findIndex(line=>/^#{1,3}\s.*龙族法术/u.test(line));
+    if(at>=0){let end=at+1;while(end<body.length&&!/^#{1,3}\s/u.test(body[end]))end++;body.splice(at,end-at);}
+    const learned=wow13EvokerList(variant,level);
+    return body.join('\n')+'\n【艾泽拉斯唤魔师·'+wow13EvokerSpec[variant.slice(7)]+'】替换普通龙族法术列表，不改术士基础特性，不免费施放。这里只领本职已解锁的通用列与所选专精。'+
+      '\n常备：'+learned.map(n=>{const x=wow13CasterSpellFacts[n];return n+'（'+[x.rank+'环',x.action,x.range,x.duration,x.save].filter(Boolean).join('；')+'）';}).join('、')+'。范围、材料、反应触发与具体伤疗按可用原规则裁定。';
+  }
+  if(variant==='paladin-holy')return [
+    '【艾泽拉斯·神圣之誓｜独立变体】不采用旧银手版的道标动作、射程或叠加方式。',
+    '誓言常备：'+wow13CasterSpellAt(wow13CasterOath,level).join('、')+'。',
+    '3级：圣光道标为魔法动作，消耗1次引导神力，选60尺内的一名盟友，持续1分钟。你用法术或圣疗治疗其他目标时，给道标盟友实际恢复量的一半（向下取整），不递归。',
+    level>=7?'7级光明使者灵光：用法术或圣疗治疗保护灵光内、治疗前生命不超过上限一半的盟友时，另恢复1d6；需确认实际范围，不从营地／队伍推断。':'',
+    level>=15?'15级圣光灌注：实际施法造成光耀伤害后，按光耀伤害骰总值补圣疗池，不过5×圣武士本职等级，不以总伤害代替骰值。':'',
+    level>=20?'20级神圣拯救：附赠动作，10分钟；每长休一次，可消耗一个五环法术位重获使用。保护灵光内是日光，生命≤半的盟友若在其中开始其回合，回复魅力调整值＋熟练加值。':'',
+  ].filter(Boolean).join('\n');
+  if(variant==='priest-discipline')return [
+    '【艾泽拉斯·戒律领域｜独立变体】只采用本变体3/6/17级节点，不重复旧稿1/2级奖励。',
+    '领域常备：'+wow13CasterSpellAt(wow13CasterDiscipline,level).join('、')+'。',
+    '3级：戒律法术、神圣之箭、救赎。神圣之箭：附赠动作、消耗1引导神力，60尺远程法术攻击；命中2d10＋感知调整值光耀，可见60尺盟友恢复1d10＋感知调整值。耗用一环以上的法术位实际恢复目标生命值后，救赎持续至你的下一回合结束。此期间再次耗用法术位实际造成伤害，已受祝福者恢复对应施法环阶的生命值；衍生治疗不触发救赎。',
+    level>=6?'6级微光屏障：附赠动作、1引导神力；在当前救赎目标身上赋予牧师等级＋感知调整值的临时生命，只有这些临时生命仍存在才对全部伤害有抗性。':'',
+    level>=17?'17级终极苦修：施展神圣之箭前可传送至30尺内可见空位，也可耗一个法术位按环阶增加同等次数的射击，每道分别判定命中。':'',
+  ].filter(Boolean).join('\n');
+  if(variant==='priest-shadow')return [
+    '【艾泽拉斯·暗影领域｜独立变体】不是旧5192规则，不取得夜幕、阴影延展或暗影军团。',
+    '领域常备：'+wow13CasterSpellAt(wow13CasterShadow,level).join('、')+'。',
+    '3级：暗影形态为附赠动作、1引导神力，维持1分钟；失能、主动解除或施法造成光耀伤害时结束。形态中微光／黑暗可附赠动作躲藏，耗位法术的暗蚀或心灵伤害可每次多1d6。噬灵瘟疫：30尺可见目标确实豁免失败后受1d10暗蚀，施法者恢复实际伤害量；使用次数等同感知调整值（至少1），长休恢复。',
+    level>=6?'6级消散：被命中可用反应，至下一回合结束获得含触发打击在内的全伤害抗性、40尺飞行，期间不能执行其他动作（含反应）；结束可花至多总生命骰一半治疗。短休或长休恢复。':'',
+    level>=17?'17级吸血鬼的拥抱：暗影形态内耗位暗蚀／心灵伤害法术的额外d6可治疗一名30尺内选定目标，治疗等于该d6。':'',
+  ].filter(Boolean).join('\n');
+  return content;
+}
+const wow13CasterMark=/^联动·(?:圣光道标|道标施放|救赎|暗影形态)·/u;
+function wow13CasterEventPrompt(state){
+  if(!state?.当前遭遇?.战斗中)return '';
+  const actors=[['主角',state.主角],...Object.entries(state.同伴档案??{}).filter(([,a])=>a.位置==='在队')];
+  const rows=[];
+  for(const [id,actor] of actors){
+    const holy=wow13CasterVariant(actor,'圣武士',5303),disc=wow13CasterVariant(actor,'牧师',5305),shadow=wow13CasterVariant(actor,'牧师',5192);
+    if(holy)rows.push(id+'拥有圣光道标，玩家明确令其使用且战斗中可施放、指定60尺内另一个盟友时，提交 联动施法结算（用途 道标；动作 魔法动作；距离 不超过60；目标为在队角色键；依据 为正文明确成立短句）。程序扣引导神力；不要另发消耗事件。本人治疗别的目标实际恢复时，提交 用途 道标治疗。');
+    if(disc)rows.push(id+'拥有救赎：耗位法术实际恢复生命后可提交 用途 救赎治疗；后续耗位法术确已伤害指定敌人时提交 用途 救赎伤害。');
+    if(shadow)rows.push(id+'可按玩家明确指令切换暗影形态（开始时：用途 暗影形态，附赠动作，目标=角色，程序独立扣引导神力；退出时：用途 解除暗影，目标=角色）。实际由法术造成光耀伤害时提交 用途 光耀退出，目标=受伤敌方，法术和结算引用关联已消耗的资源事件。噬灵瘟疫须玩家指定30尺内可见敌方，提交 用途 噬灵瘟疫、距离、豁免失败=true、实际伤害；正文需证实豁免失败并更新敌方HP，由程序扣使用次数和恢复施法者，不重复写恢复。');
+    if(actor?.等级>=4)for(const f of wow13CasterOptionData.feats)if(actor?.已选专长?.includes(f.name))rows.push(id+'「'+f.name+'」：'+f.summary+'（智力+1已入档，不重复加；战术触发由DM裁定）。');
+    if(wow13CasterInvocationRoute(actor))for(const f of wow13CasterOptionData.invocations)if(actor?.职业等级?.邪术师?.等级>=f.minClassLevel&&actor?.已掌握法术与特性?.includes(f.name)&&(!f.need||wow13CasterOptionData.invocations.some(x=>x.id===f.need&&actor.已掌握法术与特性.includes(x.name))))rows.push(id+'「'+f.name+'」：'+f.summary+' 召唤物、镜像、生命骰、反应和死亡凭证由DM按本人实况裁定，不凭空召唤或归属。');
+    const marks=actor?.状况?.filter(x=>wow13CasterMark.test(x?.名称??''));
+    if(marks?.length)rows.push(id+'：'+marks.map(x=>x.名称+'（第'+x.回合+'回合开始时失效）').join('、'));
+  }
+  return rows.length?'【联动治疗结算】'+rows.join('\n')+'\n在本轮原有 JSONPatch 内的 replace /冒险事件 数组追加一条事件，不覆盖其他结算。事件字段：类型=联动施法结算，事件，角色，目标，用途，依据；两类治疗事件填实际治疗（单个法术本次真正恢复量，上限为本轮净恢复）。道标以外须填结算引用（同回合已提交消耗资源事件ID）、法术（圣疗时写圣疗）。正常提交本次直接治疗的HP变化；不要另写衍生治疗的HP，也不要给衍生治疗再建事件。按真实范围和回合裁定，未询问不擅自开道标。':'';
+}
+function wow13CasterEvent(state,before,event,reply,player,accepted,log,seen){
+  if(!before?.当前遭遇?.战斗中||!state?.当前遭遇?.战斗中||!event?.依据||Object.hasOwn(log.已结算,event.事件))return state;
+  const round=state.当前遭遇.回合数,oldRound=before.当前遭遇.回合数;
+  if(!Number.isInteger(round)||round<1||round!==oldRound)return state;
+  const prior=activePartyActor(before,event.角色),source=activePartyActor(state,event.角色);
+  const holy=wow13CasterVariant(prior,'圣武士',5303),disc=wow13CasterVariant(prior,'牧师',5305),shadow=wow13CasterVariant(prior,'牧师',5192);
+  if(!source||!(prior?.生命值?.当前>0)||(!holy&&!disc&&!shadow))return state;
+  const clause=alpha2ExpenseClause(reply,event.依据);
+  if(!clause)return state;
+  const body=clause.body;
+  if(/如果|假如|尝试|打算|试图|尚未|未曾|未能|没有|没能|并未|取消|传闻|听说|将要/u.test(body))return state;
+  const named=(id,n)=>id==='主角'?['你','主角','玩家',n].some(s=>s&&body.includes(s)):Boolean(id&&body.includes(id)||n&&body.includes(n));
+  if(!named(event.角色,prior.姓名))return state;
+  const duplicate=JSON.stringify([event.角色,event.用途,event.目标,event.结算引用??clause.key]);
+  if(seen.has(duplicate))return state;
+  const target=activePartyActor(state,event.目标),oldTarget=activePartyActor(before,event.目标);
+  const prefix=kind=>'联动·'+kind+'·'+event.角色;
+  const updateMark=(id,a,kind,expires)=>replacePartyActor(state,id,{...a,状况:[...(a.状况??[]).filter(x=>x.名称!==prefix(kind)),{名称:prefix(kind),来源:event.角色,结束:'第几回合',回合:expires}]});
+  const mark=(a,kind)=>Boolean(a?.状况?.some(x=>x.名称===prefix(kind)&&x.回合>round));
+  if(event.用途==='噬灵瘟疫'){
+    const isFoe=x=>x.名称===event.目标&&x.阵营==='敌对';
+    const oldFoe=before.当前遭遇.参战单位?.find(isFoe),foe=state.当前遭遇.参战单位?.find(isFoe);
+    const pool=source.职业资源?.噬灵瘟疫;
+    const pc=String(player??'');
+    const healed=Math.min(event.实际伤害??0,(oldFoe?.生命值?.当前??0)-(foe?.生命值?.当前??0));
+    if(!shadow||!pool||pool.剩余<1||event.豁免失败!==true||!oldFoe||!foe||!Number.isInteger(event.距离)||event.距离<0||event.距离>30||healed<1||healed>10||!pc.includes('噬灵瘟疫')||!pc.includes(event.目标)||/如果|假如|能否|不要|不愿/u.test(pc)||!body.includes('噬灵瘟疫')||!body.includes(event.目标)||!/豁免失败/u.test(body))return state;
+    state=replacePartyActor(state,event.角色,withCombatHealth({...source,职业资源:{...source.职业资源,噬灵瘟疫:{...pool,剩余:pool.剩余-1}},生命值:{...source.生命值,当前:Math.min(source.生命值.最大,source.生命值.当前+healed)}},event.角色==='主角'?'生命状态':'状态'));
+  }else if(event.用途==='暗影形态'||event.用途==='解除暗影'||event.用途==='光耀退出'){
+    if(!shadow)return state;
+    const pc=String(player??'');
+    const key=prefix('暗影形态');
+    if(event.用途==='噬灵瘟疫'){
+    const isFoe=x=>x.名称===event.目标&&x.阵营==='敌对';
+    const oldFoe=before.当前遭遇.参战单位?.find(isFoe),foe=state.当前遭遇.参战单位?.find(isFoe);
+    const pool=source.职业资源?.噬灵瘟疫;
+    const pc=String(player??'');
+    const healed=Math.min(event.实际伤害??0,(oldFoe?.生命值?.当前??0)-(foe?.生命值?.当前??0));
+    if(!shadow||!pool||pool.剩余<1||event.豁免失败!==true||!oldFoe||!foe||!Number.isInteger(event.距离)||event.距离<0||event.距离>30||healed<1||healed>10||!pc.includes('噬灵瘟疫')||!pc.includes(event.目标)||/如果|假如|能否|不要|不愿/u.test(pc)||!body.includes('噬灵瘟疫')||!body.includes(event.目标)||!/豁免失败/u.test(body))return state;
+    state=replacePartyActor(state,event.角色,withCombatHealth({...source,职业资源:{...source.职业资源,噬灵瘟疫:{...pool,剩余:pool.剩余-1}},生命值:{...source.生命值,当前:Math.min(source.生命值.最大,source.生命值.当前+healed)}},event.角色==='主角'?'生命状态':'状态'));
+  }else if(event.用途==='暗影形态'){
+      const p=prior.职业资源?.引导神力;
+      if(mark(source,'暗影形态')||event.角色!==event.目标||event.动作!=='附赠动作'||!source.职业资源?.引导神力||!p||p.剩余<1||!/(进入|施展|启动|开启|化为).{0,8}暗影形态/u.test(pc)||/如果|假如|能否|不要|不愿/u.test(pc)||!body.includes('暗影形态')||[...accepted.values()].some(x=>x.event.角色===event.角色&&x.event.资源==='引导神力'))return state;
+      state=updateMark(event.角色,{...source,职业资源:{...source.职业资源,引导神力:{...p,剩余:p.剩余-1}}},'暗影形态',round+10);
+    }else{
+      if(!mark(source,'暗影形态'))return state;
+      if(event.用途==='解除暗影'){
+        if(event.角色!==event.目标||!/(退出|解除|结束|停止).{0,8}暗影形态/u.test(pc)||/如果|假如|能否|不要|不愿/u.test(pc)||!body.includes('暗影形态'))return state;
+      }else{
+        const paid=accepted.get(event.结算引用);
+        if(!paid||paid.event.角色!==event.角色||paid.event.资源类型!=='法术位'||paid.clause!==clause.key||!event.法术||!body.includes(event.法术)||!body.includes(event.目标)||!/[1-9]\d*\s*点光耀伤害/u.test(body))return state;
+      }
+      state=replacePartyActor(state,event.角色,{...source,状况:source.状况.filter(x=>x.名称!==key)});
+    }
+  }else if(event.用途==='道标'){
+    const p=prior.职业资源?.引导神力;
+    const pc=String(player??'');
+    const name=target?.姓名;
+    if(!holy||!source.职业资源?.引导神力||!p||p.剩余<1||!target||event.目标===event.角色||target.生命值?.当前===0||
+       event.动作!=='魔法动作'||!Number.isInteger(event.距离)||event.距离<0||event.距离>60||!body.includes('圣光道标')||!named(event.目标,name)||
+       !/(施放|施展|设置|施加|立下|建立)/u.test(pc)||/如果|假如|可否|能否|不(?:要)?[施立建设]/u.test(pc)||!pc.includes('圣光道标')||!(pc.includes(event.目标)||name&&pc.includes(name)))return state;
+    // A single caster can maintain exactly one mark. Player has one magic action per encounter round.
+    if(mark(source,'道标施放')||[...accepted.values()].some(x=>x.event.角色===event.角色&&x.event.资源==='引导神力'))return state;
+    const old=source.状况??[];
+    if(old.some(s=>['昏迷','失能','麻痹','石化','震慑','死亡'].includes(s.名称)))return state;
+    state=replacePartyActor(state,event.角色,{...source,职业资源:{...source.职业资源,引导神力:{...p,剩余:p.剩余-1}}});
+    for(const [id,a] of [['主角',state.主角],...Object.entries(state.同伴档案??{})])if(a?.状况?.some(x=>x.名称===prefix('圣光道标')))state=replacePartyActor(state,id,{...a,状况:a.状况.filter(x=>x.名称!==prefix('圣光道标'))});
+    state=updateMark(event.目标,activePartyActor(state,event.目标),'圣光道标',round+10);
+    state=updateMark(event.角色,activePartyActor(state,event.角色),'道标施放',round+1);
+  }else{
+    const payment=accepted.get(event.结算引用);
+    if(!payment||payment.event.角色!==event.角色||payment.clause!==clause.key||!event.法术||!body.includes(event.法术))return state;
+    const rank='一二三四五六七八九'.indexOf(payment.event.资源?.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1]??'无')+1;
+    const lawfulSpell=payment.event.资源类型==='法术位'&&payment.event.数量===1&&rank>0&&/(?:施放|施展|释放)/u.test(body);
+    const heal=(id,a,delta)=>{
+      if(!a?.生命值||delta<=0||a.状况?.some(x=>x.名称==='死亡'))return;
+      const hp=a.生命值,cur=Math.min(hp.最大,hp.当前+delta);
+      if(cur>hp.当前)state=replacePartyActor(state,id,withCombatHealth({...a,生命值:{...hp,当前:cur}},id==='主角'?'生命状态':'状态'));
+    };
+    const healing=target&&oldTarget?.生命值&&named(event.目标,target.姓名)&&/(?:恢复|回复|治愈|回了|回满)/u.test(body)&&
+      Math.min(Number.isSafeInteger(event.实际治疗)?event.实际治疗:0,Math.max(0,(target.生命值?.当前??0)-oldTarget.生命值.当前));
+    if(event.用途==='道标治疗'){
+      const isLay=payment.event.资源类型==='职业资源'&&payment.event.资源==='圣疗池'&&event.法术==='圣疗';
+      if(!holy||!healing||!lawfulSpell&&!isLay)return state;
+      // Old mark only: action cannot consume and heal from a newly conjured beacon in the same floor.
+      for(const [id,a] of [['主角',state.主角],...Object.entries(state.同伴档案??{})])if(id!==event.目标&&mark(activePartyActor(before,id),'圣光道标')&&mark(activePartyActor(state,id),'圣光道标'))heal(id,a,Math.floor(healing/2));
+    }else if(event.用途==='救赎治疗'){
+      if(!disc||!healing||!lawfulSpell)return state;
+      state=updateMark(event.目标,target,'救赎',round+2);
+    }else if(event.用途==='救赎伤害'){
+      if(!disc||!lawfulSpell||!/(?:造成|受到)\s*[1-9]\d*\s*点[^。；]{0,18}伤害/u.test(body)||!state.当前遭遇.参战单位?.some(x=>x.阵营==='敌对'&&(x.名称??x.姓名)===event.目标)||!body.includes(event.目标))return state;
+      // A multi-target damaging spell makes one healing payout per class feature, not per enemy.
+      const payout=JSON.stringify([event.角色,event.用途,event.结算引用]);
+      if(seen.has(payout))return state;
+      seen.add(payout);
+      for(const [id,a] of [['主角',state.主角],...Object.entries(state.同伴档案??{})])if(mark(activePartyActor(before,id),'救赎')&&mark(activePartyActor(state,id),'救赎'))heal(id,a,rank);
+    }else return state;
+  }
+  seen.add(duplicate);log.已结算[event.事件]=true;
+  return state;
+}
+function wow13CasterGrantCandidate(actor,clause,catalog){
+  if(!actor||!clause?.body)return null;
+  const grants=wow13CasterGranted(actor,catalog);
+  return catalog.find(x=>{const n=wow13CasterSpellKey(x), d=wow13CasterSpellFacts[n];
+    if(!d||!d.en&&!grants.has(x.name))return false;
+    return [n,d.en].filter(Boolean).some(name=>{const i=clause.body.indexOf(name);return i>=0&&/(?:施放|施展|释放|发动)(?:了)?\s*[「『“″《]?$/u.test(clause.body.slice(0,i));});
+  })??null;
+}
+function wow13CasterAdmitEvoker(item,actor,event,clause,catalog){
+  const label=wow13CasterSpellKey(item);
+  const d=wow13CasterSpellFacts[label];
+  if(d?.action==='反应'&&!clause?.body?.includes('反应'))return false;
+  if(d?.action==='附赠动作'&&!clause?.body?.includes('附赠动作'))return false;
+  const row={spell_name_zh:label,spell_name_en:d?.en??label,spell_level:String(item.spellLevel),concentration:d?.focus?'是':'否'};
+  return alpha2WowAdmit(row,actor,event,clause,wow13CasterGranted(actor,catalog).has(item.name),!armorTrainingState(actor).untrained.length)?.ok===true;
+}
+
+function wow13CasterApplyFocus(item,state){
+  const label=wow13CasterSpellKey(item),d=wow13CasterSpellFacts[label];
+  if(!d?.focus)return null;
+  const round=state.当前遭遇?.战斗中&&state.当前遭遇?.回合数;
+  return {名称:label,来源:label,结束条件:d.duration+'；停止专注、被打断或另起专注则终止',
+    ...(Number.isInteger(round)&&round>=1?{结束:'第几回合',回合:round+10}:{})};
+}
+
 function alpha2WowFocus(result,state){
  if(!result?.ok||!result.focus)return null;
  const round=state?.当前遭遇?.战斗中&&state?.当前遭遇?.回合数;
@@ -6736,13 +9000,462 @@ function alpha2WowRuntimeRow(body){
  }
  return null;
 }
-function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog, restricted = []) {
+
+const bg3Shaman13=(()=>{
+ const routes={ 'shaman-elemental':5313,'shaman-enhancement':5091,'shaman-restoration':5002 };
+ const kinds=['地缚图腾','原初学识图腾','战栗图腾','狂风图腾'];
+ const skills=['特技','威吓','察觉','隐匿','求生'];
+ const labels=['魅惑','被魅惑','恐慌','恐惧','受惊'];
+ const get=(actor)=>{const r=bg3Wow13Active(actor,'野蛮人',undefined,3);return r&&Object.hasOwn(routes,r.路线ID)&&r.子职UID===routes[r.路线ID]?r:null};
+ const relevant=(state)=>[['主角',state?.主角],...Object.entries(state?.同伴档案??{})].filter(([,a])=>get(a));
+ const mapActor=(s,id)=>id==='主角'?s?.主角:s?.同伴档案?.[id];
+ const combatRound=s=>s.当前遭遇?.战斗中&&s.当前遭遇.回合数>=1?s.当前遭遇.回合数:0;
+ const source=() => ({已用原初:false,末次布设:0,末次脉冲:0,影响:[]});
+ const norm=(a)=>a?.萨满图腾??source();
+ const secureId=x=>typeof x==='string'&&x.length>0&&x.length<=140&&!['__proto__','constructor','prototype'].includes(x);
+ const no=/(?:尚未|不曾|试图|未能|并未|没有|无法|假如|打算|尝试|预备|失败|记得)/u;
+ const combatData=(old)=>({已用原初:!!old?.已用原初,末次布设:0,末次脉冲:0,影响:[]});
+ const proof=(e,reply)=>typeof e.依据==='string'&&e.依据.length>4&&reply.includes(e.依据)&&!no.test(e.依据);
+ const placeIntent=(t,k)=>typeof t==='string'&&!/(?:如何|能不能|可不可以|要不要|假如|如果|别布|不放|不用|不摆|不插|取消|[？?])/u.test(t)&&/(?:插下|布设|放置|立起|安放|摆|种下|召唤|放下|插入)/u.test(t)&&t.includes(k.replace(/图腾$/u,''));
+ const combatUnit=(s,n)=>s.当前遭遇?.参战单位?.find(u=>u.名称===n);
+ const footing=(s,n)=>n==='主角'||activePartyActor(s,n)?true:combatUnit(s,n)?.阵营==='友军'?true:combatUnit(s,n)?.阵营==='敌对'?false:null;
+ const named=(a,id,t)=>id==='主角'?t.includes('你')||t.includes('主角')||Boolean(a.姓名&&t.includes(a.姓名)):t.includes(id)||Boolean(a.姓名&&t.includes(a.姓名));
+ const ready=(a)=>a&&a.生命值?.当前!==0&&!a.状况?.some(x=>['失能','麻痹','昏迷','震慑','石化','昏睡'].includes(x.名称));
+ function adopt(state,before,reply,player,log,closed){
+   if(!before)return state;
+   const beforeRound=combatRound(before),round=combatRound(state);
+   const settlementEvents=(state.冒险事件??[]).filter(e=>e.类型==='萨满图腾');
+   // Only carry verified, branch-local state from before; ignore the model's direct projection changes.
+   for(const [id,a] of [['主角',state.主角],...Object.entries(state.同伴档案??{})]){
+     if(!a)continue;
+     const old=mapActor(before,id), route=get(a), oldRoute=get(old),previous=old?.萨满图腾;
+     if(!a.萨满图腾&&!previous)continue;
+     const n={...a};delete n.萨满图腾;
+     if(previous&&route?.路线ID===oldRoute?.路线ID){
+       const usable=Boolean(beforeRound&&round&&!closed&&activePartyActor(state,id));
+       n.萨满图腾=usable?{
+         ...previous,
+         活跃:previous.活跃&&round<previous.活跃.消失回合?previous.活跃:undefined,
+         影响:previous.影响.filter(x=>round<=x.至回合||x.镇住至&&round<=x.镇住至)
+       }:combatData(previous);
+     }
+     state=replacePartyActor(state,id,n);
+   }
+   if(closed)return state;
+   const allowedRound=e=>e.回合===round||(beforeRound&&round===beforeRound+1&&e.回合===beforeRound);
+   for(const e of settlementEvents){
+     if((!round&&e.操作!=='补充原初')||!secureId(e.事件)||!secureId(e.角色)||Object.hasOwn(log.已结算,e.事件)||!allowedRound(e)||!proof(e,reply))continue;
+     const a=activePartyActor(state,e.角色),old=activePartyActor(before,e.角色);
+     const r=get(a); if(!r||get(old)?.路线ID!==r.路线ID)continue;
+     const b=norm(a), mark=next=>{state=replacePartyActor(state,e.角色,next);log.已结算[e.事件]=true;};
+     switch(e.操作){
+       case '布设': {
+         if(!ready(a)||b.末次布设>=e.回合||b.末次脉冲>=e.回合||!kinds.includes(e.图腾)||e.可见空地!==true||e.附赠动作可用!==true||!Number.isFinite(e.距离尺)||e.距离尺<0||e.距离尺>10||!e.依据.includes(e.图腾)||!named(a,e.角色,e.依据)||!/插下|布设|立起|安放|放置|种下|插入|钉入/u.test(e.依据)||!e.依据.includes('附赠动作')||!placeIntent(player,e.图腾))break;
+         if(e.图腾===kinds[1]&&b.已用原初)break;
+         mark({...a,萨满图腾:{...b,已用原初:b.已用原初||e.图腾===kinds[1],末次布设:e.回合,活跃:{编号:e.事件,图腾:e.图腾,护甲等级:10,生命值:1,落点:e.落点,消失回合:e.回合+10}}});
+         break;
+       }
+       case '回合末': {
+         if(b.末次脉冲>=e.回合||!named(a,e.角色,e.依据)||!/回合结束|结束.{0,3}回合|回合末/u.test(e.依据))break;
+         const t=b.活跃;
+         const effects=b.影响.filter(x=>x.至回合>e.回合||x.镇住至&&x.镇住至>e.回合);
+         if(t&&e.编号===t.编号&&e.回合<t.消失回合){
+           for(const v of e.目标??[]){
+             if(v.名字===e.角色||!secureId(v.名字)||!Number.isFinite(v.距离尺)||v.距离尺<0||v.距离尺>30)continue;
+             const allegiance=footing(state,v.名字);
+             if(allegiance===null||allegiance!==(t.图腾!==kinds[0]))continue;
+             if(v.名字!=='主角'&&!e.依据.includes(v.名字))continue;
+             const recipient=mapActor(state,v.名字);
+             const affected=recipient?.状况?.some(x=>labels.includes(x.名称))||v.已受魅惑恐慌===true;
+             const oldRow=effects.findIndex(x=>x.名字===v.名字&&x.图腾===t.图腾);
+             if(oldRow>=0)effects.splice(oldRow,1);
+             effects.push({名字:v.名字,图腾:t.图腾,至回合:e.回合+1,...(t.图腾===kinds[2]&&affected?{镇住至:e.回合+1}:{})});
+           }
+         }
+         mark({...a,萨满图腾:{...b,末次脉冲:e.回合,影响:effects.slice(-40)}});
+         break;
+       }
+       case '损毁': {
+         if(b.活跃?.编号!==e.编号||!(e.伤害>=1)||!e.依据.includes(b.活跃.图腾)||!/命中|砸碎|摧毁|受.{0,5}伤害/u.test(e.依据))break;
+         const {活跃,...data}=b;mark({...a,萨满图腾:data});break;
+       }
+       case '盟友回合末': {
+         const who=e.结算对象;
+         if(!secureId(who)||!e.依据.includes(who==='主角'?'你':who)||!/回合结束|结束.{0,3}回合|回合末/u.test(e.依据)||!b.影响.some(x=>x.名字===who&&x.镇住至))break;
+         // Proof is the affected creature's next turn end, not a global round boundary.
+         const results=b.影响.map(x=>{if(x.名字!==who||!x.镇住至)return x;const {镇住至,...r}=x;return r;});
+         mark({...a,萨满图腾:{...b,影响:results}});break;
+       }
+       case '补充原初': {
+         const pool=a.职业资源?.狂暴,prior=old.职业资源?.狂暴;
+         if(!ready(a)||!b.已用原初||!pool?.剩余||!prior?.剩余||!named(a,e.角色,e.依据)||!e.依据.includes('狂暴')||!e.依据.includes(kinds[1])||!/补充|恢复/u.test(e.依据)||!/狂暴.*(?:补|恢复)|(?:补|恢复).*图腾/u.test(player??''))break;
+         mark({...a,职业资源:{...a.职业资源,狂暴:{...pool,剩余:pool.剩余-1}},萨满图腾:{...b,已用原初:false}});break;
+       }
+     }
+   }
+   return state;
+ }
+ function rest(a,long){
+   if(!get(a))return a;
+   if(a.萨满图腾)a={...a,萨满图腾:{...combatData(a.萨满图腾),已用原初:long?false:a.萨满图腾.已用原初}};
+   const pool=a.职业资源?.[consult];
+   return pool&&knows(a,'enhancement',10)?{...a,职业资源:{...a.职业资源,[consult]:{...pool,剩余:pool.上限}}}:a;
+ }
+ function project(state){
+   const round=combatRound(state), by=new Map();
+   if(!round)return by;
+   for(const [id,a] of relevant(state)){
+     if(!activePartyActor(state,id))continue;
+     const b=norm(a);
+     for(const r of b.影响){
+       const u=by.get(r.名字)??{加速:0,减速:0,力量替代:false,免疫:[],压制:[]};
+       if(round<=r.至回合&&b.末次脉冲<r.至回合){
+         if(r.图腾===kinds[0])u.减速=-10;
+         if(r.图腾===kinds[1])u.力量替代=true;
+         if(r.图腾===kinds[2])u.免疫=labels;
+         if(r.图腾===kinds[3])u.加速=10;
+       }
+       if(r.镇住至&&round<=r.镇住至)u.压制=labels;
+       by.set(r.名字,u);
+     }
+   }
+   return by;
+ }
+
+ const consult='职业·聆听先祖';
+ const knows=(actor,route,l)=>get(actor)?.路线ID==='shaman-'+route&&actor.职业等级?.野蛮人?.等级>=l;
+ const raging=(actor)=>actor?.状况?.some(x=>x.名称==='狂暴');
+ const echo=/元素回响|元素的回响|元素共鸣|Echo of the Elements/u;
+ const echoSpells=/昼明术|日光术|水上行走|水上行走术|水面行走|风墙术|Daylight|Water Walk|Wind Wall/u;
+ const guidanceSpells=/卜筮术|预兆术|占卜术|鹰眼术|锐耳术|Augury|Clairvoyance/u;
+ function poolSync(state){
+   for(const [id,a] of [['主角',state?.主角],...Object.entries(state?.同伴档案??{})]){
+     if(!a)continue;
+     const resources={...a.职业资源}, pool=resources[consult];
+     if(knows(a,'enhancement',10)){
+       if(!pool)resources[consult]={上限:1,剩余:1,恢复:'短休'};
+       else continue;
+     }else{
+       if(!pool)continue;
+       delete resources[consult];
+     }
+     state=replacePartyActor(state,id,{...a,职业资源:resources});
+   }
+   return state;
+ }
+ function admitExpense(e,actor,clause){
+   if(!get(actor)||!e||e.资源类型!=='职业资源')return true;
+   const body=clause?.body??e.依据??'';
+   if(e.资源===consult)return knows(actor,'enhancement',10)&&!raging(actor)&&e.数量===1&&named(actor,e.角色,body)&&!no.test(body)&&/施放|施展/u.test(body)&&guidanceSpells.test(body);
+   if(e.资源==='狂暴'&&body.includes(kinds[1])&&/补充|恢复/u.test(body))return false; // only the totem transaction owns this expense
+   if(e.资源!=='狂暴'||!echo.test(body))return true;
+   return knows(actor,'elemental',6)&&!raging(actor)&&e.数量===1&&named(actor,e.角色,body)&&!no.test(body)&&/施放|施展/u.test(body)&&echoSpells.test(body);
+ }
+ function vitality(state,before,events,reply,log){
+   for(const e of events){
+     if(e.类型!=='消耗资源'||e.资源类型!=='职业资源'||e.资源!=='狂暴'||e.数量!==1||!log.已结算[e.事件]||before.回合结算?.已结算?.[e.事件])continue;
+     const old=activePartyActor(before,e.角色),a=activePartyActor(state,e.角色);
+     if(!knows(old,'restoration',3)||!knows(a,'restoration',3)||raging(old)||a.生命值?.当前<=0||!a.生命值||!proof(e,reply)||!named(a,e.角色,e.依据)||!/进入狂暴|开启狂暴|激活狂暴|开始狂暴/u.test(e.依据))continue;
+     const grant=a.职业等级.野蛮人.等级;
+     if((a.生命值.临时??0)<grant)state=replacePartyActor(state,e.角色,{...a,生命值:{...a.生命值,临时:grant}});
+   }
+   return state;
+ }
+
+ function elementalResist(actor,type){return get(actor)?.路线ID==='shaman-elemental'&&actor.职业等级.野蛮人.等级>=10&&actor.状况?.some(x=>x.名称==='狂暴')&&['寒冷','冷冻','火焰','闪电'].includes(type)}
+ function speed(state,who,baseFeet){const p=project(state).get(who);return p?Math.max(0,baseFeet+p.加速+p.减速):baseFeet}
+ function checkAbility(state,who,skill,usual,wantsStrength){return wantsStrength&&skills.includes(skill)&&project(state).get(who)?.力量替代?'力量':usual}
+ function condition(state,who,kind,already){return (project(state).get(who)?.[already?'压制':'免疫']??[]).includes(kind)}
+ function prompt(state,extra=false){
+   const q=relevant(state).filter(([id])=>activePartyActor(state,id)); if(!q.length)return '';
+   const effects=Array.from(project(state),([name,data])=>name+JSON.stringify(data)).join('；');
+   const active=q.map(([id,a])=>id+'（'+(a.姓名||id)+'；'+get(a).路线ID+'；原初学识图腾'+(norm(a).已用原初?'已用':'可用')+(norm(a).活跃?'；'+JSON.stringify(norm(a).活跃):'')+'）').join('、');
+   const common='【艾泽拉斯野蛮人·图腾】只对'+active+'生效：3级图腾替代基础职业原初学识（不另发技能，也没有基础狂暴力量替代）；普通世界树照常。插在10尺内可见无占据地面，耗附赠动作；小物件AC10、HP1，10轮或毁坏或替换时消失，只留一根。回合末从图腾量30尺。地缚仅敌军减速10尺；狂风仅友军加速10尺；原初学识仅友军可为特技／威吓／察觉／隐匿／求生选用力量；战栗仅友军免疫新魅惑或恐慌、原有者仅压制到各目标下回合末。普通脉冲持续至图腾拥有者下回合末，不因移出、换柱或击毁提前掉。原初每长休一次，可耗一次狂暴次数（不耗动作、不启狂暴）另补。增强的灵狼步仍是本卡改编，不作为联动专精原版授予；无来源记录仍按旧档。'+(effects?' 当前已结算效果（尺）：'+effects:'');
+   const specNotes=q.map(([id,a])=>[knows(a,'elemental',6)?id+'：元素回响常会元素术，脱离狂暴且实际以感知施放昼明术、水上行走或风墙术时，报职业资源狂暴消耗1，依据含元素回响与成功施法。不再另扣法术位。':'',knows(a,'elemental',10)?id+'：狂暴中寒冷、火焰、闪电抗性。':'',knows(a,'enhancement',10)?id+'：聆听先祖用职业·聆听先祖1次；正文明确施放卜筮术或鹰眼术，不另扣法术位；短休或长休刷新。':'',knows(a,'restoration',3)?id+'：开启狂暴的有效消耗事件触发圣树活力；既有高于该值的临时生命不覆盖。其余世界树能力按原条款。':''].filter(Boolean).join(' ')).filter(Boolean).join(' ');
+   const full=common+(specNotes?' '+specNotes:'');
+   if(!combatRound(state))return full+'。战斗外的一分钟计时、布设和脉冲由DM按时间裁定；实际消耗狂暴恢复充能仍用 /冒险事件：类型「萨满图腾」、操作「补充原初」、回合0、角色、事件唯一ID、依据连续摘录正文。';
+   return full+'。DM在正文确定名字、真实距离与回合归属；不得假定范围或捏造时序。'+(extra?'由独立更新读取正文。':'附入现有更新块。')+'用 /冒险事件 类型「萨满图腾」，事件唯一、角色为拥有者、回合为实际整数、依据连续摘录正文。操作：布设（图腾、落点、距离尺、可见空地:true、附赠动作可用:true）、回合末（编号为当前图腾编号、目标为[{名字,距离尺,已受魅惑恐慌?}]，本人用主角或同伴ID；每次拥有者回合末均报，空名单亦报）；损毁（编号、伤害）、盟友回合末（结算对象；仅战栗压制目标的下回合末）、补充原初（不能另报狂暴消耗）。不直接改萨满图腾变量。';
+ }
+ return {get,adopt,rest,project,speed,checkAbility,condition,prompt,elementalResist,poolSync,admitExpense,vitality};
+})();
+
+
+
+
+
+
+
+// WoW P1 runtime metadata. Values not present in publisher's public reference are not inferred.
+const bg3WowPartyHunterSpellRows=Object.freeze([
+ {id:'wow_hunter_freezing_trap',name:'冰冻陷阱',plainName:'冰冻陷阱',en:'Freezing Trap',spellLevel:1,minClassLevel:1,school:'塑能',category:'level1',classes:['游侠'],cost:'动作·1环·专注',focus:true,cast:'动作',summary:'动作，60尺，专注至多1分钟；体质豁免、束缚。选定射程内地面；首个生物进入5尺引爆并终止专注。体质失败束缚1分钟，受伤即结束。位置和豁免由DM裁定。'},
+ {id:'wow_hunter_serpent_sting',name:'毒蛇钉刺',plainName:'毒蛇钉刺',en:'Serpent Sting',spellLevel:3,minClassLevel:9,school:'死灵',category:'level2plus',classes:['游侠'],cost:'有触发条件的附赠动作·3环',focus:false,cast:'附赠动作',summary:'有触发条件的附赠动作，自身，1分钟；体质豁免，毒素。触发攻击额外4d6毒素，目标中毒；每回合末体质失败再受2d6，成功结束。命中与后续由DM裁定。'},
+ {id:'wow_hunter_explosive_trap',name:'爆炸陷阱',plainName:'爆炸陷阱',en:'Explosive Trap',spellLevel:5,minClassLevel:17,school:'塑能',category:'level2plus',classes:['游侠'],cost:'动作·5环·专注',focus:true,cast:'动作',summary:'动作，60尺，20尺区域；专注至多1分钟，敏捷豁免、火焰。首个生物进入陷阱5尺引爆，终止专注；半径20尺内敏捷失败受8d6火焰，巨型及以下额外沿直线被推20尺。成功与升环无已核定变体时，由DM按正式原文裁定。'},
+]);
+function bg3WowPartyOutlaw(actor,lv=3) {
+ return bg3Wow13Active(actor,'游荡者','rogue-outlaw',lv);
+}
+function bg3WowPartyInitiative(actor,score) {
+ return bg3WowPartyOutlaw(actor)&&Number.isFinite(score)?Math.max(0,Math.floor((score-10)/2)):0;
+}
+function bg3WowPartyHunter(actor,min=3) {
+ const checked=bg3Wow13Active(actor,'游侠',undefined,min);
+ if(checked?.theme==='hunter') return true;
+ // Hunter spells are additions to the *class* list, rather than a subclass feature.
+ // At 1–2 only, accept an explicitly selected Hunter with no different actual subclass.
+ const row=actor?.职业等级?.游侠,info=bg3Wow13RouteClaim(actor,'游侠');
+ return min<=2&&[1,2].includes(row?.等级)&&info?.route?.theme==='hunter'&&
+   (!row.子职||['无','未选择','未解锁','待定','待选择'].includes(row.子职)||bg3Wow13ExactLabel(row.子职)===bg3Wow13ExactLabel(info.route.anchorName));
+}
+function bg3WowPartyHunterState(actor) {
+ const l=actor?.职业等级?.游侠?.等级;
+ return {petSpecialization:Boolean(bg3Wow13Active(actor,'游侠','hunter-beast-mastery',6)),
+   replacesRoving:Boolean(bg3Wow13Active(actor,'游侠','hunter-beast-mastery',6)),level:l??0};
+}
+function bg3WowPartyKnownSpell(actor,s) {
+ return !!s&&bg3WowPartyHunter(actor,s.minClassLevel)&&(actor?.已掌握法术与特性??[]).includes(s.name);
+}
+function bg3WowPartySpellItem(item) {return bg3WowPartyHunterSpellRows.find(s=>s.name===item?.name);}
+const bg3WowPartyBrewOrigin='联动·酒仙';
+const bg3WowPartyBrewStatus='醉拳技法';
+function bg3WowPartyBrewmaster(actor) {return Boolean(bg3Wow13Active(actor,'武僧','monk-brewmaster',3));}
+function bg3WowPartySpeed(actor) {
+ return bg3WowPartyBrewmaster(actor)&&actor?.生命值?.当前!==0&&actor?.状况?.some(s=>s.名称===bg3WowPartyBrewStatus&&s.来源===bg3WowPartyBrewOrigin)?3:0;
+}
+
+
+
+
+
+function bg3WowPartyPhase(actor) {
+ const l=actor?.职业等级?.游荡者?.等级??0;
+ if(!bg3WowPartyOutlaw(actor))return [];
+ return [
+  '3级梦幻舞步：该回合内你近战攻击过的目标不得对你借机攻击，非全场免疫；潇洒无畏：有效魅力调整值已计入先攻；单挑偷袭额外路径限无劣势、目标在5尺内且你5尺内没有其他生物，照常核验武器及每回合限次。',
+  ...(l>=9?['9级潇洒气质：作为狡诈打击的额外选项，不调用旧XGE动作对抗。挑衅1d6：感知失败至目标下回合结束对其他目标攻击有劣势且不能对其他目标借机；威慑3d6：30尺内自选生物感知失败，被魅惑至你下回合结束。']:[]),
+  ...(l>=13?['13级潇洒连击（可振奋盟友、招架）：不发旧优雅战技；振奋2d6：30尺内可见一人，其下回合结束前每次攻击或豁免可加1d6；招架2d6：自身AC加1d6至下回合开始。']:[]),
+  ...(l>=17?['17级决斗大师：偷袭命中后可额外攻击同一目标，非旧版失手重掷；你在目标5尺内且周身5尺内无其他生物时方可增加此攻击；不再次触发同一回合的偷袭。']:[])
+ ];
+}
+// Rule identities from D&D: World of Warcraft, Character Classes, Monk Feats & Warrior maneuvers.
+const bg3WowPartyFeats=[
+ {id:'wow_elusive_brawler',name:'醉拳大师',en:'Elusive Brawler',tag:'魔兽联动',cost:20,summary:'受伤后可消耗反应执行回避，不能再消耗同一反应。'},
+ {id:'wow_enveloping_mist',name:'氤氲之雾',en:'Enveloping Mist',tag:'魔兽联动',cost:20,summary:'恢复生命后掷此次恢复用过的一枚骰作为生命茧值；目标下回合开始前被攻击命中时可消耗反应减同值伤害并散去；未散去则下回合开始转为同值临时生命。'},
+ {id:'wow_fists_of_fury',name:'怒雷破',en:'Fists of Fury',tag:'魔兽联动',cost:20,summary:'徒手或轻型武器伤害骰上的1可视为2；徒手命中时，本回合此前每有一次近战命中同一目标，就额外造成1伤害。'},
+ {id:'wow_stagger_sway',name:'醉八仙',en:'Stagger and Sway',tag:'魔兽联动',cost:20,summary:'受伤时减去敏捷调整值（至少1）并将1d6记入延迟池；回合末掷清骰池作为自身力场伤害。附赠动作可移除等于感知调整值的未掷骰。不可让同一批延迟伤害反复进入骰池。'},
+];
+const bg3WowPartyManeuvers=[
+ {id:'wow_maneuver_battle_shout',name:'战斗怒吼',plainName:'战斗怒吼',mode:'bonus',summary:'附赠动作：30尺内能听见你的盟友下次近战命中额外加卓越骰伤害；你下回合开始时结束。'},
+ {id:'wow_maneuver_demoralizing_shout',name:'挫志怒吼',plainName:'挫志怒吼',mode:'bonus',summary:'附赠动作：30尺内能听见你的敌人下次近战命中除你之外的目标时，伤害减卓越骰；你下回合结束时失效。'},
+ {id:'wow_maneuver_heroic_leap',name:'英勇飞跃',plainName:'英勇飞跃',mode:'bonus',summary:'附赠动作：跳跃至多力量值那么多尺；落点5尺内生物做力量豁免，失败承受卓越骰钝击伤害，成功减半。'},
+ {id:'wow_maneuver_mortal_strike',name:'致死打击',plainName:'致死打击',mode:'hit',summary:'攻击命中后增加卓越骰伤害，目标无法恢复生命至你下回合结束。'},
+ {id:'wow_maneuver_warding',name:'护卫战技',plainName:'护卫战技',mode:'reaction',summary:'持近战武器或盾牌，你或5尺内你能看见的生物被攻击命中时，可反应令目标对本次攻击AC加卓越骰；仍命中则只对此次攻击获得伤害抗性。'},
+].map(x=>({...x,minClassLevel:3,spellLevel:null,category:'feature',school:'战技',cost:'1卓越骰·短休恢复',classes:['战士']}));
+function bg3WowPartyFighter(actor){const r=bg3Wow13Active(actor,'战士',undefined,3);return r&&['warrior-arms','warrior-protection'].includes(r.id)?actor.职业等级.战士.等级:0;}
+function bg3WowPartyManeuver(item){return bg3WowPartyManeuvers.find(x=>x.name===item?.name);}
+function bg3WowPartyManeuverGrant(l){return ({3:3,7:2,10:2,15:2})[l]??0;}
+function bg3WowPartyMonkFeatAllowed(item,abilities,total){
+ return !(bg3WowPartyFeats.some(x=>x.id===item?.id))||(total>=4&&(abilities?.敏捷??0)>=13&&(abilities?.感知??0)>=13);
+}
+function bg3WowPartySuperiority(l){return l>=3?{上限:l>=15?6:l>=7?5:4,骰:l>=18?12:l>=10?10:8}:null;}
+function bg3WowPartySyncDice(actor,previous=actor){
+ const rule=bg3WowPartySuperiority(bg3WowPartyFighter(actor));
+ if(!rule)return actor;
+ const base=previous?.职业资源?.卓越骰;
+ const current=actor?.职业资源?.卓越骰;
+ const remaining=Math.max(0,Math.min(rule.上限,current?.剩余??rule.上限-Math.max(0,(base?.上限??0)-(base?.剩余??0))));
+ return {...actor,职业资源:{...actor.职业资源,卓越骰:{剩余:remaining,上限:rule.上限,恢复:'短休'}}};
+}
+function bg3WowPartyBattleDeclaration(a,body,player,encounter){
+ const e=bg3WowPartyManeuvers.filter(x=>body?.includes(x.name));
+ if(!e.length)return null;
+ if(e.length!==1||!encounter?.战斗中||!bg3WowPartyFighter(a)||!(a.已掌握法术与特性??[]).includes(e[0].name)||
+   !player?.includes(e[0].name)||/假如|未能|尚未|准备|想要|打算|尝试|试图|没有|未曾|听说|回忆|如果|曾经|取消/u.test(body))return {ok:false};
+ const m=e[0];
+ const trigger=m.mode==='hit'?/命中|击中/u.test(body)&&!/(?:未|没|没有|未能)(?:命中|击中)/u.test(body):
+  m.mode==='reaction'?/反应/u.test(body)&&/(?:遭|受|被).{0,12}(?:命中|击中)/u.test(body):/附赠动作/u.test(body);
+ return {ok:trigger&&/(?:使用|施展|发动|使出|施行|跃起|怒吼|拦截)/u.test(body),entry:m};
+}
+
+
+const bg3WowPartyShapeOrigin='魔兽·荒野变形';
+function bg3WowPartyShapeKind(actor){
+ if(bg3Wow13Active(actor,'德鲁伊','druid-feral',3))return '猎豹';
+ if(bg3Wow13Active(actor,'德鲁伊','druid-guardian',3))return '熊';
+ return null;
+}
+function bg3WowPartyShapeData(actor,score){
+ const kind=bg3WowPartyShapeKind(actor);
+ if(!kind)return null;
+ const level=actor.职业等级.德鲁伊.等级,wis=Math.floor(((score??actor?.六维属性?.感知??10)-10)/2);
+ return {kind,level,wis,ac:(kind==='熊'?15:13)+wis,temp:3*level,
+  attackDice:[5,11,17].filter(n=>level>=n).length+1,sides:kind==='熊'?8:10,
+  uses:level>=17?4:level>=6?3:2,durationMinutes:level*30};
+}
+function bg3WowPartyShapeState(actor){
+ const base=bg3WowPartyShapeData(actor);
+ if(!base||actor.生命值?.当前===0)return null;
+ return actor.状况?.find(x=>x.来源===bg3WowPartyShapeOrigin&&x.名称==='联动·'+base.kind+'形态')??null;
+}
+function bg3WowPartyShapeAC(actor){
+ const form=bg3WowPartyShapeState(actor);
+ if(!form)return null;
+ return bg3WowPartyShapeData(actor,actor.六维属性?.感知).ac;
+}
+function bg3WowPartyDurationAnchor(scene) {
+ const day=scene?.经过天数, stamp=scene?.具体时间?.钟点??'';
+ if(!Number.isSafeInteger(day)||!/^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(stamp))return null;
+ const [hh,mm]=stamp.split(':').map(Number);
+ return day*1440+hh*60+mm;
+}
+function bg3WowPartyShapeCheck(event,actor,clause,player){
+ const kind=bg3WowPartyShapeKind(actor);
+ if(!kind||!/猎豹形态|熊形态/.test(clause?.body??event?.依据??''))return null;
+ const body=clause?.body?.trim()??'';
+ const no=/未成|未能|尚未|打算|尝试|试图|没有|未曾|听说|回忆|如果|曾经|取消|不消耗|演示|要不要/u;
+ const yes=/荒野变形|附赠动作/u;
+ const acted=/(?:进入|化作|变成|变为|变身为|化为|采用|激活)/u;
+ const ids=event?.角色==='主角'?['你',actor.姓名]:[event?.角色,actor.姓名];
+ return {kind,ok:Boolean(actor.生命值?.当前>0&&event?.资源==='荒野变形'&&event.资源类型==='职业资源'&&event.数量===1&&
+  ids.filter(Boolean).some(x=>body.startsWith(x))&&body.includes(kind+'形态')&&yes.test(body)&&acted.test(body)&&!no.test(body)&&
+  /荒野变形|使用|发动|采用|化为|化作|变为|变成|进入/u.test(player??'')&&(player??'').includes(kind+'形态')&&!no.test(player??''))};
+}
+function bg3WowPartyShapeStart(actor,scene) {
+ const f=bg3WowPartyShapeData(actor),hp=actor.生命值;
+ if(!f||!hp?.当前)return actor;
+ const now=bg3WowPartyDurationAnchor(scene);
+ const status={名称:'联动·'+f.kind+'形态',来源:bg3WowPartyShapeOrigin,结束:'长休',
+   说明:'失能、死亡或主动解除即止；形态结束不重置生命。'+(now!=null?' expiry='+String(now+f.durationMinutes):' day='+String(scene?.经过天数??-1))};
+ return {...actor,状况:[...(actor.状况??[]).filter(x=>x.来源!==bg3WowPartyShapeOrigin),status],
+  生命值:{...hp,临时:Math.max(hp.临时??0,f.temp)}};
+}
+function bg3WowPartyShapeCleanup(actor,previous,scene,player='',reply='',name='主角') {
+ const f=bg3WowPartyShapeState(actor);
+ if(!f) return actor?.状况?.some(x=>x.来源===bg3WowPartyShapeOrigin)?{...actor,状况:actor.状况.filter(x=>x.来源!==bg3WowPartyShapeOrigin)}:actor;
+ const d=bg3WowPartyDurationAnchor(scene);
+ const expiry=f.说明?.match(/ expiry=(\d+)$/u)?.[1];
+ const fallback=f.说明?.match(/ day=(\d+)$/u)?.[1];
+ const stop=/解除(?:荒野变形|猎豹形态|熊形态)|(?:退出|结束)(?:荒野变形|猎豹形态|熊形态)|恢复原形/u;
+ const escaped=name==='主角'?/(?:你|本人)/u.test(reply):reply.includes(name);
+ const dismissed=stop.test(player)&&stop.test(reply)&&escaped&&!/(?:未能|尚未|没有|还没)(?:解除|退出|结束|恢复)/u.test(reply);
+ const logicalEnd=actor.生命值?.当前===0||actor.状况?.some(x=>/^(?:失能|麻痹|昏迷|震慑|石化|昏睡)$/u.test(x.名称))||
+  (expiry!=null&&d!=null&&d>=Number(expiry))||(fallback!=null&&scene?.经过天数>Number(fallback))||dismissed;
+ return logicalEnd?{...actor,状况:actor.状况.filter(x=>x.来源!==bg3WowPartyShapeOrigin)}:actor;
+}
+function bg3WowPartyShapePool(actor,old,short){
+ const shape=bg3WowPartyShapeData(actor);
+ if(!shape)return null;
+ const max=shape.uses,previous=old?.职业资源?.荒野变形?.剩余??max;
+ return {上限:max,剩余:short?Math.max(0,Math.min(previous+1,max)):max,恢复:'短休'};
+}
+
+
+function bg3WowPartyProjection(state) {
+ const rows=[];
+ for(const [name,a] of bg3Wow13PhysicalActors(state)){
+  const caps=bg3WowPartyPhase(a);
+  const fighter=bg3WowPartyFighter(a),dice=bg3WowPartySuperiority(fighter);
+  if(dice){
+    const active=bg3WowPartyManeuvers.filter(s=>a.已掌握法术与特性?.includes(s.name));
+    if(active.length)caps.push('已实际选修的联动战技（每次一项；卓越骰d'+dice.骰+'，短休或长休恢复，豁免DC为8+熟练+选用的力量或敏捷调整值）：'+active.map(x=>x.name+'：'+x.summary).join('；')+'。需实际消耗时使用标准卓越骰消耗事件，不得另扣。15级坚韧的每回合免费1d8由桌面DM节制，不另扣资源或重复结算。');
+  }
+  const feats=bg3WowPartyFeats.filter(f=>a.已选专长?.includes(f.name));
+  if(feats.length)caps.push('实选联动专长（触发由DM裁定，不额外改写属性）：'+feats.map(x=>x.name+'：'+x.summary).join('；'));
+  const ranger=bg3WowPartyHunterState(a);
+  if(ranger.petSpecialization) caps.push('野兽控制6级：宠物专精替换越野，只在有事实确认原初野兽在60尺内时生效：狡黠（蝙蝠不是狡黠，狐是）双方速度均+10尺，宠物可长休一次施放行动自如；凶暴宠物负伤至半血以下且野兽打击命中，双方回等于游侠感知调整值的生命，宠物可长休一次施放加速；坚韧时游侠及宠物各增游侠等级的生命上限，宠物可长休一次施放石肤。三个宠物魔法只实施于同伴和距离条件满足的本人，必须由DM按实际宠物、距离、动作及记录结算。');
+  if(bg3Wow13Active(a,'游侠','hunter-survival',6)) caps.push('生存专精保留游侠越野，不使用野兽控制的宠物专精替换。');
+  const hunter=bg3WowPartyHunterSpellRows.filter(s=>bg3WowPartyKnownSpell(a,s));
+  if(hunter.length)caps.push(hunter.map(s=>s.name+' '+s.spellLevel+'环：'+s.summary).join('；')+
+    '。仅玩家确实选择并完成施法后提交标准“消耗资源”一次；陷阱布设非伤害命中，不走陷阱大师制作账本。');
+  if(bg3WowPartyBrewmaster(a))caps.push('消耗1气点完成坚忍防御时可即时徒手打击，本回合速度+10尺（3米）；用一条气点消耗凭据确认，不另写状态。回合结束时撤销，不能叠加。');
+  if(bg3Wow13Active(a,'德鲁伊','druid-balance',3))caps.push('平衡枭兽是星耀的外观，不能叠加第二套能力。');
+  const form=bg3Wow13Active(a,'德鲁伊','druid-feral',3)?'猎豹':bg3Wow13Active(a,'德鲁伊','druid-guardian',3)?'熊':null;
+
+  if(form){
+    const data=bg3WowPartyShapeData(a);
+    const transformed=bg3WowPartyShapeState(a);
+    caps.push('实际施行荒野变形选择'+form+'形态后，请提交一次本人的荒野变形资源消耗（1次）；程序保存形态与生命缓冲、退出不返还次数。'+
+     (transformed?'当前已施行：基础AC '+data.ac+'，不另加原装备。形态近战攻击用本人的德鲁伊法术攻击加值、触及5尺，伤害 '+data.attackDice+'d'+data.sides+' + 感知调整值（挥砍）。':'当前未变形，不能使用下列形态数据。')+
+     (form==='熊'?'熊形态多重攻击2次；可附赠动作消耗法术位获5×环阶临时生命；5尺内可见盟友遭攻击时可用反应施加劣势，需要保持贴近。':'猎豹形态扑击在优势时按等级附加1–6d6，并可使大型及以下目标倒地；半速潜行移动不引发借机，结束可躲藏；原始怒火用法术位，按每环阶2d6+感知调整值结算5尺内自选目标的敏捷豁免。')+
+     '其攻击目标、物理属性、短时效果与法术位特殊用法由DM现场确认；临时生命不会替换本来的生命值。');
+  }
+
+  if(caps.length)rows.push(name+'：'+caps.join('\n'));
+ }
+ return rows.join('\n');
+}
+function bg3WowPartyClipMoonRules(content,actor,uid) {
+ if(uid!==5014||!actor||!['druid-feral','druid-guardian'].some(r=>bg3Wow13Active(actor,'德鲁伊',r,3)))return content;
+ // No change to ordinary Moon druids or the unrelated spell and teleport lines.
+ return content.replace(/^## 3级特性：结社形态[^\n]*(?:\n(?!## )[^\n]*)*/mu,'')
+   .replace(/^## 6级特性：进阶结社形态[^\n]*(?:\n(?!## )[^\n]*)*/mu,'');
+}
+function bg3WowPartyHunterLookup(evidence='') {
+ if(typeof evidence!=='string') return null;
+ const rows=bg3WowPartyHunterSpellRows.filter(s=>evidence.includes(s.name)||new RegExp('\\b'+s.en+'\\b','iu').test(evidence));
+ return rows.length===1?rows[0]:null;
+}
+function bg3WowPartyCast(event,actor,clause,player,simultaneous=false) {
+ const body=clause?.body??'', choosing=String(player??'');
+ const s=bg3WowPartyHunterLookup(body||event?.依据);
+ if(!s)return null;
+ const quoteOK=x=>x.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,w=>bg3WowPartyHunterLookup(w)?w.slice(1,-1):'');
+ const actual=quoteOK(body);
+ const ring='一二三四五';
+ const rank=ring.indexOf(event?.资源?.match(/^([一二三四五])环$/u)?.[1]??'无')+1;
+ const names=event?.角色==='主角'?['你',actor?.姓名]:[event?.角色,actor?.姓名];
+ const protagonist=names.filter(Boolean).some(n=>actual.trim().startsWith(n));
+ const unclear=/如果|若能|打算|试图|准备施放|尝试施放|未能|尚未|没有施放|没施放|据说|听说|将要|差点|本想|正要|想要|还没|取消施放|曾经|昨晚|昨天|回忆|梦见|幻象|书里|传闻|转述|虚构/u;
+ const deliberate=bg3WowPartyHunterLookup(quoteOK(choosing))?.id===s.id&&
+   /施放|施展|布设|放置|射出|使用|发动|释放/u.test(choosing)&&!unclear.test(choosing);
+ const action=s.cast==='动作'?/以(?:一个)?动作|消耗(?:一个)?动作|施放|施展|布设|放置/u.test(actual):
+    /附赠动作/u.test(actual)&&/(?:远程|武器).{0,12}(?:命中|击中)|(?:命中|击中).{0,12}(?:武器|目标)/u.test(actual)&&!/(?:未|没|没有|并未)(?:能)?(?:击中|命中)/u.test(actual);
+ return {kind:'hunter',ok:Boolean(!simultaneous&&clause&&actor?.生命值?.当前!==0&&protagonist&&!unclear.test(actual)&&
+  /施放|施展|释放|发动|布设|放置|射出/u.test(actual)&&action&&deliberate&&bg3WowPartyKnownSpell(actor,s)&&
+  event?.资源类型==='法术位'&&event.数量===1&&rank>=s.spellLevel&&!armorTrainingState(actor).untrained.length),
+  row:s};
+}
+function bg3WowPartyFocus(cast,state) {
+ if(!cast?.row?.focus||!cast.ok)return null;
+ const round=state?.当前遭遇?.战斗中?state.当前遭遇.回合数:null;
+ return {名称:cast.row.name,来源:cast.row.name,结束条件:'专注至多1分钟；停止专注、失能或另起专注即止',
+  ...(Number.isSafeInteger(round)&&round>=1?{结束:'第几回合',回合:round+10}:{})};
+}
+function bg3WowPartyBrewAccept(event,actor,clause,player,encounter) {
+ if(!bg3WowPartyBrewmaster(actor)||!encounter?.战斗中||actor.生命值?.当前===0||event.资源类型!=='职业资源'||event.资源!=='气点'||event.数量!==1)return false;
+ const current=actor.状况?.find(s=>s.来源===bg3WowPartyBrewOrigin);
+ if(current?.回合===encounter.回合数+1)return false;
+ const body=clause?.body?.replace(/[「『“"][^」』”"\r\n]*[」』”"]/gu,s=>s.slice(1,-1)==='坚忍防御'?'坚忍防御':'')?.trim()??'';
+ const names=event.角色==='主角'?['你',actor.姓名]:[event.角色,actor.姓名];
+ const no=/未能|尚未|准备|打算|尝试|试图|没有|未曾|听说|回忆|如果|曾经|取消|不消耗|演示/u;
+ return names.filter(Boolean).some(n=>body.startsWith(n))&&/坚忍防御/u.test(body)&&
+  /(?:消耗|耗费|耗去|花费)(?:了)?\s*[1一]\s*(?:点)?(?:气点|气|专注点)/u.test(body)&&!/附赠动作.{0,6}(?:不足|已用)/u.test(body)&&
+  !no.test(body)&&/(?:使用|开启|采用|发动|施展|以)坚忍防御/u.test(player??'')&&!no.test(player??'');
+}
+function bg3WowPartyBrewMark(actor,round) {
+ return {...actor,状况:[...(actor.状况??[]).filter(s=>s.来源!==bg3WowPartyBrewOrigin),
+  {名称:bg3WowPartyBrewStatus,来源:bg3WowPartyBrewOrigin,结束:'第几回合',回合:round+1,说明:'本回合移动速度+3米；原动作可立即接一次徒手打击，不重复附赠动作。'}]};
+}
+
+
+
+function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog, restricted = [], player = '') {
   if (!before) return state;
   state = settleDivineFavor(state,before);
+  state = bg3RcPreserve(state,before);
   reply = stripCombatChoices(reply);
   const events = state.冒险事件 ?? [];
   const prior = before.回合结算;
   const log = { ...prior,已结算:{ ...prior?.已结算 } };
+  state=gear13CombatDamage(state,before,events,reply,log);
+  const partyBrewMarks=new Map(), partyHunterCasts=new Set(), partyShapeMarks=new Map();
+  const partyManeuverSpent=new Set();
+  for(const [id,actor] of [['主角',state.主角],...Object.entries(state.同伴档案??{})]){
+    if(!actor)continue;
+    const previous=id==='主角'?before.主角:before.同伴档案?.[id];
+    const kept=(previous?.状况??[]).filter(x=>x.来源===bg3WowPartyBrewOrigin&&bg3WowPartyBrewmaster(actor)||x.来源===bg3WowPartyShapeOrigin&&bg3WowPartyShapeKind(actor));
+    const clean=(actor.状况??[]).filter(x=>x.来源!==bg3WowPartyShapeOrigin&&x.来源!==bg3WowPartyBrewOrigin&&x.名称!==bg3WowPartyBrewStatus);
+    if(kept.length||clean.length!==(actor.状况??[]).length)state=replacePartyActor(state,id,{...actor,状况:[...clean,...kept]});
+  }
   const evidence = text => text && reply.includes(text);
   const expenses = new Map();
   for(const [id,actor] of [["主角",before.主角],...Object.entries(before.同伴档案??{})]){
@@ -6756,7 +9469,8 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
   const highCastSeen = new Set();
   const distinctProofs = new Set();
   const wowFocuses = new Map();
-  const shardExpenses = new Map();
+  const wow13CasterAccepted=new Map();
+  const shardExpenses = new Map(),martialShapes=new Map(),freeRuneClaims=new Set(),horsemen=new Set();
   const raceClaims=new Set(), wowTransformSeen=new Set(), b2Casts=new Map(), invisStarts=new Map();
   for(const event of events){
     if(event.类型!=='消耗资源'||event.资源类型!=='职业资源'||!bg3Race.managed(event.资源)||Object.hasOwn(log.已结算,event.事件))continue;
@@ -6764,8 +9478,14 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     if(caster&&activePartyActor(state,event.角色)&&bg3Race.validExpense(event,caster,clause,reply,Boolean(before.当前遭遇?.战斗中||state.当前遭遇?.战斗中),event.角色))
       if(bg3Race.racialRows(caster).some(r=>!r.wow||r.isSpell&&bg3Race.poolName(r)===event.资源))raceClaims.add(JSON.stringify([event.角色,clause.key]));
   }
+  for(const e of events){
+    const actor=activePartyActor(before,e.角色), clause=alpha2ExpenseClause(reply,e.依据);
+    if(actor&&activePartyActor(state,e.角色)&&clause&&!Object.hasOwn(log.已结算,e.事件)&&wow13MartialFreeRune(actor,e,clause))
+      freeRuneClaims.add(JSON.stringify([e.角色,clause.key]));
+  }
   for (const event of events) {
-    if (event.类型 !== '消耗资源' || !evidence(event.依据)) continue;
+    if (event.类型 !== '消耗资源' || !evidence(event.依据) || event.资源==='噬灵瘟疫') continue;
+    if(event.资源类型==='职业资源'&&(bg3RcManaged.has(event.资源)||event.资源==='激斗点')&&bg3RcNames.some(k=>bg3RcLvl(activePartyActor(before,event.角色),k)>0))continue; // RC1 counters are paid in confirmed actor controls.
     const oldCaster=activePartyActor(before,event.角色);
     const high=bg3IsHighExpense(event.资源类型,event.资源);
     const proof=JSON.stringify([event.角色,event.依据]);
@@ -6777,12 +9497,60 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     }
     const wow=event.资源类型==="法术位"&&alpha2WowRuntimeRow(sceneClause?.body??event.依据);
     const meta=wow?.spell_name_en==="Metamorphosis";
-    const materialOK=meta&&!shardExpenses.has(event.角色)&&alpha2R2Shard(oldCaster?.关键物品).length>0&&alpha2R2MetaProof(sceneClause,oldCaster,event);
+    const dk=wow13MartialRoute(oldCaster,5302),dh=wow13MartialRoute(oldCaster,5318);
+    if(wow13RunicPowerEvent(oldCaster,event,sceneClause))continue;
+    const refill=wow13HorsemanRefill(oldCaster,event,sceneClause,player);
+    if(refill){
+      const slotKey=JSON.stringify([event.角色,"法术位",event.资源]), skillKey=JSON.stringify([event.角色,"职业资源",refill]);
+      const nextActor=activePartyActor(state,event.角色), oldSlot=oldCaster.法术位?.[event.资源], oldSkill=oldCaster.职业资源?.[refill];
+      if(oldSlot&&nextActor?.法术位?.[event.资源]&&oldSkill&&nextActor.职业资源?.[refill]&&!Object.hasOwn(log.已结算,event.事件)){
+        const balance=expenses.get(slotKey)??oldSlot.剩余, count=expenses.get(skillKey)??oldSkill.剩余;
+        expenses.set(slotKey,balance);
+        if(balance>0&&count===0){expenses.set(slotKey,balance-1);expenses.set(skillKey,1);log.已结算[event.事件]=true;}
+      }
+      continue;
+    }
+    if(dk&&event.资源类型==="法术位"&&/(?:恢复|重置|充能).*?(?:天启骑士化身|符文掌控)/u.test(sceneClause?.body??"")){
+      const slotKey=JSON.stringify([event.角色,"法术位",event.资源]), oldSlot=oldCaster.法术位?.[event.资源];
+      if(oldSlot&&activePartyActor(state,event.角色)?.法术位?.[event.资源])expenses.set(slotKey,expenses.get(slotKey)??oldSlot.剩余);
+      continue;
+    }
+    if(dk&&event.资源===wow13MartialNames.horseman&&!/天启骑士化身|Aspect of the Horsemen/u.test(player??""))continue;
+    const defOwned=Object.values(wow13MartialNames).includes(event.资源)&&event.资源类型==='职业资源';
+    if(defOwned&&!(dk||dh))continue;
+    if(defOwned&&(!wow13MartialExpense(oldCaster,event,sceneClause)||armorTrainingState(oldCaster).untrained.length))continue;
+    if(dk&&event.资源类型==='职业资源'&&event.资源==='圣疗池')continue;
+    if(dk&&event.资源类型==='法术位'&&/(?:至圣斩|圣武斩|Divine Smite)/iu.test(sceneClause?.body??'')&&dk.level>=2){
+      const raw=oldCaster.法术位?.[event.资源], slotKey=JSON.stringify([event.角色,'法术位',event.资源]); if(raw)expenses.set(slotKey,expenses.get(slotKey)??raw.剩余); continue;
+    }
+    if(dk&&wow?.spell_name_en==='Rune Strike'&&freeRuneClaims.has(JSON.stringify([event.角色,sceneClause?.key]))){
+      const raw=oldCaster.法术位?.[event.资源], slotKey=JSON.stringify([event.角色,'法术位',event.资源]); if(raw)expenses.set(slotKey,expenses.get(slotKey)??raw.剩余); continue;
+    }
+    const fragmentKey=JSON.stringify([event.角色,'职业资源',wow13MartialNames.shard]);
+    const fragments=expenses.get(fragmentKey)??oldCaster?.职业资源?.[wow13MartialNames.shard]?.剩余??0;
+    const shape=dh&&meta?wow13MetaShape(sceneClause):null;
+    const freshMetaOK=Boolean(dh&&dh.level>=9&&shape&&fragments>0&&!martialShapes.has(event.角色)&&!oldCaster.状况?.some(x=>x.名称?.startsWith('魔兽·恶魔变形·')));
+    const materialOK=meta&&(dh?freshMetaOK:!shardExpenses.has(event.角色)&&alpha2R2Shard(oldCaster?.关键物品).length>0)&&alpha2R2MetaProof(sceneClause,oldCaster,event);
     const wowResult=wow&&alpha2WowAdmit(wow,oldCaster,event,sceneClause,meta?alpha2R2MetaOwner(oldCaster):r22aOwnedChoiceSpells(oldCaster,bg3R22aRuleIndex).has(wow.spell_name_zh),!oldCaster||!armorTrainingState(oldCaster).untrained.length,materialOK);
-    if (high && (highCastSeen.has(proof) || !wow && !bg3ConfirmedHighCast(event,oldCaster,reply,progressionRules.choiceSpells))) continue;
+    const evokerSpell=event.资源类型==='法术位'&&wow13CasterGrantCandidate(oldCaster,sceneClause,progressionRules.choiceSpells);
+    if(evokerSpell&&!wow13CasterAdmitEvoker(evokerSpell,oldCaster,event,sceneClause,progressionRules.choiceSpells))continue;
+    if (high && (highCastSeen.has(proof) || !wow && !evokerSpell && !bg3ConfirmedHighCast(event,oldCaster,reply,progressionRules.choiceSpells))) continue;
+    if(event.资源==='亵渎灵光'&&(!bg3Rc1ArchitectKnown(oldCaster)||event.资源类型!=='职业资源'||event.数量!==1||!/亵渎灵光/u.test(sceneClause?.body??'')||armorTrainingState(oldCaster).untrained.length))continue;
+    if(event.资源类型==='法术位'&&bg3Rc1ArchitectKnown(oldCaster)&&/亵渎灵光/u.test(sceneClause?.body??''))continue;
     const pool = oldCaster?.[event.资源类型]?.[event.资源];
 
     if (!pool || !activePartyActor(state,event.角色)?.[event.资源类型]?.[event.资源]) continue;
+    const partyHunter=event.资源类型==='法术位'&&bg3WowPartyCast(event,oldCaster,sceneClause,player,partyHunterCasts.has(event.角色));
+    if(partyHunter&&!partyHunter.ok)continue;
+    const partyFight=before.当前遭遇?.战斗中?before.当前遭遇:state.当前遭遇;
+    const partyShape=event.资源类型==='职业资源'&&event.资源==='荒野变形'&&bg3WowPartyShapeCheck(event,oldCaster,sceneClause,player);
+    if(partyShape&&(!partyShape.ok||partyShapeMarks.has(event.角色)))continue;
+
+    const maneuver=event.资源类型==='职业资源'&&event.资源==='卓越骰'&&bg3WowPartyBattleDeclaration(oldCaster,sceneClause?.body??event.依据,player,partyFight);
+    const maneuverKey=JSON.stringify([event.角色,sceneClause?.key??event.依据]);
+    if(maneuver&&(!maneuver.ok||event.数量!==1||partyManeuverSpent.has(maneuverKey)))continue;
+    const paidPatient=event.资源类型==='职业资源'&&event.资源==='气点'&&bg3WowPartyBrewmaster(oldCaster)&&/坚忍防御/u.test(sceneClause?.body??event.依据);
+    if(paidPatient&&(partyBrewMarks.has(event.角色)||!bg3WowPartyBrewAccept(event,oldCaster,sceneClause,player,partyFight)))continue;
     if (bg3Race.managed(event.资源) && (event.资源类型!=='职业资源' || !bg3Race.validExpense(event,oldCaster,sceneClause,reply,Boolean(before.当前遭遇?.战斗中||state.当前遭遇?.战斗中),event.角色))) continue;
     const key = JSON.stringify([event.角色,event.资源类型,event.资源]);
     const balance = expenses.get(key) ?? pool.剩余;
@@ -6797,10 +9565,18 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     if(wowTransform)wowTransformSeen.add(event.角色);
     const b2=b2Core(oldCaster?.种族),invis=b2?.sourceBranchId==='sub_dwarf_duergar'&&event.资源===b2Invis.key, b2Cast=b2&&event.资源类型==='职业资源'&&(invis||Object.hasOwn(b2Concentration,event.资源));
     if(b2Cast){b2Casts.set(event.角色,event);if(invis)invisStarts.set(event.角色,sceneClause.key);else invisStarts.delete(event.角色);}
-    if(meta)shardExpenses.set(event.角色,1);
+    if(meta&&dh){expenses.set(fragmentKey,fragments-1);martialShapes.set(event.角色,shape);}
+    else if(meta)shardExpenses.set(event.角色,1);
+    if(event.资源类型==='职业资源'&&event.资源===wow13MartialNames.horseman)horsemen.add(event.角色);
     if(wowResult?.focus)wowFocuses.set(event.角色,alpha2WowFocus(wowResult,state));
+    if(maneuver)partyManeuverSpent.add(maneuverKey);
+    if(partyHunter){partyHunterCasts.add(event.角色); const focus=bg3WowPartyFocus(partyHunter,state);if(focus)wowFocuses.set(event.角色,focus);}
+    if(paidPatient)partyBrewMarks.set(event.角色,partyFight.回合数);
+    if(partyShape)partyShapeMarks.set(event.角色,true);
     if(!freeInvis)expenses.set(key,balance-event.数量);
     if(high) highCastSeen.add(proof);
+    if(evokerSpell){const focus=wow13CasterApplyFocus(evokerSpell,state);if(focus)wowFocuses.set(event.角色,focus);}
+    wow13CasterAccepted.set(event.事件,{event,clause:sceneClause?.key});
     log.已结算[event.事件] = true;
   }
   // An explicit expense owns this pool for this turn. A legacy absolute patch
@@ -6820,9 +9596,15 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     if(spend||JSON.stringify(alpha2R2Shard(old.关键物品))!==JSON.stringify(alpha2R2Shard(cur.关键物品)))
       state=replacePartyActor(state,id,{...cur,关键物品:alpha2R2ShardInventory(old.关键物品,cur.关键物品,spend)});
   }
+  for(const id of horsemen){const a=activePartyActor(state,id);if(a)state=replacePartyActor(state,id,wow13HorsemanActivate(a,state));}
+  for(const [id,shape] of martialShapes){const now=activePartyActor(state,id),old=activePartyActor(before,id);if(now&&old)state=replacePartyActor(state,id,wow13MetaApply(now,old,shape,state));}
   for(const [id,focus] of wowFocuses){const actor=activePartyActor(state,id);if(actor&&focus)state=replacePartyActor(state,id,{...actor,专注:focus});}
   for(const [id,event] of b2Casts){const a=activePartyActor(state,id);if(a)state=replacePartyActor(state,id,b2SetFocus(a,event,state.当前遭遇,id));}
   if(wowFocuses.size||b2Casts.size)state=clearLostConcentrationEffects(state);
+  state=wow13DhInitiativeRecovery(state,before,reply);
+  state=wow13DhReactionRecovery(state,before,reply,player,log);
+  state=wow13ApplyRunicPower(state,before,events,reply,player,log);
+  state=wow13BloodRuneOnKill(state,before,reply,log);
   const fromHelm = act1PlaceId(before.世界与场景) === 'pro_helm' ||
     (before.世界与场景.章节 === '序章' && /舵室/.test(before.世界与场景.当前地点));
   const helmExit = fromHelm && state.世界与场景.章节 === '第一幕' &&
@@ -6860,8 +9642,29 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     log.已结算[closing.事件] = true;
     log.最近遭遇 = { 结果:closing.结果,依据:closing.依据 };
   }
-  state = reconcilePickups(state,before,events,reply,log,catalog,restricted);
+  state = reconcilePickups(state,before,events,reply,log,catalog,restricted,player);
   state=b2RaceEndTurn(state,before,reply,events,invisStarts,closed);
+  state=bg3Shaman13.vitality(state,before,events,reply,log);
+  state=bg3Shaman13.adopt(state,before,reply,player,log,closed);
+  if(!closed){
+    const seen=new Set();
+    for(const event of events)if(event.类型==='联动施法结算')state=wow13CasterEvent(state,before,event,reply,player,wow13CasterAccepted,log,seen);
+  }
+
+
+  for(const id of partyShapeMarks.keys()){
+    const a=activePartyActor(state,id);
+    if(a)state=replacePartyActor(state,id,bg3WowPartyShapeStart(a,state.世界与场景));
+  }
+  for(const [id,a] of [['主角',state.主角],...Object.entries(state.同伴档案??{})]){
+    if(!a)continue;
+    const updated=bg3WowPartyShapeCleanup(a,null,state.世界与场景,player,reply,id);
+    if(a!==updated)state=replacePartyActor(state,id,updated);
+  }
+  if(!closed&&state.当前遭遇?.战斗中)for(const [id,round] of partyBrewMarks){
+    const a=activePartyActor(state,id);
+    if(a&&state.当前遭遇.回合数===round&&a.生命值?.当前!==0)state=replacePartyActor(state,id,bg3WowPartyBrewMark(a,round));
+  }
   if (closed) state = { ...state,当前遭遇:{ 战斗中:false,回合数:0,参战单位:[] } };
   if (helmExit) state = carryBeachState(state,before,Boolean(heldBefore || log.永燃之刃));
   return prior || Object.keys(log.已结算).length ? { ...state,回合结算:log } : state;
@@ -7101,7 +9904,7 @@ function displayBg3Term(value) {
 function actorCheckBonus(actor, check, skills, ability) {
   const name = canonicalBg3Term(check);
   const skill = skills.find(item => item.name === name);
-  const known = (actor.技能熟练 ?? []).map(canonicalBg3Term);
+  const known = [...(actor.技能熟练 ?? []),...bg3KhTraining(actor,"skill")].map(canonicalBg3Term);
   const training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
   const proficiency = growthProficiency(actor.等级);
   const save = name.endsWith('豁免');
@@ -7112,7 +9915,7 @@ function actorCheckBonus(actor, check, skills, ability) {
     name==='死亡豁免' ? stats.deathSave : 0;
   const traitBonus = name.startsWith('专注') && hasActorTrait(actor,'trait_pain_tolerance') ? 2 :
     name==='毒素豁免' ? 2*(Number(hasActorTrait(actor,'trait_iron_stomach'))-Number(hasActorTrait(actor,'trait_fragile_stomach'))) : 0;
-  const bonus = traitBonus + (save ? stats.save + special : stats.skills[name] ?? 0);
+  const bonus = traitBonus + (save ? stats.save + special + (gear13Dynamic(actor).saves[name]??gear13Dynamic(actor).saves[attr]??0) : stats.skills[name] ?? 0);
   return { value:combatAbilityModifier(score) + training * proficiency + bonus, training, score, ability:attr, ...(bonus && {equipment:bonus}) };
 }
 
@@ -7153,7 +9956,10 @@ function settleAutomaticCheck(state,before,roll,turn,skills,gear) {
   const [[actorId,raw]] = candidates;
   const actor = gear && !raw.穿戴 ? {...raw,...equipmentView(raw,gear)} : raw;
   if (![checkOutcome(roll.掷骰d20,roll.总值,roll.难度DC),checkOutcome(roll.掷骰d20,roll.总值,roll.难度DC,actor)].includes(roll.判定)) return state;
-  const {value,score,ability,equipment = 0} = actorCheckBonus(actor,roll.检定项,skills);
+  const totemWho=actorId==='player'?'主角':actorId.slice(10);
+  const totemExplicit=/原初学识图腾/u.test(turn.player??'')&&/力量/u.test(turn.player??'')&&/力量/u.test(turn.reply??'');
+  const totemAttr=bg3Shaman13.checkAbility(before,totemWho,canonicalBg3Term(roll.检定项),undefined,totemExplicit);
+  const {value,score,ability,equipment = 0} = actorCheckBonus(actor,roll.检定项,skills,totemAttr);
   if (!Number.isInteger(score)) return state;
   const nonCombat = !before.当前遭遇?.战斗中 && !state.当前遭遇?.战斗中;
   const target = favourableTargetKey(roll.目标 ?? '');
@@ -7193,25 +9999,26 @@ function settleAutomaticCheck(state,before,roll,turn,skills,gear) {
 
 function usableChoiceSpellNames(actor, catalog) {
   if (armorTrainingState(actor).untrained.length) return [];
-  const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex)]);
+  const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex),...wow13CasterGranted(actor,catalog)]);
   const ring = '一二三四五六七八九';
   const slots = Object.entries(actor.法术位 ?? {}).flatMap(([name,pool]) => {
     const rank = name.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1];
     return rank && pool.剩余 > 0 ? [ring.indexOf(rank)+1] : [];
   });
   return catalog
-    .filter(item => bg3Race.essenceSpell(actor,item) || (wowRacialSpell(actor,item) && slots.some(level=>level>=item.spellLevel)) || (!item.onlyAzeroth && learned.has(item.name) && (item.spellLevel===0 || slots.some(level=>level>=item.spellLevel))) || (bg3HasArcanum(actor,item) && actor.职业资源?.[bg3ArcanumName(item.spellLevel)]?.剩余>0))
+    .filter(item=>!bg3WowPartySpellItem(item)||bg3WowPartyKnownSpell(actor,bg3WowPartySpellItem(item)))
+    .filter(item => bg3Race.essenceSpell(actor,item) || (wowRacialSpell(actor,item) && slots.some(level=>level>=item.spellLevel)) || (!item.onlyAzeroth && learned.has(item.name) && (item.spellLevel===0 || slots.some(level=>level>=item.spellLevel) || item.rc1ArchitectFree && bg3Rc1ArchitectKnown(actor) && actor.职业资源?.亵渎灵光?.剩余>0)) || (bg3HasArcanum(actor,item) && actor.职业资源?.[bg3ArcanumName(item.spellLevel)]?.剩余>0))
     .map(({name}) => name);
 }
 
 function choiceSpellIssue(choice, actor, catalog, usable) {
   if (!Array.isArray(actor?.已掌握法术与特性) || choice.kind !== '职业') return '';
-  const names = [...new Set(catalog.filter(item => (!item.onlyAzeroth||wowRacialSpell(actor,item)) && choice.body.includes(item.plainName ?? item.name)).map(({name}) => name))];
+  const names = [...new Set(catalog.filter(item => (!item.wow13EvokerChoice||wow13CasterGranted(actor,catalog).has(item.name)||actor.已掌握法术与特性?.includes(item.name))&&(!item.onlyAzeroth||wowRacialSpell(actor,item)) && choice.body.includes(item.plainName ?? item.name)).map(({name}) => name))];
   const alternatives = names.filter(name => !names.some(other => other !== name && other.includes(name)));
   if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '此项有多个法术。点此填入草稿，再选一个。';
   const [spell] = alternatives;
   if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => [spell,catalog.find(item=>item.name===spell)?.plainName].filter(Boolean).some(label=>choice.body.includes(verb+label)||choice.body.includes(verb+'「'+label)))) return '';
-  if (!wowRacialSpell(actor,catalog.find(item=>item.name===spell)) && !bg3Race.essenceSpell(actor,catalog.find(item=>item.name===spell)) && !actor.已掌握法术与特性.includes(spell) && !r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex).has(spell) && !bg3HasArcanum(actor,catalog.find(item=>item.name===spell))) return '尚未掌握'+spell+'。';
+  if (!wowRacialSpell(actor,catalog.find(item=>item.name===spell)) && !bg3Race.essenceSpell(actor,catalog.find(item=>item.name===spell)) && !actor.已掌握法术与特性.includes(spell) && !r22aOwnedChoiceSpells(actor,bg3R22aRuleIndex).has(spell) && !wow13CasterGranted(actor,catalog).has(spell) && !bg3HasArcanum(actor,catalog.find(item=>item.name===spell))) return '尚未掌握'+spell+'。';
   if (!usable.includes(spell)) return '当前资源或穿戴状态无法施放'+spell+'。';
   return '';
 }
@@ -7936,11 +10743,39 @@ function guardGrowthAwards(state, prior, rules) {
       partyCanProgress(actor) ? guardGrowthAward(actor,prior.同伴档案?.[name],rules) :
         prior.同伴档案?.[name] ? { ...actor, 经验:prior.同伴档案[name].经验 ?? baseExperience() } : actor])) };
 }
+function b12RetiredMagus(value) {
+  if(typeof value!=='string')return false;
+  const n=value.normalize('NFKC').trim();
+  return /^(?:自定义(?:职业)?\s*[:·]?\s*)?(?:魔剑士|Magus)(?=$|\s*[(:/·—-])/iu.test(n);
+}
+function b12MagusGuardActor(actor,prior) {
+  if(!actor||typeof actor!=='object')return actor;
+  const career=actor.职业等级;
+  const rejected=Object.entries(career??{}).filter(([name])=>b12RetiredMagus(name)&&!Object.hasOwn(prior?.职业等级??{},name));
+  const badLabel=b12RetiredMagus(actor.职业与子职)&&!Object.keys(prior?.职业等级??{}).some(b12RetiredMagus)&&!b12RetiredMagus(prior?.职业与子职);
+  if(!rejected.length&&!badLabel)return actor;
+  const next={...actor};
+  if(rejected.length)next.职业等级=Object.fromEntries(Object.entries(career).filter(([name])=>!rejected.some(([k])=>name===k)));
+  if(badLabel){
+    if(typeof prior?.职业与子职==='string')next.职业与子职=prior.职业与子职;
+    else if(Object.keys(next.职业等级??{}).length)next.职业与子职=careerSummary(next.职业等级);
+    else delete next.职业与子职;
+  }
+  return next;
+}
+function b12MagusGuardState(state,prior){
+  if(!state||!prior)return state;
+  const hero=b12MagusGuardActor(state.主角,prior.主角);
+  const companions=Object.entries(state.同伴档案??{}).map(([name,actor])=>[name,b12MagusGuardActor(actor,prior.同伴档案&&Object.hasOwn(prior.同伴档案,name)?prior.同伴档案[name]:undefined)]);
+  if(hero===state.主角&&companions.every(([name,a])=>a===state.同伴档案[name]))return state;
+  return {...state,主角:hero,同伴档案:Object.fromEntries(companions)};
+}
 function sanitizeNewCompanionGrowth(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const { 生命值,规则生命上限,法术位,职业资源,经验,职业等级,等级,已选专长,已掌握法术与特性,...other }=value;
   const cls = 职业等级 && Object.entries(职业等级).find(([name,career])=>
-    name && !blockedKeys.has(name) && career && typeof career==='object');
+    name && !blockedKeys.has(name) && !b12RetiredMagus(name) && career && typeof career==='object');
+  if(b12RetiredMagus(other.职业与子职))delete other.职业与子职;
   return { ...other, 等级:1, ...(cls ? {职业等级:{[cls[0]]:{等级:1,子职:null}}}:{}), 经验:baseExperience() };
 }
 function growthOpeningBuild(state,prior,message,rules,openingMessage) {
@@ -7954,9 +10789,10 @@ function growthOpeningBuild(state,prior,message,rules,openingMessage) {
   if (choices.length!==1) return state;
   const career=choices[0][1].trim();
   const parsed=/^([^（(]+?)(?:[（(]([^）)]+)[）)])?$/u.exec(career);
-  const name=parsed?.[1].trim();
-  if (!name || !Object.hasOwn(rule.classProgression,name)) return state;
-  const suffix=parsed[2]?.trim()??null;
+  const exactOldShadow=["牧师（暗影领域（Kobold Press · 5E））","牧师（暗影领域（D&D×WoW 2026））"].includes(career);
+  const name=exactOldShadow?"牧师":parsed?.[1].trim();
+  if (!name || b12RetiredMagus(career) || !Object.hasOwn(rule.classProgression,name)) return state;
+  const suffix=exactOldShadow?"暗影领域（D&D×WoW 2026）":parsed[2]?.trim()??null;
   const recognized=rule.subclassNames?.[name]?.find(s=>s===suffix||s?.split('（')[0]===suffix)??null;
   const classes={[name]:{等级:1,子职:recognized}};
   const scores=Object.fromEntries(Object.entries(actor.六维属性??{}).map(([key,value])=>
@@ -7967,8 +10803,8 @@ function growthOpeningBuild(state,prior,message,rules,openingMessage) {
   stats.生命值.当前=Math.max(0,stats.生命值.最大-damage);
   stats.生命值.临时=actor.生命值?.临时??0;
   const { 护甲等级,...growthStats }=stats; // Keep equipment/campaign AC ownership in its existing path.
-  const openingKnown=[...new Set([...(actor.已掌握法术与特性??[]),...(rule.classProgression[name].freeStartingCantrips??[])])];
-  return {...state,主角:withCombatHealth({...actor,...growthStats,已掌握法术与特性:openingKnown,职业等级:classes,职业与子职:careerSummary(classes),等级:1},'生命状态')};
+  const openingKnown=[...new Set([...(actor.已掌握法术与特性??[]),...(rule.classProgression[name].freeStartingCantrips??[]),...(rule.classProgression[name].rc1?rule.classProgression[name].fixedFeaturesByLevel?.[1]??[]:[])])];
+  return {...state,主角:withCombatHealth({...actor,...growthStats,第三方子职口径:'stage24',已掌握法术与特性:openingKnown,职业等级:classes,职业与子职:careerSummary(classes),等级:1},'生命状态')};
 }
 function isFreshGrowthOpening(chat) {
   const rows=chat?.slice(1).filter(row=>!row.is_system)??[];
@@ -8584,10 +11420,10 @@ function actorPathProtected(parts, state, firstOpening, newActors, operation) {
   }
   const fields = root === '主角' ? parts.slice(1) : [companionField,...rest];
   const [field, child] = fields;
-  if (!field) return true;
+  if (!field || field==='萨满图腾') return true;
   if (['规则生命上限','跑团特质','风味标签','特质充能'].includes(field)) return true;
   if (['法术位','职业资源'].includes(field) && child && bg3IsHighExpense(field,child)) return true;
-  if(field==='职业资源' && child && bg3Race.managed(child))return true;
+  if(field==='职业资源' && child && (bg3Race.managed(child)||child==='噬灵瘟疫'))return true;
   if(field==='种族'&&bg3Race.knownAncestry(root==='主角'?state.主角:state.同伴档案?.[companion]))return true;
   if (field === '职业资源' && child === '术法点' && actorSorcererLevel(root === '主角' ? state.主角 : state.同伴档案?.[companion]) < sorcererMetamagicLevel) return true;
   if (firstOpening && (['等级','职业等级','职业与子职','经验'].includes(field) || (field === '生命值' && (!child || child === '最大')))) return true;
@@ -8756,6 +11592,8 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
         if (rule === temporaryAllyUpdateRule) return !/【临时友方】只在正文明确已经同行时登记[^\n]+确实参战时在当前遭遇登记同名友军和已有数值。/.test(entry.content);
         return true;
       });
+      const shamanGuide=bg3Shaman13.prompt(state,extra);
+      if(shamanGuide)additions.push(shamanGuide);
       const xpGuide=bg3CampaignXP.prompt(state);
       if(xpGuide)additions.push(xpGuide);
       const freeA3Guide=bg3Endgame.locked(state)?'':bg3A4Experience.prompt(state);
@@ -8776,6 +11614,7 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
         (actorTraitCharge(state?.主角,'trait_divine_favor')?.剩余 && state.主角.生命值?.当前 > 0 ?
           '\n【神眷微光】若本轮正文明确主角挨了会使生命降至 0 的伤害，并因神眷庇佑稳住，提交主角当前生命 0，由程序结算为 1 并扣充能。此轮没有倒地、死亡或死亡豁免。' : '') +
         (bg3HighSpellProjection(state,progressionRules.choiceSpells,playerMessage) ? '\n'+bg3HighSpellProjection(state,progressionRules.choiceSpells,playerMessage) : '')+
+        (wow13CasterEventPrompt(state)? '\n'+wow13CasterEventPrompt(state):'')+
         (pendingCheck ? '\n【本楼正在等待检定】只输出空 JSONPatch：<UpdateVariable><JSONPatch>[]</JSONPatch></UpdateVariable>。' : '') };
     }
     if (entry.world === book && !entry.disable && /^\[mvu_update\]\[mvu_plot\]\[场景\] (战斗、检定与遭遇更新|装备、炼金、休整与资产更新|同伴、任务、势力与地图探索)$/.test(entry.comment) &&
@@ -8816,7 +11655,7 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
   const assetPrompt = act1RulesPrompt(state,playerMessage);
   const adventurePrompt = state?.主角?.灵吸怪蝌蚪 ? adventureStatePrompt(state,effectCatalog,playerMessage) : '';
   const traitPrompt = traitRuntimePrompt(state,extraUpdate);
-  const allySummary = Object.entries(state?.临时友方 ?? {}).map(([name,ally]) => name+'（'+ally.状态+'）').join('、');
+  const allySummary = Object.entries(state?.临时友方 ?? {}).map(([name,ally]) => name+'（'+ally.状态+(ally.状态==='随行'&&/(?:·女巫魔宠|·尸锻生物)$/u.test(name)&&ally.备注?'：'+ally.备注:'')+'）').join('、');
   const tadpole = state?.主角?.灵吸怪蝌蚪;
   const favourable = tadpole?.态度倾向 !== '抗拒' && tadpole?.异能?.favourable;
   const checkRules = '。本轮首次属性或技能检定用主d20，优势或劣势用主d20和优劣势备骰取高或低；实际施加神导术才用神导1d4。正文标明实际执行的检定项与明确目标。' +
@@ -8840,7 +11679,9 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
           '【本卡更新通道】随正文同步变量。整个回复至多一个 UpdateVariable 块，其中放一组 JSONPatch。若外层预设也列了变量块，将实际更新合在同一块，不重复写。',
         '启用行动栏时遵循以下规则。'+choiceActionRules,
         bg3HighSpellProjection(state,choiceSpells,playerMessage),
+        wow13CasterEventPrompt(state),
         choiceSpellPrompt(state?.主角,choiceSpells,effectCatalog?.weaponsAndArmor),
+        ...actorRows(state).map(([id,a])=>wow13MartialPrompt(a,id)),
         [state?.主角,...Object.values(state?.同伴档案??{}).filter(a=>a.位置==="在队")].some(a=>alpha2R2MetaOwner(a))?
           '【恶魔变形】专属法术不是旧摘要中7级长休动作；按9级来源核对，须实际持有并消耗1枚灵魂残片，明确选择吞噬、浩劫或复仇。仅在正文同一句确证施法者、材料消耗、恶魔变形和选中形态后，提交一条该角色的消耗资源（至少三环法术位）事件；程序同时扣槽和材料，不另改物品数量。未达条件不写成功。形态效果和时限按DM裁定。':null].filter(Boolean).join('\n') },
     ...(assetPrompt ? [{ id:'bg3-act1-assets',role:'system',position:'in_chat',depth:0,should_scan:false,
@@ -9018,7 +11859,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           checkWrites.delete(variables);
           return;
         }
-        const state = growthOpeningBuild(variables.stat_data,before?.stat_data,message,rules,isFreshGrowthOpening(chat));
+        const state = growthOpeningBuild(b12MagusGuardState(variables.stat_data,before?.stat_data),before?.stat_data,message,rules,isFreshGrowthOpening(chat));
         const assets = reconcileAct1Assets(state,before?.stat_data,isFirstOpeningTurn(chat),message,rules.act1StockNames);
         const strip = text => stripCombatChoices(text?.replace(/<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable\s*>|$)|<StatusPlaceHolderImpl\s*\/>/gi,'') ?? '').trim();
         const narrative = chat?.slice(userIndex+1).findLast(item => !item.is_system && !item.is_user)?.mes;
@@ -9029,11 +11870,13 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const restricted = act1RequestedId(message) === 'zhent_channel' ? rules.act1StockNames : [];
         const act2QuickTravel=before?.stat_data?.世界与场景?.章节==='第二幕' &&
           /快速旅行|^【上路：/u.test(message??'');
-        const combatInput=act2QuickTravel && assets.冒险事件 ? {...assets,冒险事件:assets.冒险事件.filter(e=>
+        const rawCombatInput=act2QuickTravel && assets.冒险事件 ? {...assets,冒险事件:assets.冒险事件.filter(e=>
           e.类型!=='消耗资源'||!/(?:传送术|传送法阵|祈愿术)/u.test(e.依据??''))} : assets;
         const racePrior = bg3Race.stateSync(before?.stat_data);
-        const raceNext = bg3Race.stateSync(combatInput,racePrior??null);
-        const settled = reconcileCombatTurn(raceNext,racePrior,reply,rules.bladeNote,rules.effectCatalog,restricted);
+        const combatInput=bg3GearProtectAttunement(bg3ThirdpartyScene(bg3Wow13ProtectRouteClaims(rawCombatInput,racePrior),racePrior),racePrior);
+        const martialPrior=racePrior?wow13MartialSyncState(racePrior,racePrior):null;
+        const raceNext = wow13MartialSyncState(bg3Race.stateSync(combatInput,racePrior??null),martialPrior);
+        const settled = reconcileCombatTurn(raceNext,martialPrior,reply,rules.bladeNote,rules.effectCatalog,restricted,message);
         const recent = settled.跑团检定?.最近检定;
         const invalidDeathSave = divineFavorRescued(settled,before?.stat_data) && recent?.检定项 === '死亡豁免' &&
           ['主角',settled.主角.姓名].includes(recent.发起人);
@@ -9062,6 +11905,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         variables.stat_data=alpha3SuppressUnavailableState(ctx.rules.alphaEnemyIndex,variables.stat_data,act1PlaceId);
         variables.stat_data=r2MoonriseGuardDeaths(variables.stat_data,before?.stat_data,retreatEvents,reply,failedAct2);
         variables.stat_data=r22aRetainSpecState(variables.stat_data,before?.stat_data,r22aSpecRoutes);
+        variables.stat_data=wow13MartialInscriptionRest(variables.stat_data,before?.stat_data,message,reply);
         variables.stat_data=alpha2TrapRetain(variables.stat_data,before?.stat_data);
         variables.stat_data=bg3Withers.observe(variables.stat_data,before?.stat_data,message,reply);
         variables.stat_data=bg3RetainProvenance(variables.stat_data,before?.stat_data,isFirstOpeningTurn(chat));
@@ -9296,6 +12140,10 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if(trapperProjection)prompts.push({id:"bg3-alpha2-trapper",role:"system",position:"in_chat",depth:0,should_scan:false,content:trapperProjection});
       const withersProjection=bg3Withers.projection(state);
       if(withersProjection)prompts.push({id:"bg3-withers",role:"system",position:"in_chat",depth:0,should_scan:false,content:withersProjection});
+      const wowActive=bg3Wow13ConfirmedRoutes(state);
+      if(wowActive.length)prompts.push({id:"bg3-wow13-routes",role:"system",position:"in_chat",depth:0,should_scan:false,content:"【艾泽拉斯联动】"+wowActive.map(x=>x.name+" · "+x.route.themeLabel+"／"+x.route.label+"（"+x.route.career+"本职"+x.level+"级）").join("；")+"。按本人的已解锁能力。未列出的条目不自动授予，不采用旧同名变体的替换能力，不改费伦声望。"});
+      const partyWow=bg3WowPartyProjection(state);
+      if(partyWow)prompts.push({id:"bg3-wow13-party-rules",role:"system",position:"in_chat",depth:0,should_scan:false,content:partyWow});
       const a3Act1Cue=bg3A3Act1.prompt(state,act1PlaceId);
       if(a3Act1Cue)prompts.push({id:'bg3-a3-act1-state',role:'system',position:'in_chat',depth:0,should_scan:false,content:a3Act1Cue});
       const waukeenCue=bg3R2Waukeen.prompt(state);
@@ -9795,11 +12643,73 @@ const lookup = (object,key)=>Object.hasOwn(object,key)?object[key]:undefined;
 function actorRows(state) {
   return [[state?.主角?.姓名??'主角',state?.主角], ...Object.entries(state?.同伴档案??{}).filter(([,p])=>p?.位置==='在队').map(([name,p])=>[p.姓名??name,p])];
 }
+const bg3WowCareerThemes=Object.freeze([{"id":"death-knight","label":"死亡骑士","career":"圣武士","priority":"P0"},{"id":"demon-hunter","label":"恶魔猎手","career":"游侠","priority":"P0"},{"id":"evoker","label":"唤魔师","career":"术士","priority":"P0"},{"id":"paladin","label":"圣骑士","career":"圣武士","priority":"P0"},{"id":"priest","label":"牧师","career":"牧师","priority":"P0"},{"id":"shaman","label":"萨满祭司","career":"野蛮人","priority":"P0"},{"id":"rogue","label":"潜行者","career":"游荡者","priority":"P1"},{"id":"monk","label":"武僧","career":"武僧","priority":"P1"},{"id":"hunter","label":"猎人","career":"游侠","priority":"P1"},{"id":"druid","label":"德鲁伊","career":"德鲁伊","priority":"P1"},{"id":"warrior","label":"战士","career":"战士","priority":"P1"},{"id":"warlock","label":"术士（Warlock）","career":"邪术师","priority":"P1"},{"id":"mage","label":"法师","career":"法师","priority":"P1"}]);
+const bg3WowCareerRoutes=Object.freeze([{"id":"death-knight-blood","theme":"death-knight","themeLabel":"死亡骑士","label":"鲜血","career":"圣武士","priority":"P0","anchorUid":5302,"anchorName":"黑锋之誓 · 死亡骑士（D&D×WoW 2026）","uid":5302,"variant":"blood","unlockLevel":3,"earlyLevel":1},{"id":"death-knight-frost","theme":"death-knight","themeLabel":"死亡骑士","label":"冰霜","career":"圣武士","priority":"P0","anchorUid":5302,"anchorName":"黑锋之誓 · 死亡骑士（D&D×WoW 2026）","uid":5302,"variant":"frost","unlockLevel":3,"earlyLevel":1},{"id":"death-knight-unholy","theme":"death-knight","themeLabel":"死亡骑士","label":"邪恶","career":"圣武士","priority":"P0","anchorUid":5302,"anchorName":"黑锋之誓 · 死亡骑士（D&D×WoW 2026）","uid":5302,"variant":"unholy","unlockLevel":3,"earlyLevel":1},{"id":"demon-hunter-devourer","theme":"demon-hunter","themeLabel":"恶魔猎手","label":"噬灭","career":"游侠","priority":"P0","anchorUid":5318,"anchorName":"恶魔猎手（D&D×WoW 2026）","uid":5318,"variant":"devourer","unlockLevel":3,"earlyLevel":1},{"id":"demon-hunter-havoc","theme":"demon-hunter","themeLabel":"恶魔猎手","label":"浩劫","career":"游侠","priority":"P0","anchorUid":5318,"anchorName":"恶魔猎手（D&D×WoW 2026）","uid":5318,"variant":"havoc","unlockLevel":3,"earlyLevel":1},{"id":"demon-hunter-vengeance","theme":"demon-hunter","themeLabel":"恶魔猎手","label":"复仇","career":"游侠","priority":"P0","anchorUid":5318,"anchorName":"恶魔猎手（D&D×WoW 2026）","uid":5318,"variant":"vengeance","unlockLevel":3,"earlyLevel":1},{"id":"evoker-augmentation","theme":"evoker","themeLabel":"唤魔师","label":"增辉","career":"术士","priority":"P0","anchorUid":5037,"anchorName":"龙族血脉","uid":5037,"variant":"augmentation","unlockLevel":3,"earlyLevel":null},{"id":"evoker-devastation","theme":"evoker","themeLabel":"唤魔师","label":"湮灭","career":"术士","priority":"P0","anchorUid":5037,"anchorName":"龙族血脉","uid":5037,"variant":"devastation","unlockLevel":3,"earlyLevel":null},{"id":"evoker-preservation","theme":"evoker","themeLabel":"唤魔师","label":"恩护","career":"术士","priority":"P0","anchorUid":5037,"anchorName":"龙族血脉","uid":5037,"variant":"preservation","unlockLevel":3,"earlyLevel":null},{"id":"paladin-holy","theme":"paladin","themeLabel":"圣骑士","label":"神圣","career":"圣武士","priority":"P0","anchorUid":5303,"anchorName":"圣光之誓 · 神圣骑士（D&D×WoW 2026）","uid":5303,"variant":"holy","unlockLevel":3,"earlyLevel":null},{"id":"paladin-protection","theme":"paladin","themeLabel":"圣骑士","label":"防护","career":"圣武士","priority":"P0","anchorUid":5023,"anchorName":"奉献之誓","uid":5023,"variant":"protection","unlockLevel":3,"earlyLevel":null},{"id":"paladin-retribution","theme":"paladin","themeLabel":"圣骑士","label":"惩戒","career":"圣武士","priority":"P0","anchorUid":5026,"anchorName":"复仇之誓","uid":5026,"variant":"retribution","unlockLevel":3,"earlyLevel":null},{"id":"priest-discipline","theme":"priest","themeLabel":"牧师","label":"戒律","career":"牧师","priority":"P0","anchorUid":5305,"anchorName":"戒律领域（D&D×WoW 2026）","uid":5305,"variant":"discipline","unlockLevel":3,"earlyLevel":null},{"id":"priest-holy","theme":"priest","themeLabel":"牧师","label":"神圣","career":"牧师","priority":"P0","anchorUid":5009,"anchorName":"生命领域","uid":5009,"variant":"holy","unlockLevel":3,"earlyLevel":null},{"id":"priest-shadow","theme":"priest","themeLabel":"牧师","label":"暗影","career":"牧师","priority":"P0","anchorUid":5192,"anchorName":"暗影领域（D&D×WoW 2026）","uid":535001,"variant":"shadow","unlockLevel":3,"earlyLevel":null},{"id":"shaman-elemental","theme":"shaman","themeLabel":"萨满祭司","label":"元素","career":"野蛮人","priority":"P0","anchorUid":5313,"anchorName":"元素道途 · 元素萨满","uid":5313,"variant":"elemental","unlockLevel":3,"earlyLevel":null},{"id":"shaman-enhancement","theme":"shaman","themeLabel":"萨满祭司","label":"增强","career":"野蛮人","priority":"P0","anchorUid":5091,"anchorName":"灵卫道途 · 增强萨满（本卡改编）","uid":5091,"variant":"enhancement","unlockLevel":3,"earlyLevel":null},{"id":"shaman-restoration","theme":"shaman","themeLabel":"萨满祭司","label":"恢复","career":"野蛮人","priority":"P0","anchorUid":5002,"anchorName":"世界树道途（PHB 2024）","uid":5002,"variant":"restoration","unlockLevel":3,"earlyLevel":null},{"id":"rogue-assassination","theme":"rogue","themeLabel":"潜行者","label":"奇袭","career":"游荡者","priority":"P1","anchorUid":5032,"anchorName":"刺客","uid":5032,"variant":"assassination","unlockLevel":3,"earlyLevel":null},{"id":"rogue-outlaw","theme":"rogue","themeLabel":"潜行者","label":"狂徒","career":"游荡者","priority":"P1","anchorUid":5251,"anchorName":"浪客/剑客（XGE）","uid":535002,"variant":"outlaw","unlockLevel":3,"earlyLevel":null},{"id":"rogue-subtlety","theme":"rogue","themeLabel":"潜行者","label":"敏锐","career":"游荡者","priority":"P1","anchorUid":5033,"anchorName":"魂刃（TCE）","uid":5033,"variant":"subtlety","unlockLevel":3,"earlyLevel":null},{"id":"monk-brewmaster","theme":"monk","themeLabel":"武僧","label":"酒仙","career":"武僧","priority":"P1","anchorUid":5094,"anchorName":"秘酿宗 · 酒仙（本卡改编）","uid":5094,"variant":"brewmaster","unlockLevel":3,"earlyLevel":null},{"id":"monk-mistweaver","theme":"monk","themeLabel":"武僧","label":"织雾","career":"武僧","priority":"P1","anchorUid":5021,"anchorName":"慈悲宗（TCE）","uid":5021,"variant":"mistweaver","unlockLevel":3,"earlyLevel":null},{"id":"monk-windwalker","theme":"monk","themeLabel":"武僧","label":"踏风","career":"武僧","priority":"P1","anchorUid":5295,"anchorName":"散打宗","uid":5295,"variant":"windwalker","unlockLevel":3,"earlyLevel":null},{"id":"hunter-beast-mastery","theme":"hunter","themeLabel":"猎人","label":"野兽控制","career":"游侠","priority":"P1","anchorUid":5027,"anchorName":"驯兽师","uid":5027,"variant":"beast-mastery","unlockLevel":3,"earlyLevel":null},{"id":"hunter-marksmanship","theme":"hunter","themeLabel":"猎人","label":"射击","career":"游侠","priority":"P1","anchorUid":5030,"anchorName":"猎人","uid":5030,"variant":"marksmanship","unlockLevel":3,"earlyLevel":null},{"id":"hunter-survival","theme":"hunter","themeLabel":"猎人","label":"生存","career":"游侠","priority":"P1","anchorUid":5027,"anchorName":"驯兽师","uid":5027,"variant":"survival","unlockLevel":3,"earlyLevel":null},{"id":"druid-balance","theme":"druid","themeLabel":"德鲁伊","label":"平衡","career":"德鲁伊","priority":"P1","anchorUid":5016,"anchorName":"星辰结社（TCE）","uid":5016,"variant":"balance","unlockLevel":3,"earlyLevel":null},{"id":"druid-feral","theme":"druid","themeLabel":"德鲁伊","label":"野性","career":"德鲁伊","priority":"P1","anchorUid":5014,"anchorName":"月亮结社","uid":5014,"variant":"feral","unlockLevel":3,"earlyLevel":null},{"id":"druid-guardian","theme":"druid","themeLabel":"德鲁伊","label":"守护","career":"德鲁伊","priority":"P1","anchorUid":5014,"anchorName":"月亮结社","uid":5014,"variant":"guardian","unlockLevel":3,"earlyLevel":null},{"id":"druid-restoration","theme":"druid","themeLabel":"德鲁伊","label":"恢复","career":"德鲁伊","priority":"P1","anchorUid":5013,"anchorName":"大地结社","uid":5013,"variant":"restoration","unlockLevel":3,"earlyLevel":null},{"id":"warrior-arms","theme":"warrior","themeLabel":"战士","label":"武器","career":"战士","priority":"P1","anchorUid":5017,"anchorName":"战斗大师","uid":5017,"variant":"arms","unlockLevel":3,"earlyLevel":null},{"id":"warrior-fury","theme":"warrior","themeLabel":"战士","label":"狂怒","career":"战士","priority":"P1","anchorUid":5018,"anchorName":"冠军勇士","uid":5018,"variant":"fury","unlockLevel":3,"earlyLevel":null},{"id":"warrior-protection","theme":"warrior","themeLabel":"战士","label":"防护","career":"战士","priority":"P1","anchorUid":5017,"anchorName":"战斗大师","uid":5017,"variant":"protection","unlockLevel":3,"earlyLevel":null},{"id":"warlock-affliction","theme":"warlock","themeLabel":"术士（Warlock）","label":"痛苦","career":"邪术师","priority":"P1","anchorUid":5044,"anchorName":"旧日支配者","uid":5044,"variant":"affliction","unlockLevel":3,"earlyLevel":null},{"id":"warlock-demonology","theme":"warlock","themeLabel":"术士（Warlock）","label":"恶魔学识","career":"邪术师","priority":"P1","anchorUid":5043,"anchorName":"邪魔宗主","uid":5043,"variant":"demonology","unlockLevel":3,"earlyLevel":null},{"id":"warlock-destruction","theme":"warlock","themeLabel":"术士（Warlock）","label":"毁灭","career":"邪术师","priority":"P1","anchorUid":5043,"anchorName":"邪魔宗主","uid":5043,"variant":"destruction","unlockLevel":3,"earlyLevel":null},{"id":"mage-arcane","theme":"mage","themeLabel":"法师","label":"奥术","career":"法师","priority":"P1","anchorUid":5047,"anchorName":"塑能学派","uid":5047,"variant":"arcane","unlockLevel":3,"earlyLevel":null},{"id":"mage-fire","theme":"mage","themeLabel":"法师","label":"火焰","career":"法师","priority":"P1","anchorUid":5047,"anchorName":"塑能学派","uid":5047,"variant":"fire","unlockLevel":3,"earlyLevel":null},{"id":"mage-frost","theme":"mage","themeLabel":"法师","label":"冰霜","career":"法师","priority":"P1","anchorUid":5047,"anchorName":"塑能学派","uid":5047,"variant":"frost","unlockLevel":3,"earlyLevel":null}]);
+const bg3WowCareerRoutesById=Object.freeze(Object.fromEntries(bg3WowCareerRoutes.map(row=>[row.id,row])));
+
+// This source is included once with the canonical route registry in each consumer.
+const bg3Wow13Own=(x,k)=>x&&typeof x==='object'&&typeof k==='string'&&Object.hasOwn(x,k)?x[k]:undefined;
+function bg3Wow13ExactLabel(s){return typeof s==='string'?s.normalize('NFKC').replace(/\s+/gu,' ').trim():'';}
+function bg3Wow13RouteClaim(actor,klass) {
+  const claim=bg3Wow13Own(actor?.魔兽职业路线,klass);
+  if(claim?.来源!=='azeroth')return null;
+  const route=bg3Wow13Own(bg3WowCareerRoutesById,claim.路线ID);
+  if(!route||route.career!==klass||route.uid!==claim.子职UID||route.variant!==claim.变体)return null;
+  return {claim,route};
+}
+function bg3Wow13Active(actor,klass,routeId,minimum=1){
+  const info=bg3Wow13RouteClaim(actor,klass);
+  const row=bg3Wow13Own(actor?.职业等级,klass), level=row?.等级;
+  if(!info||!Number.isSafeInteger(level)||level<minimum||level>20||(routeId&&info.route.id!==routeId))return null;
+  const {route,claim}=info;
+  if(level<route.unlockLevel){
+    if(!route.earlyLevel||claim.早期承诺!==true||level<route.earlyLevel)return null;
+    // Choosing a route early is never an early subclass unlock. Honor a conflicting
+    // concrete subclass by failing closed, even on a manually edited legacy card.
+    const earlyName=bg3Wow13ExactLabel(row.子职);
+    return (!earlyName||/^(?:无|未选择|未解锁|待定|待选择)$/u.test(earlyName)||
+      earlyName===bg3Wow13ExactLabel(route.anchorName)||earlyName===bg3Wow13ExactLabel(route.displayName))?route:null;
+  }
+  const actual=bg3Wow13ExactLabel(row.子职);
+  if(!actual)return null;
+  if(actual===bg3Wow13ExactLabel(route.anchorName)||actual===bg3Wow13ExactLabel(route.displayName))return route;
+  // Only use the released, class-qualified alias-to-UID table when available.
+  // Matching a word such as 暗影 or 增强 is never sufficient.
+  if(typeof bg3R22aRuleIndex!=='undefined'){
+    const exact=bg3Wow13Own(bg3R22aRuleIndex.subs,klass+'::'+row.子职.trim());
+    if(exact&&[route.anchorUid,route.uid].includes(exact.id))return route;
+  }
+  return null;
+}
+function bg3Wow13PreserveRouteActor(next,prior) {
+  if(!next||typeof next!=='object')return next;
+  const keep=prior?.魔兽职业路线;
+  if(keep===next.魔兽职业路线)return next;
+  const {魔兽职业路线:_proposal,...actor}=next;
+  return keep?{...actor,魔兽职业路线:keep}:actor;
+}
+function bg3Wow13ProtectRouteClaims(state,prior){
+  if(!state?.主角||!prior?.主角)return state;
+  return {...state,主角:bg3Wow13PreserveRouteActor(state.主角,prior.主角),
+    同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([n,a])=>[n,bg3Wow13PreserveRouteActor(a,bg3Wow13Own(prior.同伴档案,n))]))};
+}
+function bg3Wow13PhysicalActors(state) {
+  const p=state?.主角?[[state.主角.姓名??'主角',state.主角]]:[];
+  return [...p,...Object.entries(state?.同伴档案??{}).filter(([,a])=>a?.位置==='在队'&&!/死亡|阵亡|永久离队/u.test(a?.状态??''))];
+}
+function bg3Wow13ConfirmedRoutes(state) {
+  return bg3Wow13PhysicalActors(state).flatMap(([name,a])=>Object.keys(a.魔兽职业路线??{}).map(klass=>{
+    const route=bg3Wow13Active(a,klass);
+    return route?{name,route,level:a.职业等级[klass].等级}:null;
+  }).filter(Boolean));
+}
+
+
 function r22aAssigned(state, data) {
   const assignments = new Map();
-  const add = (id, actor, className, level, branch=null, lichReady=false)=> {
+  const add = (id, actor, className, level, branch=null, lichReady=false,casterVariant=null, actual=undefined)=> {
     if (id==null || !lookup(data.identity,String(id))) return;
-    const list=assignments.get(id)??[]; list.push({actor,className,level,branch,lichReady});assignments.set(id,list);
+    const list=assignments.get(id)??[]; list.push({actor,className,level,branch,lichReady,casterVariant,thirdpartyAdapted:bg3ThirdpartyAdapted(actual),...(id===5014&&actual?{wowPartyActual:actual}:{})});assignments.set(id,list);
   };
   for (const [actor, stateRow] of actorRows(state)) {
     for (const [rawName,row] of Object.entries(stateRow?.职业等级??{})) {
@@ -9810,25 +12720,26 @@ function r22aAssigned(state, data) {
       for(const [id,min] of cls.extras) if(level>=min) add(id,actor,cls.name,level);
       if(typeof row?.子职!=='string') continue;
       const sub=lookup(data.subs,cls.name+'::'+row.子职.trim());
-      if(!sub||level<sub.min)continue;
+      if(!sub||level<bg3ThirdpartyActorGate(stateRow,sub.id,sub.min))continue;
+      const wowRoute=bg3Wow13Active(stateRow,cls.name,undefined,3);
+      if(wowRoute?.id==="rogue-outlaw"&&wowRoute.anchorUid===sub.id)continue;
       let branch=null;
       if(data.playerSpec){
         const custom=stateRow?.玩家职业专精;
         if(sub.id===5318) branch=lookup(branchValues,String(custom?.恶魔猎手??''));
         if(sub.id===5302){
           const rune=custom?.黑锋符文;
-          const item=['主手','副手'].includes(rune?.栏位)?stateRow?.穿戴?.[rune.栏位]:null;
-          const signature=item?.名称?[item.名称,item.备注??'',item.装备类型??''].join('\u001f'):null;
-          if(signature&&signature===rune?.武器)branch=lookup(branchValues,String(rune.符文??''));
+          if(wow13RuneItem(stateRow,rune))branch=lookup(branchValues,String(rune.符文??''));
         }
       }else{
         if(sub.id===5302) branch=lookup(branchValues,String(row.符文专精??''));
         if(sub.id===5318) branch=lookup(branchValues,String(row.恶魔猎手专精??''));
       }
+      if(sub.id===5302||sub.id===5318){const route=wow13MartialRoute(stateRow,sub.id,3);if(route)branch=wow13MartialBranch(route);}
       if (!lookup(branchOrder[sub.id]??{},branch)) branch=null;
       const lich=stateRow.职业巫妖化;
       add(sub.id,actor,cls.name,level,branch,[5341,5342,5343].includes(sub.id)&&
-        lich?.阶段==="已巫妖化"&&lich.生物类型==="不死生物"&&typeof lich.命匣?.名称==="string"&&Boolean(lich.命匣.名称.trim())&&Number.isSafeInteger(lich.完成日));
+        lich?.阶段==="已巫妖化"&&lich.生物类型==="不死生物"&&typeof lich.命匣?.名称==="string"&&Boolean(lich.命匣.名称.trim())&&Number.isSafeInteger(lich.完成日),wow13CasterVariant(stateRow,cls.name,sub.id),stateRow);
     }
   }
   return assignments;
@@ -9851,6 +12762,7 @@ function r22aLevelText(source, level) {
   return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 function r22aSpellNames(uid, assignment) {
+  if(uid===5305&&assignment.casterVariant==='priest-discipline')return assignment.level>=5?['Prayer of Mending']:[];
   if(uid===5305) return Object.entries(domainTable).filter(([lv])=>Number(lv)<=assignment.level).flatMap(([,x])=>x);
   const spells=lookup(branchOrder,String(uid));
   if(!spells)return [];
@@ -9859,10 +12771,24 @@ function r22aSpellNames(uid, assignment) {
   const own=lookup(spells,assignment.branch)??[];
   return [...spells.common.slice(uid===5302?1:0,(uid===5302?1:0)+unlocked),...(uid===5302&&assignment.level>=2?['Rune Strike']:[]),...own.slice(0,unlocked)];
 }
+const bg3Rc1DragonLevels={"3":["繁彩球","命令术","黑暗视觉","龙息术"],"5":["飞行术","防护能量伤害"],"7":["放逐术（4环）","魅惑怪物"],"9":["支配人类","龙类召唤术"]};
+
+function bg3Rc1DragonKnown(a){
+ const r=a?.职业等级?.牧师;
+ if(!r||!/^巨龙领域(?:[（(](?:Valda’s|Valda's)[）)])?$/u.test(r.子职??''))return [];
+ return Object.entries(bg3Rc1DragonLevels).filter(([level])=>+level<=r.等级).flatMap(([,x])=>x);
+}
+function bg3Rc1ArchitectKnown(a){
+ const r=a?.职业等级?.地狱骑士;
+ return r?.等级>=19&&/^(?:筑灭师|契约建筑师)(?:[（(]Architect of Ruin[）)])?$/u.test(r.子职??'');
+}
+
 function r22aOwnedChoiceSpells(actor,data) {
   if(!actor)return new Set();
   const current=r22aAssigned({主角:actor},data);
-  const known=new Set();
+  const known=new Set(bg3Rc1DragonKnown(actor));
+  if(bg3Rc1ArchitectKnown(actor)&&actor.职业资源?.亵渎灵光?.剩余)known.add("亵渎灵光");
+  if(wow13MartialRoute(actor,5302,2))known.add('符文打击');
   for(const uid of [5302,5305,5318]){
     for(const person of current.get(uid)??[]){
       const wanted=new Set(r22aSpellNames(uid,person));
@@ -9875,23 +12801,60 @@ function r22aOwnedChoiceSpells(actor,data) {
   }
   return known;
 }
+function bg3ThirdpartyHexbladeXge(level) {
+  const features=[
+    '【规则版本】Xanathar’s Guide to Everything（2017）；本卡将宗主首次获得移至邪术师本职3级。本路线不适用2025 UA的无甲AC加成、不屈意志或其诅咒次数。',
+    '【3级：咒剑战士】获得中甲、盾牌、军用武器熟练。长休结束可亲自指定一把熟练且无双手属性的武器，使用其攻击及伤害掷骰时可改用魅力，直到下次长休。刃之魔契召出的契约武器也可用。指定与切换由DM记录，不自动将全套武器改为魅力。',
+    '【3级：咒剑诅咒】附赠动作指定30尺内可见生物，持续1分钟，双方之一死亡或施术者失能则止；短休或长休恢复一次。对该目标的伤害掷骰加熟练加值，攻击19–20重击；其死亡时回复本职等级加魅力调整值的生命（至少1）。由DM按场景结算。',
+    '【扩展法表】以下加入可选学习的邪术师法表，不自动视作已习得或常备。'
+  ];
+  const spells=[[3,'一环：护盾术、激愤斩。二环：朦胧术、烙印斩。'],[5,'三环：闪现术、元素武器。'],
+    [7,'四环：魅影杀手、惊惧斩。'],[9,'五环：放逐斩、寒冰锥。']];
+  features.push(...spells.filter(([min])=>level>=min).map(([,text])=>text));
+  if(level>=6)features.push('【6级：诅咒幽魂】你杀死类人生物时可令其灵魂化为受你指挥的幽魂，获得等于邪术师等级一半的临时生命，攻击掷骰加你的魅力调整值（至少+0）；下次长休时离去，每长休一次。由DM记录召唤与目标。');
+  if(level>=10)features.push('【10级：巫咒护甲】你的咒剑诅咒目标以攻击命中你时，可消耗反应掷1d6，4–6改为未命中。');
+  if(level>=14)features.push('【14级：巫咒大师】咒剑诅咒目标死亡后，可将其转移到距你30尺内可见的另一生物，原目标死亡不再为你回血。');
+  return features.join('\n');
+}
+const bg3Rc1CompanionCards=[{"id":"cmp_steel_defender","name":"钢铁守卫 (Steel Defender)","sourceUid":5061,"owner":"奇械师·战地匠师","provenance":"正式规则(EFotA 2025)","sizeType":"中型构装","ac":"15","hpFormula":"5 + 5 * artificerLevel","hitDice":"artificerLevel d8","speed":"40ft","stats":{"str":14,"dex":12,"con":14,"int":4,"wis":10,"cha":6},"immunities":["毒素"],"conditionImmunities":["中毒","魅惑","力竭"],"senses":"黑暗视觉60ft，被动察觉10","pb":"等于主人PB","traits":["钢铁连结：属性检定与豁免加主人PB"],"actions":["力场动能撕扯：近战法术攻击加值，5ft，1d8+2+INT力场伤害","修理(3/天)：5ft内构装/物件恢复2d8+INT HP"],"reactions":["偏转攻击：5ft内可见生物攻击另一生物时施加劣势（15级附加1d4+INT力场反伤）"],"controlRule":"附赠动作指挥动作；未指挥默认回避；主人失能则自由行动；1小时内死亡耗1法术位1分钟满血复活"},{"id":"cmp_reanimated_companion","name":"再起伴兵 (Reanimated Companion)","sourceUid":5064,"owner":"奇械师·复苏师","provenance":"UA测试(UA 2025 Horror Subclasses)","sizeType":"小型亡灵（9级肿胀可选中/大型）","ac":"10 + INT","hpFormula":"4 + 4 * artificerLevel","hitDice":"artificerLevel d6","speed":"30ft（9级畏怖45ft+攀爬 / 潮湿+游泳）","stats":{"str":14,"dex":10,"con":16,"int":4,"wis":10,"cha":6},"resistances":["暗蚀","毒素"],"immunities":["闪电"],"conditionImmunities":["魅惑","力竭","中毒"],"senses":"盲视60ft，被动察觉10","pb":"等于主人PB","traits":["自爆：死亡时10ft敏捷豁免(法术DC)受2d6暗蚀（15级4d6且暗蚀破抗；9级肿胀+INT）","闪电吸收：受闪电伤害改为恢复等量HP"],"actions":["恐怖横扫：近战法术攻击加值，5ft，1d4+2+INT暗蚀且禁借机至其下回合（5级凶残打2次；9级肿胀推10ft）"],"controlRule":"附赠动作指挥；未指挥默认回避；同时仅1名；主人死亡立即自爆"},{"id":"cmp_eldritch_cannon","name":"魔能炮台 (Eldritch Cannon)","sourceUid":5060,"owner":"奇械师·魔炮师","provenance":"正式规则(EFotA 2025)","sizeType":"小型或微型物件","ac":"18","hpFormula":"5 * artificerLevel","speed":"15ft(放置时)或手持","immunities":["毒素","心灵"],"repair":"对其施展《修复术》恢复2d6 HP","options":["投火机：15ft锥形敏捷豁免，2d8火焰(9级3d8)，成功半伤","力场弩炮：120ft远程法术攻击，2d8力场(9级3d8)，命中推离5ft","防御者：10ft内自选生物获1d8+INT(9级2d8+INT，最少1)临时HP"],"upgrades":"9级反应引爆(20ft敏捷豁免3d10力场半伤)；15级双炮台+10ft内半身掩护","controlRule":"60ft内附赠动作激活并移动至多15ft；持续1小时；每长休免费1次，额外耗1法术位"},{"id":"cmp_wicker_token_poppet","name":"柳编符咒 / 缚魂娃娃","sourceUid":5131,"owner":"德鲁伊·柳条结社","provenance":"第三方正式出版(The Crooked Moon)","objects":[{"name":"柳编符咒 (Wicker Token)","sizeType":"微型物件","ac":"5","hp":"1","immunities":["毒素","心灵"],"count":"等于PB/长休，下次长休消失"},{"name":"缚魂娃娃 (Soulbound Poppet)","sizeType":"微型物件","ac":"10","hp":"10","vulnerabilities":["火焰"],"immunities":["毒素","心灵"],"duration":"1分钟或归零消失"}]},{"id":"cmp_vestige_companion","name":"遗神同伴 (Vestige Companion)","sourceUid":5099,"owner":"邪术师·遗神邪术师","provenance":"UA测试；表中缺失的控制/动作使用本卡适配","sizeType":"天界/邪魔/不死(3选1)","ac":"13 + CHA","hpFormula":"4 + 4 * warlockLevel","pb":"等于主人PB","stats":{"str":14,"dex":14,"con":14,"int":8,"wis":10,"cha":12},"speed":"30尺","actions":["灵印打击：近战法术攻击加值，5尺，1d8+熟练加值；天界光耀、邪魔火焰、不死暗蚀，三选一随召唤形态锁定。"],"controlRule":"本卡适配：5级以后按遗神原特性召唤；附赠动作指挥，否则回避。归零、你死亡或能力持续结束即消失；同一主人仅一具，不重复生成。"},{"id":"cmp_amethyst_dragon","name":"紫晶龙伴 (Amethyst Dragon Companion)","sourceUid":5178,"owner":"战士·紫龙骑士(UA 2025)","provenance":"UA测试(UA 2025 Forgotten Realms)；表中缺失的控制/动作使用本卡适配","sizeType":"小型龙类（7级中型/15级大型坐骑）","ac":"13 + INT","hpFormula":"4 + 4 * fighterLevel","pb":"等于主人PB","stats":{"str":14,"dex":14,"con":14,"int":10,"wis":12,"cha":10},"speed":"30尺，飞行30尺","actions":["紫晶锐牙：近战法术攻击加值，5尺，1d8+熟练加值力场。","本卡适配：龙伴选合法形态和空间，骑乘与飞行场景由DM处理。"],"controlRule":"附赠动作指挥动作，未指挥回避；主人失能时可自主脱险。7级中型、15级大型；归零不能继续行动，按原龙伴规则呼回；同一主人一个。"},{"id":"cmp_corpsewrought","name":"尸锻生物 (Corpsewrought Creature)","sourceUid":"apothecary_reanimator","owner":"药剂师·掘坟人(Drakkenheim)","provenance":"第三方正式出版(SCGtD)；表中缺失的控制/动作使用本卡适配","sizeType":"中型亡灵（10级大型 / 18级巨型）","ac":"14 + PB","hpFormula":"5 + 5 * apothecaryLevel","hitDice":"apothecaryLevel d12","speed":"30ft（10级40ft / 18级50ft）","stats":{"str":16,"dex":10,"con":16,"int":5,"wis":10,"cha":6},"immunities":["毒素"],"conditionImmunities":["中毒","力竭"],"actions":["尸锻猛击：近战使用法术攻击加值，5尺，1d8+INT钝击（10级2d8+INT，18级3d8+INT）。"],"controlRule":"本卡适配：须实际尸体且按掘坟人特性支付；与主人同先攻、给主人回合后行动，附赠动作下令，否则回避；归零、主人死亡或由主人解除时消失。同一主人仅一具。"},{"id":"cmp_alchemy_golem","name":"炼金魔像 (Alchemy Golem)","sourceUid":"alchemist_xenoalchemist","owner":"炼金术士·异种炼金师(VSS 5.5E)","provenance":"第三方正式出版(VSS 2024)","sizeType":"大型怪兽","ac":"13 + INT","hpFormula":"5 + 5 * alchemistLevel","speed":"30ft","stats":{"str":17,"dex":8,"con":18,"int":6,"wis":11,"cha":5},"senses":"盲视30ft","traits":["魔法抗性","最多可安装3件怪物移植体"],"actions":["多重攻击：猛击(1d8+3+INT)+徒手(1d6+3+INT)"],"controlRule":"需3具类人尸体+8h/长休缝合；死亡1小时内耗1试剂复活并回1d10+INT HP"},{"id":"cmp_abominable_familiar","name":"可怖魔宠 (Abominable Familiar)","sourceUid":"witch_grand_hex","owner":"女巫·止境巫咒(VSS 5.5E)","provenance":"第三方正式出版(VSS 2024)","sizeType":"大型怪兽","ac":"13 + CHA","hpFormula":"5 + 5 * witchLevel","hitDice":"witchLevel d8","speed":"40ft，攀爬40ft","conditionImmunities":["魅惑","恐慌"],"actions":["多重攻击：撕裂2次(17级3次)，1d8+4+CHA力场","附赠动作：狂暴(Rampage)"],"controlRule":"11级止境巫咒选项；魔法动作变形持续1小时(专注)，每长休1次或耗5环以上法术位"},{"id":"cmp_awakened_seedling","name":"觉醒幼苗 (Awakened Seedling)","sourceUid":"apothecary_botanist","owner":"药剂师·植物学家(DDEE UA)","provenance":"UA测试(DDEE UA)","sizeType":"小型植物","ac":"15","hpFormula":"5 * apothecaryLevel","speed":"30ft，攀爬30ft（14级40ft且可召2株）","stats":{"str":10,"dex":10,"con":10,"int":10,"wis":10,"cha":10},"immunities":["强酸","暗蚀","毒素"],"actions":["缠绕藤蔓：20ft攻击，拉近10ft，5ft内束缚","剧毒蘑菇：5ft体质豁免，2d8毒素+中毒","鲜亮花朵：自损2d8→5d8暗蚀治疗5ft内1目标等量HP"],"controlRule":"动作召唤(1/短休或耗法术位)；60ft内附赠动作指挥"},{"id":"cmp_rc1_astral","name":"星光体","owner":"灵能师·星光体召唤术","provenance":"本卡适配","sizeType":"中型灵体","ac":"13＋所用环阶","hpFormula":"30＋高于3环的每环10","speed":"30尺，悬浮30尺","actions":["灵质冲击：使用主人法术攻击加值，5尺，1d8＋所用环阶力场。"],"controlRule":"施法者回合后行动，附赠动作指挥；未指挥默认回避。归零、专注断开或持续结束立即消失；同一施法者、同一法术只保留最新的一体。"},{"id":"cmp_rc1_panther","name":"幻影豹","owner":"崇高猫猫庭·幻影之豹","provenance":"本卡适配","sizeType":"中型灵体","ac":"13＋所用环阶","hpFormula":"30＋高于3环的每环10","speed":"45尺，攀爬30尺","actions":["影袭：使用主人法术攻击加值，5尺，1d10＋所用环阶心灵；允许伏击，不自动获得优势。"],"controlRule":"施法者回合后行动，附赠动作指挥；未指挥默认回避。归零、专注断开或持续结束立即消失；同一施法者、同一法术只保留最新的一体。"},{"id":"cmp_rc1_shadow","name":"暗影灵体","owner":"饥欲之暗·暗影召唤术","provenance":"本卡适配","sizeType":"中型灵体","ac":"13＋所用环阶","hpFormula":"30＋高于3环的每环10","speed":"30尺","actions":["暗影之触：使用主人法术攻击加值，5尺，1d8＋所用环阶暗蚀。"],"controlRule":"施法者回合后行动，附赠动作指挥；未指挥默认回避。归零、专注断开或持续结束立即消失；同一施法者、同一法术只保留最新的一体。"},{"id":"cmp_rc1_dragon","name":"龙类灵体","owner":"巨龙领域·龙类召唤术","provenance":"本卡适配","sizeType":"中型灵体","ac":"14＋所用环阶","hpFormula":"50＋高于5环的每环10","speed":"30尺，飞行60尺","actions":["每回合爪击数为所用环阶的一半（下取整）：使用主人法术攻击加值，10尺，1d6＋4＋所用环阶穿刺；另可喷吐30尺锥形，敏捷豁免，2d6所选强酸／寒冷／火焰／闪电／毒素，成功半伤。主人与龙共享这一种抗性。"],"controlRule":"施法者回合后行动，附赠动作指挥；未指挥默认回避。归零、专注断开或持续结束立即消失；同一施法者、同一法术只保留最新的一体。"},{"id":"cmp_rc1_thrall","name":"死灵仆从（基础）","owner":"死灵领主","provenance":"本卡适配","sizeType":"中型灵体","ac":"12＋熟练","hpFormula":"5＋死灵领主本职×4","speed":"25尺","actions":["骸击：使用主人法术攻击加值，5尺，1d8＋熟练钝击或挥砍（召出时二选一）。"],"controlRule":"施法者回合后行动，附赠动作指挥；未指挥默认回避。归零、主人死亡或解除控制后消失；上限和召唤代价沿用死灵领主自身特性。；同一施法者、同一法术只保留最新的一体。"}];
+
+function bg3Rc1CompanionCard(card,a){
+ const record=Object.entries(a?.职业等级??{}).find(([k])=>card.owner===k||card.owner.startsWith(k+'·'));
+ const key=record?.[0], info=record?.[1];
+ const level=info?.等级??0, mod=(attr)=>Math.floor(((a?.六维属性?.[attr]??10)-10)/2), pb=growthProficiency(a?.等级??level);
+ const lv=key?(level||1):1;
+ const attrs={INT:mod('智力'),CHA:mod('魅力'),PB:pb,熟练:pb,死灵领主本职:lv,artificerLevel:lv,warlockLevel:lv,fighterLevel:lv,apothecaryLevel:lv,alchemistLevel:lv,witchLevel:lv};
+ const resolve=(value)=>String(value??'').replace(/[A-Za-z]+|死灵领主本职|熟练/gu,x=>Object.hasOwn(attrs,x)?String(attrs[x]):x);
+ const statLine=card.stats?'六维：'+Object.values(card.stats).join('/')+'；':'';
+ return '【召唤数据 · '+card.name+'】'+card.provenance+'；'+(card.sizeType??'')+'，AC '+resolve(card.ac)+'，HP '+resolve(card.hpFormula??card.hp)+'，速度 '+(card.speed??'依原规则')+'。'+statLine+
+   [...(card.traits??[]),...(card.actions??[]),...(card.reactions??[]),...(card.options??[]),
+    ...(card.objects??[]).map(o=>o.name+' AC '+o.ac+' / HP '+o.hp+'，'+(o.duration??o.count??'')),card.controlRule].filter(Boolean).join('；');
+}
 function r22aFeatureProjection(uid, content, people, data, rulings, trapper) {
   // Never apply another party member's level to this actor. Group only identical class levels and selected branches.
   const groups = new Map();
   for(const actor of people) {
-    const key=actor.level+'::'+(actor.branch??'')+([5341,5342,5343].includes(uid)?('::'+(actor.lichReady?'仪式完成':'仅等级资格')):'');
+    const key=String(actor.thirdpartyAdapted??false)+'::'+actor.level+'::'+(actor.branch??'')+'::'+(uid===5014&&actor.wowPartyActual?["druid-feral","druid-guardian"].find(x=>bg3Wow13Active(actor.wowPartyActual,"德鲁伊",x,3))??'':'')+'::'+(actor.casterVariant??'')+([5341,5342,5343].includes(uid)?('::'+(actor.lichReady?'仪式完成':'仅等级资格')):'');
     groups.set(key,[...(groups.get(key)??[]),actor]);
   }
   if(groups.size>1) return [...groups.values()].map(group=>r22aFeatureProjection(uid,content,group,data,rulings,trapper)).join('\n\n────────\n\n');
   const max = people[0].level;
   const who=people.map(p=>p.actor+'（'+p.className+' '+p.level+'级）').join('、');
   if(uid===5319&&trapper)return '【仅适用】'+who+'\n'+trapper(max,rulings);
-  const authoritative=lookup(data.authored,String(uid));
+  const authoritative=uid===5306?undefined:lookup(data.authored,String(uid));
   const bad=lookup(data.unverifiedTail,String(uid));
   if(bad){const start=content.indexOf(bad);if(start>=0)content=content.slice(0,start);}
 
   const cap=[5341,5342,5343].includes(uid)&&!people[0].lichReady?Math.min(max,19):max;
-  let text=authoritative?r22aLevelText(authoritative,cap):r22aLevelText(content,cap);
+  const adapted=people[0].thirdpartyAdapted;
+  const baseContent=adapted&&Object.hasOwn(bg3ThirdpartyRuleRank,uid)?content.replace(/^## [12]级特性/gmu,'## 3级特性'):content;
+  let text=uid===5075&&adapted?bg3ThirdpartyHexbladeXge(cap):r22aLevelText(authoritative??baseContent,cap);
+  text=bg3WowPartyClipMoonRules(text,people[0]?.wowPartyActual,uid);
+  const rc1Card=bg3Rc1CompanionCards.filter(c=>c.sourceUid===uid||uid===5291&&c.id==='cmp_rc1_thrall'&&max>=2||uid===5306&&c.id==='cmp_rc1_dragon'&&max>=9).map(c=>bg3Rc1CompanionCard(c,people[0].wowPartyActual));
+  if(rc1Card.length)text+='\n\n'+rc1Card.join('\n');
+  const casterVariant=people[0].casterVariant;
+  if(casterVariant)text=wow13CasterRows(casterVariant,max,text);
+  else if(uid===5192)text="【旧版暗影领域 · Kobold Press 5E】历史存档即使使用魔兽标签，也不因此获得联动版能力；本角色没有确认联动暗影路线。\n"+text;
   if(cap<max)text+="\n\n【仪式资格】该角色达到本职20级，但未处于已实际完成且可行动的巫妖形态；子职20级巫妖形态未激活。";
   const lineage={"5254":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5292":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5293":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5294":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5295":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5296":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5297":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5298":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5299":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5300":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5301":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5303":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5304":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5307":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5308":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5309":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5310":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5311":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5315":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5316":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5321":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5322":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5323":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5324":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5325":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5326":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5328":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5329":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5330":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5341":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5342":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5343":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5091":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5094":{"tag":"本卡改编","scope":"同名细则限定原效果，不重复授予。次数由DM按本职等级记录。未指定的豁免DC为8+熟练加值+本职施法属性调整值，游荡者用敏捷、野蛮人用力量。"},"5313":{"tag":"元素萨满","scope":"独立元素路线，不授予灵卫能力。"}};
   if(Object.hasOwn(lineage,uid)){const x=lineage[uid];text="【"+x.tag+"】"+x.scope+"\n"+text;}
@@ -9947,7 +12910,7 @@ function r22aActivate(lores,book,state,data,rulings,trapper,feats) {
     }
   }
 }
-const bg3R22aRuleIndex={"identity":{"5000":{"title":"[mvu_plot][规则层] 野蛮人-狂战士道途","sourceId":"WB-RULE-CLS-001"},"5001":{"title":"[mvu_plot][规则层] 野蛮人-兽心道途","sourceId":"WB-RULE-CLS-002"},"5002":{"title":"[mvu_plot][规则层] 野蛮人-世界树道途","sourceId":"WB-RULE-CLS-003"},"5003":{"title":"[mvu_plot][规则层] 野蛮人-狂热者道途","sourceId":"WB-RULE-CLS-004"},"5004":{"title":"[mvu_plot][规则层] 吟游诗人-勇气学院","sourceId":"WB-RULE-CLS-005"},"5006":{"title":"[mvu_plot][规则层] 吟游诗人-舞蹈学院","sourceId":"WB-RULE-CLS-007"},"5007":{"title":"[mvu_plot][规则层] 吟游诗人-逸闻学院","sourceId":"WB-RULE-CLS-008"},"5008":{"title":"[mvu_plot][规则层] 吟游诗人-魅心学院","sourceId":"WB-RULE-CLS-009"},"5009":{"title":"[mvu_plot][规则层] 牧师-生命领域","sourceId":"WB-RULE-CLS-010"},"5010":{"title":"[mvu_plot][规则层] 牧师-光明领域","sourceId":"WB-RULE-CLS-011"},"5011":{"title":"[mvu_plot][规则层] 牧师-诡术领域","sourceId":"WB-RULE-CLS-012"},"5012":{"title":"[mvu_plot][规则层] 牧师-战争领域","sourceId":"WB-RULE-CLS-013"},"5013":{"title":"[mvu_plot][规则层] 德鲁伊-大地结社","sourceId":"WB-RULE-CLS-014"},"5014":{"title":"[mvu_plot][规则层] 德鲁伊-月亮结社","sourceId":"WB-RULE-CLS-015"},"5015":{"title":"[mvu_plot][规则层] 德鲁伊-海洋结社","sourceId":"WB-RULE-CLS-016"},"5016":{"title":"[mvu_plot][规则层] 德鲁伊-星辰结社","sourceId":"WB-RULE-CLS-017"},"5017":{"title":"[mvu_plot][规则层] 战士-战斗大师","sourceId":"WB-RULE-CLS-018"},"5018":{"title":"[mvu_plot][规则层] 战士-勇士","sourceId":"WB-RULE-CLS-019"},"5019":{"title":"[mvu_plot][规则层] 战士-奥法骑士","sourceId":"WB-RULE-CLS-020"},"5020":{"title":"[mvu_plot][规则层] 战士-灵能武士","sourceId":"WB-RULE-CLS-021"},"5021":{"title":"[mvu_plot][规则层] 武僧-命流武者","sourceId":"WB-RULE-CLS-022"},"5022":{"title":"[mvu_plot][规则层] 武僧-四🔥象❄️武🫧者⚡️","sourceId":"WB-RULE-CLS-023"},"5023":{"title":"[mvu_plot][规则层] 圣武士-奉献之誓","sourceId":"WB-RULE-CLS-024"},"5024":{"title":"[mvu_plot][规则层] 圣武士-荣耀之誓","sourceId":"WB-RULE-CLS-025"},"5025":{"title":"[mvu_plot][规则层] 圣武士-古贤之誓","sourceId":"WB-RULE-CLS-026"},"5026":{"title":"[mvu_plot][规则层] 圣武士-复仇之誓","sourceId":"WB-RULE-CLS-027"},"5027":{"title":"[mvu_plot][规则层] 游侠-驯兽师","sourceId":"WB-RULE-CLS-028"},"5028":{"title":"[mvu_plot][规则层] 游侠-妖精漫游者","sourceId":"WB-RULE-CLS-029"},"5029":{"title":"[mvu_plot][规则层] 游侠-幽域追猎者","sourceId":"WB-RULE-CLS-030"},"5030":{"title":"[mvu_plot][规则层] 游侠-猎人","sourceId":"WB-RULE-CLS-031"},"5031":{"title":"[mvu_plot][规则层] 游荡者-诡术师","sourceId":"WB-RULE-CLS-032"},"5032":{"title":"[mvu_plot][规则层] 游荡者-刺客","sourceId":"WB-RULE-CLS-033"},"5033":{"title":"[mvu_plot][规则层] 游荡者-魂刃","sourceId":"WB-RULE-CLS-034"},"5034":{"title":"[mvu_plot][规则层] 游荡者-盗贼","sourceId":"WB-RULE-CLS-035"},"5035":{"title":"[mvu_plot][规则层] 术士-畸变术法","sourceId":"WB-RULE-CLS-036"},"5036":{"title":"[mvu_plot][规则层] 术士-时械术法","sourceId":"WB-RULE-CLS-037"},"5037":{"title":"[mvu_plot][规则层] 术士-龙族术法","sourceId":"WB-RULE-CLS-038"},"5038":{"title":"[mvu_plot][规则层] 术士-狂野术法","sourceId":"WB-RULE-CLS-039"},"5039":{"title":"[mvu_plot][规则层] 术士-超魔法选项","sourceId":"WB-RULE-CLS-040"},"5040":{"title":"[mvu_plot][规则层] 魔契师-魔能祈唤选项","sourceId":"WB-RULE-CLS-041"},"5041":{"title":"[mvu_plot][规则层] 魔契师-至高妖精宗主","sourceId":"WB-RULE-CLS-042"},"5042":{"title":"[mvu_plot][规则层] 魔契师-天界宗主","sourceId":"WB-RULE-CLS-043"},"5043":{"title":"[mvu_plot][规则层] 魔契师-邪魔宗主","sourceId":"WB-RULE-CLS-044"},"5044":{"title":"[mvu_plot][规则层] 魔契师-旧日支配者宗主","sourceId":"WB-RULE-CLS-045"},"5045":{"title":"[mvu_plot][规则层] 法师-防护师","sourceId":"WB-RULE-CLS-046"},"5046":{"title":"[mvu_plot][规则层] 法师-预言师","sourceId":"WB-RULE-CLS-047"},"5047":{"title":"[mvu_plot][规则层] 法师-塑能师","sourceId":"WB-RULE-CLS-048"},"5048":{"title":"[mvu_plot][规则层] 法师-幻术师","sourceId":"WB-RULE-CLS-049"},"5049":{"title":"[mvu_plot][规则层] 术士-咒火术法","sourceId":"WB-RULE-CLS-050"},"5050":{"title":"[mvu_plot][规则层] 法师-剑咏者","sourceId":"WB-RULE-CLS-051"},"5051":{"title":"[mvu_plot][规则层] 游荡者-三神门徒","sourceId":"WB-RULE-CLS-052"},"5052":{"title":"[mvu_plot][规则层] 游侠-凛冬行者","sourceId":"WB-RULE-CLS-053"},"5053":{"title":"[mvu_plot][规则层] 圣武士-巨灵贵族之誓","sourceId":"WB-RULE-CLS-054"},"5054":{"title":"[mvu_plot][规则层] 战士-旗将","sourceId":"WB-RULE-CLS-055"},"5055":{"title":"[mvu_plot][规则层] 牧师-知识领域","sourceId":"WB-RULE-CLS-056"},"5056":{"title":"[mvu_plot][规则层] 吟游诗人-皓月学院","sourceId":"WB-RULE-CLS-057"},"5057":{"title":"[mvu_plot][规则层] 奇械师","sourceId":"WB-RULE-CLS-058"},"5058":{"title":"[mvu_plot][规则层] 奇械师-炼金师","sourceId":"WB-RULE-CLS-059"},"5059":{"title":"[mvu_plot][规则层] 奇械师-装甲师","sourceId":"WB-RULE-CLS-060"},"5060":{"title":"[mvu_plot][规则层] 奇械师-魔炮师","sourceId":"WB-RULE-CLS-061"},"5061":{"title":"[mvu_plot][规则层] 奇械师-战地匠师","sourceId":"WB-RULE-CLS-062"},"5062":{"title":"[mvu_plot][规则层] 奇械师-制图师","sourceId":"WB-RULE-CLS-063"},"5063":{"title":"[mvu_plot][规则层] 吟游诗人","sourceId":"WB-RULE-CLS-064"},"5064":{"title":"[mvu_plot][规则层] 奇械师-苏生师","sourceId":"WB-RULE-CLS-065"},"5065":{"title":"[mvu_plot][规则层] 灵能使","sourceId":"WB-RULE-CLS-066"},"5066":{"title":"[mvu_plot][规则层] 灵能使-灵能才赋选项","sourceId":"WB-RULE-CLS-067"},"5067":{"title":"[mvu_plot][规则层] 灵能使法术列表","sourceId":"WB-RULE-CLS-068"},"5068":{"title":"[mvu_plot][规则层] 灵能使-蜕变使","sourceId":"WB-RULE-CLS-069"},"5069":{"title":"[mvu_plot][规则层] 灵能使-裂空使","sourceId":"WB-RULE-CLS-070"},"5070":{"title":"[mvu_plot][规则层] 灵能使-念动使","sourceId":"WB-RULE-CLS-071"},"5071":{"title":"[mvu_plot][规则层] 灵能使-传心使","sourceId":"WB-RULE-CLS-072"},"5072":{"title":"[mvu_plot][规则层] 吟游诗人-精魂学院","sourceId":"WB-RULE-CLS-073"},"5073":{"title":"[mvu_plot][规则层] 游荡者-鬼魅","sourceId":"WB-RULE-CLS-074"},"5074":{"title":"[mvu_plot][规则层] 术士-幽影术法","sourceId":"WB-RULE-CLS-075"},"5075":{"title":"[mvu_plot][规则层] 魔契师-咒剑宗主","sourceId":"WB-RULE-CLS-076"},"5076":{"title":"[mvu_plot][规则层] 魔契师-死灵宗主","sourceId":"WB-RULE-CLS-077"},"5077":{"title":"[mvu_plot][规则层] 牧师-坟墓领域","sourceId":"WB-RULE-CLS-078"},"5078":{"title":"[mvu_plot][规则层] 游侠-幽邃戍卫","sourceId":"WB-RULE-CLS-079"},"5079":{"title":"[mvu_plot][规则层] 牧师-奥秘领域","sourceId":"WB-RULE-CLS-080"},"5080":{"title":"[mvu_plot][规则层] 术士-先祖术法","sourceId":"WB-RULE-CLS-081"},"5081":{"title":"[mvu_plot][规则层] 法师-变化师","sourceId":"WB-RULE-CLS-082"},"5082":{"title":"[mvu_plot][规则层] 法师-惑控师","sourceId":"WB-RULE-CLS-083"},"5083":{"title":"[mvu_plot][规则层] 法师-死灵师","sourceId":"WB-RULE-CLS-084"},"5084":{"title":"[mvu_plot][规则层] 法师-咒法师","sourceId":"WB-RULE-CLS-085"},"5085":{"title":"[mvu_plot][规则层] 武僧-纹身武者","sourceId":"WB-RULE-CLS-086"},"5086":{"title":"[mvu_plot][规则层] 战士-魔射手","sourceId":"WB-RULE-CLS-087"},"5087":{"title":"[mvu_plot][规则层] 德鲁伊-恩护结社","sourceId":"WB-RULE-CLS-088"},"5088":{"title":"[mvu_plot][规则层] 战士-角斗士","sourceId":"WB-RULE-CLS-089"},"5089":{"title":"[mvu_plot][规则层] 术士-亵渎术法","sourceId":"WB-RULE-CLS-090"},"5090":{"title":"[mvu_plot][规则层] 魔契师-巫王宗主","sourceId":"WB-RULE-CLS-091"},"5091":{"title":"[mvu_plot][规则层] 野蛮人-灵卫道途 · 增强萨满（本卡改编）","sourceId":"WB-RULE-CLS-092"},"5092":{"title":"[mvu_plot][规则层] 野蛮人-风暴先驱道途","sourceId":"WB-RULE-CLS-093"},"5093":{"title":"[mvu_plot][规则层] 战士-骁骑士","sourceId":"WB-RULE-CLS-094"},"5094":{"title":"[mvu_plot][规则层] 武僧-秘酿宗 · 酒仙（本卡改编）","sourceId":"WB-RULE-CLS-095"},"5095":{"title":"[mvu_plot][规则层] 圣武士-破誓者","sourceId":"WB-RULE-CLS-096"},"5096":{"title":"[mvu_plot][规则层] 武僧-秘术武者","sourceId":"WB-RULE-CLS-097"},"5097":{"title":"[mvu_plot][规则层] 圣武士-护法之誓","sourceId":"WB-RULE-CLS-098"},"5098":{"title":"[mvu_plot][规则层] 游荡者-窃法者","sourceId":"WB-RULE-CLS-099"},"5099":{"title":"[mvu_plot][规则层] 魔契师-契灵宗主","sourceId":"WB-RULE-CLS-100"},"5100":{"title":"[mvu_plot][规则层] 牧师-瘟疫领域","sourceId":"WB-RULE-CLS-101"},"5101":{"title":"[mvu_plot][规则层] 德鲁伊-泰坦结社","sourceId":"WB-RULE-CLS-102"},"5102":{"title":"[mvu_plot][规则层] 术士-恶魔术法","sourceId":"WB-RULE-CLS-103"},"5103":{"title":"[mvu_plot][规则层] 战士-地狱骑士","sourceId":"WB-RULE-CLS-104"},"5105":{"title":"[mvu_plot][规则层] 魔契师-原初宗主","sourceId":"WB-RULE-CLS-106"},"5106":{"title":"[mvu_plot][规则层] 野蛮人-挽歌道途","sourceId":"WB-RULE-CLS-107"},"5107":{"title":"[mvu_plot][规则层] 武僧-猛毒武者","sourceId":"WB-RULE-CLS-108"},"5115":{"title":"[mvu_plot][规则层] 野蛮人-蔑法道途","sourceId":"WB-RULE-CLS-116"},"5116":{"title":"[mvu_plot][规则层] 吟游诗人-戏剧学院","sourceId":"WB-RULE-CLS-117"},"5117":{"title":"[mvu_plot][规则层] 牧师-天启领域","sourceId":"WB-RULE-CLS-118"},"5118":{"title":"[mvu_plot][规则层] 德鲁伊-共生结社","sourceId":"WB-RULE-CLS-119"},"5119":{"title":"[mvu_plot][规则层] 战士-英雄","sourceId":"WB-RULE-CLS-120"},"5120":{"title":"[mvu_plot][规则层] 武僧-天衡武者","sourceId":"WB-RULE-CLS-121"},"5121":{"title":"[mvu_plot][规则层] 圣武士-守护之誓","sourceId":"WB-RULE-CLS-122"},"5122":{"title":"[mvu_plot][规则层] 游侠-荒径守护者","sourceId":"WB-RULE-CLS-123"},"5123":{"title":"[mvu_plot][规则层] 游荡者-暗影潜行者","sourceId":"WB-RULE-CLS-124"},"5124":{"title":"[mvu_plot][规则层] 术士-饥欲之暗","sourceId":"WB-RULE-CLS-125"},"5125":{"title":"[mvu_plot][规则层] 魔契师-崇高猫猫庭","sourceId":"WB-RULE-CLS-126"},"5126":{"title":"[mvu_plot][规则层] 法师-司书","sourceId":"WB-RULE-CLS-127"},"5127":{"title":"[mvu_plot][规则层] 野蛮人-实验道途","sourceId":"WB-RULE-CLS-128"},"5128":{"title":"[mvu_plot][规则层] 吟游诗人-灵哨学院","sourceId":"WB-RULE-CLS-129"},"5129":{"title":"[mvu_plot][规则层] 牧师-丰收领域","sourceId":"WB-RULE-CLS-130"},"5130":{"title":"[mvu_plot][规则层] 德鲁伊-旧途结社","sourceId":"WB-RULE-CLS-131"},"5131":{"title":"[mvu_plot][规则层] 德鲁伊-柳艺结社","sourceId":"WB-RULE-CLS-132"},"5132":{"title":"[mvu_plot][规则层] 战士-陵墓守卫","sourceId":"WB-RULE-CLS-133"},"5133":{"title":"[mvu_plot][规则层] 武僧-疫瘴武者","sourceId":"WB-RULE-CLS-134"},"5134":{"title":"[mvu_plot][规则层] 圣武士-惩戒之誓","sourceId":"WB-RULE-CLS-135"},"5135":{"title":"[mvu_plot][规则层] 游侠-噩兆先驱","sourceId":"WB-RULE-CLS-136"},"5136":{"title":"[mvu_plot][规则层] 游荡者-罪人","sourceId":"WB-RULE-CLS-137"},"5137":{"title":"[mvu_plot][规则层] 魔契师-愚神宗主","sourceId":"WB-RULE-CLS-138"},"5138":{"title":"[mvu_plot][规则层] 魔契师-角之王宗主","sourceId":"WB-RULE-CLS-139"},"5139":{"title":"[mvu_plot][规则层] 法师-神秘学者","sourceId":"WB-RULE-CLS-140"},"5140":{"title":"[mvu_plot][规则层] 法师-贤者","sourceId":"WB-RULE-CLS-141"},"5141":{"title":"[mvu_plot][规则层] 铳士","sourceId":"WB-RULE-CLS-142"},"5142":{"title":"[mvu_plot][规则层] 铳士-战技选项","sourceId":"WB-RULE-CLS-143"},"5143":{"title":"[mvu_plot][规则层] 铳士-死瞳客","sourceId":"WB-RULE-CLS-144"},"5144":{"title":"[mvu_plot][规则层] 铳士-豪赌客","sourceId":"WB-RULE-CLS-145"},"5145":{"title":"[mvu_plot][规则层] 铳士-密间客","sourceId":"WB-RULE-CLS-146"},"5146":{"title":"[mvu_plot][规则层] 铳士-魔弹客","sourceId":"WB-RULE-CLS-147"},"5147":{"title":"[mvu_plot][规则层] 铳士-花枪客","sourceId":"WB-RULE-CLS-148"},"5148":{"title":"[mvu_plot][规则层] 铳士-白帽客","sourceId":"WB-RULE-CLS-149"},"5149":{"title":"[mvu_plot][规则层] 野蛮人-法师道途","sourceId":"WB-RULE-CLS-150"},"5150":{"title":"[mvu_plot][规则层] 战士-地城探险家","sourceId":"WB-RULE-CLS-151"},"5151":{"title":"[mvu_plot][规则层] 武僧-街霸武者","sourceId":"WB-RULE-CLS-152"},"5152":{"title":"[mvu_plot][规则层] 圣武士-狂欢之誓","sourceId":"WB-RULE-CLS-153"},"5153":{"title":"[mvu_plot][规则层] 游荡者-蛛网追猎者","sourceId":"WB-RULE-CLS-154"},"5154":{"title":"[mvu_plot][规则层] 魔契师-未来的你宗主","sourceId":"WB-RULE-CLS-155"},"5155":{"title":"[mvu_plot][规则层] 野蛮人-腹酿道途(5E)","sourceId":"WB-RULE-CLS-156"},"5156":{"title":"[mvu_plot][规则层] 吟游诗人-面具学院(5E)","sourceId":"WB-RULE-CLS-157"},"5157":{"title":"[mvu_plot][规则层] 德鲁伊-落英结社(5E)","sourceId":"WB-RULE-CLS-158"},"5158":{"title":"[mvu_plot][规则层] 战士-附灵(5E)","sourceId":"WB-RULE-CLS-159"},"5159":{"title":"[mvu_plot][规则层] 武僧-绵龙牧者(5E)","sourceId":"WB-RULE-CLS-160"},"5160":{"title":"[mvu_plot][规则层] 圣武士-川流之誓(5E)","sourceId":"WB-RULE-CLS-161"},"5161":{"title":"[mvu_plot][规则层] 游侠-侵蚀行者(5E)","sourceId":"WB-RULE-CLS-162"},"5162":{"title":"[mvu_plot][规则层] 游荡者-蜡艺师(5E)","sourceId":"WB-RULE-CLS-163"},"5163":{"title":"[mvu_plot][规则层] 术士-鬼之血脉(5E)","sourceId":"WB-RULE-CLS-164"},"5164":{"title":"[mvu_plot][规则层] 魔契师-灯笼宗主(5E)","sourceId":"WB-RULE-CLS-165"},"5165":{"title":"[mvu_plot][规则层] 法师-折纸魔法师(5E)","sourceId":"WB-RULE-CLS-166"},"5166":{"title":"[mvu_plot][规则层] 野蛮人-炼狱道途(5E)","sourceId":"WB-RULE-CLS-167"},"5167":{"title":"[mvu_plot][规则层] 吟游诗人-交易学院(5E)","sourceId":"WB-RULE-CLS-168"},"5168":{"title":"[mvu_plot][规则层] 牧师-宴饮领域(5E)","sourceId":"WB-RULE-CLS-169"},"5169":{"title":"[mvu_plot][规则层] 德鲁伊-巨龙结社(5E)","sourceId":"WB-RULE-CLS-170"},"5170":{"title":"[mvu_plot][规则层] 战士-钢隼(5E)","sourceId":"WB-RULE-CLS-171"},"5171":{"title":"[mvu_plot][规则层] 武僧-虚灵宗(5E)","sourceId":"WB-RULE-CLS-172"},"5172":{"title":"[mvu_plot][规则层] 圣武士-饮咒之誓(5E)","sourceId":"WB-RULE-CLS-173"},"5173":{"title":"[mvu_plot][规则层] 游侠-天鹏旅人(5E)","sourceId":"WB-RULE-CLS-174"},"5174":{"title":"[mvu_plot][规则层] 游荡者-残戮行医(5E)","sourceId":"WB-RULE-CLS-175"},"5175":{"title":"[mvu_plot][规则层] 术士-荒漠之魂(5E)","sourceId":"WB-RULE-CLS-176"},"5176":{"title":"[mvu_plot][规则层] 魔契师-众首宗主(5E)","sourceId":"WB-RULE-CLS-177"},"5177":{"title":"[mvu_plot][规则层] 法师-远古魔杖学(5E)","sourceId":"WB-RULE-CLS-178"},"5178":{"title":"[mvu_plot][规则层] 战士-紫龙骑士","sourceId":"WB-RULE-CLS-179"},"5179":{"title":"[mvu_plot][规则层] 邪狱使","sourceId":"WB-RULE-CLS-180"},"5180":{"title":"[mvu_plot][规则层] 邪狱使-禁令恩惠","sourceId":"WB-RULE-CLS-181"},"5181":{"title":"[mvu_plot][规则层] 邪狱使-筑灭师","sourceId":"WB-RULE-CLS-182"},"5182":{"title":"[mvu_plot][规则层] 邪狱使-狱言家","sourceId":"WB-RULE-CLS-183"},"5183":{"title":"[mvu_plot][规则层] 邪狱使-恐惧屠戮者","sourceId":"WB-RULE-CLS-184"},"5184":{"title":"[mvu_plot][规则层] 邪狱使-猩红骑士","sourceId":"WB-RULE-CLS-185"},"5185":{"title":"[mvu_plot][规则层] 邪狱使-影宗","sourceId":"WB-RULE-CLS-186"},"5186":{"title":"[mvu_plot][规则层] 德鲁伊-暗影结社(5E)","sourceId":"WB-RULE-CLS-187"},"5187":{"title":"[mvu_plot][规则层] 吟游诗人-暗影学院(5E)","sourceId":"WB-RULE-CLS-188"},"5188":{"title":"[mvu_plot][规则层] 牧师-监管领域(5E)","sourceId":"WB-RULE-CLS-189"},"5189":{"title":"[mvu_plot][规则层] 术士-织光者(5E)","sourceId":"WB-RULE-CLS-190"},"5190":{"title":"[mvu_plot][规则层] 魔契师-悲伤之母(5E)","sourceId":"WB-RULE-CLS-191"},"5191":{"title":"[mvu_plot][规则层] 法师-暗影(5E)","sourceId":"WB-RULE-CLS-192"},"5192":{"title":"[mvu_plot][规则层] 牧师-暗影领域(5E)","sourceId":"WB-RULE-CLS-193"},"5193":{"title":"[mvu_plot][规则层] 野蛮人-噬影徒(5E)","sourceId":"WB-RULE-CLS-194"},"5194":{"title":"[mvu_plot][规则层] 游荡者-缚影使(5E)","sourceId":"WB-RULE-CLS-195"},"5195":{"title":"[mvu_plot][规则层] 武僧-先知宗(5E)","sourceId":"WB-RULE-CLS-196"},"5196":{"title":"[mvu_plot][规则层] 德鲁伊-守望结社(5E)","sourceId":"WB-RULE-CLS-197"},"5197":{"title":"[mvu_plot][规则层] 魔契师-猎食者(5E)","sourceId":"WB-RULE-CLS-198"},"5198":{"title":"[mvu_plot][规则层] 法师-地脉魔法(5E)","sourceId":"WB-RULE-CLS-199"},"5199":{"title":"[mvu_plot][规则层] 战士-法外狂徒(5E)","sourceId":"WB-RULE-CLS-200"},"5200":{"title":"[mvu_plot][规则层] 吟游诗人-旅路学院(5E)","sourceId":"WB-RULE-CLS-201"},"5201":{"title":"[mvu_plot][规则层] 牧师-团队领域(5E)","sourceId":"WB-RULE-CLS-202"},"5202":{"title":"[mvu_plot][规则层] 牧师-黑夜领域(5E)","sourceId":"WB-RULE-CLS-203"},"5203":{"title":"[mvu_plot][规则层] 野蛮人-腐鸦道途(5E)","sourceId":"WB-RULE-CLS-204"},"5204":{"title":"[mvu_plot][规则层] 吟游诗人-安魂学院(5E)","sourceId":"WB-RULE-CLS-205"},"5205":{"title":"[mvu_plot][规则层] 牧师-审判领域(5E)","sourceId":"WB-RULE-CLS-206"},"5206":{"title":"[mvu_plot][规则层] 战士-破锋者(5E)","sourceId":"WB-RULE-CLS-207"},"5207":{"title":"[mvu_plot][规则层] 圣武士-狂热之誓(5E)","sourceId":"WB-RULE-CLS-208"},"5208":{"title":"[mvu_plot][规则层] 游荡者-厄运使者(5E)","sourceId":"WB-RULE-CLS-209"},"5209":{"title":"[mvu_plot][规则层] 野蛮人-巨像道途(5E)","sourceId":"WB-RULE-CLS-210"},"5210":{"title":"[mvu_plot][规则层] 吟游诗人-悲剧学院(5E)","sourceId":"WB-RULE-CLS-211"},"5211":{"title":"[mvu_plot][规则层] 牧师-月亮领域(5E)","sourceId":"WB-RULE-CLS-212"},"5212":{"title":"[mvu_plot][规则层] 牧师-鲜血领域(5E)","sourceId":"WB-RULE-CLS-213"},"5213":{"title":"[mvu_plot][规则层] 德鲁伊-枯朽结社(5E)","sourceId":"WB-RULE-CLS-214"},"5214":{"title":"[mvu_plot][规则层] 武僧-钴魂宗(5E)","sourceId":"WB-RULE-CLS-215"},"5215":{"title":"[mvu_plot][规则层] 圣武士-远洋之誓(5E)","sourceId":"WB-RULE-CLS-216"},"5216":{"title":"[mvu_plot][规则层] 法师-血魔法(5E)","sourceId":"WB-RULE-CLS-217"},"5217":{"title":"[mvu_plot][规则层] 术士-符文之子(5E)","sourceId":"WB-RULE-CLS-218"},"5218":{"title":"[mvu_plot][规则层] 血猎手","sourceId":"WB-RULE-CLS-219"},"5219":{"title":"[mvu_plot][规则层] 血猎手-血咒","sourceId":"WB-RULE-CLS-220"},"5220":{"title":"[mvu_plot][规则层] 血猎手-弑灵圣约","sourceId":"WB-RULE-CLS-221"},"5221":{"title":"[mvu_plot][规则层] 血猎手-化狼圣约","sourceId":"WB-RULE-CLS-222"},"5222":{"title":"[mvu_plot][规则层] 血猎手-突变圣约","sourceId":"WB-RULE-CLS-223"},"5223":{"title":"[mvu_plot][规则层] 血猎手-渎魂圣约","sourceId":"WB-RULE-CLS-224"},"5224":{"title":"[mvu_plot][规则层] 战士-回音骑士(5E)","sourceId":"WB-RULE-CLS-225"},"5225":{"title":"[mvu_plot][规则层] 法师-时间魔法(5E)","sourceId":"WB-RULE-CLS-226"},"5226":{"title":"[mvu_plot][规则层] 法师-重力魔法(5E)","sourceId":"WB-RULE-CLS-227"},"5227":{"title":"[mvu_plot][规则层] 武僧-永亡宗(5E)","sourceId":"WB-RULE-CLS-228"},"5228":{"title":"[mvu_plot][规则层] 圣武士-王冠之誓(5E)","sourceId":"WB-RULE-CLS-229"},"5229":{"title":"[mvu_plot][规则层] 魔契师-不朽者宗主(5E)","sourceId":"WB-RULE-CLS-230"},"5230":{"title":"[mvu_plot][规则层] 野蛮人-战狂道途(5E)","sourceId":"WB-RULE-CLS-231"},"5231":{"title":"[mvu_plot][规则层] 术士-月之术法(5E)","sourceId":"WB-RULE-CLS-232"},"5232":{"title":"[mvu_plot][规则层] 野蛮人-先祖守卫道途(5E)","sourceId":"WB-RULE-CLS-233"},"5234":{"title":"[mvu_plot][规则层] 吟游诗人-剑舞学院(5E)","sourceId":"WB-RULE-CLS-235"},"5235":{"title":"[mvu_plot][规则层] 吟游诗人-低语学院(5E)","sourceId":"WB-RULE-CLS-236"},"5236":{"title":"[mvu_plot][规则层] 牧师-锻造领域(5E)","sourceId":"WB-RULE-CLS-237"},"5238":{"title":"[mvu_plot][规则层] 德鲁伊-梦境结社(5E)","sourceId":"WB-RULE-CLS-239"},"5239":{"title":"[mvu_plot][规则层] 德鲁伊-牧人结社(5E)","sourceId":"WB-RULE-CLS-240"},"5240":{"title":"[mvu_plot][规则层] 战士-武士(5E)","sourceId":"WB-RULE-CLS-241"},"5241":{"title":"[mvu_plot][规则层] 武僧-日魂宗(5E)","sourceId":"WB-RULE-CLS-242"},"5242":{"title":"[mvu_plot][规则层] 武僧-剑圣宗(5E)","sourceId":"WB-RULE-CLS-243"},"5243":{"title":"[mvu_plot][规则层] 圣武士-征服之誓(5E)","sourceId":"WB-RULE-CLS-244"},"5244":{"title":"[mvu_plot][规则层] 圣武士-救赎之誓(5E)","sourceId":"WB-RULE-CLS-245"},"5245":{"title":"[mvu_plot][规则层] 游侠-边界行者(5E)","sourceId":"WB-RULE-CLS-246"},"5246":{"title":"[mvu_plot][规则层] 游侠-怪物杀手(5E)","sourceId":"WB-RULE-CLS-247"},"5247":{"title":"[mvu_plot][规则层] 游侠-集群牧者(5E)","sourceId":"WB-RULE-CLS-248"},"5248":{"title":"[mvu_plot][规则层] 游荡者-调查员(5E)","sourceId":"WB-RULE-CLS-249"},"5249":{"title":"[mvu_plot][规则层] 游荡者-策士(5E)","sourceId":"WB-RULE-CLS-250"},"5250":{"title":"[mvu_plot][规则层] 游荡者-斥候(5E)","sourceId":"WB-RULE-CLS-251"},"5251":{"title":"[mvu_plot][规则层] 游荡者-风流剑客(5E)","sourceId":"WB-RULE-CLS-252"},"5252":{"title":"[mvu_plot][规则层] 术士-神圣之魂(5E)","sourceId":"WB-RULE-CLS-253"},"5253":{"title":"[mvu_plot][规则层] 术士-风暴术法(5E)","sourceId":"WB-RULE-CLS-254"},"5254":{"title":"[mvu_plot][规则层] 法师-战争魔法(5E)","sourceId":"WB-RULE-CLS-255"},"5255":{"title":"[mvu_plot][规则层] 野蛮人-狂野魔法道途(5E)","sourceId":"WB-RULE-CLS-256"},"5256":{"title":"[mvu_plot][规则层] 野蛮人-野兽道途(5E)","sourceId":"WB-RULE-CLS-257"},"5257":{"title":"[mvu_plot][规则层] 吟游诗人-创造学院(5E)","sourceId":"WB-RULE-CLS-258"},"5258":{"title":"[mvu_plot][规则层] 吟游诗人-雄辩学院(5E)","sourceId":"WB-RULE-CLS-259"},"5259":{"title":"[mvu_plot][规则层] 牧师-秩序领域(5E)","sourceId":"WB-RULE-CLS-260"},"5260":{"title":"[mvu_plot][规则层] 牧师-和平领域(5E)","sourceId":"WB-RULE-CLS-261"},"5261":{"title":"[mvu_plot][规则层] 牧师-暮光领域(5E)","sourceId":"WB-RULE-CLS-262"},"5262":{"title":"[mvu_plot][规则层] 德鲁伊-孢子结社(5E)","sourceId":"WB-RULE-CLS-263"},"5263":{"title":"[mvu_plot][规则层] 德鲁伊-野火结社(5E)","sourceId":"WB-RULE-CLS-264"},"5264":{"title":"[mvu_plot][规则层] 战士-符文骑士(5E)","sourceId":"WB-RULE-CLS-265"},"5265":{"title":"[mvu_plot][规则层] 武僧-星我宗(5E)","sourceId":"WB-RULE-CLS-266"},"5266":{"title":"[mvu_plot][规则层] 圣武士-守望之誓(5E)","sourceId":"WB-RULE-CLS-267"},"5267":{"title":"[mvu_plot][规则层] 魔契师-深海意志宗主(5E)","sourceId":"WB-RULE-CLS-268"},"5268":{"title":"[mvu_plot][规则层] 魔契师-巨灵宗主(5E)","sourceId":"WB-RULE-CLS-269"},"5269":{"title":"[mvu_plot][规则层] 法师-书士会(5E)","sourceId":"WB-RULE-CLS-270"},"5270":{"title":"[mvu_plot][规则层] 游侠-龙兽守卫(5E)","sourceId":"WB-RULE-CLS-271"},"5271":{"title":"[mvu_plot][规则层] 武僧-神龙宗(5E)","sourceId":"WB-RULE-CLS-272"},"5272":{"title":"[mvu_plot][规则层] 野蛮人-巨人道途(5E)","sourceId":"WB-RULE-CLS-273"},"5274":{"title":"[mvu_plot][规则层] 野蛮人","sourceId":"WB-RULE-CLS-275"},"5275":{"title":"[mvu_plot][规则层] 战士","sourceId":"WB-RULE-CLS-276"},"5276":{"title":"[mvu_plot][规则层] 武僧","sourceId":"WB-RULE-CLS-277"},"5277":{"title":"[mvu_plot][规则层] 游荡者","sourceId":"WB-RULE-CLS-278"},"5278":{"title":"[mvu_plot][规则层] 牧师","sourceId":"WB-RULE-CLS-279"},"5279":{"title":"[mvu_plot][规则层] 德鲁伊","sourceId":"WB-RULE-CLS-280"},"5280":{"title":"[mvu_plot][规则层] 圣武士","sourceId":"WB-RULE-CLS-281"},"5281":{"title":"[mvu_plot][规则层] 游侠","sourceId":"WB-RULE-CLS-282"},"5282":{"title":"[mvu_plot][规则层] 术士","sourceId":"WB-RULE-CLS-283"},"5283":{"title":"[mvu_plot][规则层] 魔契师","sourceId":"WB-RULE-CLS-284"},"5284":{"title":"[mvu_plot][规则层] 法师","sourceId":"WB-RULE-CLS-285"},"5285":{"title":"[mvu_plot][规则层] 牧师-欧柯塔: 团结领域(5E)","sourceId":"WB-RULE-CLS-286"},"5286":{"title":"[mvu_plot][规则层] 牧师-罗纳斯: 力量领域(5E)","sourceId":"WB-RULE-CLS-287"},"5287":{"title":"[mvu_plot][规则层] 牧师-芭图: 野心领域(5E)","sourceId":"WB-RULE-CLS-288"},"5288":{"title":"[mvu_plot][规则层] 牧师-哈佐蕾: 热忱领域","sourceId":"WB-RULE-CLS-289"},"5289":{"title":"[mvu_plot][规则层] 术士-烈焰士","sourceId":"WB-RULE-CLS-290"},"5291":{"title":"[mvu_plot][规则层] 死灵领主","sourceId":"WB-RULE-CLS-292"},"5292":{"title":"[mvu_plot][规则层] 牧师-风暴领域","sourceId":"WB-RULE-CLS-293"},"5293":{"title":"[mvu_plot][规则层] 牧师-自然领域","sourceId":"WB-RULE-CLS-294"},"5294":{"title":"[mvu_plot][规则层] 牧师-死亡领域","sourceId":"WB-RULE-CLS-295"},"5295":{"title":"[mvu_plot][规则层] 武僧-散打宗","sourceId":"WB-RULE-CLS-296"},"5296":{"title":"[mvu_plot][规则层] 武僧-暗影宗","sourceId":"WB-RULE-CLS-297"},"5297":{"title":"[mvu_plot][规则层] 魔契师-第一吸血鬼宗主","sourceId":"WB-RULE-CLS-298"},"5298":{"title":"[mvu_plot][规则层] 魔契师-寄生宗主","sourceId":"WB-RULE-CLS-299"},"5299":{"title":"[mvu_plot][规则层] 战士-活体兵器","sourceId":"WB-RULE-CLS-300"},"5300":{"title":"[mvu_plot][规则层] 战士-深渊叛徒","sourceId":"WB-RULE-CLS-301"},"5301":{"title":"[mvu_plot][规则层] 圣武士-瘟疫之誓","sourceId":"WB-RULE-CLS-302"},"5302":{"title":"[mvu_plot][规则层] 圣武士-黑锋之誓 · 死亡骑士","sourceId":"WB-RULE-CLS-303"},"5303":{"title":"[mvu_plot][规则层] 圣武士-圣光之誓 · 神圣骑士","sourceId":"WB-RULE-CLS-304"},"5304":{"title":"[mvu_plot][规则层] 法师-魔法飞弹学派","sourceId":"WB-RULE-CLS-305"},"5305":{"title":"[mvu_plot][规则层] 牧师-戒律领域","sourceId":"WB-RULE-CLS-306"},"5306":{"title":"[mvu_plot][规则层] 牧师-巨龙领域","sourceId":"WB-RULE-CLS-307"},"5307":{"title":"[mvu_plot][规则层] 牧师-心智领域","sourceId":"WB-RULE-CLS-308"},"5308":{"title":"[mvu_plot][规则层] 游荡者-公路悍匪","sourceId":"WB-RULE-CLS-309"},"5309":{"title":"[mvu_plot][规则层] 游荡者-瘟疫医生（本卡改编）","sourceId":"WB-RULE-CLS-310"},"5310":{"title":"[mvu_plot][规则层] 游荡者-万能牌","sourceId":"WB-RULE-CLS-311"},"5311":{"title":"[mvu_plot][规则层] 游荡者-幸运儿","sourceId":"WB-RULE-CLS-312"},"5313":{"title":"[mvu_plot][规则层] 野蛮人-元素道途 · 元素萨满","sourceId":"WB-RULE-CLS-314"},"5314":{"title":"[mvu_plot][规则层] 归档-5314","sourceId":"WB-RULE-CLS-315"},"5315":{"title":"[mvu_plot][规则层] 野蛮人-深海道途","sourceId":"WB-RULE-CLS-316"},"5316":{"title":"[mvu_plot][规则层] 游侠-绿林幽魂","sourceId":"WB-RULE-CLS-317"},"5318":{"title":"[mvu_plot][规则层] 游侠-恶魔猎手","sourceId":"WB-RULE-CLS-319"},"5319":{"title":"[mvu_plot][规则层] 游侠-陷阱大师","sourceId":"WB-RULE-CLS-320"},"5320":{"title":"[mvu_plot][规则层] 吟游诗人-料理学院","sourceId":"WB-RULE-CLS-321"},"5321":{"title":"[mvu_plot][规则层] 吟游诗人-挽歌学院","sourceId":"WB-RULE-CLS-322"},"5322":{"title":"[mvu_plot][规则层] 术士-海魂术法","sourceId":"WB-RULE-CLS-323"},"5323":{"title":"[mvu_plot][规则层] 术士-凤凰血脉","sourceId":"WB-RULE-CLS-324"},"5324":{"title":"[mvu_plot][规则层] 德鲁伊-突变结社","sourceId":"WB-RULE-CLS-325"},"5325":{"title":"[mvu_plot][规则层] 德鲁伊-都市结社","sourceId":"WB-RULE-CLS-326"},"5326":{"title":"[mvu_plot][规则层] 德鲁伊-熔锻结社","sourceId":"WB-RULE-CLS-327"},"5327":{"title":"[mvu_plot][规则层] 归档-5327","sourceId":"WB-RULE-CLS-328"},"5328":{"title":"[mvu_plot][规则层] 武僧-活体兵器宗","sourceId":"WB-RULE-CLS-329"},"5329":{"title":"[mvu_plot][规则层] 奇械师-锻魂师","sourceId":"WB-RULE-CLS-330"},"5330":{"title":"[mvu_plot][规则层] 奇械师-离经叛道者","sourceId":"WB-RULE-CLS-331"},"5340":{"title":"[mvu_plot][规则层] 死灵领主-苍白主宰","sourceId":"WB-RULE-CLS-341"},"5341":{"title":"[mvu_plot][规则层] 死灵领主-骨匠织骸","sourceId":"WB-RULE-CLS-342"},"5342":{"title":"[mvu_plot][规则层] 死灵领主-噬魂使","sourceId":"WB-RULE-CLS-343"},"5343":{"title":"[mvu_plot][规则层] 死灵领主-法老秘仪","sourceId":"WB-RULE-CLS-344"}},"classes":{"奇械师":{"id":5057,"name":"奇械师","extras":[]},"吟游诗人":{"id":5063,"name":"吟游诗人","extras":[]},"灵能师":{"id":5065,"name":"灵能师","extras":[[5066,2],[5067,1]]},"灵能使":{"id":5065,"name":"灵能师","extras":[[5066,2],[5067,1]]},"枪手":{"id":5141,"name":"枪手","extras":[[5142,2]]},"铳士":{"id":5141,"name":"枪手","extras":[[5142,2]]},"地狱骑士":{"id":5179,"name":"地狱骑士","extras":[[5180,2]]},"邪狱使":{"id":5179,"name":"地狱骑士","extras":[[5180,2]]},"血猎手":{"id":5218,"name":"血猎手","extras":[[5219,1]]},"野蛮人":{"id":5274,"name":"野蛮人","extras":[]},"战士":{"id":5275,"name":"战士","extras":[]},"武僧":{"id":5276,"name":"武僧","extras":[]},"游荡者":{"id":5277,"name":"游荡者","extras":[]},"牧师":{"id":5278,"name":"牧师","extras":[]},"德鲁伊":{"id":5279,"name":"德鲁伊","extras":[]},"圣武士":{"id":5280,"name":"圣武士","extras":[]},"游侠":{"id":5281,"name":"游侠","extras":[]},"术士":{"id":5282,"name":"术士","extras":[[5039,2]]},"邪术师":{"id":5283,"name":"邪术师","extras":[[5040,1]]},"魔契师":{"id":5283,"name":"邪术师","extras":[[5040,1]]},"法师":{"id":5284,"name":"法师","extras":[]},"死灵领主":{"id":5291,"name":"死灵领主","extras":[]}},"subs":{"邪术师::邪魔宗主":{"id":5043,"min":3},"邪术师::旧日支配者":{"id":5044,"min":3},"邪术师::至高妖精":{"id":5041,"min":3},"邪术师::咒剑宗主（XGE）":{"id":5075,"min":3},"邪术师::天界宗主（XGE）":{"id":5042,"min":3},"邪术师::不死宗主（VRGR）":{"id":5076,"min":3},"邪术师::巨灵宗主（TCE）":{"id":5268,"min":3},"邪术师::深海宗主（TCE）":{"id":5267,"min":3},"邪术师::不朽宗主（SCAG）":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主（Grim Hollow）":{"id":5297,"min":1},"邪术师::寄生宗主（Grim Hollow）":{"id":5298,"min":1},"邪术师::遗神邪术师（遗神契主 · Arcana Unleashed 2026）":{"id":5099,"min":3},"邪术师::巫王宗主（UA 2025）":{"id":5090,"min":3},"邪术师::未来的你宗主（Valda’s）":{"id":5154,"min":3},"邪术师::群灵宗主（Griffon’s Saddlebag）":{"id":5176,"min":3},"邪术师::大愚者宗主（Crooked Moon）":{"id":5137,"min":3},"邪术师::原初宗主（元素混沌）":{"id":5105,"min":3},"邪术师::角之王宗主（Crooked Moon）":{"id":5138,"min":3},"邪术师::咒剑宗主":{"id":5075,"min":3},"邪术师::天界宗主":{"id":5042,"min":3},"邪术师::不死宗主":{"id":5076,"min":3},"邪术师::巨灵宗主":{"id":5268,"min":3},"邪术师::深海宗主":{"id":5267,"min":3},"邪术师::不朽宗主":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主":{"id":5297,"min":1},"邪术师::寄生宗主":{"id":5298,"min":1},"邪术师::遗神邪术师":{"id":5099,"min":3},"邪术师::巫王宗主":{"id":5090,"min":3},"邪术师::未来的你宗主":{"id":5154,"min":3},"邪术师::群灵宗主":{"id":5176,"min":3},"邪术师::大愚者宗主":{"id":5137,"min":3},"邪术师::原初宗主":{"id":5105,"min":3},"邪术师::角之王宗主":{"id":5138,"min":3},"战士::战斗大师":{"id":5017,"min":3},"战士::奥法骑士":{"id":5019,"min":3},"战士::冠军勇士":{"id":5018,"min":3},"战士::符文骑士（TCE）":{"id":5264,"min":3},"战士::回音骑士（EGW）":{"id":5224,"min":3},"战士::灵能武士（TCE）":{"id":5020,"min":3},"战士::武士（XGE）":{"id":5240,"min":3},"战士::魔射手（XGE）":{"id":5086,"min":3},"战士::骑兵（XGE）":{"id":5093,"min":3},"战士::紫龙骑士 / 旗手（SCAG）":{"id":5178,"min":3},"战士::活体兵器（Grim Hollow）":{"id":5299,"min":3},"战士::深渊叛徒（LoL 比尔吉沃特）":{"id":5300,"min":3},"战士::角斗士（UA 2025）":{"id":5088,"min":3},"战士::古冢守卫（Crooked Moon）":{"id":5132,"min":3},"战士::旗将（费伦英雄 2025）":{"id":5054,"min":3},"战士::地狱骑士（炼狱冠军）":{"id":5103,"min":3},"战士::符文骑士":{"id":5264,"min":3},"战士::回音骑士":{"id":5224,"min":3},"战士::灵能武士":{"id":5020,"min":3},"战士::武士":{"id":5240,"min":3},"战士::魔射手":{"id":5086,"min":3},"战士::骑兵":{"id":5093,"min":3},"战士::紫龙骑士":{"id":5178,"min":3},"战士::活体兵器":{"id":5299,"min":3},"战士::深渊叛徒":{"id":5300,"min":3},"战士::角斗士":{"id":5088,"min":3},"战士::古冢守卫":{"id":5132,"min":3},"战士::旗将":{"id":5054,"min":3},"战士::地狱骑士":{"id":5103,"min":3},"圣武士::复仇之誓":{"id":5026,"min":3},"圣武士::奉献之誓":{"id":5023,"min":3},"圣武士::古贤之誓":{"id":5025,"min":3},"圣武士::破誓者":{"id":5095,"min":3},"圣武士::征服之誓（XGE）":{"id":5243,"min":3},"圣武士::救赎之誓（XGE）":{"id":5244,"min":3},"圣武士::守望之誓（TCE）":{"id":5266,"min":3},"圣武士::荣耀之誓（TCE）":{"id":5024,"min":3},"圣武士::王冠之誓（SCAG）":{"id":5228,"min":3},"圣武士::公海之誓（TDCSR）":{"id":5215,"min":3},"圣武士::狂热之誓（Grim Hollow）":{"id":5207,"min":3},"圣武士::瘟疫之誓（Grim Hollow）":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士（D&D×WoW 2026）":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士（D&D×WoW 2026）":{"id":5303,"min":3},"圣武士::贵族巨灵之誓（费伦英雄 2025）":{"id":5053,"min":3},"圣武士::狂欢之誓（Valda’s）":{"id":5152,"min":3},"圣武士::噬魔之誓（Griffon’s Saddlebag）":{"id":5172,"min":3},"圣武士::法卫之誓（护法之誓 · Arcana Unleashed 2026）":{"id":5097,"min":3},"圣武士::惩戒之誓（Crooked Moon）":{"id":5134,"min":3},"圣武士::征服之誓":{"id":5243,"min":3},"圣武士::救赎之誓":{"id":5244,"min":3},"圣武士::守望之誓":{"id":5266,"min":3},"圣武士::荣耀之誓":{"id":5024,"min":3},"圣武士::王冠之誓":{"id":5228,"min":3},"圣武士::公海之誓":{"id":5215,"min":3},"圣武士::狂热之誓":{"id":5207,"min":3},"圣武士::瘟疫之誓":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士":{"id":5303,"min":3},"圣武士::贵族巨灵之誓":{"id":5053,"min":3},"圣武士::狂欢之誓":{"id":5152,"min":3},"圣武士::噬魔之誓":{"id":5172,"min":3},"圣武士::法卫之誓":{"id":5097,"min":3},"圣武士::惩戒之誓":{"id":5134,"min":3},"法师::塑能学派":{"id":5047,"min":3},"法师::预言学派":{"id":5046,"min":3},"法师::防护学派":{"id":5045,"min":3},"法师::死灵学派":{"id":5083,"min":3},"法师::咏刃学派（TCE/SCAG）":{"id":5050,"min":3},"法师::时魔法（EGW）":{"id":5225,"min":3},"法师::重力魔法（EGW）":{"id":5226,"min":3},"法师::战争魔法（XGE）":{"id":5254,"min":3},"法师::抄录师（TCE）":{"id":5269,"min":3},"法师::咒法学派（PHB）":{"id":5084,"min":3},"法师::惑控学派（PHB）":{"id":5082,"min":3},"法师::幻术学派（PHB）":{"id":5048,"min":3},"法师::变化学派（PHB）":{"id":5081,"min":3},"法师::血魔法（TDCSR）":{"id":5216,"min":3},"法师::魔法飞弹学派（Valda’s）":{"id":5304,"min":2},"法师::神秘学者（Crooked Moon）":{"id":5139,"min":3},"法师::贤者（Crooked Moon）":{"id":5140,"min":3},"法师::咏刃学派":{"id":5050,"min":3},"法师::时魔法":{"id":5225,"min":3},"法师::重力魔法":{"id":5226,"min":3},"法师::战争魔法":{"id":5254,"min":3},"法师::抄录师":{"id":5269,"min":3},"法师::咒法学派":{"id":5084,"min":3},"法师::惑控学派":{"id":5082,"min":3},"法师::幻术学派":{"id":5048,"min":3},"法师::变化学派":{"id":5081,"min":3},"法师::血魔法":{"id":5216,"min":3},"法师::魔法飞弹学派":{"id":5304,"min":2},"法师::神秘学者":{"id":5139,"min":3},"法师::贤者":{"id":5140,"min":3},"牧师::生命领域":{"id":5009,"min":3},"牧师::光明领域":{"id":5010,"min":3},"牧师::风暴领域":{"id":5292,"min":1},"牧师::诡术领域":{"id":5011,"min":3},"牧师::战争领域":{"id":5012,"min":3},"牧师::暮光领域（TCE）":{"id":5261,"min":3},"牧师::和平领域（TCE）":{"id":5260,"min":3},"牧师::坟墓领域（XGE）":{"id":5077,"min":3},"牧师::锻造领域（XGE）":{"id":5236,"min":3},"牧师::秩序领域（TCE）":{"id":5259,"min":3},"牧师::奥秘领域（SCAG）":{"id":5079,"min":3},"牧师::知识领域（PHB）":{"id":5055,"min":3},"牧师::自然领域（PHB）":{"id":5293,"min":1},"牧师::死亡领域（DMG）":{"id":5294,"min":1},"牧师::血之领域（TDCSR）":{"id":5212,"min":3},"牧师::月之领域（TDCSR）":{"id":5211,"min":3},"牧师::暗影领域（D&D×WoW 2026）":{"id":5192,"min":3},"牧师::戒律领域（D&D×WoW 2026）":{"id":5305,"min":3},"牧师::野心领域（阿芒凯）":{"id":5287,"min":3},"牧师::团结领域（阿芒凯）":{"id":5285,"min":3},"牧师::力量领域（阿芒凯）":{"id":5286,"min":3},"牧师::狂热领域（阿芒凯）":{"id":5288,"min":3},"牧师::巨龙领域（Valda’s）":{"id":5306,"min":3},"牧师::心智领域（Exploring Eberron）":{"id":5307,"min":1},"牧师::社群领域（Humblewood）":{"id":5201,"min":3},"牧师::瘟疫领域（腐朽神职）":{"id":5100,"min":3},"牧师::丰收领域（Crooked Moon）":{"id":5129,"min":3},"牧师::暮光领域":{"id":5261,"min":3},"牧师::和平领域":{"id":5260,"min":3},"牧师::坟墓领域":{"id":5077,"min":3},"牧师::锻造领域":{"id":5236,"min":3},"牧师::秩序领域":{"id":5259,"min":3},"牧师::奥秘领域":{"id":5079,"min":3},"牧师::知识领域":{"id":5055,"min":3},"牧师::自然领域":{"id":5293,"min":1},"牧师::死亡领域":{"id":5294,"min":1},"牧师::血之领域":{"id":5212,"min":3},"牧师::月之领域":{"id":5211,"min":3},"牧师::暗影领域":{"id":5192,"min":3},"牧师::戒律领域":{"id":5305,"min":3},"牧师::野心领域":{"id":5287,"min":3},"牧师::团结领域":{"id":5285,"min":3},"牧师::力量领域":{"id":5286,"min":3},"牧师::狂热领域":{"id":5288,"min":3},"牧师::巨龙领域":{"id":5306,"min":3},"牧师::心智领域":{"id":5307,"min":1},"牧师::社群领域":{"id":5201,"min":3},"牧师::瘟疫领域":{"id":5100,"min":3},"牧师::丰收领域":{"id":5129,"min":3},"游荡者::刺客":{"id":5032,"min":3},"游荡者::盗贼":{"id":5034,"min":3},"游荡者::诡术师":{"id":5031,"min":3},"游荡者::浪客/剑客（XGE）":{"id":5251,"min":3},"游荡者::魂刃（TCE）":{"id":5033,"min":3},"游荡者::幻影（TCE）":{"id":5073,"min":3},"游荡者::审讯者（XGE）":{"id":5248,"min":3},"游荡者::策士（XGE）":{"id":5249,"min":3},"游荡者::斥候（XGE）":{"id":5250,"min":3},"游荡者::公路悍匪（Grim Hollow）":{"id":5308,"min":3},"游荡者::瘟疫医生（Grim Hollow）":{"id":5309,"min":3},"游荡者::死亡三神之裔（费伦英雄 2025）":{"id":5051,"min":3},"游荡者::万能牌（LoL 比尔吉沃特）":{"id":5310,"min":3},"游荡者::蛛行潜伏者（Valda’s）":{"id":5153,"min":3},"游荡者::冷面外科医（Griffon’s Saddlebag）":{"id":5174,"min":3},"游荡者::幸运儿（Obojima）":{"id":5311,"min":3},"游荡者::窃魔者（窃法者 · Arcana Unleashed 2026）":{"id":5098,"min":3},"游荡者::罪人（Crooked Moon）":{"id":5136,"min":3},"游荡者::浪客":{"id":5251,"min":3},"游荡者::魂刃":{"id":5033,"min":3},"游荡者::幻影":{"id":5073,"min":3},"游荡者::审讯者":{"id":5248,"min":3},"游荡者::策士":{"id":5249,"min":3},"游荡者::斥候":{"id":5250,"min":3},"游荡者::公路悍匪":{"id":5308,"min":3},"游荡者::瘟疫医生":{"id":5309,"min":3},"游荡者::死亡三神之裔":{"id":5051,"min":3},"游荡者::万能牌":{"id":5310,"min":3},"游荡者::蛛行潜伏者":{"id":5153,"min":3},"游荡者::冷面外科医":{"id":5174,"min":3},"游荡者::幸运儿":{"id":5311,"min":3},"游荡者::窃魔者":{"id":5098,"min":3},"游荡者::罪人":{"id":5136,"min":3},"野蛮人::狂战士":{"id":5000,"min":3},"野蛮人::荒蛮之心":{"id":5001,"min":3},"野蛮人::狂野魔法":{"id":5255,"min":3},"野蛮人::狂热者道途（XGE）":{"id":5003,"min":3},"野蛮人::先祖守卫（XGE）":{"id":5232,"min":3},"野蛮人::野兽道途（TCE）":{"id":5256,"min":3},"野蛮人::巨人道途（BGG）":{"id":5272,"min":3},"野蛮人::风暴先驱（XGE）":{"id":5092,"min":3},"野蛮人::世界树道途（PHB 2024）":{"id":5002,"min":3},"野蛮人::战狂（SCAG）":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满（D&D×WoW 2026）":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满（D&D×WoW 2026）":{"id":5091,"min":3},"野蛮人::深海道途（LoL 比尔吉沃特）":{"id":5315,"min":3},"野蛮人::肌肉法师道途（Valda’s）":{"id":5149,"min":3},"野蛮人::精魂守卫道途（UA 2025）":{"id":5091,"min":3},"野蛮人::挽歌道途（悲痛狂怒）":{"id":5106,"min":3},"野蛮人::巨像道途（TDCSR）":{"id":5209,"min":3},"野蛮人::狂热者道途":{"id":5003,"min":3},"野蛮人::先祖守卫":{"id":5232,"min":3},"野蛮人::野兽道途":{"id":5256,"min":3},"野蛮人::巨人道途":{"id":5272,"min":3},"野蛮人::风暴先驱":{"id":5092,"min":3},"野蛮人::世界树道途":{"id":5002,"min":3},"野蛮人::战狂":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满":{"id":5091,"min":3},"野蛮人::深海道途":{"id":5315,"min":3},"野蛮人::肌肉法师道途":{"id":5149,"min":3},"野蛮人::精魂守卫道途":{"id":5091,"min":3},"野蛮人::挽歌道途":{"id":5106,"min":3},"野蛮人::巨像道途":{"id":5209,"min":3},"游侠::幽域追猎者":{"id":5029,"min":3},"游侠::猎人":{"id":5030,"min":3},"游侠::驯兽师":{"id":5027,"min":3},"游侠::妖精漫游者（TCE）":{"id":5028,"min":3},"游侠::群聚守护者（TCE）":{"id":5247,"min":3},"游侠::龙骑游侠（FTD）":{"id":5270,"min":3},"游侠::视界行者（XGE）":{"id":5245,"min":3},"游侠::怪物杀手（XGE）":{"id":5246,"min":3},"游侠::绿林幽魂（Grim Hollow）":{"id":5316,"min":3},"游侠::恶魔猎手（D&D×WoW 2026）":{"id":5318,"min":3},"游侠::凛冬行者（费伦英雄 2025）":{"id":5052,"min":3},"游侠::空骸守望者（鸦阁 2026）":{"id":5078,"min":3},"游侠::陷阱大师（Heliana’s）":{"id":5319,"min":3},"游侠::噩兆先驱（Crooked Moon）":{"id":5135,"min":3},"游侠::妖精漫游者":{"id":5028,"min":3},"游侠::群聚守护者":{"id":5247,"min":3},"游侠::龙骑游侠":{"id":5270,"min":3},"游侠::视界行者":{"id":5245,"min":3},"游侠::怪物杀手":{"id":5246,"min":3},"游侠::绿林幽魂":{"id":5316,"min":3},"游侠::恶魔猎手":{"id":5318,"min":3},"游侠::凛冬行者":{"id":5052,"min":3},"游侠::空骸守望者":{"id":5078,"min":3},"游侠::陷阱大师":{"id":5319,"min":3},"游侠::噩兆先驱":{"id":5135,"min":3},"吟游诗人::逸闻学院":{"id":5007,"min":3},"吟游诗人::剑刃学院":{"id":5234,"min":3},"吟游诗人::勇气学院":{"id":5004,"min":3},"吟游诗人::雄辩学院（TCE）":{"id":5258,"min":3},"吟游诗人::魅惑学院（XGE）":{"id":5008,"min":3},"吟游诗人::创生学院（TCE）":{"id":5257,"min":3},"吟游诗人::低语学院（XGE）":{"id":5235,"min":3},"吟游诗人::魂灵学院（VRGR）":{"id":5072,"min":3},"吟游诗人::舞蹈学院（PHB 2024）":{"id":5006,"min":3},"吟游诗人::悲剧学院（TDCSR）":{"id":5210,"min":3},"吟游诗人::安魂学院（Grim Hollow）":{"id":5204,"min":3},"吟游诗人::月亮学院（费伦英雄 2025）":{"id":5056,"min":3},"吟游诗人::面具学院（Valda’s）":{"id":5156,"min":3},"吟游诗人::料理学院（Heliana’s）":{"id":5320,"min":3},"吟游诗人::挽歌学院（Exploring Eberron）":{"id":5321,"min":3},"吟游诗人::灵哨学院（Crooked Moon）":{"id":5128,"min":3},"吟游诗人::雄辩学院":{"id":5258,"min":3},"吟游诗人::魅惑学院":{"id":5008,"min":3},"吟游诗人::创生学院":{"id":5257,"min":3},"吟游诗人::低语学院":{"id":5235,"min":3},"吟游诗人::魂灵学院":{"id":5072,"min":3},"吟游诗人::舞蹈学院":{"id":5006,"min":3},"吟游诗人::悲剧学院":{"id":5210,"min":3},"吟游诗人::安魂学院":{"id":5204,"min":3},"吟游诗人::月亮学院":{"id":5056,"min":3},"吟游诗人::面具学院":{"id":5156,"min":3},"吟游诗人::料理学院":{"id":5320,"min":3},"吟游诗人::挽歌学院":{"id":5321,"min":3},"吟游诗人::灵哨学院":{"id":5128,"min":3},"术士::龙族血脉":{"id":5037,"min":3},"术士::风暴术士":{"id":5253,"min":3},"术士::狂野魔法":{"id":5038,"min":3},"术士::畸变心智（TCE）":{"id":5035,"min":3},"术士::发条灵魂（TCE）":{"id":5036,"min":3},"术士::神圣之魂（XGE）":{"id":5252,"min":3},"术士::暗影魔法（XGE）":{"id":5074,"min":3},"术士::月之术法（DSDQ）":{"id":5231,"min":3},"术士::符文之子（TDCSR）":{"id":5217,"min":3},"术士::海魂术法（UA 经典）":{"id":5322,"min":1},"术士::凤凰血脉（UA 经典）":{"id":5323,"min":1},"术士::咒火术法（费伦英雄 2025）":{"id":5049,"min":3},"术士::污化术士（UA 2025）":{"id":5089,"min":3},"术士::先祖术法（UA 2025）":{"id":5080,"min":3},"术士::恶魔术法（深渊血脉）":{"id":5102,"min":3},"术士::烈焰士（炽焰血脉）":{"id":5289,"min":3},"术士::畸变心智":{"id":5035,"min":3},"术士::发条灵魂":{"id":5036,"min":3},"术士::神圣之魂":{"id":5252,"min":3},"术士::暗影魔法":{"id":5074,"min":3},"术士::月之术法":{"id":5231,"min":3},"术士::符文之子":{"id":5217,"min":3},"术士::海魂术法":{"id":5322,"min":1},"术士::凤凰血脉":{"id":5323,"min":1},"术士::咒火术法":{"id":5049,"min":3},"术士::污化术士":{"id":5089,"min":3},"术士::先祖术法":{"id":5080,"min":3},"术士::恶魔术法":{"id":5102,"min":3},"术士::烈焰士":{"id":5289,"min":3},"德鲁伊::月亮结社":{"id":5014,"min":3},"德鲁伊::大地结社":{"id":5013,"min":3},"德鲁伊::孢子结社":{"id":5262,"min":3},"德鲁伊::星辰结社（TCE）":{"id":5016,"min":3},"德鲁伊::野火结社（TCE）":{"id":5263,"min":3},"德鲁伊::梦境结社（XGE）":{"id":5238,"min":3},"德鲁伊::牧羊人结社（XGE）":{"id":5239,"min":3},"德鲁伊::海洋结社（PHB 2024）":{"id":5015,"min":3},"德鲁伊::枯萎结社（TDCSR）":{"id":5213,"min":3},"德鲁伊::突变结社（Grim Hollow）":{"id":5324,"min":2},"德鲁伊::护存结社（UA 2025）":{"id":5087,"min":3},"德鲁伊::都市结社（Valda’s）":{"id":5325,"min":2},"德鲁伊::熔锻结社（Exploring Eberron）":{"id":5326,"min":2},"德鲁伊::柳条结社（Crooked Moon）":{"id":5131,"min":3},"德鲁伊::泰坦结社（巨化惩戒）":{"id":5101,"min":3},"德鲁伊::旧途结社（Crooked Moon）":{"id":5130,"min":3},"德鲁伊::星辰结社":{"id":5016,"min":3},"德鲁伊::野火结社":{"id":5263,"min":3},"德鲁伊::梦境结社":{"id":5238,"min":3},"德鲁伊::牧羊人结社":{"id":5239,"min":3},"德鲁伊::海洋结社":{"id":5015,"min":3},"德鲁伊::枯萎结社":{"id":5213,"min":3},"德鲁伊::突变结社":{"id":5324,"min":2},"德鲁伊::护存结社":{"id":5087,"min":3},"德鲁伊::都市结社":{"id":5325,"min":2},"德鲁伊::熔锻结社":{"id":5326,"min":2},"德鲁伊::柳条结社":{"id":5131,"min":3},"德鲁伊::泰坦结社":{"id":5101,"min":3},"德鲁伊::旧途结社":{"id":5130,"min":3},"武僧::散打宗":{"id":5295,"min":3},"武僧::暗影宗":{"id":5296,"min":3},"武僧::四象宗":{"id":5022,"min":3},"武僧::慈悲宗（TCE）":{"id":5021,"min":3},"武僧::剑圣宗（XGE）":{"id":5242,"min":3},"武僧::星界自身（TCE）":{"id":5265,"min":3},"武僧::醉拳宗（XGE）":{"id":5094,"min":3},"武僧::升龙宗（FTD）":{"id":5271,"min":3},"武僧::日魂宗（SCAG）":{"id":5241,"min":3},"武僧::长死宗（SCAG）":{"id":5227,"min":3},"武僧::钴魂宗（TDCSR）":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙（D&D×WoW 2026）":{"id":5094,"min":3},"武僧::秘术宗（Arcana Unleashed 2026）":{"id":5096,"min":3},"武僧::纹身武者（UA 2025）":{"id":5085,"min":3},"武僧::活体兵器宗（Exploring Eberron）":{"id":5328,"min":3},"武僧::猛毒武者（剧毒修行）":{"id":5107,"min":3},"武僧::疫瘴武者（Crooked Moon）":{"id":5133,"min":3},"武僧::慈悲宗":{"id":5021,"min":3},"武僧::剑圣宗":{"id":5242,"min":3},"武僧::星界自身":{"id":5265,"min":3},"武僧::醉拳宗":{"id":5094,"min":3},"武僧::升龙宗":{"id":5271,"min":3},"武僧::日魂宗":{"id":5241,"min":3},"武僧::长死宗":{"id":5227,"min":3},"武僧::钴魂宗":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙":{"id":5094,"min":3},"武僧::秘术宗":{"id":5096,"min":3},"武僧::纹身武者":{"id":5085,"min":3},"武僧::活体兵器宗":{"id":5328,"min":3},"武僧::猛毒武者":{"id":5107,"min":3},"武僧::疫瘴武者":{"id":5133,"min":3},"奇械师::炼金师":{"id":5058,"min":3},"奇械师::装甲师":{"id":5059,"min":3},"奇械师::魔炮师":{"id":5060,"min":3},"奇械师::战地匠师":{"id":5061,"min":3},"奇械师::锻魂师（Exploring Eberron）":{"id":5329,"min":3},"奇械师::制图师（UA 2025 拓展）":{"id":5062,"min":3},"奇械师::复苏师（鸦阁 2026）":{"id":5064,"min":3},"奇械师::离经叛道者（Exploring Eberron）":{"id":5330,"min":3},"奇械师::锻魂师":{"id":5329,"min":3},"奇械师::制图师":{"id":5062,"min":3},"奇械师::复苏师":{"id":5064,"min":3},"奇械师::离经叛道者":{"id":5330,"min":3},"血猎手::幽灵杀手教团":{"id":5220,"min":3},"血猎手::亵渎之魂教团":{"id":5223,"min":3},"血猎手::狼人教团":{"id":5221,"min":3},"血猎手::突变体教团":{"id":5222,"min":3},"灵能师::变形师（UA 2025）":{"id":5068,"min":3},"灵能师::空间扭曲师（UA 2025）":{"id":5069,"min":3},"灵能师::念动师（UA 2025）":{"id":5070,"min":3},"灵能师::心灵感应师（UA 2025）":{"id":5071,"min":3},"灵能师::变形师":{"id":5068,"min":3},"灵能师::空间扭曲师":{"id":5069,"min":3},"灵能师::念动师":{"id":5070,"min":3},"灵能师::心灵感应师":{"id":5071,"min":3},"地狱骑士::痛苦骑士（Painkiller）":{"id":5183,"min":3},"地狱骑士::暗影大师（Shadowmaster）":{"id":5185,"min":3},"地狱骑士::契约建筑师（Architect of Ruin）":{"id":5181,"min":3},"地狱骑士::鲜血领主（Sanguine Knight）":{"id":5184,"min":3},"地狱骑士::狱言家（Hellspeaker）":{"id":5182,"min":3},"地狱骑士::痛苦骑士":{"id":5183,"min":3},"地狱骑士::暗影大师":{"id":5185,"min":3},"地狱骑士::契约建筑师":{"id":5181,"min":3},"地狱骑士::鲜血领主":{"id":5184,"min":3},"地狱骑士::狱言家":{"id":5182,"min":3},"死灵领主::苍白主宰（Pale Master）":{"id":5340,"min":3},"死灵领主::骨匠织骸（Reanimator）":{"id":5341,"min":3},"死灵领主::噬魂使（Reaper）":{"id":5342,"min":3},"死灵领主::法老秘仪（Pharaoh）":{"id":5343,"min":3},"死灵领主::苍白主宰":{"id":5340,"min":3},"死灵领主::骨匠织骸":{"id":5341,"min":3},"死灵领主::噬魂使":{"id":5342,"min":3},"死灵领主::法老秘仪":{"id":5343,"min":3},"枪手::决斗神枪手（Deadeye）":{"id":5143,"min":3},"枪手::魔导符文枪手（Spellslinger）":{"id":5146,"min":3},"枪手::豪赌客（High Roller）":{"id":5144,"min":3},"枪手::密间客（Secret Agent）":{"id":5145,"min":3},"枪手::花枪客（Trick Shot）":{"id":5147,"min":3},"枪手::白帽客（White Hat）":{"id":5148,"min":3},"枪手::决斗神枪手":{"id":5143,"min":3},"枪手::魔导符文枪手":{"id":5146,"min":3},"枪手::豪赌客":{"id":5144,"min":3},"枪手::密间客":{"id":5145,"min":3},"枪手::花枪客":{"id":5147,"min":3},"枪手::白帽客":{"id":5148,"min":3},"邪术师::崇高猫猫庭":{"id":5125,"min":3},"邪术师::灯笼宗主":{"id":5164,"min":3},"邪术师::灯笼宗主（5E）":{"id":5164,"min":3},"邪术师::悲伤之母":{"id":5190,"min":3},"邪术师::悲伤之母（5E）":{"id":5190,"min":3},"邪术师::猎食者（5E）":{"id":5197,"min":3},"邪术师::猎食者":{"id":5197,"min":3},"战士::英雄":{"id":5119,"min":3},"战士::地城探险家":{"id":5150,"min":3},"战士::附灵":{"id":5158,"min":3},"战士::附灵（5E）":{"id":5158,"min":3},"战士::钢隼":{"id":5170,"min":3},"战士::钢隼（5E）":{"id":5170,"min":3},"战士::法外狂徒（5E）":{"id":5199,"min":3},"战士::法外狂徒":{"id":5199,"min":3},"战士::破锋者":{"id":5206,"min":3},"战士::破锋者（5E）":{"id":5206,"min":3},"圣武士::守护之誓":{"id":5121,"min":3},"圣武士::川流之誓（5E）":{"id":5160,"min":3},"圣武士::川流之誓":{"id":5160,"min":3},"法师::司书":{"id":5126,"min":3},"法师::折纸魔法师（5E）":{"id":5165,"min":3},"法师::折纸魔法师":{"id":5165,"min":3},"法师::远古魔杖学":{"id":5177,"min":3},"法师::远古魔杖学（5E）":{"id":5177,"min":3},"法师::暗影学派（5E）":{"id":5191,"min":3},"法师::暗影学派":{"id":5191,"min":3},"法师::地脉魔法（5E）":{"id":5198,"min":3},"法师::地脉魔法":{"id":5198,"min":3},"牧师::天启领域":{"id":5117,"min":3},"牧师::宴饮领域（5E）":{"id":5168,"min":3},"牧师::宴饮领域":{"id":5168,"min":3},"牧师::监管领域":{"id":5188,"min":3},"牧师::监管领域（5E）":{"id":5188,"min":3},"牧师::黑夜领域":{"id":5202,"min":3},"牧师::黑夜领域（5E）":{"id":5202,"min":3},"牧师::审判领域（5E）":{"id":5205,"min":3},"牧师::审判领域":{"id":5205,"min":3},"游荡者::瘟疫医生（本卡改编）":{"id":5309,"min":3},"游荡者::暗影潜行者":{"id":5123,"min":3},"游荡者::蜡艺师（5E）":{"id":5162,"min":3},"游荡者::蜡艺师":{"id":5162,"min":3},"游荡者::缚影使":{"id":5194,"min":3},"游荡者::缚影使（5E）":{"id":5194,"min":3},"游荡者::厄运使者":{"id":5208,"min":3},"游荡者::厄运使者（5E）":{"id":5208,"min":3},"野蛮人::元素道途 · 元素萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 增强萨满":{"id":5091,"min":3},"野蛮人::灵卫道途 · 增强萨满（本卡改编）":{"id":5091,"min":3},"野蛮人::蔑法道途":{"id":5115,"min":3},"野蛮人::实验道途":{"id":5127,"min":3},"野蛮人::腹酿道途":{"id":5155,"min":3},"野蛮人::腹酿道途（5E）":{"id":5155,"min":3},"野蛮人::炼狱道途":{"id":5166,"min":3},"野蛮人::炼狱道途（5E）":{"id":5166,"min":3},"野蛮人::噬影徒（5E）":{"id":5193,"min":3},"野蛮人::噬影徒":{"id":5193,"min":3},"野蛮人::腐鸦道途（5E）":{"id":5203,"min":3},"野蛮人::腐鸦道途":{"id":5203,"min":3},"游侠::荒径守护者":{"id":5122,"min":3},"游侠::侵蚀行者":{"id":5161,"min":3},"游侠::侵蚀行者（5E）":{"id":5161,"min":3},"游侠::天鹏旅人（5E）":{"id":5173,"min":3},"游侠::天鹏旅人":{"id":5173,"min":3},"吟游诗人::戏剧学院":{"id":5116,"min":3},"吟游诗人::交易学院（5E）":{"id":5167,"min":3},"吟游诗人::交易学院":{"id":5167,"min":3},"吟游诗人::暗影学院":{"id":5187,"min":3},"吟游诗人::暗影学院（5E）":{"id":5187,"min":3},"吟游诗人::旅路学院（5E）":{"id":5200,"min":3},"吟游诗人::旅路学院":{"id":5200,"min":3},"术士::饥欲之暗":{"id":5124,"min":3},"术士::鬼之血脉":{"id":5163,"min":3},"术士::鬼之血脉（5E）":{"id":5163,"min":3},"术士::荒漠之魂（5E）":{"id":5175,"min":3},"术士::荒漠之魂":{"id":5175,"min":3},"术士::织光者":{"id":5189,"min":3},"术士::织光者（5E）":{"id":5189,"min":3},"德鲁伊::共生结社":{"id":5118,"min":3},"德鲁伊::落英结社（5E）":{"id":5157,"min":3},"德鲁伊::落英结社":{"id":5157,"min":3},"德鲁伊::巨龙结社（5E）":{"id":5169,"min":3},"德鲁伊::巨龙结社":{"id":5169,"min":3},"德鲁伊::暗影结社（5E）":{"id":5186,"min":3},"德鲁伊::暗影结社":{"id":5186,"min":3},"德鲁伊::守望结社（5E）":{"id":5196,"min":3},"德鲁伊::守望结社":{"id":5196,"min":3},"武僧::秘酿宗 · 酒仙（本卡改编）":{"id":5094,"min":3},"武僧::天衡武者":{"id":5120,"min":3},"武僧::街霸武者":{"id":5151,"min":3},"武僧::绵龙牧者":{"id":5159,"min":3},"武僧::绵龙牧者（5E）":{"id":5159,"min":3},"武僧::虚灵宗":{"id":5171,"min":3},"武僧::虚灵宗（5E）":{"id":5171,"min":3},"武僧::先知宗":{"id":5195,"min":3},"武僧::先知宗（5E）":{"id":5195,"min":3},"野蛮人::元素萨满":{"id":5313,"min":3},"野蛮人::增强萨满":{"id":5091,"min":3},"武僧::酒仙":{"id":5094,"min":3}},"authored":{"5091":"【子职名称】灵卫道途 · 增强萨满（本卡改编）\n【所属职业】野蛮人\n## 3级 · Spiritual Protectors：狂暴激活期间，每当你用武器或徒手打击命中生物，该生物成为精魂目标，三选一：Distract（至你下回合初，目标对除你及同子职野蛮人外的目标攻击具有劣势）；Hinder（在当前武器已有精通外额外触发 Slow 精通）；Strike（额外造成 1d4 冷冻/火焰/闪电伤害，自选）。\n## 6级 · Spirit Shield：狂暴期间，30尺内可见其他生物受伤时，反应掷 狂暴伤害加值个 d6（2d6→4d6）并相加，等量减免该伤害。\n## 10级 · Consult the Spirits：免法术位、免材料成分施放 Augury 或 Clairvoyance（Clairvoyance 改为在目标地点无形召唤1名守卫精魂），感知施法，每短休或长休1次。\n## 10级 · 灵狼步（本卡改编）\n狂暴期间每个自己回合一次，以附赠动作化为灵狼移动至多半速，不引发借机攻击，移动后复原。\n## 14级 · Spirits' Fury：在攻击动作中用近战武器发动攻击掷骰并掷出 d20 原始值 **18–20** 时，可作为该动作的一部分用同一武器追加1次攻击（每回合至多触发1次，至你下回合初重置）。","5094":"【子职名称】秘酿宗 · 酒仙（本卡改编）\n【所属职业】武僧\n## 3级 · Bonus Proficiencies：表演熟练（已有则换1项武僧1级技能）+ 酿酒工具熟练。\n## 3级 · Drunken Technique：每当消耗1专注点使用坚忍防御（Patient Defense），本回合末前速度+10尺，并可在该附赠动作后立刻发动1次徒手打击。\n## 6级 · Tipsy Sway：（1）Leap to Your Feet：倒地起立仅需5尺移动；（2）Redirect Attack：敌人近战攻击未命中你时，反应+1专注点令该攻击直接命中你5尺内可见的另1生物（非攻击者，无需重掷命中）。\n## 6级 · Mystic Brew：短休或长休结束时持酿酒工具魔法酿造1品脱（盛入瓶/壶，下次短/长休结束未饮则消失；仅自身受益，耗1分钟饮尽生效1小时，酿造时可耗1专注点延长至 **8小时**）。三选一：\n- Cinnamon Dragon：魔法动作呼出30尺锥形毒焰，敏捷豁免（DC 8+感知调整值+熟练加值），失败受 **4×武艺骰** 火焰伤害并中毒至下回合末，成功半伤。\n- Heavenly Spirit：自选获得 冷冻/黯蚀/心灵/光耀 中 **2种** 伤害抗性。\n- Refreshing Dip：获得武艺骰骰池，上限 = **感知调整值 + 武僧等级一半（向下取整）**；每当你回复HP时可消耗并掷1枚该骰池的骰子，额外回复等量HP。\n## 6级 · 活血酒（本卡改编）\n秘酿生效时，受伤可用反应减免一个武艺骰加感知调整值（至少1点）的伤害，每短休一次。气与专注点共用武僧资源。\n## 11级 · Wizened Brewer（新增3种酒饮选项）：\n- Blue Lightning：每当你执行非借机攻击、非施法的反应（如拨挡攻击、借力打力）时，可作为该反应的一部分发动1次徒手打击。\n- Drunkard's Luck：若无英雄激励则立刻获得；且在无英雄激励时进行属性检定或豁免时，可为自己赋予英雄激励。\n- Stumbling Monk：每当你执行除坚忍防御外的附赠动作（如疾风连击）后，可立刻追加使用一次坚忍防御。\n## 17级 · Master Brewer：使用 Mystic Brew 酿酒时可同时选择 **2种不同配方** 合酿为1份酒饮，饮用后同时获得两种效果。\n## 17级 · Intoxicated Frenzy：使用坚忍防御后立刻移动至多等于你速度的距离；移动中每进入某生物5尺内可对其发动1次徒手打击，命中须敏捷豁免否则倒地（每生物每回合至多被此特性指定1次）。","5302":"## 1级 · Death Coil（替换圣疗）：生物类型变为不死；获 d8 骰池=1+魅力调整值（至少1），附赠动作60尺内目标体质豁免，单次最多耗魅力调整值个d8，失败受等量黯蚀伤害（成功减半），若目标为不死可改为回复等量HP，长休恢复。\n## 2级 · Runic Smite（替换圣武士至圣斩）：常备 Rune Strike，每长休免费施放1次。\n## 3级 · Runeforging：长休铭刻/转移符文至近战武器，升级可换。鲜血：铭刻/长休及击杀敌人至0HP获临时HP=魅力+圣武士等级；冰霜：武器/法术/特性无视冷冻抗性，轻型武器额外攻击命中+1d4冷冻；邪恶：无视黯蚀抗性，重型武器每回合首次命中+魅力调整值（至少1）黯蚀。\n## 3级 · Runic Power：施放 Rune Strike 后立刻耗1次引导神力：鲜血（回复等于所造成黯蚀伤害的HP）；冰霜（目标及10尺灵光内所有敌人受2d6冷冻伤害）；邪恶（诅咒至下回合末，目标下次豁免减1d6后解除）。\n## 5级 · Faithful Steed：寻获坐骑可选不死形态，猛击改黯蚀，且获每长休1次附赠动作 Ghostly Stride（本回合穿墙/穿生物视为困难地形，停在物体内受1d10力场伤）。\n## 7级 · Aura of Deathly Endurance：守护灵光内自身与盟友获冷冻、黯蚀、心灵伤害抗性。\n## 11级 · Runic Strikes（替换光耀打击）：近战武器或徒手打击命中+1d8黯蚀伤害。\n## 14级 · Improved Death Coil（替换复原之触）：Death Coil 伤害无论豁免成败均+魅力调整值（至少1）黯蚀；治疗不死时额外+圣武士等级HP。\n## 15级 · Runic Mastery（每长休1次）：鲜血（反应，10尺内盟友被命中减伤=圣武士等级，自身失去等量HP）；冰霜（攻击动作替换1次攻击，30尺锥形敏捷豁免，8d6冷冻半伤）；邪恶（施放 Summon Undead 免专注、持续1分钟，亡灵获临时HP=圣武士等级+魅力，且每回合首次命中+圣武士等级一半向上取整黯蚀）。\n## 20级 · Aspect of the Horsemen：附赠动作持续10分钟（每长休1次或耗5环位重置）：可耗4环位恢复 Runic Mastery；使用 Runic Power / Runic Mastery 可任选三系效果不受当前符文限制。","5305":"## 3级 · Holy Bolt：附赠动作展示圣徽并耗1次引导神力，对60尺内1生物发动远程法术攻击，命中造成 2d10+感知调整值 光耀伤害，并使60尺内可见的另1生物回复 1d10+感知调整值 HP。\n## 3级 · Atonement：每当你用1环及以上法术为一个或多个生物回血，受治疗者获祝福至你下回合末；每当你消耗法术位施放造成伤害的法术，每个受祝福生物额外回复等于该法术位环阶的HP。\n## 6级 · Luminous Barrier：附赠动作耗1次引导神力，为每个受 Atonement 祝福的生物施加光盾，获得 牧师等级+感知调整值 临时HP；持有该临时HP期间对所有伤害具抗性。\n## 17级 · Ultimate Penitence：强化 Holy Bolt：（1）Ascending Step：发动攻击前可传送至30尺内可见空位；（2）Ascending Volley：可在同一附赠动作中额外消耗1个法术位，追加发射等于该法术位环阶数量的圣光箭，可自由分配目标并分别掷命中。","5306":"## 3级 · Chromatic Affinity：长休结束选择强酸/冷冻/火焰/闪电/毒素之一；施放造成黯蚀或光耀伤害的牧师法术/特性时可转为所选属性。每回合一次，当你对生物造成所选属性伤害时，可额外附加等于你牧师等级的同属性伤害（次数=感知调整值，至少1，长休恢复）。\n## 3级 · Dragon Domain Spells（画面原书核实）：3 Chromatic Orb, Command, Darkvision, Dragon's Breath；5 Fly, Protection from Energy；7 Banishment, Charm Monster；9 Dominate Person, Summon Dragon。\n## 3级 · Draconic Majesty：魔法动作展示圣徽并耗1次引导神力，释放30尺灵光（无友伤），自选魅惑或恐慌，灵光内所选生物须感知豁免否则陷入该状态1分钟（目标每回合末重掷感知豁免）。\n## 6级 · Wyrm's Blessing：耗1次引导神力对自己免法术位施放 Dragon's Breath 或 Protection from Energy，免专注；若再次施放该法术、陷入失能或死亡则提前结束。\n## 17级 · Legendary Aspect：每长休可使用3次（亦可通过消耗2环及以上法术位无动作恢复1次），在其他生物回合结束后立刻执行1项传奇动作（同一选项在下回合初前不可重复）：\n- Rend：移动至多等于速度，并施放1个施法时间为动作的牧师戏法，或发动1次近战武器/徒手攻击（改用感知进行命中与伤害）。\n- Tail Swipe：10尺内所选大型及以下生物直接陷入倒地（无豁免无命中）。\n- Wing Beat：立刻移动至多等于速度，期间获得等同速度的飞行速度且不引发借机攻击。","5313":"【子职名称】元素道途 · 元素萨满\n【所属职业】野蛮人\n## 3级 · Raging Elements：开启狂暴的同一附赠动作或狂暴期间每回合附赠动作，三选一（豁免DC=8+体质调整值+熟练加值）：\n- Icefury：掷 狂暴伤害加值个 d8（2d8→4d8），对30尺内1生物发动近战(5尺内)/远程法术攻击（体质施法），命中造成冷冻伤害，且目标至你下回合末下次受火焰伤害时额外+1d10火焰。\n- Lava Burst：掷 狂暴伤害加值个 d4（2d4→4d4），30尺内1生物敏捷豁免，失败受火焰伤害且至你下回合末下次受闪电伤害时额外+1d8闪电（成功仅半伤）。\n- Lightning Bolt：掷 狂暴伤害加值个 d6（2d6→4d6），30尺内1生物敏捷豁免，失败受闪电伤害且至你下回合末下次受冷冻伤害时额外+1d6冷冻（成功仅半伤）。\n## 6级 · Echo of the Elements：习得 Elementalism 戏法；可消耗1次狂暴次数施放 Daylight、Water Walk 或 Wind Wall（感知施法；注：原文未破除狂暴中禁施法限制）。\n## 10级 · Primordial Bond：狂暴期间获得冷冻、火焰、闪电伤害抗性。\n## 14级 · Elemental Overload：强化三项元素：Icefury（无论命中与否，目标至你下回合初下次伤害掷骰减去骰面总和的一半向下取整）；Lava Burst（无论豁免成败，目标及10尺内所有敌人陷入燃烧 Burning）；Lightning Bolt（无论豁免成败，闪电弹跳至30尺内另1可见目标，敏捷豁免受等量闪电伤，成功半伤）。","5318":"## 1级 · Spellcasting（变体）：改用奥术法器（非德鲁伊法器）。\n## 2级 · Deft Explorer / Fighting Style：语言可选本书第2章语言（推荐艾瑞达语/纳斯雷兹姆语）；战斗风格新增 Void Warrior（习得2个邪术师戏法，计为游侠法术、感知施法，升级可换1个）。\n## 3级 · Soul Fragments：长休获 感知调整值（至少1）枚灵魂碎片（13级升为感知+1，17级升为感知+2），DC=游侠法术DC，离身超30尺自动传回。用法：（1）Double Jump：耗1枚免法术位施放 Feather Fall 或 Jump；（2）Soul Cleave：每回合一次攻击动作中耗1枚替换1次攻击，10尺灵光敏捷豁免，失败受 1d12+感知 心灵伤害且自身回复 感知调整值 HP；（3）Regaining：30尺内可见敌人死亡时反应恢复1枚已消耗碎片。\n## 3级 · Spectral Sight：获得10尺盲视。\n## 7级 · Torment：受你猎人印记标记的目标对除你外的目标攻击具有劣势；且每回合一次用武器或游侠法术命中印记目标时二选一：Aura of Pain（至下回合末下次豁免-1d4）或 Chaos Strike（额外+1d8火焰伤害）。\n## 11级 · Illidari Knowledge：新增碎片用法：Disrupt（耗2枚触发反应施放 Counterspell）；Warglaive Mastery（附赠动作耗1枚免法术位施放 Throw Glaive）。\n## 15级 · Soul Shatter：Soul Cleave 伤害升至 2d12+感知；投掷先攻时若碎片为0立刻恢复1枚。\n## 18级 · Improved Spectral Sight（替换野性感知）：获得30尺真视。","5320":"## 3级 · Culinary Exploration：获得厨师工具熟练（可作施法法器），使用厨师工具烹调的检定熟练加值翻倍；烹饪食谱时可额外加入1种食材并在烹饪检定成功后附加其效果。\n## 3级 · Petit Fours：短/长休期间制作等于魅力调整值（至少1）份魔法小点，选定1种风味，持续至下次短/长休。生物可用动作或附赠动作食用，获以下效果至其下回合末（另有注明除外）。附赠动作消耗1次诗人激励，可将身上任意数量小点传送至60尺内可见生物嘴边悬浮，目标可用反应立刻食用或下回合附赠动作食用，否则掉落。5种风味：Bitter（毒素抗性+抵抗中毒状态豁免优势）、Salty（感知豁免优势+免疫魅惑）、Sour（武器攻击额外+1枚诗人激励骰强酸伤害）、Sweet（获 1枚诗人激励骰+魅力调整值[至少1] 临时HP，持续1小时）、Umami（AC +2）。\n## 6级 · Culinary Specialisation（三选一）：\n- Slow Cooking：获中甲、重甲、盾牌、军用武器熟练；每回合开始获等于熟练加值的临时HP。\n- Fast Food：获中甲熟练 + 额外攻击（攻击动作打2次）。\n- Patissier：从任意法术表习得2个可施放环阶法术或戏法（不占已知数）；每长休1次，短休结束可耗1次诗人激励掷骰，恢复总环阶≤骰面值的法术位（单个法术位最高5环）。\n## 14级 · Executive Chef：能听见你的生物掷你的诗人激励骰或食用你的 Petit Fours 时，你可无动作高喊指令，该生物立刻用反应发动1次武器攻击或移动至多等于速度且不引发借机攻击（食用小点时可并入食用同一动作/附赠/反应执行）。"},"wow":{"5302":[{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（2级符文斩 Runic Smite）","class_acquisition_level":"2","spell_name_en":"Rune Strike","spell_name_zh":"符文打击","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"命中附伤（无额外豁免）","effect_summary_zh":"本次命中额外造成 2d8 点暗蚀伤害；若目标为天界生物，伤害额外增加 1d8。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害额外增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:rune-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister及官方预览交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（黑锋之誓法术）","class_acquisition_level":"3","spell_name_en":"Death Grip","spell_name_zh":"死亡之握","spell_level":"1环","school":"防护 (Abjuration)","casting_time":"附赠动作 (Bonus Action)","components":"言语 (V)","range_area":"30尺（单个可见生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"力量豁免 (STR Save)","effect_summary_zh":"射程内1个可见生物须进行力量豁免，失败则被沿直线拉至你周围5尺内最近的未占据空间。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:death-grip","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"3","spell_name_en":"Vampiric Blood","spell_name_zh":"吸血鬼之血","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身 (Self)","duration":"专注，至多1分钟","concentration":"是","attack_or_save":"无（自身增益）","effect_summary_zh":"持续期间你的生命值上限提高10点；每当你恢复生命值时，额外多恢复 1d6 点生命值。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环每次额外治疗增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:vampiric-blood","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"3","spell_name_en":"Chains of Ice","spell_name_zh":"寒冰锁链","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"30尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"目标须进行敏捷豁免，失败受到 1d10 点寒冷伤害且速度减半直至其下回合结束；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d10。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:chains-of-ice","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"邪恶专精 (Unholy)","class_acquisition_level":"3","spell_name_en":"Scourge Strike","spell_name_zh":"天灾打击","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"本次命中额外造成 2d6 点暗蚀伤害，目标须进行体质豁免，失败则陷入中毒状态直至法术结束（每回合结束可重复体质豁免解除）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:scourge-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（黑锋之誓法术）","class_acquisition_level":"5","spell_name_en":"Death and Decay","spell_name_zh":"枯萎凋零","spell_level":"2环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺（地面上半径20尺球状区域）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"区域内生物须进行感知豁免，失败受到 2d6 点暗蚀伤害并受诅咒直至你下回合结束（你的攻击检定对受诅咒目标额外造成 1d6 点暗蚀伤害）；成功仅受一半伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:death-and-decay","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"5","spell_name_en":"Frostscythe","spell_name_zh":"冰霜之镰","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（20尺锥状区域）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"锥状区域内生物须进行体质豁免，失败受到 3d8 点寒冷伤害且速度降低10尺持续1分钟；成功仅受一半伤害。","higher_level_scaling_zh":"使用3环或更高环阶法术位施放时，每高出2环伤害增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:frostscythe","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"9","spell_name_en":"Leeching Strike","spell_name_zh":"吸血打击","spell_level":"3环","school":"死灵 (Necromancy)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"命中附伤（无额外豁免）","effect_summary_zh":"本次命中额外造成 3d8 点暗蚀伤害，且你恢复 3d4 点生命值。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d8 且治疗增加 1d4。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:leeching-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"9","spell_name_en":"Remorseless Winter","spell_name_zh":"冷酷严冬","spell_level":"3环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（30尺灵光 Emanation，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"灵光内你选择的生物须进行体质豁免，失败受到 6d6 点寒冷伤害，成功减半；无论豁免成功与否，目标速度均降至10尺直至其下回合结束。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:remorseless-winter","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"17","spell_name_en":"Bonestorm","spell_name_zh":"白骨风暴","spell_level":"5环","school":"防护 (Abjuration)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（10尺灵光 Emanation）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"你立即恢复 4d6 点生命值；10尺灵光内每个生物须进行体质豁免，失败受到 4d8 点暗蚀伤害，成功减半。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:bonestorm","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"}],"5305":[{"batch":"R2.2优先17项","uid":"5305","subclass_zh":"戒律领域","subclass_en":"Discipline Domain (Cleric)","specialization":"领域法术","class_acquisition_level":"5","spell_name_en":"Prayer of Mending","spell_name_zh":"愈合祷言","spell_level":"3环","school":"防护 (Abjuration)","casting_time":"动作 (Action)","components":"言语、材料 (V, M：一撮银粉)","range_area":"60尺（1名自愿生物；弹跳范围30尺）","duration":"1分钟","concentration":"否","attack_or_save":"无（治疗结界）","effect_summary_zh":"为射程内1名自愿生物施加结界；该目标下次受到伤害时恢复 1d8 + 施法关键属性调整值 点生命值，随后结界跳至30尺内另一名盟友身上；若范围内无盟友或累计治疗满5次则法术结束。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环最大治疗次数增加1次。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:prayer-of-mending","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister及官方预览交叉印证；无官方付费原书截图。"}],"5318":[{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"3","spell_name_en":"Consume Soul","spell_name_zh":"灵魂吞噬","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"目标须进行体质豁免，失败受到 4d4 点力场伤害且你获得等同于所造成力场伤害一半的临时生命值；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d4。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:consume-soul","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"3","spell_name_en":"Infernal Strike","spell_name_zh":"地狱火撞击","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（跃至30尺内未占据空间，不引发借机攻击；落地10尺灵光）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"跃至30尺内一处未占据空间（不引发借机攻击），落地10尺灵光内生物须进行敏捷豁免，失败受到 2d6 点火焰伤害且直至你下回合开始前对除你以外生物的攻击检定具有劣势；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:infernal-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"5","spell_name_en":"Sigil of Flame","spell_name_zh":"烈焰咒符","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"90尺（目标及以其为中心的10尺灵光）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"目标须进行体质豁免，失败受到 2d8 点火焰伤害，成功减半；无论豁免结果如何，目标散发10尺灵光直至其下回合结束；在目标下回合开始时，目标及灵光内每个生物须进行体质豁免，失败受到 1d8 点火焰伤害。","higher_level_scaling_zh":"使用3环或更高环阶法术位施放时，每高出2环初始与后续火焰伤害均增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:sigil-of-flame","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"浩劫专精 (Havoc)","class_acquisition_level":"5","spell_name_en":"Eye Beam","spell_name_zh":"眼棱","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)；持续期间后续回合以魔法动作 (Magic action) 再次释放","components":"言语 (V)","range_area":"自身（15尺锥状区域）","duration":"专注，至多1分钟","concentration":"是","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"施放时及持续期间你后续回合消耗魔法动作，向15尺锥状区域喷射邪能光束；区域内每个生物须进行敏捷豁免，失败受到 3d6 点力场伤害，成功减半。","higher_level_scaling_zh":"维基原文写明“每高出1环增加 1d6”（for each spell slot level above 1），但该法术为2环，疑似上游笔误/勘误待核。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:eye-beam","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"升环描述字面为“above 1”而非“above 2”，按实录保留并标注待官方勘误核实。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"9","spell_name_en":"Soul Reap","spell_name_zh":"灵魂收割","spell_level":"3环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语、姿势 (V, S)","range_area":"60尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"远程法术攻击（无视半身与四分之三掩护）","effect_summary_zh":"命中造成 6d6 点力场伤害；每掷出一个6点可额外加掷1颗d6（爆骰，额外加掷上限等于你的施法关键属性调整值）。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:soul-reap","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"13","spell_name_en":"Collapsing Star","spell_name_zh":"坍缩之星","spell_level":"4环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺（半径20尺球状区域，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"引导虚空能量在射程内可见一点引爆半径20尺球状区域；区域内你选择的每个生物须进行体质豁免，失败受到 4d12 点力场伤害，成功减半。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:collapsing-star","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"已读完整页面确认半径20尺且为自选目标（不误伤友军）；无升环条目。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"3","spell_name_en":"Throw Glaive","spell_name_zh":"投掷利刃","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语、姿势 (V, S)","range_area":"60尺（弹射范围30尺）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"远程法术攻击","effect_summary_zh":"命中造成 1d8 挥砍 + 1d8 火焰伤害，随后战刃可弹射至30尺内另一不同目标（重新掷攻击与伤害；单次施法弹射上限等于所耗法术位环阶，每个目标至多受击1次）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环火焰伤害增加 1d8 且最大弹射次数+1。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:throw-glaive","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"浩劫专精 (Havoc)","class_acquisition_level":"3","spell_name_en":"Fel Rush","spell_name_zh":"邪能冲撞","spell_level":"1环","school":"变化 (Transmutation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（移动经过5尺内生物或未被穿戴物体）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"直至本回合结束，你的速度增加30尺且移动不引发借机攻击；本回合内移动至任一生物或未被穿戴物体5尺内时，目标须进行敏捷豁免，失败受到 2d6 点火焰伤害，成功减半（每目标每回合至多受伤害1次）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环火焰伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:fel-rush","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"5","spell_name_en":"Fiery Brand","spell_name_zh":"烈火烙印","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"30尺","duration":"1分钟","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"目标须进行感知豁免，失败受到 3d10 点火焰伤害并受诅咒（你对该目标造成的所有伤害具有抗性；目标每回合结束可重复感知豁免解除）；成功仅受一半伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:fiery-brand","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"9","spell_name_en":"Metamorphosis","spell_name_zh":"恶魔变形","spell_level":"3环","school":"变化 (Transmutation)","casting_time":"附赠动作 (Bonus Action)","components":"言语、姿势、材料 (V, S, M：1枚灵魂残片，施法消耗)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"无（自身变身增益）","effect_summary_zh":"消耗1枚灵魂残片，从3种形态任选其一持续1分钟：吞噬（力场伤害骰掷出1或2时视为3）；浩劫（近战武器命中额外造成 1d6 火焰伤害）；复仇（AC +2，且生命值上限与当前生命值同时+5）。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:metamorphosis","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成，特别确认材料成分为1枚灵魂残片且施法消耗。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"9","spell_name_en":"Demon Spikes","spell_name_zh":"恶魔尖刺","spell_level":"3环","school":"变化 (Transmutation)","casting_time":"附赠动作 (Bonus Action)","components":"言语 (V)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"无（反伤增益）","effect_summary_zh":"持续期间你的 AC +2；5尺内以近战攻击命中你的生物受到10点穿刺伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:demon-spikes","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"13","spell_name_en":"Chaos Nova","spell_name_zh":"混乱新星","spell_level":"4环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（20尺灵光 Emanation，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"灵光内你选择的生物受到 2d6 点力场伤害并须进行感知豁免，失败则陷入震慑 (Stunned) 状态直至你下回合结束。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:chaos-nova","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"17","spell_name_en":"Sigil of Chains","spell_name_zh":"锁链咒符","spell_level":"5环","school":"咒法 (Conjuration)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"90尺（地面上半径20尺球状区域）","duration":"1轮 (1 round)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"区域内生物须进行敏捷豁免，失败受到 5d6 点力场伤害、向咒符中心拉近至多10尺且陷入束缚 (Restrained) 状态直至你下回合结束；成功受一半伤害且速度降低10尺直至你下回合结束。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:sigil-of-chains","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"}]},"unverifiedTail":{},"playerSpec":true};
+const bg3R22aRuleIndex={"identity":{"5000":{"title":"[mvu_plot][规则层] 野蛮人-狂战士道途","sourceId":"WB-RULE-CLS-001"},"5001":{"title":"[mvu_plot][规则层] 野蛮人-兽心道途","sourceId":"WB-RULE-CLS-002"},"5002":{"title":"[mvu_plot][规则层] 野蛮人-世界树道途","sourceId":"WB-RULE-CLS-003"},"5003":{"title":"[mvu_plot][规则层] 野蛮人-狂热者道途","sourceId":"WB-RULE-CLS-004"},"5004":{"title":"[mvu_plot][规则层] 吟游诗人-勇气学院","sourceId":"WB-RULE-CLS-005"},"5006":{"title":"[mvu_plot][规则层] 吟游诗人-舞蹈学院","sourceId":"WB-RULE-CLS-007"},"5007":{"title":"[mvu_plot][规则层] 吟游诗人-逸闻学院","sourceId":"WB-RULE-CLS-008"},"5008":{"title":"[mvu_plot][规则层] 吟游诗人-魅心学院","sourceId":"WB-RULE-CLS-009"},"5009":{"title":"[mvu_plot][规则层] 牧师-生命领域","sourceId":"WB-RULE-CLS-010"},"5010":{"title":"[mvu_plot][规则层] 牧师-光明领域","sourceId":"WB-RULE-CLS-011"},"5011":{"title":"[mvu_plot][规则层] 牧师-诡术领域","sourceId":"WB-RULE-CLS-012"},"5012":{"title":"[mvu_plot][规则层] 牧师-战争领域","sourceId":"WB-RULE-CLS-013"},"5013":{"title":"[mvu_plot][规则层] 德鲁伊-大地结社","sourceId":"WB-RULE-CLS-014"},"5014":{"title":"[mvu_plot][规则层] 德鲁伊-月亮结社","sourceId":"WB-RULE-CLS-015"},"5015":{"title":"[mvu_plot][规则层] 德鲁伊-海洋结社","sourceId":"WB-RULE-CLS-016"},"5016":{"title":"[mvu_plot][规则层] 德鲁伊-星辰结社","sourceId":"WB-RULE-CLS-017"},"5017":{"title":"[mvu_plot][规则层] 战士-战斗大师","sourceId":"WB-RULE-CLS-018"},"5018":{"title":"[mvu_plot][规则层] 战士-勇士","sourceId":"WB-RULE-CLS-019"},"5019":{"title":"[mvu_plot][规则层] 战士-奥法骑士","sourceId":"WB-RULE-CLS-020"},"5020":{"title":"[mvu_plot][规则层] 战士-灵能武士","sourceId":"WB-RULE-CLS-021"},"5021":{"title":"[mvu_plot][规则层] 武僧-命流武者","sourceId":"WB-RULE-CLS-022"},"5022":{"title":"[mvu_plot][规则层] 武僧-四🔥象❄️武🫧者⚡️","sourceId":"WB-RULE-CLS-023"},"5023":{"title":"[mvu_plot][规则层] 圣武士-奉献之誓","sourceId":"WB-RULE-CLS-024"},"5024":{"title":"[mvu_plot][规则层] 圣武士-荣耀之誓","sourceId":"WB-RULE-CLS-025"},"5025":{"title":"[mvu_plot][规则层] 圣武士-古贤之誓","sourceId":"WB-RULE-CLS-026"},"5026":{"title":"[mvu_plot][规则层] 圣武士-复仇之誓","sourceId":"WB-RULE-CLS-027"},"5027":{"title":"[mvu_plot][规则层] 游侠-驯兽师","sourceId":"WB-RULE-CLS-028"},"5028":{"title":"[mvu_plot][规则层] 游侠-妖精漫游者","sourceId":"WB-RULE-CLS-029"},"5029":{"title":"[mvu_plot][规则层] 游侠-幽域追猎者","sourceId":"WB-RULE-CLS-030"},"5030":{"title":"[mvu_plot][规则层] 游侠-猎人","sourceId":"WB-RULE-CLS-031"},"5031":{"title":"[mvu_plot][规则层] 游荡者-诡术师","sourceId":"WB-RULE-CLS-032"},"5032":{"title":"[mvu_plot][规则层] 游荡者-刺客","sourceId":"WB-RULE-CLS-033"},"5033":{"title":"[mvu_plot][规则层] 游荡者-魂刃","sourceId":"WB-RULE-CLS-034"},"5034":{"title":"[mvu_plot][规则层] 游荡者-盗贼","sourceId":"WB-RULE-CLS-035"},"5035":{"title":"[mvu_plot][规则层] 术士-畸变术法","sourceId":"WB-RULE-CLS-036"},"5036":{"title":"[mvu_plot][规则层] 术士-时械术法","sourceId":"WB-RULE-CLS-037"},"5037":{"title":"[mvu_plot][规则层] 术士-龙族术法","sourceId":"WB-RULE-CLS-038"},"5038":{"title":"[mvu_plot][规则层] 术士-狂野术法","sourceId":"WB-RULE-CLS-039"},"5039":{"title":"[mvu_plot][规则层] 术士-超魔法选项","sourceId":"WB-RULE-CLS-040"},"5040":{"title":"[mvu_plot][规则层] 魔契师-魔能祈唤选项","sourceId":"WB-RULE-CLS-041"},"5041":{"title":"[mvu_plot][规则层] 魔契师-至高妖精宗主","sourceId":"WB-RULE-CLS-042"},"5042":{"title":"[mvu_plot][规则层] 魔契师-天界宗主","sourceId":"WB-RULE-CLS-043"},"5043":{"title":"[mvu_plot][规则层] 魔契师-邪魔宗主","sourceId":"WB-RULE-CLS-044"},"5044":{"title":"[mvu_plot][规则层] 魔契师-旧日支配者宗主","sourceId":"WB-RULE-CLS-045"},"5045":{"title":"[mvu_plot][规则层] 法师-防护师","sourceId":"WB-RULE-CLS-046"},"5046":{"title":"[mvu_plot][规则层] 法师-预言师","sourceId":"WB-RULE-CLS-047"},"5047":{"title":"[mvu_plot][规则层] 法师-塑能师","sourceId":"WB-RULE-CLS-048"},"5048":{"title":"[mvu_plot][规则层] 法师-幻术师","sourceId":"WB-RULE-CLS-049"},"5049":{"title":"[mvu_plot][规则层] 术士-咒火术法","sourceId":"WB-RULE-CLS-050"},"5050":{"title":"[mvu_plot][规则层] 法师-剑咏者","sourceId":"WB-RULE-CLS-051"},"5051":{"title":"[mvu_plot][规则层] 游荡者-三神门徒","sourceId":"WB-RULE-CLS-052"},"5052":{"title":"[mvu_plot][规则层] 游侠-凛冬行者","sourceId":"WB-RULE-CLS-053"},"5053":{"title":"[mvu_plot][规则层] 圣武士-巨灵贵族之誓","sourceId":"WB-RULE-CLS-054"},"5054":{"title":"[mvu_plot][规则层] 战士-旗将","sourceId":"WB-RULE-CLS-055"},"5055":{"title":"[mvu_plot][规则层] 牧师-知识领域","sourceId":"WB-RULE-CLS-056"},"5056":{"title":"[mvu_plot][规则层] 吟游诗人-皓月学院","sourceId":"WB-RULE-CLS-057"},"5057":{"title":"[mvu_plot][规则层] 奇械师","sourceId":"WB-RULE-CLS-058"},"5058":{"title":"[mvu_plot][规则层] 奇械师-炼金师","sourceId":"WB-RULE-CLS-059"},"5059":{"title":"[mvu_plot][规则层] 奇械师-装甲师","sourceId":"WB-RULE-CLS-060"},"5060":{"title":"[mvu_plot][规则层] 奇械师-魔炮师","sourceId":"WB-RULE-CLS-061"},"5061":{"title":"[mvu_plot][规则层] 奇械师-战地匠师","sourceId":"WB-RULE-CLS-062"},"5062":{"title":"[mvu_plot][规则层] 奇械师-制图师","sourceId":"WB-RULE-CLS-063"},"5063":{"title":"[mvu_plot][规则层] 吟游诗人","sourceId":"WB-RULE-CLS-064"},"5064":{"title":"[mvu_plot][规则层] 奇械师-苏生师","sourceId":"WB-RULE-CLS-065"},"5065":{"title":"[mvu_plot][规则层] 灵能使","sourceId":"WB-RULE-CLS-066"},"5066":{"title":"[mvu_plot][规则层] 灵能使-灵能才赋选项","sourceId":"WB-RULE-CLS-067"},"5067":{"title":"[mvu_plot][规则层] 灵能使法术列表","sourceId":"WB-RULE-CLS-068"},"5068":{"title":"[mvu_plot][规则层] 灵能使-蜕变使","sourceId":"WB-RULE-CLS-069"},"5069":{"title":"[mvu_plot][规则层] 灵能使-裂空使","sourceId":"WB-RULE-CLS-070"},"5070":{"title":"[mvu_plot][规则层] 灵能使-念动使","sourceId":"WB-RULE-CLS-071"},"5071":{"title":"[mvu_plot][规则层] 灵能使-传心使","sourceId":"WB-RULE-CLS-072"},"5072":{"title":"[mvu_plot][规则层] 吟游诗人-精魂学院","sourceId":"WB-RULE-CLS-073"},"5073":{"title":"[mvu_plot][规则层] 游荡者-鬼魅","sourceId":"WB-RULE-CLS-074"},"5074":{"title":"[mvu_plot][规则层] 术士-幽影术法","sourceId":"WB-RULE-CLS-075"},"5075":{"title":"[mvu_plot][规则层] 魔契师-咒剑宗主","sourceId":"WB-RULE-CLS-076"},"5076":{"title":"[mvu_plot][规则层] 魔契师-死灵宗主","sourceId":"WB-RULE-CLS-077"},"5077":{"title":"[mvu_plot][规则层] 牧师-坟墓领域","sourceId":"WB-RULE-CLS-078"},"5078":{"title":"[mvu_plot][规则层] 游侠-幽邃戍卫","sourceId":"WB-RULE-CLS-079"},"5079":{"title":"[mvu_plot][规则层] 牧师-奥秘领域","sourceId":"WB-RULE-CLS-080"},"5080":{"title":"[mvu_plot][规则层] 术士-先祖术法","sourceId":"WB-RULE-CLS-081"},"5081":{"title":"[mvu_plot][规则层] 法师-变化师","sourceId":"WB-RULE-CLS-082"},"5082":{"title":"[mvu_plot][规则层] 法师-惑控师","sourceId":"WB-RULE-CLS-083"},"5083":{"title":"[mvu_plot][规则层] 法师-死灵师","sourceId":"WB-RULE-CLS-084"},"5084":{"title":"[mvu_plot][规则层] 法师-咒法师","sourceId":"WB-RULE-CLS-085"},"5085":{"title":"[mvu_plot][规则层] 武僧-纹身武者","sourceId":"WB-RULE-CLS-086"},"5086":{"title":"[mvu_plot][规则层] 战士-魔射手","sourceId":"WB-RULE-CLS-087"},"5087":{"title":"[mvu_plot][规则层] 德鲁伊-恩护结社","sourceId":"WB-RULE-CLS-088"},"5088":{"title":"[mvu_plot][规则层] 战士-角斗士","sourceId":"WB-RULE-CLS-089"},"5089":{"title":"[mvu_plot][规则层] 术士-亵渎术法","sourceId":"WB-RULE-CLS-090"},"5090":{"title":"[mvu_plot][规则层] 魔契师-巫王宗主","sourceId":"WB-RULE-CLS-091"},"5091":{"title":"[mvu_plot][规则层] 野蛮人-灵卫道途 · 增强萨满（本卡改编）","sourceId":"WB-RULE-CLS-092"},"5092":{"title":"[mvu_plot][规则层] 野蛮人-风暴先驱道途","sourceId":"WB-RULE-CLS-093"},"5093":{"title":"[mvu_plot][规则层] 战士-骁骑士","sourceId":"WB-RULE-CLS-094"},"5094":{"title":"[mvu_plot][规则层] 武僧-秘酿宗 · 酒仙（本卡改编）","sourceId":"WB-RULE-CLS-095"},"5095":{"title":"[mvu_plot][规则层] 圣武士-破誓者","sourceId":"WB-RULE-CLS-096"},"5096":{"title":"[mvu_plot][规则层] 武僧-秘术武者","sourceId":"WB-RULE-CLS-097"},"5097":{"title":"[mvu_plot][规则层] 圣武士-护法之誓","sourceId":"WB-RULE-CLS-098"},"5098":{"title":"[mvu_plot][规则层] 游荡者-窃法者","sourceId":"WB-RULE-CLS-099"},"5099":{"title":"[mvu_plot][规则层] 魔契师-契灵宗主","sourceId":"WB-RULE-CLS-100"},"5100":{"title":"[mvu_plot][规则层] 牧师-瘟疫领域","sourceId":"WB-RULE-CLS-101"},"5101":{"title":"[mvu_plot][规则层] 德鲁伊-泰坦结社","sourceId":"WB-RULE-CLS-102"},"5102":{"title":"[mvu_plot][规则层] 术士-恶魔术法","sourceId":"WB-RULE-CLS-103"},"5103":{"title":"[mvu_plot][规则层] 战士-地狱骑士","sourceId":"WB-RULE-CLS-104"},"5105":{"title":"[mvu_plot][规则层] 魔契师-原初宗主","sourceId":"WB-RULE-CLS-106"},"5106":{"title":"[mvu_plot][规则层] 野蛮人-挽歌道途","sourceId":"WB-RULE-CLS-107"},"5107":{"title":"[mvu_plot][规则层] 武僧-猛毒武者","sourceId":"WB-RULE-CLS-108"},"5115":{"title":"[mvu_plot][规则层] 野蛮人-蔑法道途","sourceId":"WB-RULE-CLS-116"},"5116":{"title":"[mvu_plot][规则层] 吟游诗人-戏剧学院","sourceId":"WB-RULE-CLS-117"},"5117":{"title":"[mvu_plot][规则层] 牧师-天启领域","sourceId":"WB-RULE-CLS-118"},"5118":{"title":"[mvu_plot][规则层] 德鲁伊-共生结社","sourceId":"WB-RULE-CLS-119"},"5119":{"title":"[mvu_plot][规则层] 战士-英雄","sourceId":"WB-RULE-CLS-120"},"5120":{"title":"[mvu_plot][规则层] 武僧-天衡武者","sourceId":"WB-RULE-CLS-121"},"5121":{"title":"[mvu_plot][规则层] 圣武士-守护之誓","sourceId":"WB-RULE-CLS-122"},"5122":{"title":"[mvu_plot][规则层] 游侠-荒径守护者","sourceId":"WB-RULE-CLS-123"},"5123":{"title":"[mvu_plot][规则层] 游荡者-暗影潜行者","sourceId":"WB-RULE-CLS-124"},"5124":{"title":"[mvu_plot][规则层] 术士-饥欲之暗","sourceId":"WB-RULE-CLS-125"},"5125":{"title":"[mvu_plot][规则层] 魔契师-崇高猫猫庭","sourceId":"WB-RULE-CLS-126"},"5126":{"title":"[mvu_plot][规则层] 法师-司书","sourceId":"WB-RULE-CLS-127"},"5127":{"title":"[mvu_plot][规则层] 野蛮人-实验道途","sourceId":"WB-RULE-CLS-128"},"5128":{"title":"[mvu_plot][规则层] 吟游诗人-灵哨学院","sourceId":"WB-RULE-CLS-129"},"5129":{"title":"[mvu_plot][规则层] 牧师-丰收领域","sourceId":"WB-RULE-CLS-130"},"5130":{"title":"[mvu_plot][规则层] 德鲁伊-旧途结社","sourceId":"WB-RULE-CLS-131"},"5131":{"title":"[mvu_plot][规则层] 德鲁伊-柳艺结社","sourceId":"WB-RULE-CLS-132"},"5132":{"title":"[mvu_plot][规则层] 战士-陵墓守卫","sourceId":"WB-RULE-CLS-133"},"5133":{"title":"[mvu_plot][规则层] 武僧-疫瘴武者","sourceId":"WB-RULE-CLS-134"},"5134":{"title":"[mvu_plot][规则层] 圣武士-惩戒之誓","sourceId":"WB-RULE-CLS-135"},"5135":{"title":"[mvu_plot][规则层] 游侠-噩兆先驱","sourceId":"WB-RULE-CLS-136"},"5136":{"title":"[mvu_plot][规则层] 游荡者-罪人","sourceId":"WB-RULE-CLS-137"},"5137":{"title":"[mvu_plot][规则层] 魔契师-愚神宗主","sourceId":"WB-RULE-CLS-138"},"5138":{"title":"[mvu_plot][规则层] 魔契师-角之王宗主","sourceId":"WB-RULE-CLS-139"},"5139":{"title":"[mvu_plot][规则层] 法师-神秘学者","sourceId":"WB-RULE-CLS-140"},"5140":{"title":"[mvu_plot][规则层] 法师-贤者","sourceId":"WB-RULE-CLS-141"},"5141":{"title":"[mvu_plot][规则层] 铳士","sourceId":"WB-RULE-CLS-142"},"5142":{"title":"[mvu_plot][规则层] 铳士-战技选项","sourceId":"WB-RULE-CLS-143"},"5143":{"title":"[mvu_plot][规则层] 铳士-死瞳客","sourceId":"WB-RULE-CLS-144"},"5144":{"title":"[mvu_plot][规则层] 铳士-豪赌客","sourceId":"WB-RULE-CLS-145"},"5145":{"title":"[mvu_plot][规则层] 铳士-密间客","sourceId":"WB-RULE-CLS-146"},"5146":{"title":"[mvu_plot][规则层] 铳士-魔弹客","sourceId":"WB-RULE-CLS-147"},"5147":{"title":"[mvu_plot][规则层] 铳士-花枪客","sourceId":"WB-RULE-CLS-148"},"5148":{"title":"[mvu_plot][规则层] 铳士-白帽客","sourceId":"WB-RULE-CLS-149"},"5149":{"title":"[mvu_plot][规则层] 野蛮人-法师道途","sourceId":"WB-RULE-CLS-150"},"5150":{"title":"[mvu_plot][规则层] 战士-地城探险家","sourceId":"WB-RULE-CLS-151"},"5151":{"title":"[mvu_plot][规则层] 武僧-街霸武者","sourceId":"WB-RULE-CLS-152"},"5152":{"title":"[mvu_plot][规则层] 圣武士-狂欢之誓","sourceId":"WB-RULE-CLS-153"},"5153":{"title":"[mvu_plot][规则层] 游荡者-蛛网追猎者","sourceId":"WB-RULE-CLS-154"},"5154":{"title":"[mvu_plot][规则层] 魔契师-未来的你宗主","sourceId":"WB-RULE-CLS-155"},"5155":{"title":"[mvu_plot][规则层] 野蛮人-腹酿道途(5E)","sourceId":"WB-RULE-CLS-156"},"5156":{"title":"[mvu_plot][规则层] 吟游诗人-面具学院(5E)","sourceId":"WB-RULE-CLS-157"},"5157":{"title":"[mvu_plot][规则层] 德鲁伊-落英结社(5E)","sourceId":"WB-RULE-CLS-158"},"5158":{"title":"[mvu_plot][规则层] 战士-附灵(5E)","sourceId":"WB-RULE-CLS-159"},"5159":{"title":"[mvu_plot][规则层] 武僧-绵龙牧者(5E)","sourceId":"WB-RULE-CLS-160"},"5160":{"title":"[mvu_plot][规则层] 圣武士-川流之誓(5E)","sourceId":"WB-RULE-CLS-161"},"5161":{"title":"[mvu_plot][规则层] 游侠-侵蚀行者(5E)","sourceId":"WB-RULE-CLS-162"},"5162":{"title":"[mvu_plot][规则层] 游荡者-蜡艺师(5E)","sourceId":"WB-RULE-CLS-163"},"5163":{"title":"[mvu_plot][规则层] 术士-鬼之血脉(5E)","sourceId":"WB-RULE-CLS-164"},"5164":{"title":"[mvu_plot][规则层] 魔契师-灯笼宗主(5E)","sourceId":"WB-RULE-CLS-165"},"5165":{"title":"[mvu_plot][规则层] 法师-折纸魔法师(5E)","sourceId":"WB-RULE-CLS-166"},"5166":{"title":"[mvu_plot][规则层] 野蛮人-炼狱道途(5E)","sourceId":"WB-RULE-CLS-167"},"5167":{"title":"[mvu_plot][规则层] 吟游诗人-交易学院(5E)","sourceId":"WB-RULE-CLS-168"},"5168":{"title":"[mvu_plot][规则层] 牧师-宴饮领域(5E)","sourceId":"WB-RULE-CLS-169"},"5169":{"title":"[mvu_plot][规则层] 德鲁伊-巨龙结社(5E)","sourceId":"WB-RULE-CLS-170"},"5170":{"title":"[mvu_plot][规则层] 战士-钢隼(5E)","sourceId":"WB-RULE-CLS-171"},"5171":{"title":"[mvu_plot][规则层] 武僧-虚灵宗(5E)","sourceId":"WB-RULE-CLS-172"},"5172":{"title":"[mvu_plot][规则层] 圣武士-饮咒之誓(5E)","sourceId":"WB-RULE-CLS-173"},"5173":{"title":"[mvu_plot][规则层] 游侠-天鹏旅人(5E)","sourceId":"WB-RULE-CLS-174"},"5174":{"title":"[mvu_plot][规则层] 游荡者-残戮行医(5E)","sourceId":"WB-RULE-CLS-175"},"5175":{"title":"[mvu_plot][规则层] 术士-荒漠之魂(5E)","sourceId":"WB-RULE-CLS-176"},"5176":{"title":"[mvu_plot][规则层] 魔契师-众首宗主(5E)","sourceId":"WB-RULE-CLS-177"},"5177":{"title":"[mvu_plot][规则层] 法师-远古魔杖学(5E)","sourceId":"WB-RULE-CLS-178"},"5178":{"title":"[mvu_plot][规则层] 战士-紫龙骑士","sourceId":"WB-RULE-CLS-179"},"5179":{"title":"[mvu_plot][规则层] 邪狱使","sourceId":"WB-RULE-CLS-180"},"5180":{"title":"[mvu_plot][规则层] 邪狱使-禁令恩惠","sourceId":"WB-RULE-CLS-181"},"5181":{"title":"[mvu_plot][规则层] 邪狱使-筑灭师","sourceId":"WB-RULE-CLS-182"},"5182":{"title":"[mvu_plot][规则层] 邪狱使-狱言家","sourceId":"WB-RULE-CLS-183"},"5183":{"title":"[mvu_plot][规则层] 邪狱使-恐惧屠戮者","sourceId":"WB-RULE-CLS-184"},"5184":{"title":"[mvu_plot][规则层] 邪狱使-猩红骑士","sourceId":"WB-RULE-CLS-185"},"5185":{"title":"[mvu_plot][规则层] 邪狱使-影宗","sourceId":"WB-RULE-CLS-186"},"5186":{"title":"[mvu_plot][规则层] 德鲁伊-暗影结社(5E)","sourceId":"WB-RULE-CLS-187"},"5187":{"title":"[mvu_plot][规则层] 吟游诗人-暗影学院(5E)","sourceId":"WB-RULE-CLS-188"},"5188":{"title":"[mvu_plot][规则层] 牧师-监管领域(5E)","sourceId":"WB-RULE-CLS-189"},"5189":{"title":"[mvu_plot][规则层] 术士-织光者(5E)","sourceId":"WB-RULE-CLS-190"},"5190":{"title":"[mvu_plot][规则层] 魔契师-悲伤之母(5E)","sourceId":"WB-RULE-CLS-191"},"5191":{"title":"[mvu_plot][规则层] 法师-暗影(5E)","sourceId":"WB-RULE-CLS-192"},"5192":{"title":"[mvu_plot][规则层] 牧师-暗影领域(5E)","sourceId":"WB-RULE-CLS-193"},"5193":{"title":"[mvu_plot][规则层] 野蛮人-噬影徒(5E)","sourceId":"WB-RULE-CLS-194"},"5194":{"title":"[mvu_plot][规则层] 游荡者-缚影使(5E)","sourceId":"WB-RULE-CLS-195"},"5195":{"title":"[mvu_plot][规则层] 武僧-先知宗(5E)","sourceId":"WB-RULE-CLS-196"},"5196":{"title":"[mvu_plot][规则层] 德鲁伊-守望结社(5E)","sourceId":"WB-RULE-CLS-197"},"5197":{"title":"[mvu_plot][规则层] 魔契师-猎食者(5E)","sourceId":"WB-RULE-CLS-198"},"5198":{"title":"[mvu_plot][规则层] 法师-地脉魔法(5E)","sourceId":"WB-RULE-CLS-199"},"5199":{"title":"[mvu_plot][规则层] 战士-法外狂徒(5E)","sourceId":"WB-RULE-CLS-200"},"5200":{"title":"[mvu_plot][规则层] 吟游诗人-旅路学院(5E)","sourceId":"WB-RULE-CLS-201"},"5201":{"title":"[mvu_plot][规则层] 牧师-团队领域(5E)","sourceId":"WB-RULE-CLS-202"},"5202":{"title":"[mvu_plot][规则层] 牧师-黑夜领域(5E)","sourceId":"WB-RULE-CLS-203"},"5203":{"title":"[mvu_plot][规则层] 野蛮人-腐鸦道途(5E)","sourceId":"WB-RULE-CLS-204"},"5204":{"title":"[mvu_plot][规则层] 吟游诗人-安魂学院(5E)","sourceId":"WB-RULE-CLS-205"},"5205":{"title":"[mvu_plot][规则层] 牧师-审判领域(5E)","sourceId":"WB-RULE-CLS-206"},"5206":{"title":"[mvu_plot][规则层] 战士-破锋者(5E)","sourceId":"WB-RULE-CLS-207"},"5207":{"title":"[mvu_plot][规则层] 圣武士-狂热之誓(5E)","sourceId":"WB-RULE-CLS-208"},"5208":{"title":"[mvu_plot][规则层] 游荡者-厄运使者(5E)","sourceId":"WB-RULE-CLS-209"},"5209":{"title":"[mvu_plot][规则层] 野蛮人-巨像道途(5E)","sourceId":"WB-RULE-CLS-210"},"5210":{"title":"[mvu_plot][规则层] 吟游诗人-悲剧学院(5E)","sourceId":"WB-RULE-CLS-211"},"5211":{"title":"[mvu_plot][规则层] 牧师-月亮领域(5E)","sourceId":"WB-RULE-CLS-212"},"5212":{"title":"[mvu_plot][规则层] 牧师-鲜血领域(5E)","sourceId":"WB-RULE-CLS-213"},"5213":{"title":"[mvu_plot][规则层] 德鲁伊-枯朽结社(5E)","sourceId":"WB-RULE-CLS-214"},"5214":{"title":"[mvu_plot][规则层] 武僧-钴魂宗(5E)","sourceId":"WB-RULE-CLS-215"},"5215":{"title":"[mvu_plot][规则层] 圣武士-远洋之誓(5E)","sourceId":"WB-RULE-CLS-216"},"5216":{"title":"[mvu_plot][规则层] 法师-血魔法(5E)","sourceId":"WB-RULE-CLS-217"},"5217":{"title":"[mvu_plot][规则层] 术士-符文之子(5E)","sourceId":"WB-RULE-CLS-218"},"5218":{"title":"[mvu_plot][规则层] 血猎手","sourceId":"WB-RULE-CLS-219"},"5219":{"title":"[mvu_plot][规则层] 血猎手-血咒","sourceId":"WB-RULE-CLS-220"},"5220":{"title":"[mvu_plot][规则层] 血猎手-弑灵圣约","sourceId":"WB-RULE-CLS-221"},"5221":{"title":"[mvu_plot][规则层] 血猎手-化狼圣约","sourceId":"WB-RULE-CLS-222"},"5222":{"title":"[mvu_plot][规则层] 血猎手-突变圣约","sourceId":"WB-RULE-CLS-223"},"5223":{"title":"[mvu_plot][规则层] 血猎手-渎魂圣约","sourceId":"WB-RULE-CLS-224"},"5224":{"title":"[mvu_plot][规则层] 战士-回音骑士(5E)","sourceId":"WB-RULE-CLS-225"},"5225":{"title":"[mvu_plot][规则层] 法师-时间魔法(5E)","sourceId":"WB-RULE-CLS-226"},"5226":{"title":"[mvu_plot][规则层] 法师-重力魔法(5E)","sourceId":"WB-RULE-CLS-227"},"5227":{"title":"[mvu_plot][规则层] 武僧-永亡宗(5E)","sourceId":"WB-RULE-CLS-228"},"5228":{"title":"[mvu_plot][规则层] 圣武士-王冠之誓(5E)","sourceId":"WB-RULE-CLS-229"},"5229":{"title":"[mvu_plot][规则层] 魔契师-不朽者宗主(5E)","sourceId":"WB-RULE-CLS-230"},"5230":{"title":"[mvu_plot][规则层] 野蛮人-战狂道途(5E)","sourceId":"WB-RULE-CLS-231"},"5231":{"title":"[mvu_plot][规则层] 术士-月之术法(5E)","sourceId":"WB-RULE-CLS-232"},"5232":{"title":"[mvu_plot][规则层] 野蛮人-先祖守卫道途(5E)","sourceId":"WB-RULE-CLS-233"},"5234":{"title":"[mvu_plot][规则层] 吟游诗人-剑舞学院(5E)","sourceId":"WB-RULE-CLS-235"},"5235":{"title":"[mvu_plot][规则层] 吟游诗人-低语学院(5E)","sourceId":"WB-RULE-CLS-236"},"5236":{"title":"[mvu_plot][规则层] 牧师-锻造领域(5E)","sourceId":"WB-RULE-CLS-237"},"5238":{"title":"[mvu_plot][规则层] 德鲁伊-梦境结社(5E)","sourceId":"WB-RULE-CLS-239"},"5239":{"title":"[mvu_plot][规则层] 德鲁伊-牧人结社(5E)","sourceId":"WB-RULE-CLS-240"},"5240":{"title":"[mvu_plot][规则层] 战士-武士(5E)","sourceId":"WB-RULE-CLS-241"},"5241":{"title":"[mvu_plot][规则层] 武僧-日魂宗(5E)","sourceId":"WB-RULE-CLS-242"},"5242":{"title":"[mvu_plot][规则层] 武僧-剑圣宗(5E)","sourceId":"WB-RULE-CLS-243"},"5243":{"title":"[mvu_plot][规则层] 圣武士-征服之誓(5E)","sourceId":"WB-RULE-CLS-244"},"5244":{"title":"[mvu_plot][规则层] 圣武士-救赎之誓(5E)","sourceId":"WB-RULE-CLS-245"},"5245":{"title":"[mvu_plot][规则层] 游侠-边界行者(5E)","sourceId":"WB-RULE-CLS-246"},"5246":{"title":"[mvu_plot][规则层] 游侠-怪物杀手(5E)","sourceId":"WB-RULE-CLS-247"},"5247":{"title":"[mvu_plot][规则层] 游侠-集群牧者(5E)","sourceId":"WB-RULE-CLS-248"},"5248":{"title":"[mvu_plot][规则层] 游荡者-调查员(5E)","sourceId":"WB-RULE-CLS-249"},"5249":{"title":"[mvu_plot][规则层] 游荡者-策士(5E)","sourceId":"WB-RULE-CLS-250"},"5250":{"title":"[mvu_plot][规则层] 游荡者-斥候(5E)","sourceId":"WB-RULE-CLS-251"},"5251":{"title":"[mvu_plot][规则层] 游荡者-风流剑客(5E)","sourceId":"WB-RULE-CLS-252"},"5252":{"title":"[mvu_plot][规则层] 术士-神圣之魂(5E)","sourceId":"WB-RULE-CLS-253"},"5253":{"title":"[mvu_plot][规则层] 术士-风暴术法(5E)","sourceId":"WB-RULE-CLS-254"},"5254":{"title":"[mvu_plot][规则层] 法师-战争魔法(5E)","sourceId":"WB-RULE-CLS-255"},"5255":{"title":"[mvu_plot][规则层] 野蛮人-狂野魔法道途(5E)","sourceId":"WB-RULE-CLS-256"},"5256":{"title":"[mvu_plot][规则层] 野蛮人-野兽道途(5E)","sourceId":"WB-RULE-CLS-257"},"5257":{"title":"[mvu_plot][规则层] 吟游诗人-创造学院(5E)","sourceId":"WB-RULE-CLS-258"},"5258":{"title":"[mvu_plot][规则层] 吟游诗人-雄辩学院(5E)","sourceId":"WB-RULE-CLS-259"},"5259":{"title":"[mvu_plot][规则层] 牧师-秩序领域(5E)","sourceId":"WB-RULE-CLS-260"},"5260":{"title":"[mvu_plot][规则层] 牧师-和平领域(5E)","sourceId":"WB-RULE-CLS-261"},"5261":{"title":"[mvu_plot][规则层] 牧师-暮光领域(5E)","sourceId":"WB-RULE-CLS-262"},"5262":{"title":"[mvu_plot][规则层] 德鲁伊-孢子结社(5E)","sourceId":"WB-RULE-CLS-263"},"5263":{"title":"[mvu_plot][规则层] 德鲁伊-野火结社(5E)","sourceId":"WB-RULE-CLS-264"},"5264":{"title":"[mvu_plot][规则层] 战士-符文骑士(5E)","sourceId":"WB-RULE-CLS-265"},"5265":{"title":"[mvu_plot][规则层] 武僧-星我宗(5E)","sourceId":"WB-RULE-CLS-266"},"5266":{"title":"[mvu_plot][规则层] 圣武士-守望之誓(5E)","sourceId":"WB-RULE-CLS-267"},"5267":{"title":"[mvu_plot][规则层] 魔契师-深海意志宗主(5E)","sourceId":"WB-RULE-CLS-268"},"5268":{"title":"[mvu_plot][规则层] 魔契师-巨灵宗主(5E)","sourceId":"WB-RULE-CLS-269"},"5269":{"title":"[mvu_plot][规则层] 法师-书士会(5E)","sourceId":"WB-RULE-CLS-270"},"5270":{"title":"[mvu_plot][规则层] 游侠-龙兽守卫(5E)","sourceId":"WB-RULE-CLS-271"},"5271":{"title":"[mvu_plot][规则层] 武僧-神龙宗(5E)","sourceId":"WB-RULE-CLS-272"},"5272":{"title":"[mvu_plot][规则层] 野蛮人-巨人道途(5E)","sourceId":"WB-RULE-CLS-273"},"5274":{"title":"[mvu_plot][规则层] 野蛮人","sourceId":"WB-RULE-CLS-275"},"5275":{"title":"[mvu_plot][规则层] 战士","sourceId":"WB-RULE-CLS-276"},"5276":{"title":"[mvu_plot][规则层] 武僧","sourceId":"WB-RULE-CLS-277"},"5277":{"title":"[mvu_plot][规则层] 游荡者","sourceId":"WB-RULE-CLS-278"},"5278":{"title":"[mvu_plot][规则层] 牧师","sourceId":"WB-RULE-CLS-279"},"5279":{"title":"[mvu_plot][规则层] 德鲁伊","sourceId":"WB-RULE-CLS-280"},"5280":{"title":"[mvu_plot][规则层] 圣武士","sourceId":"WB-RULE-CLS-281"},"5281":{"title":"[mvu_plot][规则层] 游侠","sourceId":"WB-RULE-CLS-282"},"5282":{"title":"[mvu_plot][规则层] 术士","sourceId":"WB-RULE-CLS-283"},"5283":{"title":"[mvu_plot][规则层] 魔契师","sourceId":"WB-RULE-CLS-284"},"5284":{"title":"[mvu_plot][规则层] 法师","sourceId":"WB-RULE-CLS-285"},"5285":{"title":"[mvu_plot][规则层] 牧师-欧柯塔: 团结领域(5E)","sourceId":"WB-RULE-CLS-286"},"5286":{"title":"[mvu_plot][规则层] 牧师-罗纳斯: 力量领域(5E)","sourceId":"WB-RULE-CLS-287"},"5287":{"title":"[mvu_plot][规则层] 牧师-芭图: 野心领域(5E)","sourceId":"WB-RULE-CLS-288"},"5288":{"title":"[mvu_plot][规则层] 牧师-哈佐蕾: 热忱领域","sourceId":"WB-RULE-CLS-289"},"5289":{"title":"[mvu_plot][规则层] 术士-烈焰士","sourceId":"WB-RULE-CLS-290"},"5291":{"title":"[mvu_plot][规则层] 死灵领主","sourceId":"WB-RULE-CLS-292"},"5292":{"title":"[mvu_plot][规则层] 牧师-风暴领域","sourceId":"WB-RULE-CLS-293"},"5293":{"title":"[mvu_plot][规则层] 牧师-自然领域","sourceId":"WB-RULE-CLS-294"},"5294":{"title":"[mvu_plot][规则层] 牧师-死亡领域","sourceId":"WB-RULE-CLS-295"},"5295":{"title":"[mvu_plot][规则层] 武僧-散打宗","sourceId":"WB-RULE-CLS-296"},"5296":{"title":"[mvu_plot][规则层] 武僧-暗影宗","sourceId":"WB-RULE-CLS-297"},"5297":{"title":"[mvu_plot][规则层] 魔契师-第一吸血鬼宗主","sourceId":"WB-RULE-CLS-298"},"5298":{"title":"[mvu_plot][规则层] 魔契师-寄生宗主","sourceId":"WB-RULE-CLS-299"},"5299":{"title":"[mvu_plot][规则层] 战士-活体兵器","sourceId":"WB-RULE-CLS-300"},"5300":{"title":"[mvu_plot][规则层] 战士-深渊叛徒","sourceId":"WB-RULE-CLS-301"},"5301":{"title":"[mvu_plot][规则层] 圣武士-瘟疫之誓","sourceId":"WB-RULE-CLS-302"},"5302":{"title":"[mvu_plot][规则层] 圣武士-黑锋之誓 · 死亡骑士","sourceId":"WB-RULE-CLS-303"},"5303":{"title":"[mvu_plot][规则层] 圣武士-圣光之誓 · 神圣骑士","sourceId":"WB-RULE-CLS-304"},"5304":{"title":"[mvu_plot][规则层] 法师-魔法飞弹学派","sourceId":"WB-RULE-CLS-305"},"5305":{"title":"[mvu_plot][规则层] 牧师-戒律领域","sourceId":"WB-RULE-CLS-306"},"5306":{"title":"[mvu_plot][规则层] 牧师-巨龙领域","sourceId":"WB-RULE-CLS-307"},"5307":{"title":"[mvu_plot][规则层] 牧师-心智领域","sourceId":"WB-RULE-CLS-308"},"5308":{"title":"[mvu_plot][规则层] 游荡者-公路悍匪","sourceId":"WB-RULE-CLS-309"},"5309":{"title":"[mvu_plot][规则层] 游荡者-瘟疫医生（本卡改编）","sourceId":"WB-RULE-CLS-310"},"5310":{"title":"[mvu_plot][规则层] 游荡者-万能牌","sourceId":"WB-RULE-CLS-311"},"5311":{"title":"[mvu_plot][规则层] 游荡者-幸运儿","sourceId":"WB-RULE-CLS-312"},"5313":{"title":"[mvu_plot][规则层] 野蛮人-元素道途 · 元素萨满","sourceId":"WB-RULE-CLS-314"},"5314":{"title":"[mvu_plot][规则层] 归档-5314","sourceId":"WB-RULE-CLS-315"},"5315":{"title":"[mvu_plot][规则层] 野蛮人-深海道途","sourceId":"WB-RULE-CLS-316"},"5316":{"title":"[mvu_plot][规则层] 游侠-绿林幽魂","sourceId":"WB-RULE-CLS-317"},"5318":{"title":"[mvu_plot][规则层] 游侠-恶魔猎手","sourceId":"WB-RULE-CLS-319"},"5319":{"title":"[mvu_plot][规则层] 游侠-陷阱大师","sourceId":"WB-RULE-CLS-320"},"5320":{"title":"[mvu_plot][规则层] 吟游诗人-料理学院","sourceId":"WB-RULE-CLS-321"},"5321":{"title":"[mvu_plot][规则层] 吟游诗人-挽歌学院","sourceId":"WB-RULE-CLS-322"},"5322":{"title":"[mvu_plot][规则层] 术士-海魂术法","sourceId":"WB-RULE-CLS-323"},"5323":{"title":"[mvu_plot][规则层] 术士-凤凰血脉","sourceId":"WB-RULE-CLS-324"},"5324":{"title":"[mvu_plot][规则层] 德鲁伊-突变结社","sourceId":"WB-RULE-CLS-325"},"5325":{"title":"[mvu_plot][规则层] 德鲁伊-都市结社","sourceId":"WB-RULE-CLS-326"},"5326":{"title":"[mvu_plot][规则层] 德鲁伊-熔锻结社","sourceId":"WB-RULE-CLS-327"},"5327":{"title":"[mvu_plot][规则层] 归档-5327","sourceId":"WB-RULE-CLS-328"},"5328":{"title":"[mvu_plot][规则层] 武僧-活体兵器宗","sourceId":"WB-RULE-CLS-329"},"5329":{"title":"[mvu_plot][规则层] 奇械师-锻魂师","sourceId":"WB-RULE-CLS-330"},"5330":{"title":"[mvu_plot][规则层] 奇械师-离经叛道者","sourceId":"WB-RULE-CLS-331"},"5340":{"title":"[mvu_plot][规则层] 死灵领主-苍白主宰","sourceId":"WB-RULE-CLS-341"},"5341":{"title":"[mvu_plot][规则层] 死灵领主-骨匠织骸","sourceId":"WB-RULE-CLS-342"},"5342":{"title":"[mvu_plot][规则层] 死灵领主-噬魂使","sourceId":"WB-RULE-CLS-343"},"5343":{"title":"[mvu_plot][规则层] 死灵领主-法老秘仪","sourceId":"WB-RULE-CLS-344"},"860100":{"title":"[mvu_plot][规则层] 守望者","sourceId":"WB-RC1-860100"},"860101":{"title":"[mvu_plot][规则层] 守望者 · 兽血守护者","sourceId":"WB-RC1-860101"},"860102":{"title":"[mvu_plot][规则层] 守望者 · 腐败君王","sourceId":"WB-RC1-860102"},"860103":{"title":"[mvu_plot][规则层] 守望者 · 信魔者","sourceId":"WB-RC1-860103"},"860104":{"title":"[mvu_plot][规则层] 守望者 · 龙血后裔","sourceId":"WB-RC1-860104"},"860105":{"title":"[mvu_plot][规则层] 守望者 · 神誓者","sourceId":"WB-RC1-860105"},"860106":{"title":"[mvu_plot][规则层] 守望者 · 夜影魇卫","sourceId":"WB-RC1-860106"},"860107":{"title":"[mvu_plot][规则层] 守望者 · 霜誓者","sourceId":"WB-RC1-860107"},"860108":{"title":"[mvu_plot][规则层] 守望者 · 石心守卫","sourceId":"WB-RC1-860108"},"860109":{"title":"[mvu_plot][规则层] 守望者 · 风暴哨卫","sourceId":"WB-RC1-860109"},"860110":{"title":"[mvu_plot][规则层] 守望者 · 翠林守护者","sourceId":"WB-RC1-860110"},"860111":{"title":"[mvu_plot][规则层] 守望者 · 猎巫者","sourceId":"WB-RC1-860111"},"860200":{"title":"[mvu_plot][规则层] 督军","sourceId":"WB-RC1-860200"},"860201":{"title":"[mvu_plot][规则层] 督军 · 指挥官风范","sourceId":"WB-RC1-860201"},"860202":{"title":"[mvu_plot][规则层] 督军 · 酋长风范","sourceId":"WB-RC1-860202"},"860203":{"title":"[mvu_plot][规则层] 督军 · 贵族风范","sourceId":"WB-RC1-860203"},"860204":{"title":"[mvu_plot][规则层] 督军 · 头狼风范","sourceId":"WB-RC1-860204"},"860205":{"title":"[mvu_plot][规则层] 督军 · 完人风范","sourceId":"WB-RC1-860205"},"860206":{"title":"[mvu_plot][规则层] 督军 · 战术家风范","sourceId":"WB-RC1-860206"},"860207":{"title":"[mvu_plot][规则层] 督军 · 舞者风范","sourceId":"WB-RC1-860207"},"860208":{"title":"[mvu_plot][规则层] 督军 · 恐惧领主风范","sourceId":"WB-RC1-860208"},"860300":{"title":"[mvu_plot][规则层] 调查员","sourceId":"WB-RC1-860300"},"860301":{"title":"[mvu_plot][规则层] 调查员 · 古物学者","sourceId":"WB-RC1-860301"},"860302":{"title":"[mvu_plot][规则层] 调查员 · 档案管理员","sourceId":"WB-RC1-860302"},"860303":{"title":"[mvu_plot][规则层] 调查员 · 阴谋论者","sourceId":"WB-RC1-860303"},"860304":{"title":"[mvu_plot][规则层] 调查员 · 收容专家","sourceId":"WB-RC1-860304"},"860305":{"title":"[mvu_plot][规则层] 调查员 · 探长","sourceId":"WB-RC1-860305"},"860306":{"title":"[mvu_plot][规则层] 调查员 · 驱魔人","sourceId":"WB-RC1-860306"},"860307":{"title":"[mvu_plot][规则层] 调查员 · 地狱行者","sourceId":"WB-RC1-860307"},"860308":{"title":"[mvu_plot][规则层] 调查员 · 审判官","sourceId":"WB-RC1-860308"},"860309":{"title":"[mvu_plot][规则层] 调查员 · 小侦探","sourceId":"WB-RC1-860309"},"860310":{"title":"[mvu_plot][规则层] 调查员 · 通灵者","sourceId":"WB-RC1-860310"},"860311":{"title":"[mvu_plot][规则层] 调查员 · 间谍","sourceId":"WB-RC1-860311"},"860312":{"title":"[mvu_plot][规则层] 调查员 · 时间特工","sourceId":"WB-RC1-860312"},"860313":{"title":"[mvu_plot][规则层] 调查员 · 退役官","sourceId":"WB-RC1-860313"},"860400":{"title":"[mvu_plot][规则层] 殉道者","sourceId":"WB-RC1-860400"},"860401":{"title":"[mvu_plot][规则层] 殉道者 · 暴政之责","sourceId":"WB-RC1-860401"},"860402":{"title":"[mvu_plot][规则层] 殉道者 · 真理之责","sourceId":"WB-RC1-860402"},"860403":{"title":"[mvu_plot][规则层] 殉道者 · 轻佻之责","sourceId":"WB-RC1-860403"},"860404":{"title":"[mvu_plot][规则层] 殉道者 · 仁慈之责","sourceId":"WB-RC1-860404"},"860405":{"title":"[mvu_plot][规则层] 殉道者 · 匿名之责","sourceId":"WB-RC1-860405"},"860406":{"title":"[mvu_plot][规则层] 殉道者 · 纷争之责","sourceId":"WB-RC1-860406"},"860407":{"title":"[mvu_plot][规则层] 殉道者 · 终结之责","sourceId":"WB-RC1-860407"},"860408":{"title":"[mvu_plot][规则层] 殉道者 · 革命之责","sourceId":"WB-RC1-860408"},"860409":{"title":"[mvu_plot][规则层] 殉道者 · 赎罪之责","sourceId":"WB-RC1-860409"},"860410":{"title":"[mvu_plot][规则层] 殉道者 · 飞升之责","sourceId":"WB-RC1-860410"},"860411":{"title":"[mvu_plot][规则层] 殉道者 · 灾厄之责","sourceId":"WB-RC1-860411"},"860412":{"title":"[mvu_plot][规则层] 殉道者 · 奥德赛之责","sourceId":"WB-RC1-860412"},"860413":{"title":"[mvu_plot][规则层] 殉道者 · 名声之责","sourceId":"WB-RC1-860413"},"860414":{"title":"[mvu_plot][规则层] 殉道者 · 重生之责","sourceId":"WB-RC1-860414"},"860415":{"title":"[mvu_plot][规则层] 殉道者 · 觉醒之责","sourceId":"WB-RC1-860415"},"860500":{"title":"[mvu_plot][规则层] 女巫","sourceId":"WB-RC1-860500"},"860501":{"title":"[mvu_plot][规则层] 女巫 · 暗黑魔法","sourceId":"WB-RC1-860501"},"860502":{"title":"[mvu_plot][规则层] 女巫 · 鲜血魔法","sourceId":"WB-RC1-860502"},"860503":{"title":"[mvu_plot][规则层] 女巫 · 湛蓝魔法","sourceId":"WB-RC1-860503"},"860504":{"title":"[mvu_plot][规则层] 女巫 · 芬芳魔法","sourceId":"WB-RC1-860504"},"860505":{"title":"[mvu_plot][规则层] 女巫 · 姜饼魔法","sourceId":"WB-RC1-860505"},"860506":{"title":"[mvu_plot][规则层] 女巫 · 苍翠魔法","sourceId":"WB-RC1-860506"},"860507":{"title":"[mvu_plot][规则层] 女巫 · 月曜魔法","sourceId":"WB-RC1-860507"},"860508":{"title":"[mvu_plot][规则层] 女巫 · 幻紫魔法","sourceId":"WB-RC1-860508"},"860509":{"title":"[mvu_plot][规则层] 女巫 · 赤红魔法","sourceId":"WB-RC1-860509"},"860510":{"title":"[mvu_plot][规则层] 女巫 · 天穹魔法","sourceId":"WB-RC1-860510"},"860511":{"title":"[mvu_plot][规则层] 女巫 · 钢铁魔法","sourceId":"WB-RC1-860511"},"860512":{"title":"[mvu_plot][规则层] 女巫 · 茶道魔法","sourceId":"WB-RC1-860512"},"860513":{"title":"[mvu_plot][规则层] 女巫 · 缤纷魔法","sourceId":"WB-RC1-860513"},"860514":{"title":"[mvu_plot][规则层] 女巫 · 纯白魔法","sourceId":"WB-RC1-860514"},"860600":{"title":"[mvu_plot][规则层] 炼金术士","sourceId":"WB-RC1-860600"},"860601":{"title":"[mvu_plot][规则层] 炼金术士 · 情圣","sourceId":"WB-RC1-860601"},"860602":{"title":"[mvu_plot][规则层] 炼金术士 · 药剂师","sourceId":"WB-RC1-860602"},"860603":{"title":"[mvu_plot][规则层] 炼金术士 · 疯狂炸弹人","sourceId":"WB-RC1-860603"},"860604":{"title":"[mvu_plot][规则层] 炼金术士 · 突变学者","sourceId":"WB-RC1-860604"},"860605":{"title":"[mvu_plot][规则层] 炼金术士 · 泥怪牧者","sourceId":"WB-RC1-860605"},"860606":{"title":"[mvu_plot][规则层] 炼金术士 · 色彩师","sourceId":"WB-RC1-860606"},"860607":{"title":"[mvu_plot][规则层] 炼金术士 · 共鸣师","sourceId":"WB-RC1-860607"},"860608":{"title":"[mvu_plot][规则层] 炼金术士 · 毒匠","sourceId":"WB-RC1-860608"},"860609":{"title":"[mvu_plot][规则层] 炼金术士 · 异种炼金师","sourceId":"WB-RC1-860609"},"860700":{"title":"[mvu_plot][规则层] 药剂师","sourceId":"WB-RC1-860700"},"860701":{"title":"[mvu_plot][规则层] 药剂师 · 精神师","sourceId":"WB-RC1-860701"},"860702":{"title":"[mvu_plot][规则层] 药剂师 · 化学家","sourceId":"WB-RC1-860702"},"860703":{"title":"[mvu_plot][规则层] 药剂师 · 驱邪师","sourceId":"WB-RC1-860703"},"860704":{"title":"[mvu_plot][规则层] 药剂师 · 突变者","sourceId":"WB-RC1-860704"},"860705":{"title":"[mvu_plot][规则层] 药剂师 · 病原师","sourceId":"WB-RC1-860705"},"860706":{"title":"[mvu_plot][规则层] 药剂师 · 掘坟人","sourceId":"WB-RC1-860706"},"860707":{"title":"[mvu_plot][规则层] 药剂师 · 电磁学家","sourceId":"WB-RC1-860707"},"860708":{"title":"[mvu_plot][规则层] 药剂师 · 植物学家","sourceId":"WB-RC1-860708"},"860800":{"title":"[mvu_plot][规则层] 猎鸥","sourceId":"WB-RC1-860800"},"860801":{"title":"[mvu_plot][规则层] 猎鸥 · 超绝分会","sourceId":"WB-RC1-860801"},"860802":{"title":"[mvu_plot][规则层] 猎鸥 · 异端分会","sourceId":"WB-RC1-860802"},"860803":{"title":"[mvu_plot][规则层] 猎鸥 · 劫掠分会","sourceId":"WB-RC1-860803"},"860804":{"title":"[mvu_plot][规则层] 猎鸥 · 救赎分会","sourceId":"WB-RC1-860804"},"860805":{"title":"[mvu_plot][规则层] 猎鸥 · 染赤分会","sourceId":"WB-RC1-860805"}},"classes":{"奇械师":{"id":5057,"name":"奇械师","extras":[]},"吟游诗人":{"id":5063,"name":"吟游诗人","extras":[]},"灵能师":{"id":5065,"name":"灵能师","extras":[[5066,2],[5067,1]]},"灵能使":{"id":5065,"name":"灵能师","extras":[[5066,2],[5067,1]]},"枪手":{"id":5141,"name":"枪手","extras":[[5142,2]]},"铳士":{"id":5141,"name":"枪手","extras":[[5142,2]]},"地狱骑士":{"id":5179,"name":"地狱骑士","extras":[[5180,2]]},"邪狱使":{"id":5179,"name":"地狱骑士","extras":[[5180,2]]},"血猎手":{"id":5218,"name":"血猎手","extras":[[5219,1]]},"野蛮人":{"id":5274,"name":"野蛮人","extras":[]},"战士":{"id":5275,"name":"战士","extras":[]},"武僧":{"id":5276,"name":"武僧","extras":[]},"游荡者":{"id":5277,"name":"游荡者","extras":[]},"牧师":{"id":5278,"name":"牧师","extras":[]},"德鲁伊":{"id":5279,"name":"德鲁伊","extras":[]},"圣武士":{"id":5280,"name":"圣武士","extras":[]},"游侠":{"id":5281,"name":"游侠","extras":[]},"术士":{"id":5282,"name":"术士","extras":[[5039,2]]},"邪术师":{"id":5283,"name":"邪术师","extras":[[5040,1]]},"魔契师":{"id":5283,"name":"邪术师","extras":[[5040,1]]},"法师":{"id":5284,"name":"法师","extras":[]},"死灵领主":{"id":5291,"name":"死灵领主","extras":[]},"守望者":{"id":860100,"name":"守望者","extras":[]},"督军":{"id":860200,"name":"督军","extras":[]},"调查员":{"id":860300,"name":"调查员","extras":[]},"殉道者":{"id":860400,"name":"殉道者","extras":[]},"女巫":{"id":860500,"name":"女巫","extras":[]},"炼金术士":{"id":860600,"name":"炼金术士","extras":[]},"药剂师":{"id":860700,"name":"药剂师","extras":[]},"猎鸥":{"id":860800,"name":"猎鸥","extras":[]}},"subs":{"邪术师::邪魔宗主":{"id":5043,"min":3},"邪术师::旧日支配者":{"id":5044,"min":3},"邪术师::至高妖精":{"id":5041,"min":3},"邪术师::咒剑宗主（XGE）":{"id":5075,"min":3},"邪术师::天界宗主（XGE）":{"id":5042,"min":3},"邪术师::不死宗主（VRGR）":{"id":5076,"min":3},"邪术师::巨灵宗主（TCE）":{"id":5268,"min":3},"邪术师::深海宗主（TCE）":{"id":5267,"min":3},"邪术师::不朽宗主（SCAG）":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主（Grim Hollow）":{"id":5297,"min":1},"邪术师::寄生宗主（Grim Hollow）":{"id":5298,"min":1},"邪术师::遗神邪术师（遗神契主 · Arcana Unleashed 2026）":{"id":5099,"min":3},"邪术师::巫王宗主（UA 2025）":{"id":5090,"min":3},"邪术师::未来的你宗主（Valda’s）":{"id":5154,"min":3},"邪术师::群灵宗主（Griffon’s Saddlebag）":{"id":5176,"min":3},"邪术师::大愚者宗主（Crooked Moon）":{"id":5137,"min":3},"邪术师::原初宗主（元素混沌）":{"id":5105,"min":3},"邪术师::角之王宗主（Crooked Moon）":{"id":5138,"min":3},"邪术师::咒剑宗主":{"id":5075,"min":3},"邪术师::天界宗主":{"id":5042,"min":3},"邪术师::不死宗主":{"id":5076,"min":3},"邪术师::巨灵宗主":{"id":5268,"min":3},"邪术师::深海宗主":{"id":5267,"min":3},"邪术师::不朽宗主":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主":{"id":5297,"min":1},"邪术师::寄生宗主":{"id":5298,"min":1},"邪术师::遗神邪术师":{"id":5099,"min":3},"邪术师::巫王宗主":{"id":5090,"min":3},"邪术师::未来的你宗主":{"id":5154,"min":3},"邪术师::群灵宗主":{"id":5176,"min":3},"邪术师::大愚者宗主":{"id":5137,"min":3},"邪术师::原初宗主":{"id":5105,"min":3},"邪术师::角之王宗主":{"id":5138,"min":3},"战士::战斗大师":{"id":5017,"min":3},"战士::奥法骑士":{"id":5019,"min":3},"战士::冠军勇士":{"id":5018,"min":3},"战士::符文骑士（TCE）":{"id":5264,"min":3},"战士::回音骑士（EGW）":{"id":5224,"min":3},"战士::灵能武士（TCE）":{"id":5020,"min":3},"战士::武士（XGE）":{"id":5240,"min":3},"战士::魔射手（XGE）":{"id":5086,"min":3},"战士::骑兵（XGE）":{"id":5093,"min":3},"战士::紫龙骑士 / 旗手（SCAG）":{"id":5178,"min":3},"战士::活体兵器（Grim Hollow）":{"id":5299,"min":3},"战士::深渊叛徒（LoL 比尔吉沃特）":{"id":5300,"min":3},"战士::角斗士（UA 2025）":{"id":5088,"min":3},"战士::古冢守卫（Crooked Moon）":{"id":5132,"min":3},"战士::旗将（费伦英雄 2025）":{"id":5054,"min":3},"战士::地狱骑士（炼狱冠军）":{"id":5103,"min":3},"战士::符文骑士":{"id":5264,"min":3},"战士::回音骑士":{"id":5224,"min":3},"战士::灵能武士":{"id":5020,"min":3},"战士::武士":{"id":5240,"min":3},"战士::魔射手":{"id":5086,"min":3},"战士::骑兵":{"id":5093,"min":3},"战士::紫龙骑士":{"id":5178,"min":3},"战士::活体兵器":{"id":5299,"min":3},"战士::深渊叛徒":{"id":5300,"min":3},"战士::角斗士":{"id":5088,"min":3},"战士::古冢守卫":{"id":5132,"min":3},"战士::旗将":{"id":5054,"min":3},"战士::地狱骑士":{"id":5103,"min":3},"圣武士::复仇之誓":{"id":5026,"min":3},"圣武士::奉献之誓":{"id":5023,"min":3},"圣武士::古贤之誓":{"id":5025,"min":3},"圣武士::破誓者":{"id":5095,"min":3},"圣武士::征服之誓（XGE）":{"id":5243,"min":3},"圣武士::救赎之誓（XGE）":{"id":5244,"min":3},"圣武士::守望之誓（TCE）":{"id":5266,"min":3},"圣武士::荣耀之誓（TCE）":{"id":5024,"min":3},"圣武士::王冠之誓（SCAG）":{"id":5228,"min":3},"圣武士::公海之誓（TDCSR）":{"id":5215,"min":3},"圣武士::狂热之誓（Grim Hollow）":{"id":5207,"min":3},"圣武士::瘟疫之誓（Grim Hollow）":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士（D&D×WoW 2026）":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士（D&D×WoW 2026）":{"id":5303,"min":3},"圣武士::贵族巨灵之誓（费伦英雄 2025）":{"id":5053,"min":3},"圣武士::狂欢之誓（Valda’s）":{"id":5152,"min":3},"圣武士::噬魔之誓（Griffon’s Saddlebag）":{"id":5172,"min":3},"圣武士::法卫之誓（护法之誓 · Arcana Unleashed 2026）":{"id":5097,"min":3},"圣武士::惩戒之誓（Crooked Moon）":{"id":5134,"min":3},"圣武士::征服之誓":{"id":5243,"min":3},"圣武士::救赎之誓":{"id":5244,"min":3},"圣武士::守望之誓":{"id":5266,"min":3},"圣武士::荣耀之誓":{"id":5024,"min":3},"圣武士::王冠之誓":{"id":5228,"min":3},"圣武士::公海之誓":{"id":5215,"min":3},"圣武士::狂热之誓":{"id":5207,"min":3},"圣武士::瘟疫之誓":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士":{"id":5303,"min":3},"圣武士::贵族巨灵之誓":{"id":5053,"min":3},"圣武士::狂欢之誓":{"id":5152,"min":3},"圣武士::噬魔之誓":{"id":5172,"min":3},"圣武士::法卫之誓":{"id":5097,"min":3},"圣武士::惩戒之誓":{"id":5134,"min":3},"法师::塑能学派":{"id":5047,"min":3},"法师::预言学派":{"id":5046,"min":3},"法师::防护学派":{"id":5045,"min":3},"法师::死灵学派":{"id":5083,"min":3},"法师::咏刃学派（TCE/SCAG）":{"id":5050,"min":3},"法师::时魔法（EGW）":{"id":5225,"min":3},"法师::重力魔法（EGW）":{"id":5226,"min":3},"法师::战争魔法（XGE）":{"id":5254,"min":3},"法师::抄录师（TCE）":{"id":5269,"min":3},"法师::咒法学派（PHB）":{"id":5084,"min":3},"法师::惑控学派（PHB）":{"id":5082,"min":3},"法师::幻术学派（PHB）":{"id":5048,"min":3},"法师::变化学派（PHB）":{"id":5081,"min":3},"法师::血魔法（TDCSR）":{"id":5216,"min":3},"法师::魔法飞弹学派（Valda’s）":{"id":5304,"min":2},"法师::神秘学者（Crooked Moon）":{"id":5139,"min":3},"法师::贤者（Crooked Moon）":{"id":5140,"min":3},"法师::咏刃学派":{"id":5050,"min":3},"法师::时魔法":{"id":5225,"min":3},"法师::重力魔法":{"id":5226,"min":3},"法师::战争魔法":{"id":5254,"min":3},"法师::抄录师":{"id":5269,"min":3},"法师::咒法学派":{"id":5084,"min":3},"法师::惑控学派":{"id":5082,"min":3},"法师::幻术学派":{"id":5048,"min":3},"法师::变化学派":{"id":5081,"min":3},"法师::血魔法":{"id":5216,"min":3},"法师::魔法飞弹学派":{"id":5304,"min":2},"法师::神秘学者":{"id":5139,"min":3},"法师::贤者":{"id":5140,"min":3},"牧师::生命领域":{"id":5009,"min":3},"牧师::光明领域":{"id":5010,"min":3},"牧师::风暴领域":{"id":5292,"min":1},"牧师::诡术领域":{"id":5011,"min":3},"牧师::战争领域":{"id":5012,"min":3},"牧师::暮光领域（TCE）":{"id":5261,"min":3},"牧师::和平领域（TCE）":{"id":5260,"min":3},"牧师::坟墓领域（XGE）":{"id":5077,"min":3},"牧师::锻造领域（XGE）":{"id":5236,"min":3},"牧师::秩序领域（TCE）":{"id":5259,"min":3},"牧师::奥秘领域（SCAG）":{"id":5079,"min":3},"牧师::知识领域（PHB）":{"id":5055,"min":3},"牧师::自然领域（PHB）":{"id":5293,"min":1},"牧师::死亡领域（DMG）":{"id":5294,"min":1},"牧师::血之领域（TDCSR）":{"id":5212,"min":3},"牧师::月之领域（TDCSR）":{"id":5211,"min":3},"牧师::暗影领域（D&D×WoW 2026）":{"id":5192,"min":3},"牧师::戒律领域（D&D×WoW 2026）":{"id":5305,"min":3},"牧师::野心领域（阿芒凯）":{"id":5287,"min":3},"牧师::团结领域（阿芒凯）":{"id":5285,"min":3},"牧师::力量领域（阿芒凯）":{"id":5286,"min":3},"牧师::狂热领域（阿芒凯）":{"id":5288,"min":3},"牧师::巨龙领域（Valda’s）":{"id":5306,"min":3},"牧师::心智领域（Exploring Eberron）":{"id":5307,"min":1},"牧师::社群领域（Humblewood）":{"id":5201,"min":3},"牧师::瘟疫领域（腐朽神职）":{"id":5100,"min":3},"牧师::丰收领域（Crooked Moon）":{"id":5129,"min":3},"牧师::暮光领域":{"id":5261,"min":3},"牧师::和平领域":{"id":5260,"min":3},"牧师::坟墓领域":{"id":5077,"min":3},"牧师::锻造领域":{"id":5236,"min":3},"牧师::秩序领域":{"id":5259,"min":3},"牧师::奥秘领域":{"id":5079,"min":3},"牧师::知识领域":{"id":5055,"min":3},"牧师::自然领域":{"id":5293,"min":1},"牧师::死亡领域":{"id":5294,"min":1},"牧师::血之领域":{"id":5212,"min":3},"牧师::月之领域":{"id":5211,"min":3},"牧师::暗影领域":{"id":5192,"min":3},"牧师::戒律领域":{"id":5305,"min":3},"牧师::野心领域":{"id":5287,"min":3},"牧师::团结领域":{"id":5285,"min":3},"牧师::力量领域":{"id":5286,"min":3},"牧师::狂热领域":{"id":5288,"min":3},"牧师::巨龙领域":{"id":5306,"min":3},"牧师::心智领域":{"id":5307,"min":1},"牧师::社群领域":{"id":5201,"min":3},"牧师::瘟疫领域":{"id":5100,"min":3},"牧师::丰收领域":{"id":5129,"min":3},"游荡者::刺客":{"id":5032,"min":3},"游荡者::盗贼":{"id":5034,"min":3},"游荡者::诡术师":{"id":5031,"min":3},"游荡者::浪客/剑客（XGE）":{"id":5251,"min":3},"游荡者::魂刃（TCE）":{"id":5033,"min":3},"游荡者::幻影（TCE）":{"id":5073,"min":3},"游荡者::审讯者（XGE）":{"id":5248,"min":3},"游荡者::策士（XGE）":{"id":5249,"min":3},"游荡者::斥候（XGE）":{"id":5250,"min":3},"游荡者::公路悍匪（Grim Hollow）":{"id":5308,"min":3},"游荡者::瘟疫医生（Grim Hollow）":{"id":5309,"min":3},"游荡者::死亡三神之裔（费伦英雄 2025）":{"id":5051,"min":3},"游荡者::万能牌（LoL 比尔吉沃特）":{"id":5310,"min":3},"游荡者::蛛行潜伏者（Valda’s）":{"id":5153,"min":3},"游荡者::冷面外科医（Griffon’s Saddlebag）":{"id":5174,"min":3},"游荡者::幸运儿（Obojima）":{"id":5311,"min":3},"游荡者::窃魔者（窃法者 · Arcana Unleashed 2026）":{"id":5098,"min":3},"游荡者::罪人（Crooked Moon）":{"id":5136,"min":3},"游荡者::浪客":{"id":5251,"min":3},"游荡者::魂刃":{"id":5033,"min":3},"游荡者::幻影":{"id":5073,"min":3},"游荡者::审讯者":{"id":5248,"min":3},"游荡者::策士":{"id":5249,"min":3},"游荡者::斥候":{"id":5250,"min":3},"游荡者::公路悍匪":{"id":5308,"min":3},"游荡者::瘟疫医生":{"id":5309,"min":3},"游荡者::死亡三神之裔":{"id":5051,"min":3},"游荡者::万能牌":{"id":5310,"min":3},"游荡者::蛛行潜伏者":{"id":5153,"min":3},"游荡者::冷面外科医":{"id":5174,"min":3},"游荡者::幸运儿":{"id":5311,"min":3},"游荡者::窃魔者":{"id":5098,"min":3},"游荡者::罪人":{"id":5136,"min":3},"野蛮人::狂战士":{"id":5000,"min":3},"野蛮人::荒蛮之心":{"id":5001,"min":3},"野蛮人::狂野魔法":{"id":5255,"min":3},"野蛮人::狂热者道途（XGE）":{"id":5003,"min":3},"野蛮人::先祖守卫（XGE）":{"id":5232,"min":3},"野蛮人::野兽道途（TCE）":{"id":5256,"min":3},"野蛮人::巨人道途（BGG）":{"id":5272,"min":3},"野蛮人::风暴先驱（XGE）":{"id":5092,"min":3},"野蛮人::世界树道途（PHB 2024）":{"id":5002,"min":3},"野蛮人::战狂（SCAG）":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满（D&D×WoW 2026）":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满（D&D×WoW 2026）":{"id":5091,"min":3},"野蛮人::深海道途（LoL 比尔吉沃特）":{"id":5315,"min":3},"野蛮人::肌肉法师道途（Valda’s）":{"id":5149,"min":3},"野蛮人::精魂守卫道途（UA 2025）":{"id":5091,"min":3},"野蛮人::挽歌道途（悲痛狂怒）":{"id":5106,"min":3},"野蛮人::巨像道途（TDCSR）":{"id":5209,"min":3},"野蛮人::狂热者道途":{"id":5003,"min":3},"野蛮人::先祖守卫":{"id":5232,"min":3},"野蛮人::野兽道途":{"id":5256,"min":3},"野蛮人::巨人道途":{"id":5272,"min":3},"野蛮人::风暴先驱":{"id":5092,"min":3},"野蛮人::世界树道途":{"id":5002,"min":3},"野蛮人::战狂":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满":{"id":5091,"min":3},"野蛮人::深海道途":{"id":5315,"min":3},"野蛮人::肌肉法师道途":{"id":5149,"min":3},"野蛮人::精魂守卫道途":{"id":5091,"min":3},"野蛮人::挽歌道途":{"id":5106,"min":3},"野蛮人::巨像道途":{"id":5209,"min":3},"游侠::幽域追猎者":{"id":5029,"min":3},"游侠::猎人":{"id":5030,"min":3},"游侠::驯兽师":{"id":5027,"min":3},"游侠::妖精漫游者（TCE）":{"id":5028,"min":3},"游侠::群聚守护者（TCE）":{"id":5247,"min":3},"游侠::龙骑游侠（FTD）":{"id":5270,"min":3},"游侠::视界行者（XGE）":{"id":5245,"min":3},"游侠::怪物杀手（XGE）":{"id":5246,"min":3},"游侠::绿林幽魂（Grim Hollow）":{"id":5316,"min":3},"游侠::恶魔猎手（D&D×WoW 2026）":{"id":5318,"min":3},"游侠::凛冬行者（费伦英雄 2025）":{"id":5052,"min":3},"游侠::空骸守望者（鸦阁 2026）":{"id":5078,"min":3},"游侠::陷阱大师（Heliana’s）":{"id":5319,"min":3},"游侠::噩兆先驱（Crooked Moon）":{"id":5135,"min":3},"游侠::妖精漫游者":{"id":5028,"min":3},"游侠::群聚守护者":{"id":5247,"min":3},"游侠::龙骑游侠":{"id":5270,"min":3},"游侠::视界行者":{"id":5245,"min":3},"游侠::怪物杀手":{"id":5246,"min":3},"游侠::绿林幽魂":{"id":5316,"min":3},"游侠::恶魔猎手":{"id":5318,"min":3},"游侠::凛冬行者":{"id":5052,"min":3},"游侠::空骸守望者":{"id":5078,"min":3},"游侠::陷阱大师":{"id":5319,"min":3},"游侠::噩兆先驱":{"id":5135,"min":3},"吟游诗人::逸闻学院":{"id":5007,"min":3},"吟游诗人::剑刃学院":{"id":5234,"min":3},"吟游诗人::勇气学院":{"id":5004,"min":3},"吟游诗人::雄辩学院（TCE）":{"id":5258,"min":3},"吟游诗人::魅惑学院（XGE）":{"id":5008,"min":3},"吟游诗人::创生学院（TCE）":{"id":5257,"min":3},"吟游诗人::低语学院（XGE）":{"id":5235,"min":3},"吟游诗人::魂灵学院（VRGR）":{"id":5072,"min":3},"吟游诗人::舞蹈学院（PHB 2024）":{"id":5006,"min":3},"吟游诗人::悲剧学院（TDCSR）":{"id":5210,"min":3},"吟游诗人::安魂学院（Grim Hollow）":{"id":5204,"min":3},"吟游诗人::月亮学院（费伦英雄 2025）":{"id":5056,"min":3},"吟游诗人::面具学院（Valda’s）":{"id":5156,"min":3},"吟游诗人::料理学院（Heliana’s）":{"id":5320,"min":3},"吟游诗人::挽歌学院（Exploring Eberron）":{"id":5321,"min":3},"吟游诗人::灵哨学院（Crooked Moon）":{"id":5128,"min":3},"吟游诗人::雄辩学院":{"id":5258,"min":3},"吟游诗人::魅惑学院":{"id":5008,"min":3},"吟游诗人::创生学院":{"id":5257,"min":3},"吟游诗人::低语学院":{"id":5235,"min":3},"吟游诗人::魂灵学院":{"id":5072,"min":3},"吟游诗人::舞蹈学院":{"id":5006,"min":3},"吟游诗人::悲剧学院":{"id":5210,"min":3},"吟游诗人::安魂学院":{"id":5204,"min":3},"吟游诗人::月亮学院":{"id":5056,"min":3},"吟游诗人::面具学院":{"id":5156,"min":3},"吟游诗人::料理学院":{"id":5320,"min":3},"吟游诗人::挽歌学院":{"id":5321,"min":3},"吟游诗人::灵哨学院":{"id":5128,"min":3},"术士::龙族血脉":{"id":5037,"min":3},"术士::风暴术士":{"id":5253,"min":3},"术士::狂野魔法":{"id":5038,"min":3},"术士::畸变心智（TCE）":{"id":5035,"min":3},"术士::发条灵魂（TCE）":{"id":5036,"min":3},"术士::神圣之魂（XGE）":{"id":5252,"min":3},"术士::暗影魔法（XGE）":{"id":5074,"min":3},"术士::月之术法（DSDQ）":{"id":5231,"min":3},"术士::符文之子（TDCSR）":{"id":5217,"min":3},"术士::海魂术法（UA 经典）":{"id":5322,"min":1},"术士::凤凰血脉（UA 经典）":{"id":5323,"min":1},"术士::咒火术法（费伦英雄 2025）":{"id":5049,"min":3},"术士::污化术士（UA 2025）":{"id":5089,"min":3},"术士::先祖术法（UA 2025）":{"id":5080,"min":3},"术士::恶魔术法（深渊血脉）":{"id":5102,"min":3},"术士::烈焰士（炽焰血脉）":{"id":5289,"min":3},"术士::畸变心智":{"id":5035,"min":3},"术士::发条灵魂":{"id":5036,"min":3},"术士::神圣之魂":{"id":5252,"min":3},"术士::暗影魔法":{"id":5074,"min":3},"术士::月之术法":{"id":5231,"min":3},"术士::符文之子":{"id":5217,"min":3},"术士::海魂术法":{"id":5322,"min":1},"术士::凤凰血脉":{"id":5323,"min":1},"术士::咒火术法":{"id":5049,"min":3},"术士::污化术士":{"id":5089,"min":3},"术士::先祖术法":{"id":5080,"min":3},"术士::恶魔术法":{"id":5102,"min":3},"术士::烈焰士":{"id":5289,"min":3},"德鲁伊::月亮结社":{"id":5014,"min":3},"德鲁伊::大地结社":{"id":5013,"min":3},"德鲁伊::孢子结社":{"id":5262,"min":3},"德鲁伊::星辰结社（TCE）":{"id":5016,"min":3},"德鲁伊::野火结社（TCE）":{"id":5263,"min":3},"德鲁伊::梦境结社（XGE）":{"id":5238,"min":3},"德鲁伊::牧羊人结社（XGE）":{"id":5239,"min":3},"德鲁伊::海洋结社（PHB 2024）":{"id":5015,"min":3},"德鲁伊::枯萎结社（TDCSR）":{"id":5213,"min":3},"德鲁伊::突变结社（Grim Hollow）":{"id":5324,"min":2},"德鲁伊::护存结社（UA 2025）":{"id":5087,"min":3},"德鲁伊::都市结社（Valda’s）":{"id":5325,"min":2},"德鲁伊::熔锻结社（Exploring Eberron）":{"id":5326,"min":2},"德鲁伊::柳条结社（Crooked Moon）":{"id":5131,"min":3},"德鲁伊::泰坦结社（巨化惩戒）":{"id":5101,"min":3},"德鲁伊::旧途结社（Crooked Moon）":{"id":5130,"min":3},"德鲁伊::星辰结社":{"id":5016,"min":3},"德鲁伊::野火结社":{"id":5263,"min":3},"德鲁伊::梦境结社":{"id":5238,"min":3},"德鲁伊::牧羊人结社":{"id":5239,"min":3},"德鲁伊::海洋结社":{"id":5015,"min":3},"德鲁伊::枯萎结社":{"id":5213,"min":3},"德鲁伊::突变结社":{"id":5324,"min":2},"德鲁伊::护存结社":{"id":5087,"min":3},"德鲁伊::都市结社":{"id":5325,"min":2},"德鲁伊::熔锻结社":{"id":5326,"min":2},"德鲁伊::柳条结社":{"id":5131,"min":3},"德鲁伊::泰坦结社":{"id":5101,"min":3},"德鲁伊::旧途结社":{"id":5130,"min":3},"武僧::散打宗":{"id":5295,"min":3},"武僧::暗影宗":{"id":5296,"min":3},"武僧::四象宗":{"id":5022,"min":3},"武僧::慈悲宗（TCE）":{"id":5021,"min":3},"武僧::剑圣宗（XGE）":{"id":5242,"min":3},"武僧::星界自身（TCE）":{"id":5265,"min":3},"武僧::醉拳宗（XGE）":{"id":5094,"min":3},"武僧::升龙宗（FTD）":{"id":5271,"min":3},"武僧::日魂宗（SCAG）":{"id":5241,"min":3},"武僧::长死宗（SCAG）":{"id":5227,"min":3},"武僧::钴魂宗（TDCSR）":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙（D&D×WoW 2026）":{"id":5094,"min":3},"武僧::秘术宗（Arcana Unleashed 2026）":{"id":5096,"min":3},"武僧::纹身武者（UA 2025）":{"id":5085,"min":3},"武僧::活体兵器宗（Exploring Eberron）":{"id":5328,"min":3},"武僧::猛毒武者（剧毒修行）":{"id":5107,"min":3},"武僧::疫瘴武者（Crooked Moon）":{"id":5133,"min":3},"武僧::慈悲宗":{"id":5021,"min":3},"武僧::剑圣宗":{"id":5242,"min":3},"武僧::星界自身":{"id":5265,"min":3},"武僧::醉拳宗":{"id":5094,"min":3},"武僧::升龙宗":{"id":5271,"min":3},"武僧::日魂宗":{"id":5241,"min":3},"武僧::长死宗":{"id":5227,"min":3},"武僧::钴魂宗":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙":{"id":5094,"min":3},"武僧::秘术宗":{"id":5096,"min":3},"武僧::纹身武者":{"id":5085,"min":3},"武僧::活体兵器宗":{"id":5328,"min":3},"武僧::猛毒武者":{"id":5107,"min":3},"武僧::疫瘴武者":{"id":5133,"min":3},"奇械师::炼金师":{"id":5058,"min":3},"奇械师::装甲师":{"id":5059,"min":3},"奇械师::魔炮师":{"id":5060,"min":3},"奇械师::战地匠师":{"id":5061,"min":3},"奇械师::锻魂师（Exploring Eberron）":{"id":5329,"min":3},"奇械师::制图师（UA 2025 拓展）":{"id":5062,"min":3},"奇械师::复苏师（鸦阁 2026）":{"id":5064,"min":3},"奇械师::离经叛道者（Exploring Eberron）":{"id":5330,"min":3},"奇械师::锻魂师":{"id":5329,"min":3},"奇械师::制图师":{"id":5062,"min":3},"奇械师::复苏师":{"id":5064,"min":3},"奇械师::离经叛道者":{"id":5330,"min":3},"血猎手::幽灵杀手教团":{"id":5220,"min":3},"血猎手::亵渎之魂教团":{"id":5223,"min":3},"血猎手::狼人教团":{"id":5221,"min":3},"血猎手::突变体教团":{"id":5222,"min":3},"灵能师::变形师（UA 2025）":{"id":5068,"min":3},"灵能师::空间扭曲师（UA 2025）":{"id":5069,"min":3},"灵能师::念动师（UA 2025）":{"id":5070,"min":3},"灵能师::心灵感应师（UA 2025）":{"id":5071,"min":3},"灵能师::变形师":{"id":5068,"min":3},"灵能师::空间扭曲师":{"id":5069,"min":3},"灵能师::念动师":{"id":5070,"min":3},"灵能师::心灵感应师":{"id":5071,"min":3},"地狱骑士::痛苦骑士（Painkiller）":{"id":5183,"min":3},"地狱骑士::暗影大师（Shadowmaster）":{"id":5185,"min":3},"地狱骑士::契约建筑师（Architect of Ruin）":{"id":5181,"min":3},"地狱骑士::鲜血领主（Sanguine Knight）":{"id":5184,"min":3},"地狱骑士::狱言家（Hellspeaker）":{"id":5182,"min":3},"地狱骑士::痛苦骑士":{"id":5183,"min":3},"地狱骑士::暗影大师":{"id":5185,"min":3},"地狱骑士::契约建筑师":{"id":5181,"min":3},"地狱骑士::鲜血领主":{"id":5184,"min":3},"地狱骑士::狱言家":{"id":5182,"min":3},"死灵领主::苍白主宰（Pale Master）":{"id":5340,"min":3},"死灵领主::骨匠织骸（Reanimator）":{"id":5341,"min":3},"死灵领主::噬魂使（Reaper）":{"id":5342,"min":3},"死灵领主::法老秘仪（Pharaoh）":{"id":5343,"min":3},"死灵领主::苍白主宰":{"id":5340,"min":3},"死灵领主::骨匠织骸":{"id":5341,"min":3},"死灵领主::噬魂使":{"id":5342,"min":3},"死灵领主::法老秘仪":{"id":5343,"min":3},"枪手::决斗神枪手（Deadeye）":{"id":5143,"min":3},"枪手::魔导符文枪手（Spellslinger）":{"id":5146,"min":3},"枪手::豪赌客（High Roller）":{"id":5144,"min":3},"枪手::密间客（Secret Agent）":{"id":5145,"min":3},"枪手::花枪客（Trick Shot）":{"id":5147,"min":3},"枪手::白帽客（White Hat）":{"id":5148,"min":3},"枪手::决斗神枪手":{"id":5143,"min":3},"枪手::魔导符文枪手":{"id":5146,"min":3},"枪手::豪赌客":{"id":5144,"min":3},"枪手::密间客":{"id":5145,"min":3},"枪手::花枪客":{"id":5147,"min":3},"枪手::白帽客":{"id":5148,"min":3},"邪术师::崇高猫猫庭":{"id":5125,"min":3},"邪术师::灯笼宗主":{"id":5164,"min":3},"邪术师::灯笼宗主（5E）":{"id":5164,"min":3},"邪术师::悲伤之母":{"id":5190,"min":3},"邪术师::悲伤之母（5E）":{"id":5190,"min":3},"邪术师::猎食者（5E）":{"id":5197,"min":3},"邪术师::猎食者":{"id":5197,"min":3},"战士::英雄":{"id":5119,"min":3},"战士::地城探险家":{"id":5150,"min":3},"战士::附灵":{"id":5158,"min":3},"战士::附灵（5E）":{"id":5158,"min":3},"战士::钢隼":{"id":5170,"min":3},"战士::钢隼（5E）":{"id":5170,"min":3},"战士::法外狂徒（5E）":{"id":5199,"min":3},"战士::法外狂徒":{"id":5199,"min":3},"战士::破锋者":{"id":5206,"min":3},"战士::破锋者（5E）":{"id":5206,"min":3},"圣武士::守护之誓":{"id":5121,"min":3},"圣武士::川流之誓（5E）":{"id":5160,"min":3},"圣武士::川流之誓":{"id":5160,"min":3},"法师::司书":{"id":5126,"min":3},"法师::折纸魔法师（5E）":{"id":5165,"min":3},"法师::折纸魔法师":{"id":5165,"min":3},"法师::远古魔杖学":{"id":5177,"min":3},"法师::远古魔杖学（5E）":{"id":5177,"min":3},"法师::暗影学派（5E）":{"id":5191,"min":3},"法师::暗影学派":{"id":5191,"min":3},"法师::地脉魔法（5E）":{"id":5198,"min":3},"法师::地脉魔法":{"id":5198,"min":3},"牧师::天启领域":{"id":5117,"min":3},"牧师::宴饮领域（5E）":{"id":5168,"min":3},"牧师::宴饮领域":{"id":5168,"min":3},"牧师::监管领域":{"id":5188,"min":3},"牧师::监管领域（5E）":{"id":5188,"min":3},"牧师::黑夜领域":{"id":5202,"min":3},"牧师::黑夜领域（5E）":{"id":5202,"min":3},"牧师::审判领域（5E）":{"id":5205,"min":3},"牧师::审判领域":{"id":5205,"min":3},"游荡者::瘟疫医生（本卡改编）":{"id":5309,"min":3},"游荡者::暗影潜行者":{"id":5123,"min":3},"游荡者::蜡艺师（5E）":{"id":5162,"min":3},"游荡者::蜡艺师":{"id":5162,"min":3},"游荡者::缚影使":{"id":5194,"min":3},"游荡者::缚影使（5E）":{"id":5194,"min":3},"游荡者::厄运使者":{"id":5208,"min":3},"游荡者::厄运使者（5E）":{"id":5208,"min":3},"野蛮人::元素道途 · 元素萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 增强萨满":{"id":5091,"min":3},"野蛮人::灵卫道途 · 增强萨满（本卡改编）":{"id":5091,"min":3},"野蛮人::蔑法道途":{"id":5115,"min":3},"野蛮人::实验道途":{"id":5127,"min":3},"野蛮人::腹酿道途":{"id":5155,"min":3},"野蛮人::腹酿道途（5E）":{"id":5155,"min":3},"野蛮人::炼狱道途":{"id":5166,"min":3},"野蛮人::炼狱道途（5E）":{"id":5166,"min":3},"野蛮人::噬影徒（5E）":{"id":5193,"min":3},"野蛮人::噬影徒":{"id":5193,"min":3},"野蛮人::腐鸦道途（5E）":{"id":5203,"min":3},"野蛮人::腐鸦道途":{"id":5203,"min":3},"游侠::荒径守护者":{"id":5122,"min":3},"游侠::侵蚀行者":{"id":5161,"min":3},"游侠::侵蚀行者（5E）":{"id":5161,"min":3},"游侠::天鹏旅人（5E）":{"id":5173,"min":3},"游侠::天鹏旅人":{"id":5173,"min":3},"吟游诗人::戏剧学院":{"id":5116,"min":3},"吟游诗人::交易学院（5E）":{"id":5167,"min":3},"吟游诗人::交易学院":{"id":5167,"min":3},"吟游诗人::暗影学院":{"id":5187,"min":3},"吟游诗人::暗影学院（5E）":{"id":5187,"min":3},"吟游诗人::旅路学院（5E）":{"id":5200,"min":3},"吟游诗人::旅路学院":{"id":5200,"min":3},"术士::饥欲之暗":{"id":5124,"min":3},"术士::鬼之血脉":{"id":5163,"min":3},"术士::鬼之血脉（5E）":{"id":5163,"min":3},"术士::荒漠之魂（5E）":{"id":5175,"min":3},"术士::荒漠之魂":{"id":5175,"min":3},"术士::织光者":{"id":5189,"min":3},"术士::织光者（5E）":{"id":5189,"min":3},"德鲁伊::共生结社":{"id":5118,"min":3},"德鲁伊::落英结社（5E）":{"id":5157,"min":3},"德鲁伊::落英结社":{"id":5157,"min":3},"德鲁伊::巨龙结社（5E）":{"id":5169,"min":3},"德鲁伊::巨龙结社":{"id":5169,"min":3},"德鲁伊::暗影结社（5E）":{"id":5186,"min":3},"德鲁伊::暗影结社":{"id":5186,"min":3},"德鲁伊::守望结社（5E）":{"id":5196,"min":3},"德鲁伊::守望结社":{"id":5196,"min":3},"武僧::秘酿宗 · 酒仙（本卡改编）":{"id":5094,"min":3},"武僧::天衡武者":{"id":5120,"min":3},"武僧::街霸武者":{"id":5151,"min":3},"武僧::绵龙牧者":{"id":5159,"min":3},"武僧::绵龙牧者（5E）":{"id":5159,"min":3},"武僧::虚灵宗":{"id":5171,"min":3},"武僧::虚灵宗（5E）":{"id":5171,"min":3},"武僧::先知宗":{"id":5195,"min":3},"武僧::先知宗（5E）":{"id":5195,"min":3},"野蛮人::元素萨满":{"id":5313,"min":3},"野蛮人::增强萨满":{"id":5091,"min":3},"武僧::酒仙":{"id":5094,"min":3},"守望者::兽血守护者":{"id":860101,"min":3},"守望者::腐败君王":{"id":860102,"min":3},"守望者::信魔者":{"id":860103,"min":3},"守望者::龙血后裔":{"id":860104,"min":3},"守望者::神誓者":{"id":860105,"min":3},"守望者::夜影魇卫":{"id":860106,"min":3},"守望者::霜誓者":{"id":860107,"min":3},"守望者::石心守卫":{"id":860108,"min":3},"守望者::风暴哨卫":{"id":860109,"min":3},"守望者::翠林守护者":{"id":860110,"min":3},"守望者::猎巫者":{"id":860111,"min":3},"督军::指挥官风范":{"id":860201,"min":1},"督军::酋长风范":{"id":860202,"min":1},"督军::贵族风范":{"id":860203,"min":1},"督军::头狼风范":{"id":860204,"min":1},"督军::完人风范":{"id":860205,"min":1},"督军::战术家风范":{"id":860206,"min":1},"督军::舞者风范":{"id":860207,"min":1},"督军::恐惧领主风范":{"id":860208,"min":1},"调查员::古物学者":{"id":860301,"min":3},"调查员::档案管理员":{"id":860302,"min":3},"调查员::阴谋论者":{"id":860303,"min":3},"调查员::收容专家":{"id":860304,"min":3},"调查员::探长":{"id":860305,"min":3},"调查员::驱魔人":{"id":860306,"min":3},"调查员::地狱行者":{"id":860307,"min":3},"调查员::审判官":{"id":860308,"min":3},"调查员::小侦探":{"id":860309,"min":3},"调查员::通灵者":{"id":860310,"min":3},"调查员::间谍":{"id":860311,"min":3},"调查员::时间特工":{"id":860312,"min":3},"调查员::退役官":{"id":860313,"min":3},"殉道者::暴政之责":{"id":860401,"min":3},"殉道者::真理之责":{"id":860402,"min":3},"殉道者::轻佻之责":{"id":860403,"min":3},"殉道者::仁慈之责":{"id":860404,"min":3},"殉道者::匿名之责":{"id":860405,"min":3},"殉道者::纷争之责":{"id":860406,"min":3},"殉道者::终结之责":{"id":860407,"min":3},"殉道者::革命之责":{"id":860408,"min":3},"殉道者::赎罪之责":{"id":860409,"min":3},"殉道者::飞升之责":{"id":860410,"min":3},"殉道者::灾厄之责":{"id":860411,"min":3},"殉道者::奥德赛之责":{"id":860412,"min":3},"殉道者::名声之责":{"id":860413,"min":3},"殉道者::重生之责":{"id":860414,"min":3},"殉道者::觉醒之责":{"id":860415,"min":3},"女巫::暗黑魔法":{"id":860501,"min":3},"女巫::鲜血魔法":{"id":860502,"min":3},"女巫::湛蓝魔法":{"id":860503,"min":3},"女巫::芬芳魔法":{"id":860504,"min":3},"女巫::姜饼魔法":{"id":860505,"min":3},"女巫::苍翠魔法":{"id":860506,"min":3},"女巫::月曜魔法":{"id":860507,"min":3},"女巫::幻紫魔法":{"id":860508,"min":3},"女巫::赤红魔法":{"id":860509,"min":3},"女巫::天穹魔法":{"id":860510,"min":3},"女巫::钢铁魔法":{"id":860511,"min":3},"女巫::茶道魔法":{"id":860512,"min":3},"女巫::缤纷魔法":{"id":860513,"min":3},"女巫::纯白魔法":{"id":860514,"min":3},"炼金术士::情圣":{"id":860601,"min":3},"炼金术士::药剂师":{"id":860602,"min":3},"炼金术士::疯狂炸弹人":{"id":860603,"min":3},"炼金术士::突变学者":{"id":860604,"min":3},"炼金术士::泥怪牧者":{"id":860605,"min":3},"炼金术士::色彩师":{"id":860606,"min":3},"炼金术士::共鸣师":{"id":860607,"min":3},"炼金术士::毒匠":{"id":860608,"min":3},"炼金术士::异种炼金师":{"id":860609,"min":3},"药剂师::精神师":{"id":860701,"min":1},"药剂师::化学家":{"id":860702,"min":1},"药剂师::驱邪师":{"id":860703,"min":1},"药剂师::突变者":{"id":860704,"min":1},"药剂师::病原师":{"id":860705,"min":1},"药剂师::掘坟人":{"id":860706,"min":1},"药剂师::电磁学家":{"id":860707,"min":3},"药剂师::植物学家":{"id":860708,"min":3},"猎鸥::超绝分会":{"id":860801,"min":3},"猎鸥::异端分会":{"id":860802,"min":3},"猎鸥::劫掠分会":{"id":860803,"min":3},"猎鸥::救赎分会":{"id":860804,"min":3},"猎鸥::染赤分会":{"id":860805,"min":3},"猎鸥::救世分会":{"id":860804,"min":3}},"authored":{"5091":"【子职名称】灵卫道途 · 增强萨满（本卡改编）\n【所属职业】野蛮人\n## 3级 · Spiritual Protectors：狂暴激活期间，每当你用武器或徒手打击命中生物，该生物成为精魂目标，三选一：Distract（至你下回合初，目标对除你及同子职野蛮人外的目标攻击具有劣势）；Hinder（在当前武器已有精通外额外触发 Slow 精通）；Strike（额外造成 1d4 冷冻/火焰/闪电伤害，自选）。\n## 6级 · Spirit Shield：狂暴期间，30尺内可见其他生物受伤时，反应掷 狂暴伤害加值个 d6（2d6→4d6）并相加，等量减免该伤害。\n## 10级 · Consult the Spirits：免法术位、免材料成分施放 Augury 或 Clairvoyance（Clairvoyance 改为在目标地点无形召唤1名守卫精魂），感知施法，每短休或长休1次。\n## 10级 · 灵狼步（本卡改编）\n狂暴期间每个自己回合一次，以附赠动作化为灵狼移动至多半速，不引发借机攻击，移动后复原。\n## 14级 · Spirits' Fury：在攻击动作中用近战武器发动攻击掷骰并掷出 d20 原始值 **18–20** 时，可作为该动作的一部分用同一武器追加1次攻击（每回合至多触发1次，至你下回合初重置）。","5094":"【子职名称】秘酿宗 · 酒仙（本卡改编）\n【所属职业】武僧\n## 3级 · Bonus Proficiencies：表演熟练（已有则换1项武僧1级技能）+ 酿酒工具熟练。\n## 3级 · Drunken Technique：每当消耗1专注点使用坚忍防御（Patient Defense），本回合末前速度+10尺，并可在该附赠动作后立刻发动1次徒手打击。\n## 6级 · Tipsy Sway：（1）Leap to Your Feet：倒地起立仅需5尺移动；（2）Redirect Attack：敌人近战攻击未命中你时，反应+1专注点令该攻击直接命中你5尺内可见的另1生物（非攻击者，无需重掷命中）。\n## 6级 · Mystic Brew：短休或长休结束时持酿酒工具魔法酿造1品脱（盛入瓶/壶，下次短/长休结束未饮则消失；仅自身受益，耗1分钟饮尽生效1小时，酿造时可耗1专注点延长至 **8小时**）。三选一：\n- Cinnamon Dragon：魔法动作呼出30尺锥形毒焰，敏捷豁免（DC 8+感知调整值+熟练加值），失败受 **4×武艺骰** 火焰伤害并中毒至下回合末，成功半伤。\n- Heavenly Spirit：自选获得 冷冻/黯蚀/心灵/光耀 中 **2种** 伤害抗性。\n- Refreshing Dip：获得武艺骰骰池，上限 = **感知调整值 + 武僧等级一半（向下取整）**；每当你回复HP时可消耗并掷1枚该骰池的骰子，额外回复等量HP。\n## 6级 · 活血酒（本卡改编）\n秘酿生效时，受伤可用反应减免一个武艺骰加感知调整值（至少1点）的伤害，每短休一次。气与专注点共用武僧资源。\n## 11级 · Wizened Brewer（新增3种酒饮选项）：\n- Blue Lightning：每当你执行非借机攻击、非施法的反应（如拨挡攻击、借力打力）时，可作为该反应的一部分发动1次徒手打击。\n- Drunkard's Luck：若无英雄激励则立刻获得；且在无英雄激励时进行属性检定或豁免时，可为自己赋予英雄激励。\n- Stumbling Monk：每当你执行除坚忍防御外的附赠动作（如疾风连击）后，可立刻追加使用一次坚忍防御。\n## 17级 · Master Brewer：使用 Mystic Brew 酿酒时可同时选择 **2种不同配方** 合酿为1份酒饮，饮用后同时获得两种效果。\n## 17级 · Intoxicated Frenzy：使用坚忍防御后立刻移动至多等于你速度的距离；移动中每进入某生物5尺内可对其发动1次徒手打击，命中须敏捷豁免否则倒地（每生物每回合至多被此特性指定1次）。","5302":"## 1级 · Death Coil（替换圣疗）：生物类型变为不死；获 d8 骰池=1+魅力调整值（至少1），附赠动作60尺内目标体质豁免，单次最多耗魅力调整值个d8，失败受等量黯蚀伤害（成功减半），若目标为不死可改为回复等量HP，长休恢复。\n## 2级 · Runic Smite（替换圣武士至圣斩）：常备 Rune Strike，每长休免费施放1次。\n## 3级 · Runeforging：长休铭刻/转移符文至近战武器，升级可换。鲜血：铭刻/长休及击杀敌人至0HP获临时HP=魅力+圣武士等级；冰霜：武器/法术/特性无视冷冻抗性，轻型武器额外攻击命中+1d4冷冻；邪恶：无视黯蚀抗性，重型武器每回合首次命中+魅力调整值（至少1）黯蚀。\n## 3级 · Runic Power：施放 Rune Strike 后立刻耗1次引导神力：鲜血（回复等于所造成黯蚀伤害的HP）；冰霜（目标及10尺灵光内所有敌人受2d6冷冻伤害）；邪恶（诅咒至下回合末，目标下次豁免减1d6后解除）。\n## 5级 · Faithful Steed：寻获坐骑可选不死形态，猛击改黯蚀，且获每长休1次附赠动作 Ghostly Stride（本回合穿墙/穿生物视为困难地形，停在物体内受1d10力场伤）。\n## 7级 · Aura of Deathly Endurance：守护灵光内自身与盟友获冷冻、黯蚀、心灵伤害抗性。\n## 11级 · Runic Strikes（替换光耀打击）：近战武器或徒手打击命中+1d8黯蚀伤害。\n## 14级 · Improved Death Coil（替换复原之触）：Death Coil 伤害无论豁免成败均+魅力调整值（至少1）黯蚀；治疗不死时额外+圣武士等级HP。\n## 15级 · Runic Mastery（每长休1次）：鲜血（反应，10尺内盟友被命中减伤=圣武士等级，自身失去等量HP）；冰霜（攻击动作替换1次攻击，30尺锥形敏捷豁免，8d6冷冻半伤）；邪恶（施放 Summon Undead 免专注、持续1分钟，亡灵获临时HP=圣武士等级+魅力，且每回合首次命中+圣武士等级一半向上取整黯蚀）。\n## 20级 · Aspect of the Horsemen：附赠动作持续10分钟（每长休1次或耗5环位重置）：可耗4环位恢复 Runic Mastery；使用 Runic Power / Runic Mastery 可任选三系效果不受当前符文限制。","5305":"## 3级 · Holy Bolt：附赠动作展示圣徽并耗1次引导神力，对60尺内1生物发动远程法术攻击，命中造成 2d10+感知调整值 光耀伤害，并使60尺内可见的另1生物回复 1d10+感知调整值 HP。\n## 3级 · Atonement：每当你用1环及以上法术为一个或多个生物回血，受治疗者获祝福至你下回合末；每当你消耗法术位施放造成伤害的法术，每个受祝福生物额外回复等于该法术位环阶的HP。\n## 6级 · Luminous Barrier：附赠动作耗1次引导神力，为每个受 Atonement 祝福的生物施加光盾，获得 牧师等级+感知调整值 临时HP；持有该临时HP期间对所有伤害具抗性。\n## 17级 · Ultimate Penitence：强化 Holy Bolt：（1）Ascending Step：发动攻击前可传送至30尺内可见空位；（2）Ascending Volley：可在同一附赠动作中额外消耗1个法术位，追加发射等于该法术位环阶数量的圣光箭，可自由分配目标并分别掷命中。","5306":"## 3级 · Chromatic Affinity：长休结束选择强酸/冷冻/火焰/闪电/毒素之一；施放造成黯蚀或光耀伤害的牧师法术/特性时可转为所选属性。每回合一次，当你对生物造成所选属性伤害时，可额外附加等于你牧师等级的同属性伤害（次数=感知调整值，至少1，长休恢复）。\n## 3级 · Dragon Domain Spells（画面原书核实）：3 Chromatic Orb, Command, Darkvision, Dragon's Breath；5 Fly, Protection from Energy；7 Banishment, Charm Monster；9 Dominate Person, Summon Dragon。\n## 3级 · Draconic Majesty：魔法动作展示圣徽并耗1次引导神力，释放30尺灵光（无友伤），自选魅惑或恐慌，灵光内所选生物须感知豁免否则陷入该状态1分钟（目标每回合末重掷感知豁免）。\n## 6级 · Wyrm's Blessing：耗1次引导神力对自己免法术位施放 Dragon's Breath 或 Protection from Energy，免专注；若再次施放该法术、陷入失能或死亡则提前结束。\n## 17级 · Legendary Aspect：每长休可使用3次（亦可通过消耗2环及以上法术位无动作恢复1次），在其他生物回合结束后立刻执行1项传奇动作（同一选项在下回合初前不可重复）：\n- Rend：移动至多等于速度，并施放1个施法时间为动作的牧师戏法，或发动1次近战武器/徒手攻击（改用感知进行命中与伤害）。\n- Tail Swipe：10尺内所选大型及以下生物直接陷入倒地（无豁免无命中）。\n- Wing Beat：立刻移动至多等于速度，期间获得等同速度的飞行速度且不引发借机攻击。","5313":"【子职名称】元素道途 · 元素萨满\n【所属职业】野蛮人\n## 3级 · Raging Elements：开启狂暴的同一附赠动作或狂暴期间每回合附赠动作，三选一（豁免DC=8+体质调整值+熟练加值）：\n- Icefury：掷 狂暴伤害加值个 d8（2d8→4d8），对30尺内1生物发动近战(5尺内)/远程法术攻击（体质施法），命中造成冷冻伤害，且目标至你下回合末下次受火焰伤害时额外+1d10火焰。\n- Lava Burst：掷 狂暴伤害加值个 d4（2d4→4d4），30尺内1生物敏捷豁免，失败受火焰伤害且至你下回合末下次受闪电伤害时额外+1d8闪电（成功仅半伤）。\n- Lightning Bolt：掷 狂暴伤害加值个 d6（2d6→4d6），30尺内1生物敏捷豁免，失败受闪电伤害且至你下回合末下次受冷冻伤害时额外+1d6冷冻（成功仅半伤）。\n## 6级 · Echo of the Elements：习得 Elementalism 戏法；可消耗1次狂暴次数施放 Daylight、Water Walk 或 Wind Wall（感知施法；注：原文未破除狂暴中禁施法限制）。\n## 10级 · Primordial Bond：狂暴期间获得冷冻、火焰、闪电伤害抗性。\n## 14级 · Elemental Overload：强化三项元素：Icefury（无论命中与否，目标至你下回合初下次伤害掷骰减去骰面总和的一半向下取整）；Lava Burst（无论豁免成败，目标及10尺内所有敌人陷入燃烧 Burning）；Lightning Bolt（无论豁免成败，闪电弹跳至30尺内另1可见目标，敏捷豁免受等量闪电伤，成功半伤）。","5318":"## 1级 · Spellcasting（变体）：改用奥术法器（非德鲁伊法器）。\n## 2级 · Deft Explorer / Fighting Style：语言可选本书第2章语言（推荐艾瑞达语/纳斯雷兹姆语）；战斗风格新增 Void Warrior（习得2个邪术师戏法，计为游侠法术、感知施法，升级可换1个）。\n## 3级 · Soul Fragments：长休获 感知调整值（至少1）枚灵魂碎片（13级升为感知+1，17级升为感知+2），DC=游侠法术DC，离身超30尺自动传回。用法：（1）Double Jump：耗1枚免法术位施放 Feather Fall 或 Jump；（2）Soul Cleave：每回合一次攻击动作中耗1枚替换1次攻击，10尺灵光敏捷豁免，失败受 1d12+感知 心灵伤害且自身回复 感知调整值 HP；（3）Regaining：30尺内可见敌人死亡时反应恢复1枚已消耗碎片。\n## 3级 · Spectral Sight：获得10尺盲视。\n## 7级 · Torment：受你猎人印记标记的目标对除你外的目标攻击具有劣势；且每回合一次用武器或游侠法术命中印记目标时二选一：Aura of Pain（至下回合末下次豁免-1d4）或 Chaos Strike（额外+1d8火焰伤害）。\n## 11级 · Illidari Knowledge：新增碎片用法：Disrupt（耗2枚触发反应施放 Counterspell）；Warglaive Mastery（附赠动作耗1枚免法术位施放 Throw Glaive）。\n## 15级 · Soul Shatter：Soul Cleave 伤害升至 2d12+感知；投掷先攻时若碎片为0立刻恢复1枚。\n## 18级 · Improved Spectral Sight（替换野性感知）：获得30尺真视。","5320":"## 3级 · Culinary Exploration：获得厨师工具熟练（可作施法法器），使用厨师工具烹调的检定熟练加值翻倍；烹饪食谱时可额外加入1种食材并在烹饪检定成功后附加其效果。\n## 3级 · Petit Fours：短/长休期间制作等于魅力调整值（至少1）份魔法小点，选定1种风味，持续至下次短/长休。生物可用动作或附赠动作食用，获以下效果至其下回合末（另有注明除外）。附赠动作消耗1次诗人激励，可将身上任意数量小点传送至60尺内可见生物嘴边悬浮，目标可用反应立刻食用或下回合附赠动作食用，否则掉落。5种风味：Bitter（毒素抗性+抵抗中毒状态豁免优势）、Salty（感知豁免优势+免疫魅惑）、Sour（武器攻击额外+1枚诗人激励骰强酸伤害）、Sweet（获 1枚诗人激励骰+魅力调整值[至少1] 临时HP，持续1小时）、Umami（AC +2）。\n## 6级 · Culinary Specialisation（三选一）：\n- Slow Cooking：获中甲、重甲、盾牌、军用武器熟练；每回合开始获等于熟练加值的临时HP。\n- Fast Food：获中甲熟练 + 额外攻击（攻击动作打2次）。\n- Patissier：从任意法术表习得2个可施放环阶法术或戏法（不占已知数）；每长休1次，短休结束可耗1次诗人激励掷骰，恢复总环阶≤骰面值的法术位（单个法术位最高5环）。\n## 14级 · Executive Chef：能听见你的生物掷你的诗人激励骰或食用你的 Petit Fours 时，你可无动作高喊指令，该生物立刻用反应发动1次武器攻击或移动至多等于速度且不引发借机攻击（食用小点时可并入食用同一动作/附赠/反应执行）。"},"wow":{"5302":[{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（2级符文斩 Runic Smite）","class_acquisition_level":"2","spell_name_en":"Rune Strike","spell_name_zh":"符文打击","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"命中附伤（无额外豁免）","effect_summary_zh":"本次命中额外造成 2d8 点暗蚀伤害；若目标为天界生物，伤害额外增加 1d8。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害额外增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:rune-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister及官方预览交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（黑锋之誓法术）","class_acquisition_level":"3","spell_name_en":"Death Grip","spell_name_zh":"死亡之握","spell_level":"1环","school":"防护 (Abjuration)","casting_time":"附赠动作 (Bonus Action)","components":"言语 (V)","range_area":"30尺（单个可见生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"力量豁免 (STR Save)","effect_summary_zh":"射程内1个可见生物须进行力量豁免，失败则被沿直线拉至你周围5尺内最近的未占据空间。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:death-grip","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"3","spell_name_en":"Vampiric Blood","spell_name_zh":"吸血鬼之血","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身 (Self)","duration":"专注，至多1分钟","concentration":"是","attack_or_save":"无（自身增益）","effect_summary_zh":"持续期间你的生命值上限提高10点；每当你恢复生命值时，额外多恢复 1d6 点生命值。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环每次额外治疗增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:vampiric-blood","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"3","spell_name_en":"Chains of Ice","spell_name_zh":"寒冰锁链","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"30尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"目标须进行敏捷豁免，失败受到 1d10 点寒冷伤害且速度减半直至其下回合结束；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d10。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:chains-of-ice","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"邪恶专精 (Unholy)","class_acquisition_level":"3","spell_name_en":"Scourge Strike","spell_name_zh":"天灾打击","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"本次命中额外造成 2d6 点暗蚀伤害，目标须进行体质豁免，失败则陷入中毒状态直至法术结束（每回合结束可重复体质豁免解除）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:scourge-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"通用（黑锋之誓法术）","class_acquisition_level":"5","spell_name_en":"Death and Decay","spell_name_zh":"枯萎凋零","spell_level":"2环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺（地面上半径20尺球状区域）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"区域内生物须进行感知豁免，失败受到 2d6 点暗蚀伤害并受诅咒直至你下回合结束（你的攻击检定对受诅咒目标额外造成 1d6 点暗蚀伤害）；成功仅受一半伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:death-and-decay","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"5","spell_name_en":"Frostscythe","spell_name_zh":"冰霜之镰","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（20尺锥状区域）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"锥状区域内生物须进行体质豁免，失败受到 3d8 点寒冷伤害且速度降低10尺持续1分钟；成功仅受一半伤害。","higher_level_scaling_zh":"使用3环或更高环阶法术位施放时，每高出2环伤害增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:frostscythe","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"9","spell_name_en":"Leeching Strike","spell_name_zh":"吸血打击","spell_level":"3环","school":"死灵 (Necromancy)","casting_time":"附赠动作（近战武器或徒手打击命中后立即施放）","components":"言语 (V)","range_area":"自身 (Self)","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"命中附伤（无额外豁免）","effect_summary_zh":"本次命中额外造成 3d8 点暗蚀伤害，且你恢复 3d4 点生命值。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d8 且治疗增加 1d4。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:leeching-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"冰霜专精 (Frost)","class_acquisition_level":"9","spell_name_en":"Remorseless Winter","spell_name_zh":"冷酷严冬","spell_level":"3环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（30尺灵光 Emanation，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"灵光内你选择的生物须进行体质豁免，失败受到 6d6 点寒冷伤害，成功减半；无论豁免成功与否，目标速度均降至10尺直至其下回合结束。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:remorseless-winter","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5302","subclass_zh":"死亡骑士（黑锋之誓）","subclass_en":"Oath of the Ebon Blade (Paladin)","specialization":"鲜血专精 (Blood)","class_acquisition_level":"17","spell_name_en":"Bonestorm","spell_name_zh":"白骨风暴","spell_level":"5环","school":"防护 (Abjuration)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（10尺灵光 Emanation）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"你立即恢复 4d6 点生命值；10尺灵光内每个生物须进行体质豁免，失败受到 4d8 点暗蚀伤害，成功减半。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:bonestorm","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"}],"5305":[{"batch":"R2.2优先17项","uid":"5305","subclass_zh":"戒律领域","subclass_en":"Discipline Domain (Cleric)","specialization":"领域法术","class_acquisition_level":"5","spell_name_en":"Prayer of Mending","spell_name_zh":"愈合祷言","spell_level":"3环","school":"防护 (Abjuration)","casting_time":"动作 (Action)","components":"言语、材料 (V, M：一撮银粉)","range_area":"60尺（1名自愿生物；弹跳范围30尺）","duration":"1分钟","concentration":"否","attack_or_save":"无（治疗结界）","effect_summary_zh":"为射程内1名自愿生物施加结界；该目标下次受到伤害时恢复 1d8 + 施法关键属性调整值 点生命值，随后结界跳至30尺内另一名盟友身上；若范围内无盟友或累计治疗满5次则法术结束。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环最大治疗次数增加1次。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:prayer-of-mending","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister及官方预览交叉印证；无官方付费原书截图。"}],"5318":[{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"3","spell_name_en":"Consume Soul","spell_name_zh":"灵魂吞噬","spell_level":"1环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"目标须进行体质豁免，失败受到 4d4 点力场伤害且你获得等同于所造成力场伤害一半的临时生命值；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d4。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:consume-soul","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"3","spell_name_en":"Infernal Strike","spell_name_zh":"地狱火撞击","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（跃至30尺内未占据空间，不引发借机攻击；落地10尺灵光）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"跃至30尺内一处未占据空间（不引发借机攻击），落地10尺灵光内生物须进行敏捷豁免，失败受到 2d6 点火焰伤害且直至你下回合开始前对除你以外生物的攻击检定具有劣势；成功仅受一半伤害。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:infernal-strike","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"5","spell_name_en":"Sigil of Flame","spell_name_zh":"烈焰咒符","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"90尺（目标及以其为中心的10尺灵光）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"目标须进行体质豁免，失败受到 2d8 点火焰伤害，成功减半；无论豁免结果如何，目标散发10尺灵光直至其下回合结束；在目标下回合开始时，目标及灵光内每个生物须进行体质豁免，失败受到 1d8 点火焰伤害。","higher_level_scaling_zh":"使用3环或更高环阶法术位施放时，每高出2环初始与后续火焰伤害均增加 1d8。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:sigil-of-flame","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"浩劫专精 (Havoc)","class_acquisition_level":"5","spell_name_en":"Eye Beam","spell_name_zh":"眼棱","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)；持续期间后续回合以魔法动作 (Magic action) 再次释放","components":"言语 (V)","range_area":"自身（15尺锥状区域）","duration":"专注，至多1分钟","concentration":"是","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"施放时及持续期间你后续回合消耗魔法动作，向15尺锥状区域喷射邪能光束；区域内每个生物须进行敏捷豁免，失败受到 3d6 点力场伤害，成功减半。","higher_level_scaling_zh":"维基原文写明“每高出1环增加 1d6”（for each spell slot level above 1），但该法术为2环，疑似上游笔误/勘误待核。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:eye-beam","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"升环描述字面为“above 1”而非“above 2”，按实录保留并标注待官方勘误核实。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"9","spell_name_en":"Soul Reap","spell_name_zh":"灵魂收割","spell_level":"3环","school":"死灵 (Necromancy)","casting_time":"动作 (Action)","components":"言语、姿势 (V, S)","range_area":"60尺","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"远程法术攻击（无视半身与四分之三掩护）","effect_summary_zh":"命中造成 6d6 点力场伤害；每掷出一个6点可额外加掷1颗d6（爆骰，额外加掷上限等于你的施法关键属性调整值）。","higher_level_scaling_zh":"使用4环或更高环阶法术位施放时，每高出3环伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:soul-reap","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"原文全文来自社区维基抄录，已与Dungeon Mister交叉印证；无官方付费原书截图。"},{"batch":"R2.2优先17项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"吞噬专精 (Devourer)","class_acquisition_level":"13","spell_name_en":"Collapsing Star","spell_name_zh":"坍缩之星","spell_level":"4环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"60尺（半径20尺球状区域，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"体质豁免 (CON Save)","effect_summary_zh":"引导虚空能量在射程内可见一点引爆半径20尺球状区域；区域内你选择的每个生物须进行体质豁免，失败受到 4d12 点力场伤害，成功减半。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:collapsing-star","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"已读完整页面确认半径20尺且为自选目标（不误伤友军）；无升环条目。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"3","spell_name_en":"Throw Glaive","spell_name_zh":"投掷利刃","spell_level":"1环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语、姿势 (V, S)","range_area":"60尺（弹射范围30尺）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"远程法术攻击","effect_summary_zh":"命中造成 1d8 挥砍 + 1d8 火焰伤害，随后战刃可弹射至30尺内另一不同目标（重新掷攻击与伤害；单次施法弹射上限等于所耗法术位环阶，每个目标至多受击1次）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环火焰伤害增加 1d8 且最大弹射次数+1。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:throw-glaive","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"浩劫专精 (Havoc)","class_acquisition_level":"3","spell_name_en":"Fel Rush","spell_name_zh":"邪能冲撞","spell_level":"1环","school":"变化 (Transmutation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（移动经过5尺内生物或未被穿戴物体）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"直至本回合结束，你的速度增加30尺且移动不引发借机攻击；本回合内移动至任一生物或未被穿戴物体5尺内时，目标须进行敏捷豁免，失败受到 2d6 点火焰伤害，成功减半（每目标每回合至多受伤害1次）。","higher_level_scaling_zh":"使用2环或更高环阶法术位施放时，每高出1环火焰伤害增加 1d6。","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:fel-rush","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"5","spell_name_en":"Fiery Brand","spell_name_zh":"烈火烙印","spell_level":"2环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"30尺","duration":"1分钟","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"目标须进行感知豁免，失败受到 3d10 点火焰伤害并受诅咒（你对该目标造成的所有伤害具有抗性；目标每回合结束可重复感知豁免解除）；成功仅受一半伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:fiery-brand","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"9","spell_name_en":"Metamorphosis","spell_name_zh":"恶魔变形","spell_level":"3环","school":"变化 (Transmutation)","casting_time":"附赠动作 (Bonus Action)","components":"言语、姿势、材料 (V, S, M：1枚灵魂残片，施法消耗)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"无（自身变身增益）","effect_summary_zh":"消耗1枚灵魂残片，从3种形态任选其一持续1分钟：吞噬（力场伤害骰掷出1或2时视为3）；浩劫（近战武器命中额外造成 1d6 火焰伤害）；复仇（AC +2，且生命值上限与当前生命值同时+5）。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）+ 官方预览提及（D&D Beyond）","primary_source_url":"https://dnd2024.wikidot.com/spell:metamorphosis","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成，特别确认材料成分为1枚灵魂残片且施法消耗。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"9","spell_name_en":"Demon Spikes","spell_name_zh":"恶魔尖刺","spell_level":"3环","school":"变化 (Transmutation)","casting_time":"附赠动作 (Bonus Action)","components":"言语 (V)","range_area":"自身 (Self)","duration":"1分钟","concentration":"否","attack_or_save":"无（反伤增益）","effect_summary_zh":"持续期间你的 AC +2；5尺内以近战攻击命中你的生物受到10点穿刺伤害。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:demon-spikes","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"通用（恶魔猎手法术）","class_acquisition_level":"13","spell_name_en":"Chaos Nova","spell_name_zh":"混乱新星","spell_level":"4环","school":"塑能 (Evocation)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"自身（20尺灵光 Emanation，自选生物）","duration":"立即 (Instantaneous)","concentration":"否","attack_or_save":"感知豁免 (WIS Save)","effect_summary_zh":"灵光内你选择的生物受到 2d6 点力场伤害并须进行感知豁免，失败则陷入震慑 (Stunned) 状态直至你下回合结束。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:chaos-nova","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"},{"batch":"R2.2复查7项","uid":"5318","subclass_zh":"恶魔猎手","subclass_en":"Demon Hunter (Ranger)","specialization":"复仇专精 (Vengeance)","class_acquisition_level":"17","spell_name_en":"Sigil of Chains","spell_name_zh":"锁链咒符","spell_level":"5环","school":"咒法 (Conjuration)","casting_time":"动作 (Action)","components":"言语 (V)","range_area":"90尺（地面上半径20尺球状区域）","duration":"1轮 (1 round)","concentration":"否","attack_or_save":"敏捷豁免 (DEX Save)","effect_summary_zh":"区域内生物须进行敏捷豁免，失败受到 5d6 点力场伤害、向咒符中心拉近至多10尺且陷入束缚 (Restrained) 状态直至你下回合结束；成功受一半伤害且速度降低10尺直至你下回合结束。","higher_level_scaling_zh":"无升环加成","evidence_tier":"社区抄录（dnd2024.wikidot）+ 第三方全表评测印证（Dungeon Mister）","primary_source_url":"https://dnd2024.wikidot.com/spell:sigil-of-chains","cross_check_urls":"https://dnd2024.wikidot.com/spell:wow | https://dungeonmister.com/guides/spells/spells-from-dnd-world-of-warcraft/ | https://www.dndbeyond.com/posts/2254-ready-your-champion-all-9-world-of-warcraft","unverified_or_notes":"复查确认完成。"}]},"unverifiedTail":{},"playerSpec":true};
 const bg3R22aPromptRulings={"status":"本卡暂定裁定；不是官方勘误","eyeBeam":{"uid":5318,"baseSlot":2,"extraDicePerSlot":1,"sides":6,"baseDice":3,"damageType":"力场","alternate":"社区抄录字面 above 1，暂不采用","source":"https://dnd2024.wikidot.com/spell:eye-beam"},"miasma":{"uid":5319,"dice":3,"sides":6,"damageType":"毒素","alternate":{"dice":3,"sides":8},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"gravityWell":{"uid":5319,"collapse":{"dice":6,"sides":8,"damageType":"力场"},"alternate":{"dice":8,"sides":6},"sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"trapper":{"uid":5319,"knownByLevel":{"1":null,"2":null,"3":null,"4":null,"5":null,"6":null,"7":null,"8":null,"9":null,"10":null,"11":null,"12":null,"13":null,"14":null,"15":null,"16":null,"17":null,"18":null,"19":null,"20":null},"learningLevels":[3,5,9,13,17],"soulbind":{"enabled":false,"reason":"Preserve 原书效果待核","sources":{"community":"https://www.worldanvil.com/w/alveris-enoc-the-traveler/a/ranger3A-trapper---traps-article","crossCheck":"https://www.youtube.com/watch?v=y8vOv1H4Q5E | https://www.dndbeyond.com/posts/2144-get-more-monster-slaying-fun-in-helianas-guide-to"}},"traps":[{"name":"Bear Trap","nameZh":"捕熊夹","level":3,"kind":"physical","slot":null,"costGP":4,"enabled":true,"effect":"豁免失败受到 2d8 点穿刺伤害且速度降至0；受困生物或触及内盟友可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Tanglevine","nameZh":"纠缠藤蔓","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《纠缠术》(entangle) 效果，无需专注。","save":"同法术 Entangle（力量豁免，DC=游侠法术DC）","area":"半径20尺（触发体型与≤30尺距离自定，或150尺远程引爆）","duration":"1分钟（无需专注）"},{"name":"Snare Trap","nameZh":"套索陷阱","level":3,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败陷入倒地 (Prone) 且速度降至0；可用动作进行力量（运动）检定对抗游侠法术豁免DC以挣脱。","save":"力量豁免 (STR Save)；挣脱需动作力量（运动）对抗DC","area":"5尺方格","duration":"直至挣脱"},{"name":"Solestriker","nameZh":"刺足荆棘","level":3,"kind":"magic","slot":1,"costGP":null,"enabled":true,"effect":"触发后在半径20尺区域产生法术《荆棘丛生》(spike growth) 效果，无需专注。","save":"同法术 Spike Growth（察觉DC=游侠法术DC）","area":"半径20尺","duration":"1分钟（无需专注）"},{"name":"Immolation","nameZh":"焚身爆燃","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内每个生物须进行敏捷豁免，失败受到 6d6 点火焰伤害，成功减半。","save":"敏捷豁免 (DEX Save)","area":"半径20尺球状区域","duration":"立即 (Instantaneous)"},{"name":"Miasma","nameZh":"瘴气毒云","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 3d6 点毒素伤害并陷入中毒状态，且维持专注的体质豁免具有劣势。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（或被强风吹散）"},{"name":"Soulbind","nameZh":"缚魂封印","level":5,"kind":"magic","slot":2,"costGP":null,"enabled":false,"effect":null,"save":null,"area":null,"duration":null},{"name":"Pit Trap","nameZh":"陷坑陷阱","level":5,"kind":"physical","slot":null,"costGP":2,"enabled":true,"effect":"豁免失败坠坑倒地，若铺设尖刺则额外受 4d8 点穿刺伤害；豁免成功则倒地于邻近格，超出DC 5点及以上则不倒地。","save":"敏捷豁免 (DEX Save)","area":"5尺方格、深7尺（仅限建造处原位部署，不可移动）","duration":"永久地形（触发后1分钟重置）"},{"name":"Bewilderment","nameZh":"惑乱心智","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行感知豁免，失败受到 3d10 点心灵伤害并陷入法术《困惑术》(confusion) 效果，每回合结束可重复感知豁免解除。","save":"感知豁免 (WIS Save，每回合结束重复豁免)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Net Trap","nameZh":"捕网陷阱","level":9,"kind":"physical","slot":null,"costGP":10,"enabled":true,"effect":"豁免失败陷入束缚 (Restrained) 并被吊升至空中20尺；可用动作进行力量检定挣脱或对捕网（AC 10）造成5点挥砍伤害破网；若捕获巨型 (Huge) 或更大体型生物则捕网断裂。","save":"敏捷豁免 (DEX Save)；挣脱需动作力量检定或对AC10造成5点挥砍伤害","area":"20尺方格（含5尺触发格）","duration":"直至挣脱或破网"},{"name":"Thunder Charge","nameZh":"雷鸣爆破","level":9,"kind":"magic","slot":3,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 8d6 点雷鸣伤害并耳聋1分钟；爆炸巨响在2000尺内可闻。","save":"体质豁免 (CON Save)","area":"半径30尺球状区域","duration":"立即（耳聋持续1分钟）"},{"name":"Catapult Trap","nameZh":"弹射陷阱","level":13,"kind":"physical","slot":null,"costGP":15,"enabled":true,"effect":"豁免失败被抛飞60尺落地倒地并受 6d10 点钝击伤害；豁免成功可消耗反应移出范围；若目标为超巨型 (Gargantuan) 则陷阱损坏。","save":"敏捷豁免 (DEX Save；成功可用反应移出区域)","area":"20尺方格（含5尺触发格；仅限建造处原位部署，不可移动）","duration":"立即 (Instantaneous)"},{"name":"Infection","nameZh":"瘟疫感染","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败染上由你选定的一种《疫病术》(contagion) 疾病。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"同法术 Contagion"},{"name":"Snapfrost","nameZh":"瞬冻寒爆","level":13,"kind":"magic","slot":4,"costGP":null,"enabled":true,"effect":"区域内生物须进行体质豁免，失败受到 6d6 点寒冷伤害，且直至其下回合开始前速度减半并失去反应；豁免成功受一半伤害。","save":"体质豁免 (CON Save)","area":"半径20尺球状区域","duration":"1分钟（无需专注）"},{"name":"Banisher","nameZh":"放逐力场","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"区域内生物须进行魅力豁免，失败被放逐至一处无害半位面持续1分钟。","save":"魅力豁免 (CHA Save)","area":"半径10尺球状区域","duration":"1分钟（无需专注）"},{"name":"Gravity Well","nameZh":"重力井","level":17,"kind":"magic","slot":5,"costGP":null,"enabled":true,"effect":"形成半径30尺困难地形直至你下回合结束。触发时区域内生物敏捷豁免失败倒地、体质豁免失败打断专注；生物回合开始时力量豁免失败受 2d8 力场伤害并向中心拉近15尺；你下回合结束时坍缩，区域内生物力量豁免失败倒地、被拉向中心并受 6d8 力场伤害，成功减半。","save":"触发：敏捷豁免+体质豁免；回合开始：力量豁免；终结坍缩：力量豁免","area":"半径30尺圆形区域","duration":"持续至你下回合结束（无需专注）"}]}};
 const bg3R22aTrapperPrompt=(function r22aTrapperPrompt(level,rulings){
  if(!Number.isInteger(level)||level<3||level>20)return '';
@@ -13048,6 +16011,7 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
     const chat = globalThis.SillyTavern?.getContext?.()?.chat;
     const player = chat?.findLast(row => !row.is_system && row.is_user);
     activateBoundRules(lores,book,state);
+    gear13RewriteBoundProjection(lores,book,state,player?.mes,progressionRules.effectCatalog);
     if(typeof (window.top ?? window.parent)?.EjsTemplate?.evalTemplate!=='function'){
       const newEjs=new Set([300101,300301,300302,300303,300304,300401,300402,300501,300502,300601,300602,300603,200706,200707,200709,200710,300701,300702,300703,300704,300705,300801,300802,300803,731102,731104,731106,731107,751101,751102,751103,751104,751105]);
       for(const name of ['characterLore','globalLore','chatLore','personaLore']){

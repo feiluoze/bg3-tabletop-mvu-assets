@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "project": "bg3-tabletop-mvu-card-1.1",
+  "release": "v1.3.0-cdn.1",
+  "componentsPath": "updater/releases/v1.3.0-cdn.1/components.json",
+  "componentsSha256": "75c3e613497bf9b00f0c3452842567b1011781313dee0c810911a370d97e43de",
+  "releases": {
+    "v1.1.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
+      "componentsSha256": "dc99745afb62e7234cb2b6b442f23fdbd36b2d3dfb841d7606123a9bc52514fa"
+    },
+    "v1.1.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.1.1-cdn.1/components.json",
+      "componentsSha256": "a3f154acd39c91d7c960d6529cf7249c5109ee4faff7af8c54faa95532ee93e2"
+    },
+    "v1.2.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.0-cdn.1/components.json",
+      "componentsSha256": "5870a8312d6742567e7dc14e87997fdf5bd87a209278d2c90d4f98c2c0ae7029"
+    },
+    "v1.2.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
+      "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f"
+    },
+    "v1.2.2-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
+      "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27"
+    },
+    "v1.2.3-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.3-cdn.1/components.json",
+      "componentsSha256": "e643e5fee8861d67aa50bdbe8733fcf8f02bb92916dffaffc0eb889cff7a0b2b"
+    },
+    "v1.2.4-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.4-cdn.1/components.json",
+      "componentsSha256": "ebb89eefd8587c6d36411686205423c4bd787b4c9409265f9e9b4ce6212b530e"
+    },
+    "v1.3.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.1/components.json",
+      "componentsSha256": "75c3e613497bf9b00f0c3452842567b1011781313dee0c810911a370d97e43de"
+    }
+  },
+  "summary": "新版装备、战斗熟练及新增职业；先检查专属主世界书。"
+}

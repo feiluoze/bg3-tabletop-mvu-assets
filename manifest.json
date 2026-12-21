@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.2.3-cdn.1",
-  "cardVersion": "1.2.3",
-  "worldbookVersion": "bg3-tabletop-mvu-1.2.0",
+  "releaseTag": "v1.3.0-cdn.1",
+  "cardVersion": "1.3.0",
+  "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
     "assets/maps/deck.webp": {
       "bytes": 20148
@@ -413,7 +413,7 @@
       "bytes": 77497
     },
     "data/choice-bundle.json": {
-      "bytes": 69882
+      "bytes": 211683
     },
     "data/companion-approval-final.json": {
       "bytes": 34365
@@ -479,28 +479,28 @@
       "bytes": 985
     },
     "data/hud-bundle.json": {
-      "bytes": 648882
+      "bytes": 690807
     },
     "data/lore-cards.json": {
       "bytes": 5087
     },
     "data/opening-bundle.json": {
-      "bytes": 933529
+      "bytes": 1491013
     },
     "data/progression-rules.json": {
-      "bytes": 406881
+      "bytes": 474175
     },
     "data/r22a-provisional-rulings.json": {
       "bytes": 10449
     },
     "data/race-mechanics.json": {
-      "bytes": 154668
+      "bytes": 110776
     },
     "runtime/campaign-encounters-r2.js": {
       "bytes": 5403
     },
     "runtime/progression-runtime.js": {
-      "bytes": 1253815
+      "bytes": 1537810
     },
     "runtime/story-reader.css": {
       "bytes": 85348
@@ -509,25 +509,34 @@
       "bytes": 27515
     },
     "ui/choice-bar.js": {
-      "bytes": 119041
+      "bytes": 184298
     },
     "ui/opening-wizard.css": {
-      "bytes": 54256
+      "bytes": 54564
     },
     "ui/opening-wizard.js": {
-      "bytes": 543119
+      "bytes": 667215
     },
     "ui/shared.css": {
       "bytes": 3920
     },
     "ui/status-hud.css": {
-      "bytes": 55468
+      "bytes": 61220
     },
     "ui/status-hud.js": {
-      "bytes": 684782
+      "bytes": 925758
     },
     "worldbook/worldbook-bundle.json": {
-      "bytes": 2881673
+      "bytes": 2824135
+    },
+    "data/rc1-spells.json": {
+      "bytes": 83597
+    },
+    "data/rc1-repairs-companions.json": {
+      "bytes": 10637
+    },
+    "data/rc1-repairs-spells.json": {
+      "bytes": 61946
     }
   }
 }

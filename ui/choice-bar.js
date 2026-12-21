@@ -180,6 +180,7 @@ function compactRaceCatalog(raceGroups) {
   }
   return raceGroups.flatMap(group => (group?.items ?? []).map(item => ({
     name: item.name,
+    ancestryId:item.ancestryId,origin:item.origin,subraceIds:item.subraceIds??{},
     source: item.source ?? '',
     summary: item.summary ?? '',
     subraces: Array.isArray(item.subraces) ? item.subraces : [],
@@ -392,7 +393,7 @@ function racialCantripHint(raceValue, subraceValue = '') {
   return '当前种族含额外 1 个种族戏法名额（切至「戏法」分类可挑选）';
 }
 
-function racialProficiencyGrants(raceValue) {
+function legacyRacialProficiencyGrants(raceValue) {
   const { baseRace, baseSubrace, tags } = parseAncestry(raceValue);
   const weapons = new Set();
   const armor = new Set();
@@ -446,7 +447,63 @@ function racialMechanicalHighlights(actor) {
   return items;
 }
 
+
+const bg3KhSkills=['运动','体操','巧手','隐匿','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','求生','欺瞒','威吓','表演','游说'];
+const bg3KhTools=['炼金工具','酿酒工具','书法工具','木匠工具','制图工具','鞋匠工具','厨师用具','玻璃匠工具','珠宝匠工具','皮革匠工具','石匠工具','画家用具','陶匠工具','铁匠工具','修补匠工具','织布工具','木雕工具','易容工具','伪造工具','草药工具','导航工具','制毒工具','盗贼工具','骰子套组','纸牌套组','长笛','鲁特琴','鼓','里拉琴','号角','诗琴','维奥尔琴'];
+const bg3KhAbilities={INT:'智力',WIS:'感知',CHA:'魅力'};
+const bg3KhCantrips={"fire_bolt":{"name":"火焰箭"},"ray_of_frost":{"name":"冷冻射线"},"mage_hand":{"name":"法师之手"},"minor_illusion":{"name":"初级幻影"},"guidance":{"name":"神导术"},"sacred_flame":{"name":"圣火术"},"thaumaturgy":{"name":"奇术"},"friends":{"name":"交友术"},"shillelagh":{"name":"橡棍术"},"produce_flame":{"name":"燃火术"},"thorn_whip":{"name":"荆棘之鞭"},"bone_chill":{"name":"冻寒之触"},"booming_blade":{"name":"轰鸣剑（TCE）"},"prestidigitation":{"name":"魔法伎俩"},"green_flame_blade":{"name":"翠炎剑（TCE）"},"poison_spray":{"name":"毒气喷溅"},"light_cantrip":{"name":"光亮术"},"shocking_grasp":{"name":"电爪"},"toll_the_dead":{"name":"亡者丧钟（XGE）"},"mending":{"name":"修复术"},"mind_sliver":{"name":"心灵鞭挞（TCE）"},"druidcraft":{"name":"德鲁伊伎俩"}};
+function bg3KhIdentity(value){return /^(?:科拉瓦(?:[（(]艾伯伦[）)])?|dnd5e_khoravar)$/u.test(String(value??'').trim());}
+function bg3KhInitial(race,pick){
+  if(!bg3KhIdentity(race)||!Object.hasOwn(bg3KhAbilities,pick?.khAbility??''))return null;
+  const choice=String(pick.khTraining??'');
+  const i=choice.indexOf(':'); if(i<0)return null;
+  const k=choice.slice(0,i),label=choice.slice(i+1);
+  if(!(k==='skill'?bg3KhSkills:k==='tool'?bg3KhTools:[]).includes(label))return null;
+  return {施法属性:pick.khAbility,熟练类别:k,熟练:label,戏法:'friends'};
+}
+function bg3KhState(a){
+ const r=a?.科拉瓦传承;
+ if(!bg3KhIdentity(a?.种族)||!r||!Object.hasOwn(bg3KhCantrips,r.戏法))return null;
+ return bg3KhInitial(a.种族,{khAbility:r.施法属性,khTraining:r.熟练类别+':'+r.熟练})?r:null;
+}
+function bg3KhTraining(a,k){
+ const s=bg3KhState(a);return s?.熟练类别===k?[s.熟练]:[];
+}
+function bg3KhRest(a,day){
+ const s=bg3KhState(a);return s&&Number.isInteger(day)&&day>0&&s.可更换日!==day?{...a,科拉瓦传承:{...s,可更换日:day,已改戏法:false,已改熟练:false}}:a;
+}
+function bg3KhSwap(a,day,key,v){
+ const s=bg3KhState(a);
+ if(!s||!Number.isInteger(day)||day<1||s.可更换日!==day)return a;
+ if(key==='spell'&&!s.已改戏法&&s.戏法!==v&&Object.hasOwn(bg3KhCantrips,v))return {...a,科拉瓦传承:{...s,戏法:v,已改戏法:true}};
+ if(key==='training'&&!s.已改熟练){
+  const next=bg3KhInitial(a.种族,{khAbility:s.施法属性,khTraining:v});
+  if(next&&(next.熟练!==s.熟练||next.熟练类别!==s.熟练类别))return {...a,科拉瓦传承:{...s,熟练类别:next.熟练类别,熟练:next.熟练,已改熟练:true}};
+ }
+ return a;
+}
+function bg3KhRows(a){
+ const s=bg3KhState(a);if(!s)return null;
+ const ability=bg3KhAbilities[s.施法属性], item=bg3KhCantrips[s.戏法];
+ const score=typeof gearAbility==='function'?gearAbility(a,ability):a.六维属性?.[ability]??10;
+ const bonus=2+Math.floor((Math.max(1,Math.min(20,Number(a.等级)||1))-1)/4)+Math.floor((score-10)/2);
+ const spellBonus=typeof equippedBonuses==='function'?equippedBonuses(a).spell??0:0;
+ const dcBonus=typeof gear13Dynamic==='function'?gear13Dynamic(a).spellDC??0:0;
+ return [{name:item.name,level:1,ability,isSpell:true,unlimited:true,wow:false,hit:bonus+spellBonus,dc:8+bonus+dcBonus,khoravar:true,
+          detail:'精类赠礼，不占职业戏法配额。'}];
+}
+function bg3KhDescription(a){
+ if(!bg3KhIdentity(a?.种族))return null;
+ const s=bg3KhState(a);
+ if(!s)return ['科拉瓦旧角色：保留此前实际获得的熟练、法术及桌面裁定，不自动转换为 2025 版。'];
+ return ['科拉瓦（2025）：中型类人生物，30 尺步行，60 尺黑暗视觉；防止或解除魅惑的豁免具有优势。',
+  '当前种族额外'+(s.熟练类别==='skill'?'技能':'工具')+'熟练：'+s.熟练+'；不追加武器、护甲或另一类熟练。长休后可以替换。',
+  '抗昏睡（DM 裁定）：将一次防止或解除昏迷的失败豁免改为成功，再使用前需完成 1d4 次长休。不等同于魔法睡眠免疫。'];
+}
+
+
 function racialPromptSummary(actor, raceCatalog = configuredRaceCatalog) {
+  const kh=bg3KhDescription(actor);if(kh)return [...kh,...(typeof bg3Race!=="undefined"?bg3Race.prompt(actor):[])].join(" ｜ ");
   const raceValue = String(actor?.种族 ?? '').trim();
   if (!raceValue || /^(?:待定|未知)$/.test(raceValue)) return '';
   const resolved = resolveRacialCatalogEntry(raceValue, '', raceCatalog);
@@ -549,6 +606,7 @@ function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
   if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
+  if (name === "守望者" && subclass === "龙血后裔" && career.等级 >= 3) return "third";
   return rules.classProgression[name]?.casterType;
 }
 
@@ -907,6 +965,14 @@ const martialTraining = ['简易武器','军用武器'];
 const wizardTraining = ['匕首','飞镖','投石索','长棍','轻弩'];
 const martialLiteTraining = ['简易武器','手弩','长剑','细剑','短剑'];
 const gearClassTraining = {
+  "守望者":[["简易武器","军用武器"],["轻甲","中甲","盾牌","重甲"],["军用武器"],["轻甲","中甲","盾牌"]],
+  "督军":[["简易武器"],["轻甲","中甲"],[],["轻甲","中甲"]],
+  "调查员":[["简易武器","军用武器"],["轻甲"],["军用武器"],["轻甲"]],
+  "殉道者":[["简易武器","军用武器"],["轻甲","盾牌"],[],["轻甲","盾牌"]],
+  "女巫":[["简易武器"],["轻甲"],[],["轻甲"]],
+  "炼金术士":[["简易武器","炸弹"],["轻甲"],[],["轻甲"]],
+  "药剂师":[["简易武器","短剑","手弩"],["轻甲","中甲"],[],["轻甲"]],
+  "猎鸥":[["简易武器","军用武器"],["轻甲","中甲","盾牌"],["军用武器"],["轻甲","中甲","盾牌"]],
   战士:[martialTraining,heavyProtection,martialTraining,shieldProtection],
   圣武士:[martialTraining,heavyProtection,martialTraining,shieldProtection],
   游侠:[martialTraining,shieldProtection,martialTraining,shieldProtection],
@@ -923,9 +989,13 @@ const gearClassTraining = {
   地狱骑士:[martialTraining,shieldProtection,martialTraining,shieldProtection],
   灵能师:[['简易武器'],[],[],[]],
   死灵领主:[['简易武器'],[],[],[]],
-  枪手:[['简易武器','火器'],lightProtection,['火器'],[]],
+  枪手:[['简易武器','军用远程武器','火器'],lightProtection,['军用远程武器','火器'],[]],
 };
 const gearSubclassTraining = {
+  "督军":{"指挥官风范":[1,["军用武器"],["重甲","盾牌"]],"酋长风范":[1,["军用武器"],["盾牌"]],"贵族风范":[1,["长剑","细剑"],[]],"头狼风范":[1,["军用武器"],[]],"完人风范":[1,["军用武器"],["重甲","盾牌"]],"恐惧领主风范":[1,[],["重甲"]]},
+  "调查员":{"驱魔人":[3,[],["中甲","盾牌"]]},
+  "女巫":{"钢铁魔法":[3,["战斧","连枷","长剑","晨星锤","细剑","弯刀","短剑","三叉戟","战锤","鞭","吹箭筒","手弩","网"],["中甲","盾牌"]]},
+  "药剂师":{"驱邪师":[1,[],["重甲"]]},
   邪术师:{
     咒剑宗主:[1,martialTraining,shieldProtection],
   },
@@ -937,7 +1007,8 @@ const gearSubclassTraining = {
   },
   吟游诗人:{剑刃学院:[3,['弯刀'],['中甲']], 勇气学院:[3,martialTraining,['中甲','盾牌']]},
   奇械师:{装甲师:[3,[],['重甲']], 战地匠师:[3,martialTraining,[]]},
-  地狱骑士:{痛苦骑士:[3,[],['重甲']]},
+  地狱骑士:{痛苦骑士:[3,[],['重甲']], 恐惧屠戮者:[3,[],['重甲']]},
+  死灵领主:{噬魂使:[3,[],['中甲']]},
 };
 function gearRuleKey(value) {
   return String(value ?? '').split(/[（(]/u)[0].trim();
@@ -950,58 +1021,235 @@ function applyAncestryTraining(value, weapons, protection) {
 
 // Derived from canonical MVU actor fields; old saves need no write or migration.
 // 职业等级 uses insertion order (original career first, new careers appended).
-function equipmentTraining(actor, companionName) {
-  const weapons = new Set();
-  const protection = new Set();
-  const add = (weaponGrants=[],armorGrants=[]) => {
-    weaponGrants.forEach(name=>weapons.add(name));
-    armorGrants.forEach(name=>protection.add(name));
+function prof13ReadLabels(raw){return new Set(Array.isArray(raw)?raw.filter(x=>typeof x==='string'&&x.trim()):typeof raw==='string'?raw.split(/[、，,]/u).map(x=>x.trim()).filter(Boolean):[]);}
+
+function prof13Norm(value){return String(value??'').normalize('NFKC').trim();}
+function prof13WeaponFamily(value){
+  const name=prof13Norm(value);
+  return ({镰剑:'长剑',寇佩什:'长剑',科佩什:'长剑',Khopesh:'长剑',khopesh:'长剑',
+    标枪:'投枪',Javelin:'投枪',javelin:'投枪',长矛:'矛',长枪:'矛',长柄刀:'戟',长戟:'戟',战戟:'戟'})[name]??name;
+}
+function prof13RaceInput(value,selection){
+  const raw=prof13Norm(value), selected=selection&&typeof selection==='object'?selection:null;
+  const ancestryId=prof13Norm(selected?.ancestryId??selected?.id);
+  const subId=prof13Norm(selected?.subraceId);
+  const origin=prof13Norm(selected?.origin??selected?.source);
+  const rows=typeof configuredRaceCatalog!=='undefined'?configuredRaceCatalog:[];
+  let exact=rows.find(e=>ancestryId&&prof13Norm(e.ancestryId)===ancestryId);
+  if(!exact&&!ancestryId)exact=rows.find(e=>prof13Norm(e.name)===raw||prof13Norm(e.ancestryId)===raw);
+  if(!exact&&!ancestryId&&raw){
+    exact=[...rows].sort((a,b)=>String(b.name??'').length-String(a.name??'').length)
+      .find(e=>raw.startsWith(prof13Norm(e.name)+'(')&&raw.endsWith(')'));
+    if(!exact)exact=rows.find(e=>Object.values(e.subraceIds??{}).map(prof13Norm).includes(raw));
+  }
+  const structuralId=ancestryId||prof13Norm(exact?.ancestryId)||raw;
+  const azeroth=origin==='azeroth'||exact?.origin==='azeroth'||/^wow_(?:sub_)?[a-z][a-z0-9_]*$/u.test(structuralId)||
+    /^wow_(?:sub_)?[a-z][a-z0-9_]*$/u.test(subId)||/\(艾泽拉斯\)/u.test(raw)||(typeof wowIdentity==='function'&&Boolean(wowIdentity(raw)));
+  if(azeroth)return {kind:'azeroth',label:exact?.name??String(value??''),value:raw,uncertain:false};
+  const khenra=structuralId==='ps_khenra'||(!ancestryId&&!exact&&['肯拉','肯拉(阿芒凯)'].includes(raw));
+  if(khenra)return {kind:'khenra',label:'肯拉（阿芒凯）',value:raw,uncertain:false};
+  if(ancestryId&&!exact)return {kind:'unknown',label:String(value??''),value:'',uncertain:true};
+  if(exact){
+    const possibleSub=prof13Norm(selected?.subrace)||Object.entries(exact.subraceIds??{}).find(([,id])=>id===subId||prof13Norm(id)===raw)?.[0];
+    const exactName=prof13Norm(exact.name);
+    return {kind:'legacy',label:selected?.name??String(value??exact.name),value:possibleSub
+      ? exact.name+'（'+possibleSub+'）':raw!==exactName&&raw.startsWith(exactName+'(')?String(value??''):exact.name,uncertain:false};
+  }
+  // Historical saves may contain the original complete display string, not stable fields.
+  const known=raw===prof13Norm('人类（标准人类）')||raw===prof13Norm('人类（变体人类）')||Boolean(resolveRacialCatalogEntry(value));
+  return {kind:'legacy',value:known||!rows.length?value:'',label:String(value??''),uncertain:!known};
+}
+const bg3Rc1RaceTraining={"fr-star-elf":{"weapons":["细剑","短弓"]},"fr-azer":{"weapons":["战锤","轻锤"],"tools":["铁匠工具"]}};
+
+function bg3Rc1RaceExtras(value,selection,resolved){
+ if(resolved?.kind==='azeroth'||resolved?.kind==='unknown')return null;
+ const exact=String(selection?.ancestryId??selection?.id??'');
+ const rows=typeof configuredRaceCatalog!=='undefined'?configuredRaceCatalog:[];
+ const flat=rows.flatMap(r=>r?.items??[r]);
+ const wire=flat.find(r=>Object.hasOwn(bg3Rc1RaceTraining,r?.ancestryId)&&[r.name,r.ancestryId].some(n=>prof13Norm(n)===prof13Norm(value)));
+ const id=Object.hasOwn(bg3Rc1RaceTraining,exact)&&wire?.ancestryId===exact?exact:wire?.ancestryId;
+ return id?bg3Rc1RaceTraining[id]:null;
+}
+function racialProficiencyGrants(raceValue,selection){
+  const resolved=prof13RaceInput(raceValue,selection);
+  if(resolved.kind==='azeroth'||resolved.kind==='unknown')return {weapons:[],armor:[],...resolved};
+  if(resolved.kind==='khenra')return {weapons:['长剑','矛','投枪'],armor:[],...resolved};
+  const carry=legacyRacialProficiencyGrants(resolved.value);
+  const added=bg3Rc1RaceExtras(raceValue,selection,resolved);
+  if(added)return {...resolved,weapons:[...new Set([...carry.weapons,...added.weapons].map(prof13WeaponFamily))],armor:[...new Set(carry.armor)],tools:added.tools??[],label:resolved.label+" · 本卡适配"};
+  return {...resolved,weapons:[...new Set(carry.weapons.map(prof13WeaponFamily))],armor:[...new Set(carry.armor)]};
+}
+const bg3WowCareerThemes=Object.freeze([{"id":"death-knight","label":"死亡骑士","career":"圣武士","priority":"P0"},{"id":"demon-hunter","label":"恶魔猎手","career":"游侠","priority":"P0"},{"id":"evoker","label":"唤魔师","career":"术士","priority":"P0"},{"id":"paladin","label":"圣骑士","career":"圣武士","priority":"P0"},{"id":"priest","label":"牧师","career":"牧师","priority":"P0"},{"id":"shaman","label":"萨满祭司","career":"野蛮人","priority":"P0"},{"id":"rogue","label":"潜行者","career":"游荡者","priority":"P1"},{"id":"monk","label":"武僧","career":"武僧","priority":"P1"},{"id":"hunter","label":"猎人","career":"游侠","priority":"P1"},{"id":"druid","label":"德鲁伊","career":"德鲁伊","priority":"P1"},{"id":"warrior","label":"战士","career":"战士","priority":"P1"},{"id":"warlock","label":"术士（Warlock）","career":"邪术师","priority":"P1"},{"id":"mage","label":"法师","career":"法师","priority":"P1"}]);
+const bg3WowCareerRoutes=Object.freeze([{"id":"death-knight-blood","theme":"death-knight","themeLabel":"死亡骑士","label":"鲜血","career":"圣武士","priority":"P0","anchorUid":5302,"anchorName":"黑锋之誓 · 死亡骑士（D&D×WoW 2026）","uid":5302,"variant":"blood","unlockLevel":3,"earlyLevel":1},{"id":"death-knight-frost","theme":"death-knight","themeLabel":"死亡骑士","label":"冰霜","career":"圣武士","priority":"P0","anchorUid":5302,"anchorName":"黑锋之誓 · 死亡骑士（D&D×WoW 2026）","uid":5302,"variant":"frost","unlockLevel":3,"earlyLevel":1},{"id":"death-knight-unholy","theme":"death-knight","themeLabel":"死亡骑士","label":"邪恶","career":"圣武士","priority":"P0","anchorUid":5302,"anchorName":"黑锋之誓 · 死亡骑士（D&D×WoW 2026）","uid":5302,"variant":"unholy","unlockLevel":3,"earlyLevel":1},{"id":"demon-hunter-devourer","theme":"demon-hunter","themeLabel":"恶魔猎手","label":"噬灭","career":"游侠","priority":"P0","anchorUid":5318,"anchorName":"恶魔猎手（D&D×WoW 2026）","uid":5318,"variant":"devourer","unlockLevel":3,"earlyLevel":1},{"id":"demon-hunter-havoc","theme":"demon-hunter","themeLabel":"恶魔猎手","label":"浩劫","career":"游侠","priority":"P0","anchorUid":5318,"anchorName":"恶魔猎手（D&D×WoW 2026）","uid":5318,"variant":"havoc","unlockLevel":3,"earlyLevel":1},{"id":"demon-hunter-vengeance","theme":"demon-hunter","themeLabel":"恶魔猎手","label":"复仇","career":"游侠","priority":"P0","anchorUid":5318,"anchorName":"恶魔猎手（D&D×WoW 2026）","uid":5318,"variant":"vengeance","unlockLevel":3,"earlyLevel":1},{"id":"evoker-augmentation","theme":"evoker","themeLabel":"唤魔师","label":"增辉","career":"术士","priority":"P0","anchorUid":5037,"anchorName":"龙族血脉","uid":5037,"variant":"augmentation","unlockLevel":3,"earlyLevel":null},{"id":"evoker-devastation","theme":"evoker","themeLabel":"唤魔师","label":"湮灭","career":"术士","priority":"P0","anchorUid":5037,"anchorName":"龙族血脉","uid":5037,"variant":"devastation","unlockLevel":3,"earlyLevel":null},{"id":"evoker-preservation","theme":"evoker","themeLabel":"唤魔师","label":"恩护","career":"术士","priority":"P0","anchorUid":5037,"anchorName":"龙族血脉","uid":5037,"variant":"preservation","unlockLevel":3,"earlyLevel":null},{"id":"paladin-holy","theme":"paladin","themeLabel":"圣骑士","label":"神圣","career":"圣武士","priority":"P0","anchorUid":5303,"anchorName":"圣光之誓 · 神圣骑士（D&D×WoW 2026）","uid":5303,"variant":"holy","unlockLevel":3,"earlyLevel":null},{"id":"paladin-protection","theme":"paladin","themeLabel":"圣骑士","label":"防护","career":"圣武士","priority":"P0","anchorUid":5023,"anchorName":"奉献之誓","uid":5023,"variant":"protection","unlockLevel":3,"earlyLevel":null},{"id":"paladin-retribution","theme":"paladin","themeLabel":"圣骑士","label":"惩戒","career":"圣武士","priority":"P0","anchorUid":5026,"anchorName":"复仇之誓","uid":5026,"variant":"retribution","unlockLevel":3,"earlyLevel":null},{"id":"priest-discipline","theme":"priest","themeLabel":"牧师","label":"戒律","career":"牧师","priority":"P0","anchorUid":5305,"anchorName":"戒律领域（D&D×WoW 2026）","uid":5305,"variant":"discipline","unlockLevel":3,"earlyLevel":null},{"id":"priest-holy","theme":"priest","themeLabel":"牧师","label":"神圣","career":"牧师","priority":"P0","anchorUid":5009,"anchorName":"生命领域","uid":5009,"variant":"holy","unlockLevel":3,"earlyLevel":null},{"id":"priest-shadow","theme":"priest","themeLabel":"牧师","label":"暗影","career":"牧师","priority":"P0","anchorUid":5192,"anchorName":"暗影领域（D&D×WoW 2026）","uid":535001,"variant":"shadow","unlockLevel":3,"earlyLevel":null},{"id":"shaman-elemental","theme":"shaman","themeLabel":"萨满祭司","label":"元素","career":"野蛮人","priority":"P0","anchorUid":5313,"anchorName":"元素道途 · 元素萨满","uid":5313,"variant":"elemental","unlockLevel":3,"earlyLevel":null},{"id":"shaman-enhancement","theme":"shaman","themeLabel":"萨满祭司","label":"增强","career":"野蛮人","priority":"P0","anchorUid":5091,"anchorName":"灵卫道途 · 增强萨满（本卡改编）","uid":5091,"variant":"enhancement","unlockLevel":3,"earlyLevel":null},{"id":"shaman-restoration","theme":"shaman","themeLabel":"萨满祭司","label":"恢复","career":"野蛮人","priority":"P0","anchorUid":5002,"anchorName":"世界树道途（PHB 2024）","uid":5002,"variant":"restoration","unlockLevel":3,"earlyLevel":null},{"id":"rogue-assassination","theme":"rogue","themeLabel":"潜行者","label":"奇袭","career":"游荡者","priority":"P1","anchorUid":5032,"anchorName":"刺客","uid":5032,"variant":"assassination","unlockLevel":3,"earlyLevel":null},{"id":"rogue-outlaw","theme":"rogue","themeLabel":"潜行者","label":"狂徒","career":"游荡者","priority":"P1","anchorUid":5251,"anchorName":"浪客/剑客（XGE）","uid":535002,"variant":"outlaw","unlockLevel":3,"earlyLevel":null},{"id":"rogue-subtlety","theme":"rogue","themeLabel":"潜行者","label":"敏锐","career":"游荡者","priority":"P1","anchorUid":5033,"anchorName":"魂刃（TCE）","uid":5033,"variant":"subtlety","unlockLevel":3,"earlyLevel":null},{"id":"monk-brewmaster","theme":"monk","themeLabel":"武僧","label":"酒仙","career":"武僧","priority":"P1","anchorUid":5094,"anchorName":"秘酿宗 · 酒仙（本卡改编）","uid":5094,"variant":"brewmaster","unlockLevel":3,"earlyLevel":null},{"id":"monk-mistweaver","theme":"monk","themeLabel":"武僧","label":"织雾","career":"武僧","priority":"P1","anchorUid":5021,"anchorName":"慈悲宗（TCE）","uid":5021,"variant":"mistweaver","unlockLevel":3,"earlyLevel":null},{"id":"monk-windwalker","theme":"monk","themeLabel":"武僧","label":"踏风","career":"武僧","priority":"P1","anchorUid":5295,"anchorName":"散打宗","uid":5295,"variant":"windwalker","unlockLevel":3,"earlyLevel":null},{"id":"hunter-beast-mastery","theme":"hunter","themeLabel":"猎人","label":"野兽控制","career":"游侠","priority":"P1","anchorUid":5027,"anchorName":"驯兽师","uid":5027,"variant":"beast-mastery","unlockLevel":3,"earlyLevel":null},{"id":"hunter-marksmanship","theme":"hunter","themeLabel":"猎人","label":"射击","career":"游侠","priority":"P1","anchorUid":5030,"anchorName":"猎人","uid":5030,"variant":"marksmanship","unlockLevel":3,"earlyLevel":null},{"id":"hunter-survival","theme":"hunter","themeLabel":"猎人","label":"生存","career":"游侠","priority":"P1","anchorUid":5027,"anchorName":"驯兽师","uid":5027,"variant":"survival","unlockLevel":3,"earlyLevel":null},{"id":"druid-balance","theme":"druid","themeLabel":"德鲁伊","label":"平衡","career":"德鲁伊","priority":"P1","anchorUid":5016,"anchorName":"星辰结社（TCE）","uid":5016,"variant":"balance","unlockLevel":3,"earlyLevel":null},{"id":"druid-feral","theme":"druid","themeLabel":"德鲁伊","label":"野性","career":"德鲁伊","priority":"P1","anchorUid":5014,"anchorName":"月亮结社","uid":5014,"variant":"feral","unlockLevel":3,"earlyLevel":null},{"id":"druid-guardian","theme":"druid","themeLabel":"德鲁伊","label":"守护","career":"德鲁伊","priority":"P1","anchorUid":5014,"anchorName":"月亮结社","uid":5014,"variant":"guardian","unlockLevel":3,"earlyLevel":null},{"id":"druid-restoration","theme":"druid","themeLabel":"德鲁伊","label":"恢复","career":"德鲁伊","priority":"P1","anchorUid":5013,"anchorName":"大地结社","uid":5013,"variant":"restoration","unlockLevel":3,"earlyLevel":null},{"id":"warrior-arms","theme":"warrior","themeLabel":"战士","label":"武器","career":"战士","priority":"P1","anchorUid":5017,"anchorName":"战斗大师","uid":5017,"variant":"arms","unlockLevel":3,"earlyLevel":null},{"id":"warrior-fury","theme":"warrior","themeLabel":"战士","label":"狂怒","career":"战士","priority":"P1","anchorUid":5018,"anchorName":"冠军勇士","uid":5018,"variant":"fury","unlockLevel":3,"earlyLevel":null},{"id":"warrior-protection","theme":"warrior","themeLabel":"战士","label":"防护","career":"战士","priority":"P1","anchorUid":5017,"anchorName":"战斗大师","uid":5017,"variant":"protection","unlockLevel":3,"earlyLevel":null},{"id":"warlock-affliction","theme":"warlock","themeLabel":"术士（Warlock）","label":"痛苦","career":"邪术师","priority":"P1","anchorUid":5044,"anchorName":"旧日支配者","uid":5044,"variant":"affliction","unlockLevel":3,"earlyLevel":null},{"id":"warlock-demonology","theme":"warlock","themeLabel":"术士（Warlock）","label":"恶魔学识","career":"邪术师","priority":"P1","anchorUid":5043,"anchorName":"邪魔宗主","uid":5043,"variant":"demonology","unlockLevel":3,"earlyLevel":null},{"id":"warlock-destruction","theme":"warlock","themeLabel":"术士（Warlock）","label":"毁灭","career":"邪术师","priority":"P1","anchorUid":5043,"anchorName":"邪魔宗主","uid":5043,"variant":"destruction","unlockLevel":3,"earlyLevel":null},{"id":"mage-arcane","theme":"mage","themeLabel":"法师","label":"奥术","career":"法师","priority":"P1","anchorUid":5047,"anchorName":"塑能学派","uid":5047,"variant":"arcane","unlockLevel":3,"earlyLevel":null},{"id":"mage-fire","theme":"mage","themeLabel":"法师","label":"火焰","career":"法师","priority":"P1","anchorUid":5047,"anchorName":"塑能学派","uid":5047,"variant":"fire","unlockLevel":3,"earlyLevel":null},{"id":"mage-frost","theme":"mage","themeLabel":"法师","label":"冰霜","career":"法师","priority":"P1","anchorUid":5047,"anchorName":"塑能学派","uid":5047,"variant":"frost","unlockLevel":3,"earlyLevel":null}]);
+const bg3WowCareerRoutesById=Object.freeze(Object.fromEntries(bg3WowCareerRoutes.map(row=>[row.id,row])));
+
+// This source is included once with the canonical route registry in each consumer.
+const bg3Wow13Own=(x,k)=>x&&typeof x==='object'&&typeof k==='string'&&Object.hasOwn(x,k)?x[k]:undefined;
+function bg3Wow13ExactLabel(s){return typeof s==='string'?s.normalize('NFKC').replace(/\s+/gu,' ').trim():'';}
+function bg3Wow13RouteClaim(actor,klass) {
+  const claim=bg3Wow13Own(actor?.魔兽职业路线,klass);
+  if(claim?.来源!=='azeroth')return null;
+  const route=bg3Wow13Own(bg3WowCareerRoutesById,claim.路线ID);
+  if(!route||route.career!==klass||route.uid!==claim.子职UID||route.variant!==claim.变体)return null;
+  return {claim,route};
+}
+function bg3Wow13Active(actor,klass,routeId,minimum=1){
+  const info=bg3Wow13RouteClaim(actor,klass);
+  const row=bg3Wow13Own(actor?.职业等级,klass), level=row?.等级;
+  if(!info||!Number.isSafeInteger(level)||level<minimum||level>20||(routeId&&info.route.id!==routeId))return null;
+  const {route,claim}=info;
+  if(level<route.unlockLevel){
+    if(!route.earlyLevel||claim.早期承诺!==true||level<route.earlyLevel)return null;
+    // Choosing a route early is never an early subclass unlock. Honor a conflicting
+    // concrete subclass by failing closed, even on a manually edited legacy card.
+    const earlyName=bg3Wow13ExactLabel(row.子职);
+    return (!earlyName||/^(?:无|未选择|未解锁|待定|待选择)$/u.test(earlyName)||
+      earlyName===bg3Wow13ExactLabel(route.anchorName)||earlyName===bg3Wow13ExactLabel(route.displayName))?route:null;
+  }
+  const actual=bg3Wow13ExactLabel(row.子职);
+  if(!actual)return null;
+  if(actual===bg3Wow13ExactLabel(route.anchorName)||actual===bg3Wow13ExactLabel(route.displayName))return route;
+  // Only use the released, class-qualified alias-to-UID table when available.
+  // Matching a word such as 暗影 or 增强 is never sufficient.
+  if(typeof bg3R22aRuleIndex!=='undefined'){
+    const exact=bg3Wow13Own(bg3R22aRuleIndex.subs,klass+'::'+row.子职.trim());
+    if(exact&&[route.anchorUid,route.uid].includes(exact.id))return route;
+  }
+  return null;
+}
+function bg3Wow13PreserveRouteActor(next,prior) {
+  if(!next||typeof next!=='object')return next;
+  const keep=prior?.魔兽职业路线;
+  if(keep===next.魔兽职业路线)return next;
+  const {魔兽职业路线:_proposal,...actor}=next;
+  return keep?{...actor,魔兽职业路线:keep}:actor;
+}
+function bg3Wow13ProtectRouteClaims(state,prior){
+  if(!state?.主角||!prior?.主角)return state;
+  return {...state,主角:bg3Wow13PreserveRouteActor(state.主角,prior.主角),
+    同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([n,a])=>[n,bg3Wow13PreserveRouteActor(a,bg3Wow13Own(prior.同伴档案,n))]))};
+}
+function bg3Wow13PhysicalActors(state) {
+  const p=state?.主角?[[state.主角.姓名??'主角',state.主角]]:[];
+  return [...p,...Object.entries(state?.同伴档案??{}).filter(([,a])=>a?.位置==='在队'&&!/死亡|阵亡|永久离队/u.test(a?.状态??''))];
+}
+function bg3Wow13ConfirmedRoutes(state) {
+  return bg3Wow13PhysicalActors(state).flatMap(([name,a])=>Object.keys(a.魔兽职业路线??{}).map(klass=>{
+    const route=bg3Wow13Active(a,klass);
+    return route?{name,route,level:a.职业等级[klass].等级}:null;
+  }).filter(Boolean));
+}
+
+
+const bg3ThirdpartyRuleRank=Object.freeze({"5297":1,"5298":1,"5304":2,"5324":2,"5325":2});
+function bg3ThirdpartyAdapted(a){return a?.第三方子职口径==='stage24';}
+function bg3ThirdpartyActorGate(a,uid,baseline){
+  return bg3ThirdpartyAdapted(a)&&Object.hasOwn(bg3ThirdpartyRuleRank,uid)?3:baseline;
+}
+function bg3ThirdpartySceneActor(next,prior){
+  if(!next||typeof next!=='object'||next.第三方子职口径===prior?.第三方子职口径)return next;
+  const {第三方子职口径:_proposal,...actor}=next;
+  return bg3ThirdpartyAdapted(prior)?{...actor,第三方子职口径:'stage24'}:actor;
+}
+function bg3ThirdpartyScene(state,prior){
+  if(!state?.主角||!prior?.主角)return state;
+  return {...state,主角:bg3ThirdpartySceneActor(state.主角,prior.主角),
+    同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([n,a])=>[n,
+    bg3ThirdpartySceneActor(a,prior.同伴档案&&Object.hasOwn(prior.同伴档案,n)?prior.同伴档案[n]:undefined)]))};
+}
+function bg3B12AncillaryTraining(actor,race,skills,tools){
+ const skillSet=new Set(skills), toolSet=new Set([...tools,...(race?.tools??[])]), rows=new Map();
+ const k0=(x)=>String(x??"").replace(/（专精）$/u,"");
+ const allowed=new Set(["种族","亚种","出身","初始职业","后续兼职","子职","职业专精","专长","来源待定"]);
+ const add=(kind,label,field,value)=>{const key=kind+"|"+label;const r=rows.get(key)??{kind,label,skills:new Set(),tools:new Set(),weapons:[],protection:[]};r[field].add(value);rows.set(key,r);};
+ for(const x of Array.isArray(actor?.能力来源?.entries)?actor.能力来源.entries:[]){if(!allowed.has(x?.kind)||!["技能熟练","工具熟练"].includes(x.field)||typeof x.name!=="string")continue;const field=x.field==="技能熟练"?"skills":"tools";const actual=[...(field==="skills"?skillSet:toolSet)].find(t=>k0(t)===k0(x.name));if(actual)add(x.kind,x.kind+"记录",field,actual);}
+ for(const x of race?.tools??[])add("种族",race.label,"tools",x);
+ for(const x of bg3KhTraining(actor,"skill"))add("种族","科拉瓦", "skills",x);
+ for(const x of bg3KhTraining(actor,"tool"))add("种族","科拉瓦", "tools",x);
+ const stamp=actor?.艾泽拉斯起源, raw=String(actor?.种族??"").normalize("NFKC");
+ const mech=(typeof wowIdentity==="function"&&wowIdentity(actor?.种族)?.r?.id==="wow_mechagnome")||["wow_mechagnome","机械侏儒","机械侏儒(艾泽拉斯)","机械侏儒(Mechagnome · D&D×WoW)"].includes(raw);
+ if(race.kind==="azeroth"&&mech&&Array.isArray(stamp?.工具熟练)){
+   const valid=stamp.工具熟练.filter(t=>typeof t==="string"&&bg3KhTools.includes(t));if(valid.length===2&&new Set(valid).size===2)for(const t of valid){toolSet.add(t);add("种族","机械侏儒", "tools",t);}
+ }
+ const opt=typeof bg3WowSpeciesOptions==="function"?bg3WowSpeciesOptions(actor):null;
+ for(const x of [...(opt?.fixedSkills??[]),...(opt?.skill?.includes(stamp?.技能熟练)?[stamp.技能熟练]:[])]){
+  skillSet.add(x);add("种族","艾泽拉斯来源","skills",x);
+ }
+ return {skills:[...skillSet],tools:[...toolSet],sources:[...rows.values()].map(r=>({...r,skills:[...r.skills],tools:[...r.tools]}))};
+}
+const bg3Rc1ClassProficiency={"守望者":{"saves":["力量","体质"],"tools":[]},"督军":{"saves":["感知","魅力"],"tools":[]},"调查员":{"saves":["敏捷","智力"],"tools":[]},"殉道者":{"saves":["力量","感知"],"tools":[]},"女巫":{"saves":["感知","魅力"],"tools":["草药工具"]},"炼金术士":{"saves":["敏捷","智力"],"tools":["炼金工具"]},"药剂师":{"saves":["智力","感知"],"tools":[]},"猎鸥":{"saves":["敏捷","智力"],"tools":[]}};
+function equipmentTraining(actor,companionName,selection){
+  const weapons=new Set(), protection=new Set(), sources=[];
+  const add=(kind,label,w=[],p=[],uncertain=false)=>{
+    const w2=[...new Set(w.map(prof13WeaponFamily).filter(Boolean))],p2=[...new Set(p)];
+    for(const x of w2)weapons.add(x);
+    for(const x of p2)protection.add(x);
+    sources.push({kind,label,weapons:w2,protection:p2,uncertain});
   };
-  let complete = false;
-  let hasUnknownCareer = false;
-  Object.entries(actor.职业等级 ?? {}).filter(([,info])=>info?.等级>0).forEach(([career,info],index) => {
-    const name = gearRuleKey(career);
-    const base = Object.hasOwn(gearClassTraining,name) ? gearClassTraining[name] : undefined;
-    if (!base) hasUnknownCareer = true;
-    else {
-      complete = true;
-      add(...(index ? base.slice(2) : base.slice(0,2)));
-    }
-    const subclass = gearRuleKey(info.子职);
-    const upgrades = Object.hasOwn(gearSubclassTraining,name) ? gearSubclassTraining[name] : {};
-    const grant = Object.hasOwn(upgrades,subclass) ? upgrades[subclass] : undefined;
-    if (grant && info.等级 >= grant[0]) add(grant[1],grant[2]);
-  });
-  applyAncestryTraining(actor.种族,weapons,protection);
-  if (actor.原作起源ID === '威尔' || (companionName === '威尔' && actor.来源 === '起源同伴')) weapons.add('细剑');
-  for (const feat of actor.已选专长 ?? []) {
-    switch (gearRuleKey(feat)) {
-      case '轻甲熟练': case '轻度武装': case '轻甲使': add([],['轻甲']); break;
-      case '中甲熟练': case '中度武装': case '中甲使': add([],['中甲','盾牌']); break;
-      case '重甲熟练': case '重度武装': case '重甲使': add([],['重甲']); break;
-      case '枪炮手': case '火枪手': case '枪械专家': add(['火器']); break;
+  const race=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
+  if(race.label)add('种族',race.label+(race.kind==='azeroth'?' · 艾泽拉斯来源':''),race.weapons,race.armor,race.uncertain);
+  let complete=false, hasUnknownCareer=false;
+  const careers=Object.entries(actor?.职业等级??{}).filter(([,info])=>Number.isInteger(info?.等级)&&info.等级>0);
+  for(const [index,[career,info]] of careers.entries()){
+    const name=gearRuleKey(career), subclass=gearRuleKey(info.子职);
+    const base=Object.hasOwn(gearClassTraining,name)?gearClassTraining[name]:null;
+    const lookup=Object.hasOwn(gearSubclassTraining,name)?gearSubclassTraining[name]:null;
+    const g=lookup&&Object.hasOwn(lookup,subclass)?lookup[subclass]:null;
+    if(!base){hasUnknownCareer=true;add(index?'兼职':'首职',career,[],[],true);}
+    else{complete=true;add(index?'兼职':'首职',career,...(index?base.slice(2):base.slice(0,2)));}
+    const isNewHex=subclass==='咒剑宗主'&&name==='邪术师'&&bg3ThirdpartyAdapted(actor);
+    const min=isNewHex?3:g?.[0];
+    if(g&&info.等级>=min&&(!isNewHex||['咒剑宗主','咒剑宗主(XGE)'].includes(String(info.子职??'').normalize('NFKC').trim())))add('子职',subclass,g[1],g[2]);
+  }
+  if(actor?.原作起源ID==='威尔'||companionName==='威尔'&&actor?.来源==='起源同伴')add('起源','威尔',['细剑']);
+  for(const feat of actor?.已选专长??[]){
+    const label=gearRuleKey(feat);
+    switch(label){
+      case '轻甲熟练':case '轻度武装':case '轻甲使':add('专长',label,[],['轻甲']);break;
+      case '中甲熟练':case '中度武装':case '中甲使':add('专长',label,[],['中甲','盾牌']);break;
+      case '重甲熟练':case '重度武装':case '重甲使':add('专长',label,[],['重甲']);break;
+      case '枪炮手':case '火枪手':case '枪械专家':add('专长',label,['火器']);break;
     }
   }
-  return { weapons, protection, complete:complete&&!hasUnknownCareer };
+  const side=bg3B12AncillaryTraining(actor,race,[...prof13ReadLabels(actor?.技能熟练),...bg3KhTraining(actor,"skill")],[...prof13ReadLabels(actor?.工具熟练),...bg3KhTraining(actor,"tool"),...Object.keys(actor?.职业等级??{}).flatMap(name=>bg3Rc1ClassProficiency[name]?.tools??[])]);
+  return {weapons,protection,complete:complete&&!hasUnknownCareer&&!race.uncertain,sources:[...sources,...side.sources],
+    skills:side.skills,tools:side.tools,
+    saves:new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])]),languages:prof13ReadLabels(actor?.语言)};
+}
+function equipmentTrainingView(actor,companionName,selection) {
+  const ancestry=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
+  const effective=equipmentTraining(actor,companionName,selection);
+  const list=(x,f)=>[...x].join('、')||f;
+  const noRace=actor?.种族?'当前规则未登记额外熟练':'待选择种族';
+  const empty=effective.complete?'无':'职业资料待补全';
+  return {ancestry,effective,lines:[
+    '种族额外武器熟练：'+list(ancestry.weapons,noRace),
+    '种族额外护甲与盾牌熟练：'+list(ancestry.armor,noRace),
+    ...effective.sources.filter(x=>x.kind!=='种族'&&!x.skills&&!x.tools).map(x=>x.kind+' · '+x.label+'：武器 '+list(x.weapons,x.uncertain?'资料待补':'无新增')+'；护甲与盾牌 '+list(x.protection,x.uncertain?'资料待补':'无新增')),
+    ...effective.sources.filter(x=>x.skills?.length||x.tools?.length).map(x=>x.kind+' · '+x.label+'：'+[x.skills?.length?'技能 '+x.skills.join('、'):'',x.tools?.length?'工具 '+x.tools.join('、'):''].filter(Boolean).join('；')),
+    '当前武器熟练：'+list(effective.weapons,empty),
+    '当前护甲与盾牌熟练：'+list(effective.protection,empty),
+    ...(!effective.complete?['职业资料未齐，仅列已证实的熟练。']:[])
+  ]};
 }
 
 function weaponTrainingStatus(actor, row, profile) {
-  const family = weaponFamilies[itemIds.get(row?.名称)];
+  const family = prof13WeaponFamily(weaponFamilies[itemIds.get(row?.名称)]??(row?.装备定义?.family||((row?.装备定义?.dice||row?.装备类型?.includes("武器"))?row?.名称:"")));
   if (!family) return 'unknown';
   const category = family === '火器' ? family : simpleWeaponFamilies.has(family) ? '简易武器' : '军用武器';
-  return profile.weapons.has(family) || profile.weapons.has(category) ? 'trained' : profile.complete ? 'untrained' : 'unknown';
+  return profile.weapons.has(family) || profile.weapons.has(category) || (category==='军用武器' && ['长弓','手弩','重弩','吹箭筒','吹管','网'].includes(family) && profile.weapons.has('军用远程武器')) ? 'trained' : profile.complete ? 'untrained' : 'unknown';
 }
 
 function armorTrainingState(actor, profile = equipmentTraining(actor)) {
   const untrained = [];
   const unknown = [];
-  const worn = actor.穿戴 ?? {};
-  for (const slot of ['护甲','副手']) {
-    const row = worn[slot];
+  for (const slot of ['护甲',actor.启用武器组==='远程'?'远程副手':'近战副手']) {
+    const row = gear13Row(actor,slot);
     if (!row) continue;
     const name = row.名称;
-    const id = itemIds.get(name);
-    const exact = protectiveTrainingType(id) ?? (row.装备类型 === '盾牌' ? '盾牌' : null);
+    const id = gear13StockId(row);
+    const definition=gear13Definition(row);
+    const exact = protectiveTrainingType(id) ?? (['轻甲','中甲','重甲'].includes(definition.armorType)?definition.armorType:definition.shieldAC||row.装备类型 === '盾牌' ? '盾牌' : null);
     if (exact && !profile.protection.has(exact)) (profile.complete ? untrained : unknown).push(name);
     else if (!id && !exact && slot === '护甲') unknown.push(name);
   }
@@ -1016,19 +1264,201 @@ function gearTrainingText(actor) {
   ].filter(Boolean).join('；');
 }
 
+const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
+
+function gearRcTemplate(row){
+ return gearRcTemplates.find(x=>x.id===row?.目录ID);
+}
+function gearRcMake(rule,form,previous={}){
+ const def={...previous};
+ for(const field of ['dice','family','category','stat','kind','twoHanded','light'])delete def[field];
+ const {label,part,...physical}=rule?.forms?.[form]??{};
+ const manual=def.effects?.manual??rule.manual;
+ const effects={...def.effects,...(manual?{manual}:{})};
+ const result={...def,...physical,...(Object.keys(effects).length?{effects}:{}),
+  ...(previous.enhancement===undefined&&rule.enhancement?{enhancement:rule.enhancement}:{}),
+  ...(rule.requiresAttunement?{requiresAttunement:true}:{})};
+ return {def:result,part:part??'特殊饰品',label};
+}
+function gearRcShape(row,rule,form,acquire=false){
+ const {def,part}=gearRcMake(rule,form,row.装备定义);
+ const kind=part==='近战武器'?(def.twoHanded?'双手武器':'单手武器'):part==='远程武器'?'远程武器':'饰品';
+ return {...row,目录ID:rule.id,装备部位:part,装备类型:kind,装备定义:def,
+   ...(rule.forms?{装备形态:form}:{}),
+   ...(acquire?{品质:rule.rarity,来源:rule.source}: {})};
+}
+function gearRcTransform(roster,action,catalog,occupiedIds,transactions){
+ const a=roster[action.owner];
+ if(!a||typeof action.instanceId!=='string')throw Error('找不到这件变形武器的持有者。');
+ const inBag=a.关键物品?.find(x=>x.实例ID===action.instanceId);
+ const slot=Object.keys(a.穿戴??{}).find(key=>a.穿戴[key]?.实例ID===action.instanceId);
+ const row=inBag??a.穿戴?.[slot], rule=gearRcTemplate(row);
+ if(!row||row.数量!==1||!rule?.forms||!['A','B'].includes(action.form))throw Error('这件物品无法变形。');
+ if((row.装备形态??'A')===action.form)throw Error('物品已处于所选形态。');
+ if(slot&&inBag)throw Error('该物品实例同时出现在两个栏位。');
+ const config={catalog,occupiedIds};
+ let next=slot?transactions.transactEquipment(roster,{op:'unequip',owner:action.owner,slot,instanceId:row.实例ID},config):roster;
+ const holder=next[action.owner],changed=gearRcShape(row,rule,action.form);
+ next={...next,[action.owner]:{...holder,关键物品:holder.关键物品.map(x=>x.实例ID===row.实例ID?changed:x)}};
+ if(!slot)return next;
+ const allowed=transactions.allowedSlots(changed,catalog);
+ const destination=allowed.includes(slot)?slot:allowed.find(x=>!holder.穿戴?.[x]);
+ if(!destination||holder.穿戴?.[destination])throw Error('新形态需要空出对应装备栏；原物品未改变。');
+ const worn=transactions.transactEquipment(next,{op:'equip',slot:destination,owner:action.owner,instanceId:row.实例ID},config);
+ const group=destination.startsWith('远程')?'远程':destination.startsWith('近战')?'近战':null;
+ return group&&a.启用武器组===slot.slice(0,2)?{...worn,[action.owner]:{...worn[action.owner],启用武器组:group}}:worn;
+}
+
+
+function bg3GearAttunementRequired(row){
+ return row?.装备定义?.requiresAttunement===true;
+}
+function bg3GearAttuned(actor,row){
+ return !bg3GearAttunementRequired(row) ||
+ Boolean(row.实例ID&&Array.isArray(actor?.装备同调)&&actor.装备同调.includes(row.实例ID)&&
+ !/^(?:死亡|阵亡)$/u.test(actor.生命状态??actor.状态??''));
+}
+function bg3GearAttunementRows(actor){
+ const items=[...Object.values(actor?.穿戴??{}),...(actor?.关键物品??[])];
+ const map=new Map(items.filter(r=>r?.实例ID&&bg3GearAttunementRequired(r)).map(r=>[r.实例ID,r]));
+ return [...new Set(actor?.装备同调??[])].flatMap(id=>map.has(id)?[map.get(id)]:[]);
+}
+function bg3GearAttunementKey(row){
+ return row?.目录ID||String(row?.名称??'').normalize('NFKC').trim().toLowerCase();
+}
+function bg3GearFocus(actor,id,end=false){
+ if(!actor||!/^[A-Za-z0-9][A-Za-z0-9:_-]{0,239}$/u.test(String(id??'')))throw new Error('请重新选择物品实例。');
+ if(/^(?:死亡|阵亡)$/u.test(actor.生命状态??actor.状态??'')||actor.生命值?.当前===0)throw new Error('角色目前不能完成同调短休。');
+ const items=[...Object.values(actor.穿戴??{}),...(actor.关键物品??[])];
+ const matches=items.filter(r=>r?.实例ID===id);
+ if(matches.length!==1||matches[0].数量!==1||!bg3GearAttunementRequired(matches[0]))throw new Error('这个物品不在该角色处，或未明确登记需要同调。');
+ const row=matches[0], current=bg3GearAttunementRows(actor);
+ if(!end&&gearRcTemplate(row)?.action&&!(actor.职业等级?.督军?.等级>=1))throw Error('只有实际具有督军职业等级的角色才能同调这面战旗。');
+ const bound=current.some(r=>r.实例ID===id);
+ if(end){
+   if(!bound)throw new Error('此角色没有与这件物品同调。');
+   if(row.装备定义?.attunementLocked===true)throw new Error('这件物品不能主动解除同调，请先按实际规则解除诅咒。');
+   return {...actor,装备同调:current.filter(r=>r.实例ID!==id).map(r=>r.实例ID)};
+ }
+ if(bound)throw new Error('此物品已经同调，无须短休。');
+ if(current.length>=3)throw new Error('已占满 3 个同调名额。');
+ if(current.some(r=>bg3GearAttunementKey(r)===bg3GearAttunementKey(row)))throw new Error('不能同时同调同一物品的多份副本。');
+ return {...actor,装备同调:[...current.map(r=>r.实例ID),id]};
+}
+function bg3GearDropAttunement(actor,id){
+ return actor?.装备同调?.includes(id)?{...actor,装备同调:actor.装备同调.filter(x=>x!==id)}:actor;
+}
+function bg3GearProtectAttunement(after,before){
+ if(!after?.主角||!before?.主角)return after;
+ function actor(a,b){
+  if(!a)return a;
+  if(/^(?:死亡|阵亡)$/u.test(a.生命状态??a.状态??'')){
+   if(!Object.hasOwn(a,'装备同调'))return a;
+   const {装备同调:_,...n}=a;return n;
+  }
+  if(Array.isArray(b?.装备同调))return {...a,装备同调:b.装备同调};
+  if(!Object.hasOwn(a,'装备同调'))return a;
+  const {装备同调:_,...n}=a;return n;
+ }
+ return {...after,主角:actor(after.主角,before.主角),同伴档案:Object.fromEntries(
+    Object.entries(after.同伴档案??{}).map(([id,a])=>[id,actor(a,Object.hasOwn(before.同伴档案??{},id)?before.同伴档案[id]:undefined)]))};
+}
+
+
+const gear13BattleSlots = ['头部','披风','护甲','手套','靴子','项链','戒指1','戒指2','近战主手','近战副手','远程主手','远程副手','腰带','特殊饰品1','特殊饰品2'];
+const gear13Legacy = {'近战主手':'主手','近战副手':'副手','远程主手':'远程'};
+const gear13Abilities = ['力量','敏捷','体质','智力','感知','魅力'];
+const gear13DamageTypes = ['挥砍','穿刺','钝击','火焰','寒冷','闪电','雷鸣','强酸','毒素','光耀','黯蚀','死灵','心灵','力场'];
+const gear13Int = (v, min=-30,max=30) => Number.isInteger(v)&&v>=min&&v<=max?v:0;
+const gear13Str = (v,n=240) => typeof v==='string'?v.trim().slice(0,n):'';
+const gear13List = (v) => Array.isArray(v)?v.map(s=>gear13Str(s)).filter(Boolean).slice(0,40):[];
+const gear13Damage = (v) => ({死灵:'黯蚀',坏死:'黯蚀',酸蚀:'强酸',雷电:'闪电',音波:'雷鸣',酸液:'强酸',毒:'毒素',心灵伤害:'心灵'})[v]??v;
+function gear13Row(actor,slot) {
+  return actor?.穿戴?.[slot]??actor?.穿戴?.[gear13Legacy[slot]];
+}
+function gear13ActiveSlot(actor,slot) {
+  const group = actor?.启用武器组==='远程'?'远程':'近战';
+  return !/^(近战|远程)/u.test(slot)||slot.startsWith(group);
+}
+function gear13Rows(actor,active=true) {
+  const rows = gear13BattleSlots.filter(slot=>!active||gear13ActiveSlot(actor,slot)).map(slot=>[slot,gear13Row(actor,slot)]);
+  for (const slot of ['饰品','饰品2','饰品3']) if(actor?.穿戴?.[slot]) rows.push([slot,actor.穿戴[slot]]);
+  const ids=new Set();
+  return rows.filter(([,r])=>r&&(!r.实例ID||(!ids.has(r.实例ID)&&ids.add(r.实例ID))));
+}
+function gear13Definition(row) {
+  const x=row?.装备定义;
+  return x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+}
+function gear13StockId(row) {
+  if(row?.目录ID&&Object.hasOwn(loadoutRules,row.目录ID))return row.目录ID;
+  return itemIds.get(row?.名称);
+}
+function gear13Stock(row) { return loadoutRules[gear13StockId(row)]; }
+function gear13Rule(row,actor) {
+  if(!bg3GearAttuned(actor,row)){
+    const def=gear13Definition(row),stock=gear13Stock(row);
+    const dice=/^\d{1,2}d(?:4|6|8|10|12|20|100)$/u.test(def.dice??"")?def.dice:stock?.dice;
+    return dice?{dice,kind:row?.目录ID==='tw_galvanized_claw'?'挥砍':def.kind??stock?.kind??"挥砍",stat:def.stat??stock?.stat??"力量",two:stock?.two,bow:stock?.bow,pair:stock?.pair}:null;
+  }
+  const template=typeof wow13WarglaiveTemplate==="function"?wow13WarglaiveTemplate(row):null, base=gear13Stock(row), def=gear13Definition(row);
+  const stock=template?{...base,...template.rule,pair:false}:base;
+  if(stock?.dice&&!def.dice&&!gear13Int(def.enhancement,1,3)&&!def.effects?.hit&&!def.effects?.damage)return stock;
+  const dice = /^\d{1,2}d(?:4|6|8|10|12|20|100)$/u.test(def.dice??'')&&parseInt(def.dice,10)>0?def.dice:stock?.dice;
+  if(!dice)return stock;
+  const stat = [...gear13Abilities,'灵巧'].includes(def.stat)?def.stat:stock?.stat??(def.category==='火器'?'敏捷':'力量');
+  return {...stock,dice,stat,kind:gear13DamageTypes.includes(def.kind)?def.kind:stock?.kind??'挥砍',
+    magic:Math.max(stock?.magic??0,gear13Int(def.enhancement,1,3)), hit:(stock?.hit??0)+gear13Int(def.effects?.hit),
+    damage:gear13Int(def.effects?.damage)};
+}
+function gear13Dynamic(actor) {
+  const out={ability:{},fixed:{},skills:{},saves:{},advantage:new Set(),disadvantage:new Set(),resistances:new Set(),immunities:new Set(),manual:[],extra:[],ac:0,hit:0,damage:0,initiative:0,movement:0,maxHp:0,save:0,spell:0,spellDC:0};
+  for (const [slot,row] of gear13Rows(actor)) {
+    const def=gear13Definition(row), e=bg3GearAttuned(actor,row)?def.effects??{}:{};
+    if(slot==='护甲'&&def.stealth===true)out.disadvantage.add('隐匿');
+    for (const k of ['ac','initiative','movement','maxHp','save','spell','spellDC']) out[k]+=gear13Int(e[k]);
+    for (const k of ['ability','fixed','skills','saves']) {
+      for (const [name,v] of Object.entries(e[k]??{}).slice(0,30)) {
+        if(!name||['__proto__','constructor','prototype'].includes(name)||((k==='ability'||k==='fixed')&&!gear13Abilities.includes(name))) continue;
+        if(k==='fixed') out[k][name]=Math.max(out[k][name]??0,gear13Int(v,1,30));
+        else out[k][name]=(out[k][name]??0)+gear13Int(v);
+      }
+    }
+    for(const k of ['advantage','disadvantage'])for(const s of gear13List(e[k]))out[k].add(s);
+    for(const k of ['resistances','immunities'])for(const s of gear13List(e[k]))if(gear13DamageTypes.includes(gear13Damage(s)))out[k].add(gear13Damage(s));
+    for(const s of gear13List(e.manual))if(!out.manual.includes(s))out.manual.push(s);
+    if(!/^(近战|远程)/u.test(slot)){
+      out.hit+=gear13Int(e.hit);out.damage+=gear13Int(e.damage);
+    }
+    // Weapon-specific extra damage is attached only to its own attack.
+    if(!/^(近战|远程)/u.test(slot))for(const s of gear13List(e.extra))if(gear13ExtraValid(s)&&!out.extra.includes(s))out.extra.push(s);
+  }
+  return out;
+}
+function gear13ExtraValid(v) {
+  const m=/^(?:[1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)\s+(.+)$/u.exec(v);
+  return !!m&&gear13DamageTypes.includes(gear13Damage(m[1]));
+}
+function gear13AbilityValue(actor,key,derived) {
+  const raw=actor?.六维属性?.[key];
+  if(!Number.isFinite(raw))return raw;
+  const dynamic=derived??gear13Dynamic(actor);
+  return Math.max(1,Math.min(30,Math.max(raw+(dynamic.ability[key]??0),dynamic.fixed[key]??0,key==='力量'&&statusPresent(actor,'巨人之力')?21:0)));
+}
+function gear13AttackSlot(slot) {
+  return ({主手:'近战主手',副手:'近战副手',远程:'远程主手'})[slot]??slot;
+}
+
 const stockRule = name => loadoutRules[itemIds.get(name)];
 const bonusLabel = n => (n >= 0 ? '+' : '')+n;
 const statusPresent = (actor,name) => actor.状况?.some(row=>row.名称===name);
-function gearAbility(actor,key) {
-  const raw = actor.六维属性?.[key];
-  return key === '力量' && statusPresent(actor,'巨人之力') ? Math.max(raw,21) : raw;
-}
+function gearAbility(actor,key) { return gear13AbilityValue(actor,key); }
 
 function equippedBonuses(actor) {
-  const effects = new Set(Object.values(actor.穿戴 ?? {}).map(row=>stockRule(row.名称)).filter(Boolean));
+  const effects = new Set(gear13Rows(actor).map(([,row])=>bg3GearAttuned(actor,row)?gear13Stock(row):null).filter(Boolean));
   for (const row of actor.关键物品 ?? []) {
     const rule = stockRule(row.名称);
-    if (rule?.carry) effects.add(rule);
+    if (rule?.carry&&bg3GearAttuned(actor,row)) effects.add(rule);
   }
   for (const row of actor.状况 ?? []) {
     const rule = stockRule(row.来源);
@@ -1042,21 +1472,29 @@ function equippedBonuses(actor) {
     if (rule.stealthAdv) out.stealth++;
     if (rule.onHit) out.extra.push(rule.onHit);
   }
+  const custom=gear13Dynamic(actor);
+  for(const [name,v] of Object.entries(custom.skills))out.skills[name]=(out.skills[name]??0)+v;
+  out.save+=custom.save; out.spell+=custom.spell; out.extra.push(...custom.extra);
   return out;
 }
 
 function gearCheckMode(actor,check,mode,ability = check?.replace(/豁免$/u,'')) {
   if (fixedTraitFlaw(actor,check)) return '劣势';
   const stealth = check === '隐匿' ? equippedBonuses(actor).stealth : 0;
-  const racialAdv = Boolean(racialCheckAdvantage(actor?.种族,check));
+  const racialAdv = Boolean(racialCheckAdvantage(actor?.种族,check)) || Boolean(bg3KhState(actor)&&/^(?:对抗)?魅惑豁免$/u.test(check)) || (typeof bg3WowBloodiedAttack==="function"&&bg3WowBloodiedAttack(actor,check));
   const armored = ['力量','敏捷'].includes(ability) && armorTrainingState(actor).untrained.length > 0;
-  const advantage = mode === '优势' || stealth > 0 || racialAdv;
-  const disadvantage = mode === '劣势' || armored || stealth < 0;
+  const d=gear13Dynamic(actor);
+  const advantage = d.advantage.has(check)||d.advantage.has(ability)||mode === '优势' || stealth > 0 || racialAdv;
+  const disadvantage = d.disadvantage.has(check)||d.disadvantage.has(ability)||mode === '劣势' || armored || stealth < 0;
   return advantage === disadvantage ? '常规' : advantage ? '优势' : '劣势';
 }
 
 function gearAttack(actor,slot,companionName) {
-  const rule = stockRule(actor.穿戴?.[slot]?.名称);
+  slot=gear13AttackSlot(slot);
+  if(!gear13ActiveSlot(actor,slot))return;
+  const row=gear13Row(actor,slot), def=gear13Definition(row);
+  const rule=gear13Rule(row,actor);
+  const offhand=slot.endsWith('副手');
   if (!rule?.dice) return;
   const stats = equippedBonuses(actor);
   const options = rule.stat === '灵巧' ? ['力量','敏捷'] : [rule.stat];
@@ -1064,22 +1502,28 @@ function gearAttack(actor,slot,companionName) {
   if (rule.pact && actor.职业等级?.邪术师) options.push('魅力');
   const key = options.reduce((a,b)=>gearAbility(actor,a)>=gearAbility(actor,b)?a:b);
   const mod = Math.floor(((gearAbility(actor,key) ?? 10)-10)/2);
-  const proficient = 2+Math.floor(((actor.等级 ?? 1)-1)/4);
+  const proficient = (2+Math.floor(((actor.等级??1)-1)/4));
   const profile = equipmentTraining(actor,companionName);
-  const training = weaponTrainingStatus(actor,actor.穿戴[slot],profile);
-  const mode = ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
-  const baseHit = mod+(rule.magic ?? 0)+(rule.hit ?? 0)+Number(Boolean(statusPresent(actor,'锋锐整备')));
+  const training = weaponTrainingStatus(actor,row,profile);
+  const mode = (typeof bg3WowBloodiedAttack==='function'&&bg3WowBloodiedAttack(actor,'武器攻击')) ? gearCheckMode(actor,'武器攻击','常规',key) : ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
+  const dynamic=gear13Dynamic(actor);
+  const baseHit = mod+(rule.magic ?? 0)+(rule.hit ?? 0)+dynamic.hit+Number(Boolean(statusPresent(actor,'锋锐整备')));
   const hit = baseHit + (training === 'trained' ? proficient : 0);
-  const die = rule.two && !actor.穿戴.副手 ? rule.two : rule.dice;
-  const base = (rule.magic ?? 0)+(rule.bow ? stats.bowDamage : slot==='远程' ? 0 : stats.meleeDamage);
-  const amount = base+(slot==='副手' ? Math.min(0,mod) : mod);
-  const extra = [rule.extra,...stats.extra].filter(Boolean);
+  const die = rule.two && !offhand && !gear13Row(actor,slot.replace('主手','副手')) ? rule.two : rule.dice;
+  const base = (rule.magic ?? 0)+(rule.damage??0)+dynamic.damage+(rule.bow ? stats.bowDamage : slot.startsWith('远程') ? 0 : stats.meleeDamage);
+  const firearm = def.category==='火器' || weaponFamilies[gear13StockId(row)]==='火器';
+  const gunslinger = actor.职业等级?.枪手?.等级??0;
+  const overkill = gunslinger>=11 && slot.startsWith('远程');
+  const firearmUsesNoMod=firearm&&gunslinger>0&&gunslinger<11;
+  const damageMod = firearmUsesNoMod ? 0 : mod;
+  const amount = base+(!offhand||overkill?damageMod:Math.min(0,damageMod));
+  const extra = [...new Set([rule.extra,...stats.extra,...(bg3GearAttuned(actor,row)?gear13List(def.effects?.extra).filter(gear13ExtraValid):[]),...(typeof wow13MartialAttackExtras==="function"?wow13MartialAttackExtras(actor,slot):[]),...(overkill&&!firearm&&(!offhand||mod<0)?['1d8 '+rule.kind]:[])].filter(Boolean))];
   const damage = die+(amount ? bonusLabel(amount):'')+' '+rule.kind+(extra.length ? ' + '+extra.join(' + '):'');
   return {key,hit:training === 'unknown' ? null : hit,training,mode,damage,die,amount,extra,
     summary:key+' · '+(training === 'unknown' ? '基础命中 '+bonusLabel(baseHit)+'（熟练待确认）' :
       '命中 '+bonusLabel(hit)+(training === 'trained' ? '（熟练）' : '（未熟练）'))+
-    (mode === '劣势' ? ' · 攻击劣势' : '')+' · 伤害 '+damage+
-    (rule.pair ? '；附赠副手另判命中，基础 '+die+bonusLabel(base+Math.min(0,mod)):'')};
+    (mode === '常规' ? '' : ' · 攻击'+mode)+' · 伤害 '+damage+
+    (rule.pair ? '；附赠副手另判命中，基础 '+die+bonusLabel(base+(overkill?damageMod:Math.min(0,damageMod))):'')+(typeof wow13RuneOffense==='function'&&wow13RuneOffense(actor,slot,row)?' · '+wow13RuneOffense(actor,slot,row):'')};
 }
 
 function gearPassiveText(actor) {
@@ -1321,10 +1765,29 @@ function offhandOccupied(actor,gear) {
 }
 
 function equipmentAc(actor, gear, worn) {
-  const entries = Object.values(worn).map(row => inventoryEquipment(gear,row));
-  if (entries.some(item => !item)) return null;
-  // Narrative equipment has no authoritative numeric rule. Only catalog entries change AC.
-  return openingArmorClass(Object.keys(actor.职业等级 ?? {})[0],actor.六维属性 ?? {},[...new Set(entries.filter(item=>!item.narrativeGear).map(item => item.id))],actor.种族);
+  const view={...actor,穿戴:worn};
+  const rows=gear13Rows(view);
+  const dex=gearAbility(view,'敏捷')??10, dexMod=combatAbilityModifier(dex);
+  const score=Object.fromEntries(gear13Abilities.map(key=>[key,gearAbility(view,key)]));
+  const shield=rows.find(([,r])=>shieldIds.has(gear13StockId(r)) || gear13Int(gear13Definition(r).shieldAC,1,10));
+  const baseIds=shield&&shieldIds.has(gear13StockId(shield[1]))?[gear13StockId(shield[1])]:shield?['ar_shield']:[];
+  const armor=gear13Row(view,'护甲'), def=gear13Definition(armor), armorId=gear13StockId(armor);
+  const className=Object.keys(actor.职业等级??{})[0];
+  if(armorId&&armorTypes[armorId])baseIds.push(armorId);
+  let standard=openingArmorClass(className,score,baseIds,actor.种族);
+  const bravado=actor.职业等级?.地狱骑士?.等级>=2&&(actor.已掌握法术与特性??[]).some(name=>
+    /^(?:战斗风格：|战斗精通：)?傲慢(?:（战斗精通）|（Bravado）| \(Bravado\))?$/u.test(name));
+  if(!armor&&bravado)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));
+  // A typed armor defines one base, never stacks with natural or class unarmored defense.
+  if(armor&&gear13Int(def.armorBase,1,25)) {
+    const cap = def.armorType==='重甲'?0:Number.isInteger(def.dexCap)?Math.max(0,Math.min(10,def.dexCap)):def.armorType==='中甲'?2:10;
+    standard=def.armorBase+(def.armorType==='重甲'?0:Math.min(cap,dexMod))+(shield?2:0)+(racialAcRules(actor.种族).bonus??0);
+  }
+  if(shield)standard+=(gear13Int(gear13Definition(shield[1]).shieldAC,1,10)||2)-2;
+  const ward=new Set(rows.filter(([,r])=>bg3GearAttuned(view,r)).map(([,r])=>gear13StockId(r)).filter(id=>acBonusIds.has(id)));
+  const armorExtra=armor&&bg3GearAttuned(view,armor)?gear13Int(def.enhancement,1,3):0;
+  const shieldExtra=shield&&bg3GearAttuned(view,shield[1])?gear13Int(gear13Definition(shield[1]).enhancement,1,3):0;
+  return Math.max(1,Math.min(35,standard+ward.size+armorExtra+shieldExtra+gear13Dynamic(view).ac));
 }
 
 function openingEquipment(inventory, gear, selectedIds, actor) {
@@ -1474,7 +1937,7 @@ function loadoutLines(actor, catalog, companionName) {
   actor = {...actor,穿戴:worn};
   const training = gearTrainingText(actor);
   const lines = training ? [training] : [];
-  for (const [slot,row] of Object.entries(worn)) {
+  for (const [slot,row] of gear13Rows(actor)) {
     const item = catalogItem(catalog.weaponsAndArmor,row.名称);
     if (!item) continue;
     const r = stockRule(row.名称);
@@ -1525,7 +1988,7 @@ function r22aAssigned(state, data) {
       for(const [id,min] of cls.extras) if(level>=min) add(id,actor,cls.name,level);
       if(typeof row?.子职!=='string') continue;
       const sub=lookup(data.subs,cls.name+'::'+row.子职.trim());
-      if(!sub||level<sub.min)continue;
+      if(!sub||level<bg3ThirdpartyActorGate(stateRow,sub.id,sub.min))continue;
       let branch=null;
       if(data.playerSpec){
         const custom=stateRow?.玩家职业专精;
@@ -1555,10 +2018,23 @@ function r22aSpellNames(uid, assignment) {
   const own=lookup(spells,assignment.branch)??[];
   return [...spells.common.slice(uid===5302?1:0,(uid===5302?1:0)+unlocked),...(uid===5302&&assignment.level>=2?['Rune Strike']:[]),...own.slice(0,unlocked)];
 }
+const bg3Rc1DragonLevels={"3":["繁彩球","命令术","黑暗视觉","龙息术"],"5":["飞行术","防护能量伤害"],"7":["放逐术（4环）","魅惑怪物"],"9":["支配人类","龙类召唤术"]};
+
+function bg3Rc1DragonKnown(a){
+ const r=a?.职业等级?.牧师;
+ if(!r||!/^巨龙领域(?:[（(](?:Valda’s|Valda's)[）)])?$/u.test(r.子职??''))return [];
+ return Object.entries(bg3Rc1DragonLevels).filter(([level])=>+level<=r.等级).flatMap(([,x])=>x);
+}
+function bg3Rc1ArchitectKnown(a){
+ const r=a?.职业等级?.地狱骑士;
+ return r?.等级>=19&&/^(?:筑灭师|契约建筑师)(?:[（(]Architect of Ruin[）)])?$/u.test(r.子职??'');
+}
+
 function r22aOwnedChoiceSpells(actor,data) {
   if(!actor)return new Set();
   const current=r22aAssigned({主角:actor},data);
-  const known=new Set();
+  const known=new Set(bg3Rc1DragonKnown(actor));
+  if(bg3Rc1ArchitectKnown(actor)&&actor.职业资源?.亵渎灵光?.剩余)known.add("亵渎灵光");
   for(const uid of [5302,5305,5318]){
     for(const person of current.get(uid)??[]){
       const wanted=new Set(r22aSpellNames(uid,person));
@@ -1572,28 +2048,108 @@ function r22aOwnedChoiceSpells(actor,data) {
   return known;
 }
 const bg3R22aChoiceIndex={"identity":{"5302":{"title":"[mvu_plot][规则层] 圣武士-黑锋之誓 · 死亡骑士","sourceId":"WB-RULE-CLS-303"},"5305":{"title":"[mvu_plot][规则层] 牧师-戒律领域","sourceId":"WB-RULE-CLS-306"},"5318":{"title":"[mvu_plot][规则层] 游侠-恶魔猎手","sourceId":"WB-RULE-CLS-319"}},"classes":{"牧师":{"id":5278,"name":"牧师","extras":[]},"圣武士":{"id":5280,"name":"圣武士","extras":[]},"游侠":{"id":5281,"name":"游侠","extras":[]}},"subs":{"圣武士::黑锋之誓 · 死亡骑士（D&D×WoW 2026）":{"id":5302,"min":3},"圣武士::黑锋之誓 · 死亡骑士":{"id":5302,"min":3},"牧师::戒律领域（D&D×WoW 2026）":{"id":5305,"min":3},"牧师::戒律领域":{"id":5305,"min":3},"游侠::恶魔猎手（D&D×WoW 2026）":{"id":5318,"min":3},"游侠::恶魔猎手":{"id":5318,"min":3}},"wow":{"5302":[{"spell_name_en":"Rune Strike","spell_name_zh":"符文打击","class_acquisition_level":"2","components":"言语 (V)"},{"spell_name_en":"Death Grip","spell_name_zh":"死亡之握","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Vampiric Blood","spell_name_zh":"吸血鬼之血","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Chains of Ice","spell_name_zh":"寒冰锁链","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Scourge Strike","spell_name_zh":"天灾打击","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Death and Decay","spell_name_zh":"枯萎凋零","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Frostscythe","spell_name_zh":"冰霜之镰","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Leeching Strike","spell_name_zh":"吸血打击","class_acquisition_level":"9","components":"言语 (V)"},{"spell_name_en":"Remorseless Winter","spell_name_zh":"冷酷严冬","class_acquisition_level":"9","components":"言语 (V)"},{"spell_name_en":"Bonestorm","spell_name_zh":"白骨风暴","class_acquisition_level":"17","components":"言语 (V)"}],"5305":[{"spell_name_en":"Prayer of Mending","spell_name_zh":"愈合祷言","class_acquisition_level":"5","components":"言语、材料 (V, M：一撮银粉)"}],"5318":[{"spell_name_en":"Consume Soul","spell_name_zh":"灵魂吞噬","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Infernal Strike","spell_name_zh":"地狱火撞击","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Sigil of Flame","spell_name_zh":"烈焰咒符","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Eye Beam","spell_name_zh":"眼棱","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Soul Reap","spell_name_zh":"灵魂收割","class_acquisition_level":"9","components":"言语、姿势 (V, S)"},{"spell_name_en":"Collapsing Star","spell_name_zh":"坍缩之星","class_acquisition_level":"13","components":"言语 (V)"},{"spell_name_en":"Throw Glaive","spell_name_zh":"投掷利刃","class_acquisition_level":"3","components":"言语、姿势 (V, S)"},{"spell_name_en":"Fel Rush","spell_name_zh":"邪能冲撞","class_acquisition_level":"3","components":"言语 (V)"},{"spell_name_en":"Fiery Brand","spell_name_zh":"烈火烙印","class_acquisition_level":"5","components":"言语 (V)"},{"spell_name_en":"Metamorphosis","spell_name_zh":"恶魔变形","class_acquisition_level":"9","components":"言语、姿势、材料 (V, S, M：1枚灵魂残片，施法消耗)"},{"spell_name_en":"Demon Spikes","spell_name_zh":"恶魔尖刺","class_acquisition_level":"9","components":"言语 (V)"},{"spell_name_en":"Chaos Nova","spell_name_zh":"混乱新星","class_acquisition_level":"13","components":"言语 (V)"},{"spell_name_en":"Sigil of Chains","spell_name_zh":"锁链咒符","class_acquisition_level":"17","components":"言语 (V)"}]},"playerSpec":true};
+const wow13CasterSpellFacts={"繁彩球":{"rank":1},"龙息术":{"rank":2},"灼热射线":{"rank":2},"飞行术":{"rank":3},"火球术":{"rank":3},"秘法眼":{"rank":4},"龙类召唤术":{"rank":5},"黑檀之力":{"rank":1,"en":"Ebon Might","action":"动作","range":"自身（10尺）","duration":"立即","save":"力场"},"喷发":{"rank":2,"en":"Eruption","action":"动作","range":"60尺（20尺区域）","duration":"立即","save":"敏捷豁免，火焰"},"碧蓝打击":{"rank":1,"en":"Azure Strike","action":"动作","range":"60尺","duration":"1轮","save":"远程法术攻击，力场"},"梦境吐息":{"rank":2,"en":"Dream Breath","action":"动作","range":"自身（15尺区域）","duration":"立即"},"活化烈焰":{"rank":1,"en":"Living Flame","action":"动作","range":"60尺","duration":"立即","save":"远程法术攻击，火焰"},"炽火龙鳞":{"rank":3,"en":"Blistering Scales","action":"附赠动作","range":"30尺","duration":"专注至多1分钟","save":"火焰","focus":true},"翡翠之花":{"rank":3,"en":"Emerald Blossom","action":"附赠动作","range":"60尺（10尺区域）","duration":"专注至多1分钟","save":null,"focus":true},"地壳激变":{"rank":4,"en":"Upheaval","action":"动作","range":"90尺（20尺区域）","duration":"立即","save":"敏捷豁免"},"余烬风暴":{"rank":4,"en":"Emberstorm","action":"动作","range":"60尺（20尺区域）","duration":"立即","save":"体质豁免，火焰"},"时间膨胀":{"rank":4,"en":"Time Dilation","action":"反应","range":"60尺","duration":"立即"},"亘古吐息":{"rank":4,"en":"Breath of Eons","action":"动作","range":"自身","duration":"专注至多1分钟","save":"力场","focus":true},"碎裂星辰":{"rank":5,"en":"Shattering Star","action":"动作","range":"90尺","duration":"立即","save":"远程法术攻击，力场"},"梦境飞行":{"rank":5,"en":"Dream Flight","action":"动作","range":"自身","duration":"专注至多1分钟","save":null,"focus":true},"疗伤术":{"rank":1},"治疗真言":{"rank":1},"次级复原术":{"rank":2},"治疗祷言":{"rank":2},"解除魔法":{"rank":3},"群体治疗真言":{"rank":3},"生命灵光":{"rank":4},"防死结界":{"rank":4},"高等复原术":{"rank":5},"群体疗伤术":{"rank":5},"奥术活力":{"rank":2},"曳光弹":{"rank":1},"魔化武器":{"rank":2},"虔诚护盾":{"rank":1},"愈合祷言":{"rank":3},"防护能量伤害":{"rank":3},"信仰守卫":{"rank":4},"石肤术":{"rank":4},"力量法阵":{"rank":5},"毁灭波":{"rank":5},"疯狂冠冕":{"rank":2},"不谐低语":{"rank":1},"心灵尖刺":{"rank":2},"暗言术：痛":{"rank":1,"en":"Shadow Word: Pain","action":"动作","range":"60尺","duration":"1分钟","save":"感知豁免"},"召唤亡灵":{"rank":3},"吸血鬼之触":{"rank":3},"艾伐黑触手":{"rank":4},"心灵惊骇":{"rank":4,"en":"Psychic Horror","action":"动作","range":"30尺","duration":"立即","save":"感知豁免"},"支配人类":{"rank":5},"虚空喷发":{"rank":5,"en":"Void Eruption","action":"附赠动作","range":"120尺（20尺区域）","duration":"专注至多1分钟","save":"体质豁免","focus":true}};
+const wow13EvokerTiers = {
+  3:{common:['繁彩球','龙息术'],augmentation:['黑檀之力','喷发'],devastation:['碧蓝打击','灼热射线'],preservation:['梦境吐息','活化烈焰']},
+  5:{common:['飞行术'],augmentation:['炽火龙鳞'],devastation:['火球术'],preservation:['翡翠之花']},
+  7:{common:['秘法眼'],augmentation:['地壳激变'],devastation:['余烬风暴'],preservation:['时间膨胀']},
+  9:{common:['龙类召唤术'],augmentation:['亘古吐息'],devastation:['碎裂星辰'],preservation:['梦境飞行']}
+};
+
+const wow13EvokerSpec={augmentation:'增辉',devastation:'湮灭',preservation:'恩护'};
+function wow13CasterVariant(actor,klass,uid){
+  if(typeof bg3Wow13Active!=='function')return null;
+  const r=bg3Wow13Active(actor,klass,undefined,3);
+  if(!r)return null;
+  const id=r.路线ID??r.id;
+  if(uid===5037&&klass==='术士'&&id?.startsWith('evoker-')&&Object.hasOwn(wow13EvokerSpec,id.slice(7)))return id;
+  if(uid===5303&&klass==='圣武士'&&id==='paladin-holy')return id;
+  if(uid===5305&&klass==='牧师'&&id==='priest-discipline')return id;
+  if(uid===5192&&klass==='牧师'&&id==='priest-shadow')return id;
+  return null;
+}
+function wow13EvokerList(variant,level){
+  const spec=variant?.slice(7);
+  if(!variant?.startsWith('evoker-')||!Object.hasOwn(wow13EvokerSpec,spec))return [];
+  return Object.entries(wow13EvokerTiers).filter(([at])=>level>=Number(at)).flatMap(([,row])=>[...row.common,...row[spec]]);
+}
+const wow13CasterOath={3:['疗伤术','治疗真言'],5:['次级复原术','治疗祷言'],9:['解除魔法','群体治疗真言'],13:['生命灵光','防死结界'],17:['高等复原术','群体疗伤术']};
+const wow13CasterDiscipline={3:['奥术活力','曳光弹','魔化武器','虔诚护盾'],5:['愈合祷言','防护能量伤害'],7:['信仰守卫','石肤术'],9:['力量法阵','毁灭波']};
+const wow13CasterShadow={3:['疯狂冠冕','不谐低语','心灵尖刺','暗言术：痛'],5:['召唤亡灵','吸血鬼之触'],7:['艾伐黑触手','心灵惊骇'],9:['支配人类','虚空喷发']};
+function wow13CasterSpellAt(table,level){return Object.entries(table).filter(([at])=>level>=Number(at)).flatMap(([,s])=>s);}
+function wow13CasterSpellKey(item){return item?.plainName??item?.name?.split(/[（(]/u)[0];}
+function wow13CasterGranted(actor,catalog){
+  const picked=wow13CasterVariant(actor,'术士',5037);
+  const names=new Set(wow13EvokerList(picked,actor?.职业等级?.术士?.等级).filter(n=>Object.hasOwn(wow13CasterSpellFacts,n)));
+  if(wow13CasterVariant(actor,'圣武士',5303)) for(const name of wow13CasterSpellAt(wow13CasterOath,actor.职业等级.圣武士.等级)) names.add(name);
+  if(wow13CasterVariant(actor,'牧师',5305)) for(const name of wow13CasterSpellAt(wow13CasterDiscipline,actor.职业等级.牧师.等级)) names.add(name);
+  if(wow13CasterVariant(actor,'牧师',5192)) for(const name of wow13CasterSpellAt(wow13CasterShadow,actor.职业等级.牧师.等级)) names.add(name);
+  return new Set(catalog.filter(item=>names.has(wow13CasterSpellKey(item))).map(item=>item.name));
+}
+
+// WoW P1 runtime metadata. Values not present in publisher's public reference are not inferred.
+const bg3WowPartyHunterSpellRows=Object.freeze([
+ {id:'wow_hunter_freezing_trap',name:'冰冻陷阱',plainName:'冰冻陷阱',en:'Freezing Trap',spellLevel:1,minClassLevel:1,school:'塑能',category:'level1',classes:['游侠'],cost:'动作·1环·专注',focus:true,cast:'动作',summary:'动作，60尺，专注至多1分钟；体质豁免、束缚。选定射程内地面；首个生物进入5尺引爆并终止专注。体质失败束缚1分钟，受伤即结束。位置和豁免由DM裁定。'},
+ {id:'wow_hunter_serpent_sting',name:'毒蛇钉刺',plainName:'毒蛇钉刺',en:'Serpent Sting',spellLevel:3,minClassLevel:9,school:'死灵',category:'level2plus',classes:['游侠'],cost:'有触发条件的附赠动作·3环',focus:false,cast:'附赠动作',summary:'有触发条件的附赠动作，自身，1分钟；体质豁免，毒素。触发攻击额外4d6毒素，目标中毒；每回合末体质失败再受2d6，成功结束。命中与后续由DM裁定。'},
+ {id:'wow_hunter_explosive_trap',name:'爆炸陷阱',plainName:'爆炸陷阱',en:'Explosive Trap',spellLevel:5,minClassLevel:17,school:'塑能',category:'level2plus',classes:['游侠'],cost:'动作·5环·专注',focus:true,cast:'动作',summary:'动作，60尺，20尺区域；专注至多1分钟，敏捷豁免、火焰。首个生物进入陷阱5尺引爆，终止专注；半径20尺内敏捷失败受8d6火焰，巨型及以下额外沿直线被推20尺。成功与升环无已核定变体时，由DM按正式原文裁定。'},
+]);
+function bg3WowPartyOutlaw(actor,lv=3) {
+ return bg3Wow13Active(actor,'游荡者','rogue-outlaw',lv);
+}
+function bg3WowPartyInitiative(actor,score) {
+ return bg3WowPartyOutlaw(actor)&&Number.isFinite(score)?Math.max(0,Math.floor((score-10)/2)):0;
+}
+function bg3WowPartyHunter(actor,min=3) {
+ const checked=bg3Wow13Active(actor,'游侠',undefined,min);
+ if(checked?.theme==='hunter') return true;
+ // Hunter spells are additions to the *class* list, rather than a subclass feature.
+ // At 1–2 only, accept an explicitly selected Hunter with no different actual subclass.
+ const row=actor?.职业等级?.游侠,info=bg3Wow13RouteClaim(actor,'游侠');
+ return min<=2&&[1,2].includes(row?.等级)&&info?.route?.theme==='hunter'&&
+   (!row.子职||['无','未选择','未解锁','待定','待选择'].includes(row.子职)||bg3Wow13ExactLabel(row.子职)===bg3Wow13ExactLabel(info.route.anchorName));
+}
+function bg3WowPartyHunterState(actor) {
+ const l=actor?.职业等级?.游侠?.等级;
+ return {petSpecialization:Boolean(bg3Wow13Active(actor,'游侠','hunter-beast-mastery',6)),
+   replacesRoving:Boolean(bg3Wow13Active(actor,'游侠','hunter-beast-mastery',6)),level:l??0};
+}
+function bg3WowPartyKnownSpell(actor,s) {
+ return !!s&&bg3WowPartyHunter(actor,s.minClassLevel)&&(actor?.已掌握法术与特性??[]).includes(s.name);
+}
+function bg3WowPartySpellItem(item) {return bg3WowPartyHunterSpellRows.find(s=>s.name===item?.name);}
+const bg3WowPartyBrewOrigin='联动·酒仙';
+const bg3WowPartyBrewStatus='醉拳技法';
+function bg3WowPartyBrewmaster(actor) {return Boolean(bg3Wow13Active(actor,'武僧','monk-brewmaster',3));}
+function bg3WowPartySpeed(actor) {
+ return bg3WowPartyBrewmaster(actor)&&actor?.生命值?.当前!==0&&actor?.状况?.some(s=>s.名称===bg3WowPartyBrewStatus&&s.来源===bg3WowPartyBrewOrigin)?3:0;
+}
+
+
+
+
+
 function usableChoiceSpellNames(actor, catalog) {
   if (armorTrainingState(actor).untrained.length) return [];
-  const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex)]);
+  const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex),...wow13CasterGranted(actor,catalog)]);
   const ring = '一二三四五六七八九';
   const slots = Object.entries(actor.法术位 ?? {}).flatMap(([name,pool]) => {
     const rank = name.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1];
     return rank && pool.剩余 > 0 ? [ring.indexOf(rank)+1] : [];
   });
   return catalog
-    .filter(({name,spellLevel}) => learned.has(name) && (spellLevel === 0 || slots.some(level => level >= spellLevel)))
+    .filter(item=>!bg3WowPartySpellItem(item)||bg3WowPartyKnownSpell(actor,bg3WowPartySpellItem(item)))
+    .filter(({name,spellLevel,rc1ArchitectFree}) => learned.has(name) && (spellLevel === 0 || slots.some(level => level >= spellLevel) || rc1ArchitectFree && bg3Rc1ArchitectKnown(actor) && actor.职业资源?.亵渎灵光?.剩余>0))
     .map(({name}) => name);
 }
 
 function choiceSpellIssue(choice, actor, catalog, usable) {
   if (!Array.isArray(actor?.已掌握法术与特性) || choice.kind !== '职业') return '';
-  const names = [...new Set(catalog.filter(({name}) => choice.body.includes(name)).map(({name}) => name))];
+  const names = [...new Set(catalog.filter(({name,plainName,wow13EvokerChoice}) => (!wow13EvokerChoice||wow13CasterGranted(actor,catalog).has(name)||actor.已掌握法术与特性?.includes(name))&&choice.body.includes(plainName??name)).map(({name}) => name))];
   const alternatives = names.filter(name => !names.some(other => other !== name && other.includes(name)));
   if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '此项有多个法术。点此填入草稿，再选一个。';
   const [spell] = alternatives;
-  if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => choice.body.includes(verb+spell) ||
-      choice.body.includes(verb+'「'+spell))) return '';
-  if (!actor.已掌握法术与特性.includes(spell) && !r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex).has(spell)) return '尚未掌握'+spell+'。';
+  if (!spell || !['施放','施展','召唤','使用','用','发动'].some(verb => [spell,wow13CasterSpellKey(catalog.find(x=>x.name===spell))].filter(Boolean).some(x=>choice.body.includes(verb+x)||choice.body.includes(verb+'「'+x)))) return '';
+  if (!actor.已掌握法术与特性.includes(spell) && !r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex).has(spell) && !wow13CasterGranted(actor,catalog).has(spell)) return '尚未掌握'+spell+'。';
   if (!usable.includes(spell)) return '当前资源或穿戴状态无法施放'+spell+'。';
   return '';
 }
@@ -1602,18 +2158,19 @@ function choiceSpellIssue(choice, actor, catalog, usable) {
 function actorCheckBonus(actor, check, skills, ability) {
   const name = canonicalBg3Term(check);
   const skill = skills.find(item => item.name === name);
-  const known = (actor.技能熟练 ?? []).map(canonicalBg3Term);
-  const training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
+  const known = [...(actor.技能熟练 ?? []),...bg3KhTraining(actor,"skill")].map(canonicalBg3Term);
+  let training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
   const proficiency = 2 + Math.floor(((actor.等级 ?? 1) - 1) / 4);
   const save = name.endsWith('豁免');
   const attr = ability || skill?.ability || (name.startsWith('专注') || name==='毒素豁免' ? '体质' : name.replace(/豁免$/,''));
   const score = name==='死亡豁免' ? 10 : gearAbility(actor,attr);
+  if(save&&name!=='死亡豁免'&&bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves.includes(attr))training=1;
   const stats = equippedBonuses(actor);
   const special = name.startsWith('专注') ? stats.concentration : name==='毒素豁免' ? stats.poisonSave :
     name==='死亡豁免' ? stats.deathSave : 0;
   const traitBonus = name.startsWith('专注') && hasActorTrait(actor,'trait_pain_tolerance') ? 2 :
     name==='毒素豁免' ? 2*(Number(hasActorTrait(actor,'trait_iron_stomach'))-Number(hasActorTrait(actor,'trait_fragile_stomach'))) : 0;
-  const bonus = traitBonus + (save ? stats.save + special : stats.skills[name] ?? 0);
+  const bonus = traitBonus + (save ? stats.save + special + (gear13Dynamic(actor).saves[name]??gear13Dynamic(actor).saves[attr]??0) : stats.skills[name] ?? 0);
   return { value:combatAbilityModifier(score) + training * proficiency + bonus, training, score, ability:attr, ...(bonus && {equipment:bonus}) };
 }
 
