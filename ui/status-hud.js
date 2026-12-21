@@ -63,7 +63,7 @@ function resolveItem(row,catalog) {
   const fixed=(explicit&&gearRcTemplate(row)?.forms&&['A','B'].includes(row.装备形态)?explicit:knownPart(row,item))??(shield?'近战副手':type==='护甲'?'护甲':undefined);
   const weaponPart=type==='远程武器'?'远程武器':['单手武器','双手武器'].includes(type)?'近战武器':undefined;
   const anatomical=type==='饰品'||explicit?anatomicalPart(row,item):undefined;
-  const part=fixed??weaponPart??anatomical??explicit;
+  const part=fixed??weaponPart??(!item&&row.装备定义?explicit:undefined)??anatomical??explicit;
   const tags=item?.tags??[];
   const ranged=part==='远程武器';
   const twoHanded=!!(type==='双手武器'||twoIds.has(item?.id)||item?.twoHanded||row.装备定义?.twoHanded||
