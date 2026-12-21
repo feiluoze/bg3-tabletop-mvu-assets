@@ -14,7 +14,7 @@
   --bj-sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --bj-leading:1.85;--bj-body:18px;--bj-small:13px;
   --bj-title:clamp(22px,3.8cqi,29px);--bj-gutter:clamp(16px,5cqi,40px);
-  position:relative;isolation:isolate;container-type:inline-size;width:100%;max-width:860px;min-width:0;
+  position:relative;isolation:isolate;container-type:inline-size;width:100%;max-width:1120px;min-width:0;
   margin:8px auto 14px;overflow:clip;border:1px solid var(--bj-border);border-radius:10px;
   color-scheme:light;color:var(--bj-ink);text-align:start;text-shadow:none;white-space:normal;overflow-wrap:anywhere;
   font:400 var(--bj-body)/var(--bj-leading) var(--bj-serif);letter-spacing:.015em;
@@ -275,7 +275,7 @@
 
 /* 正文排版 */
 .bg3-journal .bj-flow,.bg3-journal .bj-raw{
-  position:relative;z-index:3;margin:0 auto;padding:clamp(16px,3.2cqi,26px) var(--bj-gutter) clamp(24px,4.2cqi,36px);max-width:45em;
+  position:relative;z-index:3;margin:0 auto;padding:clamp(16px,3.2cqi,26px) var(--bj-gutter) clamp(24px,4.2cqi,36px);max-width:62em;
 }
 .bg3-journal .bj-flow{display:flex;flex-direction:column;gap:1.02em}
 .bg3-journal .bj-raw,.bg3-journal .bj-content,.bg3-journal .bj-prose,.bg3-journal .bj-speech,.bg3-journal .bj-foreign{
@@ -1425,3 +1425,18 @@
 .bg3-journal[data-segment="continuation"] {margin-block:8px 12px;border-start-start-radius:4px;border-start-end-radius:4px}
 .bg3-journal[data-segment="continuation"] .bj-flow {padding-block-start:14px}
 .bg3-journal .bj-image-placeholder {margin:12px auto;padding:8px 12px;border:1px dashed currentColor;border-radius:5px;text-align:center;font-size:.9em;opacity:.78}
+
+/* Player actions are native SillyTavern messages, not .bj-dialog blocks.
+   Follow the mounted BG3 reader theme; turning beautification off leaves native
+   messages untouched. Never wrap, replace or hide host text or edit controls. */
+#chat:has(.bg3-story-mount .bg3-journal[data-theme=obsidian]) > .mes[is_user=true]:not([is_system=true]):not(.is-editing):not(:has(.edit_textarea)) .mes_text{
+  background:#191d25;color:#efe7d8;
+  border:1px solid #67553d;border-radius:8px;box-sizing:border-box;
+  padding:clamp(10px,2vw,16px);min-width:0;max-width:100%;overflow-wrap:anywhere;text-shadow:none;
+}
+#chat:has(.bg3-story-mount .bg3-journal[data-theme=obsidian]) > .mes[is_user=true]:not([is_system=true]):not(.is-editing):not(:has(.edit_textarea)) .mes_text :is(quote,em,blockquote){
+  color:#d4c2a5;
+}
+#chat:has(.bg3-story-mount .bg3-journal[data-theme=obsidian]) > .mes[is_user=true]:not([is_system=true]):not(.is-editing):not(:has(.edit_textarea)) .mes_text a{
+  color:#ecc786;
+}

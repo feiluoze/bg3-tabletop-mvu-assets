@@ -1,3 +1,9 @@
+const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
+
+function gearRcTemplate(row){
+ return gearRcTemplates.find(x=>x.id===row?.目录ID);
+}
+
 const gear13Core=(()=>{
 // Canonical 1.3 equipment projection and pure transactions. No host IO.
 const BATTLE_SLOTS=Object.freeze(['头部','披风','护甲','手套','靴子','项链','戒指1','戒指2','近战主手','近战副手','远程主手','远程副手','腰带','特殊饰品1','特殊饰品2']);
@@ -60,7 +66,7 @@ function resolveItem(row,catalog) {
   const type=row.装备类型;
   const explicit=validPart(row.装备部位)?slotGroup(row.装备部位):undefined;
   const shield=item?.slot==='盾牌'||type==='盾牌';
-  const fixed=(explicit&&gearRcTemplate(row)?.forms&&['A','B'].includes(row.装备形态)?explicit:knownPart(row,item))??(shield?'近战副手':type==='护甲'?'护甲':undefined);
+  const fixed=(explicit&&['A','B'].includes(row.装备形态)&&gearRcTemplate(row)?.forms?explicit:knownPart(row,item))??(shield?'近战副手':type==='护甲'?'护甲':undefined);
   const weaponPart=type==='远程武器'?'远程武器':['单手武器','双手武器'].includes(type)?'近战武器':undefined;
   const anatomical=type==='饰品'||explicit?anatomicalPart(row,item):undefined;
   const part=fixed??weaponPart??(!item&&row.装备定义?explicit:undefined)??anatomical??explicit;
@@ -2679,11 +2685,6 @@ function gearTrainingText(actor) {
   ].filter(Boolean).join('；');
 }
 
-const gearRcTemplates=Object.freeze([{"id":"tw_meat_hookshot","name":"肉勾镰铳","rarity":"uncommon","enhancement":0,"forms":{"A":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"雷筒","part":"远程武器","family":"火器","category":"火器","dice":"1d10","twoHanded":false,"kind":"穿刺","stat":"敏捷"}},"manual":"本卡适配；同调后由 DM 裁定。每短休一次，可对 30 尺内可见锚点或生物发射钩爪。锚点稳固时主持按地形确定拉近；敌对目标作力量豁免（DC 8＋熟练＋敏捷），失败最多拉近 10 尺。大型以上目标不得被拉动。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_dream_exec","name":"幻梦处刑者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"巨剑提灯","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"镰刀","part":"近战武器","family":"镰刀","category":"军用武器","dice":"1d8","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。巨剑提灯照亮 15 尺并在其外再发出 15 尺微光；可于自己回合主动遮住或打开。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_ravenous_gazer","name":"饥渴凝视者","rarity":"rare","enhancement":1,"forms":{"A":{"label":"戟","part":"近战武器","family":"戟","category":"军用武器","dice":"1d10","twoHanded":true,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"法器","part":"近战武器"}},"manual":"本卡适配；同调后由 DM 裁定。法器形态时可在自己回合付 1d4 暗蚀伤害（不可减免且不得使自己低于 1 HP），使下一次法术攻击 +2 或下一次法术 DC +1（二选一，持续至回合结束）；持法器且同调可请主持结算 30 尺真视。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_unstable_crumbler","name":"无常爆碎","rarity":"rare","enhancement":0,"forms":{"A":{"label":"火炮","part":"远程武器","family":"火器","category":"火器","dice":"1d12","twoHanded":true,"kind":"穿刺","stat":"敏捷"},"B":{"label":"巨锤","part":"近战武器","family":"巨锤","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，火炮可喷射使持有者跃向 30 尺内可抵达地点；火炮形态掷出 18–20 命中可暴击，在驻留目标周围 5 尺溅射 1d6 火焰，敏捷豁免成功伤害减半（DC 8＋熟练＋敏捷）；同一攻击只加一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_galvanized_claw","name":"雷缠利爪","rarity":"very_rare","enhancement":0,"forms":{"A":{"label":"护手","part":"手套"},"B":{"label":"雷电利爪","part":"近战武器","family":"短剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"闪电","stat":"灵巧","light":true}},"manual":"本卡适配；同调后由 DM 裁定。利爪的闪电伤害是魔法；不同调时用 1d8 挥砍。护手形态没有额外武器攻击。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_orphans_cradle","name":"孤儿摇篮","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"触及钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false},"B":{"label":"瘴焰钉头锤","part":"近战武器","family":"钉头锤","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"钝击","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。形态甲触及 10 尺；形态乙每短休一次命中后可选瘴气或烈焰，目标额外承受 1d6 毒素或火焰。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_revelations","name":"启示录","rarity":"very_rare","enhancement":1,"forms":{"A":{"label":"锯肉刀","part":"近战武器","family":"弯刀","category":"军用武器","dice":"1d6","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":true},"B":{"label":"鞭","part":"近战武器","family":"鞭","category":"军用武器","dice":"1d4","twoHanded":false,"kind":"挥砍","stat":"灵巧","light":false}},"manual":"本卡适配；同调后由 DM 裁定。鞭触及 10 尺。每长休一次，命中后令目标做感知豁免（DC 8＋熟练＋敏捷），失败目盲直到其下回合结束；盲视等特性依现场处理。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"tw_shard_moonlight","name":"月光断片","rarity":"artifact","enhancement":3,"forms":{"A":{"label":"长剑","part":"近战武器","family":"长剑","category":"军用武器","dice":"1d8","twoHanded":false,"kind":"挥砍","stat":"力量","light":false},"B":{"label":"巨剑","part":"近战武器","family":"巨剑","category":"军用武器","dice":"2d6","twoHanded":true,"kind":"挥砍","stat":"力量","light":false}},"manual":"本卡适配；同调后由 DM 裁定。每长休一次，巨剑形态可用动作挥出 30 尺直线月光，生物敏捷豁免（DC 8＋熟练＋力量）失败 3d8 光耀、成功减半；长剑形态可改用反应减免自身所受一次力场伤害 2d8。两项共享一次。","requiresAttunement":true,"source":"Steinhardt’s 5.5E（G15；未注明数值为本卡适配）"},{"id":"bn_command","name":"统御战旗","rarity":"uncommon","action":{"id":"bn_command","name":"统御令","max":1,"recovery":"长休","description":"附赠动作，选择 30 尺内一名能看见或听见你的盟友；其可用反应移动至多半速，不引发借机攻击。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_dauntless","name":"无畏军旗","rarity":"uncommon","action":{"id":"bn_dauntless","name":"不退","max":1,"recovery":"长休","description":"反应，当 30 尺内一名能看见你的盟友进行对抗恐慌的豁免时允许其重掷一次，必须用新结果。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_life","name":"生命战旗","rarity":"rare","action":{"id":"bn_life","name":"生息","max":1,"recovery":"长休","description":"附赠动作，恢复自身 8 HP，每长休一次；仅处理有伤且未倒地的持有者。","mode":"治疗","amount":8},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"},{"id":"bn_everlasting","name":"不朽战旗","rarity":"very_rare","action":{"id":"bn_everlasting","name":"不朽鼓舞","max":1,"recovery":"长休","description":"动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。","mode":"裁定"},"requiresAttunement":true,"source":"Warlord Player Pack（G15；效果为本卡适配）"}]);
-
-function gearRcTemplate(row){
- return gearRcTemplates.find(x=>x.id===row?.目录ID);
-}
 function gearRcMake(rule,form,previous={}){
  const def={...previous};
  for(const field of ['dice','family','category','stat','kind','twoHanded','light'])delete def[field];
@@ -6254,9 +6255,11 @@ function buildAiAssistMessages(draft, idea, action, catalog, options = {}) {
   ];
 }
 
-function firstJsonObject(rawText) {
-  const text = typeof rawText === 'string' ? rawText.trim().slice(0, 8192) : '';
+function firstJsonObject(rawText, maxLength = 8192) {
+  const text = typeof rawText === 'string' ? rawText.trim().slice(0, maxLength) : '';
+  let attempts = 0;
   for (const start of text.matchAll(/\{/g)) {
+    if (++attempts > 64) break;
     let level = 0;
     let quoted = false;
     for (let i = start.index; i < text.length; i++) {
@@ -6377,7 +6380,7 @@ function buildCompanionAiMessages(person, idea, action, section, catalog, draft,
 }
 
 function mergeCompanionAi(rawText, original, person, action, section, draft, catalog, key = '', onlyFields) {
-  const row = firstJsonObject(rawText).companion;
+  const row = firstJsonObject(rawText, 65536).companion;
   if (!row || typeof row !== 'object') throw new Error('模型未返回伙伴档案，请重试。');
   const { rules, equipment } = catalog;
   const requested = companionAiFields(original,action,section,catalog,onlyFields);
@@ -6596,8 +6599,56 @@ function withAiAbort(promise, signal) {
   });
 }
 
+// Compatibility gateways may flush a complete reply but leave the response open.
+async function readCompanionApiResponse(response, signal) {
+  const reader = response.body?.getReader?.();
+  if (!reader) return withAiAbort(response.json(), signal);
+  const sse = /text\/event-stream/i.test(response.headers?.get?.('content-type') ?? '');
+  const decoder = new TextDecoder();
+  const result = content => ({ choices:[{ message:{ content } }] });
+  let buffer = '', text = '', size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await withAiAbort(reader.read(), signal);
+      size += value?.byteLength ?? 0;
+      if (size > 2 * 1024 * 1024) throw new Error('伙伴生成回复过大，草稿已保留。');
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream:true });
+      if (!sse) {
+        if (done) return JSON.parse(buffer);
+        if (/\}\s*$/.test(buffer)) {
+          try {
+            const data = JSON.parse(buffer);
+            if (data?.choices?.[0]?.finish_reason === 'length') throw new Error('接口截断了伙伴回复，草稿已保留。可分项生成。');
+            if (typeof data?.choices?.[0]?.message?.content === 'string' || data?.error) return data;
+          } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+        }
+        continue;
+      }
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = done ? '' : frames.pop();
+      for (const frame of frames) {
+        const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:'))
+          .map(line => line.slice(5).trimStart()).join('\n');
+        if (!data) continue;
+        if (data.trim() === '[DONE]') return result(text);
+        const row = JSON.parse(data);
+        if (row?.error) throw new Error('接口返回流式错误，伙伴草稿已保留。');
+        const choice = row?.choices?.find(c => c?.index === 0) ?? row?.choices?.[0];
+        if (typeof choice?.delta?.content === 'string') text += choice.delta.content;
+        if (typeof choice?.message?.content === 'string') text = choice.message.content;
+        if (['length','content_filter'].includes(choice?.finish_reason)) throw new Error('接口截断了伙伴回复，草稿已保留。可分项生成。');
+        if (choice?.finish_reason != null) return result(text);
+      }
+      if (done) throw new Error('接口在完成标记前断开，伙伴草稿已保留。');
+    }
+  } finally {
+    // Transport disposal must not hold the editor button in the busy state.
+    try { void reader.cancel().catch(() => {}); } catch {}
+  }
+}
+
 async function runAiAssist(config, { messages, signal, models = false, fetcher = globalThis.fetch,
-  generateRaw, stopGenerationById, generationId, timeout = 45000 }) {
+  generateRaw, stopGenerationById, generationId, timeout = 45000, earlyBody = false }) {
   const timer = new AbortController();
   const timeoutId = setTimeout(() => timer.abort(new DOMException('Timeout', 'TimeoutError')), timeout);
   const combined = AbortSignal.any([signal, timer.signal]);
@@ -6628,9 +6679,11 @@ async function runAiAssist(config, { messages, signal, models = false, fetcher =
       ...(models ? {} : { body: JSON.stringify({ model: redactAiKey(config.model.trim(), key), messages, stream: false }) }),
     }), combined);
     if (!response.ok) throw new Error(`接口返回 HTTP ${response.status}，请核对地址、密钥和模型。`);
-    const data = await withAiAbort(response.json(), combined);
+    const data = await (earlyBody && !models ? readCompanionApiResponse(response, combined) : withAiAbort(response.json(), combined));
     if (models) return Array.isArray(data?.data)
       ? data.data.map(item => item?.id).filter(id => typeof id === 'string' && (!key || !id.includes(key))) : [];
+    if (earlyBody && ['length','content_filter'].includes(data?.choices?.[0]?.finish_reason))
+      throw new Error('接口截断了伙伴回复，草稿已保留。可分项生成。');
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string') throw new Error('接口未返回可读文本，请核对模型是否支持对话生成。');
     return content;
@@ -7453,16 +7506,21 @@ function renderGearSummaryBar(target, draft, gear, edit, companion) {
     }
     bar.append(chips);
     if (chosenGear.length || chosenItems.length) {
-      const profession = companion ? draft.className : describeOpening(draft,catalog).className;
-      const actor = {职业等级:startingClassLevels(profession),六维属性:finalAbilities(draft,catalog.rules)};
-      const slots = openingEquipment(startingInventory(draft,gear),gear.weaponsAndArmor,draft.gearIds,actor);
-      const details = make('details');
-      details.className = 'loadout-preview';
-      details.open = true;
-      const ac = openingWornAc({...actor,...slots},gear.weaponsAndArmor);
-      details.append(make('summary','开局穿戴 · 护甲 AC '+ac+'（已含装备）'));
-      for (const line of openingLoadoutLines({...actor,...slots,等级:1,原作起源ID:!companion && draft.mode === '原作起源' ? draft.origin : null},gear)) details.append(make('p',line));
-      bar.append(details);
+      try {
+        const profession = companion ? draft.className : describeOpening(draft,catalog).className;
+        const actor = {职业等级:startingClassLevels(profession),六维属性:finalAbilities(draft,catalog.rules)};
+        const slots = openingEquipment(startingInventory(draft,gear),gear.weaponsAndArmor,draft.gearIds,actor);
+        const details = make('details');
+        details.className = 'loadout-preview';
+        details.open = true;
+        const ac = openingWornAc({...actor,...slots},gear.weaponsAndArmor);
+        details.append(make('summary','开局穿戴 · 护甲 AC '+ac+'（已含装备）'));
+        for (const line of openingLoadoutLines({...actor,...slots,等级:1,原作起源ID:!companion && draft.mode === '原作起源' ? draft.origin : null},gear)) details.append(make('p',line));
+        bar.append(details);
+      } catch (error) {
+        console.warn('BG3 opening loadout preview failed:',error);
+        bar.append(make('p','暂时无法预览开局穿戴。装备选择仍已保留。'));
+      }
     }
   }
   target.append(bar);
@@ -9715,6 +9773,7 @@ function mountAiAssist() {
       const generationId = `bg3-opening-${globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random()}`;
       const result = await runAiAssist(selected, { messages, signal: controller.signal, models,
         generateRaw: raw, stopGenerationById: stop, generationId,
+        earlyBody: companionAction,
         timeout: companionAction && ['companion_all','companion_empty'].includes(action) ? 180000 : 45000 });
       if (controller.signal.aborted || lifecycle.signal.aborted || activeKey() !== chatKey || session.archive || session.busy) return;
       if (models) {
