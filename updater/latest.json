@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.4",
-  "componentsPath": "updater/releases/v1.4.1-cdn.4/components.json",
-  "componentsSha256": "151434a4144f8959f724037ecef64874ed17f5204f607353cd597e9c2f4b6168",
+  "release": "v1.4.1-cdn.5",
+  "componentsPath": "updater/releases/v1.4.1-cdn.5/components.json",
+  "componentsSha256": "e772a2a2f273f1a911b9557baf1ad01200bab2ba0b7c591a8deaa2aa58d67c7b",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -96,7 +96,11 @@
     "v1.4.1-cdn.4": {
       "componentsPath": "updater/releases/v1.4.1-cdn.4/components.json",
       "componentsSha256": "151434a4144f8959f724037ecef64874ed17f5204f607353cd597e9c2f4b6168"
+    },
+    "v1.4.1-cdn.5": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.5/components.json",
+      "componentsSha256": "e772a2a2f273f1a911b9557baf1ad01200bab2ba0b7c591a8deaa2aa58d67c7b"
     }
   },
-  "summary": "修复种族指导实际叙事注入：新增 142 条种族文化、亚种与社会交涉指导及当前队伍动态投影；不改变变量、存档与本地战斗。"
+  "summary": "地狱契约主 V3.0.1 官方拓展（17张新美术）；修复种族指导旧档兼容和原作伙伴口吻动态投影，保留天界与现有本体。"
 }
