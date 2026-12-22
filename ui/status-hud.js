@@ -1,3 +1,561 @@
+/* BG3 tabletop adaptation. Only applied before creating a local enemy snapshot. */
+(function(root){
+'use strict';
+const DARK=Object.freeze({id:'dark-v1', label:'暗黑高危写实（残酷）',hpPercent:125,ac:1,hit:2,damage:2});
+const STANDARD=Object.freeze({id:'standard',label:'无额外敌方强化',hpPercent:100,ac:0,hit:0,damage:0});
+const sourceOptions=new Set(['base','final']);
+function profileFor(tone){return tone==='暗黑高危剑湾'?DARK:STANDARD;}
+function signed(n){return n>=0?'+'+n:String(n);}
+function boostedDice(value,add){
+ const m=/^(\d{1,2}d\d{1,3})([+-]\d{1,4})?$/i.exec(String(value??'').trim());
+ if(!m)throw Error('请输入有效的基础武器伤害骰，再应用难度强化。');
+ const mod=Number(m[2]??0)+add;
+ if(Math.abs(mod)>1000)throw Error('难度强化后，伤害修正超出引擎范围。');
+ return m[1].toLowerCase()+(mod?signed(mod):'');
+}
+function summary(p){
+ return p.id===DARK.id?'本卡适配：敌方最大生命 +25%（向上取整）、AC +1、攻击命中 +2、武器伤害 +2。':'本地战斗不额外调整敌方数值。';
+}
+function resolve(p,row,{imported=false}={}){
+ if(p.id!==DARK.id)return {actor:row,notes:[]};
+ const vitality=row.difficultyVitality??(imported?'':'base');
+ const offense=row.difficultyOffense??'base';
+ if(!sourceOptions.has(vitality))throw Error('请核对这名敌人的生命和 AC：填写的是基础值，还是已经确定的最终值？');
+ if(!sourceOptions.has(offense))throw Error('请确认敌人的攻击数值来源。');
+ const notes=[];
+ const out={...row};
+ if(vitality==='base'){
+   const max=row.maxHp,hp=row.hp,ac=row.ac;
+   if(!Number.isSafeInteger(max)||max<1||max>5000||!Number.isSafeInteger(hp)||hp<1||hp>max||!Number.isSafeInteger(ac)||ac<1||ac>35)throw Error('请填写有效的最大生命、当前生命和 AC。');
+   out.maxHp=Math.ceil(max*p.hpPercent/100);
+   // Preserve damage already sustained rather than healing an imported wounded creature.
+   out.hp=out.maxHp-(max-hp);
+   out.ac=Math.min(35,ac+p.ac);
+   notes.push('HP '+hp+'/'+max+' → '+out.hp+'/'+out.maxHp+'；AC '+ac+' → '+out.ac);
+ }else notes.push('HP 与 AC 沿用最终值');
+ if(offense==='base'){
+   for(const field of ['attack','ranged','offhand']){
+     if(!row[field])continue;
+     if(!Number.isSafeInteger(row[field].bonus))throw Error('请填写有效的基础攻击修正。');
+     out[field]={...row[field],bonus:row[field].bonus+p.hit,dice:boostedDice(row[field].dice,p.damage)};
+   }
+   const a=out.attack,w=row.attack;
+   if(a)notes.push('攻击 '+signed(w.bonus)+' → '+signed(a.bonus)+'；伤害 '+w.dice+' → '+a.dice);
+ }else notes.push('命中与伤害沿用最终值');
+ return {actor:out,notes};
+}
+const api=Object.freeze({profileFor,summary,resolve});
+if(typeof module==='object'&&module.exports)module.exports=api;
+else root.BG3LocalDifficulty=api;
+})(typeof globalThis!=='undefined'?globalThis:window);
+
+;
+/* Local.8 encounter preparation and debrief. Native DOM; no executable content from combat data. */
+(function (root) {
+'use strict';
+const drafts=new WeakMap(),endings=new WeakMap();
+const CSS="/* Scoped game surfaces: a drafter's slate, etched seals, and an after-action folio. */\n.c8screens{--c8-ink:#e5ded0;--c8-dim:#aaa79e;--c8-gold:#cdb079;--c8-metal:#625b48;--c8-slate:#171f24;--c8-veil:#10161b;--c8-line:#ffffff14;--c8-allied:#74a8a0;--c8-hostile:#cc827c;box-sizing:border-box;container-type:inline-size;color:var(--c8-ink);font:15px/1.4 system-ui,sans-serif;background:radial-gradient(ellipse at 54% -5%,#2b2b2b 0,transparent 50%),linear-gradient(150deg,#1c242a,#10161b 64%);border:1px solid var(--c8-metal);box-shadow:inset 0 0 0 3px #0004;min-width:0}\n.c8screens *{box-sizing:border-box}\n.c8screens :is(h2,h3,h4,p){margin:0}\n.c8screens :is(h2,h3,h4){color:var(--c8-ink)}\n.c8screens h2{color:#efe0c0;font:700 clamp(1.65rem,4.8cqw,2.9rem)/1.12 Georgia,\"Songti SC\",\"SimSun\",serif;letter-spacing:.06em;overflow-wrap:anywhere}\n.c8screens h3{font-size:1rem;font-weight:700}\n.c8screens h4{color:#d7bd8d;font-size:.83rem;letter-spacing:.10em}\n.c8screens svg{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}\n.c8screens button{font:inherit;color:inherit}\n.c8screens button:focus-visible,.c8screens summary:focus-visible,.c8screens :is(input,select,textarea):focus-visible{outline:2px solid #efc783;outline-offset:2px}\n.c8screens button:disabled{opacity:.55;cursor:default}\n.c8screens .c8s-muted,.c8screens small{color:var(--c8-dim)}\n.c8screens .c8s-alert{padding:.45rem .8rem;color:#ffc1a5;background:#713d362c;border-left:3px solid var(--c8-hostile);margin:.4rem .7rem}\n.c8s-mast,.c8s-results-banner{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.25rem 1.15rem .95rem;border-bottom:1px solid var(--c8-line);position:relative}\n.c8s-mast:before,.c8s-results-banner:before{content:\"\";height:2px;background:linear-gradient(90deg,transparent,var(--c8-gold) 28%,#b49a5430,transparent 88%);position:absolute;top:0;left:0;right:0}\n.c8s-mast-text{min-width:0;display:grid;gap:.28rem}\n.c8s-mast-text p{font-size:.82rem;color:var(--c8-dim)}\n.c8s-overline{display:flex;gap:.42rem;align-items:center;width:max-content;color:var(--c8-gold);font-size:.71rem;letter-spacing:.19em;font-weight:700}\n.c8s-overline svg{width:.98rem;height:.98rem}\n.c8s-modes,.c8s-actions{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center}\n.c8screens :is(button.c8s-btn,button.c8s-person){-webkit-appearance:none;appearance:none;box-shadow:none;text-shadow:none;margin:0;cursor:pointer;text-align:left;font-weight:600}\n.c8screens button.c8s-btn{display:inline-flex;justify-content:center;align-items:center;gap:.35rem;background:#10171ba0;border:1px solid #ffffff24;border-radius:.24rem;min-height:2.75rem;padding:.4rem .62rem;color:#c9c3b5;white-space:nowrap;font-size:.76rem}\n.c8screens button.c8s-btn:hover:not(:disabled){color:#f6e4c5;border-color:var(--c8-gold);background:#272521}\n.c8screens button.c8s-btn[aria-pressed=true]{background:#5a4a2f55;border-color:var(--c8-gold);color:#f4d6a1}\n.c8screens button.c8s-btn.is-primary{background:linear-gradient(#e0c18a,#ac814f);text-shadow:none;color:#211a11;border-color:#e0c18a;font-weight:800;padding-inline:1rem;box-shadow:inset 0 1px 0 #fff6,0 4px 15px #0005}\n.c8screens button.c8s-btn.is-primary:hover:not(:disabled){background:#edcc94;color:#1b160e}\n.c8screens button.c8s-btn.is-mini{padding:.25rem .42rem;font-size:.67rem}\n.c8screens button.c8s-btn.is-dismiss{color:#e4a29a}\n.c8s-formation{display:grid;grid-template-columns:minmax(9.75rem,.82fr) minmax(13rem,2.22fr) minmax(10rem,.94fr);align-items:start;gap:.75rem;padding:.8rem .78rem 1rem}\n.c8s-board{min-width:0;max-width:min(58vh,100%);width:100%;margin-inline:auto}\n.c8s-board-label,.c8s-board-key{display:flex;justify-content:space-between;column-gap:.5rem;line-height:1.2;color:var(--c8-dim);padding:.32rem .2rem;font-size:.68rem;letter-spacing:.04em}\n.c8s-board-label span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c8-gold);text-align:right}\n.c8s-board-key .is-party{color:var(--c8-allied)}.c8s-board-key .is-enemy{color:var(--c8-hostile)}\n.c8s-map{--grid-cols:10;display:grid;grid-template-columns:repeat(var(--grid-cols),minmax(0,1fr));width:100%;box-shadow:0 7px 19px #0009,inset 0 0 0 2px #0c1217;background:#0d1319;gap:1px;border:5px solid #373a37;outline:1px solid #74705d;outline-offset:-3px;padding:2px}\n.c8screens .c8s-tile{appearance:none;margin:0;padding:0;border:none;border-radius:0;display:grid;place-items:center;position:relative;aspect-ratio:1;min-height:0;min-width:0;color:#b6ad94;background-color:#2d393b;background-image:radial-gradient(ellipse at 25% 18%,#adc3b31c,transparent 43%),repeating-linear-gradient(132deg,#aebcaa0d 0 1px,transparent 1px 6px);box-shadow:inset 0 0 0 1px #0003}\n.c8screens button.c8s-tile:hover:not(:disabled){z-index:1;outline:1px solid var(--c8-gold);box-shadow:inset 0 0 0 2px #ddba7488}\n.c8s-tile[data-alt=\"1\"]{background-color:#343d3e}\n.c8s-tile[data-band=\"party\"]{background-color:#2e4140}.c8s-tile[data-band=\"party\"][data-alt=\"1\"]{background-color:#3c4b47}\n.c8s-tile[data-band=\"enemy\"]{background-color:#473a38}.c8s-tile[data-band=\"enemy\"][data-alt=\"1\"]{background-color:#51413c}\n.c8s-tile[data-obstacle]{background:repeating-linear-gradient(40deg,#1c2323 0 4px,#252c29 4px 8px);color:#817e6d}\n.c8s-tile[data-hazard]{background:repeating-linear-gradient(40deg,#6d4d32 0 4px,#382d29 4px 8px);color:#e4ad71}\n.c8s-tile[data-selected]{box-shadow:inset 0 0 0 2px #ffd487;background-color:#665c40}\n.c8s-tile small{font-family:monospace;font-size:clamp(.4rem,1.12cqw,.63rem);position:absolute;left:3px;top:2px}\n.c8s-tile .c8s-portrait{width:88%;height:88%;position:absolute;box-shadow:0 2px 3px #000a}\n.c8s-portrait{width:2.35rem;height:2.35rem;display:grid;place-items:center;position:relative;overflow:hidden;border:2px solid #6d796f;background:radial-gradient(ellipse at 45% 5%,#596962,#273234);color:#cbc0a7;flex:none;border-radius:45% 45% 39% 39%}\n.c8s-portrait.is-party{border-color:#7aa598}\n.c8s-portrait.is-enemy{border-radius:.25rem .25rem 32% 32%;border-color:#be776e;background:radial-gradient(#6a4742,#261d20)}\n.c8s-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}\n.c8s-roster,.c8s-detail{display:grid;gap:.55rem;padding:.6rem .4rem;min-width:0}\n.c8s-roster{border-right:1px solid var(--c8-line);padding-right:.65rem}\n.c8s-detail{border-left:1px solid var(--c8-line);padding-left:.65rem}\n.c8s-roster-tier{display:grid;gap:.28rem}.c8s-roster-tier h4{padding:.15rem 0}\n.c8s-roster-slot{display:flex;align-items:center;gap:.22rem;min-width:0}.c8s-roster-slot[data-absent]{opacity:.5}\n.c8screens button.c8s-person{display:flex;gap:.45rem;align-items:center;min-width:0;min-height:2.75rem;flex:1;padding:.3rem .24rem;background:#171e23;border:none;border-left:2px solid transparent;border-radius:0}\n.c8screens button.c8s-person[aria-pressed=true]{border-color:var(--c8-gold);background:linear-gradient(90deg,#63523466,#212527)}\n.c8s-person-text{display:grid;gap:.12rem;min-width:0;flex:1}.c8s-person-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.77rem}.c8s-person-text small{font-size:.65rem}\n.c8s-meter{display:block;height:4px;overflow:hidden;background:#0006;border-radius:2px;width:100%}.c8s-meter i{display:block;height:100%;background:#719784}.c8s-meter.enemy i,.c8s-meter.damage i{background:#bd8070}.c8s-meter.healing i{background:#79aa93}.c8s-meter.taken i{background:#c3a778}\n.c8s-selected{display:flex;gap:.5rem;align-items:center;border-bottom:1px solid var(--c8-line);padding-bottom:.5rem}.c8s-selected strong,.c8s-selected small{display:block;overflow-wrap:anywhere}.c8s-selected small{font-size:.73rem}\n.c8s-field{display:grid;gap:.18rem;font-size:.72rem;color:var(--c8-dim);min-width:0}\n.c8screens .c8s-field :is(select,input,textarea){width:100%;min-width:0;min-height:2.38rem;background:#11191e;border:1px solid #ffffff31;color:var(--c8-ink);padding:.35rem .43rem;border-radius:.2rem;margin:0;box-shadow:none;font:inherit}\n.c8screens .c8s-field textarea{min-height:3.3rem;resize:vertical}.c8s-form-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem}\n.c8s-details{border-block:1px solid var(--c8-line);padding:.4rem 0;font-size:.76rem;overflow-wrap:anywhere}.c8s-details summary{cursor:pointer;color:#d8c39b;font-weight:700;padding:.3rem 0}.c8s-details>*+*:not(summary){margin-top:.37rem}\n.c8s-foot{border-top:1px solid var(--c8-line);display:flex;gap:.6rem;align-items:center;padding:.65rem .9rem;background:#10171ae8}\n.c8s-foot-copy{flex:1;min-width:0}.c8s-foot-copy strong{font-size:.81rem;color:var(--c8-gold)}.c8s-foot-copy p{font-size:.73rem}\n.c8s-foot .c8s-field{max-width:11rem}\n.c8s-narrative{display:grid;text-align:center;justify-items:center;gap:.7rem;max-width:42rem;margin:auto;padding:3rem 1rem;color:var(--c8-dim)}.c8s-narrative svg{color:var(--c8-gold);width:2.5rem;height:2.5rem}.c8s-narrative button svg{width:1rem;height:1rem}\n.c8s-results-banner{min-height:8rem;background:linear-gradient(106deg,#70603e42,transparent 60%),radial-gradient(ellipse at 12% 4%,#a1885945,#11171b 60%);justify-content:flex-start}\n.c8s-debrief[data-result=\"defeat\"] .c8s-results-banner{background:linear-gradient(106deg,#84484353,transparent 60%),radial-gradient(ellipse at 12% 4%,#4d3337,#11171b 60%)}\n.c8s-medallion{border:1px solid var(--c8-gold);outline:1px solid #cfb47c4f;outline-offset:5px;display:grid;place-items:center;flex:none;width:3.2rem;aspect-ratio:1;background:#3b3529;color:var(--c8-gold);border-radius:50%;margin:.4rem}\n.c8s-medallion svg{width:1.8rem;height:1.8rem}.c8s-results-banner .c8s-modes{margin-left:auto}\n.c8s-debrief-columns{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:1.2rem;padding:1rem}\n.c8s-debrief-columns :is(h3,h4){color:#d7bd8d;margin-bottom:.43rem}\n.c8s-resource-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}.c8s-reward{display:flex;align-items:center;gap:.25rem;border-top:1px solid #af926954;background:#191e21;padding:.48rem .3rem}.c8s-reward svg{color:#d2ae71}.c8s-reward :is(strong,span){display:block}.c8s-reward span{font-size:.64rem;color:var(--c8-dim)}\n.c8s-awards p,.c8s-report-important p{font-size:.78rem;margin-top:.4rem;color:#d4c5a9}\n.c8s-award-shell{border-left:1px solid var(--c8-line);padding-left:.7rem}.c8s-report-important{margin-top:1rem;padding:.5rem;border-left:2px solid #a78c59;background:#41392738}\n.c8s-summary-card{border-bottom:1px solid var(--c8-line);padding:.22rem 0;background:#151a1f77}\n.c8s-summary-identity{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.4rem;padding:.18rem .3rem;list-style:none;cursor:pointer}.c8s-summary-identity::-webkit-details-marker{display:none}.c8s-summary-identity strong,.c8s-summary-identity small{display:block}.c8s-summary-identity small,.c8s-summary-identity>span:last-child{font-size:.72rem;color:var(--c8-dim)}\n.c8s-score-lines{padding:.3rem .45rem}.c8s-score-line{display:grid;grid-template-columns:2.5rem minmax(0,1fr) 2.5rem;align-items:center;gap:.35rem;font-size:.7rem}.c8s-score-line strong{text-align:right}.c8s-score-lines p{font-size:.7rem;margin-top:.3rem}\n.c8s-timeline{padding:.7rem 1rem}.c8s-log-row{border-left:2px solid #7e7052;padding:.32rem .45rem;margin:.35rem 0;background:#1d2529}.c8s-log-row small{display:block}\n.c8s-terminal-board{max-width:min(620px,92%);margin:1rem auto}.c8s-copy{white-space:pre-wrap;overflow-wrap:anywhere;padding:.5rem;margin:0 1rem .5rem;background:#0a1014}\n@container (min-width: 810px){.c8s-summary-card:not([data-faction=enemy])>.c8s-summary-identity{width:45%;display:inline-grid}.c8s-summary-card[open]>.c8s-score-lines{display:inline-grid;width:54%;vertical-align:middle}}\n@container (max-width: 780px){.c8s-formation{grid-template-columns:minmax(8.4rem,.8fr) minmax(13rem,1.9fr);gap:.48rem}.c8s-detail{grid-column:1/-1;border-left:none;border-top:1px solid var(--c8-line);grid-template-columns:repeat(2,minmax(0,1fr))}.c8s-detail>h4,.c8s-detail>.c8s-advanced{grid-column:1/-1}.c8s-board{max-width:100%}}\n@container (max-width: 510px){\n .c8s-mast,.c8s-results-banner{padding:.62rem .55rem;flex-wrap:wrap;gap:.35rem;min-height:0}.c8s-mast h2,.c8s-results-banner h2{font-size:1.72rem}.c8s-results-banner .c8s-modes{margin-left:0;width:100%}.c8s-mast-text p{font-size:.72rem}\n .c8s-formation{grid-template-columns:minmax(0,1fr);padding:.32rem;gap:.38rem}.c8s-roster{grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:0;padding:.35rem 0;gap:.35rem;align-items:start}.c8s-roster>button{grid-column:1/-1}.c8s-roster-tier{min-width:0}.c8s-roster-slot{display:flex;flex-wrap:nowrap}.c8s-roster-slot .c8s-btn{max-width:2.4rem;padding:0}.c8s-person{overflow:hidden}.c8s-person .c8s-portrait{width:1.7rem;height:1.7rem}.c8s-person-text small{font-size:.6rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n .c8s-board-label,.c8s-board-key{font-size:.61rem}.c8s-board{max-width:100%;grid-row:1;margin:0 auto}.c8s-detail{padding:.35rem}.c8s-foot{padding:.48rem;flex-wrap:wrap;position:sticky;bottom:0;z-index:2}.c8s-foot-copy{min-width:5rem}.c8s-foot>button.is-primary{flex:1 0 100%}.c8s-foot .c8s-field{max-width:8.8rem}\n .c8s-debrief-columns{grid-template-columns:minmax(0,1fr);padding:.62rem;gap:.65rem}.c8s-award-shell{grid-row:1;border-left:0;padding:0}.c8s-medallion{width:2.1rem}.c8s-medallion svg{width:1.2rem;height:1.2rem}.c8s-results-banner .c8s-modes .c8s-btn{flex:1}.c8s-reward{gap:.3rem}.c8s-terminal-board{max-width:97%}\n}\n@media(prefers-reduced-motion:reduce){.c8screens *{scroll-behavior:auto!important;animation:none!important}}\n.c8s-terminal-stats{padding:.15rem .6rem .75rem;text-align:center;color:var(--c8-dim);font-size:.75rem}\n\n.c8s-debrief .c8s-award-shell{border:1px solid #b08a53!important;box-shadow:inset 0 0 22px #b28b3930;background:linear-gradient(120deg,#332c23,#191c23)!important}.c8s-debrief h2,.c8s-debrief h3{color:#f9dca3}.c8s-debrief-columns{gap:8px!important}.c8s-debrief .c8s-award-shell h3{border-bottom:1px solid #8c754d;padding-bottom:7px}\n.c8s-debrief .c8s-award-shell{border:1px solid #b08a53!important;box-shadow:inset 0 0 22px #b28b3930;background:linear-gradient(120deg,#332c23,#191c23)!important}.c8s-debrief h2,.c8s-debrief h3{color:#f9dca3}.c8s-debrief-columns{gap:8px!important}.c8s-debrief .c8s-award-shell h3{border-bottom:1px solid #8c754d;padding-bottom:7px}\n.c8s-debrief .c8s-award-shell{border:1px solid #b08a53!important;box-shadow:inset 0 0 22px #b28b3930;background:linear-gradient(120deg,#332c23,#191c23)!important}.c8s-debrief h2,.c8s-debrief h3{color:#f9dca3}.c8s-debrief-columns{gap:8px!important}.c8s-debrief .c8s-award-shell h3{border-bottom:1px solid #8c754d;padding-bottom:7px}";
+const slash={
+ sword:'M4 20l4-4m-2-3 5 5m-3-3L19 4l1-1v4L9 18',
+ shield:'M12 3l7 3v6c0 4-3.4 7-7 9-3.6-2-7-5-7-9V6l7-3zM12 7v9m-3-4h6',
+ helm:'M5 16v-5a7 7 0 0114 0v5h-4v4H9v-4H5zm4-4h6',
+ coin:'M7 5h10l4 7-4 7H7l-4-7 4-7zm5 4v6m-2-4h4',
+ book:'M5 4h5c1 0 2 1 2 2 0-1 1-2 2-2h5v15h-5c-1 0-2 .5-2 1-0.5-.5-1-1-2-1H5V4zm7 2v14',
+ flag:'M6 21V4m0 0h12l-3 4 3 4H6',
+ pin:'M12 3a5 5 0 015 5c0 4-5 10-5 10S7 12 7 8a5 5 0 015-5zm0 4v2',
+ arrow:'M3 12h16m-6-6 6 6-6 6',
+ close:'m6 6 12 12m0-12L6 18',
+ terrain:'m3 19 5-9 3 4 4-8 6 13H3zm8-5 3 5'
+};
+const names={manual:'本地手动',auto:'本地托管',narrative:'叙事战斗'},timing={end:'战后由你交接',round:'每轮结算后',action:'行动后'};
+const statusName={standing:'存活',down:'倒地',stable:'伤势稳定',dead:'阵亡',retreated:'撤出'};
+const outcomes={victory:'胜利',defeat:'失利',draw:'未分胜负',retreat:'撤退',interrupt:'战斗中断',truce:'休战'};
+const damageTypes={slashing:'挥砍',piercing:'穿刺',bludgeoning:'钝击',fire:'火焰',cold:'寒冷',acid:'强酸',lightning:'闪电',thunder:'雷鸣',force:'力场',necrotic:'黯蚀',radiant:'光耀',psychic:'心灵',poison:'毒素'};
+const lootName=q=>typeof q==='string'?q:String(q?.name??q?.名称??'物品')+' ×'+(q?.quantity??q?.数量??1);
+const arr=x=>Array.isArray(x)?x:[];
+const xy=(x,y)=>String.fromCharCode(65+x)+(y+1);
+const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y;
+const known=(n,min,max)=>Number.isInteger(Number(n))&&n!==''&&Number(n)>=min&&Number(n)<=max;
+const fmt=n=>n==null?'—':String(n);
+const keyOf=v=>JSON.stringify([v.setupScope??v.encounter?.setupScope??'',v.encounter?.id,v.encounter?.sourceRound,v.encounter?.environment,arr(v.party).map(x=>[x.id,x.hp,x.ac]),arr(v.encounter?.enemies).map(x=>[x.id,x.name,x.hp,x.ac,x.maxHp,x.attack?.dice])]);
+const readyAvatar=url=>typeof url==='string'&&/^(?:https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,|blob:|(?:\.\.?\/|\/)?[\w%\u3400-\u9fff .-]+\/)/i.test(url);
+function make(doc){
+ const n=(tag,cls,txt)=>{const o=doc.createElement(tag);if(cls)o.className=cls;if(txt!=null)o.textContent=txt;return o;};
+ const add=(node,...kids)=>{node.append(...kids.filter(Boolean));return node;};
+ const svg=(icon,cls='')=>{
+  const o=doc.createElementNS('http://www.w3.org/2000/svg','svg'),p=doc.createElementNS(o.namespaceURI,'path');
+  o.setAttribute('viewBox','0 0 24 24');o.setAttribute('aria-hidden','true');if(cls)o.setAttribute('class',cls);
+  p.setAttribute('d',slash[icon]||slash.shield);o.append(p);return o;
+ };
+ const btn=(title,cb,{kind='',icon='',disable=false,pressed,aria}={})=>{
+  const o=n('button','c8s-btn '+kind);o.type='button';o.disabled=!!disable;
+  if(pressed!=null)o.setAttribute('aria-pressed',String(pressed));if(aria)o.setAttribute('aria-label',aria);
+  add(o,icon?svg(icon):null,n('span','',title));o.onclick=cb;return o;
+ };
+ const pic=(a,avatar,extra='')=>{
+  const o=n('span','c8s-portrait '+extra),url=avatar?.(a)||a.portrait||a.portraitUrl;
+  add(o,svg(a.side==='enemy'?'sword':'helm'));
+  if(readyAvatar(url)){const img=n('img');img.src=url;img.alt='';img.decoding='async';img.onerror=()=>img.remove();o.append(img);}
+  return o;
+ };
+ const meter=(current,max,cls='')=>{
+  const o=n('span','c8s-meter '+cls),indicator=n('i'),percentage=max>0&&Number.isFinite(current)?Math.max(0,Math.min(100,current/max*100)):0;
+  indicator.style.width=percentage+'%';o.append(indicator);return o;
+ };
+ if(CSS&&!doc.querySelector('style[data-c8screens]')){const st=n('style');st.dataset.c8screens='';st.textContent=CSS;doc.head.append(st);}
+ return {doc,n,add,svg,btn,pic,meter};
+}
+function fresh(v){
+ const encounter=v.encounter??{}, party=arr(v.party);
+ const e=arr(encounter.enemies).slice(0,24).map((a,i)=>(
+  {...a,localKey:'enemy'+i,id:a.id||'enemy-'+(i+1),side:'enemy',name:a.name??a.名称??'',maxHp:a.hp?.max??a.maxHp??a.生命值?.最大??a.hp??'',hp:a.hp?.current??a.生命值?.当前??(Number.isFinite(a.hp)?a.hp:''),ac:a.ac??a.护甲等级??'',initiative:a.initiative??a.先攻修正??0,speed:a.speed??30,position:a.position??30,damageType:a.attack?.damageType??'slashing',bonus:a.attack?.bonus??'',dice:a.attack?.dice??'',range:a.attack?.range??5,
+   count:1,difficultyVitality:a.difficultyImported?'':'base',difficultyOffense:a.difficultyOffense??(a.difficultyImported?'':'base')}));
+ return {key:keyOf(v),scope:v.setupScope??encounter.setupScope??'',dirty:false,side:'party',selected:party[0]?.id??e[0]?.id??null,showAdvanced:false,panel:'formation',
+   mode:v.preferences?.mode??'narrative',narration:v.preferences?.narration??'end',party:Object.fromEntries(party.map(x=>[x.id,true])),controls:{},enemy:e,
+   placement:{},obstacles:[],hazards:[],tool:'piece',environment:typeof encounter.environment==='string'?encounter.environment:'',xp:encounter.reward?.xp??0,gold:encounter.reward?.gold??0,
+   loot:arr(encounter.reward?.loot).map(x=>typeof x==='string'?x:(x.name??x.名称)+'×'+(x.quantity??x.数量??1)).join('\n'),notice:'',serial:e.length+1};
+}
+function seeded(rows,d){
+ const out=Object.create(null),taken=new Set(arr(d.obstacles).map(p=>xy(p.x,p.y)));
+ for(const a of rows){
+  const p=d.placement[a.id];if(!p||taken.has(xy(p.x,p.y)))continue;
+  out[a.id]={...p};taken.add(xy(p.x,p.y));
+ }
+ for(const a of rows){
+  if(out[a.id])continue;
+  let choice;
+  const start=a.side==='party'?0:9,center=5;
+  const candidates=Array.from({length:100},(_,i)=>({x:i%10,y:Math.floor(i/10)}));
+  candidates.sort((p,q)=>Math.max(Math.abs(p.x-start),Math.abs(p.y-center))-Math.max(Math.abs(q.x-start),Math.abs(q.y-center))||Math.abs(p.x-start)-Math.abs(q.x-start)||Math.abs(p.y-center)-Math.abs(q.y-center));
+  choice=candidates.find(p=>!taken.has(xy(p.x,p.y)));if(choice){out[a.id]=choice;taken.add(xy(choice.x,choice.y));}
+ }
+ return out;
+}
+const bounds=(raw,label,min,max)=>{if(!known(raw,min,max))throw Error(label+'须为 '+min+'～'+max+' 的整数。');return Number(raw);};
+const loot=s=>String(s??'').split(/[\n；;]/u).map(x=>x.trim()).filter(Boolean).map(value=>{
+ const m=/^(.+?)\s*(?:[×x]([1-9][0-9]?))?$/u.exec(value);
+ if(!m||m[1].length>60||m[1]==='永燃之刃')throw Error('请填写有效战利品；永燃之刃按剧情规则获得。');
+ return {name:m[1],quantity:Number(m[2]||1)};
+});
+const sign=x=>Number(x)>=0?'+'+x:fmt(x);
+const goodDice=x=>typeof x==='string'&&/^\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?$/i.test(x.trim());
+function prep(v,host,ctx){
+ const {doc,refresh,run,avatar}=ctx, ui=make(doc),{n,add,svg,pic,meter,btn}=ui;
+ const nextKey=keyOf(v), scope=v.setupScope??v.encounter?.setupScope??'', prev=drafts.get(host);
+ const d=!prev||prev.scope!==scope||!prev.dirty&&prev.key!==nextKey?fresh(v):prev;drafts.set(host,d);
+ const stale=nextKey!==d.key,locked=Boolean(v.readOnly||v.busy||v.unavailable),allies=arr(v.party).map(a=>({...a,side:'party'})),difficulty=v.difficulty,hard=difficulty?.id==='dark-v1';
+ const paint=change=>{if(locked)return;d.notice='';try{change();d.dirty=true;}catch(e){d.notice=e.message;}refresh();};
+ const modes=(key,val)=>{if(locked)return;d[key]=val;d.dirty=true;if(key==='mode'&&val==='auto')d.narration='end';const save=()=>host.setPreferences?.({mode:d.mode,narration:d.narration});if(run)run(save);else{save();refresh();}};
+ const roster=()=>[...allies.filter(a=>d.party[a.id]!==false),...d.enemy.flatMap(e=>Array.from({length:known(e.count,1,12)?Number(e.count):1},(_,i)=>({...e,id:Number(e.count)===1?e.id:e.id+':'+(i+1),name:Number(e.count)>1?(e.name||'未命名敌人')+' '+(i+1):e.name,groupId:e.id})))];
+ const rows=roster(),cells=seeded(rows,d),selected=rows.find(a=>a.id===d.selected),selectedEnemy=d.enemy.find(e=>e.id===(selected?.groupId??selected?.id));
+ const env=d.environment.split('·')[0].trim();
+ const section=n('section','c8screens c8s-prep');section.setAttribute('aria-label','遭遇布阵');
+ const header=add(n('header','c8s-mast'),add(n('div','c8s-mast-text'),add(n('span','c8s-overline'),svg('flag'),'遭遇布阵'),n('h2','',env||'剑湾遭遇'),n('p','','点选角色，再点棋盘上的空格落位。')));
+ const modeMenu=add(n('div','c8s-modes'),...Object.entries(names).map(([key,title])=>btn(title,()=>modes('mode',key),{pressed:d.mode===key,disable:locked})));
+ if(host.toggleBattleView)modeMenu.append(btn(v.tacticalFull?'返回聊天':'展开战术视图',()=>{host.toggleBattleView();refresh();},{kind:'is-dismiss',icon:v.tacticalFull?'close':'terrain'}));
+ header.append(modeMenu);section.append(header);
+ if(d.mode==='narrative'){section.append(add(n('div','c8s-narrative'),svg('book'),n('h3','','叙事战斗已选中'),n('p','','按原跑团方式推进。切换本地模式可进入战棋布阵。'),btn('进入布阵',()=>modes('mode','manual'),{kind:'is-primary',icon:'arrow',disable:locked})));return section;}
+ const field=(title,value,change,{choices,num=false,min,max,long=false,maxLength=999}={})=>{
+  const lab=n('label','c8s-field'),input=n(choices?'select':long?'textarea':'input');
+  if(choices)for(const [k,txt] of choices){const opt=n('option','',txt);opt.value=k;input.append(opt);}
+  else if(num){input.type='number';input.min=min??0;input.max=max??999999;}else input.maxLength=maxLength;
+  input.value=value??'';input.disabled=locked;const save=()=>{change(input.value);d.dirty=true;};if(choices)input.onchange=()=>{save();refresh();};else{input.oninput=save;input.onkeydown=e=>{if(e.key==='Enter'&&!long){e.preventDefault();refresh();}};}
+  return add(lab,n('span','',title),input);
+ };
+ const board=n('div','c8s-map');
+ board.setAttribute('aria-label','布阵棋盘');board.setAttribute('role','group');
+ for(let y=0;y<10;y++)for(let x=0;x<10;x++){
+  const p={x,y},unit=rows.find(a=>same(cells[a.id],p)),ob=d.obstacles.some(c=>same(c,p)),haz=d.hazards.some(c=>same(c,p));
+  const tile=n('button','c8s-tile');tile.type='button';tile.disabled=locked;tile.dataset.band=(x<3?'party':x>6?'enemy':'center');tile.dataset.alt=String((x+y)%2);
+  tile.setAttribute('aria-label',xy(x,y)+(unit?.name?' '+unit.name:'')+(ob?' 障碍':haz?' 危险':''));
+  if(ob)tile.dataset.obstacle='';if(haz)tile.dataset.hazard='';
+  if(unit){
+   if(unit.id===d.selected)tile.dataset.selected='';
+   tile.append(pic(unit,avatar,unit.side==='enemy'?'is-enemy':'is-party'));
+  }else if(ob)tile.append(svg('terrain'));else if(haz)tile.append(svg('flag'));else if(y===0||x===0)tile.append(n('small','',xy(x,y)));
+  tile.onclick=()=>paint(()=>{
+   if(d.tool==='piece'){
+    if(unit){d.selected=unit.id;return;}if(!selected){d.notice='先从名单选择一名角色。';return;}
+    if(ob){d.notice='障碍格不能布阵。';return;}
+    d.placement={...cells,[selected.id]:p};
+   }else{
+    const list=d.tool==='obstacle'?d.obstacles:d.hazards,off=list.findIndex(c=>same(c,p));
+    if(off>=0)list.splice(off,1);else if(unit&&d.tool==='obstacle')d.notice='该格有单位，不能添加障碍。';else list.push(p);
+   }
+  });
+  board.append(tile);
+ }
+ const rosterGroup=(side,title)=>{
+  const col=add(n('div','c8s-roster-tier'),n('h4','',title));
+  const list=side==='party'?allies:rows.filter(a=>a.groupId);
+  for(const a of list){
+   const inPlay=side!=='party'||d.party[a.id]!==false,placement=cells[a.id];
+   const card=n('div','c8s-roster-slot');if(!inPlay)card.dataset.absent='';
+   const choose=n('button','c8s-person');choose.type='button';choose.disabled=locked||!inPlay;
+   choose.setAttribute('aria-pressed',String(d.selected===a.id));choose.onclick=()=>paint(()=>{d.selected=a.id;d.tool='piece';});
+   const text=add(n('span','c8s-person-text'),n('strong','',a.name||'未命名'),n('small','',(placement?xy(placement.x,placement.y):'—')+' · '+(side==='party'?(d.controls[a.id]??(a.id===allies[0]?.id?'手动':'托管')):a.side==='party'?'友军':'敌方')+' · AC '+fmt(a.ac)),meter(a.hp,a.maxHp,a.side));
+   choose.append(pic(a,avatar,a.side==='enemy'?'is-enemy':'is-party'),text);card.append(choose);
+   if(side==='party')card.append(btn(inPlay?'移出':'参战',()=>paint(()=>{
+    d.party[a.id]=!inPlay;if(!inPlay)d.selected=a.id;else if(a.id===d.selected)d.selected=roster()[0]?.id;
+   }),{kind:'is-mini',disable:locked,aria:(inPlay?'移出':'参战')+' · '+a.name}));
+   col.append(card);
+  }
+  if(!list.length)col.append(n('p','c8s-muted',side==='party'?'没有可用队员':'尚无遭遇单位'));
+  return col;
+ };
+ const rosterPane=add(n('aside','c8s-roster'),rosterGroup('party','参战队伍'),rosterGroup('enemy','遭遇单位'),btn('添加遭遇单位',()=>paint(()=>{
+  const id='formation-'+d.serial++;d.enemy.push({id,localKey:id,name:'',side:'enemy',maxHp:'',hp:'',ac:'',initiative:0,speed:30,range:5,position:30,bonus:'',dice:'',damageType:'slashing',count:1,difficultyVitality:'base',difficultyOffense:'base'});d.selected=id;
+ }),{icon:'sword',disable:locked||d.enemy.length>=24}));
+ const boardPane=add(n('div','c8s-board'),add(n('div','c8s-board-label'),n('span','','10 × 10'),n('span','','每格 5 尺'),n('span','',selected?.name?'正在布阵 · '+selected.name:'从名单选择单位')),board,
+  add(n('div','c8s-board-key'),n('span','is-party','我方'),n('span','is-enemy','敌方'),n('span','','斜纹为障碍 / 危险')));
+ const detail=add(n('aside','c8s-detail'),n('h4','','布阵指令'));
+ if(selected){detail.append(add(n('div','c8s-selected'),pic(selected,avatar,selected.side==='enemy'?'is-enemy':'is-party'),add(n('div'),n('strong','',selected.name||'未命名'),n('small','','落位 '+(cells[selected.id]?xy(cells[selected.id].x,cells[selected.id].y):'未布阵')))));}
+ if(selectedEnemy){
+  const e=selectedEnemy, edit=(key,label,opts)=>field(label,e[key],x=>{e[key]=x;},opts),num=(key,label,min,max)=>edit(key,label,{num:true,min,max});
+  detail.append(edit('name','名称',{maxLength:60}),add(n('div','c8s-form-cols'),num('maxHp','生命上限',1,5000),num('ac','护甲',1,35)));
+  if(v.supportsTacticalAllies||host.supportsTacticalAllies)detail.append(field('阵营',e.side,x=>{e.side=x;},{choices:[['enemy','敌方'],['party','临时友军']]}));
+  const attack=add(n('details','c8s-details'),n('summary','','攻防与增援'));
+  attack.open=!(goodDice(e.dice)&&known(e.bonus,-20,50))||hard;
+  attack.append(add(n('div','c8s-form-cols'),num('bonus','攻击修正',-20,50),edit('dice','伤害骰',{maxLength:22}),num('hp','初始生命',1,5000),num('count','同类数量',1,12),num('speed','移动（尺）',0,300),num('range','射程（尺）',5,1200),num('initiative','先攻',-20,50),edit('damageType','伤害类型',{choices:Object.entries(damageTypes)})));
+  if(!goodDice(e.dice)||!known(e.bonus,-20,50)){
+   attack.append(n('p','c8s-muted','未给出完整攻击数据。可使用简化数值补缺，也可自行填写。'));
+   attack.append(add(n('div','c8s-actions'),...[[3,'1d6+1','轻'],[4,'1d8+2','中'],[5,'1d10+3','重']].map(([h,dice,title])=>btn(title+' · +'+h+' '+dice,()=>paint(()=>{
+    if(!known(e.bonus,-20,50))e.bonus=h;if(!goodDice(e.dice))e.dice=dice;if(!e.difficultyOffense)e.difficultyOffense='base';e.attackSource='简化数值';
+   }),{kind:'is-mini',disable:locked}))));
+  }
+  if(hard){
+   const source=[['','请确认'],['base','基础 · 开战时强化'],['final','最终 · 不再强化']];
+   attack.append(edit('difficultyVitality','生命 / 护甲来源',{choices:source}),edit('difficultyOffense','攻击来源',{choices:source}));
+   if(e.difficultyVitality&&e.difficultyOffense&&known(e.maxHp,1,5000)&&known(e.ac,1,35)&&root.BG3LocalDifficulty)try{
+    const r=root.BG3LocalDifficulty.resolve(difficulty,{...e,maxHp:Number(e.maxHp),hp:Number(e.hp||e.maxHp),ac:Number(e.ac),attack:{...e.attack,bonus:Number(e.bonus),dice:e.dice}});
+    attack.append(n('p','c8s-muted',(r.notes??[]).join(' · ')));
+   }catch{}
+  }
+  detail.append(attack,btn('移除该组单位',()=>paint(()=>{d.enemy=d.enemy.filter(z=>z.id!==e.id);d.selected=allies.find(a=>d.party[a.id]!==false)?.id??d.enemy[0]?.id;}),{kind:'is-mini is-dismiss',icon:'close',disable:locked}));
+ }else if(selected){
+  detail.append(n('p','c8s-muted','生命 '+fmt(selected.hp)+' / '+fmt(selected.maxHp)+' · AC '+fmt(selected.ac)),
+   add(n('div','c8s-actions'),...['手动','托管'].map(t=>btn(t,()=>paint(()=>{d.controls[selected.id]=t;}),{pressed:(d.controls[selected.id]??(selected.id===allies[0]?.id?'手动':'托管'))===t,disable:locked}))));
+ }else detail.append(n('p','c8s-muted','从名单点选角色或添加遭遇单位。'));
+ const advanced=add(n('details','c8s-details c8s-advanced'),n('summary','','战场与奖励'));
+ advanced.open=d.showAdvanced;advanced.ontoggle=()=>{d.showAdvanced=advanced.open;};
+ advanced.append(add(n('div','c8s-actions'),...Object.entries({piece:'布阵',obstacle:'添加障碍',hazard:'标记危险'}).map(([key,label])=>btn(label,()=>paint(()=>{d.tool=key;}),{pressed:d.tool===key,icon:key==='piece'?'pin':'terrain',disable:locked}))),
+   field('环境描述',d.environment,x=>{d.environment=x;},{long:true,maxLength:600}),add(n('div','c8s-form-cols'),field('胜利经验',d.xp,x=>{d.xp=x;},{num:true,min:0,max:100000}),field('胜利金币',d.gold,x=>{d.gold=x;},{num:true,min:0,max:100000})),field('战利品（每行一项，可写 ×2）',d.loot,x=>{d.loot=x;},{long:true,maxLength:800}));
+ detail.append(advanced);
+ const layout=add(n('div','c8s-formation'),rosterPane,boardPane,detail);
+ const handoff=field('演绎节奏',d.narration,x=>modes('narration',x),{choices:Object.entries(timing)});
+ const footer=add(n('footer','c8s-foot'),add(n('div','c8s-foot-copy'),n('strong','',rows.filter(x=>x.side==='party').length+' 名我方 · '+rows.filter(x=>x.side==='enemy').length+' 名敌方'),n('p','c8s-muted',hard?difficulty.label+' · 开战采用已确认的强度':'队伍与阵型已排好后掷先攻。')),handoff);
+ const start=async()=>{
+  if(keyOf(host.getView())!==d.key)throw Error('遭遇或聊天发生变化，请先载入最新遭遇。');
+  const actors=allies.filter(a=>d.party[a.id]!==false);
+  if(!actors.length)throw Error('至少选择一位我方角色。');
+  if(!d.enemy.some(x=>x.side==='enemy'))throw Error('至少须有一位敌方单位。');
+  for(const e of d.enemy){if(!e.name.trim())throw Error('请填写所有遭遇单位的名称。');bounds(e.count,'同类数量',1,12);}
+  const payload=rows.filter(a=>a.groupId).map(e=>{
+   if(!e.name?.trim())throw Error('请填写所有遭遇单位的名称。');
+   if(hard&&!(e.difficultyVitality&&e.difficultyOffense))throw Error(e.name+'：请分别确认生命、护甲和攻击数据的来源。');
+   if(!goodDice(e.dice))throw Error(e.name+'：伤害骰请写为 1d6+2 一类格式。');
+   const maxHp=bounds(e.maxHp,e.name+'的生命上限',1,5000);
+   const attack={...(e.attack??{}),bonus:bounds(e.bonus,e.name+'的攻击修正',-20,50),dice:e.dice.trim(),damageType:e.damageType,range:bounds(e.range,e.name+'的攻击射程',5,1200)};
+   return {...e,name:e.name.trim(),count:1,quantity:1,maxHp,hp:e.hp===''?maxHp:bounds(e.hp,e.name+'的初始生命',1,maxHp),ac:bounds(e.ac,e.name+'的护甲',1,35),speed:bounds(e.speed,e.name+'的移动',0,300),initiative:bounds(e.initiative,e.name+'的先攻',-20,50),position:bounds(e.position,e.name+'的初始距离',-10000,10000),attack};
+  });
+  if(payload.length>24)throw Error('一次最多支持 24 位遭遇单位。');
+  const openingControls=Object.fromEntries(actors.map(a=>[a.id,(d.controls[a.id]??(a.id===allies[0]?.id?'手动':'托管'))==='手动'?'manual':'auto']));
+  await host.start({grid:{width:10,height:10,placements:{...cells},obstacles:d.obstacles,hazards:d.hazards.map(p=>({...p,label:'危险地形'}))},actors,partyIds:actors.map(a=>a.id),partyPositions:Object.fromEntries(actors.map(a=>[a.id,a.position??0])),enemies:payload,difficultyId:difficulty?.id,environment:d.environment.trim(),mode:d.mode,narration:d.narration,openingControls,reward:{xp:bounds(d.xp,'胜利经验',0,100000),gold:bounds(d.gold,'胜利金币',0,100000),loot:loot(d.loot)}});
+  if(!host.supportsOpeningControls&&!host.getView()?.supportsOpeningControls&&host.tacticalAuto?.setControl&&host.getView()?.snapshot?.status==='active')for(const [id,control] of Object.entries(openingControls))host.tacticalAuto.setControl(id,control);
+  drafts.delete(host);
+ };
+ footer.append(btn('确认参战并掷先攻',()=>run?run(start):start().then(refresh).catch(e=>{d.notice=e.message;refresh();}),{kind:'is-primary',icon:'arrow',disable:locked||stale||!allies.length||!host.start}));
+ if(stale) footer.append(btn('载入最新遭遇',()=>{drafts.set(host,fresh(v));refresh();},{disable:locked}));
+ add(section,layout,d.notice?add(n('p','c8s-alert'),d.notice):null,stale?add(n('p','c8s-alert'),'当前遭遇已变化。为避免套用旧阵型，请载入最新遭遇。'):null,footer);
+ return section;
+}
+function terminalBoard(ctx,s,m={}){
+ const {doc,avatar}=ctx,{n,add,pic,svg}=make(doc),g=s.grid;if(!g)return n('p','c8s-muted','此场按旧列表规则记录，没有棋盘站位。');
+ const board=n('div','c8s-map c8s-terminal-board');board.style.setProperty('--grid-cols',g.width);board.setAttribute('aria-label','末局战场');
+ for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++){
+  const p={x,y},unit=arr(s.actors).find(a=>same(a.cell,p)),tile=n(unit?'button':'div','c8s-tile');
+  tile.dataset.alt=String((x+y)%2);tile.title=xy(x,y)+(unit?' · '+unit.name+' · '+(statusName[unit.status]??''):'');
+  if(arr(g.obstacles).some(c=>same(c,p))){tile.dataset.obstacle='';tile.append(svg('terrain'));}
+  if(arr(g.hazards).some(c=>same(c,p))){tile.dataset.hazard='';tile.append(svg('flag'));}
+  if(unit){tile.type='button';tile.setAttribute('aria-label',tile.title);tile.setAttribute('aria-pressed',String(m.finalFocus===unit.id));if(m.finalFocus===unit.id)tile.dataset.selected='';tile.onclick=()=>{m.finalFocus=unit.id;ctx.refresh?.();};tile.append(pic(unit,avatar,unit.side==='enemy'?'is-enemy':'is-party'));}
+  board.append(tile);
+ }
+ const actor=arr(s.actors).find(a=>a.id===m.finalFocus);
+ return add(n('article','c8s-final-position'),board,n('p','c8s-terminal-stats',actor?actor.name+' · '+fmt(actor.hp)+' / '+fmt(actor.maxHp)+' HP · '+(statusName[actor.status]??'状态不明'):'点选棋子查看最后的生命与状态。'));
+}
+function settle(v,host,ctx){
+ const {doc,refresh,run,avatar}=ctx,{n,add,pic,svg,meter,btn}=make(doc),s=v.snapshot;
+ const reportApi=root.BG3TacticalReport??host.report;const stats=reportApi?.statistics(s,{settled:!!v.settled})??{outcome:s.outcome,rounds:s.round,actors:arr(s.actors),reward:s.reward??{}};
+ const report=reportApi?.compress(s,{settled:!!v.settled})??{text:'',important:[]};
+ const prev=endings.get(host),m=prev?.id===s.id?prev:{id:s.id,tab:'result',showEnemies:false,copy:'',attempt:false};endings.set(host,m);
+ const done=n('section','c8screens c8s-debrief');done.dataset.result=stats.outcome??'interrupt';done.setAttribute('aria-label','战后结算');
+ const tabs=add(n('div','c8s-modes'),...Object.entries({result:'战果',logs:'战斗日志',board:'末局战场'}).map(([key,t])=>btn(t,()=>{m.tab=key;refresh();},{pressed:m.tab===key,icon:key==='board'?'terrain':key==='logs'?'book':'flag'})));
+ const header=add(n('header','c8s-results-banner'),add(n('div','c8s-medallion'),svg(stats.outcome==='victory'?'flag':'shield')),add(n('div','c8s-mast-text'),n('span','c8s-overline','遭遇结束 · '+(stats.rounds??'—')+' 轮'),n('h2','',outcomes[stats.outcome]??'战斗结束'),stats.mvp?.name?n('p','','本场卓越 · '+stats.mvp.name):null),tabs);
+ if(host.toggleBattleView)tabs.append(btn(v.tacticalFull?'返回聊天':'展开战术视图',()=>{host.toggleBattleView();refresh();},{kind:'is-dismiss',icon:v.tacticalFull?'close':'terrain'}));
+ done.append(header);
+ if(m.tab==='board'){
+  done.append(terminalBoard(ctx,s,m));return done;
+ }
+ if(m.tab==='logs'){
+  const log=n('div','c8s-timeline');const rounds=new Map();
+  for(const item of arr(s.log)){const r=item?.round??0;if(!rounds.has(r))rounds.set(r,[]);rounds.get(r).push(item);}
+  for(const [r,entries] of Array.from(rounds).reverse()){
+   const d=add(n('details','c8s-details'),n('summary','','第 '+r+' 轮 · '+entries.length+' 项'));d.open=r===s.round;
+   for(const e of entries){const summary=add(n('article','c8s-log-row'),n('p','',e.text??e.summary??'状态更新'));
+    for(const roll of arr(e.rolls))summary.append(n('small','',(roll.label??'检定')+' · '+(roll.dice??'')+' '+(Array.isArray(roll.rolls)?roll.rolls.join('、'):'')+' → '+fmt(roll.total)));
+    d.append(summary);
+   }
+   log.append(d);
+  }
+  done.append(log);return done;
+ }
+ const rewards=stats.reward??{},pays=stats.outcome==='victory';
+ const value=(icon,title,count)=>add(n('div','c8s-reward'),svg(icon),add(n('div'),n('span','',title),n('strong','',fmt(count))));
+ const award=add(n('section','c8s-awards'),add(n('div','c8s-resource-row'),value('flag','经验',pays?(rewards.xp??0):0),value('coin','金币',pays?(rewards.gold??0):0),value('shield','战利品',pays?arr(rewards.loot).length:0)),n('p','c8s-muted',pays?(v.settled?'奖励已入账':'尚未登记奖励'):'非胜利结果，不发放胜利奖励。'));
+ if(pays&&arr(rewards.loot).length)award.append(n('p','',rewards.loot.map(lootName).join('、')));
+ const refs=new Map(arr(s.actors).map(a=>[a.id,a])),statsFor=arr(stats.actors),limit=Math.max(1,...statsFor.flatMap(x=>[x.damage??0,x.healing??0,x.taken??0]));
+ const character=a=>{
+  const raw=refs.get(a.id)??a;
+  const item=n('details','c8s-summary-card');item.dataset.faction=raw.side??'party';
+  m.expanded??={};const expanded=m.expanded[a.id]??(raw.side!=='enemy'&&Boolean(doc.defaultView.matchMedia('(min-width:810px)').matches));
+  item.open=expanded;item.ontoggle=()=>{if(item.isConnected&&item.open!==expanded)m.expanded[a.id]=item.open;};
+  const identity=add(n('summary','c8s-summary-identity'),pic(raw,avatar,raw.side==='enemy'?'is-enemy':'is-party'),add(n('div'),n('strong','',a.name??raw.name??a.id),n('small','',statusName[a.status??raw.status]??'状态不明')),n('span','',fmt(raw.hp)+' / '+fmt(raw.maxHp)+' HP'));
+  const all=add(n('div','c8s-score-lines'),...[['伤害',a.damage,'damage'],['治疗',a.healing,'healing'],['承伤',a.taken,'taken']].map(([title,amount,tone])=>add(n('div','c8s-score-line'),n('span','',title),meter(amount,limit,tone),n('strong','',fmt(amount)))));
+  all.append(n('p','c8s-muted','击倒 '+fmt(a.downs)+' · 救援 '+fmt(a.rescues)));item.append(identity,all);return item;
+ };
+ const team=add(n('section','c8s-outcome-list'),n('h3','','远征队'),...statsFor.filter(a=>(a.side??refs.get(a.id)?.side)!=='enemy').map(character));
+ const foes=statsFor.filter(a=>(a.side??refs.get(a.id)?.side)==='enemy');
+ const opposition=add(n('details','c8s-details c8s-opposition'),n('summary','','敌方战果 · '+foes.length),...foes.map(character));opposition.open=m.showEnemies;opposition.ontoggle=()=>{m.showEnemies=opposition.open;};
+ const middle=add(n('div','c8s-debrief-columns'),add(n('div'),team,opposition),add(n('aside','c8s-award-shell'),n('h3','','收益与代价'),award,arr(report.important).length?add(n('div','c8s-report-important'),n('h4','','关键纪事'),...report.important.map(item=>n('p','',typeof item==='string'?item:(item.text??item.summary??'')))):null));
+ const busy=Boolean(v.busy||v.readOnly), pending=Boolean(v.pendingReport);
+ const handoff=()=>{m.attempt=true;const action=()=>host.handoff();if(run)run(action);else Promise.resolve(action()).then(refresh).catch(e=>{m.copy=e.message;refresh();});};
+ const copy=async()=>{
+  try{await doc.defaultView.navigator.clipboard.writeText(report.text);m.copy='战报已复制。';}
+  catch{m.copy=report.text;}
+  refresh();
+ };
+ const secondary=add(n('div','c8s-actions'),btn('复制战报',copy,{icon:'book',disable:!report.text}), pending&&host.skipHandoff?btn('跳过续写',()=>run?run(()=>host.skipHandoff()):host.skipHandoff(),{disable:busy}):null);
+ const foot=add(n('footer','c8s-foot'),add(n('div','c8s-foot-copy'),n('strong','',pending?(v.busy?'正在交接…':m.attempt?'报告待发送 · 可重试':'报告已备好'):'结算完成'),n('p','c8s-muted',pending?'交接只使用尚未演绎的纪事。':'可查看战斗日志或返回遭遇设置。')),secondary);
+ if(pending&&host.handoff)foot.append(btn(v.busy?'正在交接':m.attempt?'重试续写':'交由 AI 续写剧情',handoff,{kind:'is-primary',icon:'arrow',disable:busy}));
+ else if(host.reset)foot.append(btn('返回遭遇设置',()=>run?run(()=>host.reset()):host.reset(),{kind:'is-primary',icon:'arrow',disable:busy}));
+ add(done,middle,m.copy?n('pre','c8s-copy',m.copy):null,foot);return done;
+}
+root.BG3CinematicScreens=Object.freeze({prep,settle,terminalBoard});
+})(globalThis);
+
+;
+(function(G){
+'use strict';
+const CSS=".c8-shell{--c8-gold:#ddb581;--c8-ink:#101821;--c8-stone:#293544;--c8-copy:#eee8d8;--c8-muted:#aeb8b7;--c8-line:rgba(212,177,131,.23);--c8-teal:#8dcfc1;--c8-red:#f3a38c;container-type:inline-size;isolation:isolate;position:relative;width:100%;max-width:1280px;margin:0 auto;color:var(--c8-copy);background:radial-gradient(ellipse at 53% 6%,#26313f 0,transparent 54%),linear-gradient(132deg,#151b24 25%,#111820 70%,#1d242c);border:1px solid var(--c8-line);box-sizing:border-box;box-shadow:0 10px 42px #0007;line-height:1.4;font-size:14px}\n.c8-shell *{box-sizing:border-box}\n.c8-shell h3,.c8-shell h4,.c8-shell p,.c8-shell nav,.c8-shell ol{margin:0}\n.c8-shell h3,.c8-shell h4{font-family:Georgia,\"Noto Serif CJK SC\",\"Songti SC\",serif;color:#fae8cb;letter-spacing:.025em}\n.c8-shell button,.c8-shell select{font:inherit}\n.c8-shell button:focus-visible,.c8-shell summary:focus-visible,.c8-shell select:focus-visible,.c8-shell [tabindex]:focus-visible{outline:2px solid #eff4c6;outline-offset:-2px}\n.c8-head{display:flex;align-items:center;gap:14px;padding:14px 20px;background:linear-gradient(90deg,#12161c,#252c36 58%,#15191e);border-bottom:1px solid var(--c8-line);min-height:74px}\n.c8-emblem{display:grid;place-items:center;width:42px;height:42px;flex:none;border:1px solid #bc9765;color:var(--c8-gold);clip-path:polygon(17% 0,83% 0,100% 18%,100% 82%,83% 100%,17% 100%,0 82%,0 18%);background:linear-gradient(145deg,#473624,#19232e)}\n.c8-title{min-width:0;flex:1}.c8-title h3{font-size:1.45rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c8-kicker{display:block;color:var(--c8-gold);font-size:.68rem;letter-spacing:.17em;font-weight:700}\n.c8-round{display:flex;gap:4px;align-items:baseline;white-space:nowrap;color:var(--c8-gold)}.c8-round b{font:1.55rem Georgia,serif}.c8-round span{font-size:.72rem}\n.c8-turn{color:var(--c8-muted);border-inline-start:1px solid var(--c8-line);padding-inline-start:10px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.c8-btn,.c8-member,.c8-initiative{display:inline-flex;justify-content:center;align-items:center;gap:6px;appearance:none;border:1px solid transparent;border-radius:2px;padding:8px;min-height:44px;background:transparent;color:var(--c8-copy);cursor:pointer;text-align:left;font:inherit}\n.c8-btn{background:#263442;color:#e6e6db;border-color:#48545b;font-size:.83rem}.c8-btn:where(:hover,[aria-pressed=true]){filter:brightness(1.22);border-color:#a78862}.c8-btn[aria-pressed=true]{background:#453721}.c8-btn:disabled{opacity:.45;cursor:not-allowed}.c8-btn span{line-height:1.2}.c8-btn.c8-main{background:linear-gradient(135deg,#d7b47c,#ac7544);border-color:#f1cb9a;color:#131818;font-weight:750;box-shadow:0 2px 8px #0004}\n.c8-shell svg{display:block;width:1.1rem;height:1.1rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.c8-emblem svg{width:1.5rem;height:1.5rem}.c8-hide{margin-inline-start:auto;white-space:nowrap}\n.c8-timeline{display:flex;gap:5px;overflow:auto;scrollbar-width:thin;align-items:center;padding:8px 14px;border-bottom:1px solid var(--c8-line);background:#0d131b88}\n.c8-initiative{--side:#649c8c;justify-content:flex-start;position:relative;flex:none;min-width:94px;gap:7px;max-width:150px;padding:4px 9px 4px 5px;background:linear-gradient(90deg,#172931,#141b23);border-color:#435151;border-bottom:2px solid var(--side);min-height:50px}.c8-initiative[data-side=enemy]{--side:#b97771;background:linear-gradient(90deg,#3a2229,#1a1c25)}.c8-initiative[data-actual]{border:1px solid #e6bb78;border-bottom-width:2px;background:linear-gradient(90deg,#5e432b,#272724)}.c8-initiative[data-selected]:not([data-actual]){box-shadow:inset 0 0 0 1px #9bc3c2}.c8-initiative[data-out]{opacity:.56}.c8-initiative strong,.c8-initiative small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:74px}.c8-initiative strong{font-size:.73rem;font-weight:700}.c8-initiative small{font-size:.62rem;color:#bdc7c5}.c8-initiative-num{font-family:Georgia,serif;font-size:.8rem;color:#e1cdad;margin-inline-start:auto}\n.c8-portrait{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;overflow:hidden;background:radial-gradient(circle at 49% 31%,#736044,#202d35 75%);border:1px solid #869692;color:#fff1cd;font:700 .95rem Georgia,serif;border-radius:3px}.c8-portrait img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center 38%}\n.c8-stage{display:grid;grid-template-columns:minmax(128px,1fr) minmax(360px,4fr) minmax(172px,1.45fr);gap:14px;align-items:start;padding:14px 14px 6px}.c8-party,.c8-inspector{min-width:0}.c8-party h4{padding:2px 5px 10px;font-size:.95rem}\n.c8-member{position:relative;display:flex;justify-content:flex-start;gap:8px;padding:6px;width:100%;margin:0 0 5px;background:#171e2680;border-bottom:1px solid #566663;line-height:1.16}.c8-member[data-selected]{background:#283a3c;border-color:#a5c5af}.c8-member>span:last-of-type{min-width:0;flex:1}.c8-member b,.c8-member small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c8-member b{font-size:.8rem}.c8-member small{font-size:.63rem;color:#c9ced0;padding-top:2px}\n.c8-hp{display:block;height:4px;background:#0b1715;border:1px solid #090d10;margin-top:3px;box-shadow:0 0 2px #000}.c8-hp i{display:block;height:100%;background:linear-gradient(90deg,#479271,#9acb91);max-width:100%}\n.c8-field{min-width:0;align-self:center}.c8-board{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));aspect-ratio:var(--cols)/var(--rows);position:relative;width:100%;max-width:650px;margin:auto;overflow:hidden;padding:5px;background:linear-gradient(145deg,#7b6f5e,#2f3236);border:1px solid #9e9279;box-shadow:inset 0 0 0 1px #090c10,0 7px 20px #0007}\n.c8-cell{display:grid!important;place-items:center;position:relative;width:100%;min-width:0;min-height:0!important;margin:0!important;padding:0!important;line-height:1!important;border:1px solid #121923!important;border-radius:0!important;cursor:pointer;box-shadow:none!important;background:radial-gradient(ellipse at 21% 24%,#7d85752e 0%,transparent 65%),repeating-linear-gradient(30deg,#55564215 0 1px,#10222b20 1px 4px),linear-gradient(145deg,#56666a,#303e47)!important;color:#f5e2b6!important;isolation:isolate}\n.c8-cell[data-alt]{background:radial-gradient(ellipse at 80% 10%,#82908b2e 0%,transparent 63%),repeating-linear-gradient(30deg,#77776816 0 1px,#10222b21 1px 4px),linear-gradient(145deg,#424e59,#26343e)!important}\n.c8-cell::after{content:'';position:absolute;inset:2px;pointer-events:none;border:1px solid #9fa6a115}\n.c8-cell[data-walk]::before,.c8-cell[data-area]::before,.c8-cell[data-range]::before,.c8-cell[data-route]::before,.c8-cell[data-hazard]::before{content:'';position:absolute;inset:0;z-index:-1}.c8-cell[data-range]::before{background:#afa76a22}.c8-cell[data-walk]::before{background:#78c9be2f}.c8-cell[data-route]::before{background:#7dd4bd89}.c8-cell[data-area]::before{background:#df60596d}.c8-cell[data-hazard]::before{background:repeating-linear-gradient(-45deg,#bf542a97 0 3px,#4c2c1c55 3px 7px)}.c8-cell[data-hazard] svg{color:#feca8c;width:48%;height:auto}.c8-cell[data-aim]::after{inset:0;border:2px solid #ffe2a8;box-shadow:inset 0 0 10px #e5aa58;z-index:2}\n.c8-coordinate{position:absolute;top:3px;left:4px;font-size:clamp(.45rem,.7vw,.64rem);color:#ece5c59e}\n.c8-rock{width:84%;height:62%;clip-path:polygon(7% 22%,31% 5%,66% 4%,88% 17%,96% 70%,79% 96%,18% 93%,2% 58%);background:radial-gradient(ellipse at 27% 19%,#82857b,transparent 43%),repeating-linear-gradient(39deg,#555954 0 5px,#3c413c 6px 10px);box-shadow:inset 0 -6px 9px #0008}\n.c8-route-arrow{position:absolute;inset:24%;display:grid;place-items:center;font-size:.73rem;font-weight:700}.c8-route-arrow:not([data-end])::after{content:'';width:44%;height:44%;border-top:2px solid #dafff5;border-right:2px solid #dafff5;transform:rotate(calc(var(--dir) + 45deg));opacity:.87}.c8-route-arrow[data-end]{inset:8%;border:1px dashed #d7fff4;font-size:clamp(.53rem,.83vw,.8rem)}\n.c8-token{position:absolute;inset:8%;padding:1px;border:2px solid #7ad1b7;border-radius:50%;background:#23363a;box-shadow:0 1px 5px #0009;display:block;overflow:visible}.c8-token[data-side=enemy]{border-color:#ed8275;border-radius:4px;transform:rotate(0)}.c8-token[data-actual]{outline:2px solid #ffde95;outline-offset:1px}.c8-token[data-selected]:not([data-actual]){outline:1px solid #bdf6e7;outline-offset:1px}.c8-token[data-reaction]{box-shadow:0 0 0 2px #fd9b58,0 0 13px #fd9b58}.c8-token[data-out]{filter:grayscale(1);opacity:.56}.c8-token>.c8-portrait{width:100%;height:100%;border:none;border-radius:inherit;font-size:1rem}.c8-token .c8-hp{position:absolute;left:12%;right:12%;bottom:-4px;margin:0;height:4px;border:1px solid #102525;background:#000}.c8-token[data-side=enemy] .c8-hp i{background:#eb8276}.c8-status-mark{position:absolute;right:-4px;top:0;width:.7rem;height:.7rem;border-radius:50%;background:#ddcf89;border:1px solid #242629;text-indent:-999px}\n.c8-float{position:absolute;z-index:5;top:2%;left:20%;pointer-events:none;color:#ffc6a0;font-size:clamp(.7rem,2.4vw,1.2rem);white-space:nowrap;text-shadow:0 1px 2px #000,0 0 6px #000;animation:c8-float 900ms cubic-bezier(.25,.8,.7,1) forwards}.c8-float[data-heal=yes]{color:#aaf8bd}@keyframes c8-float{from{opacity:0;transform:translateY(24%)}25%{opacity:1}to{opacity:0;transform:translateY(-75%)}}\n.c8-grid-foot{display:flex;justify-content:center;gap:15px;min-height:25px;font-size:.65rem;color:#bac0bc;padding:5px 0}.c8-grid-foot span:nth-child(2){color:#eab4a4}\n.c8-inspector-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border-bottom:1px solid var(--c8-line);padding-bottom:6px}.c8-inspector-tabs .c8-btn{padding:4px 0;flex-direction:column;font-size:.68rem;background:none;border-color:transparent}.c8-inspector-tabs .c8-btn[aria-pressed=true]{background:#293b42;border-color:#809386}\n.c8-context{min-height:152px;max-height:480px;overflow:auto;padding:11px 8px;background:#151922a0;color:#e4e2d8;border-bottom:1px solid var(--c8-line);font-size:.82rem;scrollbar-width:thin;overflow-wrap:anywhere}\n.c8-context>*+*{margin-top:9px}\n.c8-context h4{font-size:1.05rem}.c8-context p{line-height:1.44}.c8-target-card{display:flex;gap:9px;align-items:center}.c8-target-card .c8-portrait{width:52px;height:52px;border-color:#99695e}.c8-target-card>div{min-width:0;flex:1}.c8-target-card p,.c8-muted{font-size:.74rem;color:#bac5c2}.c8-rule{border-inline-start:2px solid #a98b60;padding-inline-start:7px;color:#ecdcc0}.c8-risk{color:#ffd2b2;background:#522f2a;border-inline-start:2px solid #dd8b62;padding:6px}.c8-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.c8-check{display:flex;gap:8px;align-items:center;min-height:40px}.c8-check input{margin:0}\n.c8-log-round,.c8-log-row{border-bottom:1px solid #55615e65;padding:4px;color:#e4e6d9}.c8-log-round summary,.c8-log-row summary,.c8-more summary{cursor:pointer;padding:5px 2px}.c8-log-round>summary{color:#e6c38b}.c8-log-row{font-size:.73rem}.c8-log-row p{padding:3px 9px}\n.c8-control{background:linear-gradient(155deg,#171e26,#10161e 70%);position:relative;margin:7px 0 0;border-top:1px solid #897052;padding:0 14px 12px}\n.c8-resource{display:flex;align-items:center;gap:8px;min-height:49px;padding:4px;border-bottom:1px solid #524f45}.c8-resource h4{font-size:.85rem}.c8-resource small{font-size:.65rem;color:#b2bfbf}.c8-resource .c8-budget:nth-of-type(2){margin-inline-start:auto}.c8-budget{padding:2px 7px;text-align:center;border-inline-start:1px solid #53615c}.c8-budget b,.c8-budget span{display:block}.c8-budget b{color:#e9cc97;font-size:.86rem;white-space:nowrap}.c8-budget span{color:#aab6b4;font-size:.65rem}\n.c8-hot-tabs{display:flex;gap:6px;padding:5px 0 4px;overflow:auto;scrollbar-width:thin}.c8-hot-tabs .c8-btn{min-height:39px;border-color:#313b45;background:none}.c8-hot-tabs .c8-btn[aria-pressed=true]{border-bottom-color:#c7a275;background:#29313c}\n.c8-hot-body{min-height:65px;display:flex;align-items:start;flex-direction:column;gap:3px;padding:3px 0 7px}\n.c8-hot-skills{display:flex;gap:7px;align-items:stretch;flex-wrap:wrap;width:100%}.c8-skill{position:relative;display:grid!important;grid-template-columns:30px minmax(40px,1fr);align-content:center;column-gap:5px;min-height:51px;max-width:225px;text-align:start;background:linear-gradient(135deg,#4c4252,#232b3a 64%);border-color:#65606a;box-shadow:inset 0 0 0 1px #141625}\n.c8-skill svg{width:27px;height:27px;grid-row:1/3;color:#e6c094}.c8-skill>span{font-weight:650}.c8-skill small{grid-column:2;font-size:.61rem;color:#c6d1cc;margin-top:1px}.c8-skill[data-unavailable]{opacity:.62}.c8-levels{display:flex;gap:4px}.c8-levels .c8-btn{font-size:.67rem;min-height:31px}\n.c8-primary{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:45px}.c8-primary .c8-state{margin-inline-end:auto;color:#cbc2ad;font-size:.8rem;overflow:hidden;text-overflow:ellipsis}.c8-more{margin-top:4px;font-size:.8rem;color:#c2baac}.c8-more>div{margin-top:5px}.c8-more select{min-height:44px;color:#eee4d3;background:#253341;border:1px solid #56616a;border-radius:3px;padding:3px 7px}.c8-feedback{margin-top:6px;font-size:.77rem;color:#ffddac}\n.c8-reaction{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;margin:8px 12px;padding:8px;border:1px solid #d59b65;border-inline-start:5px solid #e8ac67;background:linear-gradient(110deg,#55392d,#252933);box-shadow:0 3px 12px #0007}.c8-reaction h4{font-size:1.05rem}.c8-reaction p{font-size:.77rem}.c8-react-faces{display:flex;align-items:center;gap:4px;color:#f0b790}.c8-mobile{display:none}\n@container (max-width:1020px){.c8-stage{grid-template-columns:minmax(86px,1fr) minmax(320px,3.2fr) minmax(145px,1.3fr);gap:8px;padding:8px 8px 3px}.c8-member{gap:4px}.c8-member .c8-portrait{width:28px;height:29px}.c8-board{max-width:590px}}\n@container (max-width:750px){.c8-stage{grid-template-columns:minmax(0,3fr) minmax(155px,1.3fr)}.c8-party{display:none}.c8-head{padding:8px;min-height:60px}}\n@container (max-width:500px){\n .c8-head{min-height:43px;padding:5px 7px;gap:6px}.c8-emblem{height:28px;width:28px}.c8-emblem svg{height:16px;width:16px}.c8-title h3{font-size:.98rem}.c8-title .c8-kicker{font-size:.52rem}.c8-round b{font-size:1rem}.c8-round span{font-size:.55rem}.c8-turn{display:none}.c8-hide{padding:4px 5px;min-height:34px;font-size:.68rem}.c8-hide svg{width:12px;height:12px}\n .c8-timeline{padding:4px 5px;gap:3px}.c8-initiative{min-width:45px;width:53px;min-height:45px;padding:2px 3px;justify-content:center}.c8-initiative .c8-portrait{width:34px;height:34px}.c8-initiative>div,.c8-initiative-num{display:none}\n .c8-stage{display:flex;flex-direction:column;gap:3px;padding:3px 4px 0}.c8-field,.c8-inspector{width:100%}.c8-board{padding:2px}.c8-cell[data-aim]::after{border-width:2px}.c8-grid-foot{min-height:17px;padding:1px 0 2px;font-size:.58rem}.c8-token{inset:6%;outline-offset:0;border-width:1.5px}\n .c8-inspector-tabs{display:flex;max-width:100%;padding:1px 0;overflow:auto;justify-content:space-around}.c8-inspector-tabs .c8-btn{gap:4px;min-height:37px;min-width:55px;flex-direction:row}.c8-inspector-tabs .c8-btn svg{width:15px;height:15px}\n .c8-context{min-height:0;max-height:155px;padding:3px 8px;font-size:.74rem}.c8-context h4{font-size:.83rem}.c8-context .c8-kicker{display:none}.c8-context .c8-target-card .c8-portrait{width:25px;height:25px}.c8-context>*+*{margin-top:2px}\n .c8-control{margin-top:3px;padding:0 6px max(4px,env(safe-area-inset-bottom));z-index:4;position:sticky;bottom:0;box-shadow:0 -4px 15px #0007}\n .c8-resource{min-height:36px;padding:2px 0;gap:4px}.c8-resource .c8-portrait{width:27px;height:27px}.c8-resource h4{font-size:.75rem}.c8-resource small{font-size:.58rem}.c8-budget{padding:1px 4px}.c8-budget b{font-size:.75rem}.c8-budget span{font-size:.58rem}\n .c8-hot-tabs{padding:2px 0;gap:3px}.c8-hot-tabs .c8-btn{min-height:42px;flex:1;padding:2px 4px;gap:2px;flex-direction:column;font-size:.64rem;white-space:nowrap}.c8-hot-tabs .c8-btn svg{width:15px;height:15px}.c8-hot-body{display:none;max-height:35vh;overflow:auto;min-height:0;background:#1a2330;border-top:1px solid #7a6754;padding:5px}.c8-hot-body[data-open]{display:flex}.c8-btn.c8-mobile{display:inline-flex}.c8-primary{min-height:40px}.c8-primary .c8-btn{min-height:44px;padding:4px 6px}.c8-primary .c8-state{max-width:100%;overflow:hidden;font-size:.7rem}.c8-more{font-size:.68rem;margin:0}\n .c8-reaction{grid-template-columns:1fr auto;gap:3px;margin:3px 4px;padding:4px}.c8-react-faces{display:none}.c8-reaction .c8-btn{min-height:44px;padding:3px 4px}.c8-reaction p{font-size:.67rem}.c8-reaction h4{font-size:.82rem}\n}\n@media(prefers-reduced-motion:reduce){.c8-shell *{animation-duration:.01ms!important;transition-duration:.01ms!important}}\n.c8-upcast{display:grid;gap:4px;color:#dcc6a1}.c8-upcast select{color:#f1e6cf;background:#2b3441;border:1px solid #5d645e;min-height:38px;border-radius:2px;padding:4px}\n@container (min-width:751px){\n .c8-board{max-width:clamp(380px,calc(100dvh - 430px),650px)}\n .c8-control{position:sticky;bottom:0;z-index:4}\n}\n\n.c8-board[data-terrain=wild] .c8-cell[data-variant=\"0\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23394034%22%2F%3E%3Cpath%20d%3D%22M0%2038%20Q20%2027%2045%2049T96%2059V77Q61%2064%2044%2072T0%2065Z%22%20fill%3D%22%2375634b%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2015l4%209%202-13m48%201%202%2011%204-9m15%2054%203-12%202%2015M12%2086l4-12%202%2013%22%20stroke%3D%22%23849056%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M12%2030l7-4%207%206-3%208-10%201zM70%2082l5-6%208%202%202%205-7%206z%22%20fill%3D%22%23888477%22%20stroke%3D%22%23272e26%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2212%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=wild] .c8-cell[data-variant=\"1\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23444638%22%2F%3E%3Cg%20transform%3D%22rotate%2890%2048%2048%29%22%3E%3Cpath%20d%3D%22M0%2038%20Q20%2027%2045%2049T96%2059V77Q61%2064%2044%2072T0%2065Z%22%20fill%3D%22%2375634b%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2015l4%209%202-13m48%201%202%2011%204-9m15%2054%203-12%202%2015M12%2086l4-12%202%2013%22%20stroke%3D%22%23849056%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M12%2030l7-4%207%206-3%208-10%201zM70%2082l5-6%208%202%202%205-7%206z%22%20fill%3D%22%23888477%22%20stroke%3D%22%23272e26%22%2F%3E%3C%2Fg%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2213%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=wild] .c8-cell[data-variant=\"2\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23353d32%22%2F%3E%3Cg%20transform%3D%22rotate%28180%2048%2048%29%22%3E%3Cpath%20d%3D%22M0%2038%20Q20%2027%2045%2049T96%2059V77Q61%2064%2044%2072T0%2065Z%22%20fill%3D%22%2375634b%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2015l4%209%202-13m48%201%202%2011%204-9m15%2054%203-12%202%2015M12%2086l4-12%202%2013%22%20stroke%3D%22%23849056%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M12%2030l7-4%207%206-3%208-10%201zM70%2082l5-6%208%202%202%205-7%206z%22%20fill%3D%22%23888477%22%20stroke%3D%22%23272e26%22%2F%3E%3C%2Fg%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2214%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=wild] .c8-cell[data-variant=\"3\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23454737%22%2F%3E%3Cg%20transform%3D%22rotate%28270%2048%2048%29%22%3E%3Cpath%20d%3D%22M0%2038%20Q20%2027%2045%2049T96%2059V77Q61%2064%2044%2072T0%2065Z%22%20fill%3D%22%2375634b%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2015l4%209%202-13m48%201%202%2011%204-9m15%2054%203-12%202%2015M12%2086l4-12%202%2013%22%20stroke%3D%22%23849056%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M12%2030l7-4%207%206-3%208-10%201zM70%2082l5-6%208%202%202%205-7%206z%22%20fill%3D%22%23888477%22%20stroke%3D%22%23272e26%22%2F%3E%3C%2Fg%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2215%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=temple] .c8-cell[data-variant=\"0\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%232d2b2a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2290%22%20height%3D%2290%22%20rx%3D%222%22%20fill%3D%22%236c685a%22%20stroke%3D%22%23a69b7c%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%2276%22%20height%3D%2276%22%20fill%3D%22none%22%20stroke%3D%22%23403d34%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M48%2020l28%2028-28%2028-28-28zM48%2032l16%2016-16%2016-16-16z%22%20stroke%3D%22%23a9a082%22%20opacity%3D%22.45%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M3%2031L24%2040%2031%2034m62%2036L67%2060l-5%2012%22%20stroke%3D%22%232e2c28%22%20fill%3D%22none%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2212%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=temple] .c8-cell[data-variant=\"1\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%232d2b2a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2290%22%20height%3D%2290%22%20rx%3D%222%22%20fill%3D%22%23625e54%22%20stroke%3D%22%23a69b7c%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%2276%22%20height%3D%2276%22%20fill%3D%22none%22%20stroke%3D%22%23403d34%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M48%2020l28%2028-28%2028-28-28zM48%2032l16%2016-16%2016-16-16z%22%20stroke%3D%22%23a9a082%22%20opacity%3D%22.45%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M3%2031L24%2040%2031%2034m62%2036L67%2060l-5%2012%22%20stroke%3D%22%232e2c28%22%20fill%3D%22none%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2213%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=temple] .c8-cell[data-variant=\"2\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%232d2b2a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2290%22%20height%3D%2290%22%20rx%3D%222%22%20fill%3D%22%23767063%22%20stroke%3D%22%23a69b7c%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%2276%22%20height%3D%2276%22%20fill%3D%22none%22%20stroke%3D%22%23403d34%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M48%2020l28%2028-28%2028-28-28zM48%2032l16%2016-16%2016-16-16z%22%20stroke%3D%22%23a9a082%22%20opacity%3D%22.45%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M3%2031L24%2040%2031%2034m62%2036L67%2060l-5%2012%22%20stroke%3D%22%232e2c28%22%20fill%3D%22none%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2214%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=temple] .c8-cell[data-variant=\"3\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%232d2b2a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2290%22%20height%3D%2290%22%20rx%3D%222%22%20fill%3D%22%23656258%22%20stroke%3D%22%23a69b7c%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%2276%22%20height%3D%2276%22%20fill%3D%22none%22%20stroke%3D%22%23403d34%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M48%2020l28%2028-28%2028-28-28zM48%2032l16%2016-16%2016-16-16z%22%20stroke%3D%22%23a9a082%22%20opacity%3D%22.45%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M3%2031L24%2040%2031%2034m62%2036L67%2060l-5%2012%22%20stroke%3D%22%232e2c28%22%20fill%3D%22none%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2215%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=cave] .c8-cell[data-variant=\"0\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%2325282e%22%2F%3E%3Cpath%20d%3D%22M0%2020L28%208%2056%2024%2066%2052%2042%2075%205%2063z%22%20fill%3D%22%23454850%22%20stroke%3D%22%23292b35%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M56%2024l30-16%2010%2012v42L66%2052zm-14%2051%2024-23%2030%2010v34H30z%22%20fill%3D%22%23373e47%22%20stroke%3D%22%2321262c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M33%208l-4%2027%2012%2016-7%2023M65%2052L76%2033m-16%2047%2012-17%2022%202%22%20stroke%3D%22%2378858e%22%20stroke-width%3D%221.2%22%20opacity%3D%22.6%22%20fill%3D%22none%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2212%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=cave] .c8-cell[data-variant=\"1\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%2325282e%22%2F%3E%3Cg%20transform%3D%22rotate%2890%2048%2048%29%22%3E%3Cpath%20d%3D%22M0%2020L28%208%2056%2024%2066%2052%2042%2075%205%2063z%22%20fill%3D%22%233d454c%22%20stroke%3D%22%23292b35%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M56%2024l30-16%2010%2012v42L66%2052zm-14%2051%2024-23%2030%2010v34H30z%22%20fill%3D%22%23373e47%22%20stroke%3D%22%2321262c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M33%208l-4%2027%2012%2016-7%2023M65%2052L76%2033m-16%2047%2012-17%2022%202%22%20stroke%3D%22%2378858e%22%20stroke-width%3D%221.2%22%20opacity%3D%22.6%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2213%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=cave] .c8-cell[data-variant=\"2\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%2325282e%22%2F%3E%3Cg%20transform%3D%22rotate%28180%2048%2048%29%22%3E%3Cpath%20d%3D%22M0%2020L28%208%2056%2024%2066%2052%2042%2075%205%2063z%22%20fill%3D%22%234d4d56%22%20stroke%3D%22%23292b35%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M56%2024l30-16%2010%2012v42L66%2052zm-14%2051%2024-23%2030%2010v34H30z%22%20fill%3D%22%23373e47%22%20stroke%3D%22%2321262c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M33%208l-4%2027%2012%2016-7%2023M65%2052L76%2033m-16%2047%2012-17%2022%202%22%20stroke%3D%22%2378858e%22%20stroke-width%3D%221.2%22%20opacity%3D%22.6%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2214%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=cave] .c8-cell[data-variant=\"3\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%2325282e%22%2F%3E%3Cg%20transform%3D%22rotate%28270%2048%2048%29%22%3E%3Cpath%20d%3D%22M0%2020L28%208%2056%2024%2066%2052%2042%2075%205%2063z%22%20fill%3D%22%233b444d%22%20stroke%3D%22%23292b35%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M56%2024l30-16%2010%2012v42L66%2052zm-14%2051%2024-23%2030%2010v34H30z%22%20fill%3D%22%23373e47%22%20stroke%3D%22%2321262c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M33%208l-4%2027%2012%2016-7%2023M65%2052L76%2033m-16%2047%2012-17%2022%202%22%20stroke%3D%22%2378858e%22%20stroke-width%3D%221.2%22%20opacity%3D%22.6%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2215%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=street] .c8-cell[data-variant=\"0\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23302e2b%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2212%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=street] .c8-cell[data-variant=\"1\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23302e2b%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2213%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=street] .c8-cell[data-variant=\"2\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23302e2b%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2214%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board[data-terrain=street] .c8-cell[data-variant=\"3\"]{background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20fill%3D%22%23302e2b%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22-22%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%222%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2226%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-29%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2295%22%20y%3D%2250%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22-14%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23716c60%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%2383796b%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%2279%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23797369%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2274%22%20width%3D%2228%22%20height%3D%2221%22%20rx%3D%224%22%20fill%3D%22%23625f58%22%20stroke%3D%22%23998d78%22%20stroke-width%3D%22.7%22%2F%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.16%22%20numOctaves%3D%223%22%20seed%3D%2215%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20filter%3D%22url%28%23g%29%22%20opacity%3D%22.12%22%2F%3E%3C%2Fsvg%3E\") center/cover!important}\n.c8-board{border:2px solid #bb9b69;border-radius:4px;box-shadow:0 8px 23px #000a,inset 0 0 0 1px #493929}\n.c8-cell::after{border-color:#ddcda118}.c8-cell[data-walk]::before{background:#70d1c353}.c8-cell[data-area]::before{background:#ef665a92}.c8-cell[data-route]::before{background:#79e0bfa2}\n.c8-grid-foot{align-items:center;flex-wrap:wrap;gap:6px 14px}.c9-theme-select{background:#24282c;color:#e8d9bf;border:1px solid #9e855f;border-radius:3px;font:inherit;min-height:24px;padding:2px 4px}\n.c9-ability-title,.c9-queue-row{display:flex;align-items:center;gap:7px}.c9-queue-row{margin:6px 0}.c9-ability-title svg{width:28px;height:28px;color:#e1b776;background:#342c26;border:1px solid #b39261;border-radius:5px;padding:3px}\n.c8-skill svg{width:30px;height:30px;padding:3px;border:1px solid #948562;border-radius:4px;background:radial-gradient(circle,#77614370,#171920);filter:drop-shadow(0 1px 1px #000)}\n.c8-shell svg[data-glyph=fire],.c8-shell svg[data-glyph=thunder]{color:#ffb275}.c8-shell svg[data-glyph=cold],.c8-shell svg[data-glyph=force],.c8-shell svg[data-glyph=lightning]{color:#b8deff}.c8-shell svg[data-glyph=heal]{color:#8ce5a7}.c8-shell svg[data-glyph=radiant]{color:#ffe09c}.c8-shell svg[data-glyph=necrotic],.c8-shell svg[data-glyph=psychic]{color:#d3a5e4}\n.c8-float{display:flex;align-items:center;gap:2px;animation-duration:1150ms}.c8-float[data-event=critical]{color:#ffca63;font-weight:900;filter:drop-shadow(0 0 4px #fc8b13)}.c8-float[data-event=cast]{color:#b8e6ff}.c8-float svg{width:1em;height:1em}\n.c8-shell[data-reduced=yes] *{animation:none!important;transition:none!important}\n@container(min-width:1021px){.c8-stage{grid-template-columns:minmax(150px,1fr) minmax(360px,3.2fr) minmax(210px,1.45fr);gap:10px;padding:10px 10px 4px}.c8-board{max-width:min(100%,calc(100dvh - 390px),680px)}.c8-context{min-height:196px}.c8-hot-body{min-height:0}.c8-skill{flex:0 0 auto;max-width:190px;min-height:45px}.c8-resource{min-height:40px}}\n@container(max-width:500px){.c8-grid-foot{gap:3px;font-size:.58rem}.c9-theme-select{min-height:22px;padding:0 1px;max-width:105px}.c8-board{border-width:1px}.c8-skill svg{width:28px;height:28px}}\n@container(min-width:751px){.c8-board{max-width:min(100%,calc(100dvh - 470px),600px)}.c8-control{position:relative;bottom:auto;z-index:1}.c8-shell{padding-bottom:0}.c8-stage{align-items:start}.c8-field{align-self:start}}\n.c8-grid-foot .c9-theme-select{width:auto!important;max-width:116px!important;min-height:26px!important;height:26px!important;flex:0 0 auto!important;margin:0!important;padding:2px 5px!important;background:#21272d!important;border:1px solid #9c845d!important;font-size:.72rem!important}\n.c8-context{min-height:0}\n@container(max-width:500px){.c8-grid-foot .c9-theme-select{max-width:100px!important;height:22px!important;min-height:22px!important;font-size:.63rem!important}}\n";
+const glyph={attack:'M20 4l-2 7-9 9-4-4 9-9 6-3zM4 14l6 6M6 18l-3 3M14 8l3 3',class:'M12 2l8 5v10l-8 5-8-5V7zM12 6l3 6-3 6-3-6z',spell:'M12 2v5M12 17v5M2 12h5m10 0h5M5 5l3 3m8 8l3 3m0-14l-3 3m-8 8l-3 3M12 7l2 3 3 2-3 2-2 3-2-3-3-2 3-2z',item:'M9 3h6M10 3v5l-5 8v4h14v-4l-5-8V3M7 15h10M9 18h6',move:'M2 19h9v-6h6V6h4M17 2l4 4-4 4',ruling:'M4 4h16v12H9l-5 4zM7 8h10M7 11h6',shield:'M12 2l8 4v6c0 5-5 8-8 10-3-2-8-5-8-10V6zM12 6v11M8 10h8',map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',log:'M5 3h14v18H5zM8 7h8M8 11h8M8 15h5',pause:'M8 4v16M16 4v16',play:'M7 4l13 8-13 8z',end:'M4 12h14m-5-5l5 5-5 5m7-12v14',danger:'M12 3l9 17H3zM12 9v5m0 2v1',close:'M6 6l12 12M18 6L6 18',party:'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-6 15v-2a6 6 0 0 1 12 0v2z',auto:'M5 12a7 7 0 0 1 12-5l2 2m0-5v5h-5M19 12a7 7 0 0 1-12 5l-2-2m0 5v-5h5'};
+Object.assign(glyph,{"blade":"M4 20l5-5m-2-3 5 5M9 15L20 4l-1 7-8 8","archery":"M5 3q19 9 0 18L5 3m0 9h15m-4-4 4 4-4 4","fire":"M12 2q-3 7 2 10 4-2 3-5 7 8 1 13-9 5-13-2Q1 12 8 8q-1 6 2 6z","cold":"M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M20 14l-4 1 1 4","lightning":"M14 2L5 13h7l-2 9 10-13h-7z","thunder":"M4 8h5l5-4v16l-5-4H4zM17 8q5 4 0 8m3-11q7 7 0 14","radiant":"M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3M12 6l2 4 4 2-4 2-2 4-2-4-4-2 4-2z","necrotic":"M5 10a7 7 0 0 1 14 0v4l-3 2v4H8v-4l-3-2zM8 10h2m4 0h2m-4 4v2m-2 1v3m4-3v3","heal":"M12 21S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 13-10 13zM12 8v7m-3-3h6","force":"M3 12l9-9 9 9-9 9zM12 6v12M6 12h12","control":"M6 3v5l12 8v5m0-18v5L6 16v5M3 8h6m6 0h6M3 16h6m6 0h6","summon":"M12 2l9 7-3 11H6L3 9zM12 6l2 5 5 1-4 4-3-2-3 2-4-4 5-1z","resource":"M3 8l4-5h10l4 5-9 13zM3 8h18M7 3l5 18 5-18","psychic":"M3 12q4-7 9-7t9 7q-4 7-9 7T3 12zM9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0","poison":"M9 2h6v4l-3 3-3-3zM12 9q-8 8-8 10a8 8 0 0 0 16 0Q20 17 12 9zM9 17l6 4m0-4-6 4","mark":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10m-5-5h10M12 1v2m0 18v2M1 12h2m18 0h2","counter":"M4 4l16 16M4 20l16-16M8 4h8l4 4v8l-4 4H8l-4-4V8z","inspire":"M5 20V8l14-4v12M5 20a3 2 0 1 1-3-2 3 2 0 0 1 3 2zm14-4a3 2 0 1 1-3-2 3 2 0 0 1 3 2z","flurry":"M3 14l3-4 3 2 1-5 4 1 2 3 3-1 2 4-5 7H8zM6 3l-3 4m12-5 3 4","acid":"M8 3h8M10 3v7L3 20h18l-7-10V3M7 15h10m-7 3h4"});
+const labels={attack:'普攻',class:'职业',spell:'法术',item:'物品',move:'移动',ruling:'自由行动'};
+Object.assign(glyph,{concentration:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 10v4m-2-2h4',buff:'M4 18l8-8 8 8M4 11l8-8 8 8',debuff:'M4 6l8 8 8-8M4 13l8 8 8-8'});
+const themes={auto:'随遭遇地点',general:'通用地面',wild:'山道荒野',temple:'古代石殿',cave:'幽暗洞窟',street:'城镇石街'};
+const inferTheme=s=>/城镇|街道|街市|城区|城门|市场|酒馆|town|street|city|market/i.test(s)?'street':/幽暗|洞窟|洞穴|地底|矿|underdark|cave|cavern|mine/i.test(s)?'cave':/石殿|神殿|寺|圣所|遗迹|墓|temple|ruin|crypt/i.test(s)?'temple':/山道|荒野|林地|森林|山隘|wild|forest|pass|road/i.test(s)?'wild':'general';
+const iconOf=(id,z={})=>{
+ const k=String(id||'');const map={eldritch_blast:'force',magic_missile:'force',scorching_ray:'fire',hunters_mark:'mark',hunter_mark:'mark',thunderwave:'thunder',hold_person:'control',counterspell:'counter',action_surge:'resource',bardic_inspiration:'inspire',flurry_of_blows:'flurry'};
+ const e=z.spellAttack||z.effects?.find(x=>x.damageType||x.kind==='heal')||{};
+ return map[k]||(/faerie_fire|vicious_mockery|bone_chill/.test(k)?'debuff':/bless|guidance/.test(k)?'buff':/heal|cure|potion/.test(k)||e.kind==='heal'?'heal':/shield|dodge|defen/.test(k)?'shield':/summon/.test(k)?'summon':/dash|disengage|misty_step/.test(k)?'move':/bless|inspir/.test(k)?'inspire':/hold|restrain|sleep|entangle/.test(k)?'control':({slashing:'blade',piercing:'archery',bludgeoning:'blade',fire:'fire',cold:'cold',lightning:'lightning',thunder:'thunder',radiant:'radiant',necrotic:'necrotic',force:'force',psychic:'psychic',poison:'poison',acid:'acid'})[e.damageType]||(z.attack==='rangedAttack'||/bow|ranged/.test(k)?'archery':z.attack?'blade':z.concentration?'concentration':z.resource?'resource':'spell'));
+};
+const modes={conserve:'节约',balanced:'均衡',allout:'全力'}, costName={action:'动作',bonus:'附赠动作',reaction:'反应',passive:'被动',free:'自由动作'};
+const condition={down:'倒地',dead:'死亡',stable:'稳定',retreated:'撤离',restrained:'束缚',prone:'倒地姿态',poisoned:'中毒',stunned:'震慑',frightened:'恐慌',bless:'祝福',shield:'护盾',dodge:'闪避',disengage:'撤离',paralyzed:'麻痹',commanded:'服从命令',guided:'曳光标记',hunters_mark:'猎人印记',faerie_fire:'妖火',inspiration:'诗人激励',bone_chill:'禁止治疗',noHeal:'禁止治疗',mockery:'攻击劣势'};
+const statsName={str:'力量',dex:'敏捷',con:'体质',int:'智力',wis:'感知',cha:'魅力'};
+const same=(p,q)=>p&&q&&p.x===q.x&&p.y===q.y;
+const loc=p=>p?String.fromCharCode(65+p.x)+(p.y+1):'—';
+const safe=u=>typeof u==='string'&&/^(?:https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,|blob:|(?:\.\.?\/|\/)?[\w%\u3400-\u9fff .-]+\/)/i.test(u);
+const name=a=>a?.name||a?.label||a?.id||'未知单位';
+const status=a=>[condition[a?.status],...(a?.effects||[]).map(x=>condition[x.kind]||x.label||x.name||'持续效果')].filter(Boolean).join('、');
+const res=k=>/^slot\d+$/.test(k||'')?Number(k.slice(4))+' 环法术位':{leadership:'领导力',potion:'治疗药水',mythic:'神话资源',second_wind:'回气次数',action_surge:'动作如潮次数',bardic_inspiration:'激励次数',ki:'气点',healing_potion:'治疗药水'}[k]||'专用资源';
+const live=a=>a&&!['dead','retreated'].includes(a.status);
+function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyRuling,terminal=false}){
+ const d=node.ownerDocument,g=s.grid,A=s.actors||[],auto=host.tacticalAuto,C=E.grid,view=host.getView(),actual=E.current(s),locked=!!(view.readOnly||view.busy);
+ if(!g||!C)return null;
+ if(!d.querySelector('style[data-bg3-cinematic-battle]')){const st=d.createElement('style');st.dataset.bg3CinematicBattle='';st.textContent=CSS;d.head.append(st);}
+ if(m.id!==s.id)m=Object.assign(m,{id:s.id,unit:null,aim:null,route:null,skill:null,selected:[],category:'attack',drawer:false,tab:'target',manualPath:false,notice:'',visual:null,keyboardCell:null,more:false,lastSeq:null,range:'all'});
+ let pref={};try{pref=JSON.parse(d.defaultView.localStorage.getItem('bg3-combat-art')||'{}')}catch{};const themeKey=Object.hasOwn(themes,pref.theme)?pref.theme:'auto';const terrain=themeKey==='auto'?inferTheme([s.environment,s.title,view.encounter?.environment,view.environment].join(' ')):themeKey;const reduced=!!pref.reduced||d.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;function artPref(change){try{d.defaultView.localStorage.setItem('bg3-combat-art',JSON.stringify({...pref,...change}))}catch{};}
+ if(m.turn!==s.seqTurn){m.turn=s.seqTurn;m.unit=actual?.id;m.aim=null;m.route=null;m.skill=null;m.selected=[];m.commandTarget=null;m.slotLevel=null;}
+ const find=id=>A.find(x=>x.id===id),unit=find(m.unit)||actual||A[0],current=actual?.id===unit?.id;
+ let plan={};try{plan=auto?.state()||{};}catch{}
+ const hand=s.pending,active=!terminal&&s.status==='active',selected=m.skill,moving=m.category==='move'&&!selected,playing=!!plan.running,editable=active&&!hand&&!locked&&!playing&&unit?.side==='party'&&unit.hp>0;
+ const useE=current?s:{...s,currentIndex:s.order.indexOf(unit?.id),actors:A.map(x=>x===unit?{...x,economy:{...x.economy,move:x.speed??x.economy?.move,action:Math.max(1,x.economy?.action||0),bonus:Math.max(1,x.economy?.bonus||0)}}:x)};
+ const legal=active&&!hand&&useE.currentIndex>=0?E.legal(useE):[];
+ const ownedSpec=id=>E.resolveSkillFor?.(unit,id)??E.skills?.[id];
+ const ability=legal.find(x=>x.id===selected),spec=ownedSpec(selected)||{},p=m.aim,target=A.find(a=>live(a)&&same(a.cell,p)), w=spec.attack?unit?.[spec.attack]:null,range=w?.range??spec.range;
+ const distance=p&&unit?.cell?C.feet(unit.cell,p):null,ground=['area','cell'].includes(spec.target);
+ const spell=selected&&p&&ground?E.spellPreview?.(useE,unit.id,selected,p):null;
+ const area=spell?.cells??(spec.target==='area'&&p&&unit?.cell?C.area(s,unit.cell,p,{shape:spec.shape||'circle',size:spec.radius??spec.size??20}):[]);
+ const victims=Array.isArray(spell?.targets)?spell.targets.map(id=>A.find(a=>a.id===id)).filter(Boolean):A.filter(a=>live(a)&&area.some(q=>same(q,a.cell))),friendly=victims.filter(a=>a.side===unit?.side);
+ const mover=useE.actors.find(x=>x.id===unit?.id);
+ const pv=p&&moving&&unit?.cell&&C.preview(useE,unit.id,p,{risk:true}),path=moving?(m.manualPath&&m.route?.length?m.route:pv?.path||[]):[];
+ const feet=path.length?(path.length-1)*5:0,canMove=feet>0&&feet<=(mover?.economy?.move||0);
+ const walked=moving&&!terminal&&unit?.cell?C.reachable(useE,unit.id):[],manual=!!m.manualPath;
+ const commandTarget=find(m.commandTarget);
+
+ if(spec.upcast&&/^slot\d+$/.test(spec.resource||'')&&!m.slotLevel){const min=Number(spec.resource.slice(4));const ks=Object.keys(unit.resources||{}).filter(k=>/^slot[1-9]$/.test(k)&&Number(k.slice(4))>=min&&unit.resources[k]>0).sort();if(ks.length)m.slotLevel=Number(ks[0].slice(4));}
+ const projectile=!!(spec.beamScale||spec.beams||spec.missiles);
+ const projectileCount=projectile?(spec.beamScale?1+[5,11,17].filter(l=>Number(unit.level||1)>=l).length:(spec.beams||spec.missiles)+Math.max(0,Number(m.slotLevel||spec.level||0)-Number(spec.level||0))):0;
+ const allocations=projectile?(m.selected||[]).filter(id=>ability?.targets?.includes(id)).slice(0,projectileCount):[];
+ const targets=spec.target==='self'?[unit.id]:projectile?[...new Set(allocations)]:(m.selected||[]).filter(id=>ability?.targets?.includes(id));
+ 
+ const areaOK=ground&&p&&(spell?!spell.reason:(spec.target==='cell'||victims.length>0)&&Number.isFinite(range)&&distance<=range&&(!C.hasLineOfSight||C.hasLineOfSight(s,unit.cell,p)));
+ const targetOK=ground?areaOK:projectile?allocations.length===projectileCount:targets.length>=(ability?.minTargets||1)&&targets.length<=(ability?.maxTargets||1)&&(selected!=='command_strike'||!!commandTarget);
+ if(spec.upcast&&/^slot\d+$/.test(spec.resource||'')&&!m.slotLevel){const min=Number(spec.resource.slice(4));const ks=Object.keys(unit.resources||{}).filter(k=>/^slot[1-9]$/.test(k)&&Number(k.slice(4))>=min&&unit.resources[k]>0).sort();if(ks.length)m.slotLevel=Number(ks[0].slice(4));}
+ const cmd=moving&&p&&canMove?{type:'move',cell:{...p},path:path.map(q=>({...q}))}:selected&&ability&&!ability.reason&&targetOK?{type:'skill',skill:selected,targets,...(projectile?{allocations:[...allocations]}:{}),...(selected==='command'?{choice:'halt'}:{}),...(selected==='eldritch_blast'&&unit.invocations?.repellingBlast?{repelling:m.repelling!==false}:{}),...(ground?{cell:{...p}}:{}),...(selected==='command_strike'?{choice:commandTarget.id}:{}),...(m.slotLevel?{slotLevel:m.slotLevel}:{})}:null;
+ const el=(tag,cls,txt)=>{const x=d.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=String(txt);return x};
+ const put=(x,...ys)=>{x.append(...ys.flat().filter(Boolean));return x};
+ function icon(k){const x=d.createElementNS('http://www.w3.org/2000/svg','svg'),q=d.createElementNS(x.namespaceURI,'path');x.setAttribute('viewBox','0 0 24 24');x.setAttribute('aria-hidden','true');x.dataset.glyph=k;q.setAttribute('d',glyph[k]||glyph.class);x.append(q);return x}
+ function btn(t,fn,{i,off=false,on=false,c='',title='',key}={}){const x=el('button','c8-btn '+c);x.type='button';x.disabled=off;if(key)x.dataset.key=key;if(on)x.setAttribute('aria-pressed','true');x.setAttribute('aria-label',t);if(title)x.title=title;put(x,i&&icon(i),el('span','',t));x.onclick=fn;return x}
+ function repaint(f,focus){try{f();}catch(e){m.notice=e.message||'此操作未能完成。';}refresh();if(focus)queueMicrotask(()=>d.querySelector('[data-c8] [data-key="'+focus+'"]')?.focus());}
+ function enact(fn){return run(async()=>{const ret=await fn();if(ret?.stop)m.notice=ret.stop;});}
+ function send(c,actor=unit){if(c)return enact(()=>host.dispatch({...c,actor:actor?.id,seq:s.seq,id:G.crypto?.randomUUID?.()||'c8-'+s.seq+'-'+Math.random().toString(36).slice(2)}))}
+ function cancel(){m.aim=null;m.route=null;m.selected=[];m.commandTarget=null;m.skill=null;m.slotLevel=null;m.notice='';}
+ function choose(u){if(u?.side==='party'&&!terminal){m.unit=u.id;cancel();m.drawer=false;m.tab='target';}else if(u?.cell){m.aim={...u.cell};m.tab='target';}}
+ function img(u){const v=el('span','c8-portrait',name(u).slice(0,1));const url=avatar?.(u)||u?.portraitUrl||u?.avatarUrl||u?.portrait||u?.avatar;if(safe(url)){const im=el('img');im.src=url;im.alt='';im.draggable=false;im.onerror=()=>im.remove();v.append(im);}return v;}
+ function hp(u){const x=el('span','c8-hp'),f=el('i');f.style.width=Math.max(0,Math.min(100,100*(u?.hp||0)/Math.max(1,u?.maxHp||1)))+'%';x.append(f);return x}
+ function cellPick(q,u){
+   m.tab='target';m.notice='';
+   if(terminal){m.aim=q;return;}
+   if(m.selected?.length&&selected==='command_strike'&&u?.side==='enemy'){m.commandTarget=u.id;m.aim=q;return;}
+   if(!selected&&u?.side==='party'&&!hand){choose(u);return;}
+   if(!u&&!selected)m.category='move';
+   if(u?.side==='enemy'&&!selected&&!m.manualPath)m.category='attack';
+   if(m.category==='move'&&m.manualPath){let line=m.route?.length?m.route:[unit.cell],tail=line.at(-1);
+     if(same(line.at(-2),q)){line=line.slice(0,-1);}else if(!same(tail,q)){
+      const diag=q.x!==tail.x&&q.y!==tail.y;
+      if(C.feet(tail,q)!==5||C.blocked(useE,q,unit.id)||diag&&(C.blocked(useE,{x:tail.x,y:q.y},unit.id)||C.blocked(useE,{x:q.x,y:tail.y},unit.id))){m.notice='请点选相邻的可通行格。';return;}
+      line=[...line,q];
+     }m.route=line;m.aim=line.at(-1);return;
+   }
+   m.aim=q;
+   if(selected&&!ground&&u&&ability?.targets?.includes(u.id)){
+     let xs=m.selected||[];
+     if(projectile){if(allocations.length<projectileCount){m.selected=[...allocations,u.id];}else m.notice='分配已满，可撤销上一束或重新分配。';return;}
+     m.selected=ability.maxTargets>1?(xs.includes(u.id)?xs.filter(id=>id!==u.id):xs.length<ability.maxTargets?[...xs,u.id]:[...xs.slice(0,-1),u.id]):[u.id];
+   }
+ }
+ const sheet=el('section','c8-shell');sheet.dataset.c8='';sheet.dataset.reduced=reduced?'yes':'no';sheet.dataset.state=playing?'auto':terminal?'terminal':'active';sheet.tabIndex=-1;
+ sheet.onkeydown=e=>{if(e.key==='Escape'&&!hand){e.stopPropagation();repaint(()=>{if(m.drawer)m.drawer=false;else if(m.aim||m.skill)cancel();else if(view.tacticalFull)host.toggleBattleView?.();});}};
+ const focusCSS=k=>{if(k)queueMicrotask(()=>d.querySelector('[data-c8] [data-key="'+k+'"]')?.focus());};
+ const changeSeq=s.seq!==m.lastSeq;
+ if(changeSeq){const last=s.log?.at(-1),flash={};for(const x of last?.changes||[]){const id=x.actorId??x.actor??x.id??x.target;if(x.key==='hp'&&Number.isFinite(x.before)&&Number.isFinite(x.after)&&x.before!==x.after)flash[id]={n:x.after-x.before,crit:/暴击|重击/.test(last.text||'')};}if(last?.skillId){const z=E.skills?.[last.skillId],k=iconOf(last.skillId,z);for(const id of last.targetIds||[]){const f=flash[id];if(f)f.glyph=k;else if(/未命中|闪避/.test(last.text||''))flash[id]={text:'未命中',glyph:'shield'};else if(/护盾|防御/.test(last.text||''))flash[id]={text:'护盾',glyph:'shield'};}if(last.actor&&!flash[last.actor]&&z&&(z.spellAttack||z.level!=null))flash[last.actor]={text:'施法',glyph:k};}m.visual=changeSeq&&m.lastSeq!==null&&plan.speed!=='skip'&&!reduced?flash:null;m.lastSeq=s.seq;}
+ let head=el('header','c8-head'), emblem=el('div','c8-emblem');emblem.append(icon('map'));
+ const title=terminal?'终局战场':s.title||s.name||s.environment||view.encounter?.name||view.environment||'战术遭遇';
+ put(head,emblem,put(el('div','c8-title'),el('span','c8-kicker',terminal?'最后阵位':'剑湾战局'),el('h3','',title)),put(el('div','c8-round'),el('b','',s.round),el('span','','回合')),el('p','c8-turn',hand?'等待反应':playing?'托管进行中':terminal?'已结算':actual?name(actual)+' 正在行动':'正在准备'),
+   host.toggleBattleView?btn(view.tacticalFull?'回到聊天':'展开战场',()=>repaint(()=>host.toggleBattleView()),{i:view.tacticalFull?'close':'map',c:'c8-hide'}):null);
+ sheet.append(head);
+ const ordered=(s.order||[]).map(find).filter(Boolean),nxt=ordered.length?ordered[(ordered.findIndex(u=>u.id===actual?.id)+1)%ordered.length]:null;
+ const timeline=el('nav','c8-timeline');timeline.setAttribute('aria-label','先攻时间轴');
+ for(const u of ordered){const x=el('button','c8-initiative');x.type='button';x.dataset.side=u.side;x.dataset.key='initiative-'+ordered.indexOf(u);if(u===actual)x.dataset.actual='';if(u===unit)x.dataset.selected='';if(!live(u)||u.hp<=0)x.dataset.out='';x.setAttribute('aria-label',name(u)+' 先攻 '+(s.initiative?.[u.id]??'未显示')+(u===actual?' 当前行动者':u===nxt?' 下一位':'')+(u.hp<=0?' '+status(u):''));x.onclick=()=>repaint(()=>choose(u),x.dataset.key);put(x,img(u),put(el('div',''),el('strong','',name(u)),el('small','',u===actual?'行动中':u===nxt?'下一位':(u.side==='party'?(plan.controls?.[u.id]==='auto'?'托管':'手动'):'敌方'))),el('b','c8-initiative-num',s.initiative?.[u.id]??'·'));timeline.append(x);}
+ sheet.append(timeline);
+ const scene=el('div','c8-stage'),party=el('aside','c8-party'),field=el('div','c8-field'),inspect=el('aside','c8-inspector');
+ party.append(el('h4','','队伍'));
+ for(const u of A.filter(x=>x.side==='party')){const p=el('button','c8-member');p.type='button';p.setAttribute('aria-label',name(u)+' '+u.hp+'/'+u.maxHp+'生命');if(u===unit)p.dataset.selected='';p.onclick=()=>repaint(()=>choose(u));put(p,img(u),put(el('span',''),el('b','',name(u)),hp(u),el('small','',u.hp+' / '+u.maxHp+(status(u)?' · '+status(u):''))));party.append(p);}
+ const board=el('div','c8-board');board.dataset.terrain=terrain;board.setAttribute('role','group');board.setAttribute('aria-label','战术地图');board.style.setProperty('--cols',g.width);board.style.setProperty('--rows',g.height);
+ for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++){
+   const q={x,y},u=A.find(v=>same(v.cell,q)&&live(v))||A.find(v=>same(v.cell,q)),block=g.obstacles.some(v=>same(v,q)),haz=g.hazards.find(v=>same(v,q)),r=path.findIndex(v=>same(v,q));
+   const b=el('button','c8-cell');b.type='button';b.dataset.key='cell-'+(y*g.width+x);b.dataset.variant=String((x*7+y*11)%4);if((x+y)%2)b.dataset.alt='';if(block)b.dataset.wall='';if(haz)b.dataset.hazard='';if(r>=0)b.dataset.route='';if(walked.some(v=>same(v,q)))b.dataset.walk='';if(same(p,q))b.dataset.aim='';if(area.some(v=>same(v,q)))b.dataset.area='';if(E.zonesAt?.(s,q)?.length)b.dataset.area='';if(range&&p&&unit?.cell&&distance!==null&&C.feet(unit.cell,q)<=range)b.dataset.range='';
+   const desc=loc(q)+(u?' '+name(u)+' '+u.hp+'/'+u.maxHp+(status(u)?' '+status(u):''):'')+(block?' 障碍':'')+(haz?' '+haz.label:'');b.setAttribute('aria-label',desc);b.title=desc;b.tabIndex=same(m.keyboardCell??p??unit?.cell,q)?0:-1;
+   b.onclick=()=>repaint(()=>{m.keyboardCell=q;cellPick(q,u);},b.dataset.key);
+   b.onkeydown=e=>{const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!direction)return;
+     const k={x:Math.max(0,Math.min(g.width-1,x+direction[0])),y:Math.max(0,Math.min(g.height-1,y+direction[1]))};const dst=board.querySelector('[data-key="cell-'+(k.y*g.width+k.x)+'"]');
+     if(dst){e.preventDefault();b.tabIndex=-1;dst.tabIndex=0;m.keyboardCell=k;dst.focus();}
+   };
+   if((x===0||y===0)&&!u)b.append(el('small','c8-coordinate',y===0?(x===0?'A1':String.fromCharCode(65+x)):y+1));
+   if(block)b.append(el('span','c8-rock'));
+   if(haz&&!u)b.append(icon('danger'));
+   if(r>=0&&!u){const mark=el('span','c8-route-arrow',r===path.length-1?feet+'尺':'');if(r<path.length-1)mark.style.setProperty('--dir',Math.atan2(path[r+1].y-y,path[r+1].x-x)*180/Math.PI+'deg');else mark.dataset.end='';b.append(mark);}
+   if(u){const tok=el('span','c8-token');tok.dataset.side=u.side;if(u===actual)tok.dataset.actual='';if(u===unit)tok.dataset.selected='';if(projectile&&allocations.includes(u.id)){tok.dataset.selected='';tok.style.outline='2px solid #f9d18c';const badge=el('b','','×'+allocations.filter(id=>id===u.id).length);badge.style.cssText='position:absolute;right:-3px;top:-6px;color:#151a1c;background:#f2cb84;font-size:.74rem;padding:1px 3px;z-index:3;border-radius:3px';tok.append(badge);}if(hand?.actor===u.id||hand?.target===u.id)tok.dataset.reaction='';if(!live(u)||!u.hp)tok.dataset.out='';put(tok,img(u),hp(u),status(u)?el('span','c8-status-mark','·'):null);b.append(tok);
+    const f=m.visual?.[u.id];if(f){const num=el('b','c8-float',f.text||((f.n>0?'+':'')+f.n+(f.crit?' 重击':'')));num.dataset.heal=f.n>0?'yes':'no';num.dataset.event=f.crit?'critical':f.text?'cast':f.n>0?'heal':'hit';if(f.glyph)num.prepend(icon(f.glyph));b.append(num);}
+   }board.append(b);
+ }
+ const mapFoot=put(el('div','c8-grid-foot'),el('span','','1 格 · 5 尺'),el('span','','敌方边框'),el('span','','危险地形'));
+ const themeSelect=el('select','c9-theme-select');themeSelect.setAttribute('aria-label','战场地面主题');for(const [k,t] of Object.entries(themes)){const o=el('option','',t);o.value=k;themeSelect.append(o);}themeSelect.value=themeKey;themeSelect.onchange=()=>repaint(()=>artPref({theme:themeSelect.value}));mapFoot.prepend(themeSelect);put(field,board,mapFoot);
+ const tabBar=el('nav','c8-inspector-tabs'),tabs=[['target','目标','map'],['queue','指令','end'],['log','日志','log'],['policy','托管','auto']];
+ for(const [k,t,i] of tabs)tabBar.append(btn(t,()=>repaint(()=>{m.tab=k;}),{i,on:(m.tab||'target')===k}));
+ inspect.append(tabBar);
+ const body=el('div','c8-context');inspect.append(body);
+ function showTarget(){
+  if(terminal){put(body,el('h4','',target?name(target):'终局阵位'),el('p','',target?target.hp+'/'+target.maxHp+' HP · '+(status(target)||'存活'):'点选棋盘单位查看结束时的状态。'));return;}
+  if(moving&&p){put(body,el('p','c8-kicker','移动预览'),el('h4','',loc(p)+' · '+(path.length?feet+' 尺':'不可达')),el('p','',mover.economy?.move+' 尺可用'+(pv?.cost?(' · 风险 '+pv.cost):'')));if(pv?.threats?.length||pv?.hazards?.length)body.append(el('p','c8-risk',[...(pv.threats?.length?['可能触发借机攻击']:[]),...(pv.hazards||[]).map(v=>v.label||'危险地形')].join(' · ')));if(feet>mover.economy.move&&path.length){const q=path[Math.min(path.length-1,Math.floor(mover.economy.move/5))];body.append(btn('只走至 '+loc(q),()=>repaint(()=>{m.aim=q;if(m.manualPath)m.route=path.slice(0,path.indexOf(q)+1);}),{i:'move'}));}}
+  else if(target){put(body,el('p','c8-kicker',target.side==='enemy'?'敌方目标':'当前查看'),put(el('div','c8-target-card'),img(target),put(el('div',''),el('h4','',name(target)),hp(target),el('p','',target.hp+' / '+target.maxHp+' HP · AC '+(E.effectiveAC?.(target)??target.ac)))),distance!=null?el('p','',distance+' 尺 · '+loc(p)+(status(target)?' · '+status(target):'')):null);
+   if(!selected&&target.side==='enemy'&&editable&&unit.attack){const w=unit.attack,ac=E.effectiveAC?.(target)??target.ac;body.append(el('p','c8-rule','普攻预览：命中 '+(w.bonus>=0?'+':'')+w.bonus+' · '+w.dice+' · 射程 '+(w.range??5)+'尺 · '+(distance>(w.range??5)?'距离不足':'距离内')+(Number.isFinite(ac)?' · 目标 AC '+ac+' · 基础预计命中 '+Math.min(95,Math.max(5,(21+w.bonus-ac)*5))+'%':'')));const nx=C.approach(useE,mover,target);body.append(btn('预览自动接近',()=>repaint(()=>{m.category='move';m.skill=null;m.manualPath=false;m.aim=nx??null;}),{i:'move',off:!nx||same(nx,unit.cell)}));}}
+  else {put(body,el('p','c8-kicker','战场指令'),el('h4','',ability?.label||'选择下一步'),el('p','',selected?'选择高亮目标或区域中心。':'点地移动，点敌人查看目标，点队友预排指令。'));if(!selected&&unit)put(body,put(el('div','c8-target-card'),img(unit),put(el('div'),el('strong','',name(unit)),hp(unit),el('p','',unit.hp+' / '+unit.maxHp+' HP · AC '+(E.effectiveAC?.(unit)??unit.ac)))),el('p','c8-muted',status(unit)||'无已显示异常状态'),unit.concentrating?el('p','c8-rule','专注：'+(unit.concentrating.name||'持续效果')):null);}
+  if(selected&&ability){const detail=E.angelSkillDetail?.(s,unit,selected);if(detail){const box=el('div','c8-rule');const icons=d.defaultView?.BG3AngelSkillIcons??d.defaultView?.parent?.BG3AngelSkillIcons;const src=icons?.[detail.id];if(typeof src==='string'&&/^data:image\/[a-z+]+;base64,/i.test(src)){const art=el('img','');art.src=src;art.alt=detail.name;art.style.cssText='width:64px;height:64px;object-fit:contain;float:right;margin:0 0 8px 8px';box.append(art);}put(box,el('h4','',detail.name+' · MR '+detail.mr),el('p','',detail.description),el('p','','动作：'+({action:'主动作',bonus:'附赠动作',reaction:'反应',free:'自动'}[detail.action]??detail.action)+' · 距离：'+(detail.range==null?'随法术':detail.range+'尺')+' · 目标：'+({enemy:'敌方',ally:'友方',area:'范围内目标',self:'自身'}[detail.target]??detail.target)+(detail.radius?' · 范围：'+detail.radius+'尺':'')),el('p','','持续：'+detail.duration+' · '+detail.mp+' MP / 余 '+detail.mpRemaining+(detail.remaining==null?'':' · 余次 '+detail.remaining)+' · '+detail.recovery));if(detail.reason)box.append(el('p','',detail.reason));body.append(box);}if(projectile){const pbox=el('div','c8-rule');pbox.setAttribute('aria-label','逐束分配');put(pbox,el('h4','','分配'+(spec.missiles?'飞弹':'射线')+' '+allocations.length+'/'+projectileCount),el('p','c8-muted','点棋盘敌人逐束分配；可多次点击同一名敌人。'),el('p','',targets.length?targets.map(id=>name(find(id))+' ×'+allocations.filter(x=>x===id).length).join(' · '):'尚未分配'),put(el('div','c8-row'),btn('撤销上一束',()=>repaint(()=>{m.selected=allocations.slice(0,-1);}),{off:!allocations.length}),btn('清除分配',()=>repaint(()=>{m.selected=[];}),{off:!allocations.length})));body.append(pbox);}if(selected==='eldritch_blast'&&unit.invocations?.agonizingBlast)body.append(el('p','c8-muted','苦痛魔爆：每道命中追加魅力调整值。'));if(selected==='eldritch_blast'&&unit.invocations?.repellingBlast){const c=el('input');c.type='checkbox';c.checked=m.repelling!==false;c.onchange=()=>repaint(()=>{m.repelling=c.checked;});body.append(put(el('label','c8-check'),c,el('span','','斥力魔爆 · 命中击退 10 尺')));}if(selected==='command')body.append(el('p','c8-rule','本地口令：停下。其他口令请使用自由行动。'));if(selected==='hunters_mark')body.append(el('p','c8-muted','专注期间原标记目标倒下后，可转移印记，无须重复消耗法术位。'));if(selected==='feat_bardic_inspiration')body.append(el('p','c8-muted','授予队友激励骰；本地结算在失败的攻击或豁免时尝试消耗。'));body.append(put(el('div','c9-ability-title'),icon(iconOf(selected,spec)),el('strong','',ability.label)));if(target&&target.side==='enemy'&&(spec.spellAttack||w)){const base=w?.bonus??unit.spellAttackBySkill?.[selected];const ac=E.effectiveAC?.(target)??target.ac;if(Number.isFinite(base)&&Number.isFinite(ac)){const prob=Math.min(95,Math.max(5,(21+base-ac)*5));body.append(el('p','c8-rule','基础预计命中 '+prob+'%（未计优势、劣势及临时加值）'+(Number.isFinite(range)&&distance>range?' · 超出射程':'')));}}const roll=spec.effects?.filter(x=>x.kind==='damage'||x.kind==='heal').map(x=>(x.kind==='heal'?'治疗 ':'伤害 ')+(x.dice??'')+(x.save?' · '+(statsName[x.save]||'目标')+'豁免 DC '+(x.dc??unit.spellDCBySkill?.[selected]??unit.spellDC):'')).join(' / ');
+   if(spec.upcast&&/^slot\d+$/.test(spec.resource||'')){
+    const min=Number(spec.resource.slice(4)),choices=Object.keys(unit.resources||{}).filter(k=>/^slot[1-9]$/.test(k)&&Number(k.slice(4))>=min&&unit.resources[k]>0);
+    if(choices.length){const lab=el('label','c8-upcast','施法环阶'),select=el('select');select.setAttribute('aria-label','施法环阶');for(const k of choices){const op=el('option','',res(k)+' · 剩余 '+unit.resources[k]);op.value=k.slice(4);select.append(op);}
+      if(!m.slotLevel||!choices.includes('slot'+m.slotLevel))m.slotLevel=Number(choices[0].slice(4));select.value=String(m.slotLevel);select.onchange=()=>repaint(()=>{m.slotLevel=Number(select.value);if(projectile)m.selected=[];});body.append(put(lab,select));}
+   }
+   put(body,el('p','c8-rule',[ability.label,costName[spec.cost],spec.resource?res(m.slotLevel?'slot'+m.slotLevel:spec.resource)+' ×1':'',Number.isFinite(range)?'射程 '+range+' 尺':'',spec.spellAttack?'法术命中 '+((unit.spellAttackBySkill?.[selected]??0)>=0?'+':'')+(unit.spellAttackBySkill?.[selected]??0)+' · '+spec.spellAttack.dice:'',w?'命中 '+((w.bonus??0)>=0?'+':'')+(w.bonus||0)+' · '+w.dice:'',roll,spec.concentration?'专注':''].filter(Boolean).join(' · ')),(spell?.reason||ability.reason)&&el('p','c8-muted',spell?.reason||ability.reason),victims.length?el('p','', '影响：'+victims.map(name).join('、')):null,friendly.length?el('p','c8-risk','可能误伤：'+friendly.map(name).join('、')):null);
+  }
+  if(m.category==='move'&&editable)body.append(btn(manual?'交给自动寻路':'手选逐格路线',()=>repaint(()=>{m.manualPath=!manual;m.aim=null;m.route=null;}),{i:'move',on:manual}));
+ }
+ function queueTab(){body.append(el('h4','','行动队列'));const rows=plan.plans?.[unit?.id]||[],hint=auto?.previewActor?.(unit?.id);if(rows.length){const ls=el('ol','');for(const row of rows)ls.append(put(el('li','c9-queue-row'),icon(row.cmd.type==='move'?'move':row.cmd.type==='end'?'end':iconOf(row.cmd.skill,ownedSpec(row.cmd.skill))),el('span','',row.cmd.type==='move'?'移动到 '+loc(row.cmd.cell):(ownedSpec(row.cmd.skill)?.label|| (row.cmd.type==='end'?'结束回合':'已安排动作'))+((row.cmd.allocations||row.cmd.targets)?.length?' → '+(row.cmd.allocations||row.cmd.targets).map(id=>name(find(id))).join('、'):''))));body.append(ls,btn('清除预排',()=>repaint(()=>auto.setPlan(unit.id,[])),{off:!editable}));}else body.append(el('p','','暂无预排；选技能与目标后即可加入。'));if(hint?.cmd){const c=hint.cmd;body.append(el('p','c8-rule','托管预览：'+(ownedSpec(c.skill)?.label||(c.type==='move'?'移动 '+loc(c.cell):c.type==='end'?'结束回合':'行动'))+(c.targets?.length?' → '+c.targets.map(id=>name(find(id))).join('、'):'')+(hint.cost?' · '+hint.cost:'')+(hint.reason?' · '+hint.reason:'')));}if(editable&&auto)body.append(btn('预排结束回合',()=>repaint(()=>auto.setPlan(unit.id,[...rows.map(r=>r.cmd),{type:'end'}])),{i:'end'}));}
+ function logTab(){const rounds=new Map;for(const v of s.log||[]){const r=v.round??1;if(!rounds.has(r))rounds.set(r,[]);rounds.get(r).push(v);}body.append(el('h4','','战报时间线'));for(const [round,rows] of [...rounds].reverse()){const group=el('details','c8-log-round');group.open=m.logOpen?.[round]??round===s.round;group.ontoggle=()=>((m.logOpen??={})[round]=group.open);group.append(el('summary','','第 '+round+' 轮 · '+rows.length+' 条'));for(const row of [...rows].reverse()){const entry=el('details','c8-log-row');entry.append(el('summary','',row.text||row.summary||'状态更新'));for(const dice of row.rolls||[])entry.append(el('p','c8-muted',(dice.label??'掷骰')+' '+(dice.dice??'')+' ['+(dice.rolls||[]).join('、')+'] → '+(dice.total??'—')));group.append(entry);}body.append(group);}}
+ function policies(){body.append(el('h4','','独立托管'));if(!auto||unit?.side!=='party'){body.append(el('p','','请选择一位队友。'));return;}
+  const controls=el('div','c8-row');for(const [k,t] of [['manual','手动'],['auto','托管']])controls.append(btn(t,()=>repaint(()=>auto.setControl(unit.id,k)),{on:plan.controls?.[unit.id]===k,off:!editable}));body.append(controls);
+  if(auto.setStrategy){const ss=el('div','c8-row');for(const [k,t] of Object.entries(modes))ss.append(btn(t,()=>repaint(()=>auto.setStrategy(unit.id,k)),{on:plan.strategies?.[unit.id]===k,off:!editable}));body.append(el('p','','资源策略'),ss);}
+  body.append(btn(plan.autoMove?.[unit.id]===false?'自动走位已关闭':'自动走位已开启',()=>repaint(()=>auto.setAutoMove(unit.id,plan.autoMove?.[unit.id]===false)),{i:'move',off:!editable}));
+  if(auto.setPermission){for(const [k,t] of [['smite','允许追加至圣斩'],['rare','允许珍稀消耗品'],['mythic','允许神话资源']]){const lab=el('label','c8-check'),b=el('input');b.type='checkbox';b.checked=!!plan.permissions?.[unit.id]?.[k];b.disabled=!editable;b.onchange=()=>repaint(()=>auto.setPermission(unit.id,k,b.checked));put(lab,b,el('span','',t));body.append(lab);}}
+ }
+ ({queue:queueTab,log:logTab,policy:policies}[m.tab]||showTarget)();
+ scene.append(party,field,inspect);sheet.append(scene);
+ if(terminal){node.append(sheet);return sheet;}
+ if(hand){const react=el('div','c8-reaction'),src=find(hand.actor),dst=find(hand.target??hand.attacker??hand.source??hand.caster);
+  const names=hand.kind==='angel_guardian'?['守护之翼',hand.mode==='damage'?'盟友即将受 '+hand.amount+' 伤害':'盟友豁免失败','使用守护之翼','1 MP与反应；伤害减半或重掷豁免并治疗。略过不扣费。']:hand.kind==='opportunity'?['借机攻击','离开近战威胁时暂停移动','进行借机攻击','本次反应；略过不耗费，可继续移动。']:hand.kind==='counterspell'?['法术反制','敌方施法待结算','施放法术反制','消耗三环法术位与反应；略过继续原施法。']:hand.kind==='missile_shield'?['护盾术','魔法飞弹待结算','施放护盾术','本次反应保护当前目标；略过则照常受击。']:hand.kind==='shield'?['护盾术','命中待结算','施放护盾术','一环法术位与反应；略过则原命中继续结算。']:['至圣斩','命中后可追加伤害','确认至圣斩','消耗见当前能力；略过不会扣除法术位。'];
+  const p=put(el('div','c8-react-faces'),src&&img(src),icon('attack'),dst&&img(dst));
+  put(react,p,put(el('div',''),el('p','c8-kicker',names[1]),el('h4','',names[0]),el('p','',[src&&name(src),dst&&name(dst),names[3]].filter(Boolean).join(' · '))),put(el('div','c8-row'),btn('略过',()=>send({type:'pass'},src),{off:locked}),btn(names[2],()=>send({type:'react',choice:true},src),{i:'shield',c:'c8-main',off:locked})));
+  react.setAttribute('role','region');react.setAttribute('aria-label','反应决策');sheet.append(react);
+ }
+ const bottom=el('section','c8-control');
+ const economy=unit?.economy||{},info=put(el('div','c8-resource'),unit&&img(unit),put(el('div',''),el('h4','',name(unit)),el('small','',(unit===actual?'当前行动':'正在查看')+' · '+(E.effectiveAC?.(unit)??unit.ac)+' AC')),...[['动作',economy.action],['附赠',economy.bonus],['反应',economy.reaction],['移动',(economy.move??0)+' 尺']].map(([k,v])=>put(el('div','c8-budget'),el('b','',v??0),el('span','',k))));
+ const categoryOf=id=>{const z=ownedSpec(id)||{};return z.attack?'attack':/^slot\d+$/.test(z.resource||'')||z.spell||Number.isInteger(z.level)||['fireball','burning_hands','lightning_bolt','bless','healing_word'].includes(id)?'spell':id==='potion'||z.item?'item':['dash','disengage'].includes(id)?'move':'class';};
+ const visible=legal.filter(r=>!['movement','turn','ruling','reaction','passive'].includes(r.kind));
+ const modesBar=el('nav','c8-hot-tabs');
+ for(const [k,t] of Object.entries(labels))modesBar.append(btn(t,()=>repaint(()=>{m.category=k;cancel();m.drawer=true;}),{i:k,on:m.category===k,key:'dock-'+k}));
+ const tray=el('div','c8-hot-body');if(m.drawer)tray.dataset.open='';
+ const levelFor=x=>Number((ownedSpec(x.id)?.resource||'').match(/^slot(\d+)$/)?.[1]||0);
+ if(m.category==='spell'){const filter=el('div','c8-levels');for(const k of ['all',...new Set(visible.filter(x=>categoryOf(x.id)==='spell').map(levelFor))])filter.append(btn(k==='all'?'全部环阶':k===0?'戏法':k+' 环',()=>repaint(()=>{m.range=k;}),{on:m.range===k}));tray.append(filter);}
+ const hot=el('div','c8-hot-skills');
+ if(m.category==='move')hot.append(btn('移动至地面',()=>repaint(()=>{m.skill=null;m.aim=null;m.manualPath=false;}),{i:'move',on:!m.skill}));
+ for(const x of visible.filter(v=>categoryOf(v.id)===m.category&&(m.category!=='spell'||m.range==='all'||m.range===levelFor(v)))){
+  const z=ownedSpec(x.id)||{},cost=[costName[z.cost],z.resource?res(z.resource)+' '+(unit.resources?.[z.resource]||0):'',z.concentration?'专注':''].filter(Boolean).join(' · ');
+  const chip=btn(x.label,()=>repaint(()=>{m.skill=x.id;m.slotLevel=null;m.aim=z.target==='self'?unit.cell:null;m.selected=z.target==='self'?[unit.id]:[];m.notice=x.reason||'';m.route=null;m.tab='target';m.drawer=false;},'dock-'+m.category),{i:iconOf(x.id,z),on:x.id===selected,title:x.reason||cost,c:'c8-skill',key:'skill-'+x.id});
+  if(x.reason)chip.dataset.unavailable='';
+  const angel=E.angelSkillDetail?.(s,unit,x.id);
+  if(angel){const uri=(d.defaultView?.BG3AngelSkillIcons??d.defaultView?.parent?.BG3AngelSkillIcons)?.[angel.id];if(typeof uri==='string'&&uri.startsWith('data:image/')){const art=el('img','');art.src=uri;art.alt='';art.style.cssText='width:29px;height:29px;object-fit:contain;border-radius:3px;grid-row:1/3';chip.querySelector('svg')?.replaceWith(art);}chip.append(el('small','',cost+' · '+angel.mp+' MP'));}
+  else if(cost)chip.append(el('small','',cost));hot.append(chip);
+ }
+ if(m.category==='ruling'){const rule=current&&editable?legacyRuling?.(unit):null;if(rule)hot.append(rule);else hot.append(el('p','','自由行动仅在该角色的行动回合可裁定。'));}
+ if(!hot.childNodes.length)hot.append(el('p','c8-muted','当前没有这类可选动作。'));
+ tray.append(hot);
+ const quick=el('div','c8-primary');
+ if(playing)put(quick,el('span','c8-state',s.log?.at(-1)?.text?.slice(0,100)||'正在执行托管指令'),btn('暂停托管',()=>repaint(()=>auto.pause()),{i:'pause',c:'c8-main'}),btn('接管',()=>repaint(()=>{auto.pause();if(unit.side==='party')auto.takeover(unit.id);}),{i:'party'}));
+ else{
+  const confirm=(moving&&!selected?'确认移动':friendly.length?'确认施法 · 有友伤':'确认行动');
+  if(p||selected||moving)put(quick,el('span','c8-state',m.notice||(projectile?'分配 '+allocations.length+'/'+projectileCount+' · ':'')+ (moving&&!selected?(p?loc(p)+' · '+feet+' 尺':'点选移动落点'):(ability?.label||'目标')+(p?' · '+loc(p):''))),btn('取消',()=>repaint(()=>{cancel();m.category='attack';m.drawer=false;}),{i:'close'}));
+  if(cmd||p||selected){put(quick,btn(confirm,()=>send(cmd),{i:moving&&!selected?'move':'attack',c:'c8-main',off:!cmd||!editable||!current}),auto&&cmd?btn('加入预排',()=>repaint(()=>{auto.setPlan(unit.id,[...(plan.plans?.[unit.id]||[]).map(x=>x.cmd),cmd]);m.notice='已加入预排';m.tab='queue';}),{i:'end',off:!editable}):null);}
+  if(!p&&!selected)put(quick,btn('技能抽屉',()=>repaint(()=>{m.drawer=!m.drawer;}),{i:'spell',on:m.drawer,c:'c8-mobile'}),auto?btn('执行整轮',()=>enact(()=>auto.round()),{i:'play',c:'c8-main',off:locked||!!hand}):null,current?btn('结束回合',()=>send({type:'end'}),{i:'end',off:!editable}):null);
+ }
+ const more=el('details','c8-more');more.open=!!m.more;more.ontoggle=()=>{if(more.isConnected)m.more=more.open;};more.append(el('summary','','托管与战斗设置'));
+ if(auto){const speed=el('select');speed.setAttribute('aria-label','演出速度');for(const [k,t] of [['1','1×'],['2','2×'],['4','4×'],['skip','跳过演出']]){const o=el('option','',t);o.value=k;speed.append(o);}speed.value=String(plan.speed??1);speed.onchange=()=>repaint(()=>auto.setSpeed(speed.value==='skip'?'skip':Number(speed.value)));
+ more.append(put(el('div','c8-row'),btn(plan.team?'恢复单独分工':'全队托管',()=>repaint(()=>{m.more=true;auto.all(!plan.team);}),{i:'auto',off:locked}),btn('执行单步',()=>enact(()=>auto.step()),{i:'end',off:locked||playing||!!hand}),btn('连续战斗',()=>{const waiting=auto.start();refresh();Promise.resolve(waiting).then(v=>{if(v?.stop)m.notice=v.stop;}).catch(e=>{m.notice=e.message;}).finally(refresh);},{i:'play',off:locked||playing||!!hand}),speed));}
+ const motion=el('input');motion.type='checkbox';motion.checked=!!pref.reduced;motion.onchange=()=>repaint(()=>artPref({reduced:motion.checked}));more.append(put(el('label','c8-check'),motion,el('span','','减少战斗动画')));
+ if(host.handoff&&view.pendingReport)more.append(btn('提交待演绎战报',()=>enact(()=>host.handoff()),{i:'log',off:locked||!!hand}));
+ if(host.end||host.dispatch)more.append(put(el('div','c8-row'),...['撤退','谈判停战','中断战斗'].map((t,i)=>btn(t,()=>{if(!d.defaultView?.confirm?.('确认'+t+'？'))return;enact(()=>host.end?host.end(['retreat','truce','interrupt'][i]):host.dispatch({type:'finish',outcome:['retreat','truce','interrupt'][i]}));},{off:locked||playing||!!hand}))));
+ if(!playing&&!hand)put(bottom,info,modesBar,tray,quick,more);else put(bottom,info,playing?quick:null);
+ if(m.notice&&!p&&!selected)bottom.append(el('p','c8-feedback',m.notice));
+ sheet.append(bottom);node.append(sheet);return sheet;
+}
+G.BG3CinematicBattle=Object.freeze({mount});
+})(globalThis);
+
+
+
+
+
+
 /* Candidate UI: never calls the model, writes MVU, or resolves an action itself. */
 (function(root){
 'use strict';
@@ -10,7 +568,7 @@ const KIND={action:'动作',bonus:'附赠动作',reaction:'反应',free:'自由'
 const nameOf=x=>x?.name??x?.label??x?.id??'未命名';
 const actorList=s=>Array.isArray(s?.actors)?s.actors:Object.values(s?.actors??{});
 const options=o=>Object.entries(o);
-const emptyEnemy=()=>({name:'',count:1,hp:'',currentHp:'',ac:'',initiative:0,speed:30,position:30,attackBonus:'',dice:'',damageType:'slashing',range:5,rewardXP:0});
+const emptyEnemy=()=>({difficultyVitality:'base',difficultyOffense:'base',name:'',count:1,hp:'',currentHp:'',ac:'',initiative:0,speed:30,position:30,attackBonus:'',dice:'',damageType:'slashing',range:5,rewardXP:0});
 const actorName=(s,id)=>nameOf(actorList(s).find(a=>a.id===id)??{name:id});
 let commandCounter=0;
 function id(){return root.crypto?.randomUUID?.()??('combat-ui-'+Date.now()+'-'+(++commandCounter));}
@@ -20,6 +578,7 @@ function mount(element, host){
  panel.className='bg3c-pane';panel.setAttribute('aria-label','本地战斗');element.append(panel);
  const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n;};
  let dead=false,busy=false,hostBusy=false,error='',lastPreference='',prefDraft=null,partySel=new Map(),partyPositions=new Map(),enemies=null,environment='',rewardXP=0,rewardGold=0;
+ const tacticalMemory={};
  let displayedSeq, runningSeq;
  let selected='',chosen=new Set(),choice={},freeText='',featureId='',ruling=null,moveTo=null,lastTurn='',lastBattle='',logOpen=false,detailsOpen=false;
  const dispatch=cmd=>host.dispatch({id:id(),seq:runningSeq,...cmd});
@@ -60,11 +619,59 @@ function mount(element, host){
    if(!Number.isFinite(x)||(!allowFloat&&!Number.isInteger(x))||x<min||x>max)throw new Error(label+'超出范围。');
    return x;
  }
- function adaptEnemy(e,i){
+
+ function setupScopeKey(view){
+   return String(view.setupScope??view.encounter?.setupScope??'');
+ }
+ function setupEncounterKey(view){
+   const current=view.encounter??{};
+   const list=current.enemies??(Array.isArray(current)?current:[]);
+   return JSON.stringify([setupScopeKey(view),current.id,current.sourceRound,current.environment,current.reward,
+     list.slice(0,24).map(e=>[e.id,e.name??e.名称,e.hp,e.maxHp,e.ac,e.currentHp,e.attack,e.attackSource,e.initiative,e.position,e.difficultyImported])]);
+ }
+ let setupKey='', setupScope='', setupDirty=false, setupAdvanced=false;
+ let terrainDraft={obstacles:'',hazards:'',placements:'',loot:''};
+ const readCell=v=>{
+   const m=/^([A-J])(10|[1-9])$/iu.exec(v.trim());
+   if(!m)throw Error('棋盘坐标「'+v+'」不在 A1～J10。');
+   return {x:m[1].toUpperCase().charCodeAt(0)-65,y:Number(m[2])-1};
+ };
+ const parseTacticalLoot=()=>terrainDraft.loot.split(/[\n；;]/u).map(x=>x.trim()).filter(Boolean).map(value=>{
+   const m=/^(.+?)\s*(?:[×x]([1-9][0-9]?))?$/u.exec(value);
+   if(!m||m[1].length>60||m[1]==='永燃之刃')throw Error('请填写有效战利品；永燃之刃按原剧情规则获取。');
+   return {name:m[1],quantity:Number(m[2]||1)};
+ });
+ const makeTacticalGrid=roster=>{
+   const codes=t=>t.split(/[\s、，,；;]+/u).filter(Boolean);
+   const obstacles=codes(terrainDraft.obstacles).map(readCell), hazards=codes(terrainDraft.hazards).map(v=>({...readCell(v),label:'危险地形'}));
+   const placements=Object.create(null);
+   for(const row of terrainDraft.placements.split(/[\n；;]/u).map(x=>x.trim()).filter(Boolean)){
+     const m=/^(.+?)\s*[=＝]\s*([a-j](?:10|[1-9]))$/iu.exec(row);
+     if(!m)throw Error('起始站位请填写「角色名=B3」，每行一位。');
+     const actors=roster.filter(a=>a.name===m[1].trim());
+     if(actors.length!==1||Object.hasOwn(placements,actors[0].id))throw Error('起始站位未匹配唯一角色：'+m[1]);
+     placements[actors[0].id]=readCell(m[2]);
+   }
+   return {width:10,height:10,obstacles,hazards,placements};
+ };
+
+ let editEnemies=new WeakSet(), presetUndo=new WeakMap(), presetChosen=new WeakMap();
+ const presets=[
+   {id:'light',name:'轻型',bonus:3,dice:'1d6+1'},
+   {id:'standard',name:'常规',bonus:4,dice:'1d8+2'},
+   {id:'heavy',name:'重型',bonus:5,dice:'1d10+3'},
+ ];
+ const byNumber=(v,min,max)=>v!==''&&v!=null&&Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max;
+ const validDice=v=>typeof v==='string'&&/^\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?$/i.test(v.trim());
+ function adaptEnemy(e){
    const a=e.attack??{};
    return {
-     ...emptyEnemy(),...e,name:e.name??e.名称??'',
-     hp:e.hp?.max??e.maxHp??e.生命值?.最大??e.hp??'',currentHp:e.hp?.current??e.生命值?.当前??(Number.isFinite(e.hp)?e.hp:''),
+     ...emptyEnemy(),...e,
+     difficultyVitality:e.difficultyImported?'':'base',
+     difficultyOffense:['base','final'].includes(e.difficultyOffense)?e.difficultyOffense:e.difficultyImported?'':'base',
+     name:e.name??e.名称??'',
+     hp:e.hp?.max??e.maxHp??e.生命值?.最大??e.hp??'',
+     currentHp:e.hp?.current??e.生命值?.当前??(Number.isFinite(e.hp)?e.hp:''),
      ac:e.ac??e.护甲等级??'',initiative:e.initiative??e.先攻修正??0,
      attackBonus:e.attackBonus??a.bonus??'',dice:e.dice??a.dice??'',damageType:e.damageType??a.damageType??'slashing',
      range:e.range??a.range??5,position:e.position??30
@@ -72,12 +679,16 @@ function mount(element, host){
  }
  function newSetup(view){
    const e=view.encounter??{};
+   setupKey=setupEncounterKey(view);setupScope=setupScopeKey(view);setupDirty=false;setupAdvanced=false;terrainDraft={obstacles:'',hazards:'',placements:'',loot:''};
+   editEnemies=new WeakSet();presetUndo=new WeakMap();presetChosen=new WeakMap();
    enemies=(e.enemies??(Array.isArray(e)?e:[])).slice(0,24).map(adaptEnemy);
    if(!enemies.length)enemies=[emptyEnemy()];
    rewardXP=e.reward?.xp??0;rewardGold=e.reward?.gold??0;environment=typeof e.environment==='string'?e.environment:'';
    partySel=new Map((view.party??[]).filter(x=>!!x).map(a=>[a.id,true]));
    partyPositions=new Map((view.party??[]).filter(x=>!!x).map(a=>[a.id,a.position??0]));
  }
+
+
  function prefs(view){
    const found=view.preferences??{};
    const key=(view.snapshot?.id??'')+':'+JSON.stringify(found);
@@ -97,42 +708,166 @@ function mount(element, host){
    },Boolean(view.readOnly)||(!host.setPreferences&&active));
    return grid(mode, frequency);
  }
+
  function createEncounter(view) {
-   if(!enemies)newSetup(view);
-   const p=prefs(view);
-   if(p.mode==='narrative')return note('沿用原有文本战斗与 MVU 结算。切换为本地手动或自动后，可以编排遭遇。');
-   const party=view.party??[], allies=el('fieldset');allies.append(el('legend','参战队伍'));
+   const key=setupEncounterKey(view), scope=setupScopeKey(view);
+   if(!enemies||setupScope!==scope||(!setupDirty&&setupKey!==key))newSetup(view);
+   const p=prefs(view), pane=section('备战');
+   pane.classList.add('bg3c-setup');
+   if(p.mode==='narrative'){
+     const intro=box('bg3c-setup-intro',el('strong','叙事战斗'),note('用本地战斗时，可以沿用当前遭遇与参战队伍。'));
+     intro.append(row(...[['manual','本地手动战斗'],['auto','本地自动战斗']].map(([mode,label])=>btn(label,()=>{
+       const next={mode,narration:mode==='auto'?'end':p.narration};prefDraft=next;return host.setPreferences?.(next);
+     },{primary:mode==='manual',off:Boolean(view.readOnly)}))));
+     pane.append(intro);return pane;
+   }
+   const party=view.party??[], diffApi=root.BG3LocalDifficulty, diff=view.difficulty, hard=diff?.id==='dark-v1'&&diffApi;
+   const setupWorld=environment||'';
+   const headline=box('bg3c-setup-banner',el('span','当前遭遇','bg3c-setup-kicker'),el('h5',setupWorld||'准备进入战斗'),
+     hard?note(diff.label+' · '+diffApi.summary(diff)):null);
+   pane.append(headline);
+   const partyGrid=el('div',null,'bg3c-setup-party');
+   const alliedPositions=el('div',null,'bg3c-grid');
    for(const a of party){
      if(!partySel.has(a.id))partySel.set(a.id,true);
-     allies.append(grid(check(nameOf(a)+' · HP '+(a.hp??'—')+'/'+(a.maxHp??'—')+' · AC '+(a.ac??'—'),partySel.get(a.id),value=>{partySel.set(a.id,value);render();}),partySel.get(a.id)?field(nameOf(a)+' · 初始位置（尺）',partyPositions.get(a.id)??a.position??0,val=>partyPositions.set(a.id,val),{type:'number',min:-10000,max:10000}):null));
+     const label=check(nameOf(a),partySel.get(a.id),value=>{setupDirty=true;partySel.set(a.id,value);render();});
+     label.classList.add('bg3c-setup-ally');
+     label.append(el('small','HP '+(a.hp??'—')+'/'+(a.maxHp??'—')+' · AC '+(a.ac??'—')));
+     partyGrid.append(label);
+     if(partySel.get(a.id))alliedPositions.append(field(nameOf(a)+' · 初始位置（尺）',partyPositions.get(a.id)??a.position??0,val=>{partyPositions.set(a.id,val);setupDirty=true;},{type:'number',min:-10000,max:10000}));
    }
-   if(!party.length)allies.append(note('尚无可用队伍：须从有效楼层加载已建好的角色。'));
-   const list=el('div',null,'bg3c-grid');
+   const partyArea=box('bg3c-setup-region',el('h5','参战队伍'),party.length?partyGrid:note('尚无可用队伍：须从有效楼层加载已建好的角色。'));
+   pane.append(partyArea);
+
+   const clearSetupError=()=>{error='';panel.querySelector('.bg3c-error')?.remove();};
+   const list=el('div',null,'bg3c-setup-enemies');
+   const sources=[['','请选择'],['base','基础值 · 由本地强化'],['final','最终值 · 不叠加']];
+   const missingAttack=e=>!byNumber(e.attackBonus,-20,50)||!validDice(e.dice);
+   const copyPreset=(e,x,{missingOnly=false}={})=>{
+     const hasHit=byNumber(e.attackBonus,-20,50),hasDice=validDice(e.dice);
+     if(!presetUndo.has(e))presetUndo.set(e,{attackBonus:e.attackBonus,dice:e.dice,difficultyOffense:e.difficultyOffense,attackSource:e.attackSource});
+     if(!missingOnly||!hasHit)e.attackBonus=x.bonus;
+     if(!missingOnly||!hasDice)e.dice=x.dice;
+     if(!hasHit&&!hasDice)e.difficultyOffense='base';
+     presetChosen.set(e,{name:x.name,partial:missingOnly&&(hasHit!==hasDice)});
+     setupDirty=true;clearSetupError();
+   };
    enemies.forEach((e,i)=>{
-     const b=el('fieldset');b.append(el('legend','敌人 '+(i+1)));
-     const f=(key,label,opts)=>field(label,e[key],x=>{e[key]=x;},opts);
-     const number=(key,label,min,max,step=1)=>f(key,label,{type:'number',min,max,step});
-     b.append(grid(f('name','名称',{maxLength:60}),number('count','数量',1,12),number('hp','最大生命',1,5000),number('currentHp','当前生命（留空为满血）',1,5000),number('ac','护甲等级',1,35),number('initiative','先攻修正',-20,50),number('position','初始位置（尺）',-10000,10000),number('speed','移动速度（尺）',0,300),number('attackBonus','攻击修正',-20,50),f('dice','武器伤害骰',{placeholder:'例如 1d6+2',maxLength:22}),select('伤害类型',options(DAMAGE),e.damageType,x=>e.damageType=x),number('range','攻击射程（尺）',5,1200)));
-     if(e.requireAttackReview&&!e.dice)b.append(note('原遭遇只记生命、护甲和先攻结果。开战前请填写这名敌人的攻击加值、伤害骰。'));
-     if(e.notes)b.append(note(e.notes));
-     b.append(btn('移除此敌人',()=>{enemies.splice(i,1);render();},{off:enemies.length<2,rerender:false}));list.append(b);
+     const b=el('article',null,'bg3c-setup-enemy');
+     b.setAttribute('aria-label',e.name||'敌人 '+(i+1));
+     const hpOK=()=>byNumber(e.hp,1,5000)&&(e.currentHp===''||byNumber(e.currentHp,1,Number(e.hp)));
+     const attackOK=()=>byNumber(e.attackBonus,-20,50)&&validDice(e.dice);
+     const essentials=()=>!String(e.name).trim()||!hpOK()||!byNumber(e.ac,1,35);
+     const report=note('');report.classList.add('bg3c-setup-difficulty');report.setAttribute('aria-live','polite');
+     const statBadge=el('span',null,'bg3c-setup-stat');
+     const strikeBadge=el('span',null,'bg3c-setup-stat');
+     const title=el('h6',e.name||'敌人 '+(i+1));
+     const attackSource=note('');
+     const updatePreview=()=>{
+       title.textContent=e.name||'敌人 '+(i+1);
+       statBadge.textContent='HP '+(hpOK()?(e.currentHp===''?e.hp:e.currentHp)+'/'+e.hp:'待填')+' · AC '+(byNumber(e.ac,1,35)?e.ac:'待填');
+       strikeBadge.textContent=attackOK()?((Number(e.attackBonus)>=0?'+':'')+e.attackBonus+' · '+e.dice):'攻击待确认';
+       strikeBadge.dataset.pending=String(!attackOK());
+       const picked=presetChosen.get(e);
+       attackSource.textContent=picked?(picked.partial?'部分数值采用简化预设 · ':'简化数值 · ')+picked.name+'（预设不是原遭遇记录）':e.attackSource||'';
+       attackSource.hidden=!attackSource.textContent;
+       if(!hard)return;
+       if(!e.difficultyVitality||!e.difficultyOffense){
+         report.textContent='分别确认生命与 AC、攻击用的是基础值还是最终值。';return;
+       }
+       if(essentials()){report.textContent='补齐生命和护甲后可预览强化。';return;}
+       try{
+         const maxHp=Number(e.hp),hp=e.currentHp===''?maxHp:Number(e.currentHp),ac=Number(e.ac),ready=attackOK();
+         const result=diffApi.resolve(diff,{...e,maxHp,hp,ac,attack:ready?{bonus:Number(e.attackBonus),dice:e.dice}:null});
+         report.textContent='开战后：'+result.notes.join(' · ')+(ready?'':' · 攻击待确认');
+       }catch{report.textContent='请核对敌人数值。';}
+     };
+     const put=(k,v)=>{
+       e[k]=v;setupDirty=true;clearSetupError();
+       if(k==='attackBonus'||k==='dice'){ e.attackSource='';presetChosen.delete(e); }
+       updatePreview();
+     };
+     const f=(key,label,opts)=>field(label,e[key],x=>put(key,x),opts);
+     const n=(key,label,min,max)=>f(key,label,{type:'number',min,max,step:1});
+     const toggle=btn(editEnemies.has(e)?'收起详情':'编辑详情',()=>{
+       if(editEnemies.has(e))editEnemies.delete(e);else editEnemies.add(e);render();
+     },{rerender:false});
+     toggle.setAttribute('aria-expanded',String(editEnemies.has(e)));
+     const heading=box('bg3c-setup-enemy-head',title,toggle);
+     b.append(heading,box('bg3c-setup-stats',statBadge,strikeBadge),attackSource);
+     if(essentials()||editEnemies.has(e)){
+       b.append(grid(f('name','名称',{maxLength:60}),n('hp','最大生命',1,5000),n('ac','护甲等级',1,35)));
+     }
+     if(!attackOK()||editEnemies.has(e)){
+       const pick=presets.map(x=>btn(x.name+' +'+x.bonus+' / '+x.dice,()=>{
+         copyPreset(e,x,{missingOnly:!presetChosen.has(e)});render();
+       },{rerender:false}));
+       b.append(box('bg3c-setup-strike',
+         el('strong','攻击数值'),
+         grid(n('attackBonus','攻击修正',-20,50),f('dice','武器伤害骰',{placeholder:'如 1d6+2',maxLength:22})),
+         !attackOK()||presetChosen.has(e)?note('简化预设只补命中与伤害骰；伤害类型和射程保持不变。'):null,
+         !attackOK()||presetChosen.has(e)?row(...pick):null));
+     }
+     if(editEnemies.has(e)){
+       b.append(grid(n('count','数量',1,12),n('currentHp','当前生命（留空为满血）',1,5000),
+         n('initiative','先攻修正',-20,50),n('position','初始位置（尺）',-10000,10000),n('speed','移动速度（尺）',0,300),
+         select('伤害类型',options(DAMAGE),e.damageType,x=>put('damageType',x)),n('range','攻击射程（尺）',5,1200)));
+       if(e.notes)b.append(note(e.notes));
+       b.append(btn('移除此敌人',()=>{setupDirty=true;enemies.splice(i,1);render();},{off:enemies.length<2,rerender:false}));
+     }
+     if(presetUndo.has(e))b.append(btn('撤销简化数值',()=>{
+       Object.assign(e,presetUndo.get(e));presetUndo.delete(e);presetChosen.delete(e);setupDirty=true;clearSetupError();render();
+     },{rerender:false}));
+     if(hard)b.append(box('bg3c-setup-strike',grid(
+       select('生命与 AC 数值来源',sources,e.difficultyVitality,v=>put('difficultyVitality',v)),
+       select('攻击数值来源',sources,e.difficultyOffense,v=>put('difficultyOffense',v))),report));
+     updatePreview();list.append(b);
    });
-   const add=row(btn('添加敌人',()=>{enemies.push(emptyEnemy());render();},{off:enemies.length>=24,rerender:false}),view.encounter?btn('重新载入已有遭遇',()=>{newSetup(view);render();},{rerender:false}):null);
+   let reload=Boolean(setupDirty&&setupKey!==key);
+   const add=row(btn('添加敌人',()=>{setupDirty=true;enemies.push(emptyEnemy());render();},{off:enemies.length>=24,rerender:false}),
+     view.encounter?btn(reload?'载入最新遭遇':'重新载入已有遭遇',()=>{
+       if(setupDirty && !(doc.defaultView?.confirm('放弃手动修改，重新载入遭遇？')))return;
+       newSetup(view);clearSetupError();render();
+     },{rerender:false}):null);
+   const unresolved=enemies.filter(e=>String(e.name).trim()&&missingAttack(e));
+   const bulk=unresolved.length>1?box('bg3c-setup-bulk',
+     note(unresolved.length+' 名敌人缺攻击数据。可只补空缺，不覆盖已有数值。'),
+     row(...presets.map(x=>btn(x.name+' +'+x.bonus+' / '+x.dice,()=>{
+       for(const e of unresolved)copyPreset(e,x,{missingOnly:true});render();
+     },{rerender:false})))):null;
+   pane.append(box('bg3c-setup-region',el('h5','敌方名单'),reload?note('酒馆里的遭遇已变化，保留了你的修改。请载入最新遭遇后开战。'):null,bulk,list,add));
+   const advanced=el('details',null,'bg3c-setup-advanced');
+   advanced.open=setupAdvanced;advanced.ontoggle=()=>{setupAdvanced=advanced.open;};
+   advanced.append(el('summary','战场、环境与奖励'),
+     note('不填站位时，双方自动排在棋盘两侧。'),
+     field('障碍格（选填，如 D4 E4）',terrainDraft.obstacles,x=>{terrainDraft.obstacles=x;setupDirty=true;},{maxLength:250}),
+     field('危险标记（选填，如 F5；仅提醒）',terrainDraft.hazards,x=>{terrainDraft.hazards=x;setupDirty=true;},{maxLength:250}),
+     field('胜利战利品（选填，如 治疗药水×2）',terrainDraft.loot,x=>{terrainDraft.loot=x;setupDirty=true;},{type:'textarea',maxLength:800}),
+     field('起始站位（选填，每行一位，如 影心=B3）',terrainDraft.placements,x=>{terrainDraft.placements=x;setupDirty=true;},{type:'textarea',maxLength:1500}),
+
+     field('环境与障碍（选填）',environment,x=>{environment=x;setupDirty=true;},{type:'textarea',maxLength:600}),
+     grid(field('胜利经验奖励',rewardXP,x=>{rewardXP=x;setupDirty=true;},{type:'number',min:0,max:100000}),
+       field('胜利金币奖励',rewardGold,x=>{rewardGold=x;setupDirty=true;},{type:'number',min:0,max:100000})));
+   pane.append(advanced);
    const submit=btn('确认参战并掷先攻',async()=>{
+     if(setupEncounterKey(host.getView()??{})!==setupKey)throw Error('遭遇或聊天已变化，请载入最新遭遇后再开战。');
      const actors=party.filter(a=>partySel.get(a.id)).map(a=>({...a,position:numeric(partyPositions.get(a.id)??a.position??0,'队伍初始位置',-10000,10000)}));if(!actors.length)throw Error('至少选择一位参战角色。');
      const payload=[];for(const [index,e] of enemies.entries()){
        const name=e.name.trim();if(!name)throw Error('请输入第 '+(index+1)+' 组敌人的名称。');
+       if(hard&&(!e.difficultyVitality||!e.difficultyOffense))throw Error(name+'：请分别确认生命与 AC、攻击的数值来源。');
        const maxHp=numeric(e.hp,'最大生命',1,5000),hp=e.currentHp===''?maxHp:numeric(e.currentHp,'当前生命',1,maxHp),ac=numeric(e.ac,'护甲等级',1,35),count=numeric(e.count,'敌人数量',1,12);
-       const dice=e.dice.trim();if(!/^\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?$/i.test(dice))throw Error('武器伤害请写成 1d6+2 的格式。');
+       const dice=e.dice.trim();if(!validDice(dice))throw Error(name+'：请填写伤害骰（如 1d6+2），或选择一组简化数值。');
        const attack={...(e.attack??{}),bonus:numeric(e.attackBonus,'攻击修正',-20,50),dice,damageType:e.damageType,range:numeric(e.range,'射程',5,1200)};
        const common={...e,name,side:'enemy',hp,maxHp,ac,initiative:numeric(e.initiative,'先攻',-20,50),position:numeric(e.position,'初始位置',-10000,10000),speed:numeric(e.speed,'移动速度',0,300),attack};
        for(let index=0;index<count;index++)payload.push({...common,id:count===1&&e.id?String(e.id):'enemy-'+id(),name:count>1?name+' '+(index+1):name,count:1});
      }
-     if(payload.length>24)throw Error('候选版一次最多支持 24 位敌人。');
-     await host.start({actors,partyIds:actors.map(a=>a.id),partyPositions:Object.fromEntries(actors.map(a=>[a.id,a.position])),enemies:payload,environment:environment.trim(),mode:p.mode,narration:p.narration,reward:{xp:numeric(rewardXP,'经验奖励',0,100000),gold:numeric(rewardGold,'金币奖励',0,100000)}});
-   },{primary:true,off:!party.length||!host.start||Boolean(view.readOnly)});
-   return section('确认遭遇',note('沿用当前队伍面板。编辑敌人和环境后再开战；位置以尺计。'),allies,list,add,field('环境与障碍（选填）',environment,x=>environment=x,{type:'textarea',maxLength:600}),grid(field('胜利经验奖励',rewardXP,x=>rewardXP=x,{type:'number',min:0,max:100000}),field('胜利金币奖励',rewardGold,x=>rewardGold=x,{type:'number',min:0,max:100000})),row(submit));
+     if(payload.length>24)throw Error('一次最多支持 24 位敌人。');
+     await host.start({grid:makeTacticalGrid([...actors,...payload]),actors,partyIds:actors.map(a=>a.id),partyPositions:Object.fromEntries(actors.map(a=>[a.id,a.position])),enemies:payload,difficultyId:diff?.id,environment:environment.trim(),mode:p.mode,narration:p.narration,reward:{xp:numeric(rewardXP,'经验奖励',0,100000),gold:numeric(rewardGold,'金币奖励',0,100000),loot:parseTacticalLoot()}});
+   },{primary:true,off:reload||!party.length||!host.start||Boolean(view.readOnly)});
+   pane.append(box('bg3c-setup-submit',submit));return pane;
  }
+
+
  function statusOf(a){
    const conditions=Array.isArray(a.effects)?a.effects:Object.values(a.conditions??{});
    return [a.status==='dead'?'死亡':a.status==='retreated'?'已撤退':a.status==='stable'?'稳定':a.status==='down'?'倒地':null,
@@ -140,15 +875,22 @@ function mount(element, host){
      ...conditions.map(v=>typeof v==='string'?v:({restrained:'束缚',prone:'倒地',poisoned:'中毒',stunned:'震慑',frightened:'恐慌',dodge:'闪避',disengage:'撤离',bless:'祝福',shield:'护盾'})[v.kind]??nameOf(v))].filter(Boolean).join(' · ')||'正常';
  }
  function stats(s,a,now){
-   const item=el('div',null,'bg3c-card');if(a.id===now?.id)item.setAttribute('aria-current','true');
    const current=Number.isFinite(a.hp)?a.hp:0,max=Number.isFinite(a.maxHp)?Math.max(1,a.maxHp):1;
+   const item=el('li',null,'bg3c-card bg3c-initiative-card');
+   item.dataset.side=a.side==='enemy'?'enemy':'ally';
+   if(a.id===now?.id)item.setAttribute('aria-current','true');
+   if(a.status==='dead'||a.status==='retreated')item.dataset.out='true';
    const meter=el('progress');meter.max=max;meter.value=current;meter.setAttribute('aria-label',nameOf(a)+' 生命值');
-   item.append(el('strong',nameOf(a)),el('div',a.side==='enemy'?'敌方':'我方',a.side==='enemy'?'bg3c-foe':'bg3c-friend'),
-     el('div','HP '+current+'/'+max+(a.tempHp?' ＋'+a.tempHp+' 临时生命':'')),meter,
-     el('div','AC '+(root.BG3Combat?.effectiveAC?.(a)??a.ac??'—')+' · 先攻 '+(s.initiative?.[a.id]??a.initiative??'—')),
-     note(statusOf(a)+(now&&a.id!==now.id&&Number.isFinite(a.position)&&Number.isFinite(now.position)?' · '+Math.abs(a.position-now.position)+'尺':''))
-   );return item;
+   const first=el('header',null,'bg3c-initiative-title');
+   first.append(el('span',s.initiative?.[a.id]??a.initiative??'—','bg3c-initiative-number'),el('strong',nameOf(a)));
+   const power=el('div',null,'bg3c-initiative-line');
+   power.append(el('span','HP '+current+'/'+max+(a.tempHp?' ＋'+a.tempHp:'')),el('span','AC '+(root.BG3Combat?.effectiveAC?.(a)??a.ac??'—')));
+   const distance=now&&a.id!==now.id&&Number.isFinite(a.position)&&Number.isFinite(now.position)?' · '+(s.grid&&a.cell&&now.cell?root.BG3Combat.grid.feet(a.cell,now.cell):Math.abs(a.position-now.position))+'尺':'';
+   const state=el('small',(a.id===now?.id?'行动中':a.side==='enemy'?'敌方':'我方')+' · '+statusOf(a)+distance);
+   item.append(first,power,meter,state);
+   return item;
  }
+
  function passives(a){const p=[];if(a.skills?.includes('sneak_attack'))p.push('偷袭随合乎条件的命中生效');if(a.skills?.includes('shield'))p.push('护盾术在满足条件的命中前询问');if(a.skills?.includes('divine_smite'))p.push('至圣斩在符合条件的命中后询问');return p.join(' · ');}
  function eState(a,s) {
    const e=a?.economy??s?.economy??{};
@@ -164,60 +906,146 @@ function mount(element, host){
  function legalTarget(c){return (c?.targets??[]).map(x=>typeof x==='string'?x:x?.id).filter(Boolean);}
  function control(view,s,engine,a){
    const absolute=Boolean(view.readOnly||s.status!=='active'||s.pending);
-   const legal=engine.legal(s)??[];
+   const legal=engine.legal(s)??[], roster=actorList(s), name=nameOf(a);
    const choices=legal.filter(x=>!['movement','turn','ruling'].includes(x.kind));
    const skill=choices.find(x=>x.id===selected);
    const usable=legalTarget(skill);chosen=new Set([...chosen].filter(i=>usable.includes(i)));
-   const actionSelect=select('技能与行动',[['','选择能力'],...choices.map(v=>[v.id,(KIND[v.kind]?'〔'+KIND[v.kind]+'〕 ':'')+(v.label??v.name??v.id)+(v.reason?' · '+v.reason:'')])],selected,x=>{selected=x;chosen=new Set();choice={};render();},absolute);
-   const targetList=el('fieldset');targetList.append(el('legend','确认目标'));
    const max=skill?.maxTargets??(usable.length?1:0),min=skill?.minTargets??(usable.length?1:0);
+   if(skill&&!skill.reason&&min===1&&usable.length===1&&max===1&&choice.targetCleared!==true&&choice.center===undefined)chosen.add(usable[0]);
+
+   // Same native legal rows, surfaced as cards instead of a closed dropdown.
+   const marks={attack:'⚔',ranged:'➶',offhand:'†',fireball:'✹',healing_word:'✚',bless:'✧',command_strike:'⚜',potion:'✚',dodge:'◇',dash:'›'};
+   const announce=el('div',null,'bg3c-economy-bar');
+   for(const state of eState(a,s))announce.append(el('span',state,'bg3c-economy-pill'+(state.includes('可用')?' is-ready':'')));
+   const resource=el('div',null,'bg3c-resource-bar');
+   for(const label of spendable(a))resource.append(el('span',label,'bg3c-resource-pill'));
+   const tiles=el('div',null,'bg3c-ability-grid');tiles.setAttribute('aria-label','技能与行动');
+   const reselectFocus=(cls,value)=>{
+     render();
+     Array.from(panel.querySelectorAll(cls)).find(n=>n.dataset.key===value)?.focus({preventScroll:true});
+   };
+   for(const v of choices){
+     const title=v.label??v.name??v.id;
+     const b=btn('',()=>{
+       if(selected!==v.id){selected=v.id;chosen=new Set();choice={};}
+       reselectFocus('.bg3c-ability',v.id);
+     },{rerender:false,off:absolute||Boolean(v.reason),title:v.reason});
+     b.className='bg3c-ability';b.dataset.key=v.id;b.dataset.cost=v.kind;
+     b.setAttribute('aria-label',title);
+     b.setAttribute('aria-pressed',String(selected===v.id));
+     const icon=el('i',marks[v.id]??'✦','bg3c-ability-glyph');icon.setAttribute('aria-hidden','true');
+     const copy=el('span',null,'bg3c-ability-copy');
+     copy.append(el('strong',title),el('small',v.reason||KIND[v.kind]||'技能'));
+     b.append(icon,copy);tiles.append(b);
+   }
+   const targetList=el('fieldset');targetList.className='bg3c-target-field';
+   targetList.append(el('legend',max>1?'选择目标 · '+chosen.size+'/'+max:'选择目标'));
+   const targetGrid=el('div',null,'bg3c-target-grid');targetList.append(targetGrid);
+   const posText=t=>Number.isFinite(t?.position)&&Number.isFinite(a?.position)?(s.grid&&t.cell&&a.cell?engine.grid.feet(t.cell,a.cell):Math.abs(t.position-a.position))+'尺':'';
+   function targetButton(t,key,active,onPick,extra=''){
+     const b=btn('',onPick,{rerender:false,off:absolute});
+     b.className='bg3c-target';b.dataset.key=key;b.dataset.side=t.side==='enemy'?'enemy':'ally';
+     b.setAttribute('aria-pressed',String(active));
+     b.append(el('strong',nameOf(t)),el('small',['HP '+(t.hp??'—')+'/'+(t.maxHp??'—'),posText(t),extra].filter(Boolean).join(' · ')));
+     return b;
+   }
    for(const targetId of usable){
-     const t=actorList(s).find(b=>b.id===targetId);
-     const d=Number.isFinite(t?.position)&&Number.isFinite(a?.position)?' · '+Math.abs(t.position-a.position)+'尺':'';
-     targetList.append(check(actorName(s,targetId)+d,chosen.has(targetId),val=>{if(val){if(max===1)chosen.clear();if(chosen.size<max)chosen.add(targetId);}else chosen.delete(targetId);render();}));
+     const t=roster.find(b=>b.id===targetId)??{id:targetId};
+     targetGrid.append(targetButton(t,targetId,chosen.has(targetId),()=>{
+       if(chosen.has(targetId)){chosen.delete(targetId);choice.targetCleared=true;delete choice.command;}
+       else{
+         if(max===1){chosen.clear();delete choice.command;}
+         if(chosen.size<max)chosen.add(targetId);
+         delete choice.center;choice.targetCleared=false;
+       }
+       reselectFocus('.bg3c-target',targetId);
+     }));
    }
    const variants=Array.isArray(skill?.variants)?skill.variants:[];
    const variation=variants.length?select('可选手段',[['','默认'],...variants.map(v=>typeof v==='string'?[v,v]:[v.id??v.value,v.label??v.name??v.id])],choice.variant??'',x=>{choice.variant=x;render();},absolute):null;
-   const follower=actorList(s).find(x=>x.id===[...chosen][0]);
-   const isArea=skill?.id==='fireball';
-   const commands=skill?.id==='command_strike'&&follower?actorList(s).filter(x=>x.side!==follower.side&&!['dead','retreated'].includes(x.status)&&Math.abs(x.position-follower.position)<=follower.attack?.range):[];
-   const commandTarget=skill?.id==='command_strike'?select('指挥该盟友攻击的敌人',[['','选择敌人'],...commands.map(x=>[x.id,nameOf(x)])],choice.command??'',x=>{choice.command=x;render();},absolute):null;
-   function areaView() {
+   const follower=roster.find(x=>x.id===[...chosen][0]);
+   const ownedSpec=engine.resolveSkillFor?.(a,skill?.id)??engine.skills?.[skill?.id];
+   const isArea=ownedSpec?.target==='area';
+   const commands=skill?.id==='command_strike'&&follower?roster.filter(x=>x.side!==follower.side&&!['dead','retreated'].includes(x.status)&&(s.grid?engine.grid.feet(x.cell,follower.cell):Math.abs(x.position-follower.position))<=follower.attack?.range):[];
+   if(commands.length===1&&!choice.command)choice.command=commands[0].id;
+   const commandTarget=skill?.id==='command_strike'&&follower?el('fieldset',null,'bg3c-target-field'):null;
+   if(commandTarget){
+     commandTarget.append(el('legend','指挥 '+nameOf(follower)+' 攻击'));
+     const targets=el('div',null,'bg3c-target-grid');
+     for(const t of commands)targets.append(targetButton(t,'cmd:'+t.id,choice.command===t.id,()=>{choice.command=t.id;reselectFocus('.bg3c-target','cmd:'+t.id);}));
+     if(commands.length)commandTarget.append(targets);
+     else commandTarget.append(note('该盟友的武器射程内没有合法目标。'));
+   }
+   function areaView(){
+     if(s.grid&&isArea){const spec=ownedSpec,center=follower?.cell;
+       if(!center)return {valid:false,coord:null,center:null,within:[]};
+       const cells=engine.grid.area(s,a.cell,center,{shape:spec.shape||'circle',size:spec.radius});
+       return {valid:engine.grid.feet(a.cell,center)<=spec.range,coord:null,center,within:roster.filter(t=>!['dead','retreated'].includes(t.status)&&cells.some(c=>c.x===t.cell?.x&&c.y===t.cell?.y))};}
      const coord=isArea&&choice.center!==undefined&&String(choice.center).trim()!==''?Number(choice.center):null;
      const center=coord??follower?.position;
      const valid=isArea&&coord!==null&&Number.isInteger(coord)&&Math.abs(coord-a.position)<=150&&Math.abs(coord)<=10000;
-     const within=Number.isInteger(center)?actorList(s).filter(x=>!['dead','retreated'].includes(x.status)&&Math.abs(x.position-center)<=20):[];
+     const within=Number.isInteger(center)?roster.filter(x=>!['dead','retreated'].includes(x.status)&&Math.abs(x.position-center)<=20):[];
      return {coord,center,valid,within};
    }
-   function blocked() {
+   function blocked(){
      const area=areaView();
      return absolute||!skill||Boolean(skill.reason)||(!area.valid&&chosen.size<min)||chosen.size>max||
        (isArea&&area.coord!==null&&(!area.valid||!area.within.length))||
        (skill.id==='command_strike'&&!commands.some(x=>x.id===choice.command));
    }
-   function areaText(){const {coord,center,valid,within}=areaView();
+   function areaText(){
+     const {coord,center,valid,within}=areaView();
      if(coord!==null&&!valid)return '请输入距行动者 150 尺以内的整数位置。';
-     if(!Number.isInteger(center))return '可点选单位作为区域中心，也可输入位置；不要误伤盟友。';
-     return within.length?'20尺半径内的敌我均会受影响：'+within.map(nameOf).join('、'):'区域内没有目标。';
+     if(!Number.isInteger(center))return s.grid?'在地图点选范围或在列表选择单位，留意误伤。':'点选一个单位作为区域中心；20 尺内可能误伤盟友。';
+     if(!within.length)return '区域内没有目标。';
+     const risks=within.filter(t=>t.side===a.side).map(nameOf);
+     return (s.grid?'范围内：':'20 尺内：')+within.map(nameOf).join('、')+(risks.length?' · 会波及我方：'+risks.join('、'):'');
    }
-   const area=isArea?note(areaText()):null;
+   const area=isArea?el('p',areaText(),'bg3c-area-notice'):null;
+   if(area)area.setAttribute('aria-live','polite');
    const start=btn('确认行动',()=>{
       const position=areaView().coord;
       return dispatch({type:'skill',actor:a.id,skill:selected,targets:position==null?[...chosen]:[],...(position==null?{}:{position}),...(choice.command?{choice:choice.command}:{})});
    },{primary:true,off:blocked()});
-   const areaInput=isArea?field('或指定区域中心（尺）',choice.center??'',x=>{choice.center=x;start.disabled=Boolean(blocked()||busy||hostBusy);area.textContent=areaText();},{type:'number',min:-10000,max:10000}):null;
-   const pos=field('目标位置（尺）',moveTo??a.position??0,x=>moveTo=x,{type:'number',min:-10000,max:10000,step:1});
-   const currentNote=note('当前位置 '+(a.position??0)+'尺；位移与射程在本地校验。');
-   return section('行动 · '+nameOf(a),note(eState(a,s).join(' · ')),passives(a)?note(passives(a)):null,spendable(a).length?note('资源：'+spendable(a).join(' / ')):null,
-     actionSelect,variation,skill?.reason?note(skill.reason):null,skill&&!skill.reason&&usable.length>0?targetList:null,commandTarget,areaInput,area,row(start),
-     currentNote,grid(pos),row(btn('移动',()=>dispatch({type:'move',position:numeric(moveTo??a.position??0,'目标位置',-10000,10000)}),{off:absolute||Boolean(legal.find(x=>x.id==='move')?.reason),title:legal.find(x=>x.id==='move')?.reason}),btn('结束回合',()=>dispatch({type:'end'}),{off:absolute})));
+   const areaInput=isArea&&!s.grid?el('details',null,'bg3c-coordinate'):null;
+   if(areaInput){
+     areaInput.open=choice.center!==undefined&&String(choice.center)!=='';
+     areaInput.append(el('summary','手动指定区域中心'),field('区域中心（尺）',choice.center??'',x=>{
+       choice.center=x;start.disabled=Boolean(blocked()||busy||hostBusy);area.textContent=areaText();
+     },{type:'number',min:-10000,max:10000}));
+   }
+
+   const moveReason=legal.find(x=>x.id==='move')?.reason??'', cur=Number(a.position??0);
+   const moveBar=el('div',null,'bg3c-move-bar');
+   const remaining=Number(a.economy?.move??a.movementRemaining??0);
+   for(const distance of [-15,-5,5,15]){
+     const dest=cur+distance, abs=Math.abs(distance);
+     moveBar.append(btn((distance<0?'←':'→')+' '+abs+'尺',()=>dispatch({type:'move',position:dest}),{
+       off:absolute||Boolean(moveReason)||abs>remaining||dest<-10000||dest>10000,
+       title:moveReason||'移动至 '+dest+'尺'
+     }));
+   }
+   const position=el('details',null,'bg3c-coordinate');
+   position.append(el('summary','精确坐标'),grid(field('目标位置（尺）',moveTo??cur,x=>moveTo=x,{type:'number',min:-10000,max:10000,step:1})),
+     btn('移动',()=>dispatch({type:'move',position:numeric(moveTo??cur,'目标位置',-10000,10000)}),{off:absolute||Boolean(moveReason),title:moveReason}));
+   const assist=el('details',null,'bg3c-passives');
+   if(passives(a))assist.append(el('summary','被动与反应说明'),note(passives(a)));
+   const zone=section(name+' · 行动面板',announce,resource.childElementCount?resource:null,tiles,
+     variation,skill?.reason?note(skill.reason):null,
+     skill&&!skill.reason&&usable.length?targetList:null,commandTarget,area,areaInput,
+     skill?box('bg3c-confirm-row',start):null,assist.childElementCount?assist:null,
+     s.grid?null:box('bg3c-movement',el('strong','移动 · 当前 '+cur+'尺'),moveBar,position),
+     box('bg3c-turn-footer',btn('结束回合',()=>dispatch({type:'end'}),{off:absolute})));
+   zone.classList.add('bg3c-command-deck');
+   return zone;
  }
+
  function reaction(view,s){
    const r=s.pending;if(!r)return null;
    const choices=Array.isArray(r.choices)?r.choices:Array.isArray(r.options)?r.options:[];
-   return section('待决定 · '+(r.label??(r.kind==='shield'?'护盾术':'追加至圣斩')),note(r.detail??r.description??(((r.actorId??r.actor)?actorName(s,r.actorId??r.actor)+'：':'')+'可确认或略过。略过不消耗资源。')),
+   return section('待决定 · '+(r.label??(r.kind==='opportunity'?'借机攻击':r.kind==='shield'?'护盾术':'追加至圣斩')),note(r.detail??r.description??(((r.actorId??r.actor)?actorName(s,r.actorId??r.actor)+'：':'')+'可确认或略过。略过不消耗资源。')),
    row(...choices.map(c=>btn(typeof c==='string'?c:c.label??c.name??c.id,()=>dispatch({type:'react',choice:typeof c==='string'?c:c.id??c.value}),{primary:true,off:view.readOnly||Boolean(c?.reason),title:c?.reason})),
-     ...(choices.length?[]:[btn(r.kind==='shield'?'施放护盾术':'追加至圣斩',()=>dispatch({type:'react',actor:r.actor,choice:true}),{primary:true,off:view.readOnly})]),
+     ...(choices.length?[]:[btn(r.kind==='opportunity'?'进行借机攻击':r.kind==='shield'?'施放护盾术':'追加至圣斩',()=>dispatch({type:'react',actor:r.actor,choice:true}),{primary:true,off:view.readOnly})]),
      btn('略过',()=>dispatch({type:'pass'}),{off:view.readOnly})));
  }
  function freeAction(view,s,engine,a){
@@ -319,32 +1147,61 @@ function mount(element, host){
    const marker=(s.id??'')+'/'+(s.seqTurn??'')+'/'+(active?.id??'');
    if(marker!==lastTurn){lastTurn=marker;selected='';chosen=new Set();choice={};ruling=null;moveTo=null;}
    const order=(s.order??all.map(a=>a.id)).map(x=>typeof x==='string'?all.find(a=>a.id===x):x).filter(Boolean);
-   const summary=section('第 '+s.round+' 轮 · '+(s.status==='active'?(s.paused?'已暂停':MODE[s.mode]??'本地战斗'):OUTCOME[s.outcome]??'已结束'),
-     active&&s.status==='active'?el('p','当前行动者：'+nameOf(active)):null,
-     (s.environment??view.environment)?note('环境：'+(s.environment??view.environment)):null,
-     note(order.map(a=>(active?.id===a.id?'▶ ':'')+nameOf(a)).join(' → ')),
-     grid(...order.map(a=>stats(s,a,active))));
-   const log=el('details');log.open=logOpen;log.ontoggle=()=>{logOpen=log.open;};
-   const list=el('ol',null,'bg3c-log');list.setAttribute('aria-label','战斗日志');
-   for(const line of (s.log??[]).slice(-50))list.append(el('li',logText(line)));
-   log.append(el('summary','战斗日志 · 最近 '+Math.min(50,s.log?.length??0)+' 条'),list);
    const act=s.status==='active', locked=Boolean(view.readOnly);
-   const switches=row(
-     act&&s.mode==='auto'?btn(s.paused?'继续自动战斗':'暂停自动战斗',()=>dispatch({type:s.paused?'resume':'pause'}),{off:locked}):null,
-     act&&s.mode==='auto'?btn('玩家接管',()=>host.takeover?host.takeover():dispatch({type:'takeover'}),{primary:true,off:locked}):null,
-     act?btn('撤退',()=>dispatch({type:'finish',outcome:'retreat'}),{off:locked||Boolean(s.pending)}):null,
-     act?btn('中断本地战斗',()=>dispatch({type:'finish',outcome:'interrupt'}),{off:locked||Boolean(s.pending)}):null,
-     act?btn('谈判停战',()=>dispatch({type:'finish',outcome:'truce'}),{off:locked||Boolean(s.pending)}):null,
-     view.pendingReport&&host.handoff?btn('提交待演绎战报',()=>host.handoff(),{primary:!act,off:locked||Boolean(s.pending),title:s.pending?'请先处理待定反应。':''}):null,
+   const heading=el('header',null,'bg3c-round-crest');
+   const sigil=el('span',String(s.round??1),'bg3c-round-sigil');sigil.setAttribute('aria-hidden','true');
+   const copy=el('div',null,'bg3c-round-copy'), round=el('h4','第 '+s.round+' 轮');
+   const stamp=el('span',act?(s.paused?'已暂停':MODE[s.mode]??'本地战斗'):OUTCOME[s.outcome]??'已结束','bg3c-round-status');
+   copy.append(round);if(active&&act)copy.append(el('strong',nameOf(active)+' · 行动中'));
+   heading.append(sigil,copy,stamp);
+   const summary=el('section',null,'bg3c-block bg3c-field-board');
+   summary.append(heading);
+   if(s.environment??view.environment)summary.append(note('环境：'+(s.environment??view.environment)));
+   if(view.difficulty?.id==='dark-v1')summary.append(note('遭遇难度：'+view.difficulty.label+' · 以开战确认的数值为准'));
+   const orderBar=el('ol',null,'bg3c-initiative-track');orderBar.setAttribute('aria-label','先攻顺序');orderBar.tabIndex=0;
+   orderBar.append(...order.map(a=>stats(s,a,active)));
+   summary.append(el('p','先攻顺序','bg3c-kicker'),orderBar);
+
+   const log=el('details',null,'bg3c-chronicle');log.open=logOpen;log.ontoggle=()=>{logOpen=log.open;};
+   const list=el('ol',null,'bg3c-log');list.setAttribute('aria-label','战斗日志');list.tabIndex=0;
+   const entries=(s.log??[]).slice(-50);
+   for(const item of [...entries].reverse()){
+     const line=el('li',null,'bg3c-log-line');
+     if(item&&typeof item!=='string'){
+       line.append(el('span','第 '+(item.round??'—')+' 轮','bg3c-log-round'),el('span',item.text||item.summary||item.message||item.label||'状态更新','bg3c-log-result'));
+       if(item.rolls?.length){
+         const dice=el('div',null,'bg3c-log-dice');
+         for(const r of item.rolls)dice.append(el('span',(r.label??'掷骰')+' · '+r.dice+' ['+(r.rolls??[]).join(',')+']'+(r.mod?' 修正 '+(r.mod>0?'+':'')+r.mod:'')+(r.bless?' 祝福 +'+r.bless:'')+'＝'+r.total));
+         line.append(dice);
+       }
+     }else line.append(el('span',String(item??''),'bg3c-log-result'));
+     list.append(line);
+   }
+   if(entries.length){
+     const recent=entries.at(-1);
+     const info=el('div',null,'bg3c-latest-report');info.append(el('span','最近战况','bg3c-kicker'),el('p',typeof recent==='string'?recent:recent?.text??recent?.summary??recent?.message??recent?.label??'状态更新'));
+     log.append(el('summary','战斗日志 · '+entries.length+' 条'),info,list);
+   }else log.append(el('summary','战斗日志 · 0 条'),note('尚无战斗记录。'));
+
+   const advance=row(
+     !s.grid&&act&&s.mode==='auto'?btn(s.paused?'继续自动战斗':'暂停自动战斗',()=>dispatch({type:s.paused?'resume':'pause'}),{off:locked}):null,
+     !s.grid&&act&&s.mode==='auto'?btn('玩家接管',()=>host.takeover?host.takeover():dispatch({type:'takeover'}),{primary:true,off:locked}):null,
+     (act||!s.grid)&&view.pendingReport&&host.handoff?btn('提交待演绎战报',()=>host.handoff(),{primary:!act,off:locked||Boolean(s.pending),title:s.pending?'请先处理待定反应。':''}):null,
      !act&&view.pendingReport&&host.skipHandoff?btn('跳过本场续写',()=>host.skipHandoff(),{off:locked}):null,
-     !act&&!view.pendingReport&&host.reset?btn('返回遭遇设置',()=>{enemies=null;return host.reset();},{off:locked}):null
+     !act&&!view.pendingReport&&host.reset?btn('返回遭遇设置',()=>{enemies=null;return host.reset();},{primary:true,off:locked}):null
    );
-   const manual=act&&(s.mode==='manual'||s.paused);
+   const manage=el('details',null,'bg3c-battle-management');
+   if(act)manage.append(el('summary','结束或中断遭遇'),row(
+     btn('撤退',()=>dispatch({type:'finish',outcome:'retreat'}),{off:locked||Boolean(s.pending)}),
+     btn('中断本地战斗',()=>dispatch({type:'finish',outcome:'interrupt'}),{off:locked||Boolean(s.pending)}),
+     btn('谈判停战',()=>dispatch({type:'finish',outcome:'truce'}),{off:locked||Boolean(s.pending)})));
+   const manual=act&&(s.grid||s.mode==='manual'||s.paused);
    const actionable=manual&&active&&(active.side!=='enemy'||view.allowEnemyControl);
-   return [summary,switches,reaction(view,s),actionable?control(view,s,engine,active):null,
+   return [summary,advance.childElementCount?advance:null,reaction(view,s),actionable?control(view,s,engine,active):null,
      manual&&active?.side==='enemy'&&!view.allowEnemyControl?note('敌方按同一行动规则托管。'):null,
-     actionable?freeAction(view,s,engine,active):null,log];
+     actionable?freeAction(view,s,engine,active):null,log,act?manage:null];
  }
+
  let lastExternalKey='';
  function render(){ 
    if(dead)return;
@@ -353,22 +1210,33 @@ function mount(element, host){
    displayedSeq=s?.seq;
    lastExternalKey=viewSignature(view);
    if(s?.id!==lastBattle){if(lastBattle&&s?.id)enemies=null;lastBattle=s?.id;}
-   panel.replaceChildren(el('h3','遭遇 · 战斗模式'));
+   panel.replaceChildren();
    if(view.readOnly)panel.append(note(typeof view.readOnly==='string'?view.readOnly:'历史楼层只读。'));
    if(error){const message=el('p',error,'bg3c-error');message.setAttribute('role','alert');panel.append(message);}
    if(busy||hostBusy)panel.append(note('正在处理…'));
    if(view.notice)panel.append(note(view.notice));
    if(view.unavailable)panel.append(note(view.unavailable));
    if(!engine){panel.append(note('本地战斗组件尚未加载；仍可使用原叙事模式。'));return;}
-   panel.append(preferenceFields(view,Boolean(s)));
-   if(!s){panel.append(createEncounter(view));return;}
-   panel.append(...renderBattle(view,s,engine).filter(Boolean));
+   const avatar=u=>host.portrait?.(u)||[...(view.party||[]),...(view.encounter?.enemies||[])].find(v=>v.id===u.id)?.portraitUrl;
+   const screens=root.BG3CinematicScreens;
+   const helpers={doc,refresh:render,run,engine,avatar,preferenceFields,legacy:()=>createEncounter(view)};
+   if(!s){const prep=screens?.prep?.(view,host,helpers);if(prep){panel.append(prep);return;}
+     panel.append(el('h3','遭遇 · 战斗模式'),preferenceFields(view,false),createEncounter(view));return;}
+   if(s.grid&&root.BG3CinematicBattle){
+     const mount=(node,terminal=false)=>root.BG3CinematicBattle.mount(node,{host,snapshot:s,engine,ui:tacticalMemory,run,refresh:render,avatar,terminal,legacyRuling:a=>freeAction(view,s,engine,a)});
+     if(s.status==='active'){mount(panel);return;}
+     const terminalMap=()=>{const shell=el('div');mount(shell,true);return shell;};
+     const final=screens?.settle?.(view,host,{...helpers,terminalMap});
+     if(final){panel.append(final);return;}
+     mount(panel,true);
+   }
+   panel.append(preferenceFields(view,true),...renderBattle(view,s,engine).filter(Boolean));
  }
  render();
  function viewSignature(view) {
    const s=view.snapshot;
-   return JSON.stringify([s?.id,s?.seq,s?.status,s?.paused,s?.mode,s?.narration,view.readOnly,view.busy,view.notice,view.unavailable,view.pendingReport,view.preferences, 
-     (view.party??[]).map(a=>[a.id,a.hp,a.ac]),view.encounter?.id,view.encounter?.enemies?.length??view.encounter?.length,
+   return JSON.stringify([s?.id,s?.seq,s?.status,s?.paused,s?.mode,s?.narration,view.readOnly,view.busy,view.notice,view.unavailable,view.pendingReport,view.tacticalFull,view.preferences,view.difficulty?.id, 
+     (view.party??[]).map(a=>[a.id,a.hp,a.ac]),s?null:setupEncounterKey(view),
      (view.unported??[]).map(a=>[a.actorId,a.id])]);
  }
  return {render(force=false){if(force||lastExternalKey!==viewSignature(host.getView()??{}))render();},destroy(){dead=true;panel.remove();}};
@@ -726,7 +1594,7 @@ const npcImages = Object.fromEntries(Object.entries(npcPaths).map(([id,[path,...
 const mapTerrainImages = Object.fromEntries(Object.entries(mapPaths).map(([id,path]) => [id,ctx.url(path)]));
 const loadAdventureLore = () => ctx.read('data/lore-cards.json');
 
-const template = new DOMParser().parseFromString("\n  <section id=\"bg3-status-hud\" aria-label=\"跑团队伍状态\">\n    <header class=\"hud-top\">\n<svg class=\"starfall\" viewBox=\"0 0 1120 192\" aria-hidden=\"true\" preserveAspectRatio=\"xMidYMid slice\">\n  <defs>\n    <linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"var(--zenith)\"/><stop offset=\".47\" stop-color=\"var(--dusk)\"/><stop offset=\".8\" stop-color=\"var(--dawn)\"/></linearGradient>\n    <radialGradient id=\"aureole\"><stop stop-color=\"#fff9cf\"/><stop offset=\".27\" stop-color=\"var(--dawn)\"/><stop offset=\"1\" stop-color=\"var(--dawn)\" stop-opacity=\"0\"/></radialGradient>\n    <linearGradient id=\"mist\"><stop stop-color=\"#12101e\"/><stop offset=\".4\" stop-color=\"#191426\" stop-opacity=\".8\"/><stop offset=\".61\" stop-color=\"#271730\" stop-opacity=\"0\"/><stop offset=\".76\" stop-color=\"#171121\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#151021\" stop-opacity=\".88\"/></linearGradient>\n    <path id=\"spark\" d=\"M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z\"/>\n    <path id=\"fir\" d=\"M0 0h-16l9-11-5 1 7-10-6 2 7-12-4 1 6-11-4 3 6-22 6 22-4-3 6 11-4-1 7 12-6-2 7 10-5-1 9 11Z\"/>\n    <g id=\"spire\"><path d=\"M-9 0v-39l-3-5h4l2-8 6-29 6 29 2 8h4l-3 5V0Z\"/><path d=\"M-8-44 0-81-3-44ZM-9-39h3V0h-3\" fill=\"#98566b\" opacity=\".73\"/><path stroke=\"#ffdf9f\" stroke-width=\"2\" d=\"M-3-34v6m6-6v6m-6 9v4m6-4v4\"/><path stroke=\"currentColor\" d=\"M0-79v-12\"/><path d=\"M0-91q6-2 11 1l9-1-8 4-12 1Z\"/></g>\n    <g id=\"wood\"><use href=\"#fir\" transform=\"translate(0 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(12 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(24 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(36 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(48 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(60 0) scale(0.8)\"/><use href=\"#fir\" transform=\"translate(72 0) scale(0.45)\"/><use href=\"#fir\" transform=\"translate(84 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(96 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(108 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(120 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(132 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(144 0) scale(0.8)\"/></g>\n  </defs>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#sky)\"/>\n  <ellipse cx=\"690\" cy=\"105\" rx=\"246\" ry=\"170\" fill=\"url(#aureole)\"/>\n  <g fill=\"#fff3c3\"><circle cx=\"49\" cy=\"5\" r=\"1\"/><circle cx=\"230\" cy=\"22\" r=\"0.6\"/><circle cx=\"411\" cy=\"73\" r=\"0.6\"/><circle cx=\"592\" cy=\"41\" r=\"1\"/><circle cx=\"773\" cy=\"43\" r=\"0.6\"/><circle cx=\"954\" cy=\"79\" r=\"0.6\"/><circle cx=\"35\" cy=\"32\" r=\"1\"/><circle cx=\"216\" cy=\"19\" r=\"0.6\"/><circle cx=\"397\" cy=\"40\" r=\"0.6\"/><circle cx=\"578\" cy=\"95\" r=\"1\"/><circle cx=\"759\" cy=\"67\" r=\"0.6\"/><circle cx=\"940\" cy=\"73\" r=\"0.6\"/><circle cx=\"21\" cy=\"113\" r=\"1\"/><circle cx=\"202\" cy=\"70\" r=\"0.6\"/><circle cx=\"383\" cy=\"61\" r=\"0.6\"/><circle cx=\"564\" cy=\"86\" r=\"1\"/><circle cx=\"745\" cy=\"28\" r=\"0.6\"/><circle cx=\"926\" cy=\"4\" r=\"0.6\"/><circle cx=\"7\" cy=\"14\" r=\"1\"/><circle cx=\"188\" cy=\"58\" r=\"0.6\"/><circle cx=\"369\" cy=\"19\" r=\"0.6\"/><circle cx=\"550\" cy=\"14\" r=\"1\"/><circle cx=\"731\" cy=\"43\" r=\"0.6\"/><circle cx=\"912\" cy=\"106\" r=\"0.6\"/><circle cx=\"1093\" cy=\"86\" r=\"1\"/><circle cx=\"174\" cy=\"100\" r=\"0.6\"/><circle cx=\"355\" cy=\"31\" r=\"0.6\"/><circle cx=\"536\" cy=\"113\" r=\"1\"/><circle cx=\"717\" cy=\"112\" r=\"0.6\"/><circle cx=\"898\" cy=\"28\" r=\"0.6\"/><circle cx=\"1079\" cy=\"95\" r=\"1\"/><circle cx=\"160\" cy=\"79\" r=\"0.6\"/><circle cx=\"341\" cy=\"97\" r=\"0.6\"/><circle cx=\"522\" cy=\"32\" r=\"1\"/><circle cx=\"703\" cy=\"1\" r=\"0.6\"/><circle cx=\"884\" cy=\"4\" r=\"0.6\"/><circle cx=\"1065\" cy=\"41\" r=\"1\"/><circle cx=\"146\" cy=\"112\" r=\"0.6\"/><circle cx=\"327\" cy=\"100\" r=\"0.6\"/><circle cx=\"508\" cy=\"5\" r=\"1\"/><circle cx=\"689\" cy=\"61\" r=\"0.6\"/><circle cx=\"870\" cy=\"34\" r=\"0.6\"/></g>\n  <g class=\"glints\" fill=\"#ffefbf\"><use href=\"#spark\" x=\"454\" y=\"32\"/><use href=\"#spark\" x=\"594\" y=\"62\"/><use href=\"#spark\" x=\"863\" y=\"28\"/><use href=\"#spark\" x=\"970\" y=\"63\"/><use href=\"#spark\" x=\"300\" y=\"20\"/></g>\n  <circle cx=\"690\" cy=\"99\" r=\"51\" fill=\"#fff7cd\"/>\n  <g transform=\"translate(690 99)\" fill=\"none\" stroke=\"#fff2b6\">\n    <circle r=\"58\"/><circle r=\"86\" stroke-width=\".6\"/>\n    <g class=\"orrery\"><circle r=\"65\" stroke-width=\"4\" stroke-dasharray=\"1 5\"/><circle r=\"77\" stroke-dasharray=\"42 6 2 10\"/>\n    <path transform=\"rotate(0)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(45)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(90)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(135)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(180)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(225)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(270)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(315)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/></g>\n  </g>\n  <path fill=\"var(--dusk)\" opacity=\".52\" d=\"M0 100 346 65 448 93 480 68 492 76 530 52 567 91 578 85 627 117 690 97 710 100 780 64 820 86 890 49 950 83 1000 39 1120 91V192H0Z\"/>\n  <path fill=\"#473651\" opacity=\".66\" d=\"M0 126 285 45 452 122 484 97 504 107 568 75 590 101 637 129 685 113 739 129 833 103 858 67 906 98 998 68 1120 127V192H0Z\"/>\n  <path fill=\"#31263f\" d=\"M0 124 325 88 412 111 466 126 514 110 548 130 582 121 633 145 697 149 774 120 889 134 952 98 1120 116V192H0Z\"/>\n  <g fill=\"#211b31\" color=\"#211b31\">\n    <path d=\"M619 192 648 157 682 149 709 132 724 132V98h15v-8h13V70h14v14h18V69h18v21h17v12h12v22l20 7 4 7 53 12 81 42Z\"/>\n    <use href=\"#spire\" transform=\"translate(781 112) scale(1.14)\"/><use href=\"#spire\" transform=\"translate(753 120) scale(.9)\"/>\n    <use href=\"#spire\" transform=\"translate(804 115) scale(.76)\"/><use href=\"#spire\" transform=\"translate(731 126) scale(.56)\"/>\n    <use href=\"#spire\" transform=\"translate(828 129) scale(.69)\"/><use href=\"#spire\" transform=\"translate(766 136) scale(.69)\"/>\n    <path d=\"M657 140Q688 149 728 113v9q-36 30-71 22Z\"/><path stroke=\"#211b31\" fill=\"none\" d=\"M656 131q34 13 70-30m-62 33v8m13-9v9m14-14v10m15-18v9\"/>\n    <path stroke=\"#fbd490\" stroke-width=\"2\" d=\"M746 106v5m40-15v8m5-8v8m-2 7v5m21-12v5m4-5v5m-84 9v6\"/>\n    <use href=\"#wood\" transform=\"translate(405 156) scale(.75)\"/><use href=\"#wood\" transform=\"translate(843 150) scale(.64)\"/>\n  </g>\n  <path fill=\"#151321\" d=\"M0 127 266 99 383 123 481 140 604 151 630 162 699 177 843 136 932 111 1120 127V192H0Z\"/>\n  <g fill=\"#151321\"><use href=\"#wood\" transform=\"translate(279 147) scale(1.55)\"/><use href=\"#wood\" transform=\"translate(898 139) scale(1.3)\"/><use href=\"#wood\" transform=\"translate(517 166) scale(.67)\"/></g>\n  <path fill=\"none\" stroke=\"#372843\" stroke-width=\"1.6\" d=\"M610 77q7-2 11 5 2-7 12-9m-56-25q6 0 9 4 3-5 8-5m39 12q6 0 10 5 2-6 9-6\"/>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#mist)\"/>\n</svg>\n      <div class=\"hud-location\"><svg class=\"compass\" viewBox=\"-55 -55 110 110\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\">\n <circle r=\"44\"/><circle r=\"40\" stroke-dasharray=\"1 3\" stroke-width=\"3\"/><circle r=\"33\"/>\n <path d=\"M0-53 9-13 31-31 15-7 48 0 15 7 31 31 9 13 0 53-9 13-31 31-15 7-48 0-15-7-31-31-9-13Z\" fill=\"#2b1e39\"/>\n <path d=\"M0-51V0L9-13ZM46 0H0l15 7ZM0 51V0l-9 13ZM-46 0H0l-15-7Z\" fill=\"currentColor\"/>\n <path d=\"M0-17 12 0 0 17-12 0Z\" fill=\"#893f40\"/><path d=\"M0-10 6 0 0 10-6 0Z\" fill=\"#ffdea5\"/>\n</svg><div class=\"campaign\">博德之门3</div>\n      <h2 id=\"location\">队伍状态</h2>\n      <p id=\"scene\" class=\"sr-only\" role=\"status\">等待本楼层的变量</p>\n      <p id=\"hud-area\"></p>\n      </div>\n      <div class=\"hud-actions hud-tools\"><button id=\"lore-open\" type=\"button\" aria-label=\"费伦百科\">百科</button><button id=\"hud-gear-quick\" type=\"button\" aria-haspopup=\"dialog\" hidden>装备</button><button id=\"hud-theme\" type=\"button\" aria-label=\"切换到羊皮昼\">夜间</button></div>\n      <div class=\"scene-chips\"><span id=\"hud-time\" class=\"hud-badge\" data-tone=\"violet\"></span><span id=\"hud-day\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"rest\" class=\"hud-badge\" data-tone=\"green\"></span><span id=\"hud-supplies\" class=\"hud-badge\" data-tone=\"blue\"></span><span id=\"hud-scene-tone\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"hud-combat-chip\" class=\"hud-badge\" data-tone=\"red\" hidden></span><span id=\"hud-recent-action\" class=\"hud-badge\" data-tone=\"blue\"></span></div>\n    </header>\n    <div class=\"hud-tabs\" role=\"group\" aria-label=\"状态栏栏目\">\n      <button id=\"hud-tab-player\" type=\"button\" aria-controls=\"hud-player\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-4 3-6 7-6s7 2 7 6Z\"/></svg>主角</button>\n      <button id=\"hud-tab-team\" type=\"button\" aria-controls=\"hud-team\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 7c0-3 2-5 6-5s6 2 6 5ZM16 6a3 3 0 0 1 0 6m1 2c3 0 4 2 4 5\"/></svg>队伍</button>\n      <button id=\"hud-tab-camp\" type=\"button\" aria-controls=\"hud-camp\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m12 4 9 16H3L12 4Zm0 6-3 10h6l-3-10Z\"/></svg>营地</button>\n      <button id=\"hud-tab-quests\" type=\"button\" aria-controls=\"hud-quests\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 4h14v16H5Zm3 4h8m-8 4h8m-8 4h4\"/></svg>任务</button>\n      <button id=\"hud-tab-map\" type=\"button\" aria-controls=\"hud-map\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15\"/></svg>地图</button>\n      <button id=\"hud-tab-world\" type=\"button\" aria-controls=\"hud-world\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 6C9 4 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-1-9 1Zm0 0v14\"/></svg>世界</button>\n    </div>\n    <div class=\"quick-roster\">\n      <div id=\"hud-quick-combat\"></div>\n      <div id=\"hud-quick-party\"></div>\n    </div>\n    <section id=\"hud-encounter\" class=\"hud-panel\" aria-labelledby=\"encounter-title\" hidden>\n      <h3 id=\"encounter-title\"></h3><p id=\"encounter-result\" role=\"status\"></p>\n      <div id=\"encounter-units\" class=\"hud-cards\"></div>\n      <p id=\"encounter-focus\"></p>\n    </section>\n    <p id=\"hud-sync\" class=\"hud-sync\" role=\"status\" hidden>正在将本轮战况与消耗记入剑湾手札…</p>\n    <section id=\"hud-turn-brief\" class=\"turn-brief-card\" aria-label=\"本轮检定与回合简报\" hidden>\n      <header class=\"turn-brief-head\"><strong id=\"brief-title\"></strong><span id=\"brief-mode\"></span><span id=\"brief-source\"></span></header>\n      <div id=\"brief-roll-row\" class=\"turn-brief-roll\" hidden><span id=\"brief-die\" class=\"brief-die\"></span><span id=\"brief-math\"></span><strong id=\"brief-seal\" class=\"brief-seal\"></strong></div>\n      <p id=\"brief-summary\" hidden></p><p id=\"brief-encounter\" hidden></p>\n      <ul id=\"hud-turn-lines\"></ul>\n      <details id=\"brief-more\" hidden><summary id=\"brief-more-title\"></summary><ul id=\"brief-more-lines\"></ul></details>\n    </section>\n      <aside id=\"hud-roll\" hidden><details id=\"roll-record\"><summary><span class=\"record-label\">最近检定　</span><span id=\"roll-caption\"></span></summary>\n        <div class=\"roll\" id=\"roll-card\"><div id=\"roll-face\"><svg viewBox=\"0 0 72 72\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M36 5 62 20 62 51 36 67 10 51 10 20Z\"/><path d=\"M36 5 16 43 56 43Z M16 43 36 67 56 43 M10 20 26 23 M46 23 62 20 M10 51 16 43 M56 43 62 51\"/></svg><strong id=\"roll-number\"></strong></div><div><h3>最近检定</h3><p id=\"roll\"></p><p id=\"outcome\"></p><p id=\"roll-meta\" class=\"hud-badge\"></p></div></div>\n        </details><div id=\"roll-actions\" class=\"hud-actions\" hidden><button id=\"dice-inspiration\" type=\"button\" hidden>激励重骰</button><button id=\"dice-lucky\" type=\"button\" hidden>幸运改命</button><div id=\"roll-trait-actions\" class=\"hud-actions\"></div></div>\n      </aside>\n    <details id=\"hud-shortcuts\" class=\"hud-shortcuts\" hidden>\n      <summary>剑湾快捷入口 <span id=\"hud-shortcut-hp\"></span></summary>\n      <div class=\"hud-actions\">\n        <button type=\"button\" data-shortcut=\"player\">主角状态</button>\n        <button type=\"button\" data-shortcut=\"encounter\">当前战局</button>\n        <button type=\"button\" data-shortcut=\"map\">剑湾舆图</button>\n        <button type=\"button\" data-shortcut=\"correct\">纠正本轮</button>\n      </div>\n    </details>\n\n    <div id=\"summary\" class=\"summary\" hidden>\n      <div id=\"hud-player\" class=\"hud-panel\">\n        <div class=\"hud-player-header\">\n          <span id=\"player-portrait\" hidden></span><span class=\"portrait-seal\" aria-hidden=\"true\"><svg class=\"compass\" viewBox=\"0 0 90 104\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\">\n  <path d=\"M45 7 75 23v28Q74 72 45 94 16 72 15 51V23Z\" fill=\"#1c182a\"/>\n  <path d=\"M45 13 70 26v25Q68 70 45 87 22 70 20 51V26Z\" stroke-opacity=\".55\"/>\n  <path d=\"M45 70 38 49 13 33 5 18 30 31 45 46 60 31 85 18 77 33 52 49Z\" fill=\"#b98649\"/>\n  <path d=\"M32 50 8 36 16 49 35 58ZM58 50 82 36 74 49 55 58ZM45 24 52 36 45 46 38 36Z\" fill=\"#f2d08e\"/>\n  <path d=\"M45 44 52 54 45 78 38 54Z\" fill=\"#98354c\"/><path d=\"M45 46v25\" stroke=\"#faba87\"/>\n</svg></span>\n          <div><h3 id=\"player\"></h3><p id=\"player-career\" class=\"hud-career\"></p><p id=\"hero-background\" hidden></p></div>\n          <button id=\"hud-correct-open\" type=\"button\">纠正本轮</button>\n        </div>\n        <p id=\"hud-correct-status\" role=\"status\"></p>\n        <div class=\"player-overview\">\n          <section class=\"player-card\">\n            <h4>生命与战力</h4><div id=\"player-combat\"></div><p id=\"player-inspiration\"></p>\n            <div id=\"player-effects\"></div>\n          </section>\n          <section class=\"player-card\">\n            <h4>穿戴装备</h4><dl id=\"player-worn\"></dl>\n            <button id=\"player-equipment\" type=\"button\" aria-haspopup=\"dialog\">随身行囊</button>\n          </section>\n        </div>\n        <h4 class=\"folio-title\">六维属性</h4><div id=\"player-abilities\" class=\"ability-bars\" aria-label=\"六维属性\"></div>\n        <div id=\"player-xp\"></div>\n        <details class=\"hud-dossier player-dossier\">\n          <summary>角色详情与其他能力</summary>\n          <div id=\"player-milestone\"></div>\n          <div class=\"player-detail-grid\">\n            <section id=\"player-race-detail\" hidden><h4>种族天赋与熟练</h4><div id=\"player-race-summary\" class=\"player-notes\"></div></section>\n            <section id=\"player-background-detail\" hidden><h4>人物笔记与背景</h4><div id=\"player-background-notes\" class=\"player-notes\"></div></section>\n            <section id=\"player-trait-detail\" hidden></section>\n            <section id=\"player-effect-detail\" hidden><h4>状态与专注详情</h4><div id=\"player-effect-full\"></div></section>\n            <section><h4>法表与特性</h4><pre id=\"player-build\"></pre><div id=\"player-proficiency-dossier\"></div></section>\n            <section><h4>寄生虫异能</h4><div id=\"hud-tadpole\"></div></section>\n            <section><h4>剑湾资产</h4><div id=\"player-assets\" class=\"hud-cards\"></div><div id=\"player-asset-actions\"><section id=\"hud-act1-asset\" class=\"act1-asset\" aria-label=\"剑湾实用资产\" hidden></section></div></section>\n          </div>\n        </details>\n      </div>\n      <div id=\"hud-team\" class=\"hud-panel\" hidden><h3>随行队伍</h3><p id=\"party-reserve\"></p><div id=\"party\" class=\"hud-cards\"></div><h3>临时友方</h3><div id=\"hud-temporary-allies\" class=\"hud-cards\"></div><h3>营地待命</h3><div id=\"party-reserves\" class=\"hud-cards\"></div><h3>远方亲友</h3><div id=\"hud-relations\" class=\"hud-cards\"></div></div>\n      <div id=\"hud-camp\" class=\"hud-panel\" hidden>\n        <section class=\"hud-section\"><h3>营地整备</h3><p id=\"camp-budget\"></p><p id=\"camp-traits\" hidden></p>\n          <div class=\"hud-actions\"><button id=\"camp-short\" type=\"button\">短休</button><button id=\"camp-long\" type=\"button\">长休（耗 40 补给）</button></div>\n        </section>\n        <section class=\"hud-section\">\n          <div class=\"hud-section-heading\"><h3>炼金与涂油</h3><button id=\"camp-recipe-open\" type=\"button\" aria-haspopup=\"dialog\">查看全部配方</button></div>\n          <p id=\"camp-recipes-empty\">材料不足，暂时没有可炼制的配方。</p>\n          <div id=\"camp-recipes\" class=\"hud-cards recipe-cards\"></div>\n        </section>\n        <section id=\"camp-roster\" class=\"hud-section\"><h3>驻营同伴</h3><p id=\"camp-names\"></p></section><div id=\"camp-asset-actions\"></div>\n      </div>\n      <div id=\"hud-quests\" class=\"hud-panel\" hidden><h3>活跃任务</h3><div id=\"hud-tasks\" class=\"hud-cards\"></div><details><summary>已完结归档任务</summary><div id=\"hud-task-archive\" class=\"hud-cards\"></div></details><h3>章节关键抉择</h3><ol id=\"hud-decisions\"></ol></div>\n\n      <section id=\"hud-map\" class=\"hud-panel\" aria-label=\"旅途地图\" hidden><div id=\"act1-map\"></div></section>\n    </div>\n    <div id=\"hud-world\" class=\"worldbook-controls hud-panel\" role=\"group\" aria-label=\"模型设置\" hidden>\n      <h3>势力暗涌</h3><div id=\"hud-factions\" class=\"hud-cards\"></div><h3>剑湾传闻</h3><div id=\"hud-rumors\" class=\"hud-cards\"></div><p id=\"hud-tone\"></p>\n      <div class=\"worldbook-switches\">\n        <button id=\"projection-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0\"/></svg>状态投影<span>未读取</span></button>\n        <button id=\"updates-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 6a8 8 0 0 1-14 4l-2-2m0 5v-5h5\"/></svg>变量更新<span>未读取</span></button>\n        <button id=\"choices-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21v-7L5 7m0 5V7h5m2 7 7-7m-5 0h5v5\"/></svg>行动抉择栏<span>未读取</span></button>\n      </div>\n      <fieldset class=\"hud-update-channel\">\n        <legend>变量更新方式</legend>\n        <div class=\"worldbook-switches\">\n          <button id=\"mvu-inline-channel\" type=\"button\" aria-pressed=\"false\" disabled>随正文 API 更新</button>\n          <button id=\"mvu-extra-channel\" type=\"button\" aria-pressed=\"false\" disabled>额外 API 更新</button>\n        </div>\n        <p>按当前角色绑定的主世界书生效。同一张卡的多个聊天共用。额外 API 的接口与触发条件沿用 MVU 设置。</p>\n        <p id=\"mvu-channel-status\" role=\"status\"></p>\n      </fieldset>\n      <p id=\"worldbook-status\" role=\"status\">正在读取角色世界书…</p>\n      <button id=\"hud-book-recheck\" type=\"button\">重新检测主世界书</button>\n      <p>若全局预设已带选项栏，可在此关闭本卡抉择栏。</p>\n    </div>\n  </section>\n  <dialog id=\"hud-correct\" class=\"hud-sheet\" aria-label=\"更正这条回复的记录\"><div id=\"hud-correct-body\"></div></dialog>\n  <dialog id=\"hud-equipment\" class=\"hud-sheet\" aria-labelledby=\"equipment-heading\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"equipment-heading\">装备管理</h3><button id=\"equipment-close\" type=\"button\">关闭</button></header>\n    <p id=\"equipment-detail\"></p><div id=\"player-pack\"></div>\n  </dialog>\n  <dialog id=\"camp-recipe-book\" class=\"hud-sheet\" aria-labelledby=\"camp-recipe-title\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"camp-recipe-title\">全部配方</h3><button id=\"camp-recipe-close\" type=\"button\">关闭</button></header>\n    <div id=\"camp-recipe-list\" class=\"hud-cards recipe-cards\"></div>\n  </dialog>\n  <p id=\"adventure-feedback\" role=\"status\"></p><p id=\"level-inline-status\" role=\"status\"></p>\n  <dialog id=\"bg3-level-workshop\" aria-labelledby=\"level-title\">\n    <h2 id=\"level-title\">升级工坊</h2>\n    <label class=\"level-field\">角色<select id=\"level-actor\"></select></label>\n    <p id=\"level-caption\"></p>\n    <button id=\"level-recommend\" type=\"button\">按推荐加点</button>\n    <nav id=\"level-stages\" aria-label=\"升级步骤\"></nav>\n    <div id=\"level-content\" tabindex=\"-1\"></div>\n    <p id=\"level-feedback\" role=\"status\" aria-live=\"polite\"></p>\n    <footer>\n      <button id=\"level-close\" type=\"button\">关闭</button>\n      <button id=\"level-confirm\" type=\"button\">确认完成升级</button>\n    </footer>\n  </dialog>\n  <dialog id=\"hud-lore\" aria-labelledby=\"lore-title\"><h2 id=\"lore-title\">费伦百科</h2><label class=\"level-field\">搜索规则、职业或法术<input id=\"lore-query\" type=\"search\" maxlength=\"400\"></label><div id=\"lore-results\" class=\"hud-cards\"></div><div class=\"hud-actions\"><button id=\"lore-deep\" type=\"button\">请费伦学者深答（不进主聊）</button><button id=\"lore-close\" type=\"button\">关闭</button></div><p id=\"lore-answer\" role=\"status\"></p></dialog>","text/html");
+const template = new DOMParser().parseFromString("\n  <section id=\"bg3-status-hud\" aria-label=\"跑团队伍状态\">\n    <header class=\"hud-top\">\n<svg class=\"starfall\" viewBox=\"0 0 1120 192\" aria-hidden=\"true\" preserveAspectRatio=\"xMidYMid slice\">\n  <defs>\n    <linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"var(--zenith)\"/><stop offset=\".47\" stop-color=\"var(--dusk)\"/><stop offset=\".8\" stop-color=\"var(--dawn)\"/></linearGradient>\n    <radialGradient id=\"aureole\"><stop stop-color=\"#fff9cf\"/><stop offset=\".27\" stop-color=\"var(--dawn)\"/><stop offset=\"1\" stop-color=\"var(--dawn)\" stop-opacity=\"0\"/></radialGradient>\n    <linearGradient id=\"mist\"><stop stop-color=\"#12101e\"/><stop offset=\".4\" stop-color=\"#191426\" stop-opacity=\".8\"/><stop offset=\".61\" stop-color=\"#271730\" stop-opacity=\"0\"/><stop offset=\".76\" stop-color=\"#171121\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#151021\" stop-opacity=\".88\"/></linearGradient>\n    <path id=\"spark\" d=\"M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z\"/>\n    <path id=\"fir\" d=\"M0 0h-16l9-11-5 1 7-10-6 2 7-12-4 1 6-11-4 3 6-22 6 22-4-3 6 11-4-1 7 12-6-2 7 10-5-1 9 11Z\"/>\n    <g id=\"spire\"><path d=\"M-9 0v-39l-3-5h4l2-8 6-29 6 29 2 8h4l-3 5V0Z\"/><path d=\"M-8-44 0-81-3-44ZM-9-39h3V0h-3\" fill=\"#98566b\" opacity=\".73\"/><path stroke=\"#ffdf9f\" stroke-width=\"2\" d=\"M-3-34v6m6-6v6m-6 9v4m6-4v4\"/><path stroke=\"currentColor\" d=\"M0-79v-12\"/><path d=\"M0-91q6-2 11 1l9-1-8 4-12 1Z\"/></g>\n    <g id=\"wood\"><use href=\"#fir\" transform=\"translate(0 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(12 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(24 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(36 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(48 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(60 0) scale(0.8)\"/><use href=\"#fir\" transform=\"translate(72 0) scale(0.45)\"/><use href=\"#fir\" transform=\"translate(84 0) scale(0.9)\"/><use href=\"#fir\" transform=\"translate(96 0) scale(0.5)\"/><use href=\"#fir\" transform=\"translate(108 0) scale(1.3)\"/><use href=\"#fir\" transform=\"translate(120 0) scale(0.7)\"/><use href=\"#fir\" transform=\"translate(132 0) scale(1)\"/><use href=\"#fir\" transform=\"translate(144 0) scale(0.8)\"/></g>\n  </defs>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#sky)\"/>\n  <ellipse cx=\"690\" cy=\"105\" rx=\"246\" ry=\"170\" fill=\"url(#aureole)\"/>\n  <g fill=\"#fff3c3\"><circle cx=\"49\" cy=\"5\" r=\"1\"/><circle cx=\"230\" cy=\"22\" r=\"0.6\"/><circle cx=\"411\" cy=\"73\" r=\"0.6\"/><circle cx=\"592\" cy=\"41\" r=\"1\"/><circle cx=\"773\" cy=\"43\" r=\"0.6\"/><circle cx=\"954\" cy=\"79\" r=\"0.6\"/><circle cx=\"35\" cy=\"32\" r=\"1\"/><circle cx=\"216\" cy=\"19\" r=\"0.6\"/><circle cx=\"397\" cy=\"40\" r=\"0.6\"/><circle cx=\"578\" cy=\"95\" r=\"1\"/><circle cx=\"759\" cy=\"67\" r=\"0.6\"/><circle cx=\"940\" cy=\"73\" r=\"0.6\"/><circle cx=\"21\" cy=\"113\" r=\"1\"/><circle cx=\"202\" cy=\"70\" r=\"0.6\"/><circle cx=\"383\" cy=\"61\" r=\"0.6\"/><circle cx=\"564\" cy=\"86\" r=\"1\"/><circle cx=\"745\" cy=\"28\" r=\"0.6\"/><circle cx=\"926\" cy=\"4\" r=\"0.6\"/><circle cx=\"7\" cy=\"14\" r=\"1\"/><circle cx=\"188\" cy=\"58\" r=\"0.6\"/><circle cx=\"369\" cy=\"19\" r=\"0.6\"/><circle cx=\"550\" cy=\"14\" r=\"1\"/><circle cx=\"731\" cy=\"43\" r=\"0.6\"/><circle cx=\"912\" cy=\"106\" r=\"0.6\"/><circle cx=\"1093\" cy=\"86\" r=\"1\"/><circle cx=\"174\" cy=\"100\" r=\"0.6\"/><circle cx=\"355\" cy=\"31\" r=\"0.6\"/><circle cx=\"536\" cy=\"113\" r=\"1\"/><circle cx=\"717\" cy=\"112\" r=\"0.6\"/><circle cx=\"898\" cy=\"28\" r=\"0.6\"/><circle cx=\"1079\" cy=\"95\" r=\"1\"/><circle cx=\"160\" cy=\"79\" r=\"0.6\"/><circle cx=\"341\" cy=\"97\" r=\"0.6\"/><circle cx=\"522\" cy=\"32\" r=\"1\"/><circle cx=\"703\" cy=\"1\" r=\"0.6\"/><circle cx=\"884\" cy=\"4\" r=\"0.6\"/><circle cx=\"1065\" cy=\"41\" r=\"1\"/><circle cx=\"146\" cy=\"112\" r=\"0.6\"/><circle cx=\"327\" cy=\"100\" r=\"0.6\"/><circle cx=\"508\" cy=\"5\" r=\"1\"/><circle cx=\"689\" cy=\"61\" r=\"0.6\"/><circle cx=\"870\" cy=\"34\" r=\"0.6\"/></g>\n  <g class=\"glints\" fill=\"#ffefbf\"><use href=\"#spark\" x=\"454\" y=\"32\"/><use href=\"#spark\" x=\"594\" y=\"62\"/><use href=\"#spark\" x=\"863\" y=\"28\"/><use href=\"#spark\" x=\"970\" y=\"63\"/><use href=\"#spark\" x=\"300\" y=\"20\"/></g>\n  <circle cx=\"690\" cy=\"99\" r=\"51\" fill=\"#fff7cd\"/>\n  <g transform=\"translate(690 99)\" fill=\"none\" stroke=\"#fff2b6\">\n    <circle r=\"58\"/><circle r=\"86\" stroke-width=\".6\"/>\n    <g class=\"orrery\"><circle r=\"65\" stroke-width=\"4\" stroke-dasharray=\"1 5\"/><circle r=\"77\" stroke-dasharray=\"42 6 2 10\"/>\n    <path transform=\"rotate(0)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(45)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(90)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(135)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(180)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(225)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(270)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/><path transform=\"rotate(315)\" d=\"M0-55 5-79 0-97-5-79ZM0-75v-18\"/></g>\n  </g>\n  <path fill=\"var(--dusk)\" opacity=\".52\" d=\"M0 100 346 65 448 93 480 68 492 76 530 52 567 91 578 85 627 117 690 97 710 100 780 64 820 86 890 49 950 83 1000 39 1120 91V192H0Z\"/>\n  <path fill=\"#473651\" opacity=\".66\" d=\"M0 126 285 45 452 122 484 97 504 107 568 75 590 101 637 129 685 113 739 129 833 103 858 67 906 98 998 68 1120 127V192H0Z\"/>\n  <path fill=\"#31263f\" d=\"M0 124 325 88 412 111 466 126 514 110 548 130 582 121 633 145 697 149 774 120 889 134 952 98 1120 116V192H0Z\"/>\n  <g fill=\"#211b31\" color=\"#211b31\">\n    <path d=\"M619 192 648 157 682 149 709 132 724 132V98h15v-8h13V70h14v14h18V69h18v21h17v12h12v22l20 7 4 7 53 12 81 42Z\"/>\n    <use href=\"#spire\" transform=\"translate(781 112) scale(1.14)\"/><use href=\"#spire\" transform=\"translate(753 120) scale(.9)\"/>\n    <use href=\"#spire\" transform=\"translate(804 115) scale(.76)\"/><use href=\"#spire\" transform=\"translate(731 126) scale(.56)\"/>\n    <use href=\"#spire\" transform=\"translate(828 129) scale(.69)\"/><use href=\"#spire\" transform=\"translate(766 136) scale(.69)\"/>\n    <path d=\"M657 140Q688 149 728 113v9q-36 30-71 22Z\"/><path stroke=\"#211b31\" fill=\"none\" d=\"M656 131q34 13 70-30m-62 33v8m13-9v9m14-14v10m15-18v9\"/>\n    <path stroke=\"#fbd490\" stroke-width=\"2\" d=\"M746 106v5m40-15v8m5-8v8m-2 7v5m21-12v5m4-5v5m-84 9v6\"/>\n    <use href=\"#wood\" transform=\"translate(405 156) scale(.75)\"/><use href=\"#wood\" transform=\"translate(843 150) scale(.64)\"/>\n  </g>\n  <path fill=\"#151321\" d=\"M0 127 266 99 383 123 481 140 604 151 630 162 699 177 843 136 932 111 1120 127V192H0Z\"/>\n  <g fill=\"#151321\"><use href=\"#wood\" transform=\"translate(279 147) scale(1.55)\"/><use href=\"#wood\" transform=\"translate(898 139) scale(1.3)\"/><use href=\"#wood\" transform=\"translate(517 166) scale(.67)\"/></g>\n  <path fill=\"none\" stroke=\"#372843\" stroke-width=\"1.6\" d=\"M610 77q7-2 11 5 2-7 12-9m-56-25q6 0 9 4 3-5 8-5m39 12q6 0 10 5 2-6 9-6\"/>\n  <rect width=\"1120\" height=\"192\" fill=\"url(#mist)\"/>\n</svg>\n      <div class=\"hud-location\"><svg class=\"compass\" viewBox=\"-55 -55 110 110\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\">\n <circle r=\"44\"/><circle r=\"40\" stroke-dasharray=\"1 3\" stroke-width=\"3\"/><circle r=\"33\"/>\n <path d=\"M0-53 9-13 31-31 15-7 48 0 15 7 31 31 9 13 0 53-9 13-31 31-15 7-48 0-15-7-31-31-9-13Z\" fill=\"#2b1e39\"/>\n <path d=\"M0-51V0L9-13ZM46 0H0l15 7ZM0 51V0l-9 13ZM-46 0H0l-15-7Z\" fill=\"currentColor\"/>\n <path d=\"M0-17 12 0 0 17-12 0Z\" fill=\"#893f40\"/><path d=\"M0-10 6 0 0 10-6 0Z\" fill=\"#ffdea5\"/>\n</svg><div class=\"campaign\">博德之门3</div>\n      <h2 id=\"location\">队伍状态</h2>\n      <p id=\"scene\" class=\"sr-only\" role=\"status\">等待本楼层的变量</p>\n      <p id=\"hud-area\"></p>\n      </div>\n      <div class=\"hud-actions hud-tools\"><button id=\"lore-open\" type=\"button\" aria-label=\"费伦百科\">百科</button><button id=\"hud-gear-quick\" type=\"button\" aria-haspopup=\"dialog\" hidden>装备</button><button id=\"hud-theme\" type=\"button\" aria-label=\"切换到羊皮昼\">夜间</button></div>\n      <div class=\"scene-chips\"><span id=\"hud-time\" class=\"hud-badge\" data-tone=\"violet\"></span><span id=\"hud-day\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"rest\" class=\"hud-badge\" data-tone=\"green\"></span><span id=\"hud-supplies\" class=\"hud-badge\" data-tone=\"blue\"></span><span id=\"hud-scene-tone\" class=\"hud-badge\" data-tone=\"gold\"></span><span id=\"hud-combat-chip\" class=\"hud-badge\" data-tone=\"red\" hidden></span><span id=\"hud-recent-action\" class=\"hud-badge\" data-tone=\"blue\"></span></div>\n    </header>\n    <div class=\"hud-tabs\" role=\"group\" aria-label=\"状态栏栏目\">\n      <button id=\"hud-tab-player\" type=\"button\" aria-controls=\"hud-player\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-4 3-6 7-6s7 2 7 6Z\"/></svg>主角</button>\n      <button id=\"hud-tab-team\" type=\"button\" aria-controls=\"hud-team\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 7c0-3 2-5 6-5s6 2 6 5ZM16 6a3 3 0 0 1 0 6m1 2c3 0 4 2 4 5\"/></svg>队伍</button>\n      <button id=\"hud-tab-camp\" type=\"button\" aria-controls=\"hud-camp\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m12 4 9 16H3L12 4Zm0 6-3 10h6l-3-10Z\"/></svg>营地</button>\n      <button id=\"hud-tab-assets\" type=\"button\" aria-controls=\"hud-assets\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h18v12H3Zm5 0V4h8v4m-4 0v12m-2-6h4\"/></svg>我的资产</button>\n      <button id=\"hud-tab-quests\" type=\"button\" aria-controls=\"hud-quests\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 4h14v16H5Zm3 4h8m-8 4h8m-8 4h4\"/></svg>任务</button>\n      <button id=\"hud-tab-map\" type=\"button\" aria-controls=\"hud-map\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15\"/></svg>地图</button>\n      <button id=\"hud-tab-world\" type=\"button\" aria-controls=\"hud-world\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 6C9 4 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-1-9 1Zm0 0v14\"/></svg>世界</button>\n    </div>\n    <div class=\"quick-roster\">\n      <div id=\"hud-quick-combat\"></div>\n      <div id=\"hud-quick-party\"></div>\n    </div>\n    <section id=\"hud-encounter\" class=\"hud-panel\" aria-labelledby=\"encounter-title\" hidden>\n      <h3 id=\"encounter-title\"></h3><p id=\"encounter-result\" role=\"status\"></p>\n      <div id=\"encounter-units\" class=\"hud-cards\"></div>\n      <p id=\"encounter-focus\"></p>\n    </section>\n    <p id=\"hud-sync\" class=\"hud-sync\" role=\"status\" hidden>正在将本轮战况与消耗记入剑湾手札…</p>\n    <section id=\"hud-turn-brief\" class=\"turn-brief-card\" aria-label=\"本轮检定与回合简报\" hidden>\n      <header class=\"turn-brief-head\"><strong id=\"brief-title\"></strong><span id=\"brief-mode\"></span><span id=\"brief-source\"></span></header>\n      <div id=\"brief-roll-row\" class=\"turn-brief-roll\" hidden><span id=\"brief-die\" class=\"brief-die\"></span><span id=\"brief-math\"></span><strong id=\"brief-seal\" class=\"brief-seal\"></strong></div>\n      <p id=\"brief-summary\" hidden></p><p id=\"brief-encounter\" hidden></p>\n      <ul id=\"hud-turn-lines\"></ul>\n      <details id=\"brief-more\" hidden><summary id=\"brief-more-title\"></summary><ul id=\"brief-more-lines\"></ul></details>\n    </section>\n      <aside id=\"hud-roll\" hidden><details id=\"roll-record\"><summary><span class=\"record-label\">最近检定　</span><span id=\"roll-caption\"></span></summary>\n        <div class=\"roll\" id=\"roll-card\"><div id=\"roll-face\"><svg viewBox=\"0 0 72 72\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M36 5 62 20 62 51 36 67 10 51 10 20Z\"/><path d=\"M36 5 16 43 56 43Z M16 43 36 67 56 43 M10 20 26 23 M46 23 62 20 M10 51 16 43 M56 43 62 51\"/></svg><strong id=\"roll-number\"></strong></div><div><h3>最近检定</h3><p id=\"roll\"></p><p id=\"outcome\"></p><p id=\"roll-meta\" class=\"hud-badge\"></p></div></div>\n        </details><div id=\"roll-actions\" class=\"hud-actions\" hidden><button id=\"dice-inspiration\" type=\"button\" hidden>激励重骰</button><button id=\"dice-lucky\" type=\"button\" hidden>幸运改命</button><div id=\"roll-trait-actions\" class=\"hud-actions\"></div></div>\n      </aside>\n    <details id=\"hud-shortcuts\" class=\"hud-shortcuts\" hidden>\n      <summary>剑湾快捷入口 <span id=\"hud-shortcut-hp\"></span></summary>\n      <div class=\"hud-actions\">\n        <button type=\"button\" data-shortcut=\"player\">主角状态</button>\n        <button type=\"button\" data-shortcut=\"encounter\">当前战局</button>\n        <button type=\"button\" data-shortcut=\"map\">剑湾舆图</button>\n        <button type=\"button\" data-shortcut=\"assets\">我的资产</button>\n        <button type=\"button\" data-shortcut=\"correct\">纠正本轮</button>\n      </div>\n    </details>\n\n    <div id=\"summary\" class=\"summary\" hidden>\n      <div id=\"hud-player\" class=\"hud-panel\">\n        <div class=\"hud-player-header\">\n          <span id=\"player-portrait\" hidden></span><span class=\"portrait-seal\" aria-hidden=\"true\"><svg class=\"compass\" viewBox=\"0 0 90 104\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\">\n  <path d=\"M45 7 75 23v28Q74 72 45 94 16 72 15 51V23Z\" fill=\"#1c182a\"/>\n  <path d=\"M45 13 70 26v25Q68 70 45 87 22 70 20 51V26Z\" stroke-opacity=\".55\"/>\n  <path d=\"M45 70 38 49 13 33 5 18 30 31 45 46 60 31 85 18 77 33 52 49Z\" fill=\"#b98649\"/>\n  <path d=\"M32 50 8 36 16 49 35 58ZM58 50 82 36 74 49 55 58ZM45 24 52 36 45 46 38 36Z\" fill=\"#f2d08e\"/>\n  <path d=\"M45 44 52 54 45 78 38 54Z\" fill=\"#98354c\"/><path d=\"M45 46v25\" stroke=\"#faba87\"/>\n</svg></span>\n          <div><h3 id=\"player\"></h3><p id=\"player-career\" class=\"hud-career\"></p><p id=\"hero-background\" hidden></p></div>\n          <button id=\"hud-correct-open\" type=\"button\">纠正本轮</button>\n        </div>\n        <p id=\"hud-correct-status\" role=\"status\"></p>\n        <div class=\"player-overview\">\n          <section class=\"player-card\">\n            <h4>生命与战力</h4><div id=\"player-combat\"></div><p id=\"player-inspiration\"></p>\n            <div id=\"player-effects\"></div>\n          </section>\n          <section class=\"player-card\">\n            <h4>穿戴装备</h4><dl id=\"player-worn\"></dl>\n            <button id=\"player-equipment\" type=\"button\" aria-haspopup=\"dialog\">随身行囊</button>\n          </section>\n        </div>\n        <h4 class=\"folio-title\">六维属性</h4><div id=\"player-abilities\" class=\"ability-bars\" aria-label=\"六维属性\"></div>\n        <div id=\"player-xp\"></div>\n        <details class=\"hud-dossier player-dossier\">\n          <summary>角色详情与其他能力</summary>\n          <div id=\"player-milestone\"></div>\n          <div class=\"player-detail-grid\">\n            <section id=\"player-race-detail\" hidden><h4>种族天赋与熟练</h4><div id=\"player-race-summary\" class=\"player-notes\"></div></section>\n            <section id=\"player-background-detail\" hidden><h4>人物笔记与背景</h4><div id=\"player-background-notes\" class=\"player-notes\"></div></section>\n            <section id=\"player-trait-detail\" hidden></section>\n            <section id=\"player-effect-detail\" hidden><h4>状态与专注详情</h4><div id=\"player-effect-full\"></div></section>\n            <section><h4>法表与特性</h4><pre id=\"player-build\"></pre><div id=\"player-proficiency-dossier\"></div></section>\n            <section><h4>寄生虫异能</h4><div id=\"hud-tadpole\"></div></section>\n            <section><h4>我的资产</h4><p id=\"player-assets\"></p><div id=\"player-asset-actions\"><button type=\"button\" id=\"asset-from-player\">查看资产</button></div></section>\n          </div>\n        </details>\n      </div>\n      <div id=\"hud-team\" class=\"hud-panel\" hidden><h3>随行队伍</h3><p id=\"party-reserve\"></p><div id=\"party\" class=\"hud-cards\"></div><h3>临时友方</h3><div id=\"hud-temporary-allies\" class=\"hud-cards\"></div><h3>营地待命</h3><div id=\"party-reserves\" class=\"hud-cards\"></div><h3>远方亲友</h3><div id=\"hud-relations\" class=\"hud-cards\"></div></div>\n      <div id=\"hud-camp\" class=\"hud-panel\" hidden>\n        <section class=\"hud-section\"><h3>营地整备</h3><p id=\"camp-budget\"></p><p id=\"camp-traits\" hidden></p>\n          <div class=\"hud-actions\"><button id=\"camp-short\" type=\"button\">短休</button><button id=\"camp-long\" type=\"button\">长休（耗 40 补给）</button></div>\n        </section>\n        <section class=\"hud-section\">\n          <div class=\"hud-section-heading\"><h3>炼金与涂油</h3><button id=\"camp-recipe-open\" type=\"button\" aria-haspopup=\"dialog\">查看全部配方</button></div>\n          <p id=\"camp-recipes-empty\">材料不足，暂时没有可炼制的配方。</p>\n          <div id=\"camp-recipes\" class=\"hud-cards recipe-cards\"></div>\n        </section>\n        <section id=\"camp-roster\" class=\"hud-section\"><h3>驻营同伴</h3><p id=\"camp-names\"></p></section><div id=\"camp-asset-actions\"><button type=\"button\" id=\"asset-from-camp\">查看资产与使用条件</button></div>\n      </div>\n      <section id=\"hud-assets\" class=\"hud-panel\" hidden aria-label=\"我的资产\">\n        <header class=\"asset10-heading\"><div><h3>我的资产</h3><p id=\"asset10-location\"></p></div><span id=\"asset10-gold\" class=\"asset10-gold\"></span></header>\n        <p id=\"asset10-readonly\" hidden>当前仅可回看记录，最新可操作楼层才能使用。</p>\n        <nav class=\"asset10-subnav\" aria-label=\"资产分栏\">\n          <button id=\"asset10-nav-stock\" aria-controls=\"asset10-section-stock\" aria-pressed=\"true\" type=\"button\">实用资产</button>\n          <button id=\"asset10-nav-owned\" aria-controls=\"asset10-section-owned\" aria-pressed=\"false\" type=\"button\">持有资产</button>\n          <button id=\"asset10-nav-carried\" aria-controls=\"asset10-section-carried\" aria-pressed=\"false\" type=\"button\">随身财富</button>\n          <button id=\"asset10-nav-stored\" aria-controls=\"asset10-section-stored\" aria-pressed=\"false\" type=\"button\">存放财富</button>\n          <button id=\"asset10-nav-library\" aria-controls=\"asset10-section-library\" aria-pressed=\"false\" type=\"button\">资产库</button>\n        </nav>\n        <section id=\"asset10-section-stock\" class=\"hud-section\" aria-label=\"可操作资产\"><h4>剑湾实用资产</h4><div id=\"asset10-stock-empty\">暂无已取得的实用资产。</div><div id=\"asset10-stock\"><section id=\"hud-act1-asset\" class=\"act1-asset\" aria-label=\"剑湾实用资产\" hidden></section></div></section>\n        <section id=\"asset10-section-owned\" class=\"hud-section\" aria-label=\"已有资产\" hidden><h4>持有资产</h4><div id=\"asset10-owned\" class=\"asset10-grid\"></div></section>\n        <section id=\"asset10-section-carried\" class=\"hud-section\" aria-label=\"随身财富\" hidden><h4>随身财富与贵重物品</h4><div id=\"asset10-carried\" class=\"asset10-grid\"></div></section>\n        <section id=\"asset10-section-stored\" class=\"hud-section\" aria-label=\"存放财富\" hidden><h4>存放财富</h4><div id=\"asset10-stored\" class=\"asset10-grid\"></div></section>\n        <section id=\"asset10-section-library\" class=\"hud-section\" aria-label=\"资产模板库\" hidden><div id=\"asset10-library\" data-bg3-design-entry=\"asset\"></div></section>\n        <textarea id=\"asset10-draft\" class=\"asset10-draft\" readonly hidden aria-label=\"可复制的资产行动\"></textarea>\n      </section>\n      <div id=\"hud-quests\" class=\"hud-panel\" hidden><h3>活跃任务</h3><div id=\"hud-tasks\" class=\"hud-cards\"></div><details><summary>已完结归档任务</summary><div id=\"hud-task-archive\" class=\"hud-cards\"></div></details><h3>章节关键抉择</h3><ol id=\"hud-decisions\"></ol></div>\n\n      <section id=\"hud-map\" class=\"hud-panel\" aria-label=\"旅途地图\" hidden><div id=\"act1-map\"></div></section>\n    </div>\n    <div id=\"hud-world\" class=\"worldbook-controls hud-panel\" role=\"group\" aria-label=\"模型设置\" hidden>\n      <h3>势力暗涌</h3><div id=\"hud-factions\" class=\"hud-cards\"></div><h3>剑湾传闻</h3><div id=\"hud-rumors\" class=\"hud-cards\"></div><p id=\"hud-tone\"></p>\n      <div class=\"worldbook-switches\">\n        <button id=\"projection-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0\"/></svg>状态投影<span>未读取</span></button>\n        <button id=\"updates-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 6a8 8 0 0 1-14 4l-2-2m0 5v-5h5\"/></svg>变量更新<span>未读取</span></button>\n        <button id=\"choices-switch\" type=\"button\" disabled><svg class=\"engraving\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21v-7L5 7m0 5V7h5m2 7 7-7m-5 0h5v5\"/></svg>行动抉择栏<span>未读取</span></button>\n      </div>\n      <fieldset class=\"hud-update-channel\">\n        <legend>变量更新方式</legend>\n        <div class=\"worldbook-switches\">\n          <button id=\"mvu-inline-channel\" type=\"button\" aria-pressed=\"false\" disabled>随正文 API 更新</button>\n          <button id=\"mvu-extra-channel\" type=\"button\" aria-pressed=\"false\" disabled>额外 API 更新</button>\n        </div>\n        <p>按当前角色绑定的主世界书生效。同一张卡的多个聊天共用。额外 API 的接口与触发条件沿用 MVU 设置。</p>\n        <p id=\"mvu-channel-status\" role=\"status\"></p>\n      </fieldset>\n      <p id=\"worldbook-status\" role=\"status\">正在读取角色世界书…</p>\n      <button id=\"hud-book-recheck\" type=\"button\">重新检测主世界书</button>\n      <p>若全局预设已带选项栏，可在此关闭本卡抉择栏。</p>\n    </div>\n  </section>\n  <dialog id=\"hud-correct\" class=\"hud-sheet\" aria-label=\"更正这条回复的记录\"><div id=\"hud-correct-body\"></div></dialog>\n  <dialog id=\"hud-equipment\" class=\"hud-sheet\" aria-labelledby=\"equipment-heading\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"equipment-heading\">装备管理</h3><button id=\"equipment-close\" type=\"button\">关闭</button></header>\n    <p id=\"equipment-detail\"></p><div id=\"player-pack\"></div>\n  </dialog>\n  <dialog id=\"camp-recipe-book\" class=\"hud-sheet\" aria-labelledby=\"camp-recipe-title\">\n    <header class=\"hud-sheet-heading\"><h3 id=\"camp-recipe-title\">全部配方</h3><button id=\"camp-recipe-close\" type=\"button\">关闭</button></header>\n    <div id=\"camp-recipe-list\" class=\"hud-cards recipe-cards\"></div>\n  </dialog>\n  <p id=\"adventure-feedback\" role=\"status\"></p><p id=\"level-inline-status\" role=\"status\"></p>\n  <dialog id=\"bg3-level-workshop\" aria-labelledby=\"level-title\">\n    <h2 id=\"level-title\">升级工坊</h2>\n    <label class=\"level-field\">角色<select id=\"level-actor\"></select></label>\n    <p id=\"level-caption\"></p>\n    <button id=\"level-recommend\" type=\"button\">按推荐加点</button>\n    <nav id=\"level-stages\" aria-label=\"升级步骤\"></nav>\n    <div id=\"level-content\" tabindex=\"-1\"></div>\n    <p id=\"level-feedback\" role=\"status\" aria-live=\"polite\"></p>\n    <footer>\n      <button id=\"level-close\" type=\"button\">关闭</button>\n      <button id=\"level-confirm\" type=\"button\">确认完成升级</button>\n    </footer>\n  </dialog>\n  <dialog id=\"hud-lore\" aria-labelledby=\"lore-title\"><h2 id=\"lore-title\">费伦百科</h2><label class=\"level-field\">搜索规则、职业或法术<input id=\"lore-query\" type=\"search\" maxlength=\"400\"></label><div id=\"lore-results\" class=\"hud-cards\"></div><div class=\"hud-actions\"><button id=\"lore-deep\" type=\"button\">请费伦学者深答（不进主聊）</button><button id=\"lore-close\" type=\"button\">关闭</button></div><p id=\"lore-answer\" role=\"status\"></p></dialog>","text/html");
 ctx.root.replaceChildren(...template.body.childNodes);
 const openingWorldbookEntries = [
   { button: 'projection-switch', id: 'WB-CORE-03', title: '[状态投影] 当前跑团状态', label: '状态投影' },
@@ -3745,7 +4613,7 @@ function gear13Dynamic(actor) {
     if(!/^(近战|远程)/u.test(slot))for(const s of gear13List(e.extra))if(gear13ExtraValid(s)&&!out.extra.includes(s))out.extra.push(s);
   }
   for(const k of bg3RcWardResists(actor,gear13DamageTypes))out.resistances.add(k);
-  return out;
+  return globalThis.window?.parent?.BG3AngelEffects?.mergeStats(actor,out)??out;
 }
 function gear13ExtraValid(v) {
   const m=/^(?:[1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)\s+(.+)$/u.exec(v);
@@ -3826,8 +4694,9 @@ function gear13HpBonus(actor) {
   return e.maxHp+(combatAbilityModifier(gear13AbilityValue(actor,'体质',e)??base)-combatAbilityModifier(base))*Math.max(1,actor?.等级??1);
 }
 function gearReconcileVitals(before,after,statusKey='生命状态') {
-  const difference=gear13HpBonus(after)-gear13HpBonus(before);
+  const difference=gear13HpBonus({...after})-gear13HpBonus({...before});
   if(!difference||!after.生命值)return after;
+  const shared=globalThis.window?.parent?.BG3AngelEffects;if(shared?.adjustMaxHp)return shared.adjustMaxHp(after,difference,statusKey,withCombatHealth);
   const hp=after.生命值,max=Math.max(1,hp.最大+difference);
   return withCombatHealth({...after,生命值:{...hp,最大:max,当前:Math.min(hp.当前,max)}},statusKey);
 }
@@ -4985,6 +5854,7 @@ function offhandOccupied(actor,gear) {
 
 function equipmentAc(actor, gear, worn) {
   const view={...actor,穿戴:worn};
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(actor,view);
   const rows=gear13Rows(view);
   const dex=gearAbility(view,'敏捷')??10, dexMod=combatAbilityModifier(dex);
   const score=Object.fromEntries(gear13Abilities.map(key=>[key,gearAbility(view,key)]));
@@ -5016,6 +5886,7 @@ function gear13ProjectActor(raw,gear,owner,occupiedIds) {
   const seed=raw.穿戴 ? raw : {...raw,...legacyOpeningEquipment(raw.关键物品??[],Array.isArray(gear)?gear:gear?.adventureEquipment??gear?.weaponsAndArmor??[])};
   const charged=typeof gear13CarryLegacyCharges==='function'?gear13CarryLegacyCharges(seed):seed;
   const next=gear13Core.normalizeActor(charged,{owner,catalog:gear,occupiedIds});
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(raw,next);
   if (owner) return next;
   // Generic visual/use projections don't know the actor key. Keep original IDs
   // and defer granting new durable IDs to authorized operations.
@@ -5025,8 +5896,9 @@ function gear13ProjectActor(raw,gear,owner,occupiedIds) {
     const {实例ID:_ephemeral,...item}=row;
     return item;
   };
-  return {...next,穿戴:Object.fromEntries(Object.entries(next.穿戴??{}).map(([slot,row])=>[slot,hide(row)])),
+  const display={...next,穿戴:Object.fromEntries(Object.entries(next.穿戴??{}).map(([slot,row])=>[slot,hide(row)])),
     关键物品:(next.关键物品??[]).map(hide)};
+  return globalThis.window?.parent?.BG3AngelEffects?.inherit(next,display)??display;
 }
 function openingEquipment(inventory,gear,selectedIds,actor,owner) {
   if (!selectedIds) return legacyOpeningEquipment(inventory,gear,selectedIds,actor);
@@ -5144,8 +6016,9 @@ function temporaryGearArmor(actor) {
 function equipmentArmorBreakdown(actor,gear) {
   if (!actor.穿戴 || equipmentView(actor,gear).护甲待确认) return null;
   const worn = actor.穿戴;
-  const total = equipmentAc(actor,gear,worn);
-  const base = equipmentAc(actor,gear,worn.护甲 ? { 护甲:worn.护甲 } : {});
+  const physical={...actor}; // do not include non-persisted MOD effects in the physical breakdown
+  const total = equipmentAc(physical,gear,worn);
+  const base = equipmentAc(physical,gear,worn.护甲 ? { 护甲:worn.护甲 } : {});
   if (total === null || base === null || total !== actor.护甲等级) return null;
   const temporary = temporaryGearArmor(actor);
   return { base,equipment:total-base,temporary,effective:total+temporary };
@@ -6418,6 +7291,42 @@ function bg3Rc1ArchitectKnown(a){
  return r?.等级>=19&&/^(?:筑灭师|契约建筑师)(?:[（(]Architect of Ruin[）)])?$/u.test(r.子职??'');
 }
 
+
+const bg10Guides=[{"groupId":"bg3-original","ancestryId":"bg3:human","name":"人类","guideId":"core-human","playerHint":"剑湾城邦与乡野最常见的人群，文化差异主要来自出生地与阶层而非血统本身。可从家乡风俗、行会人情、宗教礼数或对长寿异族的时间观切入，以你填写的出身背景为先。","dmHint":"NPC 通常不会仅凭人类外貌另眼相看，更容易由口音、衣着、纹章、职业举止或地方见闻辨认来路；不预设统一的野心或性格模板，始终以玩家自设背景为先。","subraceHints":{}},{"groupId":"bg3-original","ancestryId":"bg3:elf","name":"精灵","guideId":"core-elf","playerHint":"漫长寿元与冥想习俗让许多精灵对时间、技艺与草木变迁有更从容的尺度，但离群或长于人城者未必拘泥古礼。可从称呼分寸、旧日记忆、审美讲究或对短寿者急切步调的观感切入，玩家人设优先。","dmHint":"可自然回应精灵的冥想习惯、敏锐感官或对长远世事的视角，但别把所有精灵都默认写成高傲疏离的古族；仅依据外显特征或谈话内容互动，不凭外形推断其具体部族立场。","subraceHints":{"bg3:elf:high-elf":"常带着城邦学识、奥术礼仪或古老家世的见闻，注重措辞体面与技艺打磨，但不必拘泥傲慢刻板印象。","bg3:elf:wood-elf":"多留心林径风向、兽迹与四季更迭，重务实与林野分寸，进城时可能对石墙喧嚣另有观察。","bg3:elf:ext-764d0ead40987548":"带着妖精荒野的季节流转与鲜明情绪共鸣，对主物质位面的规矩与平淡日常往往另有一番打量。","bg3:elf:ext-e9b4f23eb12f2e81":"熟稔堕影冥界的苍白沉寂与记忆重量，看待尘世喧闹、生死聚散常多一分克制或抽离。","bg3:elf:ext-fb65e14347e18f58":"熟悉洋流、潮汐与深海氏族礼节，登岸后对陆上干热空气、商港规则或陆地饮食常有新鲜视角。"}},{"groupId":"bg3-original","ancestryId":"bg3:drow","name":"卓尔","guideId":"core-drow","playerHint":"多数卓尔与幽暗地域的等级礼法、毒药暗战或背离旧秩序的抉择有渊源，地表光照、开阔天空与直白人情都可能构成日常反差。是否自幼长于地底、是否信奉蛛后全由玩家背景决定，不必默认冷血或悲情。","dmHint":"剑湾地表常对卓尔怀有警惕或传闻偏见，地底势力亦会试探其来路，但外貌无法区分罗丝誓约、席德瑞恩或个人信仰；只按现场所见与双方言行推进反应，不强制统一迫害桥段。","subraceHints":{"bg3:drow:seldarine":"多已远离或质疑蛛后教条，在熟悉地底生存经验的同时，往往以自己的方式摸索地表处世与同伴信赖。","bg3:drow:lolth-sworn":"熟知魔索布莱城式阶级、称谓与试探规则，看重力量、筹码与防备意识，具体善恶取向仍由玩家决定。"}},{"groupId":"bg3-original","ancestryId":"bg3:half-elf","name":"半精灵","guideId":"core-half-elf","playerHint":"常在人类短促热烈的世俗与精灵悠远内敛的习俗之间长大，既可能两边如鱼得水，也可能习惯当旁观者与调停人。如何看待双边亲缘、称呼与归属完全随背景而定，不必预设夹缝自卑。","dmHint":"在博德之门与剑湾十分常见，普通人多按其言行、穿着与口音待之；不凭半精灵血统强加身份焦虑或固定社交技巧，仅在玩家提及家世或触及对应文化时自然承接。","subraceHints":{"bg3:half-elf:high-half-elf":"偶会承袭些许学院派奥术启蒙或城邦优雅礼节，在学者与世俗圈层间切换自然。","bg3:half-elf:wood-half-elf":"常兼有荒野跋涉的轻捷习惯与人类聚落的变通眼光，对林地与乡野事务格外熟稔。","bg3:half-elf:drow-half-elf":"暗色肤泽或浅淡地底特征偶尔会引来地表旁人多看一眼，但外人无法借此断定其出生地、家风或立场。"}},{"groupId":"bg3-original","ancestryId":"bg3:half-orc","name":"半兽人","guideId":"core-half-orc","playerHint":"可从体格带来的日常细节、直截了当的处事节奏、对诺言与实力的看重，或边疆/港口讨生活的实操经验切入。粗犷与否、是否善文辞礼节皆由背景决定，严禁套用无脑好战模板。","dmHint":"壮硕轮廓与獠牙可能让陌生人先评估其武力或直率程度，但剑湾同样有半兽人商贩、学者与卫兵；不强行安排粗暴歧视或替角色默认易怒冲动，按实际举止回应。","subraceHints":{}},{"groupId":"bg3-original","ancestryId":"bg3:halfling","name":"半身人","guideId":"core-halfling","playerHint":"常有贴近烟火气的日常感知——好酒热饭、趁手小物件、灵巧钻空子的视野，以及对体面与安稳（或四海为家）的独到讲究。身材矮小不等于天真怯弱，亦可以是老练精明的冒险者。","dmHint":"体型差异会带来家具高度、人群穿行或易被大个子低估等实在细节；别把半身人一律写成贪吃搞笑役，交涉与威信始终依角色当下言行与能力裁定。","subraceHints":{"bg3:halfling:lightfoot":"多惯于走商、混迹他族城镇并察言观色，对异乡风俗与人情冷暖适应很快。","bg3:halfling:strongheart":"更常出身重手艺、重宗族与定居田庄的社群，行事讲实在与耐力，不易被花哨排场唬住。","bg3:halfling:ext-261e9993c71a530d":"出身幽静林野部族，习惯少言寡语与静默观察，对陌生人的无声心念交流常保持审慎分寸。"}},{"groupId":"bg3-original","ancestryId":"bg3:dwarf","name":"矮人","guideId":"core-dwarf","playerHint":"氏族名号、石工金工眼力、契约信诺与耐力记忆常是矮人生活的底色，哪怕离乡多年也往往保留对器物成色、账目清白或酒食火候的挑剔眼光。性格不必局限固执暴躁，以玩家人设为先。","dmHint":"可在石砌结构、锻造工艺、商契信誉或酒馆风物上给矮人留出自然的观察切口；注意不凭外貌断定其氏族效忠，也不把所有矮人都写成嗜酒倔老头。","subraceHints":{"bg3:dwarf:gold":"多带南方深山王国的富庶传统与工匠自豪，对精细货品、商贸规矩与家族传承颇有见地。","bg3:dwarf:shield":"常承继北方边疆与失落古堡的开拓记忆，务实重防备，对战备工艺与旅途补给经验老道。","bg3:dwarf:duergar":"多经历幽暗地域的严酷生存与高强度劳作，说话做事偏干脆务实、少信空口人情，具体立场仍由玩家定义。"}},{"groupId":"bg3-original","ancestryId":"bg3:gnome","name":"侏儒","guideId":"core-gnome","playerHint":"常见对机巧、记闻、稀奇事物或细节规律的敏锐兴致，也懂得用小体型视角观察别人忽略的角落。好奇心可以表现得沉静专注而非聒噪跳脱，背景与脾性完全由玩家掌握。","dmHint":"面对机关、典籍、矿石或奇异物件时，可自然留出细节供侏儒打量；避免把侏儒一律演成滑稽发明狂，也不替角色预设与地底或特定氏族的既有恩怨。","subraceHints":{"bg3:gnome:forest":"习惯林间隐蔽聚落与林兽作伴，对草木动静和小生灵的习性格外留心。","bg3:gnome:rock":"热衷考据、钟表机括与手作修补，看新奇器物时往往先琢磨原理与做工。","bg3:gnome:deep":"熟稔幽暗地域的岩层、宝石与避险之道，对外人试探与环境隐患常多留一分警觉。"}},{"groupId":"bg3-original","ancestryId":"bg3:tiefling","name":"提夫林","guideId":"core-tiefling","playerHint":"角、尾与耐火体质带来许多生活琐细——帽兜衣领改制、起名寄托（德行名或寻常姓名）、对地狱传闻的冷淡或自嘲。血脉来源不决定善恶与信仰，也不必背负固定苦难史，以玩家背景为准。","dmHint":"NPC 只能看见角尾等外显特征，无法借此辨认具体炼狱血脉、信仰或出身；可依场景现状自然带出同族互认或市井打量，严禁凭空强加统一迫害桥段或替角色定性为邪恶。","subraceHints":{"bg3:tiefling:asmodeus":"血脉里偶有威严与火光暗涌的自觉，但不代表认同九狱秩序或城府深沉。","bg3:tiefling:mephistopheles":"常对奥术冷焰或法术细节多一分亲近感，处世风度全随个人阅历而定。","bg3:tiefling:zariel":"体内炽烈战意与兵刃直觉较易被危机激起，但并非天生好斗或追随血战。","bg3:tiefling:ext-5db7d3666eb7a238":"若带有魔翼或狡黠异能，日常行止、披风剪裁与高处视野都与常人有别，更容易引来旁人惊异注视。"}},{"groupId":"bg3-original","ancestryId":"bg3:githyanki","name":"吉斯洋基人","guideId":"core-githyanki","playerHint":"若出身星界或养育间，对费伦的潮湿气候、货币交易、繁文缛节与农牧生活常感陌生而直接，说话多求精准省事；对夺心魔的警觉刻在常识里。是否效忠女王或久居主物质位面以玩家人设为先。","dmHint":"费伦常人很少分清吉斯诸派，多先惊讶于其异域样貌与直截举止；同族相遇时可问询归属与来意，但外貌绝不证明效忠同一政权或出自某座养育间，不替玩家预设狂热忠诚。","subraceHints":{"bg3:githyanki:githyanki":"熟悉养育间军纪、武器操练与星界战团的效率观，看待费伦世俗客套常嫌迂回。","bg3:githyanki:ext-3d68245a45cd7276":"承袭混沌海修道院的心智锤炼与节制传统，重内省定力与精神边界，与好战的吉斯洋基风气迥异。"}},{"groupId":"bg3-original","ancestryId":"bg3:dragonborn","name":"龙裔","guideId":"core-dragonborn","playerHint":"氏族名望、手艺体面、言出必行与以实力赢取敬重常是许多龙裔熟悉的价值标尺；鳞色仅反映元素特质而不代表善恶阵营。离族独行或长于剑湾城镇者亦可淡化氏族礼节，以玩家背景为准。","dmHint":"高大覆鳞的身姿在人群中颇具存在感，可从其仪态、氏族礼数或对寒热气息的耐受展开细节；切忌按五色/金属鳞片强分好坏，也不把龙裔与真龙血统或效忠关系混为一谈。","subraceHints":{"bg3:dragonborn:ext-2a422763a226f2f3":"鳞片间偶带晶石微光与灵能共鸣，习惯以心念余韵感知周遭情绪或远距传意，在费伦颇为少见。"}},{"groupId":"tabletop-5e","ancestryId":"ext:a8f8972bf15e6f1d","name":"阿斯莫（Aasimar）","guideId":"t5e-aasimar","playerHint":"常在寻常凡人生活里感受到若有若无的天界微光或梦境指引，但你不必扮演圣人或苦大仇深的救世主。可从如何看待旁人的敬畏、隐瞒或坦然面对异象、以及个人信念与血脉期待之间的分寸切入。","dmHint":"平时外表多接近凡人，常人未见天界显圣前难以一眼认出阿斯莫身份；不替玩家强加神明指令或道德说教，显圣时再依在场众人的见识写出惊异、敬畏或戒备。","subraceHints":{"ext:a8f8972bf15e6f1d:ext-ae369792c390cd07":"光辉倾向庇护与稳守，但具体行事温和或严厉仍由玩家决定。","ext:a8f8972bf15e6f1d:ext-379f126590c72974":"内在光焰更烈，面对不公或险境时容易显出灼人的锋芒，但并非盲目狂热。","ext:a8f8972bf15e6f1d:ext-a7c14738d50eea24":"显圣带着幽暗折翼的压迫感，外人常易误解，但不代表角色本性邪恶或已堕落。"}},{"groupId":"tabletop-5e","ancestryId":"ext:f9d44928d213d26a","name":"元素裔（Genasi）","guideId":"t5e-genasi","playerHint":"肤色、发丝或呼吸间带着风、土、火、水的细微质感，对气候、湿度与材质的日常体感和凡人略有不同。可从生活习惯与元素直觉切入，不必按元素属性套用“火就暴躁、土就呆板”的刻板性格。","dmHint":"元素裔在剑湾商港偶有听闻但并不算常见，NPC 多先留意其鲜明外貌或寒热气息；不按元素种类预设脾气，也别假定角色必定熟悉巨灵宫廷或元素位面政治。","subraceHints":{"ext:f9d44928d213d26a:ext-76093cb1b5456374":"举止间常似有微风拂动，对高处气流与密闭窒闷的空间格外敏感。","ext:f9d44928d213d26a:ext-4439b84626581336":"肌理常带石玉或砂岩般的沉稳质感，踩在碎石泥地上步履格外扎实。","ext:f9d44928d213d26a:ext-618150c594268e9b":"体温偏高、发色或瞳光似炭火微芒，对炉火烟气习以为常，但不等于脾气暴烈。","ext:f9d44928d213d26a:ext-3d439a56227ead33":"常带海盐与潮气感，亲近雨露江海，久居干燥内陆时可能更留心水源。"}},{"groupId":"tabletop-5e","ancestryId":"ext:a42e77e7e3eadb69","name":"歌利亚（Goliath）","guideId":"t5e-goliath","playerHint":"许多高地歌利亚熟悉严寒山岭、以实绩论高下、各自担责的部族传统，名字里常夹带外号或事迹称谓；但下山久居城镇者也可以淡化比试习气。体格高大带来的起居细节（门框、床铺、食量）很适合自然带出。","dmHint":"歌利亚的身高、石纹肤色与负重能力极具辨识度，旅店与山野场景可顺手带出体格细节；别把歌利亚写成只懂蛮干的傻大个，也别强迫他们对每件小事发起好胜比试。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:6943e204c2ceedc1","name":"斑猫人（Tabaxi）","guideId":"t5e-tabaxi","playerHint":"常见对奇闻、稀罕手艺、远方见闻或有趣小物件的敏锐兴致，也习惯从屋檐、高枝与声音细节观察环境。不必把角色演成见啥都摸的多动话痨，沉默寡言、挑剔克制的猫人同样成立。","dmHint":"在剑湾港口与商道偶有猫人旅者出没，NPC 多对其轻捷步态与异乡口音感到新鲜；不强制套用偷窃癖或三分钟热度设定，角色对财物与人情的态度全凭玩家背景。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:1d4a32ac4600d0a1","name":"变身人（Changeling）","guideId":"t5e-changeling","playerHint":"你对“名字、面孔与身份”的关系往往比常人更通透——既可能把某张面孔当成安身立命的真实自我，也可能习惯准备几套应对不同场合的形象。是否向同伴坦白真容、如何看待信任全由玩家决定。","dmHint":"未主动显露或被看破前，NPC 只能依据角色当前呈现的外表与举止互动，严禁借系统信息反推变身人身份；若真容暴露，反应依双方既有交情而非统一恐慌。若设定源自艾伯伦，不默认熟悉费伦本地掌故。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:14c47831c06ee4f4","name":"机关人（Warforged）","guideId":"t5e-warforged","playerHint":"木石与金属铸就的躯体无需进食睡眠，让你看待饥饿、疲惫、时间流逝与“为何而活”常带着独特的清醒或好奇。不必写成毫无感情的铁皮机器，你对伙伴、技艺与归属的感受全由人设决定；跨界出身时不自动知晓费伦。","dmHint":"在剑湾极其罕见，常人初见多误作活化构装体、精巧魔像或奇械造物，易投以惊奇或戒备目光；注意不自动认定其无痛觉、无情绪或听命于造物主，也不与剑湾钢铁卫士混为一谈。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:b6e004fcb530cade","name":"半吸血鬼（Dhampir）","guideId":"t5e-dhampir","playerHint":"徘徊于生者与暗夜渴求之间，对气味、心跳、饥渴克制与镜影阴影常有异于常人的体察。你如何获取养分、是否厌恶自身血脉全凭背景，不必默认凄苦悲情或嗜血失控；不自动等同费伦吸血鬼衍体。","dmHint":"外貌未必一眼暴露半吸血鬼来历，NPC 仅能察觉苍白、冷感或异常敏捷等可见迹象；严禁把半吸血鬼自动当作卡扎多尔系吸血鬼衍体处理，也勿在玩家未触发前替其强演失控啃咬。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:5546514bbde375cb","name":"重生者（Reborn）","guideId":"t5e-reborn","playerHint":"跨过生死界线归来后，对冷暖、食味、睡眠与碎片化的旧日记忆常有疏离又鲜活的体会。你大可把重生视作新生契机而非沉重诅咒；不自动附带死亡或复活剧情，身世空白留待玩家亲自补写。","dmHint":"除非角色外显明显缝痕、苍白死气或异常举止，旁人未必立刻看出其非寻常活人；不替玩家编造前世身份或死因，也不把重生者自动归类为亡灵怪物或被遗忘者。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:89baf1ed5e3fa2a9","name":"妖精（Fairy）","guideId":"t5e-fairy","playerHint":"小巧翼躯与妖精荒野的来历让你习惯从半空视角打量人世，对承诺字眼、名字礼节、季节微物或主物质位面笨重的规矩常有独到反应。可以俏皮也可以冷淡审慎，不必强制写成爱恶作剧的小淘气。","dmHint":"带翼小体型在剑湾相当醒目，室内层高、风向与礼节称谓都可化作自然细节；切忌把妖精写成轻浮胡闹的开心果，亦不可默认其熟悉特定大妖精或鬼婆集会。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:d92c2dfb9e9ad6f5","name":"兔人（Harengon）","guideId":"t5e-harengon","playerHint":"敏锐听觉与随时能跃步脱身的体魄，让不少兔人习惯把退路、落脚点与动静先看在眼里，也常带着旅人式的洒脱或警觉。胆大稳重还是机灵外向全凭人设，不必绑定胆小受惊的动物刻板印象。","dmHint":"高耸兔耳与轻快步态在剑湾少见，陌生人多先流露好奇；可自然呼应其对细微声响与先机的留意，切忌把兔人演成一惊一乍的喜剧配角。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:b97b7a21feae465a","name":"枭人 / 鸟羽人（Owlin / Aarakocra）","guideId":"t5e-owlin-aarakocra","playerHint":"拥有双翼与高空视野让你对屋顶、气流、光线与开阔天地格外敏感，进入低矮密闭的地下室或岩洞时可能有不同的空间体感。语调与举止不必刻意学鸟叫，以角色背景与阅历为准。","dmHint":"羽翼与爪喙在剑湾城镇颇为罕见，狭窄走廊、风势与护甲贴合度都可作为贴合场景的细节；不凭鸟类外形套用刻板习性，也别默认其知晓特定位面或学院秘密。","subraceHints":{"ext:b97b7a21feae465a:ext-7908b7962138dfd0":"夜行视觉与静默羽翼带来沉静观察的习惯，常在夜间或暗处更感自在。","ext:b97b7a21feae465a:ext-d54edb6c53dfab7f":"常带着高空风行者的开阔尺度，对地面冗长繁琐的绕路或拘束空间更易有直观感受。"}},{"groupId":"tabletop-5e","ancestryId":"ext:bb86f0a08153d23a","name":"龟人（Tortle）","guideId":"t5e-tortle","playerHint":"背壳即行囊与屋檐，许多龟人习惯轻装远行、在旅途中攒下见闻与实用物件，步调未必缓慢但往往有自己的节奏。不必默认成慢吞吞的哲理老者，干脆务实或热忱的龟人同样自然。","dmHint":"龟壳带来的穿衣、坐椅与门道细节很容易写出实感，在剑湾少见但通常不致引发恐慌；切忌把龟人一律写成老气横秋的禅师模板。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:56a5bc2423a00f67","name":"蜥蜴人（Lizardfolk）","guideId":"t5e-lizardfolk","playerHint":"许多沼泽蜥蜴人习惯从实用、存续与眼前因果看待事物，对城邦里弯弯绕绕的客套、面子或抽象隐喻可能觉得新奇或多余；但久居人世者也完全懂得人情礼数。情感表达可以克制直白，不必写成毫无共情的冷血机器。","dmHint":"覆鳞尾爪与直接的说话方式容易让城里人先入为主，NPC 可对其实用视角或口吻感到意外，但别把蜥蜴人默认写成蛮荒食人怪或听不懂常识的野人。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:eb2bd0f7053c0dec","name":"地精族（Goblinoid）","guideId":"t5e-goblinoid","playerHint":"身处剑湾，地精族常要面对外界关于劫掠营地与至上真神爪牙的先入为主；你如何看待军纪、社群、讨生活与他族目光全由背景决定。既可以是离群独行的体面佣兵，也可以是深谙地精门道的行家，不绑定固定阵营。","dmHint":"在林地与地精营地附近，地精族外貌极易触发双方警觉、试探或误认，但具体态度须结合角色当下穿着、言行与同行者判断，绝不强制一见就开打或把玩家当成地精营地部属。","subraceHints":{"ext:eb2bd0f7053c0dec:ext-6a329926bc29bdaa":"小巧机灵、惯于借缝隙与混乱自保，但完全可以是冷静讲理的冒险者，不必装疯卖傻。","ext:eb2bd0f7053c0dec:ext-6988a7b6f90fb36b":"常重阵型、纪律、军衔体面与明确分工，看待散漫作风往往自带审视眼光。","ext:eb2bd0f7053c0dec:ext-46a9bf62a2dd61fb":"长臂高大、常习惯先省力后爆发，外表颇具威慑但未必嗜斗或懒散。"}},{"groupId":"tabletop-5e","ancestryId":"ext:8b47bb39fe1eec84","name":"狗头人（Kobold）","guideId":"t5e-kobold","playerHint":"小体型、矿道机关眼光与擅长群策群力的生活经验，让不少狗头人精于打量地形死角、藏匿小物件与借势周旋。对龙族传闻抱持敬畏、自豪还是不屑全由玩家决定，不必演成怯懦讨好的跟班。","dmHint":"狗头人在地表常被误作地牢小怪或矿洞窃贼，但博德之门与剑湾亦不乏机灵的狗头人杂役与工匠；按其举止与本事对待，不强制丑化或设成笑料。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:50c8b4045e6a9e6d","name":"半羊人 / 人马（Satyr / Centaur）","guideId":"t5e-satyr-centaur","playerHint":"源自妖精荒野或辽阔原野的体态，让你对节奏、空间、欢聚与拘束有着不同于双足城民的直觉。日常中可自然带出蹄声、地形高低或酒乐礼俗的细节，脾性深沉或热烈皆由人设决定。","dmHint":"半羊人与人马在剑湾颇为罕见，旅店阶梯、马厩玩笑或林地亲和都可自然入戏；切忌把半羊人写成只懂醉酒调笑，或把人马简化成好斗蛮族。","subraceHints":{"ext:50c8b4045e6a9e6d:ext-62e65a7dc439830b":"常对乐声、故事与人情兴味敏锐，讲究自在不拘，但也能冷静周密地处事。","ext:50c8b4045e6a9e6d:ext-40ade3164ef694de":"四蹄身形在攀梯、窄门与室内起居上别有讲究，视开阔地为最舒展的舞台，忌被随意当坐骑打趣。"}},{"groupId":"tabletop-5e","ancestryId":"ext:059d1a52acfcf91d","name":"离梦人 / 化兽者（Kalashtar / Shifter）","guideId":"t5e-kalashtar-shifter","playerHint":"无论内在伴随静谧灵思还是流淌野兽血韵，你对情绪暗流、感官征兆与自我克制都可能比旁人多一层体会。若背景源自艾伯伦，不自动熟知费伦本地势力与神祇，以你填写的来历为准。","dmHint":"两者平日外表大多接近常人，未显露念话或局部兽化前，NPC 不应凭空察觉其异族底细；仅在能力显露或玩家主动谈及时自然回应，不套用失控狂兽或神秘神棍模板。","subraceHints":{"ext:059d1a52acfcf91d:ext-3963d3e485329c10":"常带沉静内省与敏锐共情，习惯先读懂话外情绪，偶会留意梦境与静默时的心绪余韵。","ext:059d1a52acfcf91d:ext-dea9aff6f7938983":"感官直觉与领地分寸较为鲜明，兽化前多只显出略锐的眉眼、耳形或敏捷姿态，并非受诅咒的狼人。"}},{"groupId":"tabletop-5e","ancestryId":"ext:57afe7767e4dc7b6","name":"妖术血裔（Hexblood · VRGR）","guideId":"t5e-hexblood","playerHint":"头冠般的角枝或异样眼瞳常让人联想到古老契约与林野秘术，但血脉印记绝不等于你效忠鬼婆或走向邪恶。可从你如何遮掩或坦然展示异征、看待誓言与代价的分寸切入。","dmHint":"外显的异样头冠或阴冷气息可能令迷信乡民多加揣测，但外人无法一眼分清其来历；切忌把妖术血裔直接当成鬼婆或默认与埃塞尔婶婶有私交，一切依实况推进。","subraceHints":{"ext:57afe7767e4dc7b6:ext-c9af80c21abc90be":"常对口头交易、隐含条款与古怪承诺格外警惕，深知便宜往往藏着后账。","ext:57afe7767e4dc7b6:ext-02de4fcfc06566d0":"习惯妖精式的礼数与隐喻，看待凡人直白的规矩时偶带几分审视或玩味。","ext:57afe7767e4dc7b6:ext-80be83cd049fbb10":"对沼泽草药、晦暗征兆与民俗忌讳颇有见识，但不必写成阴森怪人。"}},{"groupId":"tabletop-5e","ancestryId":"ext:08bc26e5f0613643","name":"吉斯泽莱人（Githzerai · MPMM）","guideId":"t5e-githzerai","playerHint":"混沌海修道院的传统讲究心智自律、节制与以意志稳住纷乱，对吉斯洋基的征服作风与夺心魔的奴役同样戒备。面对费伦的喧闹集市与直白欲望时，可以保持平和好奇或克制疏离，全看个人人设。","dmHint":"费伦常人几乎分不清吉斯泽莱人与吉斯洋基人，多会按印象混为一谈；唯有吉斯同族或精研位面学者会在谈吐与气度中起疑。切忌替玩家默认与莱埃泽尔必起死斗，交锋分寸留给互动。","subraceHints":{"ext:08bc26e5f0613643:ext-cbc93c9e5cb6d9c4":"作息与言行多带修院式的节律与条理，遇事习惯先定心神再拆解局势。","ext:08bc26e5f0613643:ext-0b67ded486f4f924":"久居派系之外，看重独立观察与实用判断，不愿被任何教条或阵营轻易归类。"}},{"groupId":"tabletop-5e","ancestryId":"ext:e9b4f23eb12f2e81","name":"影灵（Shadar-kai · MPMM）","guideId":"t5e-shadar-kai","playerHint":"堕影冥界的灰暗静寂让人容易看清尘世色彩、情绪与记忆的分量——你既可能显得淡漠克制，也可能格外珍视主物质位面的鲜活声色。是否侍奉渡鸦女王、如何对待遗物与执念皆由背景决定。","dmHint":"苍白肤色与沉冷气质容易让费伦常人误作冷面高精灵或暗影施法者；不默认角色冷酷无情，也别擅自替渡鸦女王下达任务，仅在玩家提及冥界见闻或记忆执念时自然呼应。","subraceHints":{"ext:e9b4f23eb12f2e81:ext-315248aa28783279":"对承载强烈回忆的旧物、信件与抉择余波格外留心，行事多带职责分寸。","ext:e9b4f23eb12f2e81:ext-b568f824f2e3c02e":"习惯穿梭灰暗荒原，看待生死与失落少几分惊慌，多一分冷静丈量。"}},{"groupId":"tabletop-5e","ancestryId":"ext:764d0ead40987548","name":"雅灵（Eladrin · MPMM）","guideId":"t5e-eladrin","playerHint":"情绪与四季流转相连，让你对气候、花木枯荣与场合气氛感受尤为鲜明；但季节形态是心境的映照而非失控开关，你依然掌握自己的理智与抉择。对主物质位面一成不变的日常常有新鲜打量。","dmHint":"发色、眼瞳或周身气息随季相微变会引来旁人惊叹，但常人多先将其视作奇异精灵；切忌强行按季节锁死角色情绪或替玩家切换形态，一切以玩家表达为准。","subraceHints":{"ext:764d0ead40987548:ext-7c315004f1b7f996":"气质轻快明朗，容易留意新鲜事物与谈笑生机，但不必流于轻浮。","ext:764d0ead40987548:ext-6497047d4f65c939":"锋芒鲜明、决断干脆，遇事更倾向直面破局而非迂回观望。","ext:764d0ead40987548:ext-b03087ad9e42fae0":"温和沉静，惯于缓和紧张气氛、体察旁人处境与收获分寸。","ext:764d0ead40987548:ext-e494c250a58a9f5b":"清冷内敛，言语精省，惯在喧嚣中保持抽离与审慎。"}},{"groupId":"tabletop-5e","ancestryId":"ext:dd90a66349c8c302","name":"海精灵（Sea Elf · MPMM）","guideId":"t5e-sea-elf","playerHint":"潮汐、暗流、海产与开阔洋面是许多海精灵熟悉的生活尺度，初踏内陆时对尘土、篝火烟味或陆地城邦的门禁礼数可能另有一番观察。久居海港者则深谙水手行话与商船人情。","dmHint":"在剑湾海港与渔村对海精灵并不完全陌生，内陆乡民则可能对其微带青蓝的肤色或耳鳃特征感到稀奇；可在水域、船只与天候细节上给予自然呼应，不预设其排斥陆地人。","subraceHints":{"ext:dd90a66349c8c302:ext-51ac8c070d145cd1":"熟悉深水氏族礼节、海兽动向与沉船传闻，看待陆上繁文缛节常显得直白清淡。","ext:dd90a66349c8c302:ext-415d2a17c3927795":"常年往来商埠码头，熟稔航运规矩、水手俗语与两岸人情。"}},{"groupId":"tabletop-5e","ancestryId":"ext:71b651d9d286ed6c","name":"灰矮人（Duergar · MPMM）","guideId":"t5e-duergar","playerHint":"幽暗地域严酷的劳作、防备意识与挣脱夺心魔奴役的族群记忆，让不少灰矮人看重实利、工酬清白与不欠人情；但你是否冷硬多疑或渴望新生全凭人设。见到地表开阔天光与草木时常有直观反差。","dmHint":"在剑湾地表灰矮人名声多带戒备，在复仇之炉等地下据点则易引来同族试探；但外貌绝不证明效忠哪位工头或赞同奴役，严禁替玩家默认暴戾贪婪。","subraceHints":{"ext:71b651d9d286ed6c:ext-c35c103a63409500":"已脱离地下城邦束缚，习惯靠自身手艺与警觉独行，对空头承诺少有耐心。","ext:71b651d9d286ed6c:ext-db4c509f6717c8e8":"亲历熔炉酷役或压迫，对锁链、工头威压与自由分寸往往格外敏感。"}},{"groupId":"tabletop-5e","ancestryId":"ext:5d89ba785d1130f0","name":"地底侏儒（Deep Gnome · MPMM）","guideId":"t5e-deep-gnome","playerHint":"幽暗地域的岩层矿脉、无声步法与谨言慎行是许多斯奈布力熟悉的生活经验，重视可靠同伴与实在手艺。在地表强光与喧闹市井里可能会先观察环境再开口，是否和铁手氏族有关全看背景。","dmHint":"灰岩般的肤色与干练身形在地底据点容易引起同族或灰矮人注意，但外表无法证明与铁手氏族或其他地底势力的旧识关系；地表常人多只视作少见的灰肤侏儒。","subraceHints":{"ext:5d89ba785d1130f0:ext-32bd87f04c5ce5f7":"对矿石成色、精工火药与熔炉工艺颇有眼力，讲求实效与匠人规矩。","ext:5d89ba785d1130f0:ext-0722e19ee9d05fb5":"熟悉幽暗通道、菌林征兆与藏身避险之道，习惯把退路与暗哨先摸清楚。"}},{"groupId":"tabletop-5e","ancestryId":"ext:e2adafcfb9f39e65","name":"费尔伯格人（Firbolg · MPMM）","guideId":"t5e-firbolg","playerHint":"许多费尔伯格人熟悉深林步调、节制取用自然与低调照看林地，对人类城邦的姓名头衔、地契围墙与铺张排场可能觉得有趣或费解。温和并非软弱，捍卫底线或入世历练的姿态皆由人设决定。","dmHint":"高大宽厚、带淡淡自然气息的外表常让林地德鲁伊亲近、让城里人好奇；切忌把所有费尔伯格人都写成迟钝憨厚的守林人，交涉与智慧按角色实际表现裁定。","subraceHints":{"ext:e2adafcfb9f39e65:ext-37772f2ad763a919":"留心林木失衡与兽群异动，习惯在不惊动众人的情况下先看清全貌。","ext:e2adafcfb9f39e65:ext-47c1aea9ab2dd49e":"久居尘嚣之外，对货币讲价与城邦称谓往往少些拘束、多些朴素直白。"}},{"groupId":"tabletop-5e","ancestryId":"ext:9210656e3badf1e1","name":"蛇人（Yuan-ti · MPMM）","guideId":"t5e-yuan-ti","playerHint":"理性克制、擅长衡量利弊与隐藏细微蛇裔特征，是不少蛇人习惯的处世底色；但这绝不意味着你没有感情、必定冷血或效忠蛇神。可从如何拿捏伪装分寸、看待凡人情绪起伏切入。","dmHint":"混血蛇人在细看前往往与常人无异，未暴露鳞片、竖瞳或毒雾手段前，NPC 不应凭空识破；即便身份揭露，也按角色当下的言行与立功表现反应，严禁强行定性为邪恶反派。","subraceHints":{"ext:9210656e3badf1e1:ext-e9e859bb87f9991e":"更习惯混迹人类城镇与商旅之间，懂得用寻常礼节与克制措辞避开多余打量。","ext:9210656e3badf1e1:ext-a92dd028f0302a21":"对古老仪轨、毒物与奥术传承多有见闻，具体信仰与善恶取向仍由玩家掌控。"}},{"groupId":"tabletop-5e","ancestryId":"ext:87feded1c1d95914","name":"肯库鸦人（Kenku · MPMM）","guideId":"t5e-kenku","playerHint":"敏锐的听觉与记忆力让你习惯留意口音、脚步、暗语与纸面细节，偶会借重现听过的语调、声响来传达意思或增添表达层次；不必强迫自己只能结巴拼词，正常顺畅沟通完全可行，以你习惯的扮演方式为准。","dmHint":"鸦首羽翼的身影在剑湾城市暗巷与港口不算绝无仅有，旁人常对其拟声本事感到惊讶或戒备；切忌把肯库人默认成没主见的跟屁虫小偷，也不强制代写怪异语音。","subraceHints":{"ext:87feded1c1d95914:ext-af38290ec2456761":"熟悉市井暗语、门锁声响与街头风声，擅长从只言片语里拼出真相。","ext:87feded1c1d95914:ext-92ce4414b1873b6b":"偏爱抄录账册、地图与异闻细节，辨认笔迹真伪和记诵口信格外在行。"}},{"groupId":"tabletop-5e","ancestryId":"ext:eb5ad47ee0ace5a6","name":"梭螺鱼人（Triton · MPMM）","guideId":"t5e-triton","playerHint":"深海防线与古老海国礼节让许多梭螺鱼人习惯郑重称呼、直陈责任与讲求体面，初到陆地时常对浅水、干风、陆地爵位和市井讨价还价产生文化错位。可以端方庄重，也可以随和好奇，不必演成目中无人的蠢贵族。","dmHint":"青蓝鳞肤与带蹼指掌在剑湾内陆极少见，海港水手或许听过几句深海守卫的传闻；可自然呈现陆地风俗与深海常识的趣味反差，但别替角色强加傲慢台词。","subraceHints":{"ext:eb5ad47ee0ace5a6:ext-c7b0f28082f86073":"习惯以正式礼节与清晰职责待人，看待陆上混乱局势时常带几分审度与担当。","ext:eb5ad47ee0ace5a6:ext-55d19d15a085ddaa":"更重实际勘察与解决眼前威胁，对陆地城镇的新奇风物保持务实观察。"}},{"groupId":"tabletop-5e","ancestryId":"ext:3eda35febd0dc47d","name":"米诺陶牛头人（Minotaur · MPMM）","guideId":"t5e-minotaur","playerHint":"高大身躯、双角与极佳的方向感让你在迷宫、巷道与甲板上都很有空间把握，也常在进出矮门、选座或擦身人群时多留一份分寸。直率豪爽还是沉稳寡言全由人设决定，不必套用暴躁蛮牛模板。","dmHint":"牛首巨角在剑湾十分显眼，容易让陌生人先评估其压迫感，但同样有人在商船与佣兵团见过米诺陶；可自然照顾地形方位与门框空间细节，不默认其冲动易怒。","subraceHints":{"ext:3eda35febd0dc47d:ext-a5827f2a0d3bcb1f":"熟悉近身搏斗的步距与场势，讲究正面交锋的痛快与分寸。","ext:3eda35febd0dc47d:ext-212302441af1920a":"习惯风浪甲板与辨认航向，看待旅途分工与同舟共济格外实在。"}},{"groupId":"tabletop-5e","ancestryId":"ext:73ea90c78707d301","name":"纯血兽人（Orc · 2024/MPMM）","guideId":"t5e-orc","playerHint":"强健体魄、行动力与直白重诺的处事方式常是许多兽人旅者熟悉的底色；在剑湾，你如何面对外界关于北方部族的旧印象、重视荣誉还是实用生计全凭人设。严禁把纯血兽人写成只会咆哮掠夺的脸谱反派。","dmHint":"剑湾乡民或卫兵初见纯血兽人可能先起戒心，但佣兵团与商港也认实力与信誉；须按角色当下的态度、举止与立场回应，不强制安排敌视冲突或替角色预设鲁莽言行。","subraceHints":{"ext:73ea90c78707d301:ext-7702b7049dca1517":"熟悉行伍契约、赏金规矩与战地分工，谈条件直接利落、看重兑现。","ext:73ea90c78707d301:ext-829fda92b9bd5eca":"惯于独行荒野与严寒北地，习惯把补给、火种和退路打点在自己手里。"}},{"groupId":"tabletop-5e","ancestryId":"dnd5e_locathah","name":"洛卡鱼人","guideId":"t5e-locathah","playerHint":"水栖身躯与定时补水的需求让你对溪流、水井、雨天和干热天气格外敏锐，随身水袋与歇脚选址都是很真实的扮演细节。出身水下聚落使你对陆上火源、干燥食物与陆路行商常有新鲜视角。","dmHint":"在剑湾内陆几乎无人见过洛卡鱼人，旁人多会惊奇于其鱼鳞鳃裂并留意其补水习惯；补水安排以自然实用为原则（水袋、溪流、营地水盆即可），不必借此反复刁难卡关。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"dnd5e_grung","name":"格朗蛙人","guideId":"t5e-grung","playerHint":"小巧跃动、亲水习性与带毒皮肤带来独特的社交距离感——握手、递物、浸水休整与借高处落脚都很容易演出特色。色彩与族群阶序只作背景参考，不必强套狂妄好战或听不懂人话的刻板印象。","dmHint":"鲜亮蛙裔在剑湾极为罕见，NPC 易先惊讶于其小体型与弹跳力；仅在确实发生直接肌肤触碰或经玩家声明涂毒时才按规则裁定体毒，日常交谈不必人人见了就躲或强行中毒。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_human_2024","name":"人类（桌面2024）","guideId":"core-human","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_elf_pallid","name":"苍白精灵（怀尔德蒙特）","guideId":"t5e-pallid-elf","playerHint":"苍白肌肤与偏向内省、细察微末的感知，让你在打量人群表情、旧物痕迹与隐秘线索时常别有眼光。源自怀尔德蒙特跨界设定，不自动知晓费伦本地势力与历史，以你自设的旅途来历为准。","dmHint":"剑湾居民多先将其看作肤色格外苍白的奇异精灵，并不认识怀尔德蒙特或其原生月神传统；可自然回应其沉静观察力，不替玩家预设羞怯或疏离性格。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_halfelf_aquatic","name":"海半精灵（剑湾指南）","guideId":"t5e-half-elf-aquatic","playerHint":"兼有半精灵在两族间的灵活视角与亲水血脉的舒展感，对潮声、船舷平衡、海味食物和岸边气候格外熟稔。是否成长于剑湾渔港或内陆河镇全由玩家决定，不必强行绑定水手身份。","dmHint":"在剑湾沿岸与普通半精灵并无太大隔阂，只在涉水、谈及海事或显露游泳身手时透出几分异于常人的从容；同样不预设身份焦虑或固定脾性。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_halfling_lotusden","name":"莲谷半身人（怀尔德蒙特）","guideId":"t5e-lotusden-halfling","playerHint":"熟悉林莽藤蔓、泥土气味与借草木掩护的乡野生活，看待人烟稠密的石砌城邦时常带着几分对草木生机的怀念或审视。源自怀尔德蒙特跨界背景，不自动熟知费伦各地掌故，以玩家人设为先。","dmHint":"剑湾常人多视其为亲近自然的林间半身人，并不知晓莲谷林地的原生世界来历；可在穿过灌木、辨识草药或林野扎营时留出自然细节，不强套朴拙憨厚模板。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_baalzebul","name":"巴尔泽布提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_dispater","name":"迪斯帕特提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_fierna","name":"菲尔娜提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_levistus","name":"莱维斯图斯提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_mammon","name":"玛门提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_2024_abyssal","name":"深渊血统提夫林（桌面2024）","guideId":"t5e-tiefling-planar","playerHint":"角、尾与异界血脉印记同样带来穿戴改制、起名寄托与旁人目光等生活细节，只是体内流淌的并非寻常炼狱火脉，对寒毒、幽冥或异界气息的体感与常见提夫林略有不同。血统不决定善恶，玩家人设优先。","dmHint":"剑湾常人只能看见角尾等提夫林外貌，无法一眼分辨其深渊或冥界血统，更不能借此推断其阵营与信仰；依当下言行与剧情推进反应，不凭空增加迫害桥段。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_2024_chthonic","name":"冥界血统提夫林（桌面2024）","guideId":"t5e-tiefling-planar","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"dnd5e_gem_dragonborn","name":"宝石龙裔（桌面血统）","guideId":"t5e-gem-dragonborn","playerHint":"带晶石光泽的鳞片与静默心念感应，让你在人群中既保有龙裔看重体面与信诺的仪态，也习惯以细微精神共鸣体察周遭氛围。是否出身偏远氏族或久历四方皆由背景决定，不必强行演成高冷玄学家。","dmHint":"带宝石微光的龙裔在费伦极为罕见，旁人多先惊奇于其鳞色与偶发的心念传音；切忌将其与五色/金属龙裔阵营刻板印象混为一谈，也不默认其通晓夺心魔或星界机密。","subraceHints":{"sub_db_gem_amethyst":"紫晶鳞光常带沉静思辨的质感，对魔网或位面奇景可能多一分探究兴致。","sub_db_gem_crystal":"明澈鳞泽易显温和通透，注重清白直率的交流，但脾性仍由玩家自定。","sub_db_gem_emerald":"翠鳞常伴敏锐警觉，习惯留心传闻细节与暗处动向，不轻信表面说辞。","sub_db_gem_sapphire":"深蓝鳞甲自带纪律与阵势感，对战术布置与信诺兑现颇为讲究。","sub_db_gem_topaz":"琥珀金鳞偶带枯荣更替的冷静眼光，看待生老聚散常少几分虚饰。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:fe398e1a1c2852a2","name":"星界精灵（Astral Elf · AAG）","guideId":"sjp-astral-elf","playerHint":"久居银海星界让人对年岁流逝、引力方向与地上尘土常怀奇异距离感，重回主物质位面时，季节更替、雨雪与凡人仓促的一生都可能引发感触。跨界来客不自动知晓费伦本地势力与历史，以玩家设定为准。","dmHint":"剑湾常人多视其为气质格外清远的高精灵，并不知晓星界魔法船与银海旧事；仅在角色谈及星海航行或施展星光步时显出异域反差，不替玩家默认傲慢或厌世。","subraceHints":{"ext:fe398e1a1c2852a2:ext-0faa377ed4e5439d":"熟悉星港交易、星舰规矩与各族奇风，对不同世界的风俗往往抱持见怪不怪的好奇。","ext:fe398e1a1c2852a2:ext-0706c21e7a73d60e":"久居近乎停滞的星海，对大地上的衰老、饥饿与烟火日常容易生出新鲜或感慨。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:f6f50d9b1939edaa","name":"自动人偶（Autognome · AAG）","guideId":"sjp-autognome","playerHint":"发条齿轮与侏儒巧思造就了你的小巧身躯，不必吃睡、可用工具检修的日常让你看待伤痛、保养与“像不像活人”自有角度。不必强装呆板机器人，你的幽默、执念与感情温度全由人设决定；跨界出身不自动知晓费伦。","dmHint":"在剑湾多会被误认作精密炼金玩具、岩侏儒新作或失控构装体，工匠与法师往往最感兴趣；按独立有意志的同伴对待，不剥夺其自主判断，也不与普通侏儒或艾伯伦机关人混同。","subraceHints":{"ext:f6f50d9b1939edaa:ext-8c43c9cc3ae10f66":"保留着精工造物的条理习惯，对机括磨损、油润保养和造物者旧训常有念想。","ext:f6f50d9b1939edaa:ext-0a339b30bb16f37d":"远离原本的星界航船与指令，对自己该如何选择道路和结交活人伙伴格外在意。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:1fd9fa47cf052108","name":"螳螂人（Thri-kreen · AAG）","guideId":"sjp-thri-kreen","playerHint":"四臂、变色甲壳、不眠习性与心灵感应让你看待分工、交流与夜晚守望都和两臂睡眠的凡人截然不同。可以直白务实，也可以仔细体察同伴习惯；跨界或异域出身时不自动熟悉费伦礼俗与地名。","dmHint":"巨大的虫裔轮廓在剑湾极易引发初见惊愕或误作怪物，NPC 往往需要通过其克制举止与无声传意才逐步放下戒心；切忌将其演成只懂狩猎的冷酷虫怪，亦不额外凭空赋予多余动作数。","subraceHints":{"ext:1fd9fa47cf052108:ext-65273af4497f2460":"熟悉星海航行与多族共处，更懂得如何放缓动作、用简明心念避免吓到凡人。","ext:1fd9fa47cf052108:ext-fccbaf043da72d9d":"重小队照应与资源节用，看待同伴常像看待并肩求生的猎群成员。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:ef1c9e2f37ae29f8","name":"流浆体（Plasmoid · AAG）","guideId":"sjp-plasmoid","playerHint":"无骨柔韧的胶质躯体让你对衣甲、门缝、容器与“维持人形礼节”有着独一无二的体验——有时捏出礼貌笑脸或手脚只是为了方便和陆地人相处。跨界来客不自动知晓费伦，脾性好奇还是沉稳全由玩家决定。","dmHint":"在剑湾常人眼中酷似活体软泥怪或炼金失控产物，初见多会大吃一惊甚至误以为敌；只要角色展露理智与交流意愿，即可转向好奇或审慎试探，不默认一见就开战。","subraceHints":{"ext:ef1c9e2f37ae29f8:ext-469694bf63021b68":"习惯随环境调整形体与通行方式，对凡人拘泥于门窗阶梯的举动偶觉有趣。","ext:ef1c9e2f37ae29f8:ext-4229732678b3f4a1":"带着实验室或奇异诞生的记忆碎片，对魔药、器皿与自我来历常多一分关注。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:430a2f1b99338a6a","name":"吉夫河马人（Giff · AAG）","guideId":"sjp-giff","playerHint":"许多吉夫河马人讲究军旅礼节、体面称谓、火药烟硝与说到做到的派头，体格敦实却往往待人郑重。是否酷爱火器与军功、或者厌倦军团做派全由玩家人设决定；作为星界来客不自动熟知费伦。","dmHint":"高大河马人与火枪做派在剑湾极为罕见，旁人多先惊叹其块头与异域礼数；可自然承接其对体面、军纪或火药工坊的兴致，切忌演成盲目炫耀武力的滑稽丑角。","subraceHints":{"ext:430a2f1b99338a6a:ext-7bdac805c2f06885":"习惯按军阶、补给与火力配比看局势，谈起炮术和旧战友时格外认真。","ext:430a2f1b99338a6a:ext-94302a6929390fac":"重探险见闻与社交体面，对剑湾各地特产、古迹和礼仪多怀兴致。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:6366b2c4b11af46f","name":"鼯猴人（Hadozee · AAG）","guideId":"sjp-hadozee","playerHint":"攀爬桅杆、借翼膜滑翔与灵巧双足的生活习惯，让你对高台、索具、风向与开阔甲板格外亲切，初到平地城邦时常会顺眼寻找落脚的高处。源自星界航海设定，不自动知晓费伦掌故，性格由人设主导。","dmHint":"带皮膜的灵长类水手在剑湾商港少见但容易让人联想到远洋奇旅；可在攀援、高地落位与绳索操作中顺手带出其身手优势，不预设固定口音或奴役苦情史。","subraceHints":{"ext:6366b2c4b11af46f:ext-6211bce70d7884f1":"熟悉船舱秩序、风帆绳结与轮值默契，遇事讲求手脚利落和互相搭把手。","ext:6366b2c4b11af46f:ext-259dc411d36852f8":"习惯林冠与崖壁视野，总爱先占高处看清地形再决定落脚路线。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:23886efda22f6ba1","name":"龙纹家族裔（Dragonmarked · ERLW）","guideId":"sjp-dragonmarked","playerHint":"身上流转的魔法龙纹曾代表商行传承、专业信誉或家族约束，如今身处费伦，外人认不得纹章来头，这反倒让你能重新掂量手艺与自由的分量。作为艾伯伦跨界来客，不自动知晓剑湾势力与旧闻。","dmHint":"剑湾居民看不懂艾伯伦龙纹商行的政治含义，若见到龙纹外露多半误作奇异奥术刺青或神赐印记；不凭空替角色引入艾伯伦追兵，仅按其实际展现的技艺与言行互动。","subraceHints":{"ext:23886efda22f6ba1:ext-9336cdf590a36b3b":"习惯把线索查核、哨位布防与委托明细盯得滴水不漏。","ext:23886efda22f6ba1:ext-b3e6a8f9f9f2e67c":"或熟稔诊治分寸与照料伤患，或精于舞台门道、消息流转与隐蔽行事。","ext:23886efda22f6ba1:ext-7d32877869542764":"对天气变幻、航程交通与快步赶路有职业般的直觉与讲究。"}},{"groupId":"setting-crossovers","ancestryId":"ext:3949efc8e20625d4","name":"狮人（Leonin · MOT）","guideId":"cross-leonin","playerHint":"许多狮人习惯重实绩、护短照应同行者、对虚言神谕保持审慎，站姿与言语常带坦然分量；但你同样可以温和寡言或热衷城邦学问。作为跨界旅人，不自动知晓费伦诸神与城邦旧怨。","dmHint":"狮首威仪在剑湾颇具震撼力，常人易先联想到异域猛士或远方兽裔；NPC 不认得塞洛斯诸神与猎群传统，切忌把狮人写成逢神必骂的刻板狂士。","subraceHints":{"ext:3949efc8e20625d4:ext-301fca9cb3374c98":"看重同伴默契、分担风险与坦荡担当，习惯先把身边人护在视线之内。","ext:3949efc8e20625d4:ext-6c5e5d66ab4be06d":"习惯凭个人信诺与本事立身，不愿依赖权势或空头名号。"}},{"groupId":"setting-crossovers","ancestryId":"ext:40b08e6ac9bd7ab7","name":"象人（Loxodon · GGR）","guideId":"cross-loxodon","playerHint":"厚重身姿、敏锐嗅觉与灵巧象鼻让你对器物分量、建筑稳固和人情冷暖都有踏实体感，许多象人重社区情谊、契约诚信与稳妥步骤，但并不限于沉闷老实。跨界来客不自动熟知费伦本地势力。","dmHint":"高大象首旅者在剑湾极为稀罕，起居空间、座椅承重与象鼻拿取小物的动作都很适合自然入戏；当地人不知拉尼卡公会背景，切忌一律写成慢声讲大道理的布道者。","subraceHints":{"ext:40b08e6ac9bd7ab7:ext-fe2ad13b766384ad":"对石工结构、手感成色与长久耐用之物怀有由衷欣赏，做事喜一步一个脚印。","ext:40b08e6ac9bd7ab7:ext-37719789020812ce":"看重群体秩序与互助守望，面对失序与欺弱时更愿站出来稳住局面。"}},{"groupId":"setting-crossovers","ancestryId":"ext:0e9b57bca6b6de61","name":"维达肯人（Vedalken · GGR）","guideId":"cross-vedalken","playerHint":"习惯拆解因果、留心细部瑕疵与探寻更佳解法，让不少维达肯人显得冷静专注；但追求精进不等于冷漠无情，你依然可以风趣、体贴或为同伴打破成规。作为跨界来客，不自动知晓费伦常识与魔网学派。","dmHint":"蓝肤无耳廓的高挑外貌在剑湾极少见，常人多先误作奇异水裔或异界学者；NPC 不知拉尼卡或卡拉德许来历，别把角色演成不会变通的冷冰冰算盘。","subraceHints":{"ext:0e9b57bca6b6de61:ext-303d4668c5cf3099":"遇到陌生魔法或地方习俗时，习惯先观察记录、归纳规律再下结论。","ext:0e9b57bca6b6de61:ext-6fa68f3e67983a65":"看工具、门锁与机关时眼光挑剔，总忍不住琢磨怎样改得更顺手耐用。"}},{"groupId":"setting-crossovers","ancestryId":"ext:49ba6bc90e48acbc","name":"析米克混血（Simic Hybrid · GGR）","guideId":"cross-simic-hybrid","playerHint":"身上嵌合的翼膜、甲壳或附肢改变了你的日常穿戴与行动方式，也让你对“身体边界与适应变化”有着亲身体会。你对改造抱持自豪、淡然还是审慎皆由人设决定；跨界出身不自动知晓费伦。","dmHint":"显眼的异化器官在剑湾容易引来惊疑，旁人可能误以为是奇怪诅咒、炼金事故或变异怪兽；须以角色言行而非外貌定其善恶，当地人并不知晓析米克联合会。","subraceHints":{"ext:49ba6bc90e48acbc:ext-af96ebbd5b95c29e":"习惯借高处墙面与气流通行，日常衣袍往往需要留出伸展余地。","ext:49ba6bc90e48acbc:ext-215825ab99ab45f1":"厚实甲壳或体腺带来实在的防御直觉，在近身冲撞与恶劣环境中更显耐受。"}},{"groupId":"setting-crossovers","ancestryId":"ext:638deee4dabed11f","name":"肯德人（Kender · DSDQ）","guideId":"cross-kender","playerHint":"对未知角落、异乡趣闻与稀奇小玩意儿怀有天然兴致，面对险境时也常比旁人少几分畏缩；注意尊重同伴财物边界，可把好奇心演在探索、见闻与机灵应急上，而非故意惹烦队友。跨界出身不自动知晓费伦。","dmHint":"剑湾常人初见多视其为格外轻灵、眼神发亮的半身人或异乡少年，不认识龙枪世界来历；切忌替玩家强行安排“顺手牵羊惹祸”的桥段，应急小物须按场景合理裁定。","subraceHints":{"ext:638deee4dabed11f:ext-332223784865cc9e":"随身杂物袋里总攒着些旅途零碎，遇上陌生机关或古怪习俗时兴致格外高。","ext:638deee4dabed11f:ext-5edb978700bf4bda":"面对怪兽威压与险路时不易腿软，往往能把紧绷气氛带活几分。"}},{"groupId":"setting-crossovers","ancestryId":"ext:07f7e21b68986968","name":"维丹人（Verdan · Acq Inc.）","guideId":"cross-verdan","playerHint":"年轻而仍在变化的血脉让不少维丹人对新鲜地方、新口味与新交情抱持敞开的好奇，偶有心念传意也让沟通多一层灵巧。不必硬演成天真傻白甜，机敏务实或审慎观望同样自然；跨界背景不自动熟知费伦旧史。","dmHint":"剑湾常人很少分清维丹人与俊秀些的异色地精或小精灵，初见偶有好奇打量；按其当下体型、礼貌与言行回应，不套用寻常地精营地的敌对印象。","subraceHints":{"ext:07f7e21b68986968:ext-1eac08eff7002517":"小巧身段看世事带着初入广袤天地的新鲜感，灵活敏捷且善察人意。","ext:07f7e21b68986968:ext-c1642f74dac72d95":"拔节成长后更能从容适应不同人群，仍保有对异域见闻的敏锐兴致。"}},{"groupId":"setting-crossovers","ancestryId":"ext:4f738972d339f879","name":"以太裔（Aetherborn · MTG 卡拉德许）","guideId":"cross-aetherborn","playerHint":"由流光以太凝成的身躯虽不长久，却让你对美酒、乐曲、华服、情谊与眼下每一刻的重量有极鲜明的感受；你也可以活得冷静节制、专注于某桩未竟心愿。作为跨界来客，不自动知晓费伦风物与神祇。","dmHint":"周身隐现微光与雾纹的身影在剑湾极为罕见，常人可能误作精怪、元素化身或高阶奥术造物；切忌把以太裔一律写成纵情声色的享乐模板，当地人也不知卡拉德许以太工艺。","subraceHints":{"ext:4f738972d339f879:ext-0cdf7bb5a8ebdbe9":"看重相聚的体面、谈吐韵致与鲜活体验，不喜把日子浪费在无谓内耗上。","ext:4f738972d339f879:ext-6bb906407b35b7d7":"身负罕见汲取天赋，面对生机与代价的取舍往往多一分深沉与自持。"}},{"groupId":"setting-crossovers","ancestryId":"ext:7d39dd029fe94ff5","name":"科尔族（Kor · MTG 赞迪卡）","guideId":"cross-kor","playerHint":"游牧迁徙、钩索绝壁与轻装简行是许多科尔旅者熟悉的日常，面对高崖废墟常先看绳索落点，待人接物往往沉静少虚文。作为赞迪卡跨界旅人，不自动知晓费伦古史与城邦规矩，以你自设经历为先。","dmHint":"苍白肤色与脸颊短须在剑湾不多见，常人多先将其视作远方异域游侠；可在攀爬、索具和遗迹地形上给予自然发挥空间，不默认其寡言冷漠或懂费伦古遗迹文字。","subraceHints":{"ext:7d39dd029fe94ff5:ext-c4380ef9d166de31":"习惯随身备好绳索抓钩，看断桥峡谷时眼里自然浮出落脚路线。","ext:7d39dd029fe94ff5:ext-349b60a33b954d76":"擅长留心机关石纹与险地征兆，探查古迹时步调稳健沉着。"}},{"groupId":"setting-crossovers","ancestryId":"ext:1f586c89a78eef22","name":"阿芒凯纳迦（Naga · MTG 阿芒凯）","guideId":"cross-amonkhet-naga","playerHint":"人首蛇身的体态让你在行进、盘坐、衣饰与高低地形上都有鲜明实感，许多阿芒凯纳迦熟悉神殿仪轨、清晰礼序与冷静思辨。作为跨界来客，不自动知晓费伦诸神与蛇人旧怨，具体信仰与性情由人设决定。","dmHint":"蛇身行者在剑湾极易引人侧目，乡民可能将其与传闻中的蛇怪或异界魔物混淆；只要言行平和，即可转为惊奇或试探交涉，切忌将其与费伦蛇人（Yuan-ti）或怪物数据混为一谈。","subraceHints":{"ext:1f586c89a78eef22:ext-d9d5b55b37b4e841":"举止常带仪轨般的克制与审慎，看待神殿、碑铭与魔法波动颇有耐性。","ext:1f586c89a78eef22:ext-0aaf87e5fc6ecf62":"更重护卫站位与近身压制，面对威胁时沉稳果断。"}},{"groupId":"third-party","ancestryId":"ext:3f3130714c75e172","name":"堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）","guideId":"tp-gh-seraph-fiend","playerHint":"身上背负着高位圣辉或暗渊烙印的回响，让你对誓言、代价与旁人审视格外敏感；但不必把角色固定成沉溺痛苦的苦情反英雄，克制自持、务实求生或另寻出路同样成立。跨界出身时不自动熟知费伦教会格局。","dmHint":"未展露异象前多可按寻常异貌凡人相处；一旦显现折翼或魔印，旁人会依自身立场惊惧或敬畏。注意不自动赋予高阶神魔特权或强行推进异化剧情，一切按实况裁定。","subraceHints":{"ext:3f3130714c75e172:ext-d7d0e70821cb36e5":"残存圣洁威仪与尘世挣扎并存，看待律法与救赎常有自己严苛或清醒的尺度。","ext:3f3130714c75e172:ext-3d57df30103cabfb":"烙印常招猜忌，但血脉代价不决定善恶，如何驾驭这股力量全看玩家选择。"}},{"groupId":"third-party","ancestryId":"ext:530864125df32c03","name":"换生灵人偶（Wechselkind · Grim Hollow）","guideId":"tp-gh-wechselkind","playerHint":"在凡人外观之下藏着瓷木构装的本质，让你对模仿人类起居、掩饰细微破绽与“什么才算真正的家人和自我”常有独特感悟。不必写成阴森怪异的恐怖娃娃，温暖、机敏或静默皆可；跨界背景不自动知晓费伦。","dmHint":"伪装未破前，NPC 只能将其视作寻常人类孩童或瘦小少年，严禁凭后台设定直接识破；即便展露构装本质，反应亦依交情与场势而定，不套用无限免疫或自动换族效果。","subraceHints":{"ext:530864125df32c03:ext-561bb0fd9cdcaed9":"举止精致得体，细微处偶显过度工整或怕磕碰的习惯，暗藏惊人韧性。","ext:530864125df32c03:ext-05aa74ba4464aeb6":"带着老林木质般的朴实沉稳，对草木、刻刀或童话般的古老规矩偶有共鸣。"}},{"groupId":"third-party","ancestryId":"ext:4f6816a5f42db0b8","name":"离体幽魂裔（Disembodied · Grim Hollow）","guideId":"tp-gh-disembodied","playerHint":"半步滞留以太边界让你对触感、重量、门锁阻隔与喧嚣人间常有一层轻淡疏离，偶会更珍视能切实握住的人与物。跨界出身不自动知晓费伦，脾性可以温和幽默而不必永远阴郁沉重。","dmHint":"略显虚淡的轮廓或微凉气息容易让敏感者起疑，但未显露虚化前常人多半只觉得其气质古怪；半虚化按能力时机裁定，不自动绕过剧情门控或深影诅咒。","subraceHints":{"ext:4f6816a5f42db0b8:ext-a0845ee32e6d6b3d":"常留意常人看不见的细微波动与空间缝隙，观察角度往往别出心裁。","ext:4f6816a5f42db0b8:ext-e52189320475f518":"步履无声、存在感偏轻，在幽暗或雾气弥漫的环境中反倒自在从容。"}},{"groupId":"third-party","ancestryId":"ext:2f54ef85e171ca09","name":"林野兽灵裔（Humblewood 鸟/狐/鹿裔）","guideId":"tp-humblewood-kin","playerHint":"源自林野世界的兽灵与羽族背景，让你熟悉林梢栖居、林地集镇的邻里互助与敏锐自然感官。初踏剑湾大城时，石砌街道与陌生风俗很适合作为观察切口；跨界来客不自动知晓费伦地理与势力。","dmHint":"剑湾居民并不知晓《谦卑之林》原生世界，初见多将其视作罕见的林地兽裔或异乡旅者；按角色实际举止回应，切忌把兽面外形简单归为野兽或套用童话式幼稚口吻。","subraceHints":{"ext:2f54ef85e171ca09:ext-f987cb63d9a4d387":"耳目灵通、善察人心破绽与暗处线索，聪明不一定等于油滑狡诈。","ext:2f54ef85e171ca09:ext-cacaeeba7c400098":"步履沉稳、看重照应与耐力，在荒野行路与稳住人心上颇有章法。","ext:2f54ef85e171ca09:ext-643c33622332d0e1":"目光锐利、习惯抢占高枝视野，行动干脆且留心风势与远方动静。"}},{"groupId":"third-party","ancestryId":"ext:eb4aca2da3966312","name":"发条偶人（Geppettin · Valda’s）","guideId":"tp-valdas-geppettin","playerHint":"小巧玩偶身躯与构装本质带来极有反差感的生活细节——借货架藏身、修补缝线或瓷面、看待人类对待“器物”与“同伴”的差别。不必硬演幼稚童声，老练沉稳的偶人同样极有味道；跨界出身不自动熟知费伦。","dmHint":"不动时几乎与普通人偶无异，一旦开口行走极易令剑湾常人惊呼见奇；须把其当作有独立思想的冒险者对待，不随意将其视作可被别人揣进兜里的无主物件。","subraceHints":{"ext:eb4aca2da3966312:ext-c327aa9fa0a61fa0":"外表精致考究，日常打理与仪表细节往往格外利落。","ext:eb4aca2da3966312:ext-458e019edfac7b47":"轻软耐摔、易让人放松防备，钻缝探路与扮作旧玩偶格外自然。","ext:eb4aca2da3966312:ext-0ad46186c2aec510":"木构结实、工匠气息鲜明，对木艺修补与守夜戒备颇有心得。"}},{"groupId":"azeroth","ancestryId":"wow_dracthyr","name":"龙希尔（Dracthyr · D&D×WoW）","guideId":"azeroth-dracthyr","playerHint":"兼具修长龙姿与类人幻容，让你在日常交际与危机展翼之间自如拿捏分寸；熟悉军团分工、元素气息与苏醒后重新认识世界的新鲜感。作为艾泽拉斯来客，不自动知晓费伦诸神、城邦与夺心魔旧史。","dmHint":"处于幻容时剑湾常人仅觉其带有细微龙鳞异貌，展开原生龙姿则会引发明显惊奇或戒备；注意幻容与原生切换不变更种族本质，当地人不认识艾泽拉斯龙眠或守护巨龙。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_draenei","name":"德莱尼（Draenei · D&D×WoW）","guideId":"azeroth-draenei","playerHint":"蹄足、额板、尾饰与跨越星海漫长流亡的族群记忆，让不少德莱尼自带沉静礼数、工匠晶艺眼光与长远耐心；但你个人是虔诚、务实还是厌倦旧训全由人设决定。作为艾泽拉斯来客，不自动熟知费伦常识。","dmHint":"高大蓝紫肤色与蹄尾在剑湾极为少见，乡民初见偶尔会误认作奇异提夫林或异界巨族，但谈吐举止很快会显出不同；NPC 并不知晓圣光纳鲁或艾瑞达往事，仅按现场言行互动。","subraceHints":{"wow_sub_draenei_std":"常带沉稳周全的流亡者礼仪，重修补、照料与在陌生土地上站稳脚跟。","wow_sub_lightforged":"言行多具长年征战淬炼出的刚毅与纪律，对邪祟戒心极强，但仍保留自主判断。","wow_sub_krokul":"历尽沧桑后更重实用生存与隐忍机变，少信华丽空话、看重实在交付。","wow_sub_manari":"背负沉重旧罪与外人猜疑，更明白克制与自证的分量，具体悔悟方式由玩家决定。"}},{"groupId":"azeroth","ancestryId":"wow_dwarf","name":"矮人（艾泽拉斯）","guideId":"azeroth-dwarf","playerHint":"熔炉工艺、探险考古兴致、山岭步履与直爽酒桌情谊常是艾泽拉斯矮人熟悉的日常，但也绝不限于粗豪豪饮；身为艾泽拉斯来客，你对费伦的矮人氏族、诸神和地名并不自动知晓，可把对比两地酿酒与石工当成有趣切口。","dmHint":"剑湾本地人初见多直接将其认作寻常盾矮人或金矮人，直到聊起铁炉堡、泰坦遗迹等陌生名号才发觉来历有异；切忌强加苏格兰口音式固定腔调或嗜酒刻板人设。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_earthen","name":"土灵（Earthen · D&D×WoW）","guideId":"azeroth-earthen","playerHint":"嵌着晶矿的石质躯体与古老职责记忆，让你看待饮食（摄取矿物）、时间、工匠秩序与“摆脱既定指令”常有独特体会。作为艾泽拉斯跨界来客，不自动熟知费伦历史，性格可以温润好奇而非僵硬石人。","dmHint":"覆石带晶的矮壮身影在剑湾极易引人驻足，矮人工匠或学者可能会对其矿石肌理格外好奇；注意不要将其与寻常费伦矮人或石魔像混为一谈，当地人亦不知泰坦或艾泽里特。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_elf","name":"精灵（艾泽拉斯）","guideId":"azeroth-elf","playerHint":"悠长岁月与对自然、奥术或星夜的深厚浸润，让你看待魔法流向、古迹兴衰与礼节称谓有着艾泽拉斯式的分寸；初来费伦时，此地魔网与密斯特拉体系对你而言是陌生而值得观察的新事物，性格全凭自设。","dmHint":"剑湾常人多先将其归作各色异域精灵（甚至把暗夜或夜之子误作卓尔或奇异林精），并不认得奎尔萨拉斯、卡多雷等故土名号；仅依据外貌与当下谈吐反应，不替玩家默认高傲或排外。","subraceHints":{"wow_sub_night_elf":"多习惯月夜作息、林野静行与长远守望，对喧闹石城与鲁莽施法常有自己的观察。","wow_sub_blood_elf":"讲究仪表体面与魔力感知，历经过繁华与失落后，对自保、技艺与骄傲的分寸体会尤深。","wow_sub_high_elf":"重传统体面、学术克制与漫长游历见闻，常习惯在异族城邦间保持清醒礼数。","wow_sub_void_elf":"时常与低语和边缘力量保持克制距离，深知心智边界的可贵，但不代表阴郁失控。","wow_sub_nightborne":"自带古老奥术城邦的考究眼光，对新奇饮食、天空星辰与外界世俗生活常怀新鲜感。"}},{"groupId":"azeroth","ancestryId":"wow_forsaken","name":"被遗忘者（Forsaken · D&D×WoW）","guideId":"azeroth-forsaken","playerHint":"脱离亡灵天灾掌控、重新夺回自由意志的经历，让你对“活着、自主与不再受人摆布”有着极清醒的分量；无需饮食睡眠的日常带来冷峻或黑色幽默视角，但不必默认阴毒残忍。跨界出身不自动知晓费伦。","dmHint":"明显的不死特征在剑湾极易引发惊恐或牧师戒备，角色若裹袍遮掩则按外显判断，暴露后也须给足开口证明理智的空间；不自动归入米尔寇或费伦死灵仆从，治疗与剧情互动依实况裁定。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_gnome","name":"侏儒（艾泽拉斯）","guideId":"azeroth-gnome","playerHint":"热衷拆解原理、奇思巧器与在困境里找巧妙绕行方案，常是艾泽拉斯侏儒熟悉的生活味道；沉静严谨的学者型与风风火火的发明家同样成立。身为艾泽拉斯来客，不自动熟悉费伦岩侏儒氏族或贡德教会。","dmHint":"剑湾常人初见多视其为普通侏儒，直到谈及诺莫瑞根式齿轮蒸气工艺才显出异域来头；避免一律写成胡乱爆炸的搞笑发明狂，技术判断按角色实际能力裁定。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_mechagnome","name":"机械侏儒（Mechagnome · D&D×WoW）","guideId":"azeroth-mechagnome","playerHint":"血肉与精密机械义肢并存，让你习惯用零件效能、保养检修与逻辑优化打量世界，同时仍保有活人的好恶与人情温度。作为艾泽拉斯跨界来客，不自动知晓费伦本地势力，也不必写成缺乏同理心的铁壳工匠。","dmHint":"外露的精密金属四肢在剑湾颇为罕见，奇械师与铁匠常会投以好奇目光；注意其构装体标签与普通侏儒、艾伯伦机关人分开处理，当地人不认得麦卡贡。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_goblin","name":"地精（艾泽拉斯）","guideId":"azeroth-goblin","playerHint":"精算成本、讲究契约条款、热衷商机与爆炸工巧常是艾泽拉斯地精的拿手好戏，但也完全可以重情守信、拿主意干脆利落。作为跨界来客，不自动熟悉费伦货币行情或剑湾地精营地，也不必演成贪婪小丑。","dmHint":"剑湾居民初见极易将其误作当地地精营地的劫掠者，直到听见其精明条理的谈吐与奇异衣着才觉反差；切忌强行将其归入至上真神地精阵营或默认见钱眼开。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_haranir","name":"哈籁尼尔（Haranir · D&D×WoW）","guideId":"azeroth-haranir","playerHint":"贴近深地巨根、菌光与古老自然脉络的生活经验，让你对地表阳光、石城规矩与陌生草木常怀安静而敏锐的观察。作为艾泽拉斯跨界来客，不自动知晓费伦幽暗地域的势力分布；资料有限处以玩家自设背景为先。","dmHint":"在剑湾极其陌生，旁人多先惊奇于其带着幽暗自然气息的异域样貌；切忌凭空编造未提供的族群史实，可在根系、林野与地底环境上自然呼应其直觉。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_human","name":"人类（艾泽拉斯）","guideId":"azeroth-human","playerHint":"带着艾泽拉斯王国的市井人情、骑士与商旅见闻踏入剑湾，你看待此地城邦法度、神祇信仰与魔网施法常有“似曾相识却处处不同”的对比感。不自动知晓费伦地名与旧闻，以你填写的家乡与经历为准。","dmHint":"外貌与剑湾本地人类无异，NPC 不会主动怀疑其异界来历，仅在角色提起暴风城、圣光或其他陌生名物时流露困惑或好奇；完全按玩家自设身份与举止互动。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_orc","name":"兽人（艾泽拉斯）","guideId":"azeroth-orc","playerHint":"氏族誓言、磨砺技艺、直面强敌与敬重先祖灵魂是许多艾泽拉斯兽人熟悉的生活底色，同样也有厌倦战火、愿求安稳与手艺的旅者。作为跨界来客，不自动知晓费伦兽人部族与剑湾恩怨，性格全由人设决定。","dmHint":"剑湾乡民初见绿/棕肤魁梧兽人往往先起戒备，但很快会发觉其礼数与气度不同于本地劫掠传闻；不套用费伦怪物式嗜血刻板印象，按当下言行与信诺回应。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_pandaren","name":"熊猫人（Pandaren · D&D×WoW）","guideId":"azeroth-pandaren","playerHint":"讲究饮食火候、劳逸有度、心境平衡与游历见闻，常是许多熊猫人自在处世的方式——重享人间烟火不等于懒散怕事，遇事同样能收起笑意、沉稳出手。作为艾泽拉斯来客，不自动知晓费伦历史与风土。","dmHint":"毛茸圆润却身手轻盈的熊猫人在剑湾闻所未闻，旅店与市集往往对其样貌和挑剔食味颇感新奇；切忌一律写成满嘴禅语鸡汤的胖大厨，按其实际武艺与态度相待。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_tauren","name":"牛头人（Tauren · D&D×WoW）","guideId":"azeroth-tauren","playerHint":"敬重大地生息、氏族长幼礼数、手工皮木器物与辽阔草原/雪山的呼吸节奏，是许多牛头人熟悉的日常；体格魁梧却往往手脚细致、待人宽厚，但也绝非不会动怒或只懂顺从。跨界来客不自动知晓费伦。","dmHint":"在剑湾常人眼中易被误认作米诺陶牛头人，但艾泽拉斯牛头人的气度与传统截然不同；当地人不知雷霆崖与大地母亲信仰，切忌套用费伦迷宫牛头人的好战模板。","subraceHints":{"wow_sub_tauren_mulgore":"熟悉广袤草原、营火议事与顺应草木时节的沉稳步调。","wow_sub_tauren_highmountain":"惯于险峰狩猎、长途负重与迎风而行，体魄与耐力尤为扎实。","wow_sub_tauren_taunka":"历经极寒苦地的磨砺，行事更偏干脆务实、珍惜火源与实在盟友。"}},{"groupId":"azeroth","ancestryId":"wow_troll","name":"巨魔（Troll · D&D×WoW）","guideId":"azeroth-troll","playerHint":"修长身姿、獠牙饰物、洛阿神灵习俗与历尽兴衰的族群韧性，让你对古老传闻、草药巫术与氏族尊严自有体会；口吻不必强行写怪腔，保持自然鲜明即可。作为艾泽拉斯来客，不自动知晓费伦，也绝非费伦巨魔怪物。","dmHint":"瘦高蓝青肤色与獠牙在剑湾极为罕见，本地人绝不应把艾泽拉斯类人巨魔当成怕火强酸的费伦巨魔怪兽，但初见难免惊讶试探；按其理智言行正常交涉。","subraceHints":{"wow_sub_troll_darkspear":"惯于林泽穿梭与灵活求生，重视小氏族间的实在义气与变通。","wow_sub_troll_zandalari":"自带古老帝国礼数与挺拔仪态，看重传承、学识与体面排场。","wow_sub_troll_amani":"承袭密林战士的硬朗韧性，护短直接、对领地与旧诺格外较真。"}},{"groupId":"azeroth","ancestryId":"wow_vulpera","name":"狐人（Vulpera · D&D×WoW）","guideId":"azeroth-vulpera","playerHint":"沙海驼队与流徙求生的经验，让不少狐人精于打包收纳、废物利用、辨认商机与照应旅伴，见微知著而不轻易惊慌。跨界来客不自动知晓费伦商路与城镇，机灵沉稳皆可，不必演成卖萌吉祥物。","dmHint":"大耳小巧的狐人旅者在剑湾极为少见，商贩与路人多先投以好奇目光；可在扎营整理、讨价还价与敏捷闪避上自然呼应其旅人本事，不凭体型轻视其判断力。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_worgen","name":"狼人（Worgen · D&D×WoW）","guideId":"azeroth-worgen","playerHint":"兼有吉尔尼斯式的礼数体面与体内潜伏的野性敏锐，让你对克制、尊严、气味与危机瞬间的本能切换体会极深；日常既可以保持优雅克制，也可以坦然接纳狼形魄力。跨界出身不自动熟知费伦，不与鸦阁狼裔混同。","dmHint":"人形态下多显得举止考究、感官敏锐，一旦变身狼人则极具压迫感，易让剑湾常人误作失控兽化人；须尊重玩家能自主掌控理智与解除变身的前提，不强行写成嗜血发疯。","subraceHints":{}},{"groupId":"eberron","ancestryId":"dnd5e_khoravar","name":"科拉瓦（艾伯伦）","guideId":"eberron-khoravar","playerHint":"科拉瓦在艾伯伦拥有独立而鲜活的族群认同，并非夹在人类与精灵之间的附属身份；常见对贸易、航运、多元交际与随遇而安的从容自信。作为跨界来客，不自动知晓剑湾半精灵的本地处境与城邦旧闻。","dmHint":"剑湾常人初见几乎都会把科拉瓦直接视作本地半精灵，直到其展露独特称谓、艾伯伦见闻或独立族群自豪感才觉差异；切忌替其硬套“两头不被接纳”的刻板悲情。","subraceHints":{}},{"groupId":"ravenloft","ancestryId":"dnd5e_lupin","name":"狼裔（鸦阁）","guideId":"ravenloft-lupin","playerHint":"常驻的半狼轮廓、敏锐嗅听与克制的猎手直觉，让你在雾夜、荒林与暗巷中对气味和敌意格外警觉；保持清醒心智并不受狂乱失控摆布。源自鸦阁迷雾跨界设定，不自动知晓费伦，亦不同于吉尔尼斯狼人。","dmHint":"狼首毛耳在剑湾常人眼中易被误作受诅咒的狼人怪兽，初见可能带几分戒心；只要其谈吐清醒克制，NPC 应按理智旅人对待，不强行套用满月失控或银器畏惧设定。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"dnd5e_rimekin","name":"霜裔（洛温）","guideId":"mtg-rimekin","playerHint":"脱胎于焰身传统却转向霜寒克制，让你看待冲动情绪、炉火温差与思辨分寸常带着冷静清醒的自觉；并不代表毫无热忱，只是更习惯先让思绪沉淀。作为洛温跨界来客，不自动知晓费伦，也不属于元素裔。","dmHint":"寒霜微芒与清冷肌理在剑湾极为罕见，学者或法师可能会误认作某种寒系元素裔；当地人不认得洛温与暗影荒原，切忌将其演成毫无情绪的冰块。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"dnd5e_lorwyn_changeling","name":"洛温换形者","guideId":"mtg-lorwyn-changeling","playerHint":"精类拟态与融入百族的直觉，让你对不同族群的习惯、问候与归属感格外敏锐，有时借换形拉近距离而非单纯行骗。源自洛温跨界世界，不自动知晓费伦风物，也与艾伯伦变身人保持独立。","dmHint":"变幻外形时 NPC 只按当前显露的样貌与言行互动，严禁借背景反推真实身份；拟态不继承他人记忆与技能，当地人亦不知晓洛温精类传统。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"ps_khenra","name":"肯拉（阿芒凯）","guideId":"mtg-khenra","playerHint":"修长敏捷的胡狼首轮廓与阿芒凯式的试炼、羁绊观念，让你对同伴默契、并肩配合或独自面对恐惧有着鲜明体悟。是否仍有孪生手足在世由玩家背景定夺；跨界来客不自动知晓费伦诸神与城邦。","dmHint":"胡狼首异客在剑湾闻所未闻，旁人初见多先惊异其挺拔敏捷的身姿；不可擅自替玩家安排或凭空召唤孪生手足，也不替角色预设盲目好战或神殿狂热。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"ps_siren","name":"塞壬（依夏兰）","guideId":"mtg-siren","playerHint":"羽翼、海风、桅杆瞭望与动人歌喉是依夏兰航海塞壬熟悉的生活画面，面对内陆陆路与陌生港规常带水手式的洒脱与警觉。跨界来客不自动知晓费伦海图，切勿与海妖食人怪兽混为一谈。","dmHint":"带翼航海者在剑湾海港或许更易引发水手惊叹，内陆乡民则易误作鹰身女妖而先起防备；只要言行平和，即可化解误会，不套用邪恶海怪设定。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_lfl_flamekin","name":"焰身（洛温）","guideId":"mtg-flamekin","playerHint":"周身跃动的炽焰纹路与洛温焰身直面心意、热忱追寻志向的传统，让你对寒夜、火光与真挚情谊感受格外鲜明；但火光既可以是锋芒也可以是暖意，不必一律写成急躁暴脾气。跨界出身不自动知晓费伦。","dmHint":"燃着微火的异域身影在剑湾常被误作火元素裔或火焰精魂，木构屋舍与草堆旁偶会引来旁人多看两眼；当地人不知洛温风土，按角色实际态度互动。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_lfl_kithkin","name":"洁英（洛温）","guideId":"mtg-kithkin","playerHint":"小巧结实、重乡邻守望与情绪默契的洛温洁英传统，让你在陌生剑湾里往往更留意同行者间细微的脸色与信任流转（思绪织网仅作文化感受而非读心）。跨界来客不自动熟知费伦，不必演成排外小村民。","dmHint":"剑湾常人多将其直接认作气质略异的半身人，直到谈起故土习俗才察觉异界来历；不赋予额外读心能力，仅在同伴默契与社群关怀上自然呼应。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_lfl_faerie","name":"仙灵（洛温）","guideId":"mtg-faerie","playerHint":"轻盈翼躯与洛温仙灵敏锐、戏谑又爱收集趣闻旧事的视角，让你看待凡人笨重的规矩与隐秘心思总能挑出有趣角落；但机灵不等于恶毒捣乱，分寸全由人设把握。跨界来客不自动知晓费伦。","dmHint":"剑湾居民多将其视作罕见的妖精或小精怪，并不知晓洛温与暗影荒原的昼夜轮转；切忌替玩家强加偷窃美梦或强制恶作剧的行为习惯。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_innistrad_human","name":"人类（依尼翠）","guideId":"mtg-innistrad-human","playerHint":"源自常年与迷雾、狼嚎和暗夜怪谈为邻的依尼翠，让你对门闩、银器、烛火与天黑前的落脚处常有下意识的警觉，也更懂得珍惜片刻安宁。作为跨界人类，不自动知晓费伦诸神与城邦政治。","dmHint":"外貌与剑湾本地人类并无区别，旁人只会觉得其对黑夜、墓地或怪异传闻格外老练警觉；当地人不认得依尼翠四省或大天使信仰，按角色当下言行正常互动。","subraceHints":{"mtg_ps_innistrad_human_gavony":"熟悉城邦邻里守望、钟声作息与寻常手艺，做事讲求务实稳妥。","mtg_ps_innistrad_human_kessig":"长于林野奔走、辨认兽迹与守火过夜，对荒郊危机的嗅觉格外灵敏。","mtg_ps_innistrad_human_nephalia":"熟悉港口商贸、奇书怪谈与银钱门道，看人看事往往精明圆熟。","mtg_ps_innistrad_human_stensia":"习惯阴冷山岭与艰苦生活，性情多显坚忍克制，不易被恐吓动摇。"}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_zendikar_vampire","name":"赞迪卡吸血鬼","guideId":"mtg-zendikar-vampire","playerHint":"无惧烈日、自带冷峻仪态与对血气精力的敏锐感知，让你在白昼与暗夜皆能从容行止；如何克制或取用噬血本能、看待权势与同伴信任全由人设决定。作为赞迪卡跨界旅人，不自动知晓费伦，亦非传统亡灵吸血鬼。","dmHint":"苍白异貌与肩角骨饰偶会引来旁人打量，但阳光下自由行走使常人难以直接将其与费伦吸血鬼画等号；切忌套用卡扎多尔系吸血鬼弱点或自动生成眷属。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_ixalan_vampire","name":"依夏兰吸血鬼","guideId":"mtg-ixalan-vampire","playerHint":"兼具骑士戒律感、庄重礼节与白昼行走的血族体质，让你看待誓约、体面、饥渴克制与远征使命常有一套分明准则；你是否仍守旧戒或另立信条全凭背景。跨界来客不自动知晓费伦，不适用费伦惧日规则。","dmHint":"考究仪表与冷峻气质易让人误作异域贵族或神秘骑士，仅在显露血宴或尖牙时才会令人惊疑；当地人不识暮影军团，绝不强套邪恶掠夺者立场。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_dominaria_aven_keldon","name":"多明纳里亚来客","guideId":"mtg-dominaria","playerHint":"来自久经战乱与兴衰的多明纳里亚，让你看待古迹、风物与旅途生死常带着远行客的清醒与韧性。作为跨界来客，不自动熟悉费伦地理、货币与诸神，以你所选分支与个人经历为先。","dmHint":"剑湾常人并不知晓多明纳里亚来历，只依据可见外貌（羽翼或魁梧体格）与言行作出第一反应；切忌混用两分支特性或凭空编造未提供的原世界史实。","subraceHints":{"mtg_ps_dominaria_aven_keldon_aven":"羽翼与高空视野带来开阔观察习惯，室内与窄巷则更留心收拢双翼。","mtg_ps_dominaria_aven_keldon_keldon":"高大灰肤与强健体魄自带直率气场，重实力兑现、耐苦与爽快诺言。"}},{"groupId":"other-licensed","ancestryId":"fr-feyri","name":"费瑞（魔裔堕落者）","guideId":"fr-feyri","playerHint":"兼具日精灵古老世家的精致底色与邪魔血脉的隐秘回响，让你对礼仪伪装、家族旧影与旁人目光的冷暖尤为敏感；是否隐藏真貌、追寻清白还是拥抱异力全凭背景，切忌与提夫林或纯恶魔混为一谈。","dmHint":"维持幻形时外人只能见到寻常精灵样貌，严禁凭后台设定提前看破；显露魔裔特征时旁人多会惊疑试探，但绝不凭空强加既定家族追杀或邪恶立场。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-avariel","name":"翼精灵","guideId":"fr-avariel","playerHint":"雪白羽翼与高空栖居的稀少传承，让你对晴空、气流、开阔视野与幽闭洞穴有着迥异于地面精灵的体察；在地表城镇行走时，收拢双翼穿过门廊与衣袍剪裁都很适合化作生活细节。性格不必拘泥高洁出尘。","dmHint":"翼精灵在费伦近乎只存于歌谣传闻之中，旁人初见多会惊叹错愕；室内空间、风势与中重甲限制按实况裁定，不替玩家默认脆弱或厌世。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-star-elf","name":"星精灵（Sildeyuir）","guideId":"fr-star-elf","playerHint":"来自希尔德尤尔的古老精灵常对星辉、林歌、静谧技艺与漫长岁月有着细腻敏感，重返费伦尘世时可能对剑湾的嘈杂急迫另有一番打量。具体是入世游历还是低调观察全由人设决定，切勿与星界精灵混淆。","dmHint":"剑湾常人多视其为眼瞳泛星芒的罕见高精灵，极少有人听过希尔德尤尔旧事；可自然回应其敏锐感官与典雅风物观察，不预设傲慢排外。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-lythari","name":"狼精灵","guideId":"fr-lythari","playerHint":"在精灵与银狼之间保有清醒心智地切换，让你对风味气味、林径步调与“群居和独行”的边界有着平和而直接的体察；既非受诅咒的狼人，也不必疏离人群。是否向同伴坦露形态全看玩家意愿。","dmHint":"人形时与寻常林野精灵无异，银狼形态则常被旅人视作通灵巨狼而非怪兽；切忌套用兽化人诅咒或满月失控桥段，变形与随身装备依当场实况灵活裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-cambion","name":"坎比翁（半魔人）","guideId":"fr-cambion","playerHint":"邪魔与凡人混血的出身常伴随耀眼却招人戒备的异征，让你对交易话术、权力筹码与世俗偏见多一层清醒；但你并非拉斐尔或米佐拉那类大魔，善恶立场、行事温冷全由玩家自主书写。","dmHint":"剑湾居民与冒险者初见坎比翁极易联想到地狱魔鬼并心生警惕，但须给足交涉与看行动说话的空间；严禁赋予原作魔鬼首领的资源人脉，也别强制把角色写成诡诈反派。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-tanarukk","name":"塔纳鲁克（魔裔兽人）","guideId":"fr-tanarukk","playerHint":"魁梧凶悍的轮廓与炙热耐受的血脉让你在险地与近战里底气十足，但也常要在人烟处先学会拿捏气势以免无端吓退路人。暴烈还是克制、重义还是独行全凭背景，血统绝不强迫你陷入疯狂嗜杀。","dmHint":"狰狞的魔裔兽人外貌在城镇与林地容易引发明显戒备或误认作深渊恶兽，反应须结合角色克制的举止与同伴作保推进，绝不强制逢人便敌对或默认混乱邪恶。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-draegloth","name":"德莱格罗斯（卓尔魔裔）","guideId":"fr-draegloth","playerHint":"四臂高大的异形身躯在地下城与地表都极难低调，日常持物、穿衣与进出窄门自有讲究；是否与幽暗地域旧秩序决裂、如何走出自己的路全由人设决定，不必默认残暴或受卓尔家族驱使。","dmHint":"无论在地表还是幽暗地域都极为扎眼，卓尔或地底住民可能比地表乡民更快认出其来历并暗自忌惮；四臂只体现持物姿态而不额外增加动作次数，立场依角色实际言行判定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-myconid","name":"蕈人","guideId":"fr-myconid","playerHint":"幽暗菌林的静默共鸣、缓和步调与对腐殖生机循环的体会，让你看待地表烈日、嘈杂争吵与匆忙生死常显得安详而奇特；孢子传意重在共享意象而非强迫念头。具体脾性温厚还是审慎皆由玩家把握。","dmHint":"行走的菌人在剑湾地表闻所未闻，旁人多先惊奇试探，在幽暗地域则更容易与菌人或地底商旅搭上话；强光干扰与装备穿戴按实况轻柔裁定，不把孢子当成控心术。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-kuotoa","name":"寇涛鱼人","guideId":"fr-kuotoa","playerHint":"潮湿洞穴、水域游动与敏锐捕捉异常气息的本能，让你对微光、异响和奇特信仰常有跳脱常人逻辑的观察角度；可以古怪幽默，也可以精明务实，不必一律写成疯癫信徒或只会造神的谐星。","dmHint":"鱼眼黏鳞的幽暗水裔在地表极少见，旁人易先惊愕或联想到地底怪谈；其独特感知可用来发现隐匿痕迹，但严禁允许凭空造神或自动改写世界规则。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-gnoll","name":"豺狼人","guideId":"fr-gnoll","playerHint":"敏锐嗅觉、荒野追猎本能与直白干脆的生存节奏是许多豺狼人熟悉的生活底色；身处第一幕晋升之路等区域时，外界极易把你同疯癫劫掠群混淆，你的理智与独立立场恰是鲜明反差。不绑定固定阵营。","dmHint":"剑湾乡民与商旅初见豺狼人多半先惊恐握紧武器，须依据角色清醒克制的言行与队友同行给出缓和和交涉的余地；绝不赋予野外豺狼人部众或默认受耶诺古控制。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-half-ogre","name":"半食人魔","guideId":"fr-half-ogre","playerHint":"高大宽厚的体格让你搬重物、开路与遮风挡雨得心应手，也常在旅店矮门、马车座次与衣物尺码上多费心思。粗中有细、寡言稳重或书卷气十足皆由背景决定，严禁套用愚钝莽汉模板。","dmHint":"比常人高出一头的壮硕身形自然带有威慑力，乡民偶会先入为主觉得不好惹，但城镇佣兵行会与码头并不排斥实干的力士；按角色实际谈吐与才智回应。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-ogre","name":"食人魔","guideId":"fr-ogre","playerHint":"真正庞大沉重的身躯让日常起居、门框通道、食量与兵刃分量都成为鲜明扮演素材；你可以精明讲理、讲究体面或朴实直率，切忌把食人魔一律演成口齿不清的蠢怪物。不自动与染疫村落食人魔有任何交情。","dmHint":"大型食人魔踏入营地或市镇极易引起轰动与卫兵紧张，狭小门洞、桥梁承重与武器尺寸按场景实况裁定；只要其克制讲理，便按独立冒险者互动，不默认愚笨或敌对。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-troll","name":"巨魔（费伦）","guideId":"fr-troll","playerHint":"修长怪异的躯体与对火焰、强酸的下意识戒心，让你看待炉火、篝火与伤痛愈合都和寻常凡人截然不同；保持清醒理智、在文明世界里摸索相处之道全由人设展开。与艾泽拉斯巨魔完全无关。","dmHint":"费伦巨魔在乡民传闻里是极危险的荒野巨怪，初见难免惊惧，需凭实际克制举止与同伴担保打开对话；再生机制严格按战斗时机、火焰与强酸实况裁定，绝非无限回血。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-harpy","name":"鹰身女妖","guideId":"fr-harpy","playerHint":"海岸悬崖、羽翼盘旋与极具穿透力的嗓音，让你对风向、海雾与声音回荡有着天然敏感；日常与人交谈时懂得收住歌声锋芒，反倒更显自主分寸。不必绑定贪财残忍的怪物形象，出身与性情全凭玩家。","dmHint":"剑湾沿岸水手与林地居民听惯了鹰身女妖诱歌害人的传说，初见多带高度戒备；仅在角色主动歌唱且目标可听见时按规则裁定魅惑，不自动影响同行同伴。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-redcap","name":"红帽子","guideId":"fr-redcap","playerHint":"小巧身躯配沉重铁靴与惊人怪力，让你在人群里格外有存在感，看门道、踩地势都带着精类式的直接与狠劲；但是否暴戾、是否远离沼泽旧习全由人设决定，切勿自动绑定鬼婆埃塞尔阵营。","dmHint":"铁靴声与尖帽形象会让熟悉民俗或林地沼泽的旅人暗自发怵，但具体反应仍取决于角色当下言行；不预设与鬼婆的旧识或从属关系，铁靴冲撞按站位与动作裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-doppelganger","name":"变形怪","guideId":"fr-doppelganger","playerHint":"变幻容貌与捕捉浅层心念的能力，让你看惯了皮囊之下人心的真假起伏；但模仿外形不等于替别人活，你如何建立属于自己的名字与信任全凭背景。与艾伯伦变身人保持独立，不必演成冷酷密探。","dmHint":"伪装未破前，NPC 只能依据当下显露的外貌与谈吐反应，严禁借系统信息提前识破；变形不自动继承对象记忆、人脉或装备，切忌默认与博德之门变形怪阴谋有关。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-flumph","name":"浮姆","guideId":"fr-flumph","playerHint":"贴地轻浮的伞状身躯、微光色泽与借心灵交流的习惯，让你对周遭人的善意、焦躁与情绪暗流极为敏锐，持物和穿戴常需巧思变通。温润好奇还是冷静旁观全凭人设，不必写成单纯卖萌的小水母。","dmHint":"漂浮异怪在剑湾地表几乎无人识得，初见多会惊奇甚至一时不知从何搭话，幽暗地域见多识广者反倒可能听过浮姆的善意传闻；高度、持物与异形装备按实况灵活裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-drider","name":"蛛化精灵","guideId":"fr-drider","playerHint":"八足蛛躯与攀壁视野彻底改写了你对道路、天花板、门框与人群目光的体验；曾否经历幽暗地域剧变、如今是沉静自持还是冷峻独行全由玩家书写。绝不自动持有月亮提灯或附带诅咒免疫。","dmHint":"无论在地表还是幽暗地域，蛛化精灵都会带来极强的视觉冲击与戒备，须留出凭理智言行沟通的空间；不自动归入罗丝或至上真神阵营，攀壁与体格挤行按场景实况裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-pixie","name":"皮克精（小仙子）","guideId":"fr-pixie","playerHint":"微型翼躯让你眼中的酒杯、书册与门缝都放大成别样风景，飞过肩头、贴耳说话与灵巧穿梭是最自然的日常细节；机敏聪慧与稳重有主见并存，绝非提灯里的多莉，也不必装成不懂事的小不点。","dmHint":"极小体型与轻盈羽翼在剑湾常会引来惊奇甚至被误作魔宠，交谈时应尊重其作为独立主角/冒险者的地位；严禁赋予免费精魂祝福或深影通行特权，微型装备与隐匿按实况裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-dryad","name":"树精","guideId":"fr-dryad","playerHint":"肌肤发丝间常伴草木清气，让你对林木枯荣、水土气味与四季微风感同身受，离开林野走进砖石城邦时常会留意墙缝绿意与空气干涩。可以温柔，也可以犀利果决，不必写成离不开单棵树的古板树灵。","dmHint":"林地德鲁伊与草药师往往一眼便觉亲切，城里人则多惊奇于其草木肌理；与动植物交流及借树移动均须结合现场确有合适树木与距离裁定，并非随时任意传送。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-hag","name":"鬼婆（弱化体）","guideId":"fr-hag","playerHint":"身上带着古老民俗秘术、精类幻象与草药偏方的底色，让你对人心欲望、话中破绽与交换代价格外眼尖；但弱化体起步不代表你注定邪恶扭曲，选择走正道、做怪脾气医者或独行施法者皆可。与埃塞尔婶婶无关。","dmHint":"维持幻象时旁人只按可见外貌相处；显露真容或诡异法术时容易触发乡民对鬼婆传说的忌惮，但仍须依实际善恶行动反应，绝不继承首领交易或远程操控 NPC 能力。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-azer","name":"火矮人（Azer）","guideId":"fr-azer","playerHint":"青铜般的肌理、跃动焰发与锻造血脉，让你对金属成色、炉火温度和工匠信诺有着极高的眼光；日常起居里留心易燃物、雨水蒸汽与灼手兵刃都是很鲜活的细节。作为火元素位面来客，不自动熟悉费伦，也不属于普通矮人。","dmHint":"头顶跳动火焰的青铜工匠在剑湾极易令人惊叹，铁匠铺与矮人匠人往往最先起兴致；注意火光与加热效果按场景实况裁定，绝不与灰矮人或艾泽拉斯矮人混同，也不默认抗深影。","subraceHints":{}},{"groupId":"humblewood","ancestryId":"tp-mapach","name":"马帕奇（林野浣熊人）","guideId":"hw-mapach","playerHint":"手巧爱攒实用零碎、擅长攀高钻角落与就地修补破损器物，是不少马帕奇旅者的拿手本事；务实热心还是寡言手艺人全由人设决定。源自《谦卑之林》跨界背景，不自动知晓费伦城镇与势力。","dmHint":"小巧浣熊面孔在剑湾十分稀奇，市井商贩多先好奇打量其精巧手工；临时修补器具按现场材料与实况裁定，不凭空产出高价永久装备，也别把角色默认成顺手牵羊的小偷。","subraceHints":{}},{"groupId":"humblewood","ancestryId":"tp-jerbeen","name":"杰宾（林野鼠人）","guideId":"hw-jerbeen","playerHint":"身形轻巧、起跳迅捷且重视同伴照应，让你习惯在大个子林立的环境里找准空档与落脚点；讲究团体默契却同样能独当一面，不必演成胆小怯懦的小不点。源自林野跨界世界，不自动知晓费伦掌故。","dmHint":"灵动鼠面旅者在剑湾少见，常人偶会低估其胆识与爆发力；协作取位须贴合当前站位与队友行动裁定，当地人并不知晓林野世界来历。","subraceHints":{}},{"groupId":"humblewood","ancestryId":"tp-hedge","name":"赫奇（林野刺猬人）","guideId":"hw-hedge","playerHint":"背负棘刺与亲近林地的习性，让你在坐卧、穿斗篷与遇险缩身自保上都有实在细节；往往透着踏实耐心与照顾周遭的细心，但也完全可以锋芒干脆。源自林野跨界背景，不自动熟知费伦。","dmHint":"刺猬裔在剑湾极为罕见，旁人握手搭肩时偶会先留意其棘刺；缩身防御后的移动、攻击与施法限制按实况裁定，切忌将其刻板写成只会退缩躲避的胆小鬼。","subraceHints":{}},{"groupId":"grim-hollow","ancestryId":"tp-downcast","name":"凡尘神裔（Downcast）","guideId":"gh-downcast","playerHint":"带着远去圣恩的淡淡余韵落入凡尘，让你对信仰真伪、人间疾苦与自食其力的体面常有清醒体会；失落过往可以是重新做自己的起点，不必终日自怨自艾。源自《冷酷空洞》跨界世界，不自动知晓费伦，也不同于阿斯莫。","dmHint":"外貌多接近气质清冷的凡人，仅在施展微弱神辉天赋时才引人侧目；切忌将其与阿斯莫或折翼炽天使混为一谈，当地人亦不知晓其原世界的神明陨落史。","subraceHints":{}},{"groupId":"grim-hollow","ancestryId":"tp-dreamer","name":"梦醒者","guideId":"gh-dreamer","playerHint":"从漫长沉眠中苏醒的经历，让你看待眼前的声音、烟火与时间流逝带着刚睁眼般的澄明或微茫，偶有梦兆般的直觉联想。源自跨界暗黑设定，不自动知晓费伦，也绝不借梦兆提前剧透未揭露剧情。","dmHint":"常人初见多觉其言行略带出神或沉静异域感；可将梦兆演成贴合当前已见线索的氛围直觉，严禁凭此直接透露隐藏剧情、NPC 生死或未叙述事实。","subraceHints":{}},{"groupId":"grim-hollow","ancestryId":"tp-laneshi","name":"拉内什（双魂鱼人）","guideId":"gh-laneshi","playerHint":"水陆两栖的身躯与内在相伴的孪生灵思，让你在静默思索与应对复杂局势时仿佛多了一面映照己心的镜子；对外怎么表达这份双魂共鸣全看人设。跨界出身不自动知晓费伦，第二灵思是心智协作而非独立分身。","dmHint":"带水裔特征的异域旅者在剑湾少见，旁人若听见其偶尔自语商量可能会略感新奇；注意第二灵魂不额外消耗动作或当作独立角色，一切协作按正常检定与能力裁定。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-bearfolk","name":"熊人（米德加德）","guideId":"tp-midgard-bearfolk","playerHint":"厚实宽肩、熊吻毛皮与沉稳步态，让你在风雪营地、搬运重物与近身护友时极具踏实感；豪爽好客还是静默细致全由背景定夺，不必绑死在“爱蜂蜜的憨厚巨汉”刻板印象里。跨界来客不自动知晓费伦。","dmHint":"熊首巨汉在剑湾颇为罕见，德鲁伊或北方旅者或许觉得眼熟亲切，城里人则多先惊叹其块头；天然防护与普通护甲不叠加计算，按其实际谈吐与礼数正常相待。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-alseid","name":"阿尔塞德（森林鹿马人）","guideId":"tp-midgard-alseid","playerHint":"四足鹿躯与林野精类的轻盈步调，让你在开阔林道疾驰格外自在，而面对旅店窄梯、马厩玩笑或石城马车时常有独到感受。源自米德加德跨界背景，不自动知晓费伦林地旧事，脾性温婉还是锐利皆可。","dmHint":"森林鹿马人在剑湾极少见到，乡民易将其与人马或林地神鹿传说联想；攀爬、窄门与护具贴合按实况裁定，切忌将其简化成怕生的林中精怪。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-darakhul","name":"达拉库尔（食尸鬼智族）","guideId":"tp-midgard-darakhul","playerHint":"保有清醒理智与文明仪态的不死智族，让你对日光遮蔽、饮食禁忌、体面伪装与生者戒心有着极务实的拿捏；不死身躯不等于失去良知或人情。跨界来客不自动知晓费伦，亦不自动转化他人。","dmHint":"若遮掩严实则按外显样貌交涉，暴露不死特征后极易引起剑湾常人或圣职者戒备，须留出凭理智言行周旋的余地；日光影响与咬击按规则单独裁定，严禁随意转化尸体或 NPC。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-gearforged","name":"齿轮机关人（米德加德）","guideId":"tp-midgard-gearforged","playerHint":"金属齿轮躯壳内封存着曾为血肉之躯的灵魂记忆，让你对“旧日体温、发条声响与长存的代价”有着格外深沉或豁达的体悟。作为米德加德跨界来客，不自动知晓费伦，亦与艾伯伦机关人、自动人偶区分。","dmHint":"精密齿轮人偶在剑湾罕见，工匠与学者常会惊叹其精巧结构，却未必知道壳中住着原有灵魂；护甲、治疗与部件修补按实况裁定，务必按有独立记忆与情感的活人灵魂相待。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-tosculi","name":"托斯库利（黄蜂人）","guideId":"tp-midgard-tosculi","playerHint":"轻盈虫翼、复眼视野与高效率的协作直觉，让你习惯留意空间落差、明确分工与干脆行动；离巢独行或结伴闯荡的姿态全由人设决定。源自跨界设定，不自动知晓费伦，不强加刻板蜂巢服从心理。","dmHint":"黄蜂人异貌在剑湾极易引起初见惊愕，旁人需靠其清晰举止才意识到并非荒野巨虫；飞行受负载、甲胄与室内空间限制，毒针与日常交涉均按实况公正裁定。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-shadow-fey","name":"暗影精类（米德加德）","guideId":"tp-midgard-shadow-fey","playerHint":"暗影宫廷的礼数讲究措辞考究、人情对等与暗处进退的分寸，面对日光喧嚣的剑湾市井时常自带一丝清冷审度；但你大可厌倦宫廷套路、活得坦荡直接。跨界出身不自动知晓费伦，也不自动免疫幽影诅咒。","dmHint":"剑湾常人初见多视其为苍白考究的神秘精灵或影界来客，并不知晓米德加德暗影宫廷规矩；昏暗处短程转移按场景光线与能力时机裁定，绝不豁免第二幕幽影诅咒。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-derro","name":"德洛（米德加德）","guideId":"tp-midgard-derro","playerHint":"地底小型族群的生活经验让你习惯昏暗视野、紧凑巷道与出其不意的利落节奏；族群文化绝不是强制疯癫或偏执标签，清醒机敏、谨慎可靠的旅者同样成立。跨界来客不自动熟悉费伦幽暗地域格局。","dmHint":"灰白小巧的地底旅者在剑湾地表较为少见，旁人多先误作某种地底侏儒或灰矮人亲族；切忌把米德加德德洛套用成费伦疯狂怪物写法，一切性格与立场以玩家人设为先。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-ghastly-ghouls","name":"骇人食尸鬼（MOD改编）","guideId":"tp-mod-ghastly-ghoul","playerHint":"以不死食尸鬼之身行走剑湾，如何在裹袍藏迹、压制本能与同行者相处之间找到平衡，本身就是极有张力的日常切口；理智与善恶立场全由玩家定夺。与阿斯代伦吸血机制无关，也不凭空自带血腥身世。","dmHint":"外貌一旦暴露在剑湾市井极易引发恐慌与驱逐试探，裹袍遮掩时仅按可见外貌判断；吞噬遗骸与不死韧性严格按现场实际存在条件裁定，绝不凭空制造遗骸或套用吸血鬼状态。","subraceHints":{}}],bg10Gates=[{"className":"野蛮人","subclassName":"战狂（SCAG）","kind":"硬要求","allowedAncestryIds":["bg3:dwarf","ext:71b651d9d286ed6c"],"allowDmOverride":true,"sourceEntryId":5230,"hint":"按规则条目 5230，战狂道途（库扎尔夫）原定仅限矮人修习，默认匹配原版矮人（含黄金、盾、灰矮人）与桌面灰矮人；经主持许可后，跨界矮人或其他种族亦可放行。"},{"className":"法师","subclassName":"咏刃学派（TCE/SCAG）","kind":"传统","allowedAncestryIds":["bg3:elf","bg3:drow","bg3:half-elf"],"allowDmOverride":true,"sourceEntryId":null,"hint":"传统渊源出自精灵剑舞与奥术技艺（见创角配置摘要），现行 TCE 口径不设硬性种族封锁；非精灵与扩展精灵均可选用，仅作背景与扮演参考。"}];
+const bg10RaceRows=[{"name":"人类","ancestryId":"bg3:human","subraces":["标准人类","变体人类（额外专长）"],"subraceIds":{"标准人类":"bg3:human:human","变体人类（额外专长）":"bg3:human:ext-f25d4ba658663125"},"groupId":"bg3-original"},{"name":"精灵","ancestryId":"bg3:elf","subraces":["高精灵","木精灵","雅灵（Eladrin · MPMM）","影灵（Shadar-kai · MPMM）","海精灵（MPMM）"],"subraceIds":{"高精灵":"bg3:elf:high-elf","木精灵":"bg3:elf:wood-elf","雅灵（Eladrin · MPMM）":"bg3:elf:ext-764d0ead40987548","影灵（Shadar-kai · MPMM）":"bg3:elf:ext-e9b4f23eb12f2e81","海精灵（MPMM）":"bg3:elf:ext-fb65e14347e18f58"},"groupId":"bg3-original"},{"name":"卓尔","ancestryId":"bg3:drow","subraces":["席德瑞恩卓尔","罗丝誓约卓尔"],"subraceIds":{"席德瑞恩卓尔":"bg3:drow:seldarine","罗丝誓约卓尔":"bg3:drow:lolth-sworn"},"groupId":"bg3-original"},{"name":"半精灵","ancestryId":"bg3:half-elf","subraces":["半高精灵","半木精灵","半卓尔"],"subraceIds":{"半高精灵":"bg3:half-elf:high-half-elf","半木精灵":"bg3:half-elf:wood-half-elf","半卓尔":"bg3:half-elf:drow-half-elf"},"groupId":"bg3-original"},{"name":"半兽人","ancestryId":"bg3:half-orc","subraces":["标准半兽人"],"subraceIds":{"标准半兽人":"bg3:half-orc:half-orc"},"groupId":"bg3-original"},{"name":"半身人","ancestryId":"bg3:halfling","subraces":["轻足半身人","壮心半身人","鬼智半身人（SCAG）"],"subraceIds":{"轻足半身人":"bg3:halfling:lightfoot","壮心半身人":"bg3:halfling:strongheart","鬼智半身人（SCAG）":"bg3:halfling:ext-261e9993c71a530d"},"groupId":"bg3-original"},{"name":"矮人","ancestryId":"bg3:dwarf","subraces":["黄金矮人","盾矮人","灰矮人（杜尔加）"],"subraceIds":{"黄金矮人":"bg3:dwarf:gold","盾矮人":"bg3:dwarf:shield","灰矮人（杜尔加）":"bg3:dwarf:duergar"},"groupId":"bg3-original"},{"name":"侏儒","ancestryId":"bg3:gnome","subraces":["森林侏儒","岩侏儒","地底侏儒（斯奈布力）"],"subraceIds":{"森林侏儒":"bg3:gnome:forest","岩侏儒":"bg3:gnome:rock","地底侏儒（斯奈布力）":"bg3:gnome:deep"},"groupId":"bg3-original"},{"name":"提夫林","ancestryId":"bg3:tiefling","subraces":["阿斯蒙蒂斯提夫林","梅菲斯特提夫林","扎瑞尔提夫林","格莱西雅/有翼提夫林（MToF/SCAG）"],"subraceIds":{"阿斯蒙蒂斯提夫林":"bg3:tiefling:asmodeus","梅菲斯特提夫林":"bg3:tiefling:mephistopheles","扎瑞尔提夫林":"bg3:tiefling:zariel","格莱西雅/有翼提夫林（MToF/SCAG）":"bg3:tiefling:ext-5db7d3666eb7a238"},"groupId":"bg3-original"},{"name":"吉斯洋基人","ancestryId":"bg3:githyanki","subraces":["吉斯洋基人","吉斯泽莱人（MPMM）"],"subraceIds":{"吉斯洋基人":"bg3:githyanki:githyanki","吉斯泽莱人（MPMM）":"bg3:githyanki:ext-3d68245a45cd7276"},"groupId":"bg3-original"},{"name":"龙裔","ancestryId":"bg3:dragonborn","subraces":["红龙裔","金龙裔","银龙裔","蓝龙裔","黑龙裔","绿龙裔","白龙裔","黄铜龙裔","青铜龙裔","赤铜龙裔","宝石龙裔（费兹班 FTD）"],"subraceIds":{"红龙裔":"bg3:dragonborn:red","金龙裔":"bg3:dragonborn:gold","银龙裔":"bg3:dragonborn:silver","蓝龙裔":"bg3:dragonborn:blue","黑龙裔":"bg3:dragonborn:black","绿龙裔":"bg3:dragonborn:green","白龙裔":"bg3:dragonborn:white","黄铜龙裔":"bg3:dragonborn:brass","青铜龙裔":"bg3:dragonborn:bronze","赤铜龙裔":"bg3:dragonborn:copper","宝石龙裔（费兹班 FTD）":"bg3:dragonborn:ext-2a422763a226f2f3"},"groupId":"bg3-original"},{"name":"阿斯莫（Aasimar）","ancestryId":"ext:a8f8972bf15e6f1d","subraces":["守护者阿斯莫","天谴阿斯莫","堕落阿斯莫"],"subraceIds":{"守护者阿斯莫":"ext:a8f8972bf15e6f1d:ext-ae369792c390cd07","天谴阿斯莫":"ext:a8f8972bf15e6f1d:ext-379f126590c72974","堕落阿斯莫":"ext:a8f8972bf15e6f1d:ext-a7c14738d50eea24"},"groupId":"tabletop-5e"},{"name":"元素裔（Genasi）","ancestryId":"ext:f9d44928d213d26a","subraces":["风元素裔","土元素裔","火元素裔","水元素裔"],"subraceIds":{"风元素裔":"ext:f9d44928d213d26a:ext-76093cb1b5456374","土元素裔":"ext:f9d44928d213d26a:ext-4439b84626581336","火元素裔":"ext:f9d44928d213d26a:ext-618150c594268e9b","水元素裔":"ext:f9d44928d213d26a:ext-3d439a56227ead33"},"groupId":"tabletop-5e"},{"name":"歌利亚（Goliath）","ancestryId":"ext:a42e77e7e3eadb69","subraces":["高地歌利亚"],"subraceIds":{"高地歌利亚":"ext:a42e77e7e3eadb69:ext-85834b9da91f5bfa"},"groupId":"tabletop-5e"},{"name":"斑猫人（Tabaxi）","ancestryId":"ext:6943e204c2ceedc1","subraces":["疾行猫人"],"subraceIds":{"疾行猫人":"ext:6943e204c2ceedc1:ext-efd131c621770173"},"groupId":"tabletop-5e"},{"name":"变身人（Changeling）","ancestryId":"ext:1d4a32ac4600d0a1","subraces":["无面变身人"],"subraceIds":{"无面变身人":"ext:1d4a32ac4600d0a1:ext-ea112843f4e7c1a8"},"groupId":"tabletop-5e"},{"name":"机关人（Warforged）","ancestryId":"ext:14c47831c06ee4f4","subraces":["战锻构装体"],"subraceIds":{"战锻构装体":"ext:14c47831c06ee4f4:ext-dae376e6ff1dd061"},"groupId":"tabletop-5e"},{"name":"半吸血鬼（Dhampir）","ancestryId":"ext:b6e004fcb530cade","subraces":["渴血裔"],"subraceIds":{"渴血裔":"ext:b6e004fcb530cade:ext-68f2d81160da5903"},"groupId":"tabletop-5e"},{"name":"重生者（Reborn）","ancestryId":"ext:5546514bbde375cb","subraces":["缝合/遗忘亡魂"],"subraceIds":{"缝合/遗忘亡魂":"ext:5546514bbde375cb:ext-c875b8f059e1bf43"},"groupId":"tabletop-5e"},{"name":"妖精（Fairy）","ancestryId":"ext:89baf1ed5e3fa2a9","subraces":["妖精荒野旅人"],"subraceIds":{"妖精荒野旅人":"ext:89baf1ed5e3fa2a9:ext-94b263b8f0ab1190"},"groupId":"tabletop-5e"},{"name":"兔人（Harengon）","ancestryId":"ext:d92c2dfb9e9ad6f5","subraces":["跃行兔人"],"subraceIds":{"跃行兔人":"ext:d92c2dfb9e9ad6f5:ext-c0dc75eb0ef8665c"},"groupId":"tabletop-5e"},{"name":"枭人 / 鸟羽人（Owlin / Aarakocra）","ancestryId":"ext:b97b7a21feae465a","subraces":["枭人","鸟羽人"],"subraceIds":{"枭人":"ext:b97b7a21feae465a:ext-7908b7962138dfd0","鸟羽人":"ext:b97b7a21feae465a:ext-d54edb6c53dfab7f"},"groupId":"tabletop-5e"},{"name":"龟人（Tortle）","ancestryId":"ext:bb86f0a08153d23a","subraces":["漫游龟人"],"subraceIds":{"漫游龟人":"ext:bb86f0a08153d23a:ext-f297003cb7434193"},"groupId":"tabletop-5e"},{"name":"蜥蜴人（Lizardfolk）","ancestryId":"ext:56a5bc2423a00f67","subraces":["沼泽蜥蜴人"],"subraceIds":{"沼泽蜥蜴人":"ext:56a5bc2423a00f67:ext-87ec25c4806b6f3e"},"groupId":"tabletop-5e"},{"name":"地精族（Goblinoid）","ancestryId":"ext:eb2bd0f7053c0dec","subraces":["地精","大地精","熊地精"],"subraceIds":{"地精":"ext:eb2bd0f7053c0dec:ext-6a329926bc29bdaa","大地精":"ext:eb2bd0f7053c0dec:ext-6988a7b6f90fb36b","熊地精":"ext:eb2bd0f7053c0dec:ext-46a9bf62a2dd61fb"},"groupId":"tabletop-5e"},{"name":"狗头人（Kobold）","ancestryId":"ext:8b47bb39fe1eec84","subraces":["龙血狗头人"],"subraceIds":{"龙血狗头人":"ext:8b47bb39fe1eec84:ext-0e65901b7b6cca7b"},"groupId":"tabletop-5e"},{"name":"半羊人 / 人马（Satyr / Centaur）","ancestryId":"ext:50c8b4045e6a9e6d","subraces":["半羊人","人马"],"subraceIds":{"半羊人":"ext:50c8b4045e6a9e6d:ext-62e65a7dc439830b","人马":"ext:50c8b4045e6a9e6d:ext-40ade3164ef694de"},"groupId":"tabletop-5e"},{"name":"离梦人 / 化兽者（Kalashtar / Shifter）","ancestryId":"ext:059d1a52acfcf91d","subraces":["离梦人","化兽者"],"subraceIds":{"离梦人":"ext:059d1a52acfcf91d:ext-3963d3e485329c10","化兽者":"ext:059d1a52acfcf91d:ext-dea9aff6f7938983"},"groupId":"tabletop-5e"},{"name":"妖术血裔（Hexblood · VRGR）","ancestryId":"ext:57afe7767e4dc7b6","subraces":["鬼婆诅咒血脉","妖精契约血脉","沼泽秘仪血脉"],"subraceIds":{"鬼婆诅咒血脉":"ext:57afe7767e4dc7b6:ext-c9af80c21abc90be","妖精契约血脉":"ext:57afe7767e4dc7b6:ext-02de4fcfc06566d0","沼泽秘仪血脉":"ext:57afe7767e4dc7b6:ext-80be83cd049fbb10"},"groupId":"tabletop-5e"},{"name":"吉斯泽莱人（Githzerai · MPMM）","ancestryId":"ext:08bc26e5f0613643","subraces":["混沌海修道院","星界隐修者"],"subraceIds":{"混沌海修道院":"ext:08bc26e5f0613643:ext-cbc93c9e5cb6d9c4","星界隐修者":"ext:08bc26e5f0613643:ext-0b67ded486f4f924"},"groupId":"tabletop-5e"},{"name":"影灵（Shadar-kai · MPMM）","ancestryId":"ext:e9b4f23eb12f2e81","subraces":["渡鸦女王侍从","堕影冥界行者"],"subraceIds":{"渡鸦女王侍从":"ext:e9b4f23eb12f2e81:ext-315248aa28783279","堕影冥界行者":"ext:e9b4f23eb12f2e81:ext-b568f824f2e3c02e"},"groupId":"tabletop-5e"},{"name":"雅灵（Eladrin · MPMM）","ancestryId":"ext:764d0ead40987548","subraces":["春之欢愉","夏之炽烈","秋之沉静","冬之冷冽"],"subraceIds":{"春之欢愉":"ext:764d0ead40987548:ext-7c315004f1b7f996","夏之炽烈":"ext:764d0ead40987548:ext-6497047d4f65c939","秋之沉静":"ext:764d0ead40987548:ext-b03087ad9e42fae0","冬之冷冽":"ext:764d0ead40987548:ext-e494c250a58a9f5b"},"groupId":"tabletop-5e"},{"name":"海精灵（Sea Elf · MPMM）","ancestryId":"ext:dd90a66349c8c302","subraces":["剑湾深海氏族","海港游历者"],"subraceIds":{"剑湾深海氏族":"ext:dd90a66349c8c302:ext-51ac8c070d145cd1","海港游历者":"ext:dd90a66349c8c302:ext-415d2a17c3927795"},"groupId":"tabletop-5e"},{"name":"灰矮人（Duergar · MPMM）","ancestryId":"ext:71b651d9d286ed6c","subraces":["幽暗地域流亡者","复仇之炉逃奴"],"subraceIds":{"幽暗地域流亡者":"ext:71b651d9d286ed6c:ext-c35c103a63409500","复仇之炉逃奴":"ext:71b651d9d286ed6c:ext-db4c509f6717c8e8"},"groupId":"tabletop-5e"},{"name":"地底侏儒（Deep Gnome · MPMM）","ancestryId":"ext:5d89ba785d1130f0","subraces":["铁手氏族分支","幽暗岩矿斥候"],"subraceIds":{"铁手氏族分支":"ext:5d89ba785d1130f0:ext-32bd87f04c5ce5f7","幽暗岩矿斥候":"ext:5d89ba785d1130f0:ext-0722e19ee9d05fb5"},"groupId":"tabletop-5e"},{"name":"费尔伯格人（Firbolg · MPMM）","ancestryId":"ext:e2adafcfb9f39e65","subraces":["深林守望者","荒野隐士"],"subraceIds":{"深林守望者":"ext:e2adafcfb9f39e65:ext-37772f2ad763a919","荒野隐士":"ext:e2adafcfb9f39e65:ext-47c1aea9ab2dd49e"},"groupId":"tabletop-5e"},{"name":"蛇人（Yuan-ti · MPMM）","ancestryId":"ext:9210656e3badf1e1","subraces":["伪装混血种","古老蛇神遗脉"],"subraceIds":{"伪装混血种":"ext:9210656e3badf1e1:ext-e9e859bb87f9991e","古老蛇神遗脉":"ext:9210656e3badf1e1:ext-a92dd028f0302a21"},"groupId":"tabletop-5e"},{"name":"肯库鸦人（Kenku · MPMM）","ancestryId":"ext:87feded1c1d95914","subraces":["暗巷仿声盗","游历抄书匠"],"subraceIds":{"暗巷仿声盗":"ext:87feded1c1d95914:ext-af38290ec2456761","游历抄书匠":"ext:87feded1c1d95914:ext-92ce4414b1873b6b"},"groupId":"tabletop-5e"},{"name":"梭螺鱼人（Triton · MPMM）","ancestryId":"ext:eb5ad47ee0ace5a6","subraces":["深海守卫贵族","陆上远征者"],"subraceIds":{"深海守卫贵族":"ext:eb5ad47ee0ace5a6:ext-c7b0f28082f86073","陆上远征者":"ext:eb5ad47ee0ace5a6:ext-55d19d15a085ddaa"},"groupId":"tabletop-5e"},{"name":"米诺陶牛头人（Minotaur · MPMM）","ancestryId":"ext:3eda35febd0dc47d","subraces":["迷宫角斗士","航海先锋"],"subraceIds":{"迷宫角斗士":"ext:3eda35febd0dc47d:ext-a5827f2a0d3bcb1f","航海先锋":"ext:3eda35febd0dc47d:ext-212302441af1920a"},"groupId":"tabletop-5e"},{"name":"纯血兽人（Orc · 2024/MPMM）","ancestryId":"ext:73ea90c78707d301","subraces":["剑湾佣兵部族","北方流浪者"],"subraceIds":{"剑湾佣兵部族":"ext:73ea90c78707d301:ext-7702b7049dca1517","北方流浪者":"ext:73ea90c78707d301:ext-829fda92b9bd5eca"},"groupId":"tabletop-5e"},{"name":"洛卡鱼人","ancestryId":"dnd5e_locathah","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"格朗蛙人","ancestryId":"dnd5e_grung","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"人类（桌面2024）","ancestryId":"sub_human_2024","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"苍白精灵（怀尔德蒙特）","ancestryId":"sub_elf_pallid","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"海半精灵（剑湾指南）","ancestryId":"sub_halfelf_aquatic","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"莲谷半身人（怀尔德蒙特）","ancestryId":"sub_halfling_lotusden","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"巴尔泽布提夫林（桌面）","ancestryId":"sub_tief_baalzebul","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"迪斯帕特提夫林（桌面）","ancestryId":"sub_tief_dispater","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"菲尔娜提夫林（桌面）","ancestryId":"sub_tief_fierna","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"莱维斯图斯提夫林（桌面）","ancestryId":"sub_tief_levistus","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"玛门提夫林（桌面）","ancestryId":"sub_tief_mammon","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"深渊血统提夫林（桌面2024）","ancestryId":"sub_tief_2024_abyssal","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"冥界血统提夫林（桌面2024）","ancestryId":"sub_tief_2024_chthonic","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"宝石龙裔（桌面血统）","ancestryId":"dnd5e_gem_dragonborn","subraces":["紫晶龙裔（桌面血统）","水晶龙裔（桌面血统）","翡翠龙裔（桌面血统）","蓝宝石龙裔（桌面血统）","黄玉龙裔（桌面血统）"],"subraceIds":{"紫晶龙裔（桌面血统）":"sub_db_gem_amethyst","水晶龙裔（桌面血统）":"sub_db_gem_crystal","翡翠龙裔（桌面血统）":"sub_db_gem_emerald","蓝宝石龙裔（桌面血统）":"sub_db_gem_sapphire","黄玉龙裔（桌面血统）":"sub_db_gem_topaz"},"groupId":"tabletop-5e"},{"name":"星界精灵（Astral Elf · AAG）","ancestryId":"ext:fe398e1a1c2852a2","subraces":["星海漫游者","银海遗民"],"subraceIds":{"星海漫游者":"ext:fe398e1a1c2852a2:ext-0faa377ed4e5439d","银海遗民":"ext:fe398e1a1c2852a2:ext-0706c21e7a73d60e"},"groupId":"spelljammer-eberron-planescape"},{"name":"自动人偶（Autognome · AAG）","ancestryId":"ext:f6f50d9b1939edaa","subraces":["岩侏儒精工型","失控星界机械"],"subraceIds":{"岩侏儒精工型":"ext:f6f50d9b1939edaa:ext-8c43c9cc3ae10f66","失控星界机械":"ext:f6f50d9b1939edaa:ext-0a339b30bb16f37d"},"groupId":"spelljammer-eberron-planescape"},{"name":"螳螂人（Thri-kreen · AAG）","ancestryId":"ext:1fd9fa47cf052108","subraces":["星界猎手","荒漠游群"],"subraceIds":{"星界猎手":"ext:1fd9fa47cf052108:ext-65273af4497f2460","荒漠游群":"ext:1fd9fa47cf052108:ext-fccbaf043da72d9d"},"groupId":"spelljammer-eberron-planescape"},{"name":"流浆体（Plasmoid · AAG）","ancestryId":"ext:ef1c9e2f37ae29f8","subraces":["透明凝胶态","炼金觉醒体"],"subraceIds":{"透明凝胶态":"ext:ef1c9e2f37ae29f8:ext-469694bf63021b68","炼金觉醒体":"ext:ef1c9e2f37ae29f8:ext-4229732678b3f4a1"},"groupId":"spelljammer-eberron-planescape"},{"name":"吉夫河马人（Giff · AAG）","ancestryId":"ext:430a2f1b99338a6a","subraces":["星界炮兵老兵","贵族探险家"],"subraceIds":{"星界炮兵老兵":"ext:430a2f1b99338a6a:ext-7bdac805c2f06885","贵族探险家":"ext:430a2f1b99338a6a:ext-94302a6929390fac"},"groupId":"spelljammer-eberron-planescape"},{"name":"鼯猴人（Hadozee · AAG）","ancestryId":"ext:6366b2c4b11af46f","subraces":["星舰水手","林冠斥候"],"subraceIds":{"星舰水手":"ext:6366b2c4b11af46f:ext-6211bce70d7884f1","林冠斥候":"ext:6366b2c4b11af46f:ext-259dc411d36852f8"},"groupId":"spelljammer-eberron-planescape"},{"name":"龙纹家族裔（Dragonmarked · ERLW）","ancestryId":"ext:23886efda22f6ba1","subraces":["寻踪/哨兵纹","医疗/阴影纹","风暴/通道纹"],"subraceIds":{"寻踪/哨兵纹":"ext:23886efda22f6ba1:ext-9336cdf590a36b3b","医疗/阴影纹":"ext:23886efda22f6ba1:ext-b3e6a8f9f9f2e67c","风暴/通道纹":"ext:23886efda22f6ba1:ext-7d32877869542764"},"groupId":"spelljammer-eberron-planescape"},{"name":"狮人（Leonin · MOT）","ancestryId":"ext:3949efc8e20625d4","subraces":["荣耀猎群","独行狮卫"],"subraceIds":{"荣耀猎群":"ext:3949efc8e20625d4:ext-301fca9cb3374c98","独行狮卫":"ext:3949efc8e20625d4:ext-6c5e5d66ab4be06d"},"groupId":"setting-crossovers"},{"name":"象人（Loxodon · GGR）","ancestryId":"ext:40b08e6ac9bd7ab7","subraces":["沉稳石匠","教团守护者"],"subraceIds":{"沉稳石匠":"ext:40b08e6ac9bd7ab7:ext-fe2ad13b766384ad","教团守护者":"ext:40b08e6ac9bd7ab7:ext-37719789020812ce"},"groupId":"setting-crossovers"},{"name":"维达肯人（Vedalken · GGR）","ancestryId":"ext:0e9b57bca6b6de61","subraces":["理性学者","精密工匠"],"subraceIds":{"理性学者":"ext:0e9b57bca6b6de61:ext-303d4668c5cf3099","精密工匠":"ext:0e9b57bca6b6de61:ext-6fa68f3e67983a65"},"groupId":"setting-crossovers"},{"name":"析米克混血（Simic Hybrid · GGR）","ancestryId":"ext:49ba6bc90e48acbc","subraces":["滑翔蝠翼/攀爬吸盘","甲壳护甲/酸液腺体"],"subraceIds":{"滑翔蝠翼/攀爬吸盘":"ext:49ba6bc90e48acbc:ext-af96ebbd5b95c29e","甲壳护甲/酸液腺体":"ext:49ba6bc90e48acbc:ext-215825ab99ab45f1"},"groupId":"setting-crossovers"},{"name":"肯德人（Kender · DSDQ）","ancestryId":"ext:638deee4dabed11f","subraces":["天生好奇客","无畏旅人"],"subraceIds":{"天生好奇客":"ext:638deee4dabed11f:ext-332223784865cc9e","无畏旅人":"ext:638deee4dabed11f:ext-5edb978700bf4bda"},"groupId":"setting-crossovers"},{"name":"维丹人（Verdan · Acq Inc.）","ancestryId":"ext:07f7e21b68986968","subraces":["初生小体型","成长中体型"],"subraceIds":{"初生小体型":"ext:07f7e21b68986968:ext-1eac08eff7002517","成长中体型":"ext:07f7e21b68986968:ext-c1642f74dac72d95"},"groupId":"setting-crossovers"},{"name":"以太裔（Aetherborn · MTG 卡拉德许）","ancestryId":"ext:4f738972d339f879","subraces":["夜宴雅士","以太汲取者"],"subraceIds":{"夜宴雅士":"ext:4f738972d339f879:ext-0cdf7bb5a8ebdbe9","以太汲取者":"ext:4f738972d339f879:ext-6bb906407b35b7d7"},"groupId":"setting-crossovers"},{"name":"科尔族（Kor · MTG 赞迪卡）","ancestryId":"ext:7d39dd029fe94ff5","subraces":["空中索桥旅人","古遗迹向导"],"subraceIds":{"空中索桥旅人":"ext:7d39dd029fe94ff5:ext-c4380ef9d166de31","古遗迹向导":"ext:7d39dd029fe94ff5:ext-349b60a33b954d76"},"groupId":"setting-crossovers"},{"name":"阿芒凯纳迦（Naga · MTG 阿芒凯）","ancestryId":"ext:1f586c89a78eef22","subraces":["毒牙祭司","缠绕卫士"],"subraceIds":{"毒牙祭司":"ext:1f586c89a78eef22:ext-d9d5b55b37b4e841","缠绕卫士":"ext:1f586c89a78eef22:ext-0aaf87e5fc6ecf62"},"groupId":"setting-crossovers"},{"name":"堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）","ancestryId":"ext:3f3130714c75e172","subraces":["折翼炽天使","深渊烙印裔"],"subraceIds":{"折翼炽天使":"ext:3f3130714c75e172:ext-d7d0e70821cb36e5","深渊烙印裔":"ext:3f3130714c75e172:ext-3d57df30103cabfb"},"groupId":"third-party"},{"name":"换生灵人偶（Wechselkind · Grim Hollow）","ancestryId":"ext:530864125df32c03","subraces":["瓷偶替身","木雕构装"],"subraceIds":{"瓷偶替身":"ext:530864125df32c03:ext-561bb0fd9cdcaed9","木雕构装":"ext:530864125df32c03:ext-05aa74ba4464aeb6"},"groupId":"third-party"},{"name":"离体幽魂裔（Disembodied · Grim Hollow）","ancestryId":"ext:4f6816a5f42db0b8","subraces":["以太残影","迷雾亡魂"],"subraceIds":{"以太残影":"ext:4f6816a5f42db0b8:ext-a0845ee32e6d6b3d","迷雾亡魂":"ext:4f6816a5f42db0b8:ext-e52189320475f518"},"groupId":"third-party"},{"name":"林野兽灵裔（Humblewood 鸟/狐/鹿裔）","ancestryId":"ext:2f54ef85e171ca09","subraces":["狡黠狐裔（Vulpin）","林间鹿裔（Cervan）","猛禽鸟裔（Raptor）"],"subraceIds":{"狡黠狐裔（Vulpin）":"ext:2f54ef85e171ca09:ext-f987cb63d9a4d387","林间鹿裔（Cervan）":"ext:2f54ef85e171ca09:ext-cacaeeba7c400098","猛禽鸟裔（Raptor）":"ext:2f54ef85e171ca09:ext-643c33622332d0e1"},"groupId":"third-party"},{"name":"发条偶人（Geppettin · Valda’s）","ancestryId":"ext:eb4aca2da3966312","subraces":["精致瓷偶","破旧布偶","木雕提线偶"],"subraceIds":{"精致瓷偶":"ext:eb4aca2da3966312:ext-c327aa9fa0a61fa0","破旧布偶":"ext:eb4aca2da3966312:ext-458e019edfac7b47","木雕提线偶":"ext:eb4aca2da3966312:ext-0ad46186c2aec510"},"groupId":"third-party"},{"name":"龙希尔（Dracthyr · D&D×WoW）","ancestryId":"wow_dracthyr","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"德莱尼（Draenei · D&D×WoW）","ancestryId":"wow_draenei","subraces":["德莱尼（标准）","光铸德莱尼","破碎者（克罗库）","悔罪艾瑞达（玛纳瑞）"],"subraceIds":{"德莱尼（标准）":"wow_sub_draenei_std","光铸德莱尼":"wow_sub_lightforged","破碎者（克罗库）":"wow_sub_krokul","悔罪艾瑞达（玛纳瑞）":"wow_sub_manari"},"groupId":"azeroth"},{"name":"矮人（艾泽拉斯）","ancestryId":"wow_dwarf","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"土灵（Earthen · D&D×WoW）","ancestryId":"wow_earthen","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"精灵（艾泽拉斯）","ancestryId":"wow_elf","subraces":["暗夜精灵","血精灵","高等精灵（奎尔多雷）","虚空精灵","夜之子"],"subraceIds":{"暗夜精灵":"wow_sub_night_elf","血精灵":"wow_sub_blood_elf","高等精灵（奎尔多雷）":"wow_sub_high_elf","虚空精灵":"wow_sub_void_elf","夜之子":"wow_sub_nightborne"},"groupId":"azeroth"},{"name":"被遗忘者（Forsaken · D&D×WoW）","ancestryId":"wow_forsaken","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"侏儒（艾泽拉斯）","ancestryId":"wow_gnome","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"机械侏儒（Mechagnome · D&D×WoW）","ancestryId":"wow_mechagnome","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"地精（艾泽拉斯）","ancestryId":"wow_goblin","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"哈籁尼尔（Haranir · D&D×WoW）","ancestryId":"wow_haranir","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"人类（艾泽拉斯）","ancestryId":"wow_human","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"兽人（艾泽拉斯）","ancestryId":"wow_orc","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"熊猫人（Pandaren · D&D×WoW）","ancestryId":"wow_pandaren","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"牛头人（Tauren · D&D×WoW）","ancestryId":"wow_tauren","subraces":["莫高雷牛头人","至高岭牛头人","牦牛人（诺森德）"],"subraceIds":{"莫高雷牛头人":"wow_sub_tauren_mulgore","至高岭牛头人":"wow_sub_tauren_highmountain","牦牛人（诺森德）":"wow_sub_tauren_taunka"},"groupId":"azeroth"},{"name":"巨魔（Troll · D&D×WoW）","ancestryId":"wow_troll","subraces":["暗矛巨魔（丛林巨魔）","赞达拉巨魔","阿曼尼巨魔（森林巨魔）"],"subraceIds":{"暗矛巨魔（丛林巨魔）":"wow_sub_troll_darkspear","赞达拉巨魔":"wow_sub_troll_zandalari","阿曼尼巨魔（森林巨魔）":"wow_sub_troll_amani"},"groupId":"azeroth"},{"name":"狐人（Vulpera · D&D×WoW）","ancestryId":"wow_vulpera","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"狼人（Worgen · D&D×WoW）","ancestryId":"wow_worgen","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"科拉瓦（艾伯伦）","ancestryId":"dnd5e_khoravar","subraces":[],"subraceIds":{},"groupId":"eberron"},{"name":"狼裔（鸦阁）","ancestryId":"dnd5e_lupin","subraces":[],"subraceIds":{},"groupId":"ravenloft"},{"name":"霜裔（洛温）","ancestryId":"dnd5e_rimekin","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"洛温换形者","ancestryId":"dnd5e_lorwyn_changeling","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"肯拉（阿芒凯）","ancestryId":"ps_khenra","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"塞壬（依夏兰）","ancestryId":"ps_siren","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"焰身（洛温）","ancestryId":"mtg_lfl_flamekin","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"洁英（洛温）","ancestryId":"mtg_lfl_kithkin","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"仙灵（洛温）","ancestryId":"mtg_lfl_faerie","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"人类（依尼翠）","ancestryId":"mtg_ps_innistrad_human","subraces":["加沃尼出身","凯锡革出身","涅非利亚出身","史顿襄出身"],"subraceIds":{"加沃尼出身":"mtg_ps_innistrad_human_gavony","凯锡革出身":"mtg_ps_innistrad_human_kessig","涅非利亚出身":"mtg_ps_innistrad_human_nephalia","史顿襄出身":"mtg_ps_innistrad_human_stensia"},"groupId":"magic-the-gathering"},{"name":"赞迪卡吸血鬼","ancestryId":"mtg_ps_zendikar_vampire","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"依夏兰吸血鬼","ancestryId":"mtg_ps_ixalan_vampire","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"多明纳里亚来客","ancestryId":"mtg_ps_dominaria_aven_keldon","subraces":["多明纳里亚艾文","凯尔顿人"],"subraceIds":{"多明纳里亚艾文":"mtg_ps_dominaria_aven_keldon_aven","凯尔顿人":"mtg_ps_dominaria_aven_keldon_keldon"},"groupId":"magic-the-gathering"},{"name":"费瑞（魔裔堕落者）","ancestryId":"fr-feyri","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"翼精灵","ancestryId":"fr-avariel","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"星精灵（Sildeyuir）","ancestryId":"fr-star-elf","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"狼精灵","ancestryId":"fr-lythari","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"坎比翁（半魔人）","ancestryId":"fr-cambion","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"塔纳鲁克（魔裔兽人）","ancestryId":"fr-tanarukk","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"德莱格罗斯（卓尔魔裔）","ancestryId":"fr-draegloth","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"蕈人","ancestryId":"fr-myconid","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"寇涛鱼人","ancestryId":"fr-kuotoa","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"豺狼人","ancestryId":"fr-gnoll","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"半食人魔","ancestryId":"fr-half-ogre","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"食人魔","ancestryId":"fr-ogre","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"巨魔（费伦）","ancestryId":"fr-troll","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"鹰身女妖","ancestryId":"fr-harpy","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"红帽子","ancestryId":"fr-redcap","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"变形怪","ancestryId":"fr-doppelganger","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"浮姆","ancestryId":"fr-flumph","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"蛛化精灵","ancestryId":"fr-drider","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"皮克精（小仙子）","ancestryId":"fr-pixie","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"树精","ancestryId":"fr-dryad","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"鬼婆（弱化体）","ancestryId":"fr-hag","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"火矮人（Azer）","ancestryId":"fr-azer","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"马帕奇（林野浣熊人）","ancestryId":"tp-mapach","subraces":[],"subraceIds":{},"groupId":"humblewood"},{"name":"杰宾（林野鼠人）","ancestryId":"tp-jerbeen","subraces":[],"subraceIds":{},"groupId":"humblewood"},{"name":"赫奇（林野刺猬人）","ancestryId":"tp-hedge","subraces":[],"subraceIds":{},"groupId":"humblewood"},{"name":"凡尘神裔（Downcast）","ancestryId":"tp-downcast","subraces":[],"subraceIds":{},"groupId":"grim-hollow"},{"name":"梦醒者","ancestryId":"tp-dreamer","subraces":[],"subraceIds":{},"groupId":"grim-hollow"},{"name":"拉内什（双魂鱼人）","ancestryId":"tp-laneshi","subraces":[],"subraceIds":{},"groupId":"grim-hollow"},{"name":"熊人（米德加德）","ancestryId":"tp-bearfolk","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"阿尔塞德（森林鹿马人）","ancestryId":"tp-alseid","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"达拉库尔（食尸鬼智族）","ancestryId":"tp-darakhul","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"齿轮机关人（米德加德）","ancestryId":"tp-gearforged","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"托斯库利（黄蜂人）","ancestryId":"tp-tosculi","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"暗影精类（米德加德）","ancestryId":"tp-shadow-fey","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"德洛（米德加德）","ancestryId":"tp-derro","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"骇人食尸鬼（MOD改编）","ancestryId":"tp-ghastly-ghouls","subraces":[],"subraceIds":{},"groupId":"other-third-party"}];
+const bg10Permit='主持许可：5230 战狂道途';
+const bg10Plain=x=>String(x??'').normalize('NFKC').split('(')[0].trim();
+function bg10Race(race,source,subrace=''){
+ const raw=String(race??'').normalize('NFKC');
+ let row=bg10RaceRows.find(x=>source?.ancestryId&&x.ancestryId===source.ancestryId);
+ if(source?.ancestryId&&!row)return null;
+ if(!row)row=bg10RaceRows.find(x=>x.name.normalize('NFKC')===raw);
+ if(!row)row=bg10RaceRows.find(x=>(x.subraces??[]).some(b=>b.normalize('NFKC')===raw));
+ if(!row)row=bg10RaceRows.find(x=>(x.subraces??[]).some(b=>(x.name+'（'+b+'）').normalize('NFKC')===raw));
+ if(!row)return null;
+ const b=String(subrace||source?.subrace||'');
+ const subId=source?.subraceId||row.subraceIds?.[b]||Object.entries(row.subraceIds??{}).find(([name])=>raw===name.normalize('NFKC')||raw===(row.name+'（'+name+'）').normalize('NFKC'))?.[1];
+ return {...row,subId};
+}
+function bg10Guide(race,source,subrace='',dm=false){
+ const r=bg10Race(race,source,subrace);
+ const hit=bg10Guides.find(x=>typeof x.ancestryId==='string'&&x.ancestryId&&x.ancestryId===r?.ancestryId)||bg10Guides.find(x=>r&&x.groupId===r.groupId&&x.name===r.name);
+ if(!hit)return '';
+ const ref=hit.guideId&&bg10Guides.find(x=>x.guideId===hit.guideId&&x[dm?'dmHint':'playerHint']);
+ return [hit[dm?'dmHint':'playerHint']||ref?.[dm?'dmHint':'playerHint'],hit.subraceHints?.[r?.subId]||ref?.subraceHints?.[r?.subId]].filter(x=>typeof x==='string').join('；').slice(0,400);
+}
+function bg10Gate(cls,sub,race,source,subrace='',permit=false){
+ const match=bg10Plain(cls)==='野蛮人'&&['战狂','战狂道途','野蛮人-战狂道途'].includes(bg10Plain(sub));
+ if(!match){const tradition=bg10Gates.find(x=>x.kind==='传统'&&bg10Plain(x.className)===bg10Plain(cls)&&bg10Plain(x.subclassName)===bg10Plain(sub));return {blocked:false,hint:tradition?.hint||'',tradition:!!tradition};}
+ const r=bg10Race(race,source,subrace);
+ const g=bg10Gates.find(x=>String(x.sourceEntryId)==='5230'&&bg10Plain(x.className)==='野蛮人');
+ const ids=new Set(['bg3:dwarf','bg3:dwarf:gold','bg3:dwarf:shield','bg3:dwarf:duergar','ext:71b651d9d286ed6c']);
+ // Gemini may specify further verified dwarf IDs, but never authorize a fuzzy name.
+ for(const id of g?.allowedAncestryIds??[])if(typeof id==='string'&&/^bg3:dwarf(?::[a-z0-9_-]+)?$/u.test(id))ids.add(id);
+ const allowed=ids.has(r?.ancestryId)||ids.has(r?.subId);
+ return {blocked:!allowed&&!permit,exempt:!allowed&&permit,hint:String(g?.hint||'战狂道途（5230）：矮人及对应亚种；其他种族需主持明确许可。').slice(0,400),needsPermit:!allowed};
+}
+
 function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
   actor=bg3ClassCanonicalActor(actor);
   selectedSubclass=bg3ClassCanonicalSubclass(name,selectedSubclass);
@@ -6611,6 +7520,8 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
   const career = levelCareerOptions(actor,rule,catalog,rules).find(item => item.name === selection.name);
   if (!career || career.blocked) throw new Error(career?.note || '请选择职业。');
   const options = levelUpOptions(actor,selection.name,catalog,rules,selection.subclass);
+  const gate10=bg10Gate(selection.name,selection.subclass,actor.种族,actor.种族来源,'',selection.gate5230===true||(actor.风味标签??[]).includes(bg10Permit));
+  if(selection.subclass&&selection.subclass!==options.current?.子职&&gate10.blocked)throw new Error('战狂道途须取得主持许可。');
   if(selection._respec&&selection.subclass&&/破誓/u.test(selection.subclass)&&!bg3HasRespecOath(actor))throw Error('当前没有既成破誓事实。');
   if ((options.subclassNeeded || (selection.subclass && selection.subclass !== options.current?.子职)) && !options.subclasses.some(item => item.name === selection.subclass)) throw new Error('只能在首次解锁时选择达到本职门槛的子职。');
   const chosenSpells = unique(selection.spells).map(id => options.availableSpells.find(item => item.id === id));
@@ -6726,6 +7637,7 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
   const gainedSkills=Object.fromEntries(Object.entries(nextSkills).filter(([key,rank])=>rank>(featSkillRanks(actor.技能熟练)[key]??0)));
   const sourced=bg3RecordCareerGrant(bg3KnownFirstBuild(actor,catalog,rules,entry.origin),upgraded,{className:selection.name,fixed:options.fixedFeatures??[],learned:[...chosenSpells.map(x=>x.name+(x.arcanum?bg3ArcanumSuffix:'')),...(customSpell?[catalogSpell?canonicalBg3Term(catalogSpell.name)+(arcanumChoices.has(catalogSpell.id)?bg3ArcanumSuffix:''):customSpell]:[])],featSpells,feat,skills:gainedSkills});
   const styled=bg3RespecStyleGrant(sourced,selection.name,selection.style,selection.name+':'+options.level);
+  if(gate10.exempt)styled.风味标签=[...new Set([...(styled.风味标签??[]),bg10Permit])];
   return { actor:withCombatHealth(bg3Race.sync(bg3RetainDormantScribes(styled,rules),actor),entry.id === 'player' ? '生命状态' : '状态'), note };
 }
 
@@ -6859,14 +7771,14 @@ function bg3FinalPruneFocus(before,after, rows, specRoutes) {
  return {...after,专注:null};
 }
 const bg3ClassFocusRows=[{"uid":5302,"rank":3,"zh":"吸血鬼之血","en":"Vampiric Blood","branch":"鲜血"},{"uid":5318,"rank":5,"zh":"眼棱","en":"Eye Beam","branch":"浩劫"}];
-function bg3FinishRespec(actor,preview,{rules,actorId='player',gear}={},api){
+function bg3FinishRespec(actor,preview,{rules,actorId='player',gear,patienceApplied=0}={},api){
  const visibleMissing=Math.max(0,(actor.生命值?.最大??1)-(actor.生命值?.当前??1));
  const newHp=preview.生命值,oldHp=actor.生命值??{最大:actor.规则生命上限??newHp.最大,临时:0};
- const originalRuleMax=actor.规则生命上限??oldHp.最大;
+ const originalRuleMax=actor.规则生命上限??Math.max(1,oldHp.最大-patienceApplied);
  // Preserve non-equipment adjustments and replace only the old equipment HP contribution.
  // A legacy save without a known base max keeps its original treatment.
  const rebuiltGearActor={...actor,六维属性:preview.六维属性,职业等级:preview.职业等级};
- const gearHpDelta=Number.isFinite(actor.规则生命上限)?gear13HpBonus(rebuiltGearActor)-gear13HpBonus(actor):0;
+ const gearHpDelta=Number.isFinite(actor.规则生命上限)?gear13HpBonus(rebuiltGearActor)-gear13HpBonus({...actor}):0;
  const hpAdjustment=oldHp.最大-originalRuleMax+gearHpDelta;
  const maximum=Math.max(1,newHp.最大+hpAdjustment), oldLedger=actor[bg3LedgerField];
  const upkeep=oldLedger?.debt;
@@ -7096,7 +8008,7 @@ function bg3StartRespec({actor,draft,catalog,rules,actorId='player'}){
  return bg3RetainDormantScribes(bg3RespecStyleGrant(entry,name,draft.style,name+':1'),rules);
 }
 function bg3RebuildRespec(args){
- const {actor,draft,catalog,rules,multiclassRule=freeMulticlass,actorId='player',gear}=args;
+ const {actor,draft,catalog,rules,multiclassRule=freeMulticlass,actorId='player',gear,patienceApplied=0}=args;
  let preview=bg3StartRespec(args);
  if(!Array.isArray(draft.levels)||draft.levels.length!==actor.等级-1)
    throw new Error('尚有等级未分配。');
@@ -7108,7 +8020,7 @@ function bg3RebuildRespec(args){
  if(preview.等级!==actor.等级||Object.values(preview.职业等级).reduce((x,p)=>x+p.等级,0)!==actor.等级)
   throw new Error('重构结束的等级不相符。');
 
- const next=bg3FinishRespec(actor,preview,{rules,actorId,gear},bg3RespecAPI);
+ const next=bg3FinishRespec(actor,preview,{rules,actorId,gear,patienceApplied},bg3RespecAPI);
  const chosen=bg3ReconcileRespecSpecialisms(actor,preview,draft.specialisms,gear);
  if(chosen)next.玩家职业专精=chosen;else delete next.玩家职业专精;
  return bg3Race.sync(bg3FinalPruneFocus(actor,next,bg3ClassFocusRows,r22aSpecRoutes),actor);
@@ -7190,8 +8102,9 @@ function canWriteLevel(needsChat = true) {
     (!needsChat || typeof hudLevelHelper().updateVariablesWith === 'function');
 }
 
+function angelHudState(state) {const E=window.parent.BG3AngelEffects;if(E&&state?.主角){E.attach(state.主角,state,'主角');for(const [key,actor] of Object.entries(state.同伴档案??{}))E.attach(actor,state,key);}return state;}
 function levelState() {
-  return hudLevelMvu()?.getMvuData({ type:'message',message_id:messageId })?.stat_data ?? levelRefreshState;
+  return angelHudState(hudLevelMvu()?.getMvuData({ type:'message',message_id:messageId })?.stat_data ?? levelRefreshState);
 }
 
 function levelEntries(state) { return state?.主角 ? levelActorChoices(state) : []; }
@@ -7302,7 +8215,8 @@ async function saveHudChange(change, queue, note, chatFields, messageFields, gea
     const before = mvu.getMvuData(scope);
     const branch = queue && hudNoteBranch(host?.chat,messageId);
     const gearTicket=gearDurable?gearUi130DurableTicket(gearDurable.swipe):null;
-    const next = change(before.stat_data);
+    const changed = change(before.stat_data);
+    const next=!changed?.当前遭遇?.战斗中?(shared.BG3AngelEffects?.reconcile?.(changed)??changed):changed;
     const gearExpected=gearTicket?gearUi130ChangedActors(before.stat_data,next):null;
     gearTicket?.check();
     await mvu.replaceMvuData({ ...before, stat_data:next,...messageFields?.(before) },scope);
@@ -7413,6 +8327,8 @@ function workshopSubclass(panel,actor,options) {
   grid.className = 'level-careers';
   if (options.subclassFirstUnlock) panel.append(levelNode('p','这一级首次解锁子职，可以保留预选，也可以改选已达门槛的子职。'));
   for (const subclass of options.subclasses) {
+    const g10=bg10Gate(levelSelection.name,subclass.name,actor.种族,actor.种族来源,'',levelSelection.gate5230===true||(actor.风味标签??[]).includes(bg10Permit));
+    if(g10.hint){grid.append(levelNode('p',g10.hint));if(g10.needsPermit){const label=levelNode('label');const check=levelNode('input');check.type='checkbox';check.checked=!g10.blocked;check.onchange=()=>{levelSelection.gate5230=check.checked;refreshWorkshop();};label.append(check,levelNode('span','主持已明确许可'));grid.append(label);}}
     const title=bg3HudShadowLabel(actor,subclass.name,options.level);
     const summary=title==="暗影领域（D&D×WoW 2026）"&&actor?.职业等级?.牧师?.子职===subclass.name?"暗影形态、噬灵瘟疫及联动领域法表；不兼得旧暗影领域能力。":subclass.summary;
     const control = levelAction(actor?.职业等级?.牧师?.子职===subclass.name&&subclass.name==="暗影领域（D&D×WoW 2026）"?title:subclass.displayName??title,() => {
@@ -7426,6 +8342,7 @@ function workshopSubclass(panel,actor,options) {
       refreshWorkshop();
     });
     control.title = summary;
+    if(g10.blocked&&actor.职业等级?.[levelSelection.name]?.子职!==subclass.name)control.disabled=true;
     control.dataset.focusKey = subclass.name;
     control.append(levelNode('small',summary));
     control.setAttribute('aria-pressed',String(subclass.name === options.activeSubclass));
@@ -7583,7 +8500,7 @@ async function respecWrite(action) {
   const result = await saveHudChange(state => bg3Withers.transition(state,action,{
     ...respecEnv(),
     rebuild:({actor,actorId,draft})=>bg3RebuildRespec({actor,actorId,draft,catalog:levelCatalog,rules:levelRules,
-      multiclassRule:state.世界与场景.兼职规则,gear:adventureEquipment})
+      multiclassRule:state.世界与场景.兼职规则,gear:adventureEquipment,patienceApplied:window.parent.BG3AngelEffects?.appliedPatience?.(state,actorId==='player'?'主角':actorId.slice(10),actor)??0})
   }),undefined,undefined,undefined,undefined,true);
   return result;
 }
@@ -7984,6 +8901,7 @@ function renderLevelWorkshop() {
     return;
   }
   const actor = workingLevelActor(entry,levelRules);
+  const hint10=bg10Guide(actor.种族,actor.种族来源);if(hint10)panel.append(levelNode('p',hint10));
   const active = actor.经验.可用升级 > 0 && actor.等级 < growthLevelLimit(levelRules);
   const options = levelSelection.name ? levelUpOptions(actor,levelSelection.name,levelCatalog,levelRules,levelSelection.subclass) : null;
   const rank = alpha2WorkshopRank(actor,active ? options : null,levelSelection.name,levelRules);
@@ -8284,7 +9202,8 @@ function restAtCamp(state, long, useSorcerousRest=false) {
     世界与场景:long ? reconcileSceneClock({ ...scene, 营地补给:scene.营地补给-cost, 经过天数:scene.经过天数+1, 短休剩余:2, 时间段:'清晨' },scene) :
       { ...scene, 短休剩余:scene.短休剩余-1 } };
   const effectsSettled = clearLostConcentrationEffects(next);
-  return long ? bg3Withers.registerRest(alpha2TrapperRest(r22aAllowInscription(resetTraitRewardAfterLongRest(advanceFactions(act1ResetRest(effectsSettled),1)),r22aSpecRoutes))) : effectsSettled;
+  const rested=long ? bg3Withers.registerRest(alpha2TrapperRest(r22aAllowInscription(resetTraitRewardAfterLongRest(advanceFactions(act1ResetRest(effectsSettled),1)),r22aSpecRoutes))) : effectsSettled;
+  return window.parent?.BG3AngelCommittedRest?.(state,rested,long?'long':'short')??rested;
 }
 
 function alchemyMaterials(inventory, recipe) {
@@ -9040,12 +9959,12 @@ function fillAct1Action(text, box) {
 function renderAct1Asset(state) {
   const panel = adventure('hud-act1-asset');
   if (!panel?.replaceChildren) return;
-  const status = state.世界与场景.章节 === '第一幕' ? act1AssetStatus(state,levelRules) : null;
+  const status = act1AssetStatus(state,levelRules);
   panel.hidden = !status;
   panel.replaceChildren();
   if (!status) return;
   const { id,asset,record,ready,reason,confirmed,remaining } = status;
-  const destination = adventure(['mobile_camp','alchemy_case'].includes(id) ? 'camp-asset-actions' : 'player-asset-actions');
+  const destination = adventure('asset10-stock');
   if (panel.parentElement !== destination) destination.append(panel);
   const write = canWriteLevel();
   const toolbar = levelNode('div');
@@ -9060,10 +9979,23 @@ function renderAct1Asset(state) {
   if (ready && act1StoryIds.includes(id)) detail = confirmed
     ? '剧情已确认，现在可由你决定是否结算。' : '先填入请求并发送。得到剧情确认后，可在新楼层亲手结算。';
   if (ready && id === 'weave_meter') detail = status.fallback ? '在队无人拥有合法的一环法术位，可改领卷轴。' : '选择要补回一环法术位的角色。';
-  panel.append(levelNode('h3',asset.名称+count),levelNode('p',asset.备注),levelNode('p',detail),toolbar,draftBox);
+  panel.append(levelNode('h3',asset.名称+count),levelNode('p',[asset.类型,asset.所在地,asset.状态].filter(Boolean).join(' · ')),levelNode('p',asset.备注),levelNode('p',detail),toolbar,draftBox);
+  // Existing camp transactions remain the single source of rest and crafting.
+  // The asset entry takes the player to the actual camp controls (not a second copy).
+  if (ready && ['mobile_camp','alchemy_case'].includes(id)) {
+    const useCamp=levelAction(id==='mobile_camp'?'前往营地整备':'前往炼金配方',() => {
+      openHudShortcut('camp'); const target=adventure(id==='mobile_camp'?'camp-long':'camp-recipe-open');
+      target?.scrollIntoView?.({block:'center'});target?.focus?.();
+    });
+    toolbar.append(useCamp);
+  }
 
   if (ready && act1StoryIds.includes(id) && !confirmed) {
-    const request = levelAction(act1Assets[id].button,() => fillAct1Action(act1Request(id),draftBox));
+    const request = levelAction(act1Assets[id].button,() => {
+      const live=levelState(),now=live&&act1AssetStatus(live,levelRules);
+      if(!canWriteLevel()||!now?.ready||now.id!==id||now.confirmed){actionStatus('当前位置或资产状态已变化，请重新查看。');return;}
+      fillAct1Action(act1Request(id),draftBox);
+    });
     request.disabled = !write;
     toolbar.append(request);
   }
@@ -9094,6 +10026,112 @@ function renderAct1Asset(state) {
   if (!write && status.ready) panel.append(levelNode('p','切到最新可写楼层即可操作。'));
 }
 
+
+// R4 asset pages: all owned records read from the same current MVU floor.
+// Custom asset capabilities are narrative metadata, never half-implemented numerical actions.
+const asset10Portable=new Set(['随身','随身携带','随队','携带中','队伍携带']);
+const asset10Ready=new Set(['可用','正常','完好','已拥有','已获得','拥有']);
+const asset10FunctionLabels=Object.freeze({
+  '住宿':'询问住宿','储藏':'请求存取','调货':'请求调货','生产':'请求生产','获取线索':'询问线索',
+  '交通':'请求交通','援军':'请求援军','其他':'联系资产'
+});
+const asset10Text=(value,max=180)=>typeof value==='string'?value.normalize('NFKC').replace(/[\u0000-\u001f<>]/gu,' ').trim().slice(0,max):'';
+function asset10Access(state,item,stored=false) {
+  const scene=state?.世界与场景??{},where=asset10Text(item?.所在地),here=asset10Text(scene.当前地点);
+  if(!where||!here)return {ready:false,reason:'实际所在地尚未确认'};
+  if(!(where===here||(!stored&&asset10Portable.has(where))))return {ready:false,reason:'尚未抵达资产所在地'};
+  if(!stored&&!asset10Ready.has(asset10Text(item?.状态)))return {ready:false,reason:'当前资产状态尚不可使用'};
+  if(state?.当前遭遇?.战斗中)return {ready:false,reason:'请先结束战斗'};
+  return {ready:true,reason:stored?'到达存放地点 · 待主持确认提取':'可在当前地点联系或使用 · 待主持确认'};
+}
+function asset10RequestText(item,capability,stored=false) {
+  const name=asset10Text(item?.名称,60),where=asset10Text(item?.所在地,90);
+  if(stored){
+    const quantity=Number.isSafeInteger(item.数量)&&item.数量>0?item.数量:0,unit=asset10Text(item.单位,24);
+    return '我在'+where+'找到存放处，准备提取此前存放的'+name+(quantity?'（记录 '+quantity+(unit?' '+unit:'')+'）':'')+'，先确认可以实际领取的数量和条件。';
+  }
+  const action={'住宿':'询问住宿条件','储藏':'询问物品的存放或取回条件','调货':'询问目前可调取的货物和条件','生产':'查看可以开展的生产活动和所需材料','获取线索':'联系当地人员了解可提供的线索','交通':'询问可以安排的交通路线和代价','援军':'询问附近是否有确能抵达的援军','其他':'询问可以开展的活动'}[capability]??'询问可以开展的活动';
+  return '我尝试利用「'+name+'」'+action+'，先确认实际场景与可用条件，再决定下一步。';
+}
+function asset10Key(item,stored=false){
+  return JSON.stringify(stored?[item?.名称,item?.数量,item?.单位,item?.所在地,item?.备注]:[item?.名称,item?.类型,item?.所在地,item?.状态,item?.模板引用,item?.归属,item?.可用功能,item?.功能说明]);
+}
+function asset10Card(state,item,index,stored,write) {
+  const card=levelNode('article');card.className='asset10-card';const access=asset10Access(state,item,stored);
+  const label=levelNode('h5',asset10Text(item.名称,90)||'未命名资产');card.append(label);
+  if(stored){
+    card.append(levelNode('p',[Number.isSafeInteger(item.数量)&&item.数量>0?String(item.数量):'数量未知',asset10Text(item.单位,24),asset10Text(item.所在地,100)].filter(Boolean).join(' · ')));
+  }else{
+    const meta=[asset10Text(item.类型,80),asset10Text(item.归属,80),asset10Text(item.所在地,100),asset10Text(item.状态,60)].filter(Boolean).join(' · ');
+    if(meta)card.append(levelNode('p',meta));
+  }
+  const cap=levelNode('p',access.reason);cap.className='asset10-cap';cap.dataset.ready=String(access.ready);card.append(cap);
+  for(const line of [asset10Text(item.备注,800),stored?'':asset10Text(item.功能说明,800)])if(line)card.append(levelNode('p',line));
+  const explicit=stored?[]:(Array.isArray(item.可用功能)?[...new Set(item.可用功能)].filter(x=>Object.hasOwn(asset10FunctionLabels,x)):[]);
+  if(explicit.length)card.append(levelNode('p','可用功能：'+explicit.join('、')));
+  if(!access.ready)return card;
+  const toolbar=levelNode('div');toolbar.className='hud-actions';
+  const capabilities=stored?['储藏']:explicit.length?explicit:['其他'];
+  for(const capability of capabilities){
+    const button=levelAction(stored?'准备提取请求':asset10FunctionLabels[capability],()=>{
+      const live=levelState(),rows=stored?live?.主角?.存放财富:live?.主角?.资产,now=Array.isArray(rows)?rows[index]:null;
+      if(!canWriteLevel()||!now||asset10Key(now,stored)!==asset10Key(item,stored)||!asset10Access(live,now,stored).ready){actionStatus('资产记录或当前位置已变化，请重新查看。');return;}
+      fillAct1Action(asset10RequestText(now,capability,stored),adventure('asset10-draft'));
+    });
+    button.disabled=!write;toolbar.append(button);
+  }
+  card.append(toolbar);
+  return card;
+}
+const asset10Pages=Object.freeze({stock:'实用资产',owned:'持有资产',carried:'随身财富',stored:'存放财富',library:'资产库'});
+let asset10Page=null;
+function showAsset10Page(key) {
+  if(!Object.hasOwn(asset10Pages,key))return;
+  asset10Page=key;
+  for(const id of Object.keys(asset10Pages)){
+    adventure('asset10-section-'+id).hidden=id!==key;
+    adventure('asset10-nav-'+id).setAttribute('aria-pressed',String(id===key));
+  }
+  if(key==='library'){
+    const slot=adventure('asset10-library'),api=window.parent?.BG3LocalAssetLibraryUI;
+    if(slot&&!slot.querySelector('.bg14-asset-library')){
+      slot.replaceChildren();
+      try{
+        const mounted=api?.mount?.(slot);
+        if(!mounted)slot.textContent='资产模板库尚未加载；可稍后再次打开。';
+      }catch{slot.textContent='资产模板库暂不可用；可稍后再次打开。';}
+    }
+  }
+}
+function renderAssetInventory(state) {
+  const page=adventure('hud-assets');if(!page||!state?.主角)return;
+  const scene=state.世界与场景??{},player=state.主角;
+  const write=canWriteLevel();
+  adventure('asset10-location').textContent='当前位置 · '+(asset10Text(scene.当前地点,90)||'未确认');
+  adventure('asset10-gold').textContent='随身金币 '+(Number.isFinite(player.金币)?player.金币:'—')+' GP';
+  adventure('asset10-readonly').hidden=write;
+  adventure('asset10-stock-empty').hidden=!!currentAct1Asset(state);
+  const arr=Array.isArray(player.资产)?player.资产:[];
+  const own=arr.flatMap((item,i)=>item&&typeof item==='object'&&!item.试用ID?[asset10Card(state,item,i,false,write)]:[]);
+  // A corrupted/unknown trial ID is visible but cannot acquire executable actions.
+  const currentTrial=currentAct1Asset(state);
+  for(const item of arr.filter(x=>x?.试用ID&&x!==currentTrial)){
+    const card=levelNode('article');card.className='asset10-card';
+    card.append(levelNode('h5',asset10Text(item.名称,90)||'未知资产'),levelNode('p',Object.hasOwn(act1Assets,item.试用ID)?'非当前试用资产 · 仅供查看':'未识别的旧资产记录 · 仅供查看'),levelNode('p',asset10Text(item.备注,800)));own.push(card);
+  }
+  const carry=(Array.isArray(player.关键物品)?player.关键物品:[]).filter(x=>x&&typeof x.备注==='string'&&/^【随身(?:财富|贵重物品)】/u.test(x.备注)).map(item=>{
+    const card=levelNode('article');card.className='asset10-card';card.append(levelNode('h5',asset10Text(item.名称,90)),levelNode('p',(Number.isSafeInteger(item.数量)&&item.数量>0?item.数量:'—')+' · '+asset10Text(item.备注,800)));return card;
+  });
+  const stored=(Array.isArray(player.存放财富)?player.存放财富:[]).flatMap((item,i)=>item&&typeof item==='object'?[asset10Card(state,item,i,true,write)]:[]);
+  const fill=(id,rows,empty)=>adventure(id).replaceChildren(...(rows.length?rows:[levelNode('p',empty)]));
+  fill('asset10-owned',own,'暂无其他持有资产。');
+  fill('asset10-carried',carry,'暂无已登记的随身财富。');
+  fill('asset10-stored',stored,'暂无存放财富。');
+  const counts={stock:currentAct1Asset(state)?1:0,owned:own.length,carried:carry.length,stored:stored.length};
+  for(const [key,label] of Object.entries(asset10Pages))adventure('asset10-nav-'+key).textContent=key==='library'?label:label+' '+counts[key];
+  showAsset10Page(asset10Page??(counts.stock?'stock':'owned'));
+  adventure('asset-from-camp').hidden=arr.length===0&&!stored.length;
+}
 function renderFactions(state) {
   const box = adventure('hud-factions');
   if (!box?.replaceChildren) return;
@@ -9719,7 +10757,7 @@ function mountRollActions() {
         values.push(value);
         return value;
       };
-      result = lock.result.来源 === '暗骰队列' ? rerollAutomaticCheck(lock.result,random,entry.actor) : rollCheck({...entry.actor,...equipmentView(entry.actor,adventureEquipment)},entry.name,settings,levelRules.skills,sides => {
+      result = lock.result.来源 === '暗骰队列' ? rerollAutomaticCheck(lock.result,random,entry.actor) : rollCheck(window.parent.BG3AngelEffects?.inherit(entry.actor,{...entry.actor,...equipmentView(entry.actor,adventureEquipment)})??{...entry.actor,...equipmentView(entry.actor,adventureEquipment)},entry.name,settings,levelRules.skills,sides => {
         const value = settings.guidance && !values.length ? lock.values[0] : rollDie(sides);
         values.push(value);
         return value;
@@ -9850,6 +10888,7 @@ const mapViews = new Map();
 function partyEffects(actor, concise = false) {
   const box = levelNode('div');
   box.className = 'party-effects';
+  const angel=window.parent.BG3AngelEffects?.forActor(actor);for(const src of angel?.sources??[]){const node=levelNode('article');node.append(levelNode('strong',src.label+' · '+(src.kind==='seal'?'圣印':'供奉')));if(src.skill&&!concise){const t=src.skill,p=actor.职业资源?.[window.parent.BG3AngelEffects.resourceKey(t)];node.append(levelNode('p',t.name+' · '+(t.uses?(p?p.剩余+'/'+p.上限:'资源待登记'):'不限次数')+' · 本地战斗技能'));}box.append(node);}
   if (actor.专注) {
     const focus = actor.专注;
     const note = levelNode('article');
@@ -10407,8 +11446,8 @@ function gearUi130Transaction(roster,action,occupiedIds) {
   for(const owner of new Set([action.owner,action.toOwner].filter(Boolean))){
     const before=gearUi130Own(roster,owner),after=gearUi130Own(next,owner);
     if(!before||!after)throw new Error('这位同伴已不在当前队伍。');
-    const oldAc=equipmentAc(before,adventureEquipment,before.穿戴);
-    const newAc=equipmentAc(after,adventureEquipment,after.穿戴);
+    const oldAc=equipmentAc({...before},adventureEquipment,before.穿戴);
+    const newAc=equipmentAc({...after},adventureEquipment,after.穿戴);
     const unknown=Boolean(before.护甲待确认&&oldAc!==before.护甲等级)||
       actorHasStoryProtection(before.穿戴,adventureEquipment)||actorHasStoryProtection(after.穿戴,adventureEquipment);
     if(unknown&&oldAc!==newAc)throw new Error('现有护甲等级的来源不明，请先由 DM 确认旧防护与装备。');
@@ -10416,6 +11455,7 @@ function gearUi130Transaction(roster,action,occupiedIds) {
     const bounded=Number.isFinite(newAc)&&Number.isFinite(oldAc)&&Number.isFinite(persisted)
       ?Math.min(35,Math.max(1,persisted+newAc-oldAc)):persisted;
     next[owner]=gearReconcileVitals(before,{...after,...(bounded!==undefined?{护甲等级:bounded}:{}),护甲待确认:unknown},owner==='主角'?'生命状态':'状态');
+    if(window.parent.BG3LocalLibrary10)next[owner]=window.parent.BG3LocalLibrary10.pools(next[owner]);
   }
   return next;
 }
@@ -10461,7 +11501,7 @@ function gearUi130RenderPanel(state){
     canFocus:id=>Boolean(activePartyActor(state,id)&&state.世界与场景?.短休剩余>0),
     resolve:row=>gear13Core.resolveItem(row,adventureEquipment),
     slots:row=>gear13Core.allowedSlots(row,adventureEquipment),
-    stats:actor=>{const v=effectiveGearStats(actor,adventureEquipment);return {...v,ac:actor.护甲等级??v.ac,passive:gearPassiveText(actor),training:gearTrainingText(actor)};},
+    stats:actor=>{const v=effectiveGearStats(actor,adventureEquipment),bonus=window.parent.BG3AngelEffects?.forActor(actor).sources?.length?equipmentAc(actor,adventureEquipment,actor.穿戴??{})-equipmentAc({...actor},adventureEquipment,actor.穿戴??{}):0;return {...v,ac:actor.护甲等级!=null?Math.min(35,Math.max(1,actor.护甲等级+bonus)):v.ac,passive:gearPassiveText(actor),training:gearTrainingText(actor)};},
     portrait:(id,actor)=>{
       const src=id==='主角'
         ? ((actor.姓名===draft?.name?.trim()&&cleanPortrait(draft.portraitDataUrl))||originPortrait(actor.出身类型,actor.原作起源ID,actor,chapter,facts))
@@ -11292,7 +12332,7 @@ if (typeof ctx !== 'undefined') {
   syncRetry();
 }
 
-const hudTabs = ['player','team','camp','quests','map','world'];
+const hudTabs = ['player','team','camp','assets','quests','map','world'];
 let activeHudTab = 'player';
 let hudGenerating = false;
 function paintTabs() {
@@ -11456,7 +12496,8 @@ const bg3R22aHudIds={"trapper":["陷阱大师","陷阱大师（Heliana’s）"],
 function combatHud(actor, compact = false) {
   const hp = actor.生命值;
   const armor = equipmentArmorBreakdown(actor,adventureEquipment);
-  const currentAC = armor?.effective ?? (actor.护甲等级 + temporaryGearArmor(actor));
+  const angelSource=window.parent.BG3AngelEffects?.forActor(actor);const angelAC=angelSource?.sources?.length?(equipmentAc(actor,adventureEquipment,actor.穿戴??{})-equipmentAc({...actor},adventureEquipment,actor.穿戴??{})):0;
+  const currentAC = (armor?.effective ?? (actor.护甲等级 + temporaryGearArmor(actor)))+angelAC;
   const panel = document.createElement('div');
   panel.className = 'hud-combat';
   const addRow = (label, values, vital = false) => {
@@ -11564,24 +12605,65 @@ function tileList(id, items, fallback, pictureFor = () => '', extraFor) {
   if (!items.length) target.textContent = fallback;
 }
 
+
+let bg14Immersive=null;
+function bg14ExitImmersive(){
+ if(!bg14Immersive)return;
+ const {frame,style,scope,opener,y}=bg14Immersive;bg14Immersive=null;
+ document.documentElement.removeAttribute('data-bg3-tactics');
+ if(style===null)frame.removeAttribute('style');else frame.setAttribute('style',style);
+ frame.ownerDocument.removeEventListener('keydown',bg14ImmersiveEscape,true);
+ if(scope&&scope.isConnected)scope.scrollTop=y;
+ if(opener?.isConnected)opener.focus({preventScroll:true});
+}
+function bg14ImmersiveEscape(e){if(e.key==='Escape'&&bg14Immersive&&!e.defaultPrevented)bg14ExitImmersive();}
+function bg14ToggleImmersive(){
+ if(bg14Immersive){bg14ExitImmersive();return false;}
+ const f=window.frameElement;
+ if(!f||!f.isConnected)return false;
+ const style=f.getAttribute('style'),scope=document.scrollingElement,opener=document.activeElement,y=scope?.scrollTop||0;
+ const attrs={position:'fixed',inset:'0',width:'100vw',height:'100dvh',minWidth:'100vw',minHeight:'100dvh',maxHeight:'100dvh',maxWidth:'100vw',margin:'0',zIndex:'2147483300',display:'block',border:'0',background:'#0b0e15'};
+ bg14Immersive={frame:f,style,scope,opener,y};
+ for(const [k,v] of Object.entries(attrs))f.style.setProperty(k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),v,'important');
+ if(!document.getElementById('bg3-tactics-immersive-css')){
+   const css=document.createElement('style');css.id='bg3-tactics-immersive-css';
+   css.textContent='html[data-bg3-tactics],html[data-bg3-tactics] body{margin:0!important;overflow-y:auto!important;background:#0b0e15!important}html[data-bg3-tactics] #bg3-status-hud>*:not(#hud-encounter){display:none!important}html[data-bg3-tactics] #bg3-status-hud{max-width:none!important;margin:0!important;border:0!important;background:none!important}html[data-bg3-tactics] #hud-encounter{display:block!important;padding:0!important;margin:0!important;background:none!important;border:0!important}html[data-bg3-tactics] #hud-encounter>:not(.bg3c-pane){display:none!important}';
+   document.head.append(css);
+ }
+ document.documentElement.dataset.bg3Tactics='';
+ f.ownerDocument.addEventListener('keydown',bg14ImmersiveEscape,true);
+ return true;
+}
+document.addEventListener('keydown',bg14ImmersiveEscape);
+window.addEventListener('pagehide',bg14ExitImmersive,{once:true});
+
 let bg14Ui;
 let bg14UiOwner;
 function bg14HudMount(panel,state){
  const bridge=window.parent?.BG3LocalCombatHost;
  if(!panel||!state?.主角){
-   bg14Ui?.destroy();bg14Ui=null;bg14UiOwner=null;return false;
+   bg14ExitImmersive();bg14Ui?.destroy();bg14Ui=null;bg14UiOwner=null;return false;
  }
  const fresh=hudContext()?.chat?.findLastIndex(r=>r&&!r.is_user&&!r.is_system)===messageId;
  if(!bridge||!fresh){
-   bg14Ui?.destroy();bg14Ui=null;bg14UiOwner=null;return false;
+   bg14ExitImmersive();bg14Ui?.destroy();bg14Ui=null;bg14UiOwner=null;return false;
  }
  if(bg14UiOwner!==bridge){
    bg14Ui?.destroy();
    globalThis.BG3Combat=bridge.engine;
+   globalThis.BG3TacticalReport=bridge.report;
    bg14Ui=globalThis.BG3CombatUI.mount(panel,{
-     getView:()=>bridge.getView(),
+     getView:()=>({...bridge.getView(),tacticalFull:!!bg14Immersive}),toggleBattleView:()=>bg14ToggleImmersive(),
      start:o=>bridge.start(o),dispatch:c=>bridge.dispatch(c),setPreferences:o=>bridge.setPreferences(o),
      suggest:r=>bridge.suggest(r),handoff:()=>bridge.handoff(),reset:()=>bridge.reset(),skipHandoff:()=>bridge.skipHandoff(),
+     tacticalAuto:bridge.tacticalAuto,end:o=>bridge.end(o),portrait:a=>{
+       const live=levelRefreshState,chapter=live?.世界与场景?.章节,facts=live?.任务与剧情标记?.关键抉择,draft=savedOpeningPortraitDraft();
+       const hero=live?.主角;
+       if(hero&&a.side==='party'&&a.name===hero.姓名)return (hero.姓名===draft?.name?.trim()&&cleanPortrait(draft.portraitDataUrl))||originPortrait(hero.出身类型,hero.原作起源ID,hero,chapter,facts);
+       const teammate=live?.同伴档案?.[a.name];
+       return teammate?hudCompanionPortrait(a.name,teammate,draft,chapter,facts):hudNpcPortrait(a.name,chapter,true);
+     },
+
    });
    bg14UiOwner=bridge;
  }else bg14Ui?.render();
@@ -11628,7 +12710,7 @@ function render() {
   if (disposed || (window.frameElement && mountedChatId != null && !hudSessionCurrent(ctx))) return;
   hudGenerating = hudNativeGenerating(hudGenerating);
   const variables = getVariables({ type: 'message', message_id: messageId });
-  const state = variables.stat_data;
+  const state = angelHudState(variables.stat_data);
   const shared=window.parent[Symbol.for('bg3.act2NpcPortraits.7318.v1')];
   act2NpcView=state?.世界与场景?.章节==='第二幕'&&shared ? {
     index:shared,state,custom:shared.userPortraits(window.parent,ctx),
@@ -11825,8 +12907,7 @@ function render() {
   const usableFeatures = player?.已掌握法术与特性?.filter(name => !metamagicSpellName(name) || actorSorcererLevel(player) >= sorcererMetamagicLevel);
   set('player-build', [['熟练技能',player?.技能熟练],['法表与特性',usableFeatures]]
     .map(([label,values]) => label + ' · ' + (values?.join('、') || '暂无')).join('\n'));
-  tileList('player-assets', (player?.资产 ?? []).filter(item => !item.试用ID).map(item =>
-    [item.名称,[item.类型,item.所在地,item.状态].filter(Boolean).join(' · '),item.备注]), '暂无剑湾资产');
+  set('player-assets',(player?.资产?.length??0)+' 项持有资产 · '+(player?.存放财富?.length??0)+' 笔存放财富');
   const party = Object.entries(state.同伴档案 ?? {}).filter(([,item]) => ['在队','营地'].includes(item.位置));
   const quickParty = document.getElementById('hud-quick-party');
   if (quickParty.replaceChildren && document.createElement) {
@@ -11914,6 +12995,7 @@ function render() {
   const tone = ({ 大成功:'critical',成功:'success',失败:'failure',大失败:'fumble' })[roll?.判定] ?? 'idle';
   document.getElementById('roll-card').setAttribute('data-result',tone);
   renderFactions(state);
+  renderAssetInventory(state);
   renderAct1Asset(state);
   renderCamp(state);
   bg3RcRenderPanel(state);
@@ -12112,6 +13194,10 @@ function openHudShortcut(action) {
   if (action === 'correct') openHudCorrection();
   else tab.focus();
 }
+for(const id of ['asset-from-player','asset-from-camp']){
+  document.getElementById(id)?.addEventListener('click',()=>openHudShortcut('assets'),{signal:handlers.signal});
+}
+for(const id of ['stock','owned','carried','stored','library'])document.getElementById('asset10-nav-'+id)?.addEventListener('click',()=>showAsset10Page(id),{signal:handlers.signal});
 shortcutPanel.addEventListener('click',event => {
   const target = event.target.closest('[data-shortcut]');
   if (!target || target.disabled) return;
@@ -12283,6 +13369,55 @@ if (document.createElement) {
   if(portraitTarget) {bg3Portrait.migrate(host);const sync=bg3Portrait.mountControl(document,portraitTarget,portraits['影心']);bg3Portrait.listen(()=>{sync();if(!disposed)render();},handlers.signal);}
   mountLevelWorkshop();
   mountAdventure();
+;(()=>{
+const w=window.parent, L=w.BG3LocalLibrary10;
+if(!L||!canWriteLevel(false)||!canWriteCorrection())return;
+const valid=()=>canWriteLevel(false)&&canWriteCorrection()&&!levelState()?.当前遭遇?.战斗中;
+const obj={
+ writable:valid,getState:()=>valid()?levelState():null,
+ getActors:()=>Object.entries(gearUi130Actors(levelState()||{})).map(([id,a])=>({id,name:a.姓名||id,actor:a})),
+ builtins:kind=>kind==='gear'?(adventureEquipment||[]).slice(0,500).map(x=>({name:x.name||x.名称,description:x.summary||'',slot:x.part||x.slot||null})).filter(x=>x.name):Object.entries(w.BG3Combat?.skills||globalThis.BG3Combat?.skills||{}).map(([id,x])=>({name:x.label,description:x.label,data:x,id})),
+ async mutate(action){if(!valid())throw Error('仅最新有效楼层脱战后可修改。');const actorId=action.owner;await saveHudChange(state=>{
+ if(!valid()||state.当前遭遇?.战斗中)throw Error('聊天状态变化。');
+ const actors=gearUi130Actors(state),a=actors[actorId];if(!a)throw Error('角色当前不可管理。');let next;
+ if(action.op==='grantSkill')next=L.grantSkill(a,action.ref);
+ else if(action.op==='revokeSkill')next=L.revokeSkill(a,action.ref);
+ else if(action.op==='prepareSkill')next=L.setPrepared(a,action.ref,action.prepared===true);
+ else if(action.op==='grantGear'){const t=L.get(action.ref);if(t?.kind!=='gear')throw Error('装备版本不存在');const row=L.gearRow(t);next={...a,关键物品:[...(a.关键物品||[]),row]};}
+ else if(action.op==='equip'||action.op==='unequip'){
+   const occupied=gearUi130Reserved(state),roster=gearUi130Current(state,occupied);
+   next=L.pools(gearUi130Transaction(roster,{op:action.op,owner:actorId,instanceId:action.instanceId,slot:action.slot},occupied)[actorId]);
+ }else if(action.op==='revokeGear'){const bag=a.关键物品||[];if(!bag.some(row=>row.实例ID===action.instanceId&&row.实例ID.startsWith('g10:')))throw Error('先卸下，再撤回自定义装备。');next={...a,关键物品:bag.filter(row=>row.实例ID!==action.instanceId)};}
+ else throw Error('不支持操作');
+ return replacePartyActor(state,actorId,next);
+ },undefined,undefined,undefined,undefined,{swipe:hudSwipeId()});if(!valid())throw Error('聊天已切换');return true;}
+};
+w.BG3LocalLibrary10Host=obj;
+// Angel's atomic inventory+archive transaction uses exactly the same real equipment arithmetic.
+const angelProjection=Object.freeze({
+ reconcile(rawBefore,rawAfter,owner,removedId){
+   if(!valid())throw Error('最新状态栏不可写；未改变供奉物。');
+   const live=gearUi130Actors(levelState()||{})[owner];
+   if(!live||JSON.stringify(live)!==JSON.stringify(rawBefore))throw Error('当前装备或队伍已经变化。');
+   let after=structuredClone(rawAfter);
+   if(removedId)after=bg3GearDropAttunement(after,removedId);
+   const before=structuredClone(rawBefore);
+   const oldAc=equipmentAc({...before},adventureEquipment,before.穿戴);
+   const newAc=equipmentAc({...after},adventureEquipment,after.穿戴);
+   const unknown=Boolean(before.护甲待确认&&oldAc!==before.护甲等级)||
+     actorHasStoryProtection(before.穿戴,adventureEquipment)||actorHasStoryProtection(after.穿戴,adventureEquipment);
+   if(unknown&&oldAc!==newAc)throw Error('现有护甲等级的来源不明，请先由 DM 确认旧防护与装备。');
+   const bounded=Number.isFinite(newAc)&&Number.isFinite(oldAc)&&Number.isFinite(before.护甲等级)
+     ?Math.min(35,Math.max(1,before.护甲等级+newAc-oldAc)):before.护甲等级;
+   after=gearReconcileVitals(before,{...after,...(bounded!==undefined?{护甲等级:bounded}:{}),护甲待确认:unknown},owner==='主角'?'生命状态':'状态');
+   return L.pools(after);
+ }
+});
+w.BG3AngelGearProjection=angelProjection;
+window.addEventListener('pagehide',()=>{if(w.BG3AngelGearProjection===angelProjection)delete w.BG3AngelGearProjection;},{once:true});
+window.addEventListener('pagehide',()=>{if(w.BG3LocalLibrary10Host===obj)delete w.BG3LocalLibrary10Host;},{once:true});
+})();
+
 
 }
 window.parent.addEventListener('bg3:act2-npc-portraits-ready',()=>{if(!disposed)render();},{signal:handlers.signal});

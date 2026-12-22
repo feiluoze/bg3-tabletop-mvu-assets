@@ -263,6 +263,7 @@ if (savedPlayer && !showArchive) {
   return;
 }
 const { catalog, rules, equipment, prologue, companionBuilderCopy, darkUrgeTasks, darkUrgeCopy, traitData, portraitPaths, BG3_CLASS_CARD_ART } = await ctx.read("data/opening-bundle.json");
+try { openingGearCatalog(equipment,await ctx.read('data/hud-bundle.json')); } catch (error) { console.warn('BG3 opening equipment catalogue unavailable',error); }
 const portraits = Object.fromEntries(Object.entries(portraitPaths).map(([name,path]) => [name,ctx.url(path)]));
 const bg3Portrait = (function makePortraitStyle(window, ctx, atlas = {}) {
   const parent = window.parent || window;
@@ -462,6 +463,7 @@ function openingLoreEntries(draft, catalog) {
       rows.push(...builder.worldbookAnchors);
       if (person.originScope === 'otherworld_visitor') rows.push(builder.otherworldAnchor);
     }
+    if(type==='companion')rows.push("【自建伙伴表达与行为准则】说话方式严格依据玩家填写的性格口吻、经历背景、当前关系与眼前目标决定，不套用现代客服或攻略向导腔；有权沉默、自行处理小事、先一步行动或提出反对，不替界面复述行动选项。");
     return rows;
   };
   const rawDurge = openingDarkUrgeSelection(draft);
@@ -4077,7 +4079,9 @@ function buildBudget(draft, catalog) {
   const spent = total(draft.gearIds, gear.weaponsAndArmor) + total(draft.assetIds, gear.swordCoastAssets) +
     total(draft.featIds, rules.featsCatalog) - variantHumanDiscount + traitCost - rebate +
     Object.entries(draft.itemQuantities).reduce((sum, [id, qty]) => sum + cost(gear.consumablesAndTools, id) * qty, 0) +
-    draft.customGear.reduce((sum, item) => sum + item.cost, 0);
+    draft.customGear.reduce((sum, item) => sum + item.cost, 0) +
+    (draft.gearDraft ? [...Object.values(draft.gearDraft.slots??{}),...(draft.gearDraft.bag??[])].filter(id=>typeof id==="string"&&id.startsWith("bg3-custom:")).reduce((sum,id)=>sum+(openingGearItem(draft,catalog,id)?.cost??0),0):0);
+  const assetExtraCost = bg14AssetsBudget(draft);
   const points = mode?.isCustom ? customBudgetPoints(draft.customBudgetPoints,mode) : mode?.points ?? 80;
   const gale = mode?.id === 'standard' && draft.origin === '盖尔' && openingOrigin(draft, catalog);
   let presetOverage = 0;
@@ -4089,14 +4093,14 @@ function buildBudget(draft, catalog) {
     presetOverage = Math.max(0, retained - points);
   }
 
-  return { mode, spent, remaining: points - (spent - presetOverage) };
+  return { mode, spent:spent+assetExtraCost, remaining: points - (spent + assetExtraCost - presetOverage) };
 }
 
 function startingPackage(draft, patch, catalog) {
   const { originMode, skills, itemIds, ...fields } = patch;
   const budget = catalog.equipment?.budgetModes.find(item => item.id === patch.budgetMode);
   return {
-    ...draft, ...fields, featChoices:{ ...draft.featChoices, ...fields.featChoices },
+    ...draft, ...fields, ...(Object.hasOwn(fields,"gearIds")&&!Object.hasOwn(fields,"gearDraft")?{gearDraft:null}:{}), featChoices:{ ...draft.featChoices, ...fields.featChoices },
     ...(originMode ? { mode: originMode === 'dark_urge' ? '自建邪念' : '自建塔夫', origin: '' } : {}),
     ...(skills ? { skills: Object.fromEntries(skills.map(name => [name, 1])) } : {}),
     ...(itemIds ? { itemQuantities: Object.fromEntries(itemIds.map(id => [id, 1])) } : {}),
@@ -4194,7 +4198,7 @@ function companionBuildDefaults(catalog) {
   return {
     abilityMode:'standard', abilities:Object.fromEntries(abilityKeys.map((key, index) => [key, catalog.rules.abilities.standardArray[index]])),
     bonusOne:'', bonusTwo:'', skillQuotaMode:'strict', skills:{},
-    spellIds:[], racialCantripId:'', featIds:[], featChoices:{}, gearIds:[], itemQuantities:{}, customGear:[], wowRouteId:'', wowEarly:false, wowSpeciesChoice:wowOpeningSpeciesDefaults(),
+    spellIds:[], racialCantripId:'', featIds:[], featChoices:{}, gearIds:[], gearDraft:null, itemQuantities:{}, customGear:[], wowRouteId:'', wowEarly:false, wowSpeciesChoice:wowOpeningSpeciesDefaults(),
   };
 }
 
@@ -4438,7 +4442,7 @@ function renderBg3Gear13Ai(target,draft,edit,owner='主角') {
     make('p','你手填的字段会自动保留。自由定制可以登记高强度词条，开局不会自动把它们改为平衡版。'),
     field('装备名称','name'),
     typeField, slotField,
-    fieldSelect('品质','gear13-rarity',choices(bg3Gear13Tiers,{common:'普通',uncommon:'非普通',rare:'稀有',very_rare:'非常稀有',legendary:'传说',artifact:'神器',quest:'剧情特殊'}),form.rarity,set('rarity')),
+    fieldSelect('品质','gear13-rarity',choices(bg3Gear13Tiers,{common:'普通',uncommon:'精良',rare:'稀有',very_rare:'非常稀有',legendary:'传说',artifact:'神器',quest:'剧情特殊'}),form.rarity,set('rarity')),
     field('装备描述','summary',true),
     numberField('预算消耗','gear13-cost',form.cost,set('cost'),0));
   const advanced=make('details'); advanced.append(make('summary','结构化属性与 DM 裁定'));
@@ -4485,6 +4489,206 @@ function renderBg3Gear13Ai(target,draft,edit,owner='主角') {
   }
 }
 
+// Explicit opening loadout draft. The legacy gearIds remains the stock selection mirror.
+function openingGearCatalog(equipment,hud){
+ const known=new Set(equipment.weaponsAndArmor.map(i=>i.id));
+ if(!known.has('wp_everburn_blade')){equipment.weaponsAndArmor.push({id:'wp_everburn_blade',name:'永燃之刃',slot:'武器',rarity:'story',tags:['近战','双手','剧情唯一'],summary:'2d6 挥砍，命中附加 1d4 火焰。仅自由房规开局可选。',openingUnique:true});known.add('wp_everburn_blade');}
+ for(const row of hud?.adventureEquipment??[])if(!known.has(row.id)){
+  known.add(row.id);equipment.weaponsAndArmor.push({...row,openingUnique:!Number.isFinite(row.cost)||['story','quest','artifact'].includes(row.rarity)});
+ }
+}
+function openingGearLibrary(){try{return hostWindow.BG3LocalLibrary10??globalThis.BG3LocalLibrary10??null;}catch{return globalThis.BG3LocalLibrary10??null;}}
+function openingGearStockRow(i){
+ const row={名称:i.name,数量:1,备注:i.summary??'',目录ID:i.id,...(bg3Gear13Tiers.includes(i.rarity)?{品质:i.rarity}:{})};const template=gearRcTemplate(row);return template?gearRcShape(row,template,'A',true):row;
+}
+function openingGearItem(draft,catalog,id){
+ const gear=catalog.equipment.weaponsAndArmor,stock=gear.find(i=>i.id===id),L=openingGearLibrary();
+ if(stock){const row=openingGearStockRow(stock);const unique=stock.openingUnique||!Number.isFinite(stock.cost)||['story','quest','artifact'].includes(stock.rarity);
+ return {...stock,id,source:'stock',cost:unique?null:stock.cost,slots:gear13Core.allowedSlots(row,gear),unique,unavailable:unique&&draft.budgetMode!=='free'?'仅自由房规可选（未登记开局预算价）':'',row};}
+ const match=/^legacy-custom:(\d+)$/.exec(id);if(match){const i=draft.customGear?.[Number(match[1])];
+  if(i&&i.kind!=='asset'&&i.slot){const row=customOpeningInventoryRow(i);delete row.__bg3B12Wear;return {id,name:i.name,source:'legacy',cost:Number(i.cost)||0,rarity:i.rarity,summary:i.summary,slots:gear13Core.allowedSlots(row,gear),row};}}
+ const t=L?.get(id);if(t?.kind==='gear'){const row=L.gearRow(t);const cost=Number.isInteger(draft.gearDraft?.prices?.[id])&&draft.gearDraft.prices[id]>=0&&draft.gearDraft.prices[id]<=999?draft.gearDraft.prices[id]:Number.isFinite(t.budgetCost)?t.budgetCost:null;return {id,name:t.name,source:'custom',cost,rarity:t.rarity,summary:L.description(t),slots:gear13Core.allowedSlots(row,gear),unique:false,unavailable:cost===null&&draft.budgetMode!=='free'?'未登记预算价，仅自由房规可选':'',row};}
+ return null;
+}
+function openingGearActor(draft,catalog){
+ const effects=openingFeatEffects(draft,catalog.rules),person=typeof draft.name==='string'?null:{race:draft.race??'',subrace:draft.subrace??'',className:draft.className??'',subclass:draft.subclass??'',build:draft};
+ const p=person?{race:openingAncestryLabel(person.race,person.subrace,catalog)}:describeOpening(draft,catalog);
+ return { ...gear13OpeningTrainingActor(draft,catalog,person),等级:1,六维属性:effects.abilities,种族:p.race,已选专长:effects.names,已掌握法术与特性:effects.spells,职业资源:{},启用武器组:'近战'};
+}
+function openingGearIdForRow(row,draft,catalog){
+ const custom=/^g10:([a-z0-9_-]+):v([1-9][0-9]*):/.exec(row?.实例ID??'');
+ if(custom)return 'bg3-custom:'+custom[1]+':v'+custom[2];
+ if(row?.目录ID)return row.目录ID;
+ const stock=catalog.equipment.weaponsAndArmor.find(i=>i.name===row?.名称);if(stock&&!row?.装备定义)return stock.id;
+ const idx=(draft.customGear??[]).findIndex(i=>i.slot&&i.kind!=='asset'&&i.name===row?.名称);return idx>=0?'legacy-custom:'+idx:null;
+}
+function openingGearLayout(draft,catalog){
+ if(draft.gearDraft&&typeof draft.gearDraft==='object'&&!Array.isArray(draft.gearDraft)&&draft.gearDraft.slots&&typeof draft.gearDraft.slots==='object'&&Array.isArray(draft.gearDraft.bag)){
+  const {slots,bag}=draft.gearDraft;
+  const next={slots:Object.fromEntries(gear13Core.SLOTS.filter(k=>typeof slots?.[k]==='string').map(k=>[k,slots[k]])),bag:Array.isArray(bag)?bag.filter(id=>typeof id==='string').slice(0,128):[],prices:Object.fromEntries(Object.entries(draft.gearDraft.prices??{}).filter(([id,n])=>id.startsWith('bg3-custom:')&&Number.isInteger(n)&&n>=0&&n<=999))};
+  for(const [i,row] of (draft.customGear??[]).entries())if(row.kind!=='asset'&&row.slot&&!Object.values(next.slots).includes('legacy-custom:'+i)&&!next.bag.includes('legacy-custom:'+i))next.bag.push('legacy-custom:'+i);
+  return next;
+ }
+ const actor=openingGearActor(draft,catalog),gear=catalog.equipment;
+ const worn=openingEquipment(startingInventory(draft,gear),gear.weaponsAndArmor,draft.gearIds,actor,'开局预览');
+ return {slots:Object.fromEntries(Object.entries(worn.穿戴??{}).map(([k,v])=>[k,openingGearIdForRow(v,draft,catalog)]).filter(([,id])=>id)),bag:(worn.关键物品??[]).map(v=>openingGearIdForRow(v,draft,catalog)).filter(Boolean),prices:{}};
+}
+function openingGearMirror(layout){return [...Object.values(layout.slots),...layout.bag].filter(id=>!id.startsWith('bg3-custom:')&&!id.startsWith('legacy-custom:'));}
+function openingGearRuntime(draft,catalog,actor,owner='主角',layout=openingGearLayout(draft,catalog)){
+ const gear=catalog.equipment.weaponsAndArmor;
+ const plain=startingInventory({...draft,gearIds:[],customGear:(draft.customGear??[]).filter(i=>!i.slot)},catalog.equipment);
+ const rows=[],requests=[];
+ const push=(id,slot)=>{
+   const item=openingGearItem(draft,catalog,id);if(!item)throw Error('装备模板已失效：'+id);if(item.unavailable)throw Error(item.name+'：'+item.unavailable);
+   const row=item.row;rows.push(row);if(slot)requests.push({slot,rowIndex:rows.length-1,id});
+ };
+ for(const [slot,id] of Object.entries(layout.slots))push(id,slot);
+ for(const id of layout.bag)push(id,'');
+ let a=gear13Core.normalizeActor({...actor,穿戴:{},关键物品:[...rows,...plain]},{owner,catalog:gear}),roster={[owner]:a};
+ // Instance IDs are created by the canonical normalizer; use matching row order.
+ for(const request of requests){
+   const row=a.关键物品[request.rowIndex];if(!row?.实例ID)throw Error('无法确认装备实例');
+   if(!gear13Core.allowedSlots(row,gear).includes(request.slot))throw Error(row.名称+' 不适用于 '+request.slot);
+   roster=gear13Core.transactEquipment(roster,{op:'equip',owner,slot:request.slot,instanceId:row.实例ID},{catalog:gear});
+ }
+ const next=roster[owner];
+ const actual=Object.fromEntries(Object.entries(next.穿戴??{}).map(([s,r])=>[s,openingGearIdForRow(r,draft,catalog)]).filter(([,id])=>id));
+ for(const [slot,id] of Object.entries(layout.slots))if(actual[slot]!==id)throw Error('穿戴冲突：'+(openingGearItem(draft,catalog,id)?.name??id)+' 未能留在 '+slot);
+ return {...next,护甲等级:openingWornAc(next,gear)};
+}
+function openingGearWorn(draft,catalog,actor,owner='主角'){
+ if(!draft.gearDraft)return openingEquipment(startingInventory(draft,catalog.equipment),catalog.equipment.weaponsAndArmor,draft.gearIds,actor,owner==='主角'?(draft.customGear.some(i=>i.slot)?owner:undefined):undefined);
+ const {穿戴,关键物品,启用武器组}=openingGearRuntime(draft,catalog,actor,owner);
+ return {穿戴,关键物品,启用武器组};
+}
+function openingGearModRefs(L){
+ try{
+  const rows=(typeof hostWindow!=='undefined'?hostWindow:globalThis).BG3OpeningModEquipment?.();
+  if(!Array.isArray(rows)||!L)return [];
+  return [...new Set(rows.filter(ref=>typeof ref==='string'&&/^bg3-custom:[a-z0-9_-]{1,64}:v[1-9][0-9]*$/.test(ref)&&L.get(ref)?.kind==='gear'))];
+ }catch{return [];}
+}
+function openingGearDraft(draft,catalog){
+ const layout=openingGearLayout(draft,catalog),L=openingGearLibrary(),budget=buildBudget(draft,catalog);
+ const modRefs=openingGearModRefs(L);const ids=[...catalog.equipment.weaponsAndArmor.map(i=>i.id),...(L?.list('gear')??[]).map(t=>L.ref(t)),...(L?.favorites('gear')??[]).map(t=>L.ref(t)),...modRefs,...Object.values(layout.slots),...layout.bag];
+ const items=[...new Set(ids)].map(id=>openingGearItem(draft,catalog,id)).filter(Boolean).map(({row,...i})=>({...i,fromMod:modRefs.includes(i.id)}));
+ const slots=Object.fromEntries(gear13Core.SLOTS.map(k=>[k,layout.slots[k]??null]));
+ let actor=null,ac=null,attacks=[],attributes={},error='';
+ try{
+  actor=draft.gearDraft?openingGearRuntime(draft,catalog,openingGearActor(draft,catalog),'预览'):
+    {...openingGearActor(draft,catalog),...openingGearWorn(draft,catalog,openingGearActor(draft,catalog))};
+  ac=openingWornAc(actor,catalog.equipment.weaponsAndArmor);
+  attributes=Object.fromEntries(gear13Abilities.map(k=>[k,gear13AbilityValue(actor,k)]));
+  for(const slot of ['近战主手','近战副手','远程主手','远程副手']){
+   const at=gearAttack({...actor,启用武器组:slot.startsWith('远程')?'远程':'近战'},slot);
+   if(at)attacks.push({slot,name:actor.穿戴?.[slot]?.名称,...at});
+  }
+ }catch(e){error=e.message;}
+ return {slots,bag:layout.bag,items,actor,ac,attacks,attributes,error,points:budget.spent,limit:Number.isFinite(budget.remaining)?budget.spent+budget.remaining:Infinity,remaining:budget.remaining,budgetMode:draft.budgetMode,setTemplates:(L?.list('set')??[]).map(t=>({...t,ref:L.ref(t)}))};
+}
+function openingGearSelect(draft,catalog,{slot,id,remove=false,price}){
+ const layout=openingGearLayout(draft,catalog),gear=catalog.equipment.weaponsAndArmor;
+ if(price!==undefined){if(openingGearItem(draft,catalog,id)?.source!=='custom'||!Number.isInteger(price)||price<0||price>999)throw Error('自定义装备预算价必须为0～999整数');layout.prices[id]=price;if(!slot)return {gearDraft:layout,gearIds:openingGearMirror(layout)};draft={...draft,gearDraft:layout};}
+ if(slot!=='bag'&&!gear13Core.SLOTS.includes(slot))throw Error('选择有效装备部位');
+ if(slot==='bag'){
+   if(remove){const at=layout.bag.indexOf(id);if(at<0)throw Error('背包中未找到该装备');layout.bag.splice(at,1);}
+   else{const it=openingGearItem(draft,catalog,id);if(!it||it.unavailable)throw Error(it?.unavailable||'装备不存在');layout.bag.push(id);}
+ }else{
+  const old=layout.slots[slot];if(old&&old===id&&!remove)return {};
+  if(old){delete layout.slots[slot];if(!remove)layout.bag.push(old);}
+  if(id&&!remove){
+   const it=openingGearItem(draft,catalog,id);if(!it||it.unavailable||!it.slots.includes(slot))throw Error(it?.unavailable||'装备不适合此部位');
+   const at=layout.bag.indexOf(id);if(at>=0)layout.bag.splice(at,1);
+   const counterpart=slot.endsWith('主手')?slot.replace('主手','副手'):null;
+   const opposite=slot.endsWith('副手')?slot.replace('副手','主手'):null;
+   if(counterpart&&layout.slots[counterpart]){
+    const off=openingGearItem(draft,catalog,layout.slots[counterpart]),main=gear13Core.resolveItem(it.row,gear),o=gear13Core.resolveItem(off?.row,gear);
+    if(main?.twoHanded||!(o?.shield||o?.offhandException||main?.light&&o?.light)){layout.bag.push(layout.slots[counterpart]);delete layout.slots[counterpart];}
+   }
+   if(opposite&&layout.slots[opposite]){
+    const main=gear13Core.resolveItem(openingGearItem(draft,catalog,layout.slots[opposite])?.row,gear),off=gear13Core.resolveItem(it.row,gear);
+    if(main?.twoHanded||!(off?.shield||off?.offhandException||main?.light&&off?.light))throw Error('当前主手与副手不兼容，请先调整主手');
+   }
+   layout.slots[slot]=id;
+  }
+ }
+ const all=[...Object.values(layout.slots),...layout.bag];if(all.length>128)throw Error('开局装备最多128件');
+ for(const k of new Set(all)){const i=openingGearItem(draft,catalog,k);if(i?.unique&&all.filter(x=>x===k).length>1)throw Error('独特装备仅能获得一件');}
+ const patch={gearDraft:layout,gearIds:openingGearMirror(layout)};
+ const proposed={...draft,...patch};
+ // Simulate actual canonical transaction. Budget overflow remains visible and is rejected at launch.
+ openingGearRuntime(proposed,catalog,openingGearActor(proposed,catalog),'预览');
+ return patch;
+}
+function openingGearApplySet(draft,catalog,ref){
+ const L=openingGearLibrary(),t=L?.get(ref);if(t?.kind!=='set')throw Error('套装版本不存在');
+ let next={...draft,gearDraft:{slots:{},bag:[],prices:{...openingGearLayout(draft,catalog).prices}},gearIds:[]};
+ for(const item of t.items){for(let i=0;i<item.quantity;i++){
+  next={...next,...openingGearSelect(next,catalog,{slot:i===0&&item.slot?item.slot:'bag',id:item.ref,...(item.cost!==undefined?{price:item.cost}:{})})};
+ }}
+ return {gearDraft:next.gearDraft,gearIds:next.gearIds};
+}
+function openingGearSaveSet(draft,catalog,name){
+ const L=openingGearLibrary(),layout=openingGearLayout(draft,catalog);if(!L)throw Error('套装库未加载');
+ const items=[];
+ for(const [slot,ref] of Object.entries(layout.slots))items.push({source:ref.startsWith('bg3-custom:')?'custom':'stock',ref,quantity:1,slot});
+ for(const ref of layout.bag){const prior=items.find(i=>i.ref===ref&&!i.slot);if(prior)prior.quantity++;else items.push({source:ref.startsWith('bg3-custom:')?'custom':'stock',ref,quantity:1,slot:''});}
+ if(items.some(i=>i.ref.startsWith('legacy-custom:')))throw Error('旧工坊自定义装备请先保存到双库，再收藏此套装');
+ for(const i of items)if(i.source==='custom'&&Number.isInteger(layout.prices[i.ref]))i.cost=layout.prices[i.ref];
+ return L.save({kind:'set',name,description:'开局装备套装',budget:items.reduce((total,i)=>total+(openingGearItem(draft,catalog,i.ref)?.cost??0)*i.quantity,0),items});
+}
+function openingGearIssue(draft,catalog){
+ if(!draft.gearDraft){const blocked=(draft.gearIds??[]).find(id=>openingGearItem(draft,catalog,id)?.unavailable);return blocked?'该装备仅自由房规可选：'+openingGearItem(draft,catalog,blocked)?.name:'';}
+ try{const layout=openingGearLayout(draft,catalog);const all=[...Object.values(layout.slots),...layout.bag];if(all.length>128)throw Error('装备数量超限');
+  for(const id of new Set(all))if(openingGearItem(draft,catalog,id)?.unique&&all.filter(x=>x===id).length>1)throw Error('独特装备重复');
+  if(JSON.stringify([...openingGearMirror(layout)].sort())!==JSON.stringify([...draft.gearIds].sort()))throw Error('装备清单不同步，请重新确认槽位');
+  openingGearRuntime(draft,catalog,openingGearActor(draft,catalog),'预览');return '';
+ }catch(e){return e.message;}
+}
+
+function openingGearRequiresDirect(draft){
+ return Boolean(draft.gearDraft||draft.customCompanions?.some(p=>p.confirmed&&!p.legacyParked&&p.build?.gearDraft));
+}
+function openingGearFinalize(state,plan,draft){
+ const api=openingGearLibrary(),next={...state,同伴档案:{...state.同伴档案}};
+ function one(actor,patch){const out={...actor,穿戴:patch.穿戴,关键物品:patch.关键物品,护甲等级:patch.护甲等级??actor.护甲等级,...(patch.启用武器组?{启用武器组:patch.启用武器组}:{})};return api?api.pools(out):out;}
+ if(draft.gearDraft)next.主角=one(state.主角,{...plan.gear_items.主角,护甲等级:plan.base.主角.护甲等级});
+ for(const p of draft.customCompanions??[])if(p.confirmed&&!p.legacyParked&&p.build?.gearDraft){const name=p.name.trim();if(!plan.companions_relations.同伴档案[name])throw Error('未确认自定义伙伴装备');next.同伴档案[name]=one(state.同伴档案[name],plan.companions_relations.同伴档案[name]);}
+ return next;
+}
+
+// Recommendation is draft-only: never move an occupied slot, overwrite or increase an existing stack.
+function bg4GearRecommendationPatch(draft,rows,companion=false,gearOwner='主角'){
+ if(!Array.isArray(rows)||rows.length>40)throw Error('推荐清单格式无效');
+ let next={...draft},patch={};const layout=openingGearLayout(draft,catalog);
+ for(const x of rows){if(!x||typeof x.id!=='string'||!Number.isInteger(x.quantity)||x.quantity<1||x.quantity>99)throw Error('推荐物品或数量无效');
+  const slot=x.slot||'bag',stock=catalog.equipment.weaponsAndArmor.find(i=>i.id===x.id),consumable=catalog.equipment.consumablesAndTools.find(i=>i.id===x.id);
+  if(consumable&&!stock){if(slot!=='bag')throw Error(consumable.name+' 不是穿戴装备');if((next.itemQuantities[x.id]??0)>0)continue;next={...next,itemQuantities:{...next.itemQuantities,[x.id]:x.quantity}};patch.itemQuantities=next.itemQuantities;}
+  else if(stock){
+   const prev=openingGearLayout(next,catalog);
+   if(Object.values(prev.slots).includes(x.id)||prev.bag.includes(x.id))continue;
+   if(slot!=='bag'&&(!gear13Core.SLOTS.includes(slot)||prev.slots[slot]||x.quantity!==1))throw Error(stock.name+' 的建议槽位已占用或无效');
+   let p={};for(let i=0;i<x.quantity;i++){p=openingGearSelect(next,catalog,{slot,id:x.id});next={...next,...p};}
+   const after=openingGearLayout(next,catalog);
+   if(Object.entries(prev.slots).some(([key,id])=>after.slots[key]!==id))throw Error('推荐不能移除任何已选装备');Object.assign(patch,p);
+  }else throw Error('推荐必须使用实际目录 ID');
+  if(buildBudget(next,catalog).remaining<0)throw Error('推荐超出本次开局预算');
+ }
+ return patch;
+}
+
+function openingGearReadback(saved,expected,draft){
+ const roster=a=>({...a?.同伴档案,主角:a?.主角}),actual=roster(saved),want=roster(expected);
+ const owners=[...(draft.gearDraft?['主角']:[]),...(draft.customCompanions??[]).filter(p=>p.confirmed&&!p.legacyParked&&p.build?.gearDraft).map(p=>p.name.trim())];
+ for(const owner of owners){
+  const a=actual[owner],b=want[owner];if(!a||!b||a.护甲等级!==b.护甲等级||!gear13Abilities.every(k=>gear13AbilityValue(a,k)===gear13AbilityValue(b,k)))return false;
+  for(const [ref,p] of Object.entries(b.职业资源??{}))if(ref.startsWith('bg3-custom:')){
+   const got=a.职业资源?.[ref];if(!got||got.上限!==p.上限||got.剩余!==p.剩余||got.恢复!==p.恢复)return false;
+  }
+ }
+ return true;
+}
+
 function startingInventory(draft, equipment) {
   return [
     ...(equipment?.weaponsAndArmor ?? []).filter(item => draft.gearIds.includes(item.id))
@@ -4519,9 +4723,9 @@ function openingCompanionRecord(person, draft, catalog) {
     'backgroundType','background','traits','classStyle','signatureGear','signatureMoves'].map(key => person[key]),
     person.originScope === 'otherworld_visitor' && copy?.otherworldAnchor].filter(Boolean).join('；');
   const companionRace = openingAncestryLabel(person.race,person.subrace,catalog);
-  const worn = build && openingEquipment(startingInventory(build,catalog.equipment),catalog.equipment.weaponsAndArmor,build.gearIds,
-    {职业等级:classes,六维属性:abilities,种族:companionRace});
+  const worn = build && openingGearWorn(build,catalog,{职业等级:classes,六维属性:abilities,种族:companionRace},person.name.trim());
   const bg3OpeningCompanion={
+    ...(bg10Gate(person.className,person.subclass,person.race,null,person.subrace,person.gate5230).exempt?{风味标签:[bg10Permit]}:{}),
     第三方子职口径:'stage24',
     来源:'自定义同伴', 位置:person.entryMode ?? '未招募', 态度值:relation?.attitude ?? 0,
     态度阶位:relation?.tier ?? '中立', 关系走向:'普通同行', 状态:build ? '健康' : '未知', 个人线阶段:person.goal || '开局',
@@ -4874,7 +5078,7 @@ function openingWritePlan(draft, catalog, profile) {
     ...(!origin||draft.originEditable?wowOpeningRouteState(draft,className,origin?draft.originSubclass:draft.subclass,catalog):{}),
     姓名: name, 出身类型: draft.mode, 原作起源ID: origin?.id ?? null, 种族: race, 职业与子职:careerSummary(classes), 信仰: profile.faith ?? '', 职业等级:classes, 等级:1, 经验:baseExperience(),
     ...(mechanics.length && {跑团特质:mechanics}),
-    ...(narrative.length && {风味标签:[...new Set([...flavor.map(item=>item.id),...draft.customTraits.map(item=>item.name)])]}),
+    ...((narrative.length||bg10Gate(className,profile.subclass,race,null,draft.subrace,draft.gate5230).exempt) && {风味标签:[...new Set([...flavor.map(item=>item.id),...draft.customTraits.map(item=>item.name).filter(name=>name!==bg10Permit),...(bg10Gate(className,profile.subclass,race,null,draft.subrace,draft.gate5230).exempt?[bg10Permit]:[])])]}),
     背景与特长: compactProtagonistBackground(profile, draft.mode),
     灵吸怪蝌蚪: { 态度倾向: draft.tadpole || catalog.tadpoleAttitudes[1].id },
   };
@@ -4931,13 +5135,14 @@ function openingWritePlan(draft, catalog, profile) {
     当前状态: person.status, 态度阶位: person.attitudeTier, 备注: peopleNotes(person, ['raceIdentity', 'voice', 'bond']),
   }]));
   const items = startingInventory(draft, equipment);
-  const worn = openingEquipment(items,equipment.weaponsAndArmor,draft.gearIds,{职业等级:classes,六维属性:abilities,种族:race},draft.customGear.some(item=>item.slot)?"主角":undefined);
+  const worn = openingGearWorn(draft,catalog,{职业等级:classes,六维属性:abilities,种族:race},"主角");
   main.护甲等级 = openingWornAc({第三方子职口径:'stage24',职业等级:classes,六维属性:abilities,种族:race,...worn},equipment.weaponsAndArmor);
   const assets = [...selected(equipment?.swordCoastAssets, draft.assetIds), ...custom.filter(item => item.kind === 'asset')]
     .map(item => ({ 名称: item.name, 类型: item.type, 所在地: item.location, 状态: item.status || '可用',
       备注: [item.summary, item.utility].filter(Boolean).join('；') }));
+  assets.push(...bg14OpeningAssetRows(draft));
   const trialAsset = act1OpeningAsset(draft.act1AssetId);
-  if (trialAsset) assets.push(trialAsset);
+  if (trialAsset) assets.push({...trialAsset,归属:'主角',可用功能:bg14TrialFunctions[draft.act1AssetId]??['其他'],功能说明:trialAsset.备注});
   const urgeTasks = openingDarkUrgeTasks(draft, catalog, durge);
   const heroTasks = draft.mode === '自建邪念' ? urgeTasks : {};
   const tasks = { ...prologue?.任务与剧情标记?.活跃任务, ...heroTasks };
@@ -4966,6 +5171,11 @@ function openingWritePlan(draft, catalog, profile) {
     if(species.艾泽拉斯起源)main.艾泽拉斯起源=species.艾泽拉斯起源;
     const kh=bg3KhInitial(main.种族,draft.wowSpeciesChoice);if(kh)main.科拉瓦传承=kh;
     if(species.技能熟练)bg3OpeningPlan.abilities_skills.主角.技能熟练=species.技能熟练;
+  }
+  if(draft.wealthRows?.length){
+    const extras=bg14OpeningWealth(draft);
+    bg3OpeningPlan.gear_items.主角.关键物品=[...(bg3OpeningPlan.gear_items.主角.关键物品??[]),...extras.bag];
+    bg3OpeningPlan.assets.主角.存放财富=extras.stored;
   }
   return bg3OpeningPlan;
 }
@@ -5113,9 +5323,289 @@ function renderOpeningRacialCantrip(target,key,draft,catalog,onChange){
 
 
 
+
+const bg10Guides=[{"groupId":"bg3-original","ancestryId":"bg3:human","name":"人类","guideId":"core-human","playerHint":"剑湾城邦与乡野最常见的人群，文化差异主要来自出生地与阶层而非血统本身。可从家乡风俗、行会人情、宗教礼数或对长寿异族的时间观切入，以你填写的出身背景为先。","dmHint":"NPC 通常不会仅凭人类外貌另眼相看，更容易由口音、衣着、纹章、职业举止或地方见闻辨认来路；不预设统一的野心或性格模板，始终以玩家自设背景为先。","subraceHints":{}},{"groupId":"bg3-original","ancestryId":"bg3:elf","name":"精灵","guideId":"core-elf","playerHint":"漫长寿元与冥想习俗让许多精灵对时间、技艺与草木变迁有更从容的尺度，但离群或长于人城者未必拘泥古礼。可从称呼分寸、旧日记忆、审美讲究或对短寿者急切步调的观感切入，玩家人设优先。","dmHint":"可自然回应精灵的冥想习惯、敏锐感官或对长远世事的视角，但别把所有精灵都默认写成高傲疏离的古族；仅依据外显特征或谈话内容互动，不凭外形推断其具体部族立场。","subraceHints":{"bg3:elf:high-elf":"常带着城邦学识、奥术礼仪或古老家世的见闻，注重措辞体面与技艺打磨，但不必拘泥傲慢刻板印象。","bg3:elf:wood-elf":"多留心林径风向、兽迹与四季更迭，重务实与林野分寸，进城时可能对石墙喧嚣另有观察。","bg3:elf:ext-764d0ead40987548":"带着妖精荒野的季节流转与鲜明情绪共鸣，对主物质位面的规矩与平淡日常往往另有一番打量。","bg3:elf:ext-e9b4f23eb12f2e81":"熟稔堕影冥界的苍白沉寂与记忆重量，看待尘世喧闹、生死聚散常多一分克制或抽离。","bg3:elf:ext-fb65e14347e18f58":"熟悉洋流、潮汐与深海氏族礼节，登岸后对陆上干热空气、商港规则或陆地饮食常有新鲜视角。"}},{"groupId":"bg3-original","ancestryId":"bg3:drow","name":"卓尔","guideId":"core-drow","playerHint":"多数卓尔与幽暗地域的等级礼法、毒药暗战或背离旧秩序的抉择有渊源，地表光照、开阔天空与直白人情都可能构成日常反差。是否自幼长于地底、是否信奉蛛后全由玩家背景决定，不必默认冷血或悲情。","dmHint":"剑湾地表常对卓尔怀有警惕或传闻偏见，地底势力亦会试探其来路，但外貌无法区分罗丝誓约、席德瑞恩或个人信仰；只按现场所见与双方言行推进反应，不强制统一迫害桥段。","subraceHints":{"bg3:drow:seldarine":"多已远离或质疑蛛后教条，在熟悉地底生存经验的同时，往往以自己的方式摸索地表处世与同伴信赖。","bg3:drow:lolth-sworn":"熟知魔索布莱城式阶级、称谓与试探规则，看重力量、筹码与防备意识，具体善恶取向仍由玩家决定。"}},{"groupId":"bg3-original","ancestryId":"bg3:half-elf","name":"半精灵","guideId":"core-half-elf","playerHint":"常在人类短促热烈的世俗与精灵悠远内敛的习俗之间长大，既可能两边如鱼得水，也可能习惯当旁观者与调停人。如何看待双边亲缘、称呼与归属完全随背景而定，不必预设夹缝自卑。","dmHint":"在博德之门与剑湾十分常见，普通人多按其言行、穿着与口音待之；不凭半精灵血统强加身份焦虑或固定社交技巧，仅在玩家提及家世或触及对应文化时自然承接。","subraceHints":{"bg3:half-elf:high-half-elf":"偶会承袭些许学院派奥术启蒙或城邦优雅礼节，在学者与世俗圈层间切换自然。","bg3:half-elf:wood-half-elf":"常兼有荒野跋涉的轻捷习惯与人类聚落的变通眼光，对林地与乡野事务格外熟稔。","bg3:half-elf:drow-half-elf":"暗色肤泽或浅淡地底特征偶尔会引来地表旁人多看一眼，但外人无法借此断定其出生地、家风或立场。"}},{"groupId":"bg3-original","ancestryId":"bg3:half-orc","name":"半兽人","guideId":"core-half-orc","playerHint":"可从体格带来的日常细节、直截了当的处事节奏、对诺言与实力的看重，或边疆/港口讨生活的实操经验切入。粗犷与否、是否善文辞礼节皆由背景决定，严禁套用无脑好战模板。","dmHint":"壮硕轮廓与獠牙可能让陌生人先评估其武力或直率程度，但剑湾同样有半兽人商贩、学者与卫兵；不强行安排粗暴歧视或替角色默认易怒冲动，按实际举止回应。","subraceHints":{}},{"groupId":"bg3-original","ancestryId":"bg3:halfling","name":"半身人","guideId":"core-halfling","playerHint":"常有贴近烟火气的日常感知——好酒热饭、趁手小物件、灵巧钻空子的视野，以及对体面与安稳（或四海为家）的独到讲究。身材矮小不等于天真怯弱，亦可以是老练精明的冒险者。","dmHint":"体型差异会带来家具高度、人群穿行或易被大个子低估等实在细节；别把半身人一律写成贪吃搞笑役，交涉与威信始终依角色当下言行与能力裁定。","subraceHints":{"bg3:halfling:lightfoot":"多惯于走商、混迹他族城镇并察言观色，对异乡风俗与人情冷暖适应很快。","bg3:halfling:strongheart":"更常出身重手艺、重宗族与定居田庄的社群，行事讲实在与耐力，不易被花哨排场唬住。","bg3:halfling:ext-261e9993c71a530d":"出身幽静林野部族，习惯少言寡语与静默观察，对陌生人的无声心念交流常保持审慎分寸。"}},{"groupId":"bg3-original","ancestryId":"bg3:dwarf","name":"矮人","guideId":"core-dwarf","playerHint":"氏族名号、石工金工眼力、契约信诺与耐力记忆常是矮人生活的底色，哪怕离乡多年也往往保留对器物成色、账目清白或酒食火候的挑剔眼光。性格不必局限固执暴躁，以玩家人设为先。","dmHint":"可在石砌结构、锻造工艺、商契信誉或酒馆风物上给矮人留出自然的观察切口；注意不凭外貌断定其氏族效忠，也不把所有矮人都写成嗜酒倔老头。","subraceHints":{"bg3:dwarf:gold":"多带南方深山王国的富庶传统与工匠自豪，对精细货品、商贸规矩与家族传承颇有见地。","bg3:dwarf:shield":"常承继北方边疆与失落古堡的开拓记忆，务实重防备，对战备工艺与旅途补给经验老道。","bg3:dwarf:duergar":"多经历幽暗地域的严酷生存与高强度劳作，说话做事偏干脆务实、少信空口人情，具体立场仍由玩家定义。"}},{"groupId":"bg3-original","ancestryId":"bg3:gnome","name":"侏儒","guideId":"core-gnome","playerHint":"常见对机巧、记闻、稀奇事物或细节规律的敏锐兴致，也懂得用小体型视角观察别人忽略的角落。好奇心可以表现得沉静专注而非聒噪跳脱，背景与脾性完全由玩家掌握。","dmHint":"面对机关、典籍、矿石或奇异物件时，可自然留出细节供侏儒打量；避免把侏儒一律演成滑稽发明狂，也不替角色预设与地底或特定氏族的既有恩怨。","subraceHints":{"bg3:gnome:forest":"习惯林间隐蔽聚落与林兽作伴，对草木动静和小生灵的习性格外留心。","bg3:gnome:rock":"热衷考据、钟表机括与手作修补，看新奇器物时往往先琢磨原理与做工。","bg3:gnome:deep":"熟稔幽暗地域的岩层、宝石与避险之道，对外人试探与环境隐患常多留一分警觉。"}},{"groupId":"bg3-original","ancestryId":"bg3:tiefling","name":"提夫林","guideId":"core-tiefling","playerHint":"角、尾与耐火体质带来许多生活琐细——帽兜衣领改制、起名寄托（德行名或寻常姓名）、对地狱传闻的冷淡或自嘲。血脉来源不决定善恶与信仰，也不必背负固定苦难史，以玩家背景为准。","dmHint":"NPC 只能看见角尾等外显特征，无法借此辨认具体炼狱血脉、信仰或出身；可依场景现状自然带出同族互认或市井打量，严禁凭空强加统一迫害桥段或替角色定性为邪恶。","subraceHints":{"bg3:tiefling:asmodeus":"血脉里偶有威严与火光暗涌的自觉，但不代表认同九狱秩序或城府深沉。","bg3:tiefling:mephistopheles":"常对奥术冷焰或法术细节多一分亲近感，处世风度全随个人阅历而定。","bg3:tiefling:zariel":"体内炽烈战意与兵刃直觉较易被危机激起，但并非天生好斗或追随血战。","bg3:tiefling:ext-5db7d3666eb7a238":"若带有魔翼或狡黠异能，日常行止、披风剪裁与高处视野都与常人有别，更容易引来旁人惊异注视。"}},{"groupId":"bg3-original","ancestryId":"bg3:githyanki","name":"吉斯洋基人","guideId":"core-githyanki","playerHint":"若出身星界或养育间，对费伦的潮湿气候、货币交易、繁文缛节与农牧生活常感陌生而直接，说话多求精准省事；对夺心魔的警觉刻在常识里。是否效忠女王或久居主物质位面以玩家人设为先。","dmHint":"费伦常人很少分清吉斯诸派，多先惊讶于其异域样貌与直截举止；同族相遇时可问询归属与来意，但外貌绝不证明效忠同一政权或出自某座养育间，不替玩家预设狂热忠诚。","subraceHints":{"bg3:githyanki:githyanki":"熟悉养育间军纪、武器操练与星界战团的效率观，看待费伦世俗客套常嫌迂回。","bg3:githyanki:ext-3d68245a45cd7276":"承袭混沌海修道院的心智锤炼与节制传统，重内省定力与精神边界，与好战的吉斯洋基风气迥异。"}},{"groupId":"bg3-original","ancestryId":"bg3:dragonborn","name":"龙裔","guideId":"core-dragonborn","playerHint":"氏族名望、手艺体面、言出必行与以实力赢取敬重常是许多龙裔熟悉的价值标尺；鳞色仅反映元素特质而不代表善恶阵营。离族独行或长于剑湾城镇者亦可淡化氏族礼节，以玩家背景为准。","dmHint":"高大覆鳞的身姿在人群中颇具存在感，可从其仪态、氏族礼数或对寒热气息的耐受展开细节；切忌按五色/金属鳞片强分好坏，也不把龙裔与真龙血统或效忠关系混为一谈。","subraceHints":{"bg3:dragonborn:ext-2a422763a226f2f3":"鳞片间偶带晶石微光与灵能共鸣，习惯以心念余韵感知周遭情绪或远距传意，在费伦颇为少见。"}},{"groupId":"tabletop-5e","ancestryId":"ext:a8f8972bf15e6f1d","name":"阿斯莫（Aasimar）","guideId":"t5e-aasimar","playerHint":"常在寻常凡人生活里感受到若有若无的天界微光或梦境指引，但你不必扮演圣人或苦大仇深的救世主。可从如何看待旁人的敬畏、隐瞒或坦然面对异象、以及个人信念与血脉期待之间的分寸切入。","dmHint":"平时外表多接近凡人，常人未见天界显圣前难以一眼认出阿斯莫身份；不替玩家强加神明指令或道德说教，显圣时再依在场众人的见识写出惊异、敬畏或戒备。","subraceHints":{"ext:a8f8972bf15e6f1d:ext-ae369792c390cd07":"光辉倾向庇护与稳守，但具体行事温和或严厉仍由玩家决定。","ext:a8f8972bf15e6f1d:ext-379f126590c72974":"内在光焰更烈，面对不公或险境时容易显出灼人的锋芒，但并非盲目狂热。","ext:a8f8972bf15e6f1d:ext-a7c14738d50eea24":"显圣带着幽暗折翼的压迫感，外人常易误解，但不代表角色本性邪恶或已堕落。"}},{"groupId":"tabletop-5e","ancestryId":"ext:f9d44928d213d26a","name":"元素裔（Genasi）","guideId":"t5e-genasi","playerHint":"肤色、发丝或呼吸间带着风、土、火、水的细微质感，对气候、湿度与材质的日常体感和凡人略有不同。可从生活习惯与元素直觉切入，不必按元素属性套用“火就暴躁、土就呆板”的刻板性格。","dmHint":"元素裔在剑湾商港偶有听闻但并不算常见，NPC 多先留意其鲜明外貌或寒热气息；不按元素种类预设脾气，也别假定角色必定熟悉巨灵宫廷或元素位面政治。","subraceHints":{"ext:f9d44928d213d26a:ext-76093cb1b5456374":"举止间常似有微风拂动，对高处气流与密闭窒闷的空间格外敏感。","ext:f9d44928d213d26a:ext-4439b84626581336":"肌理常带石玉或砂岩般的沉稳质感，踩在碎石泥地上步履格外扎实。","ext:f9d44928d213d26a:ext-618150c594268e9b":"体温偏高、发色或瞳光似炭火微芒，对炉火烟气习以为常，但不等于脾气暴烈。","ext:f9d44928d213d26a:ext-3d439a56227ead33":"常带海盐与潮气感，亲近雨露江海，久居干燥内陆时可能更留心水源。"}},{"groupId":"tabletop-5e","ancestryId":"ext:a42e77e7e3eadb69","name":"歌利亚（Goliath）","guideId":"t5e-goliath","playerHint":"许多高地歌利亚熟悉严寒山岭、以实绩论高下、各自担责的部族传统，名字里常夹带外号或事迹称谓；但下山久居城镇者也可以淡化比试习气。体格高大带来的起居细节（门框、床铺、食量）很适合自然带出。","dmHint":"歌利亚的身高、石纹肤色与负重能力极具辨识度，旅店与山野场景可顺手带出体格细节；别把歌利亚写成只懂蛮干的傻大个，也别强迫他们对每件小事发起好胜比试。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:6943e204c2ceedc1","name":"斑猫人（Tabaxi）","guideId":"t5e-tabaxi","playerHint":"常见对奇闻、稀罕手艺、远方见闻或有趣小物件的敏锐兴致，也习惯从屋檐、高枝与声音细节观察环境。不必把角色演成见啥都摸的多动话痨，沉默寡言、挑剔克制的猫人同样成立。","dmHint":"在剑湾港口与商道偶有猫人旅者出没，NPC 多对其轻捷步态与异乡口音感到新鲜；不强制套用偷窃癖或三分钟热度设定，角色对财物与人情的态度全凭玩家背景。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:1d4a32ac4600d0a1","name":"变身人（Changeling）","guideId":"t5e-changeling","playerHint":"你对“名字、面孔与身份”的关系往往比常人更通透——既可能把某张面孔当成安身立命的真实自我，也可能习惯准备几套应对不同场合的形象。是否向同伴坦白真容、如何看待信任全由玩家决定。","dmHint":"未主动显露或被看破前，NPC 只能依据角色当前呈现的外表与举止互动，严禁借系统信息反推变身人身份；若真容暴露，反应依双方既有交情而非统一恐慌。若设定源自艾伯伦，不默认熟悉费伦本地掌故。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:14c47831c06ee4f4","name":"机关人（Warforged）","guideId":"t5e-warforged","playerHint":"木石与金属铸就的躯体无需进食睡眠，让你看待饥饿、疲惫、时间流逝与“为何而活”常带着独特的清醒或好奇。不必写成毫无感情的铁皮机器，你对伙伴、技艺与归属的感受全由人设决定；跨界出身时不自动知晓费伦。","dmHint":"在剑湾极其罕见，常人初见多误作活化构装体、精巧魔像或奇械造物，易投以惊奇或戒备目光；注意不自动认定其无痛觉、无情绪或听命于造物主，也不与剑湾钢铁卫士混为一谈。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:b6e004fcb530cade","name":"半吸血鬼（Dhampir）","guideId":"t5e-dhampir","playerHint":"徘徊于生者与暗夜渴求之间，对气味、心跳、饥渴克制与镜影阴影常有异于常人的体察。你如何获取养分、是否厌恶自身血脉全凭背景，不必默认凄苦悲情或嗜血失控；不自动等同费伦吸血鬼衍体。","dmHint":"外貌未必一眼暴露半吸血鬼来历，NPC 仅能察觉苍白、冷感或异常敏捷等可见迹象；严禁把半吸血鬼自动当作卡扎多尔系吸血鬼衍体处理，也勿在玩家未触发前替其强演失控啃咬。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:5546514bbde375cb","name":"重生者（Reborn）","guideId":"t5e-reborn","playerHint":"跨过生死界线归来后，对冷暖、食味、睡眠与碎片化的旧日记忆常有疏离又鲜活的体会。你大可把重生视作新生契机而非沉重诅咒；不自动附带死亡或复活剧情，身世空白留待玩家亲自补写。","dmHint":"除非角色外显明显缝痕、苍白死气或异常举止，旁人未必立刻看出其非寻常活人；不替玩家编造前世身份或死因，也不把重生者自动归类为亡灵怪物或被遗忘者。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:89baf1ed5e3fa2a9","name":"妖精（Fairy）","guideId":"t5e-fairy","playerHint":"小巧翼躯与妖精荒野的来历让你习惯从半空视角打量人世，对承诺字眼、名字礼节、季节微物或主物质位面笨重的规矩常有独到反应。可以俏皮也可以冷淡审慎，不必强制写成爱恶作剧的小淘气。","dmHint":"带翼小体型在剑湾相当醒目，室内层高、风向与礼节称谓都可化作自然细节；切忌把妖精写成轻浮胡闹的开心果，亦不可默认其熟悉特定大妖精或鬼婆集会。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:d92c2dfb9e9ad6f5","name":"兔人（Harengon）","guideId":"t5e-harengon","playerHint":"敏锐听觉与随时能跃步脱身的体魄，让不少兔人习惯把退路、落脚点与动静先看在眼里，也常带着旅人式的洒脱或警觉。胆大稳重还是机灵外向全凭人设，不必绑定胆小受惊的动物刻板印象。","dmHint":"高耸兔耳与轻快步态在剑湾少见，陌生人多先流露好奇；可自然呼应其对细微声响与先机的留意，切忌把兔人演成一惊一乍的喜剧配角。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:b97b7a21feae465a","name":"枭人 / 鸟羽人（Owlin / Aarakocra）","guideId":"t5e-owlin-aarakocra","playerHint":"拥有双翼与高空视野让你对屋顶、气流、光线与开阔天地格外敏感，进入低矮密闭的地下室或岩洞时可能有不同的空间体感。语调与举止不必刻意学鸟叫，以角色背景与阅历为准。","dmHint":"羽翼与爪喙在剑湾城镇颇为罕见，狭窄走廊、风势与护甲贴合度都可作为贴合场景的细节；不凭鸟类外形套用刻板习性，也别默认其知晓特定位面或学院秘密。","subraceHints":{"ext:b97b7a21feae465a:ext-7908b7962138dfd0":"夜行视觉与静默羽翼带来沉静观察的习惯，常在夜间或暗处更感自在。","ext:b97b7a21feae465a:ext-d54edb6c53dfab7f":"常带着高空风行者的开阔尺度，对地面冗长繁琐的绕路或拘束空间更易有直观感受。"}},{"groupId":"tabletop-5e","ancestryId":"ext:bb86f0a08153d23a","name":"龟人（Tortle）","guideId":"t5e-tortle","playerHint":"背壳即行囊与屋檐，许多龟人习惯轻装远行、在旅途中攒下见闻与实用物件，步调未必缓慢但往往有自己的节奏。不必默认成慢吞吞的哲理老者，干脆务实或热忱的龟人同样自然。","dmHint":"龟壳带来的穿衣、坐椅与门道细节很容易写出实感，在剑湾少见但通常不致引发恐慌；切忌把龟人一律写成老气横秋的禅师模板。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:56a5bc2423a00f67","name":"蜥蜴人（Lizardfolk）","guideId":"t5e-lizardfolk","playerHint":"许多沼泽蜥蜴人习惯从实用、存续与眼前因果看待事物，对城邦里弯弯绕绕的客套、面子或抽象隐喻可能觉得新奇或多余；但久居人世者也完全懂得人情礼数。情感表达可以克制直白，不必写成毫无共情的冷血机器。","dmHint":"覆鳞尾爪与直接的说话方式容易让城里人先入为主，NPC 可对其实用视角或口吻感到意外，但别把蜥蜴人默认写成蛮荒食人怪或听不懂常识的野人。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:eb2bd0f7053c0dec","name":"地精族（Goblinoid）","guideId":"t5e-goblinoid","playerHint":"身处剑湾，地精族常要面对外界关于劫掠营地与至上真神爪牙的先入为主；你如何看待军纪、社群、讨生活与他族目光全由背景决定。既可以是离群独行的体面佣兵，也可以是深谙地精门道的行家，不绑定固定阵营。","dmHint":"在林地与地精营地附近，地精族外貌极易触发双方警觉、试探或误认，但具体态度须结合角色当下穿着、言行与同行者判断，绝不强制一见就开打或把玩家当成地精营地部属。","subraceHints":{"ext:eb2bd0f7053c0dec:ext-6a329926bc29bdaa":"小巧机灵、惯于借缝隙与混乱自保，但完全可以是冷静讲理的冒险者，不必装疯卖傻。","ext:eb2bd0f7053c0dec:ext-6988a7b6f90fb36b":"常重阵型、纪律、军衔体面与明确分工，看待散漫作风往往自带审视眼光。","ext:eb2bd0f7053c0dec:ext-46a9bf62a2dd61fb":"长臂高大、常习惯先省力后爆发，外表颇具威慑但未必嗜斗或懒散。"}},{"groupId":"tabletop-5e","ancestryId":"ext:8b47bb39fe1eec84","name":"狗头人（Kobold）","guideId":"t5e-kobold","playerHint":"小体型、矿道机关眼光与擅长群策群力的生活经验，让不少狗头人精于打量地形死角、藏匿小物件与借势周旋。对龙族传闻抱持敬畏、自豪还是不屑全由玩家决定，不必演成怯懦讨好的跟班。","dmHint":"狗头人在地表常被误作地牢小怪或矿洞窃贼，但博德之门与剑湾亦不乏机灵的狗头人杂役与工匠；按其举止与本事对待，不强制丑化或设成笑料。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"ext:50c8b4045e6a9e6d","name":"半羊人 / 人马（Satyr / Centaur）","guideId":"t5e-satyr-centaur","playerHint":"源自妖精荒野或辽阔原野的体态，让你对节奏、空间、欢聚与拘束有着不同于双足城民的直觉。日常中可自然带出蹄声、地形高低或酒乐礼俗的细节，脾性深沉或热烈皆由人设决定。","dmHint":"半羊人与人马在剑湾颇为罕见，旅店阶梯、马厩玩笑或林地亲和都可自然入戏；切忌把半羊人写成只懂醉酒调笑，或把人马简化成好斗蛮族。","subraceHints":{"ext:50c8b4045e6a9e6d:ext-62e65a7dc439830b":"常对乐声、故事与人情兴味敏锐，讲究自在不拘，但也能冷静周密地处事。","ext:50c8b4045e6a9e6d:ext-40ade3164ef694de":"四蹄身形在攀梯、窄门与室内起居上别有讲究，视开阔地为最舒展的舞台，忌被随意当坐骑打趣。"}},{"groupId":"tabletop-5e","ancestryId":"ext:059d1a52acfcf91d","name":"离梦人 / 化兽者（Kalashtar / Shifter）","guideId":"t5e-kalashtar-shifter","playerHint":"无论内在伴随静谧灵思还是流淌野兽血韵，你对情绪暗流、感官征兆与自我克制都可能比旁人多一层体会。若背景源自艾伯伦，不自动熟知费伦本地势力与神祇，以你填写的来历为准。","dmHint":"两者平日外表大多接近常人，未显露念话或局部兽化前，NPC 不应凭空察觉其异族底细；仅在能力显露或玩家主动谈及时自然回应，不套用失控狂兽或神秘神棍模板。","subraceHints":{"ext:059d1a52acfcf91d:ext-3963d3e485329c10":"常带沉静内省与敏锐共情，习惯先读懂话外情绪，偶会留意梦境与静默时的心绪余韵。","ext:059d1a52acfcf91d:ext-dea9aff6f7938983":"感官直觉与领地分寸较为鲜明，兽化前多只显出略锐的眉眼、耳形或敏捷姿态，并非受诅咒的狼人。"}},{"groupId":"tabletop-5e","ancestryId":"ext:57afe7767e4dc7b6","name":"妖术血裔（Hexblood · VRGR）","guideId":"t5e-hexblood","playerHint":"头冠般的角枝或异样眼瞳常让人联想到古老契约与林野秘术，但血脉印记绝不等于你效忠鬼婆或走向邪恶。可从你如何遮掩或坦然展示异征、看待誓言与代价的分寸切入。","dmHint":"外显的异样头冠或阴冷气息可能令迷信乡民多加揣测，但外人无法一眼分清其来历；切忌把妖术血裔直接当成鬼婆或默认与埃塞尔婶婶有私交，一切依实况推进。","subraceHints":{"ext:57afe7767e4dc7b6:ext-c9af80c21abc90be":"常对口头交易、隐含条款与古怪承诺格外警惕，深知便宜往往藏着后账。","ext:57afe7767e4dc7b6:ext-02de4fcfc06566d0":"习惯妖精式的礼数与隐喻，看待凡人直白的规矩时偶带几分审视或玩味。","ext:57afe7767e4dc7b6:ext-80be83cd049fbb10":"对沼泽草药、晦暗征兆与民俗忌讳颇有见识，但不必写成阴森怪人。"}},{"groupId":"tabletop-5e","ancestryId":"ext:08bc26e5f0613643","name":"吉斯泽莱人（Githzerai · MPMM）","guideId":"t5e-githzerai","playerHint":"混沌海修道院的传统讲究心智自律、节制与以意志稳住纷乱，对吉斯洋基的征服作风与夺心魔的奴役同样戒备。面对费伦的喧闹集市与直白欲望时，可以保持平和好奇或克制疏离，全看个人人设。","dmHint":"费伦常人几乎分不清吉斯泽莱人与吉斯洋基人，多会按印象混为一谈；唯有吉斯同族或精研位面学者会在谈吐与气度中起疑。切忌替玩家默认与莱埃泽尔必起死斗，交锋分寸留给互动。","subraceHints":{"ext:08bc26e5f0613643:ext-cbc93c9e5cb6d9c4":"作息与言行多带修院式的节律与条理，遇事习惯先定心神再拆解局势。","ext:08bc26e5f0613643:ext-0b67ded486f4f924":"久居派系之外，看重独立观察与实用判断，不愿被任何教条或阵营轻易归类。"}},{"groupId":"tabletop-5e","ancestryId":"ext:e9b4f23eb12f2e81","name":"影灵（Shadar-kai · MPMM）","guideId":"t5e-shadar-kai","playerHint":"堕影冥界的灰暗静寂让人容易看清尘世色彩、情绪与记忆的分量——你既可能显得淡漠克制，也可能格外珍视主物质位面的鲜活声色。是否侍奉渡鸦女王、如何对待遗物与执念皆由背景决定。","dmHint":"苍白肤色与沉冷气质容易让费伦常人误作冷面高精灵或暗影施法者；不默认角色冷酷无情，也别擅自替渡鸦女王下达任务，仅在玩家提及冥界见闻或记忆执念时自然呼应。","subraceHints":{"ext:e9b4f23eb12f2e81:ext-315248aa28783279":"对承载强烈回忆的旧物、信件与抉择余波格外留心，行事多带职责分寸。","ext:e9b4f23eb12f2e81:ext-b568f824f2e3c02e":"习惯穿梭灰暗荒原，看待生死与失落少几分惊慌，多一分冷静丈量。"}},{"groupId":"tabletop-5e","ancestryId":"ext:764d0ead40987548","name":"雅灵（Eladrin · MPMM）","guideId":"t5e-eladrin","playerHint":"情绪与四季流转相连，让你对气候、花木枯荣与场合气氛感受尤为鲜明；但季节形态是心境的映照而非失控开关，你依然掌握自己的理智与抉择。对主物质位面一成不变的日常常有新鲜打量。","dmHint":"发色、眼瞳或周身气息随季相微变会引来旁人惊叹，但常人多先将其视作奇异精灵；切忌强行按季节锁死角色情绪或替玩家切换形态，一切以玩家表达为准。","subraceHints":{"ext:764d0ead40987548:ext-7c315004f1b7f996":"气质轻快明朗，容易留意新鲜事物与谈笑生机，但不必流于轻浮。","ext:764d0ead40987548:ext-6497047d4f65c939":"锋芒鲜明、决断干脆，遇事更倾向直面破局而非迂回观望。","ext:764d0ead40987548:ext-b03087ad9e42fae0":"温和沉静，惯于缓和紧张气氛、体察旁人处境与收获分寸。","ext:764d0ead40987548:ext-e494c250a58a9f5b":"清冷内敛，言语精省，惯在喧嚣中保持抽离与审慎。"}},{"groupId":"tabletop-5e","ancestryId":"ext:dd90a66349c8c302","name":"海精灵（Sea Elf · MPMM）","guideId":"t5e-sea-elf","playerHint":"潮汐、暗流、海产与开阔洋面是许多海精灵熟悉的生活尺度，初踏内陆时对尘土、篝火烟味或陆地城邦的门禁礼数可能另有一番观察。久居海港者则深谙水手行话与商船人情。","dmHint":"在剑湾海港与渔村对海精灵并不完全陌生，内陆乡民则可能对其微带青蓝的肤色或耳鳃特征感到稀奇；可在水域、船只与天候细节上给予自然呼应，不预设其排斥陆地人。","subraceHints":{"ext:dd90a66349c8c302:ext-51ac8c070d145cd1":"熟悉深水氏族礼节、海兽动向与沉船传闻，看待陆上繁文缛节常显得直白清淡。","ext:dd90a66349c8c302:ext-415d2a17c3927795":"常年往来商埠码头，熟稔航运规矩、水手俗语与两岸人情。"}},{"groupId":"tabletop-5e","ancestryId":"ext:71b651d9d286ed6c","name":"灰矮人（Duergar · MPMM）","guideId":"t5e-duergar","playerHint":"幽暗地域严酷的劳作、防备意识与挣脱夺心魔奴役的族群记忆，让不少灰矮人看重实利、工酬清白与不欠人情；但你是否冷硬多疑或渴望新生全凭人设。见到地表开阔天光与草木时常有直观反差。","dmHint":"在剑湾地表灰矮人名声多带戒备，在复仇之炉等地下据点则易引来同族试探；但外貌绝不证明效忠哪位工头或赞同奴役，严禁替玩家默认暴戾贪婪。","subraceHints":{"ext:71b651d9d286ed6c:ext-c35c103a63409500":"已脱离地下城邦束缚，习惯靠自身手艺与警觉独行，对空头承诺少有耐心。","ext:71b651d9d286ed6c:ext-db4c509f6717c8e8":"亲历熔炉酷役或压迫，对锁链、工头威压与自由分寸往往格外敏感。"}},{"groupId":"tabletop-5e","ancestryId":"ext:5d89ba785d1130f0","name":"地底侏儒（Deep Gnome · MPMM）","guideId":"t5e-deep-gnome","playerHint":"幽暗地域的岩层矿脉、无声步法与谨言慎行是许多斯奈布力熟悉的生活经验，重视可靠同伴与实在手艺。在地表强光与喧闹市井里可能会先观察环境再开口，是否和铁手氏族有关全看背景。","dmHint":"灰岩般的肤色与干练身形在地底据点容易引起同族或灰矮人注意，但外表无法证明与铁手氏族或其他地底势力的旧识关系；地表常人多只视作少见的灰肤侏儒。","subraceHints":{"ext:5d89ba785d1130f0:ext-32bd87f04c5ce5f7":"对矿石成色、精工火药与熔炉工艺颇有眼力，讲求实效与匠人规矩。","ext:5d89ba785d1130f0:ext-0722e19ee9d05fb5":"熟悉幽暗通道、菌林征兆与藏身避险之道，习惯把退路与暗哨先摸清楚。"}},{"groupId":"tabletop-5e","ancestryId":"ext:e2adafcfb9f39e65","name":"费尔伯格人（Firbolg · MPMM）","guideId":"t5e-firbolg","playerHint":"许多费尔伯格人熟悉深林步调、节制取用自然与低调照看林地，对人类城邦的姓名头衔、地契围墙与铺张排场可能觉得有趣或费解。温和并非软弱，捍卫底线或入世历练的姿态皆由人设决定。","dmHint":"高大宽厚、带淡淡自然气息的外表常让林地德鲁伊亲近、让城里人好奇；切忌把所有费尔伯格人都写成迟钝憨厚的守林人，交涉与智慧按角色实际表现裁定。","subraceHints":{"ext:e2adafcfb9f39e65:ext-37772f2ad763a919":"留心林木失衡与兽群异动，习惯在不惊动众人的情况下先看清全貌。","ext:e2adafcfb9f39e65:ext-47c1aea9ab2dd49e":"久居尘嚣之外，对货币讲价与城邦称谓往往少些拘束、多些朴素直白。"}},{"groupId":"tabletop-5e","ancestryId":"ext:9210656e3badf1e1","name":"蛇人（Yuan-ti · MPMM）","guideId":"t5e-yuan-ti","playerHint":"理性克制、擅长衡量利弊与隐藏细微蛇裔特征，是不少蛇人习惯的处世底色；但这绝不意味着你没有感情、必定冷血或效忠蛇神。可从如何拿捏伪装分寸、看待凡人情绪起伏切入。","dmHint":"混血蛇人在细看前往往与常人无异，未暴露鳞片、竖瞳或毒雾手段前，NPC 不应凭空识破；即便身份揭露，也按角色当下的言行与立功表现反应，严禁强行定性为邪恶反派。","subraceHints":{"ext:9210656e3badf1e1:ext-e9e859bb87f9991e":"更习惯混迹人类城镇与商旅之间，懂得用寻常礼节与克制措辞避开多余打量。","ext:9210656e3badf1e1:ext-a92dd028f0302a21":"对古老仪轨、毒物与奥术传承多有见闻，具体信仰与善恶取向仍由玩家掌控。"}},{"groupId":"tabletop-5e","ancestryId":"ext:87feded1c1d95914","name":"肯库鸦人（Kenku · MPMM）","guideId":"t5e-kenku","playerHint":"敏锐的听觉与记忆力让你习惯留意口音、脚步、暗语与纸面细节，偶会借重现听过的语调、声响来传达意思或增添表达层次；不必强迫自己只能结巴拼词，正常顺畅沟通完全可行，以你习惯的扮演方式为准。","dmHint":"鸦首羽翼的身影在剑湾城市暗巷与港口不算绝无仅有，旁人常对其拟声本事感到惊讶或戒备；切忌把肯库人默认成没主见的跟屁虫小偷，也不强制代写怪异语音。","subraceHints":{"ext:87feded1c1d95914:ext-af38290ec2456761":"熟悉市井暗语、门锁声响与街头风声，擅长从只言片语里拼出真相。","ext:87feded1c1d95914:ext-92ce4414b1873b6b":"偏爱抄录账册、地图与异闻细节，辨认笔迹真伪和记诵口信格外在行。"}},{"groupId":"tabletop-5e","ancestryId":"ext:eb5ad47ee0ace5a6","name":"梭螺鱼人（Triton · MPMM）","guideId":"t5e-triton","playerHint":"深海防线与古老海国礼节让许多梭螺鱼人习惯郑重称呼、直陈责任与讲求体面，初到陆地时常对浅水、干风、陆地爵位和市井讨价还价产生文化错位。可以端方庄重，也可以随和好奇，不必演成目中无人的蠢贵族。","dmHint":"青蓝鳞肤与带蹼指掌在剑湾内陆极少见，海港水手或许听过几句深海守卫的传闻；可自然呈现陆地风俗与深海常识的趣味反差，但别替角色强加傲慢台词。","subraceHints":{"ext:eb5ad47ee0ace5a6:ext-c7b0f28082f86073":"习惯以正式礼节与清晰职责待人，看待陆上混乱局势时常带几分审度与担当。","ext:eb5ad47ee0ace5a6:ext-55d19d15a085ddaa":"更重实际勘察与解决眼前威胁，对陆地城镇的新奇风物保持务实观察。"}},{"groupId":"tabletop-5e","ancestryId":"ext:3eda35febd0dc47d","name":"米诺陶牛头人（Minotaur · MPMM）","guideId":"t5e-minotaur","playerHint":"高大身躯、双角与极佳的方向感让你在迷宫、巷道与甲板上都很有空间把握，也常在进出矮门、选座或擦身人群时多留一份分寸。直率豪爽还是沉稳寡言全由人设决定，不必套用暴躁蛮牛模板。","dmHint":"牛首巨角在剑湾十分显眼，容易让陌生人先评估其压迫感，但同样有人在商船与佣兵团见过米诺陶；可自然照顾地形方位与门框空间细节，不默认其冲动易怒。","subraceHints":{"ext:3eda35febd0dc47d:ext-a5827f2a0d3bcb1f":"熟悉近身搏斗的步距与场势，讲究正面交锋的痛快与分寸。","ext:3eda35febd0dc47d:ext-212302441af1920a":"习惯风浪甲板与辨认航向，看待旅途分工与同舟共济格外实在。"}},{"groupId":"tabletop-5e","ancestryId":"ext:73ea90c78707d301","name":"纯血兽人（Orc · 2024/MPMM）","guideId":"t5e-orc","playerHint":"强健体魄、行动力与直白重诺的处事方式常是许多兽人旅者熟悉的底色；在剑湾，你如何面对外界关于北方部族的旧印象、重视荣誉还是实用生计全凭人设。严禁把纯血兽人写成只会咆哮掠夺的脸谱反派。","dmHint":"剑湾乡民或卫兵初见纯血兽人可能先起戒心，但佣兵团与商港也认实力与信誉；须按角色当下的态度、举止与立场回应，不强制安排敌视冲突或替角色预设鲁莽言行。","subraceHints":{"ext:73ea90c78707d301:ext-7702b7049dca1517":"熟悉行伍契约、赏金规矩与战地分工，谈条件直接利落、看重兑现。","ext:73ea90c78707d301:ext-829fda92b9bd5eca":"惯于独行荒野与严寒北地，习惯把补给、火种和退路打点在自己手里。"}},{"groupId":"tabletop-5e","ancestryId":"dnd5e_locathah","name":"洛卡鱼人","guideId":"t5e-locathah","playerHint":"水栖身躯与定时补水的需求让你对溪流、水井、雨天和干热天气格外敏锐，随身水袋与歇脚选址都是很真实的扮演细节。出身水下聚落使你对陆上火源、干燥食物与陆路行商常有新鲜视角。","dmHint":"在剑湾内陆几乎无人见过洛卡鱼人，旁人多会惊奇于其鱼鳞鳃裂并留意其补水习惯；补水安排以自然实用为原则（水袋、溪流、营地水盆即可），不必借此反复刁难卡关。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"dnd5e_grung","name":"格朗蛙人","guideId":"t5e-grung","playerHint":"小巧跃动、亲水习性与带毒皮肤带来独特的社交距离感——握手、递物、浸水休整与借高处落脚都很容易演出特色。色彩与族群阶序只作背景参考，不必强套狂妄好战或听不懂人话的刻板印象。","dmHint":"鲜亮蛙裔在剑湾极为罕见，NPC 易先惊讶于其小体型与弹跳力；仅在确实发生直接肌肤触碰或经玩家声明涂毒时才按规则裁定体毒，日常交谈不必人人见了就躲或强行中毒。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_human_2024","name":"人类（桌面2024）","guideId":"core-human","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_elf_pallid","name":"苍白精灵（怀尔德蒙特）","guideId":"t5e-pallid-elf","playerHint":"苍白肌肤与偏向内省、细察微末的感知，让你在打量人群表情、旧物痕迹与隐秘线索时常别有眼光。源自怀尔德蒙特跨界设定，不自动知晓费伦本地势力与历史，以你自设的旅途来历为准。","dmHint":"剑湾居民多先将其看作肤色格外苍白的奇异精灵，并不认识怀尔德蒙特或其原生月神传统；可自然回应其沉静观察力，不替玩家预设羞怯或疏离性格。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_halfelf_aquatic","name":"海半精灵（剑湾指南）","guideId":"t5e-half-elf-aquatic","playerHint":"兼有半精灵在两族间的灵活视角与亲水血脉的舒展感，对潮声、船舷平衡、海味食物和岸边气候格外熟稔。是否成长于剑湾渔港或内陆河镇全由玩家决定，不必强行绑定水手身份。","dmHint":"在剑湾沿岸与普通半精灵并无太大隔阂，只在涉水、谈及海事或显露游泳身手时透出几分异于常人的从容；同样不预设身份焦虑或固定脾性。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_halfling_lotusden","name":"莲谷半身人（怀尔德蒙特）","guideId":"t5e-lotusden-halfling","playerHint":"熟悉林莽藤蔓、泥土气味与借草木掩护的乡野生活，看待人烟稠密的石砌城邦时常带着几分对草木生机的怀念或审视。源自怀尔德蒙特跨界背景，不自动熟知费伦各地掌故，以玩家人设为先。","dmHint":"剑湾常人多视其为亲近自然的林间半身人，并不知晓莲谷林地的原生世界来历；可在穿过灌木、辨识草药或林野扎营时留出自然细节，不强套朴拙憨厚模板。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_baalzebul","name":"巴尔泽布提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_dispater","name":"迪斯帕特提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_fierna","name":"菲尔娜提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_levistus","name":"莱维斯图斯提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_mammon","name":"玛门提夫林（桌面）","guideId":"core-tiefling","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_2024_abyssal","name":"深渊血统提夫林（桌面2024）","guideId":"t5e-tiefling-planar","playerHint":"角、尾与异界血脉印记同样带来穿戴改制、起名寄托与旁人目光等生活细节，只是体内流淌的并非寻常炼狱火脉，对寒毒、幽冥或异界气息的体感与常见提夫林略有不同。血统不决定善恶，玩家人设优先。","dmHint":"剑湾常人只能看见角尾等提夫林外貌，无法一眼分辨其深渊或冥界血统，更不能借此推断其阵营与信仰；依当下言行与剧情推进反应，不凭空增加迫害桥段。","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"sub_tief_2024_chthonic","name":"冥界血统提夫林（桌面2024）","guideId":"t5e-tiefling-planar","playerHint":"","dmHint":"","subraceHints":{}},{"groupId":"tabletop-5e","ancestryId":"dnd5e_gem_dragonborn","name":"宝石龙裔（桌面血统）","guideId":"t5e-gem-dragonborn","playerHint":"带晶石光泽的鳞片与静默心念感应，让你在人群中既保有龙裔看重体面与信诺的仪态，也习惯以细微精神共鸣体察周遭氛围。是否出身偏远氏族或久历四方皆由背景决定，不必强行演成高冷玄学家。","dmHint":"带宝石微光的龙裔在费伦极为罕见，旁人多先惊奇于其鳞色与偶发的心念传音；切忌将其与五色/金属龙裔阵营刻板印象混为一谈，也不默认其通晓夺心魔或星界机密。","subraceHints":{"sub_db_gem_amethyst":"紫晶鳞光常带沉静思辨的质感，对魔网或位面奇景可能多一分探究兴致。","sub_db_gem_crystal":"明澈鳞泽易显温和通透，注重清白直率的交流，但脾性仍由玩家自定。","sub_db_gem_emerald":"翠鳞常伴敏锐警觉，习惯留心传闻细节与暗处动向，不轻信表面说辞。","sub_db_gem_sapphire":"深蓝鳞甲自带纪律与阵势感，对战术布置与信诺兑现颇为讲究。","sub_db_gem_topaz":"琥珀金鳞偶带枯荣更替的冷静眼光，看待生老聚散常少几分虚饰。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:fe398e1a1c2852a2","name":"星界精灵（Astral Elf · AAG）","guideId":"sjp-astral-elf","playerHint":"久居银海星界让人对年岁流逝、引力方向与地上尘土常怀奇异距离感，重回主物质位面时，季节更替、雨雪与凡人仓促的一生都可能引发感触。跨界来客不自动知晓费伦本地势力与历史，以玩家设定为准。","dmHint":"剑湾常人多视其为气质格外清远的高精灵，并不知晓星界魔法船与银海旧事；仅在角色谈及星海航行或施展星光步时显出异域反差，不替玩家默认傲慢或厌世。","subraceHints":{"ext:fe398e1a1c2852a2:ext-0faa377ed4e5439d":"熟悉星港交易、星舰规矩与各族奇风，对不同世界的风俗往往抱持见怪不怪的好奇。","ext:fe398e1a1c2852a2:ext-0706c21e7a73d60e":"久居近乎停滞的星海，对大地上的衰老、饥饿与烟火日常容易生出新鲜或感慨。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:f6f50d9b1939edaa","name":"自动人偶（Autognome · AAG）","guideId":"sjp-autognome","playerHint":"发条齿轮与侏儒巧思造就了你的小巧身躯，不必吃睡、可用工具检修的日常让你看待伤痛、保养与“像不像活人”自有角度。不必强装呆板机器人，你的幽默、执念与感情温度全由人设决定；跨界出身不自动知晓费伦。","dmHint":"在剑湾多会被误认作精密炼金玩具、岩侏儒新作或失控构装体，工匠与法师往往最感兴趣；按独立有意志的同伴对待，不剥夺其自主判断，也不与普通侏儒或艾伯伦机关人混同。","subraceHints":{"ext:f6f50d9b1939edaa:ext-8c43c9cc3ae10f66":"保留着精工造物的条理习惯，对机括磨损、油润保养和造物者旧训常有念想。","ext:f6f50d9b1939edaa:ext-0a339b30bb16f37d":"远离原本的星界航船与指令，对自己该如何选择道路和结交活人伙伴格外在意。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:1fd9fa47cf052108","name":"螳螂人（Thri-kreen · AAG）","guideId":"sjp-thri-kreen","playerHint":"四臂、变色甲壳、不眠习性与心灵感应让你看待分工、交流与夜晚守望都和两臂睡眠的凡人截然不同。可以直白务实，也可以仔细体察同伴习惯；跨界或异域出身时不自动熟悉费伦礼俗与地名。","dmHint":"巨大的虫裔轮廓在剑湾极易引发初见惊愕或误作怪物，NPC 往往需要通过其克制举止与无声传意才逐步放下戒心；切忌将其演成只懂狩猎的冷酷虫怪，亦不额外凭空赋予多余动作数。","subraceHints":{"ext:1fd9fa47cf052108:ext-65273af4497f2460":"熟悉星海航行与多族共处，更懂得如何放缓动作、用简明心念避免吓到凡人。","ext:1fd9fa47cf052108:ext-fccbaf043da72d9d":"重小队照应与资源节用，看待同伴常像看待并肩求生的猎群成员。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:ef1c9e2f37ae29f8","name":"流浆体（Plasmoid · AAG）","guideId":"sjp-plasmoid","playerHint":"无骨柔韧的胶质躯体让你对衣甲、门缝、容器与“维持人形礼节”有着独一无二的体验——有时捏出礼貌笑脸或手脚只是为了方便和陆地人相处。跨界来客不自动知晓费伦，脾性好奇还是沉稳全由玩家决定。","dmHint":"在剑湾常人眼中酷似活体软泥怪或炼金失控产物，初见多会大吃一惊甚至误以为敌；只要角色展露理智与交流意愿，即可转向好奇或审慎试探，不默认一见就开战。","subraceHints":{"ext:ef1c9e2f37ae29f8:ext-469694bf63021b68":"习惯随环境调整形体与通行方式，对凡人拘泥于门窗阶梯的举动偶觉有趣。","ext:ef1c9e2f37ae29f8:ext-4229732678b3f4a1":"带着实验室或奇异诞生的记忆碎片，对魔药、器皿与自我来历常多一分关注。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:430a2f1b99338a6a","name":"吉夫河马人（Giff · AAG）","guideId":"sjp-giff","playerHint":"许多吉夫河马人讲究军旅礼节、体面称谓、火药烟硝与说到做到的派头，体格敦实却往往待人郑重。是否酷爱火器与军功、或者厌倦军团做派全由玩家人设决定；作为星界来客不自动熟知费伦。","dmHint":"高大河马人与火枪做派在剑湾极为罕见，旁人多先惊叹其块头与异域礼数；可自然承接其对体面、军纪或火药工坊的兴致，切忌演成盲目炫耀武力的滑稽丑角。","subraceHints":{"ext:430a2f1b99338a6a:ext-7bdac805c2f06885":"习惯按军阶、补给与火力配比看局势，谈起炮术和旧战友时格外认真。","ext:430a2f1b99338a6a:ext-94302a6929390fac":"重探险见闻与社交体面，对剑湾各地特产、古迹和礼仪多怀兴致。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:6366b2c4b11af46f","name":"鼯猴人（Hadozee · AAG）","guideId":"sjp-hadozee","playerHint":"攀爬桅杆、借翼膜滑翔与灵巧双足的生活习惯，让你对高台、索具、风向与开阔甲板格外亲切，初到平地城邦时常会顺眼寻找落脚的高处。源自星界航海设定，不自动知晓费伦掌故，性格由人设主导。","dmHint":"带皮膜的灵长类水手在剑湾商港少见但容易让人联想到远洋奇旅；可在攀援、高地落位与绳索操作中顺手带出其身手优势，不预设固定口音或奴役苦情史。","subraceHints":{"ext:6366b2c4b11af46f:ext-6211bce70d7884f1":"熟悉船舱秩序、风帆绳结与轮值默契，遇事讲求手脚利落和互相搭把手。","ext:6366b2c4b11af46f:ext-259dc411d36852f8":"习惯林冠与崖壁视野，总爱先占高处看清地形再决定落脚路线。"}},{"groupId":"spelljammer-eberron-planescape","ancestryId":"ext:23886efda22f6ba1","name":"龙纹家族裔（Dragonmarked · ERLW）","guideId":"sjp-dragonmarked","playerHint":"身上流转的魔法龙纹曾代表商行传承、专业信誉或家族约束，如今身处费伦，外人认不得纹章来头，这反倒让你能重新掂量手艺与自由的分量。作为艾伯伦跨界来客，不自动知晓剑湾势力与旧闻。","dmHint":"剑湾居民看不懂艾伯伦龙纹商行的政治含义，若见到龙纹外露多半误作奇异奥术刺青或神赐印记；不凭空替角色引入艾伯伦追兵，仅按其实际展现的技艺与言行互动。","subraceHints":{"ext:23886efda22f6ba1:ext-9336cdf590a36b3b":"习惯把线索查核、哨位布防与委托明细盯得滴水不漏。","ext:23886efda22f6ba1:ext-b3e6a8f9f9f2e67c":"或熟稔诊治分寸与照料伤患，或精于舞台门道、消息流转与隐蔽行事。","ext:23886efda22f6ba1:ext-7d32877869542764":"对天气变幻、航程交通与快步赶路有职业般的直觉与讲究。"}},{"groupId":"setting-crossovers","ancestryId":"ext:3949efc8e20625d4","name":"狮人（Leonin · MOT）","guideId":"cross-leonin","playerHint":"许多狮人习惯重实绩、护短照应同行者、对虚言神谕保持审慎，站姿与言语常带坦然分量；但你同样可以温和寡言或热衷城邦学问。作为跨界旅人，不自动知晓费伦诸神与城邦旧怨。","dmHint":"狮首威仪在剑湾颇具震撼力，常人易先联想到异域猛士或远方兽裔；NPC 不认得塞洛斯诸神与猎群传统，切忌把狮人写成逢神必骂的刻板狂士。","subraceHints":{"ext:3949efc8e20625d4:ext-301fca9cb3374c98":"看重同伴默契、分担风险与坦荡担当，习惯先把身边人护在视线之内。","ext:3949efc8e20625d4:ext-6c5e5d66ab4be06d":"习惯凭个人信诺与本事立身，不愿依赖权势或空头名号。"}},{"groupId":"setting-crossovers","ancestryId":"ext:40b08e6ac9bd7ab7","name":"象人（Loxodon · GGR）","guideId":"cross-loxodon","playerHint":"厚重身姿、敏锐嗅觉与灵巧象鼻让你对器物分量、建筑稳固和人情冷暖都有踏实体感，许多象人重社区情谊、契约诚信与稳妥步骤，但并不限于沉闷老实。跨界来客不自动熟知费伦本地势力。","dmHint":"高大象首旅者在剑湾极为稀罕，起居空间、座椅承重与象鼻拿取小物的动作都很适合自然入戏；当地人不知拉尼卡公会背景，切忌一律写成慢声讲大道理的布道者。","subraceHints":{"ext:40b08e6ac9bd7ab7:ext-fe2ad13b766384ad":"对石工结构、手感成色与长久耐用之物怀有由衷欣赏，做事喜一步一个脚印。","ext:40b08e6ac9bd7ab7:ext-37719789020812ce":"看重群体秩序与互助守望，面对失序与欺弱时更愿站出来稳住局面。"}},{"groupId":"setting-crossovers","ancestryId":"ext:0e9b57bca6b6de61","name":"维达肯人（Vedalken · GGR）","guideId":"cross-vedalken","playerHint":"习惯拆解因果、留心细部瑕疵与探寻更佳解法，让不少维达肯人显得冷静专注；但追求精进不等于冷漠无情，你依然可以风趣、体贴或为同伴打破成规。作为跨界来客，不自动知晓费伦常识与魔网学派。","dmHint":"蓝肤无耳廓的高挑外貌在剑湾极少见，常人多先误作奇异水裔或异界学者；NPC 不知拉尼卡或卡拉德许来历，别把角色演成不会变通的冷冰冰算盘。","subraceHints":{"ext:0e9b57bca6b6de61:ext-303d4668c5cf3099":"遇到陌生魔法或地方习俗时，习惯先观察记录、归纳规律再下结论。","ext:0e9b57bca6b6de61:ext-6fa68f3e67983a65":"看工具、门锁与机关时眼光挑剔，总忍不住琢磨怎样改得更顺手耐用。"}},{"groupId":"setting-crossovers","ancestryId":"ext:49ba6bc90e48acbc","name":"析米克混血（Simic Hybrid · GGR）","guideId":"cross-simic-hybrid","playerHint":"身上嵌合的翼膜、甲壳或附肢改变了你的日常穿戴与行动方式，也让你对“身体边界与适应变化”有着亲身体会。你对改造抱持自豪、淡然还是审慎皆由人设决定；跨界出身不自动知晓费伦。","dmHint":"显眼的异化器官在剑湾容易引来惊疑，旁人可能误以为是奇怪诅咒、炼金事故或变异怪兽；须以角色言行而非外貌定其善恶，当地人并不知晓析米克联合会。","subraceHints":{"ext:49ba6bc90e48acbc:ext-af96ebbd5b95c29e":"习惯借高处墙面与气流通行，日常衣袍往往需要留出伸展余地。","ext:49ba6bc90e48acbc:ext-215825ab99ab45f1":"厚实甲壳或体腺带来实在的防御直觉，在近身冲撞与恶劣环境中更显耐受。"}},{"groupId":"setting-crossovers","ancestryId":"ext:638deee4dabed11f","name":"肯德人（Kender · DSDQ）","guideId":"cross-kender","playerHint":"对未知角落、异乡趣闻与稀奇小玩意儿怀有天然兴致，面对险境时也常比旁人少几分畏缩；注意尊重同伴财物边界，可把好奇心演在探索、见闻与机灵应急上，而非故意惹烦队友。跨界出身不自动知晓费伦。","dmHint":"剑湾常人初见多视其为格外轻灵、眼神发亮的半身人或异乡少年，不认识龙枪世界来历；切忌替玩家强行安排“顺手牵羊惹祸”的桥段，应急小物须按场景合理裁定。","subraceHints":{"ext:638deee4dabed11f:ext-332223784865cc9e":"随身杂物袋里总攒着些旅途零碎，遇上陌生机关或古怪习俗时兴致格外高。","ext:638deee4dabed11f:ext-5edb978700bf4bda":"面对怪兽威压与险路时不易腿软，往往能把紧绷气氛带活几分。"}},{"groupId":"setting-crossovers","ancestryId":"ext:07f7e21b68986968","name":"维丹人（Verdan · Acq Inc.）","guideId":"cross-verdan","playerHint":"年轻而仍在变化的血脉让不少维丹人对新鲜地方、新口味与新交情抱持敞开的好奇，偶有心念传意也让沟通多一层灵巧。不必硬演成天真傻白甜，机敏务实或审慎观望同样自然；跨界背景不自动熟知费伦旧史。","dmHint":"剑湾常人很少分清维丹人与俊秀些的异色地精或小精灵，初见偶有好奇打量；按其当下体型、礼貌与言行回应，不套用寻常地精营地的敌对印象。","subraceHints":{"ext:07f7e21b68986968:ext-1eac08eff7002517":"小巧身段看世事带着初入广袤天地的新鲜感，灵活敏捷且善察人意。","ext:07f7e21b68986968:ext-c1642f74dac72d95":"拔节成长后更能从容适应不同人群，仍保有对异域见闻的敏锐兴致。"}},{"groupId":"setting-crossovers","ancestryId":"ext:4f738972d339f879","name":"以太裔（Aetherborn · MTG 卡拉德许）","guideId":"cross-aetherborn","playerHint":"由流光以太凝成的身躯虽不长久，却让你对美酒、乐曲、华服、情谊与眼下每一刻的重量有极鲜明的感受；你也可以活得冷静节制、专注于某桩未竟心愿。作为跨界来客，不自动知晓费伦风物与神祇。","dmHint":"周身隐现微光与雾纹的身影在剑湾极为罕见，常人可能误作精怪、元素化身或高阶奥术造物；切忌把以太裔一律写成纵情声色的享乐模板，当地人也不知卡拉德许以太工艺。","subraceHints":{"ext:4f738972d339f879:ext-0cdf7bb5a8ebdbe9":"看重相聚的体面、谈吐韵致与鲜活体验，不喜把日子浪费在无谓内耗上。","ext:4f738972d339f879:ext-6bb906407b35b7d7":"身负罕见汲取天赋，面对生机与代价的取舍往往多一分深沉与自持。"}},{"groupId":"setting-crossovers","ancestryId":"ext:7d39dd029fe94ff5","name":"科尔族（Kor · MTG 赞迪卡）","guideId":"cross-kor","playerHint":"游牧迁徙、钩索绝壁与轻装简行是许多科尔旅者熟悉的日常，面对高崖废墟常先看绳索落点，待人接物往往沉静少虚文。作为赞迪卡跨界旅人，不自动知晓费伦古史与城邦规矩，以你自设经历为先。","dmHint":"苍白肤色与脸颊短须在剑湾不多见，常人多先将其视作远方异域游侠；可在攀爬、索具和遗迹地形上给予自然发挥空间，不默认其寡言冷漠或懂费伦古遗迹文字。","subraceHints":{"ext:7d39dd029fe94ff5:ext-c4380ef9d166de31":"习惯随身备好绳索抓钩，看断桥峡谷时眼里自然浮出落脚路线。","ext:7d39dd029fe94ff5:ext-349b60a33b954d76":"擅长留心机关石纹与险地征兆，探查古迹时步调稳健沉着。"}},{"groupId":"setting-crossovers","ancestryId":"ext:1f586c89a78eef22","name":"阿芒凯纳迦（Naga · MTG 阿芒凯）","guideId":"cross-amonkhet-naga","playerHint":"人首蛇身的体态让你在行进、盘坐、衣饰与高低地形上都有鲜明实感，许多阿芒凯纳迦熟悉神殿仪轨、清晰礼序与冷静思辨。作为跨界来客，不自动知晓费伦诸神与蛇人旧怨，具体信仰与性情由人设决定。","dmHint":"蛇身行者在剑湾极易引人侧目，乡民可能将其与传闻中的蛇怪或异界魔物混淆；只要言行平和，即可转为惊奇或试探交涉，切忌将其与费伦蛇人（Yuan-ti）或怪物数据混为一谈。","subraceHints":{"ext:1f586c89a78eef22:ext-d9d5b55b37b4e841":"举止常带仪轨般的克制与审慎，看待神殿、碑铭与魔法波动颇有耐性。","ext:1f586c89a78eef22:ext-0aaf87e5fc6ecf62":"更重护卫站位与近身压制，面对威胁时沉稳果断。"}},{"groupId":"third-party","ancestryId":"ext:3f3130714c75e172","name":"堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）","guideId":"tp-gh-seraph-fiend","playerHint":"身上背负着高位圣辉或暗渊烙印的回响，让你对誓言、代价与旁人审视格外敏感；但不必把角色固定成沉溺痛苦的苦情反英雄，克制自持、务实求生或另寻出路同样成立。跨界出身时不自动熟知费伦教会格局。","dmHint":"未展露异象前多可按寻常异貌凡人相处；一旦显现折翼或魔印，旁人会依自身立场惊惧或敬畏。注意不自动赋予高阶神魔特权或强行推进异化剧情，一切按实况裁定。","subraceHints":{"ext:3f3130714c75e172:ext-d7d0e70821cb36e5":"残存圣洁威仪与尘世挣扎并存，看待律法与救赎常有自己严苛或清醒的尺度。","ext:3f3130714c75e172:ext-3d57df30103cabfb":"烙印常招猜忌，但血脉代价不决定善恶，如何驾驭这股力量全看玩家选择。"}},{"groupId":"third-party","ancestryId":"ext:530864125df32c03","name":"换生灵人偶（Wechselkind · Grim Hollow）","guideId":"tp-gh-wechselkind","playerHint":"在凡人外观之下藏着瓷木构装的本质，让你对模仿人类起居、掩饰细微破绽与“什么才算真正的家人和自我”常有独特感悟。不必写成阴森怪异的恐怖娃娃，温暖、机敏或静默皆可；跨界背景不自动知晓费伦。","dmHint":"伪装未破前，NPC 只能将其视作寻常人类孩童或瘦小少年，严禁凭后台设定直接识破；即便展露构装本质，反应亦依交情与场势而定，不套用无限免疫或自动换族效果。","subraceHints":{"ext:530864125df32c03:ext-561bb0fd9cdcaed9":"举止精致得体，细微处偶显过度工整或怕磕碰的习惯，暗藏惊人韧性。","ext:530864125df32c03:ext-05aa74ba4464aeb6":"带着老林木质般的朴实沉稳，对草木、刻刀或童话般的古老规矩偶有共鸣。"}},{"groupId":"third-party","ancestryId":"ext:4f6816a5f42db0b8","name":"离体幽魂裔（Disembodied · Grim Hollow）","guideId":"tp-gh-disembodied","playerHint":"半步滞留以太边界让你对触感、重量、门锁阻隔与喧嚣人间常有一层轻淡疏离，偶会更珍视能切实握住的人与物。跨界出身不自动知晓费伦，脾性可以温和幽默而不必永远阴郁沉重。","dmHint":"略显虚淡的轮廓或微凉气息容易让敏感者起疑，但未显露虚化前常人多半只觉得其气质古怪；半虚化按能力时机裁定，不自动绕过剧情门控或深影诅咒。","subraceHints":{"ext:4f6816a5f42db0b8:ext-a0845ee32e6d6b3d":"常留意常人看不见的细微波动与空间缝隙，观察角度往往别出心裁。","ext:4f6816a5f42db0b8:ext-e52189320475f518":"步履无声、存在感偏轻，在幽暗或雾气弥漫的环境中反倒自在从容。"}},{"groupId":"third-party","ancestryId":"ext:2f54ef85e171ca09","name":"林野兽灵裔（Humblewood 鸟/狐/鹿裔）","guideId":"tp-humblewood-kin","playerHint":"源自林野世界的兽灵与羽族背景，让你熟悉林梢栖居、林地集镇的邻里互助与敏锐自然感官。初踏剑湾大城时，石砌街道与陌生风俗很适合作为观察切口；跨界来客不自动知晓费伦地理与势力。","dmHint":"剑湾居民并不知晓《谦卑之林》原生世界，初见多将其视作罕见的林地兽裔或异乡旅者；按角色实际举止回应，切忌把兽面外形简单归为野兽或套用童话式幼稚口吻。","subraceHints":{"ext:2f54ef85e171ca09:ext-f987cb63d9a4d387":"耳目灵通、善察人心破绽与暗处线索，聪明不一定等于油滑狡诈。","ext:2f54ef85e171ca09:ext-cacaeeba7c400098":"步履沉稳、看重照应与耐力，在荒野行路与稳住人心上颇有章法。","ext:2f54ef85e171ca09:ext-643c33622332d0e1":"目光锐利、习惯抢占高枝视野，行动干脆且留心风势与远方动静。"}},{"groupId":"third-party","ancestryId":"ext:eb4aca2da3966312","name":"发条偶人（Geppettin · Valda’s）","guideId":"tp-valdas-geppettin","playerHint":"小巧玩偶身躯与构装本质带来极有反差感的生活细节——借货架藏身、修补缝线或瓷面、看待人类对待“器物”与“同伴”的差别。不必硬演幼稚童声，老练沉稳的偶人同样极有味道；跨界出身不自动熟知费伦。","dmHint":"不动时几乎与普通人偶无异，一旦开口行走极易令剑湾常人惊呼见奇；须把其当作有独立思想的冒险者对待，不随意将其视作可被别人揣进兜里的无主物件。","subraceHints":{"ext:eb4aca2da3966312:ext-c327aa9fa0a61fa0":"外表精致考究，日常打理与仪表细节往往格外利落。","ext:eb4aca2da3966312:ext-458e019edfac7b47":"轻软耐摔、易让人放松防备，钻缝探路与扮作旧玩偶格外自然。","ext:eb4aca2da3966312:ext-0ad46186c2aec510":"木构结实、工匠气息鲜明，对木艺修补与守夜戒备颇有心得。"}},{"groupId":"azeroth","ancestryId":"wow_dracthyr","name":"龙希尔（Dracthyr · D&D×WoW）","guideId":"azeroth-dracthyr","playerHint":"兼具修长龙姿与类人幻容，让你在日常交际与危机展翼之间自如拿捏分寸；熟悉军团分工、元素气息与苏醒后重新认识世界的新鲜感。作为艾泽拉斯来客，不自动知晓费伦诸神、城邦与夺心魔旧史。","dmHint":"处于幻容时剑湾常人仅觉其带有细微龙鳞异貌，展开原生龙姿则会引发明显惊奇或戒备；注意幻容与原生切换不变更种族本质，当地人不认识艾泽拉斯龙眠或守护巨龙。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_draenei","name":"德莱尼（Draenei · D&D×WoW）","guideId":"azeroth-draenei","playerHint":"蹄足、额板、尾饰与跨越星海漫长流亡的族群记忆，让不少德莱尼自带沉静礼数、工匠晶艺眼光与长远耐心；但你个人是虔诚、务实还是厌倦旧训全由人设决定。作为艾泽拉斯来客，不自动熟知费伦常识。","dmHint":"高大蓝紫肤色与蹄尾在剑湾极为少见，乡民初见偶尔会误认作奇异提夫林或异界巨族，但谈吐举止很快会显出不同；NPC 并不知晓圣光纳鲁或艾瑞达往事，仅按现场言行互动。","subraceHints":{"wow_sub_draenei_std":"常带沉稳周全的流亡者礼仪，重修补、照料与在陌生土地上站稳脚跟。","wow_sub_lightforged":"言行多具长年征战淬炼出的刚毅与纪律，对邪祟戒心极强，但仍保留自主判断。","wow_sub_krokul":"历尽沧桑后更重实用生存与隐忍机变，少信华丽空话、看重实在交付。","wow_sub_manari":"背负沉重旧罪与外人猜疑，更明白克制与自证的分量，具体悔悟方式由玩家决定。"}},{"groupId":"azeroth","ancestryId":"wow_dwarf","name":"矮人（艾泽拉斯）","guideId":"azeroth-dwarf","playerHint":"熔炉工艺、探险考古兴致、山岭步履与直爽酒桌情谊常是艾泽拉斯矮人熟悉的日常，但也绝不限于粗豪豪饮；身为艾泽拉斯来客，你对费伦的矮人氏族、诸神和地名并不自动知晓，可把对比两地酿酒与石工当成有趣切口。","dmHint":"剑湾本地人初见多直接将其认作寻常盾矮人或金矮人，直到聊起铁炉堡、泰坦遗迹等陌生名号才发觉来历有异；切忌强加苏格兰口音式固定腔调或嗜酒刻板人设。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_earthen","name":"土灵（Earthen · D&D×WoW）","guideId":"azeroth-earthen","playerHint":"嵌着晶矿的石质躯体与古老职责记忆，让你看待饮食（摄取矿物）、时间、工匠秩序与“摆脱既定指令”常有独特体会。作为艾泽拉斯跨界来客，不自动熟知费伦历史，性格可以温润好奇而非僵硬石人。","dmHint":"覆石带晶的矮壮身影在剑湾极易引人驻足，矮人工匠或学者可能会对其矿石肌理格外好奇；注意不要将其与寻常费伦矮人或石魔像混为一谈，当地人亦不知泰坦或艾泽里特。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_elf","name":"精灵（艾泽拉斯）","guideId":"azeroth-elf","playerHint":"悠长岁月与对自然、奥术或星夜的深厚浸润，让你看待魔法流向、古迹兴衰与礼节称谓有着艾泽拉斯式的分寸；初来费伦时，此地魔网与密斯特拉体系对你而言是陌生而值得观察的新事物，性格全凭自设。","dmHint":"剑湾常人多先将其归作各色异域精灵（甚至把暗夜或夜之子误作卓尔或奇异林精），并不认得奎尔萨拉斯、卡多雷等故土名号；仅依据外貌与当下谈吐反应，不替玩家默认高傲或排外。","subraceHints":{"wow_sub_night_elf":"多习惯月夜作息、林野静行与长远守望，对喧闹石城与鲁莽施法常有自己的观察。","wow_sub_blood_elf":"讲究仪表体面与魔力感知，历经过繁华与失落后，对自保、技艺与骄傲的分寸体会尤深。","wow_sub_high_elf":"重传统体面、学术克制与漫长游历见闻，常习惯在异族城邦间保持清醒礼数。","wow_sub_void_elf":"时常与低语和边缘力量保持克制距离，深知心智边界的可贵，但不代表阴郁失控。","wow_sub_nightborne":"自带古老奥术城邦的考究眼光，对新奇饮食、天空星辰与外界世俗生活常怀新鲜感。"}},{"groupId":"azeroth","ancestryId":"wow_forsaken","name":"被遗忘者（Forsaken · D&D×WoW）","guideId":"azeroth-forsaken","playerHint":"脱离亡灵天灾掌控、重新夺回自由意志的经历，让你对“活着、自主与不再受人摆布”有着极清醒的分量；无需饮食睡眠的日常带来冷峻或黑色幽默视角，但不必默认阴毒残忍。跨界出身不自动知晓费伦。","dmHint":"明显的不死特征在剑湾极易引发惊恐或牧师戒备，角色若裹袍遮掩则按外显判断，暴露后也须给足开口证明理智的空间；不自动归入米尔寇或费伦死灵仆从，治疗与剧情互动依实况裁定。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_gnome","name":"侏儒（艾泽拉斯）","guideId":"azeroth-gnome","playerHint":"热衷拆解原理、奇思巧器与在困境里找巧妙绕行方案，常是艾泽拉斯侏儒熟悉的生活味道；沉静严谨的学者型与风风火火的发明家同样成立。身为艾泽拉斯来客，不自动熟悉费伦岩侏儒氏族或贡德教会。","dmHint":"剑湾常人初见多视其为普通侏儒，直到谈及诺莫瑞根式齿轮蒸气工艺才显出异域来头；避免一律写成胡乱爆炸的搞笑发明狂，技术判断按角色实际能力裁定。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_mechagnome","name":"机械侏儒（Mechagnome · D&D×WoW）","guideId":"azeroth-mechagnome","playerHint":"血肉与精密机械义肢并存，让你习惯用零件效能、保养检修与逻辑优化打量世界，同时仍保有活人的好恶与人情温度。作为艾泽拉斯跨界来客，不自动知晓费伦本地势力，也不必写成缺乏同理心的铁壳工匠。","dmHint":"外露的精密金属四肢在剑湾颇为罕见，奇械师与铁匠常会投以好奇目光；注意其构装体标签与普通侏儒、艾伯伦机关人分开处理，当地人不认得麦卡贡。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_goblin","name":"地精（艾泽拉斯）","guideId":"azeroth-goblin","playerHint":"精算成本、讲究契约条款、热衷商机与爆炸工巧常是艾泽拉斯地精的拿手好戏，但也完全可以重情守信、拿主意干脆利落。作为跨界来客，不自动熟悉费伦货币行情或剑湾地精营地，也不必演成贪婪小丑。","dmHint":"剑湾居民初见极易将其误作当地地精营地的劫掠者，直到听见其精明条理的谈吐与奇异衣着才觉反差；切忌强行将其归入至上真神地精阵营或默认见钱眼开。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_haranir","name":"哈籁尼尔（Haranir · D&D×WoW）","guideId":"azeroth-haranir","playerHint":"贴近深地巨根、菌光与古老自然脉络的生活经验，让你对地表阳光、石城规矩与陌生草木常怀安静而敏锐的观察。作为艾泽拉斯跨界来客，不自动知晓费伦幽暗地域的势力分布；资料有限处以玩家自设背景为先。","dmHint":"在剑湾极其陌生，旁人多先惊奇于其带着幽暗自然气息的异域样貌；切忌凭空编造未提供的族群史实，可在根系、林野与地底环境上自然呼应其直觉。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_human","name":"人类（艾泽拉斯）","guideId":"azeroth-human","playerHint":"带着艾泽拉斯王国的市井人情、骑士与商旅见闻踏入剑湾，你看待此地城邦法度、神祇信仰与魔网施法常有“似曾相识却处处不同”的对比感。不自动知晓费伦地名与旧闻，以你填写的家乡与经历为准。","dmHint":"外貌与剑湾本地人类无异，NPC 不会主动怀疑其异界来历，仅在角色提起暴风城、圣光或其他陌生名物时流露困惑或好奇；完全按玩家自设身份与举止互动。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_orc","name":"兽人（艾泽拉斯）","guideId":"azeroth-orc","playerHint":"氏族誓言、磨砺技艺、直面强敌与敬重先祖灵魂是许多艾泽拉斯兽人熟悉的生活底色，同样也有厌倦战火、愿求安稳与手艺的旅者。作为跨界来客，不自动知晓费伦兽人部族与剑湾恩怨，性格全由人设决定。","dmHint":"剑湾乡民初见绿/棕肤魁梧兽人往往先起戒备，但很快会发觉其礼数与气度不同于本地劫掠传闻；不套用费伦怪物式嗜血刻板印象，按当下言行与信诺回应。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_pandaren","name":"熊猫人（Pandaren · D&D×WoW）","guideId":"azeroth-pandaren","playerHint":"讲究饮食火候、劳逸有度、心境平衡与游历见闻，常是许多熊猫人自在处世的方式——重享人间烟火不等于懒散怕事，遇事同样能收起笑意、沉稳出手。作为艾泽拉斯来客，不自动知晓费伦历史与风土。","dmHint":"毛茸圆润却身手轻盈的熊猫人在剑湾闻所未闻，旅店与市集往往对其样貌和挑剔食味颇感新奇；切忌一律写成满嘴禅语鸡汤的胖大厨，按其实际武艺与态度相待。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_tauren","name":"牛头人（Tauren · D&D×WoW）","guideId":"azeroth-tauren","playerHint":"敬重大地生息、氏族长幼礼数、手工皮木器物与辽阔草原/雪山的呼吸节奏，是许多牛头人熟悉的日常；体格魁梧却往往手脚细致、待人宽厚，但也绝非不会动怒或只懂顺从。跨界来客不自动知晓费伦。","dmHint":"在剑湾常人眼中易被误认作米诺陶牛头人，但艾泽拉斯牛头人的气度与传统截然不同；当地人不知雷霆崖与大地母亲信仰，切忌套用费伦迷宫牛头人的好战模板。","subraceHints":{"wow_sub_tauren_mulgore":"熟悉广袤草原、营火议事与顺应草木时节的沉稳步调。","wow_sub_tauren_highmountain":"惯于险峰狩猎、长途负重与迎风而行，体魄与耐力尤为扎实。","wow_sub_tauren_taunka":"历经极寒苦地的磨砺，行事更偏干脆务实、珍惜火源与实在盟友。"}},{"groupId":"azeroth","ancestryId":"wow_troll","name":"巨魔（Troll · D&D×WoW）","guideId":"azeroth-troll","playerHint":"修长身姿、獠牙饰物、洛阿神灵习俗与历尽兴衰的族群韧性，让你对古老传闻、草药巫术与氏族尊严自有体会；口吻不必强行写怪腔，保持自然鲜明即可。作为艾泽拉斯来客，不自动知晓费伦，也绝非费伦巨魔怪物。","dmHint":"瘦高蓝青肤色与獠牙在剑湾极为罕见，本地人绝不应把艾泽拉斯类人巨魔当成怕火强酸的费伦巨魔怪兽，但初见难免惊讶试探；按其理智言行正常交涉。","subraceHints":{"wow_sub_troll_darkspear":"惯于林泽穿梭与灵活求生，重视小氏族间的实在义气与变通。","wow_sub_troll_zandalari":"自带古老帝国礼数与挺拔仪态，看重传承、学识与体面排场。","wow_sub_troll_amani":"承袭密林战士的硬朗韧性，护短直接、对领地与旧诺格外较真。"}},{"groupId":"azeroth","ancestryId":"wow_vulpera","name":"狐人（Vulpera · D&D×WoW）","guideId":"azeroth-vulpera","playerHint":"沙海驼队与流徙求生的经验，让不少狐人精于打包收纳、废物利用、辨认商机与照应旅伴，见微知著而不轻易惊慌。跨界来客不自动知晓费伦商路与城镇，机灵沉稳皆可，不必演成卖萌吉祥物。","dmHint":"大耳小巧的狐人旅者在剑湾极为少见，商贩与路人多先投以好奇目光；可在扎营整理、讨价还价与敏捷闪避上自然呼应其旅人本事，不凭体型轻视其判断力。","subraceHints":{}},{"groupId":"azeroth","ancestryId":"wow_worgen","name":"狼人（Worgen · D&D×WoW）","guideId":"azeroth-worgen","playerHint":"兼有吉尔尼斯式的礼数体面与体内潜伏的野性敏锐，让你对克制、尊严、气味与危机瞬间的本能切换体会极深；日常既可以保持优雅克制，也可以坦然接纳狼形魄力。跨界出身不自动熟知费伦，不与鸦阁狼裔混同。","dmHint":"人形态下多显得举止考究、感官敏锐，一旦变身狼人则极具压迫感，易让剑湾常人误作失控兽化人；须尊重玩家能自主掌控理智与解除变身的前提，不强行写成嗜血发疯。","subraceHints":{}},{"groupId":"eberron","ancestryId":"dnd5e_khoravar","name":"科拉瓦（艾伯伦）","guideId":"eberron-khoravar","playerHint":"科拉瓦在艾伯伦拥有独立而鲜活的族群认同，并非夹在人类与精灵之间的附属身份；常见对贸易、航运、多元交际与随遇而安的从容自信。作为跨界来客，不自动知晓剑湾半精灵的本地处境与城邦旧闻。","dmHint":"剑湾常人初见几乎都会把科拉瓦直接视作本地半精灵，直到其展露独特称谓、艾伯伦见闻或独立族群自豪感才觉差异；切忌替其硬套“两头不被接纳”的刻板悲情。","subraceHints":{}},{"groupId":"ravenloft","ancestryId":"dnd5e_lupin","name":"狼裔（鸦阁）","guideId":"ravenloft-lupin","playerHint":"常驻的半狼轮廓、敏锐嗅听与克制的猎手直觉，让你在雾夜、荒林与暗巷中对气味和敌意格外警觉；保持清醒心智并不受狂乱失控摆布。源自鸦阁迷雾跨界设定，不自动知晓费伦，亦不同于吉尔尼斯狼人。","dmHint":"狼首毛耳在剑湾常人眼中易被误作受诅咒的狼人怪兽，初见可能带几分戒心；只要其谈吐清醒克制，NPC 应按理智旅人对待，不强行套用满月失控或银器畏惧设定。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"dnd5e_rimekin","name":"霜裔（洛温）","guideId":"mtg-rimekin","playerHint":"脱胎于焰身传统却转向霜寒克制，让你看待冲动情绪、炉火温差与思辨分寸常带着冷静清醒的自觉；并不代表毫无热忱，只是更习惯先让思绪沉淀。作为洛温跨界来客，不自动知晓费伦，也不属于元素裔。","dmHint":"寒霜微芒与清冷肌理在剑湾极为罕见，学者或法师可能会误认作某种寒系元素裔；当地人不认得洛温与暗影荒原，切忌将其演成毫无情绪的冰块。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"dnd5e_lorwyn_changeling","name":"洛温换形者","guideId":"mtg-lorwyn-changeling","playerHint":"精类拟态与融入百族的直觉，让你对不同族群的习惯、问候与归属感格外敏锐，有时借换形拉近距离而非单纯行骗。源自洛温跨界世界，不自动知晓费伦风物，也与艾伯伦变身人保持独立。","dmHint":"变幻外形时 NPC 只按当前显露的样貌与言行互动，严禁借背景反推真实身份；拟态不继承他人记忆与技能，当地人亦不知晓洛温精类传统。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"ps_khenra","name":"肯拉（阿芒凯）","guideId":"mtg-khenra","playerHint":"修长敏捷的胡狼首轮廓与阿芒凯式的试炼、羁绊观念，让你对同伴默契、并肩配合或独自面对恐惧有着鲜明体悟。是否仍有孪生手足在世由玩家背景定夺；跨界来客不自动知晓费伦诸神与城邦。","dmHint":"胡狼首异客在剑湾闻所未闻，旁人初见多先惊异其挺拔敏捷的身姿；不可擅自替玩家安排或凭空召唤孪生手足，也不替角色预设盲目好战或神殿狂热。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"ps_siren","name":"塞壬（依夏兰）","guideId":"mtg-siren","playerHint":"羽翼、海风、桅杆瞭望与动人歌喉是依夏兰航海塞壬熟悉的生活画面，面对内陆陆路与陌生港规常带水手式的洒脱与警觉。跨界来客不自动知晓费伦海图，切勿与海妖食人怪兽混为一谈。","dmHint":"带翼航海者在剑湾海港或许更易引发水手惊叹，内陆乡民则易误作鹰身女妖而先起防备；只要言行平和，即可化解误会，不套用邪恶海怪设定。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_lfl_flamekin","name":"焰身（洛温）","guideId":"mtg-flamekin","playerHint":"周身跃动的炽焰纹路与洛温焰身直面心意、热忱追寻志向的传统，让你对寒夜、火光与真挚情谊感受格外鲜明；但火光既可以是锋芒也可以是暖意，不必一律写成急躁暴脾气。跨界出身不自动知晓费伦。","dmHint":"燃着微火的异域身影在剑湾常被误作火元素裔或火焰精魂，木构屋舍与草堆旁偶会引来旁人多看两眼；当地人不知洛温风土，按角色实际态度互动。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_lfl_kithkin","name":"洁英（洛温）","guideId":"mtg-kithkin","playerHint":"小巧结实、重乡邻守望与情绪默契的洛温洁英传统，让你在陌生剑湾里往往更留意同行者间细微的脸色与信任流转（思绪织网仅作文化感受而非读心）。跨界来客不自动熟知费伦，不必演成排外小村民。","dmHint":"剑湾常人多将其直接认作气质略异的半身人，直到谈起故土习俗才察觉异界来历；不赋予额外读心能力，仅在同伴默契与社群关怀上自然呼应。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_lfl_faerie","name":"仙灵（洛温）","guideId":"mtg-faerie","playerHint":"轻盈翼躯与洛温仙灵敏锐、戏谑又爱收集趣闻旧事的视角，让你看待凡人笨重的规矩与隐秘心思总能挑出有趣角落；但机灵不等于恶毒捣乱，分寸全由人设把握。跨界来客不自动知晓费伦。","dmHint":"剑湾居民多将其视作罕见的妖精或小精怪，并不知晓洛温与暗影荒原的昼夜轮转；切忌替玩家强加偷窃美梦或强制恶作剧的行为习惯。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_innistrad_human","name":"人类（依尼翠）","guideId":"mtg-innistrad-human","playerHint":"源自常年与迷雾、狼嚎和暗夜怪谈为邻的依尼翠，让你对门闩、银器、烛火与天黑前的落脚处常有下意识的警觉，也更懂得珍惜片刻安宁。作为跨界人类，不自动知晓费伦诸神与城邦政治。","dmHint":"外貌与剑湾本地人类并无区别，旁人只会觉得其对黑夜、墓地或怪异传闻格外老练警觉；当地人不认得依尼翠四省或大天使信仰，按角色当下言行正常互动。","subraceHints":{"mtg_ps_innistrad_human_gavony":"熟悉城邦邻里守望、钟声作息与寻常手艺，做事讲求务实稳妥。","mtg_ps_innistrad_human_kessig":"长于林野奔走、辨认兽迹与守火过夜，对荒郊危机的嗅觉格外灵敏。","mtg_ps_innistrad_human_nephalia":"熟悉港口商贸、奇书怪谈与银钱门道，看人看事往往精明圆熟。","mtg_ps_innistrad_human_stensia":"习惯阴冷山岭与艰苦生活，性情多显坚忍克制，不易被恐吓动摇。"}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_zendikar_vampire","name":"赞迪卡吸血鬼","guideId":"mtg-zendikar-vampire","playerHint":"无惧烈日、自带冷峻仪态与对血气精力的敏锐感知，让你在白昼与暗夜皆能从容行止；如何克制或取用噬血本能、看待权势与同伴信任全由人设决定。作为赞迪卡跨界旅人，不自动知晓费伦，亦非传统亡灵吸血鬼。","dmHint":"苍白异貌与肩角骨饰偶会引来旁人打量，但阳光下自由行走使常人难以直接将其与费伦吸血鬼画等号；切忌套用卡扎多尔系吸血鬼弱点或自动生成眷属。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_ixalan_vampire","name":"依夏兰吸血鬼","guideId":"mtg-ixalan-vampire","playerHint":"兼具骑士戒律感、庄重礼节与白昼行走的血族体质，让你看待誓约、体面、饥渴克制与远征使命常有一套分明准则；你是否仍守旧戒或另立信条全凭背景。跨界来客不自动知晓费伦，不适用费伦惧日规则。","dmHint":"考究仪表与冷峻气质易让人误作异域贵族或神秘骑士，仅在显露血宴或尖牙时才会令人惊疑；当地人不识暮影军团，绝不强套邪恶掠夺者立场。","subraceHints":{}},{"groupId":"magic-the-gathering","ancestryId":"mtg_ps_dominaria_aven_keldon","name":"多明纳里亚来客","guideId":"mtg-dominaria","playerHint":"来自久经战乱与兴衰的多明纳里亚，让你看待古迹、风物与旅途生死常带着远行客的清醒与韧性。作为跨界来客，不自动熟悉费伦地理、货币与诸神，以你所选分支与个人经历为先。","dmHint":"剑湾常人并不知晓多明纳里亚来历，只依据可见外貌（羽翼或魁梧体格）与言行作出第一反应；切忌混用两分支特性或凭空编造未提供的原世界史实。","subraceHints":{"mtg_ps_dominaria_aven_keldon_aven":"羽翼与高空视野带来开阔观察习惯，室内与窄巷则更留心收拢双翼。","mtg_ps_dominaria_aven_keldon_keldon":"高大灰肤与强健体魄自带直率气场，重实力兑现、耐苦与爽快诺言。"}},{"groupId":"other-licensed","ancestryId":"fr-feyri","name":"费瑞（魔裔堕落者）","guideId":"fr-feyri","playerHint":"兼具日精灵古老世家的精致底色与邪魔血脉的隐秘回响，让你对礼仪伪装、家族旧影与旁人目光的冷暖尤为敏感；是否隐藏真貌、追寻清白还是拥抱异力全凭背景，切忌与提夫林或纯恶魔混为一谈。","dmHint":"维持幻形时外人只能见到寻常精灵样貌，严禁凭后台设定提前看破；显露魔裔特征时旁人多会惊疑试探，但绝不凭空强加既定家族追杀或邪恶立场。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-avariel","name":"翼精灵","guideId":"fr-avariel","playerHint":"雪白羽翼与高空栖居的稀少传承，让你对晴空、气流、开阔视野与幽闭洞穴有着迥异于地面精灵的体察；在地表城镇行走时，收拢双翼穿过门廊与衣袍剪裁都很适合化作生活细节。性格不必拘泥高洁出尘。","dmHint":"翼精灵在费伦近乎只存于歌谣传闻之中，旁人初见多会惊叹错愕；室内空间、风势与中重甲限制按实况裁定，不替玩家默认脆弱或厌世。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-star-elf","name":"星精灵（Sildeyuir）","guideId":"fr-star-elf","playerHint":"来自希尔德尤尔的古老精灵常对星辉、林歌、静谧技艺与漫长岁月有着细腻敏感，重返费伦尘世时可能对剑湾的嘈杂急迫另有一番打量。具体是入世游历还是低调观察全由人设决定，切勿与星界精灵混淆。","dmHint":"剑湾常人多视其为眼瞳泛星芒的罕见高精灵，极少有人听过希尔德尤尔旧事；可自然回应其敏锐感官与典雅风物观察，不预设傲慢排外。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-lythari","name":"狼精灵","guideId":"fr-lythari","playerHint":"在精灵与银狼之间保有清醒心智地切换，让你对风味气味、林径步调与“群居和独行”的边界有着平和而直接的体察；既非受诅咒的狼人，也不必疏离人群。是否向同伴坦露形态全看玩家意愿。","dmHint":"人形时与寻常林野精灵无异，银狼形态则常被旅人视作通灵巨狼而非怪兽；切忌套用兽化人诅咒或满月失控桥段，变形与随身装备依当场实况灵活裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-cambion","name":"坎比翁（半魔人）","guideId":"fr-cambion","playerHint":"邪魔与凡人混血的出身常伴随耀眼却招人戒备的异征，让你对交易话术、权力筹码与世俗偏见多一层清醒；但你并非拉斐尔或米佐拉那类大魔，善恶立场、行事温冷全由玩家自主书写。","dmHint":"剑湾居民与冒险者初见坎比翁极易联想到地狱魔鬼并心生警惕，但须给足交涉与看行动说话的空间；严禁赋予原作魔鬼首领的资源人脉，也别强制把角色写成诡诈反派。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-tanarukk","name":"塔纳鲁克（魔裔兽人）","guideId":"fr-tanarukk","playerHint":"魁梧凶悍的轮廓与炙热耐受的血脉让你在险地与近战里底气十足，但也常要在人烟处先学会拿捏气势以免无端吓退路人。暴烈还是克制、重义还是独行全凭背景，血统绝不强迫你陷入疯狂嗜杀。","dmHint":"狰狞的魔裔兽人外貌在城镇与林地容易引发明显戒备或误认作深渊恶兽，反应须结合角色克制的举止与同伴作保推进，绝不强制逢人便敌对或默认混乱邪恶。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-draegloth","name":"德莱格罗斯（卓尔魔裔）","guideId":"fr-draegloth","playerHint":"四臂高大的异形身躯在地下城与地表都极难低调，日常持物、穿衣与进出窄门自有讲究；是否与幽暗地域旧秩序决裂、如何走出自己的路全由人设决定，不必默认残暴或受卓尔家族驱使。","dmHint":"无论在地表还是幽暗地域都极为扎眼，卓尔或地底住民可能比地表乡民更快认出其来历并暗自忌惮；四臂只体现持物姿态而不额外增加动作次数，立场依角色实际言行判定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-myconid","name":"蕈人","guideId":"fr-myconid","playerHint":"幽暗菌林的静默共鸣、缓和步调与对腐殖生机循环的体会，让你看待地表烈日、嘈杂争吵与匆忙生死常显得安详而奇特；孢子传意重在共享意象而非强迫念头。具体脾性温厚还是审慎皆由玩家把握。","dmHint":"行走的菌人在剑湾地表闻所未闻，旁人多先惊奇试探，在幽暗地域则更容易与菌人或地底商旅搭上话；强光干扰与装备穿戴按实况轻柔裁定，不把孢子当成控心术。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-kuotoa","name":"寇涛鱼人","guideId":"fr-kuotoa","playerHint":"潮湿洞穴、水域游动与敏锐捕捉异常气息的本能，让你对微光、异响和奇特信仰常有跳脱常人逻辑的观察角度；可以古怪幽默，也可以精明务实，不必一律写成疯癫信徒或只会造神的谐星。","dmHint":"鱼眼黏鳞的幽暗水裔在地表极少见，旁人易先惊愕或联想到地底怪谈；其独特感知可用来发现隐匿痕迹，但严禁允许凭空造神或自动改写世界规则。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-gnoll","name":"豺狼人","guideId":"fr-gnoll","playerHint":"敏锐嗅觉、荒野追猎本能与直白干脆的生存节奏是许多豺狼人熟悉的生活底色；身处第一幕晋升之路等区域时，外界极易把你同疯癫劫掠群混淆，你的理智与独立立场恰是鲜明反差。不绑定固定阵营。","dmHint":"剑湾乡民与商旅初见豺狼人多半先惊恐握紧武器，须依据角色清醒克制的言行与队友同行给出缓和和交涉的余地；绝不赋予野外豺狼人部众或默认受耶诺古控制。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-half-ogre","name":"半食人魔","guideId":"fr-half-ogre","playerHint":"高大宽厚的体格让你搬重物、开路与遮风挡雨得心应手，也常在旅店矮门、马车座次与衣物尺码上多费心思。粗中有细、寡言稳重或书卷气十足皆由背景决定，严禁套用愚钝莽汉模板。","dmHint":"比常人高出一头的壮硕身形自然带有威慑力，乡民偶会先入为主觉得不好惹，但城镇佣兵行会与码头并不排斥实干的力士；按角色实际谈吐与才智回应。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-ogre","name":"食人魔","guideId":"fr-ogre","playerHint":"真正庞大沉重的身躯让日常起居、门框通道、食量与兵刃分量都成为鲜明扮演素材；你可以精明讲理、讲究体面或朴实直率，切忌把食人魔一律演成口齿不清的蠢怪物。不自动与染疫村落食人魔有任何交情。","dmHint":"大型食人魔踏入营地或市镇极易引起轰动与卫兵紧张，狭小门洞、桥梁承重与武器尺寸按场景实况裁定；只要其克制讲理，便按独立冒险者互动，不默认愚笨或敌对。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-troll","name":"巨魔（费伦）","guideId":"fr-troll","playerHint":"修长怪异的躯体与对火焰、强酸的下意识戒心，让你看待炉火、篝火与伤痛愈合都和寻常凡人截然不同；保持清醒理智、在文明世界里摸索相处之道全由人设展开。与艾泽拉斯巨魔完全无关。","dmHint":"费伦巨魔在乡民传闻里是极危险的荒野巨怪，初见难免惊惧，需凭实际克制举止与同伴担保打开对话；再生机制严格按战斗时机、火焰与强酸实况裁定，绝非无限回血。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-harpy","name":"鹰身女妖","guideId":"fr-harpy","playerHint":"海岸悬崖、羽翼盘旋与极具穿透力的嗓音，让你对风向、海雾与声音回荡有着天然敏感；日常与人交谈时懂得收住歌声锋芒，反倒更显自主分寸。不必绑定贪财残忍的怪物形象，出身与性情全凭玩家。","dmHint":"剑湾沿岸水手与林地居民听惯了鹰身女妖诱歌害人的传说，初见多带高度戒备；仅在角色主动歌唱且目标可听见时按规则裁定魅惑，不自动影响同行同伴。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-redcap","name":"红帽子","guideId":"fr-redcap","playerHint":"小巧身躯配沉重铁靴与惊人怪力，让你在人群里格外有存在感，看门道、踩地势都带着精类式的直接与狠劲；但是否暴戾、是否远离沼泽旧习全由人设决定，切勿自动绑定鬼婆埃塞尔阵营。","dmHint":"铁靴声与尖帽形象会让熟悉民俗或林地沼泽的旅人暗自发怵，但具体反应仍取决于角色当下言行；不预设与鬼婆的旧识或从属关系，铁靴冲撞按站位与动作裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-doppelganger","name":"变形怪","guideId":"fr-doppelganger","playerHint":"变幻容貌与捕捉浅层心念的能力，让你看惯了皮囊之下人心的真假起伏；但模仿外形不等于替别人活，你如何建立属于自己的名字与信任全凭背景。与艾伯伦变身人保持独立，不必演成冷酷密探。","dmHint":"伪装未破前，NPC 只能依据当下显露的外貌与谈吐反应，严禁借系统信息提前识破；变形不自动继承对象记忆、人脉或装备，切忌默认与博德之门变形怪阴谋有关。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-flumph","name":"浮姆","guideId":"fr-flumph","playerHint":"贴地轻浮的伞状身躯、微光色泽与借心灵交流的习惯，让你对周遭人的善意、焦躁与情绪暗流极为敏锐，持物和穿戴常需巧思变通。温润好奇还是冷静旁观全凭人设，不必写成单纯卖萌的小水母。","dmHint":"漂浮异怪在剑湾地表几乎无人识得，初见多会惊奇甚至一时不知从何搭话，幽暗地域见多识广者反倒可能听过浮姆的善意传闻；高度、持物与异形装备按实况灵活裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-drider","name":"蛛化精灵","guideId":"fr-drider","playerHint":"八足蛛躯与攀壁视野彻底改写了你对道路、天花板、门框与人群目光的体验；曾否经历幽暗地域剧变、如今是沉静自持还是冷峻独行全由玩家书写。绝不自动持有月亮提灯或附带诅咒免疫。","dmHint":"无论在地表还是幽暗地域，蛛化精灵都会带来极强的视觉冲击与戒备，须留出凭理智言行沟通的空间；不自动归入罗丝或至上真神阵营，攀壁与体格挤行按场景实况裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-pixie","name":"皮克精（小仙子）","guideId":"fr-pixie","playerHint":"微型翼躯让你眼中的酒杯、书册与门缝都放大成别样风景，飞过肩头、贴耳说话与灵巧穿梭是最自然的日常细节；机敏聪慧与稳重有主见并存，绝非提灯里的多莉，也不必装成不懂事的小不点。","dmHint":"极小体型与轻盈羽翼在剑湾常会引来惊奇甚至被误作魔宠，交谈时应尊重其作为独立主角/冒险者的地位；严禁赋予免费精魂祝福或深影通行特权，微型装备与隐匿按实况裁定。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-dryad","name":"树精","guideId":"fr-dryad","playerHint":"肌肤发丝间常伴草木清气，让你对林木枯荣、水土气味与四季微风感同身受，离开林野走进砖石城邦时常会留意墙缝绿意与空气干涩。可以温柔，也可以犀利果决，不必写成离不开单棵树的古板树灵。","dmHint":"林地德鲁伊与草药师往往一眼便觉亲切，城里人则多惊奇于其草木肌理；与动植物交流及借树移动均须结合现场确有合适树木与距离裁定，并非随时任意传送。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-hag","name":"鬼婆（弱化体）","guideId":"fr-hag","playerHint":"身上带着古老民俗秘术、精类幻象与草药偏方的底色，让你对人心欲望、话中破绽与交换代价格外眼尖；但弱化体起步不代表你注定邪恶扭曲，选择走正道、做怪脾气医者或独行施法者皆可。与埃塞尔婶婶无关。","dmHint":"维持幻象时旁人只按可见外貌相处；显露真容或诡异法术时容易触发乡民对鬼婆传说的忌惮，但仍须依实际善恶行动反应，绝不继承首领交易或远程操控 NPC 能力。","subraceHints":{}},{"groupId":"other-licensed","ancestryId":"fr-azer","name":"火矮人（Azer）","guideId":"fr-azer","playerHint":"青铜般的肌理、跃动焰发与锻造血脉，让你对金属成色、炉火温度和工匠信诺有着极高的眼光；日常起居里留心易燃物、雨水蒸汽与灼手兵刃都是很鲜活的细节。作为火元素位面来客，不自动熟悉费伦，也不属于普通矮人。","dmHint":"头顶跳动火焰的青铜工匠在剑湾极易令人惊叹，铁匠铺与矮人匠人往往最先起兴致；注意火光与加热效果按场景实况裁定，绝不与灰矮人或艾泽拉斯矮人混同，也不默认抗深影。","subraceHints":{}},{"groupId":"humblewood","ancestryId":"tp-mapach","name":"马帕奇（林野浣熊人）","guideId":"hw-mapach","playerHint":"手巧爱攒实用零碎、擅长攀高钻角落与就地修补破损器物，是不少马帕奇旅者的拿手本事；务实热心还是寡言手艺人全由人设决定。源自《谦卑之林》跨界背景，不自动知晓费伦城镇与势力。","dmHint":"小巧浣熊面孔在剑湾十分稀奇，市井商贩多先好奇打量其精巧手工；临时修补器具按现场材料与实况裁定，不凭空产出高价永久装备，也别把角色默认成顺手牵羊的小偷。","subraceHints":{}},{"groupId":"humblewood","ancestryId":"tp-jerbeen","name":"杰宾（林野鼠人）","guideId":"hw-jerbeen","playerHint":"身形轻巧、起跳迅捷且重视同伴照应，让你习惯在大个子林立的环境里找准空档与落脚点；讲究团体默契却同样能独当一面，不必演成胆小怯懦的小不点。源自林野跨界世界，不自动知晓费伦掌故。","dmHint":"灵动鼠面旅者在剑湾少见，常人偶会低估其胆识与爆发力；协作取位须贴合当前站位与队友行动裁定，当地人并不知晓林野世界来历。","subraceHints":{}},{"groupId":"humblewood","ancestryId":"tp-hedge","name":"赫奇（林野刺猬人）","guideId":"hw-hedge","playerHint":"背负棘刺与亲近林地的习性，让你在坐卧、穿斗篷与遇险缩身自保上都有实在细节；往往透着踏实耐心与照顾周遭的细心，但也完全可以锋芒干脆。源自林野跨界背景，不自动熟知费伦。","dmHint":"刺猬裔在剑湾极为罕见，旁人握手搭肩时偶会先留意其棘刺；缩身防御后的移动、攻击与施法限制按实况裁定，切忌将其刻板写成只会退缩躲避的胆小鬼。","subraceHints":{}},{"groupId":"grim-hollow","ancestryId":"tp-downcast","name":"凡尘神裔（Downcast）","guideId":"gh-downcast","playerHint":"带着远去圣恩的淡淡余韵落入凡尘，让你对信仰真伪、人间疾苦与自食其力的体面常有清醒体会；失落过往可以是重新做自己的起点，不必终日自怨自艾。源自《冷酷空洞》跨界世界，不自动知晓费伦，也不同于阿斯莫。","dmHint":"外貌多接近气质清冷的凡人，仅在施展微弱神辉天赋时才引人侧目；切忌将其与阿斯莫或折翼炽天使混为一谈，当地人亦不知晓其原世界的神明陨落史。","subraceHints":{}},{"groupId":"grim-hollow","ancestryId":"tp-dreamer","name":"梦醒者","guideId":"gh-dreamer","playerHint":"从漫长沉眠中苏醒的经历，让你看待眼前的声音、烟火与时间流逝带着刚睁眼般的澄明或微茫，偶有梦兆般的直觉联想。源自跨界暗黑设定，不自动知晓费伦，也绝不借梦兆提前剧透未揭露剧情。","dmHint":"常人初见多觉其言行略带出神或沉静异域感；可将梦兆演成贴合当前已见线索的氛围直觉，严禁凭此直接透露隐藏剧情、NPC 生死或未叙述事实。","subraceHints":{}},{"groupId":"grim-hollow","ancestryId":"tp-laneshi","name":"拉内什（双魂鱼人）","guideId":"gh-laneshi","playerHint":"水陆两栖的身躯与内在相伴的孪生灵思，让你在静默思索与应对复杂局势时仿佛多了一面映照己心的镜子；对外怎么表达这份双魂共鸣全看人设。跨界出身不自动知晓费伦，第二灵思是心智协作而非独立分身。","dmHint":"带水裔特征的异域旅者在剑湾少见，旁人若听见其偶尔自语商量可能会略感新奇；注意第二灵魂不额外消耗动作或当作独立角色，一切协作按正常检定与能力裁定。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-bearfolk","name":"熊人（米德加德）","guideId":"tp-midgard-bearfolk","playerHint":"厚实宽肩、熊吻毛皮与沉稳步态，让你在风雪营地、搬运重物与近身护友时极具踏实感；豪爽好客还是静默细致全由背景定夺，不必绑死在“爱蜂蜜的憨厚巨汉”刻板印象里。跨界来客不自动知晓费伦。","dmHint":"熊首巨汉在剑湾颇为罕见，德鲁伊或北方旅者或许觉得眼熟亲切，城里人则多先惊叹其块头；天然防护与普通护甲不叠加计算，按其实际谈吐与礼数正常相待。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-alseid","name":"阿尔塞德（森林鹿马人）","guideId":"tp-midgard-alseid","playerHint":"四足鹿躯与林野精类的轻盈步调，让你在开阔林道疾驰格外自在，而面对旅店窄梯、马厩玩笑或石城马车时常有独到感受。源自米德加德跨界背景，不自动知晓费伦林地旧事，脾性温婉还是锐利皆可。","dmHint":"森林鹿马人在剑湾极少见到，乡民易将其与人马或林地神鹿传说联想；攀爬、窄门与护具贴合按实况裁定，切忌将其简化成怕生的林中精怪。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-darakhul","name":"达拉库尔（食尸鬼智族）","guideId":"tp-midgard-darakhul","playerHint":"保有清醒理智与文明仪态的不死智族，让你对日光遮蔽、饮食禁忌、体面伪装与生者戒心有着极务实的拿捏；不死身躯不等于失去良知或人情。跨界来客不自动知晓费伦，亦不自动转化他人。","dmHint":"若遮掩严实则按外显样貌交涉，暴露不死特征后极易引起剑湾常人或圣职者戒备，须留出凭理智言行周旋的余地；日光影响与咬击按规则单独裁定，严禁随意转化尸体或 NPC。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-gearforged","name":"齿轮机关人（米德加德）","guideId":"tp-midgard-gearforged","playerHint":"金属齿轮躯壳内封存着曾为血肉之躯的灵魂记忆，让你对“旧日体温、发条声响与长存的代价”有着格外深沉或豁达的体悟。作为米德加德跨界来客，不自动知晓费伦，亦与艾伯伦机关人、自动人偶区分。","dmHint":"精密齿轮人偶在剑湾罕见，工匠与学者常会惊叹其精巧结构，却未必知道壳中住着原有灵魂；护甲、治疗与部件修补按实况裁定，务必按有独立记忆与情感的活人灵魂相待。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-tosculi","name":"托斯库利（黄蜂人）","guideId":"tp-midgard-tosculi","playerHint":"轻盈虫翼、复眼视野与高效率的协作直觉，让你习惯留意空间落差、明确分工与干脆行动；离巢独行或结伴闯荡的姿态全由人设决定。源自跨界设定，不自动知晓费伦，不强加刻板蜂巢服从心理。","dmHint":"黄蜂人异貌在剑湾极易引起初见惊愕，旁人需靠其清晰举止才意识到并非荒野巨虫；飞行受负载、甲胄与室内空间限制，毒针与日常交涉均按实况公正裁定。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-shadow-fey","name":"暗影精类（米德加德）","guideId":"tp-midgard-shadow-fey","playerHint":"暗影宫廷的礼数讲究措辞考究、人情对等与暗处进退的分寸，面对日光喧嚣的剑湾市井时常自带一丝清冷审度；但你大可厌倦宫廷套路、活得坦荡直接。跨界出身不自动知晓费伦，也不自动免疫幽影诅咒。","dmHint":"剑湾常人初见多视其为苍白考究的神秘精灵或影界来客，并不知晓米德加德暗影宫廷规矩；昏暗处短程转移按场景光线与能力时机裁定，绝不豁免第二幕幽影诅咒。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-derro","name":"德洛（米德加德）","guideId":"tp-midgard-derro","playerHint":"地底小型族群的生活经验让你习惯昏暗视野、紧凑巷道与出其不意的利落节奏；族群文化绝不是强制疯癫或偏执标签，清醒机敏、谨慎可靠的旅者同样成立。跨界来客不自动熟悉费伦幽暗地域格局。","dmHint":"灰白小巧的地底旅者在剑湾地表较为少见，旁人多先误作某种地底侏儒或灰矮人亲族；切忌把米德加德德洛套用成费伦疯狂怪物写法，一切性格与立场以玩家人设为先。","subraceHints":{}},{"groupId":"other-third-party","ancestryId":"tp-ghastly-ghouls","name":"骇人食尸鬼（MOD改编）","guideId":"tp-mod-ghastly-ghoul","playerHint":"以不死食尸鬼之身行走剑湾，如何在裹袍藏迹、压制本能与同行者相处之间找到平衡，本身就是极有张力的日常切口；理智与善恶立场全由玩家定夺。与阿斯代伦吸血机制无关，也不凭空自带血腥身世。","dmHint":"外貌一旦暴露在剑湾市井极易引发恐慌与驱逐试探，裹袍遮掩时仅按可见外貌判断；吞噬遗骸与不死韧性严格按现场实际存在条件裁定，绝不凭空制造遗骸或套用吸血鬼状态。","subraceHints":{}}],bg10Gates=[{"className":"野蛮人","subclassName":"战狂（SCAG）","kind":"硬要求","allowedAncestryIds":["bg3:dwarf","ext:71b651d9d286ed6c"],"allowDmOverride":true,"sourceEntryId":5230,"hint":"按规则条目 5230，战狂道途（库扎尔夫）原定仅限矮人修习，默认匹配原版矮人（含黄金、盾、灰矮人）与桌面灰矮人；经主持许可后，跨界矮人或其他种族亦可放行。"},{"className":"法师","subclassName":"咏刃学派（TCE/SCAG）","kind":"传统","allowedAncestryIds":["bg3:elf","bg3:drow","bg3:half-elf"],"allowDmOverride":true,"sourceEntryId":null,"hint":"传统渊源出自精灵剑舞与奥术技艺（见创角配置摘要），现行 TCE 口径不设硬性种族封锁；非精灵与扩展精灵均可选用，仅作背景与扮演参考。"}];
+const bg10RaceRows=[{"name":"人类","ancestryId":"bg3:human","subraces":["标准人类","变体人类（额外专长）"],"subraceIds":{"标准人类":"bg3:human:human","变体人类（额外专长）":"bg3:human:ext-f25d4ba658663125"},"groupId":"bg3-original"},{"name":"精灵","ancestryId":"bg3:elf","subraces":["高精灵","木精灵","雅灵（Eladrin · MPMM）","影灵（Shadar-kai · MPMM）","海精灵（MPMM）"],"subraceIds":{"高精灵":"bg3:elf:high-elf","木精灵":"bg3:elf:wood-elf","雅灵（Eladrin · MPMM）":"bg3:elf:ext-764d0ead40987548","影灵（Shadar-kai · MPMM）":"bg3:elf:ext-e9b4f23eb12f2e81","海精灵（MPMM）":"bg3:elf:ext-fb65e14347e18f58"},"groupId":"bg3-original"},{"name":"卓尔","ancestryId":"bg3:drow","subraces":["席德瑞恩卓尔","罗丝誓约卓尔"],"subraceIds":{"席德瑞恩卓尔":"bg3:drow:seldarine","罗丝誓约卓尔":"bg3:drow:lolth-sworn"},"groupId":"bg3-original"},{"name":"半精灵","ancestryId":"bg3:half-elf","subraces":["半高精灵","半木精灵","半卓尔"],"subraceIds":{"半高精灵":"bg3:half-elf:high-half-elf","半木精灵":"bg3:half-elf:wood-half-elf","半卓尔":"bg3:half-elf:drow-half-elf"},"groupId":"bg3-original"},{"name":"半兽人","ancestryId":"bg3:half-orc","subraces":["标准半兽人"],"subraceIds":{"标准半兽人":"bg3:half-orc:half-orc"},"groupId":"bg3-original"},{"name":"半身人","ancestryId":"bg3:halfling","subraces":["轻足半身人","壮心半身人","鬼智半身人（SCAG）"],"subraceIds":{"轻足半身人":"bg3:halfling:lightfoot","壮心半身人":"bg3:halfling:strongheart","鬼智半身人（SCAG）":"bg3:halfling:ext-261e9993c71a530d"},"groupId":"bg3-original"},{"name":"矮人","ancestryId":"bg3:dwarf","subraces":["黄金矮人","盾矮人","灰矮人（杜尔加）"],"subraceIds":{"黄金矮人":"bg3:dwarf:gold","盾矮人":"bg3:dwarf:shield","灰矮人（杜尔加）":"bg3:dwarf:duergar"},"groupId":"bg3-original"},{"name":"侏儒","ancestryId":"bg3:gnome","subraces":["森林侏儒","岩侏儒","地底侏儒（斯奈布力）"],"subraceIds":{"森林侏儒":"bg3:gnome:forest","岩侏儒":"bg3:gnome:rock","地底侏儒（斯奈布力）":"bg3:gnome:deep"},"groupId":"bg3-original"},{"name":"提夫林","ancestryId":"bg3:tiefling","subraces":["阿斯蒙蒂斯提夫林","梅菲斯特提夫林","扎瑞尔提夫林","格莱西雅/有翼提夫林（MToF/SCAG）"],"subraceIds":{"阿斯蒙蒂斯提夫林":"bg3:tiefling:asmodeus","梅菲斯特提夫林":"bg3:tiefling:mephistopheles","扎瑞尔提夫林":"bg3:tiefling:zariel","格莱西雅/有翼提夫林（MToF/SCAG）":"bg3:tiefling:ext-5db7d3666eb7a238"},"groupId":"bg3-original"},{"name":"吉斯洋基人","ancestryId":"bg3:githyanki","subraces":["吉斯洋基人","吉斯泽莱人（MPMM）"],"subraceIds":{"吉斯洋基人":"bg3:githyanki:githyanki","吉斯泽莱人（MPMM）":"bg3:githyanki:ext-3d68245a45cd7276"},"groupId":"bg3-original"},{"name":"龙裔","ancestryId":"bg3:dragonborn","subraces":["红龙裔","金龙裔","银龙裔","蓝龙裔","黑龙裔","绿龙裔","白龙裔","黄铜龙裔","青铜龙裔","赤铜龙裔","宝石龙裔（费兹班 FTD）"],"subraceIds":{"红龙裔":"bg3:dragonborn:red","金龙裔":"bg3:dragonborn:gold","银龙裔":"bg3:dragonborn:silver","蓝龙裔":"bg3:dragonborn:blue","黑龙裔":"bg3:dragonborn:black","绿龙裔":"bg3:dragonborn:green","白龙裔":"bg3:dragonborn:white","黄铜龙裔":"bg3:dragonborn:brass","青铜龙裔":"bg3:dragonborn:bronze","赤铜龙裔":"bg3:dragonborn:copper","宝石龙裔（费兹班 FTD）":"bg3:dragonborn:ext-2a422763a226f2f3"},"groupId":"bg3-original"},{"name":"阿斯莫（Aasimar）","ancestryId":"ext:a8f8972bf15e6f1d","subraces":["守护者阿斯莫","天谴阿斯莫","堕落阿斯莫"],"subraceIds":{"守护者阿斯莫":"ext:a8f8972bf15e6f1d:ext-ae369792c390cd07","天谴阿斯莫":"ext:a8f8972bf15e6f1d:ext-379f126590c72974","堕落阿斯莫":"ext:a8f8972bf15e6f1d:ext-a7c14738d50eea24"},"groupId":"tabletop-5e"},{"name":"元素裔（Genasi）","ancestryId":"ext:f9d44928d213d26a","subraces":["风元素裔","土元素裔","火元素裔","水元素裔"],"subraceIds":{"风元素裔":"ext:f9d44928d213d26a:ext-76093cb1b5456374","土元素裔":"ext:f9d44928d213d26a:ext-4439b84626581336","火元素裔":"ext:f9d44928d213d26a:ext-618150c594268e9b","水元素裔":"ext:f9d44928d213d26a:ext-3d439a56227ead33"},"groupId":"tabletop-5e"},{"name":"歌利亚（Goliath）","ancestryId":"ext:a42e77e7e3eadb69","subraces":["高地歌利亚"],"subraceIds":{"高地歌利亚":"ext:a42e77e7e3eadb69:ext-85834b9da91f5bfa"},"groupId":"tabletop-5e"},{"name":"斑猫人（Tabaxi）","ancestryId":"ext:6943e204c2ceedc1","subraces":["疾行猫人"],"subraceIds":{"疾行猫人":"ext:6943e204c2ceedc1:ext-efd131c621770173"},"groupId":"tabletop-5e"},{"name":"变身人（Changeling）","ancestryId":"ext:1d4a32ac4600d0a1","subraces":["无面变身人"],"subraceIds":{"无面变身人":"ext:1d4a32ac4600d0a1:ext-ea112843f4e7c1a8"},"groupId":"tabletop-5e"},{"name":"机关人（Warforged）","ancestryId":"ext:14c47831c06ee4f4","subraces":["战锻构装体"],"subraceIds":{"战锻构装体":"ext:14c47831c06ee4f4:ext-dae376e6ff1dd061"},"groupId":"tabletop-5e"},{"name":"半吸血鬼（Dhampir）","ancestryId":"ext:b6e004fcb530cade","subraces":["渴血裔"],"subraceIds":{"渴血裔":"ext:b6e004fcb530cade:ext-68f2d81160da5903"},"groupId":"tabletop-5e"},{"name":"重生者（Reborn）","ancestryId":"ext:5546514bbde375cb","subraces":["缝合/遗忘亡魂"],"subraceIds":{"缝合/遗忘亡魂":"ext:5546514bbde375cb:ext-c875b8f059e1bf43"},"groupId":"tabletop-5e"},{"name":"妖精（Fairy）","ancestryId":"ext:89baf1ed5e3fa2a9","subraces":["妖精荒野旅人"],"subraceIds":{"妖精荒野旅人":"ext:89baf1ed5e3fa2a9:ext-94b263b8f0ab1190"},"groupId":"tabletop-5e"},{"name":"兔人（Harengon）","ancestryId":"ext:d92c2dfb9e9ad6f5","subraces":["跃行兔人"],"subraceIds":{"跃行兔人":"ext:d92c2dfb9e9ad6f5:ext-c0dc75eb0ef8665c"},"groupId":"tabletop-5e"},{"name":"枭人 / 鸟羽人（Owlin / Aarakocra）","ancestryId":"ext:b97b7a21feae465a","subraces":["枭人","鸟羽人"],"subraceIds":{"枭人":"ext:b97b7a21feae465a:ext-7908b7962138dfd0","鸟羽人":"ext:b97b7a21feae465a:ext-d54edb6c53dfab7f"},"groupId":"tabletop-5e"},{"name":"龟人（Tortle）","ancestryId":"ext:bb86f0a08153d23a","subraces":["漫游龟人"],"subraceIds":{"漫游龟人":"ext:bb86f0a08153d23a:ext-f297003cb7434193"},"groupId":"tabletop-5e"},{"name":"蜥蜴人（Lizardfolk）","ancestryId":"ext:56a5bc2423a00f67","subraces":["沼泽蜥蜴人"],"subraceIds":{"沼泽蜥蜴人":"ext:56a5bc2423a00f67:ext-87ec25c4806b6f3e"},"groupId":"tabletop-5e"},{"name":"地精族（Goblinoid）","ancestryId":"ext:eb2bd0f7053c0dec","subraces":["地精","大地精","熊地精"],"subraceIds":{"地精":"ext:eb2bd0f7053c0dec:ext-6a329926bc29bdaa","大地精":"ext:eb2bd0f7053c0dec:ext-6988a7b6f90fb36b","熊地精":"ext:eb2bd0f7053c0dec:ext-46a9bf62a2dd61fb"},"groupId":"tabletop-5e"},{"name":"狗头人（Kobold）","ancestryId":"ext:8b47bb39fe1eec84","subraces":["龙血狗头人"],"subraceIds":{"龙血狗头人":"ext:8b47bb39fe1eec84:ext-0e65901b7b6cca7b"},"groupId":"tabletop-5e"},{"name":"半羊人 / 人马（Satyr / Centaur）","ancestryId":"ext:50c8b4045e6a9e6d","subraces":["半羊人","人马"],"subraceIds":{"半羊人":"ext:50c8b4045e6a9e6d:ext-62e65a7dc439830b","人马":"ext:50c8b4045e6a9e6d:ext-40ade3164ef694de"},"groupId":"tabletop-5e"},{"name":"离梦人 / 化兽者（Kalashtar / Shifter）","ancestryId":"ext:059d1a52acfcf91d","subraces":["离梦人","化兽者"],"subraceIds":{"离梦人":"ext:059d1a52acfcf91d:ext-3963d3e485329c10","化兽者":"ext:059d1a52acfcf91d:ext-dea9aff6f7938983"},"groupId":"tabletop-5e"},{"name":"妖术血裔（Hexblood · VRGR）","ancestryId":"ext:57afe7767e4dc7b6","subraces":["鬼婆诅咒血脉","妖精契约血脉","沼泽秘仪血脉"],"subraceIds":{"鬼婆诅咒血脉":"ext:57afe7767e4dc7b6:ext-c9af80c21abc90be","妖精契约血脉":"ext:57afe7767e4dc7b6:ext-02de4fcfc06566d0","沼泽秘仪血脉":"ext:57afe7767e4dc7b6:ext-80be83cd049fbb10"},"groupId":"tabletop-5e"},{"name":"吉斯泽莱人（Githzerai · MPMM）","ancestryId":"ext:08bc26e5f0613643","subraces":["混沌海修道院","星界隐修者"],"subraceIds":{"混沌海修道院":"ext:08bc26e5f0613643:ext-cbc93c9e5cb6d9c4","星界隐修者":"ext:08bc26e5f0613643:ext-0b67ded486f4f924"},"groupId":"tabletop-5e"},{"name":"影灵（Shadar-kai · MPMM）","ancestryId":"ext:e9b4f23eb12f2e81","subraces":["渡鸦女王侍从","堕影冥界行者"],"subraceIds":{"渡鸦女王侍从":"ext:e9b4f23eb12f2e81:ext-315248aa28783279","堕影冥界行者":"ext:e9b4f23eb12f2e81:ext-b568f824f2e3c02e"},"groupId":"tabletop-5e"},{"name":"雅灵（Eladrin · MPMM）","ancestryId":"ext:764d0ead40987548","subraces":["春之欢愉","夏之炽烈","秋之沉静","冬之冷冽"],"subraceIds":{"春之欢愉":"ext:764d0ead40987548:ext-7c315004f1b7f996","夏之炽烈":"ext:764d0ead40987548:ext-6497047d4f65c939","秋之沉静":"ext:764d0ead40987548:ext-b03087ad9e42fae0","冬之冷冽":"ext:764d0ead40987548:ext-e494c250a58a9f5b"},"groupId":"tabletop-5e"},{"name":"海精灵（Sea Elf · MPMM）","ancestryId":"ext:dd90a66349c8c302","subraces":["剑湾深海氏族","海港游历者"],"subraceIds":{"剑湾深海氏族":"ext:dd90a66349c8c302:ext-51ac8c070d145cd1","海港游历者":"ext:dd90a66349c8c302:ext-415d2a17c3927795"},"groupId":"tabletop-5e"},{"name":"灰矮人（Duergar · MPMM）","ancestryId":"ext:71b651d9d286ed6c","subraces":["幽暗地域流亡者","复仇之炉逃奴"],"subraceIds":{"幽暗地域流亡者":"ext:71b651d9d286ed6c:ext-c35c103a63409500","复仇之炉逃奴":"ext:71b651d9d286ed6c:ext-db4c509f6717c8e8"},"groupId":"tabletop-5e"},{"name":"地底侏儒（Deep Gnome · MPMM）","ancestryId":"ext:5d89ba785d1130f0","subraces":["铁手氏族分支","幽暗岩矿斥候"],"subraceIds":{"铁手氏族分支":"ext:5d89ba785d1130f0:ext-32bd87f04c5ce5f7","幽暗岩矿斥候":"ext:5d89ba785d1130f0:ext-0722e19ee9d05fb5"},"groupId":"tabletop-5e"},{"name":"费尔伯格人（Firbolg · MPMM）","ancestryId":"ext:e2adafcfb9f39e65","subraces":["深林守望者","荒野隐士"],"subraceIds":{"深林守望者":"ext:e2adafcfb9f39e65:ext-37772f2ad763a919","荒野隐士":"ext:e2adafcfb9f39e65:ext-47c1aea9ab2dd49e"},"groupId":"tabletop-5e"},{"name":"蛇人（Yuan-ti · MPMM）","ancestryId":"ext:9210656e3badf1e1","subraces":["伪装混血种","古老蛇神遗脉"],"subraceIds":{"伪装混血种":"ext:9210656e3badf1e1:ext-e9e859bb87f9991e","古老蛇神遗脉":"ext:9210656e3badf1e1:ext-a92dd028f0302a21"},"groupId":"tabletop-5e"},{"name":"肯库鸦人（Kenku · MPMM）","ancestryId":"ext:87feded1c1d95914","subraces":["暗巷仿声盗","游历抄书匠"],"subraceIds":{"暗巷仿声盗":"ext:87feded1c1d95914:ext-af38290ec2456761","游历抄书匠":"ext:87feded1c1d95914:ext-92ce4414b1873b6b"},"groupId":"tabletop-5e"},{"name":"梭螺鱼人（Triton · MPMM）","ancestryId":"ext:eb5ad47ee0ace5a6","subraces":["深海守卫贵族","陆上远征者"],"subraceIds":{"深海守卫贵族":"ext:eb5ad47ee0ace5a6:ext-c7b0f28082f86073","陆上远征者":"ext:eb5ad47ee0ace5a6:ext-55d19d15a085ddaa"},"groupId":"tabletop-5e"},{"name":"米诺陶牛头人（Minotaur · MPMM）","ancestryId":"ext:3eda35febd0dc47d","subraces":["迷宫角斗士","航海先锋"],"subraceIds":{"迷宫角斗士":"ext:3eda35febd0dc47d:ext-a5827f2a0d3bcb1f","航海先锋":"ext:3eda35febd0dc47d:ext-212302441af1920a"},"groupId":"tabletop-5e"},{"name":"纯血兽人（Orc · 2024/MPMM）","ancestryId":"ext:73ea90c78707d301","subraces":["剑湾佣兵部族","北方流浪者"],"subraceIds":{"剑湾佣兵部族":"ext:73ea90c78707d301:ext-7702b7049dca1517","北方流浪者":"ext:73ea90c78707d301:ext-829fda92b9bd5eca"},"groupId":"tabletop-5e"},{"name":"洛卡鱼人","ancestryId":"dnd5e_locathah","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"格朗蛙人","ancestryId":"dnd5e_grung","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"人类（桌面2024）","ancestryId":"sub_human_2024","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"苍白精灵（怀尔德蒙特）","ancestryId":"sub_elf_pallid","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"海半精灵（剑湾指南）","ancestryId":"sub_halfelf_aquatic","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"莲谷半身人（怀尔德蒙特）","ancestryId":"sub_halfling_lotusden","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"巴尔泽布提夫林（桌面）","ancestryId":"sub_tief_baalzebul","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"迪斯帕特提夫林（桌面）","ancestryId":"sub_tief_dispater","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"菲尔娜提夫林（桌面）","ancestryId":"sub_tief_fierna","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"莱维斯图斯提夫林（桌面）","ancestryId":"sub_tief_levistus","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"玛门提夫林（桌面）","ancestryId":"sub_tief_mammon","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"深渊血统提夫林（桌面2024）","ancestryId":"sub_tief_2024_abyssal","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"冥界血统提夫林（桌面2024）","ancestryId":"sub_tief_2024_chthonic","subraces":[],"subraceIds":{},"groupId":"tabletop-5e"},{"name":"宝石龙裔（桌面血统）","ancestryId":"dnd5e_gem_dragonborn","subraces":["紫晶龙裔（桌面血统）","水晶龙裔（桌面血统）","翡翠龙裔（桌面血统）","蓝宝石龙裔（桌面血统）","黄玉龙裔（桌面血统）"],"subraceIds":{"紫晶龙裔（桌面血统）":"sub_db_gem_amethyst","水晶龙裔（桌面血统）":"sub_db_gem_crystal","翡翠龙裔（桌面血统）":"sub_db_gem_emerald","蓝宝石龙裔（桌面血统）":"sub_db_gem_sapphire","黄玉龙裔（桌面血统）":"sub_db_gem_topaz"},"groupId":"tabletop-5e"},{"name":"星界精灵（Astral Elf · AAG）","ancestryId":"ext:fe398e1a1c2852a2","subraces":["星海漫游者","银海遗民"],"subraceIds":{"星海漫游者":"ext:fe398e1a1c2852a2:ext-0faa377ed4e5439d","银海遗民":"ext:fe398e1a1c2852a2:ext-0706c21e7a73d60e"},"groupId":"spelljammer-eberron-planescape"},{"name":"自动人偶（Autognome · AAG）","ancestryId":"ext:f6f50d9b1939edaa","subraces":["岩侏儒精工型","失控星界机械"],"subraceIds":{"岩侏儒精工型":"ext:f6f50d9b1939edaa:ext-8c43c9cc3ae10f66","失控星界机械":"ext:f6f50d9b1939edaa:ext-0a339b30bb16f37d"},"groupId":"spelljammer-eberron-planescape"},{"name":"螳螂人（Thri-kreen · AAG）","ancestryId":"ext:1fd9fa47cf052108","subraces":["星界猎手","荒漠游群"],"subraceIds":{"星界猎手":"ext:1fd9fa47cf052108:ext-65273af4497f2460","荒漠游群":"ext:1fd9fa47cf052108:ext-fccbaf043da72d9d"},"groupId":"spelljammer-eberron-planescape"},{"name":"流浆体（Plasmoid · AAG）","ancestryId":"ext:ef1c9e2f37ae29f8","subraces":["透明凝胶态","炼金觉醒体"],"subraceIds":{"透明凝胶态":"ext:ef1c9e2f37ae29f8:ext-469694bf63021b68","炼金觉醒体":"ext:ef1c9e2f37ae29f8:ext-4229732678b3f4a1"},"groupId":"spelljammer-eberron-planescape"},{"name":"吉夫河马人（Giff · AAG）","ancestryId":"ext:430a2f1b99338a6a","subraces":["星界炮兵老兵","贵族探险家"],"subraceIds":{"星界炮兵老兵":"ext:430a2f1b99338a6a:ext-7bdac805c2f06885","贵族探险家":"ext:430a2f1b99338a6a:ext-94302a6929390fac"},"groupId":"spelljammer-eberron-planescape"},{"name":"鼯猴人（Hadozee · AAG）","ancestryId":"ext:6366b2c4b11af46f","subraces":["星舰水手","林冠斥候"],"subraceIds":{"星舰水手":"ext:6366b2c4b11af46f:ext-6211bce70d7884f1","林冠斥候":"ext:6366b2c4b11af46f:ext-259dc411d36852f8"},"groupId":"spelljammer-eberron-planescape"},{"name":"龙纹家族裔（Dragonmarked · ERLW）","ancestryId":"ext:23886efda22f6ba1","subraces":["寻踪/哨兵纹","医疗/阴影纹","风暴/通道纹"],"subraceIds":{"寻踪/哨兵纹":"ext:23886efda22f6ba1:ext-9336cdf590a36b3b","医疗/阴影纹":"ext:23886efda22f6ba1:ext-b3e6a8f9f9f2e67c","风暴/通道纹":"ext:23886efda22f6ba1:ext-7d32877869542764"},"groupId":"spelljammer-eberron-planescape"},{"name":"狮人（Leonin · MOT）","ancestryId":"ext:3949efc8e20625d4","subraces":["荣耀猎群","独行狮卫"],"subraceIds":{"荣耀猎群":"ext:3949efc8e20625d4:ext-301fca9cb3374c98","独行狮卫":"ext:3949efc8e20625d4:ext-6c5e5d66ab4be06d"},"groupId":"setting-crossovers"},{"name":"象人（Loxodon · GGR）","ancestryId":"ext:40b08e6ac9bd7ab7","subraces":["沉稳石匠","教团守护者"],"subraceIds":{"沉稳石匠":"ext:40b08e6ac9bd7ab7:ext-fe2ad13b766384ad","教团守护者":"ext:40b08e6ac9bd7ab7:ext-37719789020812ce"},"groupId":"setting-crossovers"},{"name":"维达肯人（Vedalken · GGR）","ancestryId":"ext:0e9b57bca6b6de61","subraces":["理性学者","精密工匠"],"subraceIds":{"理性学者":"ext:0e9b57bca6b6de61:ext-303d4668c5cf3099","精密工匠":"ext:0e9b57bca6b6de61:ext-6fa68f3e67983a65"},"groupId":"setting-crossovers"},{"name":"析米克混血（Simic Hybrid · GGR）","ancestryId":"ext:49ba6bc90e48acbc","subraces":["滑翔蝠翼/攀爬吸盘","甲壳护甲/酸液腺体"],"subraceIds":{"滑翔蝠翼/攀爬吸盘":"ext:49ba6bc90e48acbc:ext-af96ebbd5b95c29e","甲壳护甲/酸液腺体":"ext:49ba6bc90e48acbc:ext-215825ab99ab45f1"},"groupId":"setting-crossovers"},{"name":"肯德人（Kender · DSDQ）","ancestryId":"ext:638deee4dabed11f","subraces":["天生好奇客","无畏旅人"],"subraceIds":{"天生好奇客":"ext:638deee4dabed11f:ext-332223784865cc9e","无畏旅人":"ext:638deee4dabed11f:ext-5edb978700bf4bda"},"groupId":"setting-crossovers"},{"name":"维丹人（Verdan · Acq Inc.）","ancestryId":"ext:07f7e21b68986968","subraces":["初生小体型","成长中体型"],"subraceIds":{"初生小体型":"ext:07f7e21b68986968:ext-1eac08eff7002517","成长中体型":"ext:07f7e21b68986968:ext-c1642f74dac72d95"},"groupId":"setting-crossovers"},{"name":"以太裔（Aetherborn · MTG 卡拉德许）","ancestryId":"ext:4f738972d339f879","subraces":["夜宴雅士","以太汲取者"],"subraceIds":{"夜宴雅士":"ext:4f738972d339f879:ext-0cdf7bb5a8ebdbe9","以太汲取者":"ext:4f738972d339f879:ext-6bb906407b35b7d7"},"groupId":"setting-crossovers"},{"name":"科尔族（Kor · MTG 赞迪卡）","ancestryId":"ext:7d39dd029fe94ff5","subraces":["空中索桥旅人","古遗迹向导"],"subraceIds":{"空中索桥旅人":"ext:7d39dd029fe94ff5:ext-c4380ef9d166de31","古遗迹向导":"ext:7d39dd029fe94ff5:ext-349b60a33b954d76"},"groupId":"setting-crossovers"},{"name":"阿芒凯纳迦（Naga · MTG 阿芒凯）","ancestryId":"ext:1f586c89a78eef22","subraces":["毒牙祭司","缠绕卫士"],"subraceIds":{"毒牙祭司":"ext:1f586c89a78eef22:ext-d9d5b55b37b4e841","缠绕卫士":"ext:1f586c89a78eef22:ext-0aaf87e5fc6ecf62"},"groupId":"setting-crossovers"},{"name":"堕落炽天使 / 魔裔（Seraph / Fiend-Touched · Grim Hollow）","ancestryId":"ext:3f3130714c75e172","subraces":["折翼炽天使","深渊烙印裔"],"subraceIds":{"折翼炽天使":"ext:3f3130714c75e172:ext-d7d0e70821cb36e5","深渊烙印裔":"ext:3f3130714c75e172:ext-3d57df30103cabfb"},"groupId":"third-party"},{"name":"换生灵人偶（Wechselkind · Grim Hollow）","ancestryId":"ext:530864125df32c03","subraces":["瓷偶替身","木雕构装"],"subraceIds":{"瓷偶替身":"ext:530864125df32c03:ext-561bb0fd9cdcaed9","木雕构装":"ext:530864125df32c03:ext-05aa74ba4464aeb6"},"groupId":"third-party"},{"name":"离体幽魂裔（Disembodied · Grim Hollow）","ancestryId":"ext:4f6816a5f42db0b8","subraces":["以太残影","迷雾亡魂"],"subraceIds":{"以太残影":"ext:4f6816a5f42db0b8:ext-a0845ee32e6d6b3d","迷雾亡魂":"ext:4f6816a5f42db0b8:ext-e52189320475f518"},"groupId":"third-party"},{"name":"林野兽灵裔（Humblewood 鸟/狐/鹿裔）","ancestryId":"ext:2f54ef85e171ca09","subraces":["狡黠狐裔（Vulpin）","林间鹿裔（Cervan）","猛禽鸟裔（Raptor）"],"subraceIds":{"狡黠狐裔（Vulpin）":"ext:2f54ef85e171ca09:ext-f987cb63d9a4d387","林间鹿裔（Cervan）":"ext:2f54ef85e171ca09:ext-cacaeeba7c400098","猛禽鸟裔（Raptor）":"ext:2f54ef85e171ca09:ext-643c33622332d0e1"},"groupId":"third-party"},{"name":"发条偶人（Geppettin · Valda’s）","ancestryId":"ext:eb4aca2da3966312","subraces":["精致瓷偶","破旧布偶","木雕提线偶"],"subraceIds":{"精致瓷偶":"ext:eb4aca2da3966312:ext-c327aa9fa0a61fa0","破旧布偶":"ext:eb4aca2da3966312:ext-458e019edfac7b47","木雕提线偶":"ext:eb4aca2da3966312:ext-0ad46186c2aec510"},"groupId":"third-party"},{"name":"龙希尔（Dracthyr · D&D×WoW）","ancestryId":"wow_dracthyr","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"德莱尼（Draenei · D&D×WoW）","ancestryId":"wow_draenei","subraces":["德莱尼（标准）","光铸德莱尼","破碎者（克罗库）","悔罪艾瑞达（玛纳瑞）"],"subraceIds":{"德莱尼（标准）":"wow_sub_draenei_std","光铸德莱尼":"wow_sub_lightforged","破碎者（克罗库）":"wow_sub_krokul","悔罪艾瑞达（玛纳瑞）":"wow_sub_manari"},"groupId":"azeroth"},{"name":"矮人（艾泽拉斯）","ancestryId":"wow_dwarf","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"土灵（Earthen · D&D×WoW）","ancestryId":"wow_earthen","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"精灵（艾泽拉斯）","ancestryId":"wow_elf","subraces":["暗夜精灵","血精灵","高等精灵（奎尔多雷）","虚空精灵","夜之子"],"subraceIds":{"暗夜精灵":"wow_sub_night_elf","血精灵":"wow_sub_blood_elf","高等精灵（奎尔多雷）":"wow_sub_high_elf","虚空精灵":"wow_sub_void_elf","夜之子":"wow_sub_nightborne"},"groupId":"azeroth"},{"name":"被遗忘者（Forsaken · D&D×WoW）","ancestryId":"wow_forsaken","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"侏儒（艾泽拉斯）","ancestryId":"wow_gnome","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"机械侏儒（Mechagnome · D&D×WoW）","ancestryId":"wow_mechagnome","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"地精（艾泽拉斯）","ancestryId":"wow_goblin","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"哈籁尼尔（Haranir · D&D×WoW）","ancestryId":"wow_haranir","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"人类（艾泽拉斯）","ancestryId":"wow_human","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"兽人（艾泽拉斯）","ancestryId":"wow_orc","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"熊猫人（Pandaren · D&D×WoW）","ancestryId":"wow_pandaren","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"牛头人（Tauren · D&D×WoW）","ancestryId":"wow_tauren","subraces":["莫高雷牛头人","至高岭牛头人","牦牛人（诺森德）"],"subraceIds":{"莫高雷牛头人":"wow_sub_tauren_mulgore","至高岭牛头人":"wow_sub_tauren_highmountain","牦牛人（诺森德）":"wow_sub_tauren_taunka"},"groupId":"azeroth"},{"name":"巨魔（Troll · D&D×WoW）","ancestryId":"wow_troll","subraces":["暗矛巨魔（丛林巨魔）","赞达拉巨魔","阿曼尼巨魔（森林巨魔）"],"subraceIds":{"暗矛巨魔（丛林巨魔）":"wow_sub_troll_darkspear","赞达拉巨魔":"wow_sub_troll_zandalari","阿曼尼巨魔（森林巨魔）":"wow_sub_troll_amani"},"groupId":"azeroth"},{"name":"狐人（Vulpera · D&D×WoW）","ancestryId":"wow_vulpera","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"狼人（Worgen · D&D×WoW）","ancestryId":"wow_worgen","subraces":[],"subraceIds":{},"groupId":"azeroth"},{"name":"科拉瓦（艾伯伦）","ancestryId":"dnd5e_khoravar","subraces":[],"subraceIds":{},"groupId":"eberron"},{"name":"狼裔（鸦阁）","ancestryId":"dnd5e_lupin","subraces":[],"subraceIds":{},"groupId":"ravenloft"},{"name":"霜裔（洛温）","ancestryId":"dnd5e_rimekin","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"洛温换形者","ancestryId":"dnd5e_lorwyn_changeling","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"肯拉（阿芒凯）","ancestryId":"ps_khenra","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"塞壬（依夏兰）","ancestryId":"ps_siren","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"焰身（洛温）","ancestryId":"mtg_lfl_flamekin","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"洁英（洛温）","ancestryId":"mtg_lfl_kithkin","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"仙灵（洛温）","ancestryId":"mtg_lfl_faerie","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"人类（依尼翠）","ancestryId":"mtg_ps_innistrad_human","subraces":["加沃尼出身","凯锡革出身","涅非利亚出身","史顿襄出身"],"subraceIds":{"加沃尼出身":"mtg_ps_innistrad_human_gavony","凯锡革出身":"mtg_ps_innistrad_human_kessig","涅非利亚出身":"mtg_ps_innistrad_human_nephalia","史顿襄出身":"mtg_ps_innistrad_human_stensia"},"groupId":"magic-the-gathering"},{"name":"赞迪卡吸血鬼","ancestryId":"mtg_ps_zendikar_vampire","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"依夏兰吸血鬼","ancestryId":"mtg_ps_ixalan_vampire","subraces":[],"subraceIds":{},"groupId":"magic-the-gathering"},{"name":"多明纳里亚来客","ancestryId":"mtg_ps_dominaria_aven_keldon","subraces":["多明纳里亚艾文","凯尔顿人"],"subraceIds":{"多明纳里亚艾文":"mtg_ps_dominaria_aven_keldon_aven","凯尔顿人":"mtg_ps_dominaria_aven_keldon_keldon"},"groupId":"magic-the-gathering"},{"name":"费瑞（魔裔堕落者）","ancestryId":"fr-feyri","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"翼精灵","ancestryId":"fr-avariel","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"星精灵（Sildeyuir）","ancestryId":"fr-star-elf","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"狼精灵","ancestryId":"fr-lythari","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"坎比翁（半魔人）","ancestryId":"fr-cambion","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"塔纳鲁克（魔裔兽人）","ancestryId":"fr-tanarukk","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"德莱格罗斯（卓尔魔裔）","ancestryId":"fr-draegloth","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"蕈人","ancestryId":"fr-myconid","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"寇涛鱼人","ancestryId":"fr-kuotoa","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"豺狼人","ancestryId":"fr-gnoll","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"半食人魔","ancestryId":"fr-half-ogre","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"食人魔","ancestryId":"fr-ogre","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"巨魔（费伦）","ancestryId":"fr-troll","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"鹰身女妖","ancestryId":"fr-harpy","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"红帽子","ancestryId":"fr-redcap","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"变形怪","ancestryId":"fr-doppelganger","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"浮姆","ancestryId":"fr-flumph","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"蛛化精灵","ancestryId":"fr-drider","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"皮克精（小仙子）","ancestryId":"fr-pixie","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"树精","ancestryId":"fr-dryad","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"鬼婆（弱化体）","ancestryId":"fr-hag","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"火矮人（Azer）","ancestryId":"fr-azer","subraces":[],"subraceIds":{},"groupId":"other-licensed"},{"name":"马帕奇（林野浣熊人）","ancestryId":"tp-mapach","subraces":[],"subraceIds":{},"groupId":"humblewood"},{"name":"杰宾（林野鼠人）","ancestryId":"tp-jerbeen","subraces":[],"subraceIds":{},"groupId":"humblewood"},{"name":"赫奇（林野刺猬人）","ancestryId":"tp-hedge","subraces":[],"subraceIds":{},"groupId":"humblewood"},{"name":"凡尘神裔（Downcast）","ancestryId":"tp-downcast","subraces":[],"subraceIds":{},"groupId":"grim-hollow"},{"name":"梦醒者","ancestryId":"tp-dreamer","subraces":[],"subraceIds":{},"groupId":"grim-hollow"},{"name":"拉内什（双魂鱼人）","ancestryId":"tp-laneshi","subraces":[],"subraceIds":{},"groupId":"grim-hollow"},{"name":"熊人（米德加德）","ancestryId":"tp-bearfolk","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"阿尔塞德（森林鹿马人）","ancestryId":"tp-alseid","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"达拉库尔（食尸鬼智族）","ancestryId":"tp-darakhul","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"齿轮机关人（米德加德）","ancestryId":"tp-gearforged","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"托斯库利（黄蜂人）","ancestryId":"tp-tosculi","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"暗影精类（米德加德）","ancestryId":"tp-shadow-fey","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"德洛（米德加德）","ancestryId":"tp-derro","subraces":[],"subraceIds":{},"groupId":"other-third-party"},{"name":"骇人食尸鬼（MOD改编）","ancestryId":"tp-ghastly-ghouls","subraces":[],"subraceIds":{},"groupId":"other-third-party"}];
+const bg10Permit='主持许可：5230 战狂道途';
+const bg10Plain=x=>String(x??'').normalize('NFKC').split('(')[0].trim();
+function bg10Race(race,source,subrace=''){
+ const raw=String(race??'').normalize('NFKC');
+ let row=bg10RaceRows.find(x=>source?.ancestryId&&x.ancestryId===source.ancestryId);
+ if(source?.ancestryId&&!row)return null;
+ if(!row)row=bg10RaceRows.find(x=>x.name.normalize('NFKC')===raw);
+ if(!row)row=bg10RaceRows.find(x=>(x.subraces??[]).some(b=>b.normalize('NFKC')===raw));
+ if(!row)row=bg10RaceRows.find(x=>(x.subraces??[]).some(b=>(x.name+'（'+b+'）').normalize('NFKC')===raw));
+ if(!row)return null;
+ const b=String(subrace||source?.subrace||'');
+ const subId=source?.subraceId||row.subraceIds?.[b]||Object.entries(row.subraceIds??{}).find(([name])=>raw===name.normalize('NFKC')||raw===(row.name+'（'+name+'）').normalize('NFKC'))?.[1];
+ return {...row,subId};
+}
+function bg10Guide(race,source,subrace='',dm=false){
+ const r=bg10Race(race,source,subrace);
+ const hit=bg10Guides.find(x=>typeof x.ancestryId==='string'&&x.ancestryId&&x.ancestryId===r?.ancestryId)||bg10Guides.find(x=>r&&x.groupId===r.groupId&&x.name===r.name);
+ if(!hit)return '';
+ const ref=hit.guideId&&bg10Guides.find(x=>x.guideId===hit.guideId&&x[dm?'dmHint':'playerHint']);
+ return [hit[dm?'dmHint':'playerHint']||ref?.[dm?'dmHint':'playerHint'],hit.subraceHints?.[r?.subId]||ref?.subraceHints?.[r?.subId]].filter(x=>typeof x==='string').join('；').slice(0,400);
+}
+function bg10Gate(cls,sub,race,source,subrace='',permit=false){
+ const match=bg10Plain(cls)==='野蛮人'&&['战狂','战狂道途','野蛮人-战狂道途'].includes(bg10Plain(sub));
+ if(!match){const tradition=bg10Gates.find(x=>x.kind==='传统'&&bg10Plain(x.className)===bg10Plain(cls)&&bg10Plain(x.subclassName)===bg10Plain(sub));return {blocked:false,hint:tradition?.hint||'',tradition:!!tradition};}
+ const r=bg10Race(race,source,subrace);
+ const g=bg10Gates.find(x=>String(x.sourceEntryId)==='5230'&&bg10Plain(x.className)==='野蛮人');
+ const ids=new Set(['bg3:dwarf','bg3:dwarf:gold','bg3:dwarf:shield','bg3:dwarf:duergar','ext:71b651d9d286ed6c']);
+ // Gemini may specify further verified dwarf IDs, but never authorize a fuzzy name.
+ for(const id of g?.allowedAncestryIds??[])if(typeof id==='string'&&/^bg3:dwarf(?::[a-z0-9_-]+)?$/u.test(id))ids.add(id);
+ const allowed=ids.has(r?.ancestryId)||ids.has(r?.subId);
+ return {blocked:!allowed&&!permit,exempt:!allowed&&permit,hint:String(g?.hint||'战狂道途（5230）：矮人及对应亚种；其他种族需主持明确许可。').slice(0,400),needsPermit:!allowed};
+}
+
+
+function bg10OpeningGateCard(target,cls,sub,race,subrace,permit,setPermit){
+ const hint=bg10Guide(race,null,subrace);
+ if(hint)appendFeature(target,'bg10-ancestry-'+target.id,'种族扮演提示',[hint]);
+ const g=bg10Gate(cls,sub,race,null,subrace,permit);
+ if(!g.hint)return;
+ appendFeature(target,'bg10-gate-'+target.id,'职业资格',g.tradition?[g.hint]:[g.hint,g.blocked?'当前不符合要求；须取得主持许可。':'当前符合资格。']);
+ if(g.needsPermit){
+  const label=make('label');const check=make('input');check.type='checkbox';check.checked=Boolean(permit);
+  check.addEventListener('change',()=>setPermit(check.checked));label.append(check,document.createTextNode('主持已明确准许此角色选择战狂道途（非申请即通过）'));target.append(label);
+ }
+}
+
+/* Starting wealth and Sword Coast assets. Only genuine Act I trial assets use mechanical reducers. */
+const bg14AssetTypes=['私人住宅与不动产','商业产业','制作工坊','交通工具','护卫及武装力量','情报网络','社会身份与组织关系','魔法设施','宗教设施','其他自定义资产'];
+const bg14AssetFunctions=['住宿','储藏','调货','生产','获取线索','交通','援军','其他'];
+const bg14WealthTypes=['随身财富','随身贵重物品','存放资金','存放贵重物品'];
+const bg14TrialCategories={mobile_camp:'其他自定义资产',alchemy_case:'制作工坊',zhent_channel:'社会身份与组织关系',weave_meter:'魔法设施',safehouse_ledger:'情报网络',veteran_contacts:'护卫及武装力量'};
+const bg14TrialFunctions={mobile_camp:['住宿'],alchemy_case:['生产'],zhent_channel:['调货'],weave_meter:['其他'],safehouse_ledger:['获取线索'],veteran_contacts:['援军']};
+const bg14AssetText=(value,max=160)=>typeof value==='string'?value.trim().replace(/[\u0000-\u001f<>]/g,' ').slice(0,max):'';
+function bg14AssetPoints(value){return Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=999?Number(value):null;}
+function bg14AssetDraft(raw,strict=true){
+  const a={kind:'asset',name:bg14AssetText(raw?.name,80),assetType:bg14AssetTypes.includes(raw?.assetType)?raw.assetType:'其他自定义资产',
+    location:bg14AssetText(raw?.location,120),owner:bg14AssetText(raw?.owner,120),description:bg14AssetText(raw?.description,600),
+    functions:Array.isArray(raw?.functions)?raw.functions.slice(0,12).map(x=>bg14AssetText(x,160)).filter(Boolean):[],status:bg14AssetText(raw?.status,160)};
+  const cost=bg14AssetPoints(raw?.cost??0);
+  if(strict&&(!a.name||!a.location||!a.owner||!a.status||cost===null))throw Error('请填写资产名称、所在地、归属、状态与有效配置点。');
+  return {...a,cost:cost??0};
+}
+function bg14AssetPin(raw){
+  return {ref:typeof raw?.ref==='string'&&/^bg3-custom:[a-z0-9_-]{1,64}:v[1-9][0-9]*$/.test(raw.ref)?raw.ref:'',cost:bg14AssetPoints(raw?.cost??0)??0};
+}
+function bg14WealthRow(raw,strict=true){
+  const row={type:bg14WealthTypes.includes(raw?.type)?raw.type:'随身贵重物品',name:bg14AssetText(raw?.name,100),qty:Number(raw?.qty??1),unit:bg14AssetText(raw?.unit,40),location:bg14AssetText(raw?.location,120),notes:bg14AssetText(raw?.notes,260)};
+  if(strict){
+    if(!row.name||!row.unit||!Number.isSafeInteger(row.qty)||row.qty<1||row.qty>1000000000)throw Error('请填写财富名称、单位和正整数数量。');
+    if(row.type.startsWith('存放')&&!row.location)throw Error('存放财富必须指定实际所在地。');
+    if(row.type==='随身财富'&&(/^(?:gp|金币|金|枚金币)$/iu.test(row.unit)||/^(?:gp|金币)$/iu.test(row.name)))throw Error('可直接支出的随身金币请填写起始金币（GP）；不重复加入随身财富。');
+  } else if(!Number.isSafeInteger(row.qty)||row.qty<1||row.qty>1000000000)row.qty=1;
+  if(!row.type.startsWith('存放'))row.location='';
+  return row;
+}
+function bg14AssetLibrary(){try{return hostWindow.BG3LocalLibrary10??globalThis.BG3LocalLibrary10??null;}catch{return null;}}
+function bg14AssetPinned(draft,api=bg14AssetLibrary()){
+  return (draft.assetTemplates??[]).map(p=>{if(bg14AssetPoints(p?.cost??0)===null)throw Error('收藏配置点无效。');const x=bg14AssetPin(p),t=api?.get(x.ref);if(!t||t.kind!=='asset')throw Error('资产收藏版本不在本地库中，请先导入原备份或删除该分配。');return {...bg14AssetDraft({...t,cost:x.cost}),ref:x.ref};});
+}
+function bg14AssetLabelFunctions(rows){
+  const labels=new Set();
+  for(const row of rows??[]){
+    let match=bg14AssetFunctions.filter(f=>f!=='其他'&&row.includes(f));
+    if(!match.length)match=['其他'];match.forEach(f=>labels.add(f));
+  }
+  return [...labels];
+}
+function bg14AssetRecord(asset,ref=''){
+  const a=bg14AssetDraft(asset);
+  return {名称:a.name,类型:a.assetType,所在地:a.location,归属:a.owner,状态:a.status,备注:a.description,
+    可用功能:bg14AssetLabelFunctions(a.functions),功能说明:a.functions.join('；'),
+    ...(ref?{模板引用:ref}:{})};
+}
+function bg14OpeningAssetRows(draft,api=bg14AssetLibrary()){
+  return [...(draft.assetDrafts??[]).map(x=>bg14AssetRecord(x)),...bg14AssetPinned(draft,api).map(x=>bg14AssetRecord(x,x.ref))];
+}
+function bg14OpeningWealth(draft){
+  const rows=(draft.wealthRows??[]).map(x=>bg14WealthRow(x));
+  return {
+    bag:rows.filter(x=>!x.type.startsWith('存放')).map(x=>({名称:x.name,数量:x.qty,备注:'【'+x.type+'】单位：'+x.unit+(x.notes?'；'+x.notes:''),来源:'开局财富'})),
+    stored:rows.filter(x=>x.type.startsWith('存放')).map(x=>({名称:x.name,数量:x.qty,单位:x.unit,所在地:x.location,备注:'【'+x.type+'】'+x.notes}))
+  };
+}
+function bg14WealthAssetsConfigured(draft){
+  return Boolean(draft.wealthRows?.length||draft.assetDrafts?.length||draft.assetTemplates?.length);
+}
+function bg14AssetsBudget(draft){
+  return [...(draft.assetDrafts??[]),...(draft.assetTemplates??[])].reduce((n,x)=>n+(bg14AssetPoints(x?.cost??0)??0),0);
+}
+// User checked recommendation additions only; do not save generated drafts or replace chosen stock trial.
+function openingAssetRecommendationPatch(draft,suggestion={}){
+  const patch={};
+  if(!draft.act1AssetId&&Object.hasOwn(act1Assets,suggestion.trialId??''))patch.act1AssetId=suggestion.trialId;
+  const additions=Array.isArray(suggestion.assetDrafts)?suggestion.assetDrafts.map(x=>bg14AssetDraft(x)):[];
+  if(additions.length){
+    const current=draft.assetDrafts??[],seen=new Set(current.map(x=>JSON.stringify([x.name,x.location,x.owner])));
+    patch.assetDrafts=[...current,...additions.filter(x=>{const key=JSON.stringify([x.name,x.location,x.owner]);if(seen.has(key))return false;seen.add(key);return true;})];
+    if(patch.assetDrafts.length>100)throw Error('单次开局最多添加100项自定义资产。');
+  }
+  return patch;
+}
+function bg14AssetWealthEqual(actual,expected,draft){
+  if(!actual||!expected)return false;
+  const sort=x=>x&&typeof x==='object'?(Array.isArray(x)?x.map(sort):Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>[k,sort(x[k])]))):x;
+  const equal=(a,b)=>JSON.stringify(sort(a))===JSON.stringify(sort(b));
+  const actualBag=(actual.关键物品??[]).filter(x=>x.来源==='开局财富'),expectedBag=(expected.关键物品??[]).filter(x=>x.来源==='开局财富');
+  // Inventory normalization may attach instance IDs, so check the actual wealth identity, quantity, notes rather than transient IDs.
+  const compactBag=rows=>rows.map(({名称,数量,备注,来源})=>({名称,数量,备注,来源}));
+  if(draft.wealthRows?.length&&(!equal(actual.存放财富??[],expected.存放财富??[])||!equal(compactBag(actualBag),compactBag(expectedBag))||actual.金币!==expected.金币))return false;
+  const compactAsset=rows=>rows.map(x=>Object.fromEntries(['名称','类型','所在地','归属','状态','备注','可用功能','功能说明','模板引用','试用ID'].filter(k=>x[k]!==undefined).map(k=>[k,x[k]])));
+  if((draft.assetTemplates?.length||draft.assetDrafts?.length)&&!equal(compactAsset(actual.资产??[]),compactAsset(expected.资产??[])))return false;
+  return true;
+}
+function bg14OpeningSection(target,title,sub){
+ const card=make('section');card.className='bg14-opening-card';card.append(make('h3',title));if(sub)card.append(make('p',sub));target.append(card);return card;
+}
+function bg14OpeningStyle(target){
+ const style=make('style');style.textContent=`
+.bg14-opening-card{background:linear-gradient(155deg,#23221f,#161b20);border:1px solid #a48450;border-radius:10px;padding:15px;display:grid;gap:10px;margin:12px 0;color:#f3e8d2}.bg14-opening-card h3{margin:0;color:#edcf96;font-family:Georgia,serif;font-size:1.15rem;letter-spacing:.04em}.bg14-opening-card p{margin:0;color:#e7dbc3;line-height:1.6}.bg14-opening-card small{color:#d3c4a9}.bg14-opening-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:start}.bg14-opening-card input,.bg14-opening-card textarea,.bg14-opening-card select{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #92784e;background:#11171d;color:#f5e7c9;border-radius:6px;padding:.55rem;min-width:0}.bg14-opening-card textarea{min-height:90px}.bg14-opening-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bg14-opening-actions button{min-height:44px;flex:1 1 auto}.bg14-opening-token{display:inline-block;min-height:20px;padding:.25rem .55rem;background:#3e3323;color:#f8dba4;border-radius:20px}.bg14-opening-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;max-height:36rem;overflow:auto}.bg14-opening-choice{padding:12px;border:1px solid #8e744d;border-radius:8px;background:#151b21;display:grid;gap:8px}.bg14-opening-choice[data-selected="true"]{border-color:#d1a956;background:#372e20}.bg14-opening-choice h4{margin:0;color:#f0d29a}.bg14-opening-card[data-bg3-design-entry="asset"] textarea{resize:vertical}@media(max-width:560px){.bg14-opening-grid,.bg14-opening-list{grid-template-columns:1fr}.bg14-opening-card{padding:10px}.bg14-opening-actions button{flex:1 1 42%}}
+ `;target.append(style);
+}
+function bg14OpeningTabs(target,tabs,active,choose){
+ const nav=make('div');nav.className='choice-tabs bg14-opening-actions';
+ for(const [id,label] of tabs){const b=button(label,()=>choose(id));b.setAttribute('aria-pressed',String(id===active));nav.append(b);}target.append(nav);
+}
+function bg14OpeningInput(label,value,change,type='text',extra={}){
+ const input=make(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.value=value??'';input.setAttribute('aria-label',label);Object.assign(input,extra);
+ on(input,'input',()=>change(type==='number'?Number(input.value):input.value));return field(label,input);
+}
+function bg14OpeningSelect(label,items,value,change){
+ const select=make('select');select.setAttribute('aria-label',label);for(const x of items){const o=make('option',x);o.value=x;select.append(o);}select.value=value;on(select,'change',()=>change(select.value));return field(label,select);
+}
+let bg14WealthTab='wallet';let bg14WealthForm={type:'随身贵重物品',name:'',qty:1,unit:'件',location:'',notes:''};let bg14WealthEdit=-1;
+function renderWealthV14(target,draft){
+ bg14OpeningStyle(target);
+ bg14OpeningTabs(target,[['wallet','金币钱包'],...bg14WealthTypes.map(x=>[x,x])],bg14WealthTab,id=>{bg14WealthTab=id;if(id!=='wallet'){bg14WealthForm={type:id,name:'',qty:1,unit:'件',location:'',notes:''};bg14WealthEdit=-1;}render();});
+ if(bg14WealthTab==='wallet'){
+ const info=bg14OpeningSection(target,'财富 · 配置点与金币分离','配置点只用于创角选择。钱包中的 GP 是开局实际可花金币；银币、宝石、票据等保留名称及数量，不会自动兑换成 GP。远方存放财富必须到场方可按剧情动用。');
+ const budget=buildBudget(draft,catalog);info.append(make('strong',Number.isFinite(budget.remaining)?'当前剩余配置点 '+budget.remaining:'自由配置 · 不限点数'));
+ info.append(bg14OpeningInput('起始金币（GP）',draft.gold,gold=>update({gold},false),'number',{min:0,max:1000000000,step:1}));
+ const summary=make('div');summary.className='bg14-opening-grid';
+ for(const t of bg14WealthTypes){const n=(draft.wealthRows??[]).filter(x=>x.type===t).length;summary.append(button(t+' · '+n+' 项',()=>{bg14WealthTab=t;bg14WealthForm={type:t,name:'',qty:1,unit:'件',location:'',notes:''};bg14WealthEdit=-1;render();}));}
+ info.append(summary);return;
+ }
+ const rows=bg14OpeningSection(target,bg14WealthTab,'所有条目仅在正式启程时写入；随身物品进入实际行囊，存放财富独立记录，不重复发放。');
+ const list=make('div');list.className='bg14-opening-list';
+ for(const [i,x] of (draft.wealthRows??[]).entries()){if(x.type!==bg14WealthTab)continue;
+   const c=make('article');c.className='bg14-opening-choice';c.append(make('h4',x.name+' × '+x.qty+' '+x.unit),make('small',x.type+(x.location?' · '+x.location:'')),make('p',x.notes||''));
+   const actions=make('div');actions.className='bg14-opening-actions';actions.append(button('编辑',()=>{bg14WealthForm={...x};bg14WealthEdit=i;render();}),button('移除',()=>{bg14WealthEdit=-1;update({wealthRows:session.draft.wealthRows.filter((_,j)=>j!==i)});}));c.append(actions);list.append(c);
+ }
+ if(!list.children.length)list.append(make('p','尚无额外财富。'));rows.append(list);
+ const add=bg14OpeningSection(target,bg14WealthEdit>=0?'修改财富记录':'添加财富记录');const f=bg14WealthForm,grid=make('div');grid.className='bg14-opening-grid';
+ grid.append(bg14OpeningInput('名称',f.name,v=>f.name=v),
+   bg14OpeningInput('数量',f.qty,v=>f.qty=v,'number',{min:1,step:1}),bg14OpeningInput('单位（原样记录，不折算）',f.unit,v=>f.unit=v));
+ if(f.type.startsWith('存放'))grid.append(bg14OpeningInput('存放所在地',f.location,v=>f.location=v));
+ add.append(grid,bg14OpeningInput('简短备注',f.notes,v=>f.notes=v,'textarea'));
+ const msg=make('p');msg.setAttribute('role','status');const actions=make('div');actions.className='bg14-opening-actions';
+ actions.append(button(bg14WealthEdit>=0?'确认修改':'加入本次财富',()=>{try{const x=bg14WealthRow(f),next=[...(session.draft.wealthRows??[])];if(bg14WealthEdit>=0)next[bg14WealthEdit]=x;else{if(next.length>=100)throw Error('单次最多记录100项财富');next.push(x);}
+  bg14WealthForm={type:bg14WealthTab==='wallet'?'随身贵重物品':bg14WealthTab,name:'',qty:1,unit:'件',location:'',notes:''};bg14WealthEdit=-1;update({wealthRows:next});}catch(e){msg.textContent=e.message;}}),
+  button('清空表单',()=>{bg14WealthForm={type:bg14WealthTab==='wallet'?'随身贵重物品':bg14WealthTab,name:'',qty:1,unit:'件',location:'',notes:''};bg14WealthEdit=-1;render();}));
+ add.append(actions,msg);
+}
+function bg14AssetBlank(){return {kind:'asset',name:'',assetType:bg14AssetTypes[0],location:'',owner:'主角',description:'',functions:[],status:'可用',cost:0};}
+let bg14AssetTab='owned';let bg14AssetEditor=bg14AssetBlank(),bg14AssetEdit=-1,bg14AssetRevision=null,bg14AssetFilter='全部',bg14AssetSearch='',bg14AssetFavorites=false,bg14AssetIdea='',bg14AssetStrength='遵循本体',bg14AssetBusy=false;
+function renderAssetsV14(target,draft){
+ bg14OpeningStyle(target);
+ bg14OpeningTabs(target,[['owned','当前资产'],['trial','第一幕门路'],['library','我的收藏'],['create','原创设计']],bg14AssetTab,id=>{bg14AssetTab=id;render();});
+ const explanation=bg14OpeningSection(target,'剑湾资产 · 传承与门路','第一幕随身门路免费任选一项，原有规则在实际地点、剧情与使用次数满足时生效。原创资产遵循所在地及归属，由 DM 裁定特殊行为，不凭空生成金币、援军或物资。配置点数不等于 GP。');
+ const budget=buildBudget(draft,catalog);explanation.append(make('strong',Number.isFinite(budget.remaining)?'当前剩余配置点 '+budget.remaining:'自由配置 · 不限点数'));
+ if(bg14AssetTab==='trial'){
+ const trial=bg14OpeningSection(target,'第一幕可执行门路（免费 0–1）','所有选项均来自现有第一幕资产规则。');const tList=make('div');tList.className='bg14-opening-list';
+ for(const [id,item] of Object.entries(act1Assets)){
+  const c=make('article');c.className='bg14-opening-choice';c.dataset.selected=String(draft.act1AssetId===id);
+  c.append(make('h4',item.name),make('small',bg14TrialCategories[id]+' · '+item.location),make('p',item.detail),button(draft.act1AssetId===id?'取消选择':'选择此门路',()=>update({act1AssetId:draft.act1AssetId===id?'':id})));tList.append(c);
+ }trial.append(tList);return;}
+ const api=bg14AssetLibrary();
+ if(bg14AssetTab==='owned'){
+ const owned=bg14OpeningSection(target,'本次拥有的资产');const ownList=make('div');ownList.className='bg14-opening-list';
+ for(const [idx,item] of (draft.assetDrafts??[]).entries()){
+  const c=make('article');c.className='bg14-opening-choice';c.append(make('h4',item.name),make('small',[item.assetType,item.location,item.owner,item.status].filter(Boolean).join(' · ')),make('p',item.description),make('span','配置点 '+item.cost));
+  const a=make('div');a.className='bg14-opening-actions';a.append(button('编辑',()=>{bg14AssetEditor=bg14AssetDraft(item,false);bg14AssetEdit=idx;bg14AssetRevision=null;bg14AssetTab='create';render();}),button('移除',()=>{bg14AssetEdit=-1;update({assetDrafts:session.draft.assetDrafts.filter((_,i)=>i!==idx)});}));c.append(a);ownList.append(c);
+ }
+ for(const [idx,p] of (draft.assetTemplates??[]).entries()){
+  const a=api?.get(p.ref),c=make('article');c.className='bg14-opening-choice';c.append(make('h4',a?.name??'本地收藏暂不可用'),make('small',a?[a.assetType,a.location,a.owner,'冻结 v'+a.version].join(' · '):'请导入原备份或移除'),
+  bg14OpeningInput('本次配置点',p.cost,v=>{const n=bg14AssetPoints(v);if(n!==null){let next=[...session.draft.assetTemplates];next[idx]={...next[idx],cost:n};update({assetTemplates:next},false);}},'number',{min:0,max:999,step:1}),
+  button('取消本次分配',()=>update({assetTemplates:session.draft.assetTemplates.filter((_,i)=>i!==idx)})));ownList.append(c);
+ }
+ // Retain legacy user-created assets and original catalog choices without changing their semantics.
+ for(const [i,x] of (draft.customGear??[]).entries())if(x.kind==='asset'){
+  const c=make('article');c.className='bg14-opening-choice';c.append(make('h4',x.name),make('small','旧版自定义资产 · '+(x.location??'')),make('p',x.summary??''),button('移除旧版资产',()=>update({customGear:session.draft.customGear.filter((_,j)=>j!==i)})));ownList.append(c);
+ }
+ for(const item of catalog.equipment.swordCoastAssets.filter(x=>draft.assetIds.includes(x.id))){
+  const c=make('article');c.className='bg14-opening-choice';c.append(make('h4',item.name),make('small',item.location??''),button('取消分配',()=>update({assetIds:session.draft.assetIds.filter(id=>id!==item.id)})));ownList.append(c);
+ }
+ if(draft.act1AssetId&&act1Assets[draft.act1AssetId]){const t=act1Assets[draft.act1AssetId],card=make('article');card.className='bg14-opening-choice';card.append(make('h4',t.name),make('small','免费门路 · '+t.location),make('p',t.detail),button('取消门路',()=>update({act1AssetId:''})));ownList.prepend(card);}
+ if(!ownList.children.length)ownList.append(make('p','尚未添加其他资产。'));owned.append(ownList);
+ const go=make('div');go.className='bg14-opening-actions';go.append(button('选择免费门路',()=>{bg14AssetTab='trial';render();}),button('浏览收藏',()=>{bg14AssetTab='library';render();}),button('创建资产',()=>{bg14AssetTab='create';render();}));owned.append(go);return;
+ }
+ if(bg14AssetTab==='library'){
+ const lib=bg14OpeningSection(target,'我的资产收藏 · 本地模板','模板可跨档复用。选择冻结版本参加本次创角；修改或删除库模板不会追溯已写入的旧档。');
+ if(api){
+  const filters=make('div');filters.className='bg14-opening-grid';
+  filters.append(bg14OpeningSelect('类别',['全部',...bg14AssetTypes],bg14AssetFilter,v=>{bg14AssetFilter=v;paintLibrary();}),
+    bg14OpeningInput('搜索收藏名称或功用',bg14AssetSearch,v=>{bg14AssetSearch=v;paintLibrary();}));
+  const fav=button(bg14AssetFavorites?'查看全部模板':'仅看收藏',()=>{bg14AssetFavorites=!bg14AssetFavorites;fav.textContent=bg14AssetFavorites?'查看全部模板':'仅看收藏';paintLibrary();});filters.append(fav);lib.append(filters);
+  const list=make('div');list.className='bg14-opening-list';lib.append(list);
+  function paintLibrary(){
+   list.replaceChildren();const q=bg14AssetSearch.trim().toLowerCase();const templates=bg14AssetFavorites?api.favorites('asset'):api.list('asset');
+   for(const t of templates.filter(t=>(bg14AssetFilter==='全部'||t.assetType===bg14AssetFilter)&&[t.name,t.description,t.location,api.description(t)].join(' ').toLowerCase().includes(q))){
+    const ref=api.ref(t),card=make('article');card.className='bg14-opening-choice';card.append(make('h4',t.name+' · v'+t.version),make('small',[t.assetType,t.location,t.owner,t.status].join(' · ')),make('p',t.description),make('p',(t.functions??[]).join('；')));
+    const a=make('div');a.className='bg14-opening-actions';a.append(button('编辑为新版本',()=>{bg14AssetEditor={...bg14AssetDraft(t),cost:0};bg14AssetEdit=-1;bg14AssetRevision={id:t.id,version:t.version};bg14AssetTab='create';render();}),
+      button('复制为新模板',()=>{bg14AssetEditor={...bg14AssetDraft(t),name:t.name+'（副本）',cost:0};bg14AssetEdit=-1;bg14AssetRevision=null;bg14AssetTab='create';render();}),
+      button(api.isFavorite(ref)?'取消收藏':'加入收藏',()=>{api.favorite(ref,!api.isFavorite(ref));paintLibrary();}),
+      button((session.draft.assetTemplates??[]).some(x=>x.ref===ref)?'已分配':'分配给主角',()=>{if((session.draft.assetTemplates??[]).some(x=>x.ref===ref))return;if(session.draft.assetTemplates.length>=100)return;update({assetTemplates:[...session.draft.assetTemplates,{ref,cost:0}]});}),
+      button('移除模板',()=>{api.remove(t.id);paintLibrary();}));card.append(a);list.append(card);
+   }if(!list.children.length)list.append(make('p','没有匹配的资产模板。'));
+  }
+  paintLibrary();
+  const msg=make('p');msg.setAttribute('role','status');const actions=make('div');actions.className='bg14-opening-actions';const input=make('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
+  on(input,'change',async()=>{try{const file=input.files?.[0];if(!file)return;if(file.size>2000000)throw Error('备份超过2MB');msg.textContent='已导入 '+api.importData(JSON.parse(await file.text()))+' 个版本。';paintLibrary();}catch(e){msg.textContent=e.message;}finally{input.value='';}});
+  actions.append(button('导出本地模板备份',()=>{const a=make('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(api.exportData(),null,2)],{type:'application/json'}));a.download='BG3-个人工坊备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}),button('导入模板备份',()=>input.click()),input);lib.append(actions,msg);
+ }else lib.append(make('p','开启角色卡随附工坊后可使用本地模板与 AI。手动资产仍可正常创作。'));return;}
+ const editor=bg14OpeningSection(target,bg14AssetEdit>=0?'修改本次资产':bg14AssetRevision?'编辑资产模板 · 新版本':'原创资产设计');
+ editor.dataset.bg3DesignEntry='asset';
+ const f=bg14AssetEditor,grid=make('div');grid.className='bg14-opening-grid';
+ grid.append(bg14OpeningInput('资产名称',f.name,v=>f.name=v),bg14OpeningSelect('资产类别',bg14AssetTypes,f.assetType,v=>f.assetType=v),
+   bg14OpeningInput('所在地',f.location,v=>f.location=v),bg14OpeningInput('归属（实际拥有者）',f.owner,v=>f.owner=v),
+   bg14OpeningInput('当前状态',f.status,v=>f.status=v),bg14OpeningInput('本次开局配置点（自定）',f.cost,v=>f.cost=v,'number',{min:0,max:999,step:1}));
+ editor.append(grid,bg14OpeningInput('简短资产描述',f.description,v=>f.description=v,'textarea'),
+   bg14OpeningInput('可用功能（逐行填写；由主持裁定）',(f.functions??[]).join('\n'),v=>f.functions=v.split('\n').map(x=>x.trim()).filter(Boolean),'textarea'));
+ const ai=make('div');ai.className='bg14-opening-grid';ai.append(bg14OpeningInput('用自然语言描述资产设计',bg14AssetIdea,v=>bg14AssetIdea=v,'textarea'),
+   bg14OpeningSelect('设计强度',['遵循本体','强力英雄','神话传奇','自由设计'],bg14AssetStrength,v=>bg14AssetStrength=v));
+ const msg=make('p');msg.setAttribute('role','status');const actions=make('div');actions.className='bg14-opening-actions';
+ if(typeof hostWindow.BG3LocalLibrary10Extra==='function'){
+  const call=async(event,mode)=>{
+   if(bg14AssetBusy)return;const idea=bg14AssetIdea.trim();if(!idea){msg.textContent='请先写下设计要求。';return;}
+   const before=JSON.stringify(f);let current=null;try{if(mode==='modify')current=bg14AssetDraft(f);}catch(e){msg.textContent=e.message;return;}
+   bg14AssetBusy=true;msg.textContent='正在生成预览…';
+   try{
+    const result=await hostWindow.BG3LocalLibrary10Extra(event,idea,'asset',{mode,strength:bg14AssetStrength,current});
+    if(!editor.isConnected||bg14AssetEditor!==f||JSON.stringify(f)!==before)return;
+    const value=result?.template;if(!value||value.kind!=='asset')throw Error('没有收到有效的资产草稿。');
+    bg14AssetEditor={...bg14AssetDraft(value),cost:f.cost};if(mode==='create'){bg14AssetRevision=null;bg14AssetEdit=-1;}
+    render();
+   }catch(e){msg.textContent='未完成设计；原草稿保留。'+e.message;}finally{bg14AssetBusy=false;}
+  };
+  ai.append(button('AI 设计',event=>call(event,'create')),button('AI 修改当前草稿',event=>call(event,'modify')));
+  editor.append(ai);
+ }
+ actions.append(button(bg14AssetEdit>=0?'确认修改本次资产':'加入本次角色',()=>{try{const a=bg14AssetDraft(f),next=[...(session.draft.assetDrafts??[])];if(bg14AssetEdit>=0)next[bg14AssetEdit]=a;else{if(next.length>=100)throw Error('单次最多添加100项资产。');next.push(a);}
+   bg14AssetEditor=bg14AssetBlank();bg14AssetEdit=-1;bg14AssetRevision=null;bg14AssetTab='owned';update({assetDrafts:next});
+ }catch(e){msg.textContent=e.message;}}));
+ if(api)actions.append(button('保存到本地库并收藏',()=>{try{const t=api.save({...bg14AssetDraft(f),...(bg14AssetRevision??{})});api.favorite(api.ref(t),true);bg14AssetRevision={id:t.id,version:t.version};msg.textContent='已保存并收藏 '+t.name+'；本次角色尚未分配。';render();}catch(e){msg.textContent=e.message;}}));
+ actions.append(button('清空草稿',()=>{bg14AssetEditor=bg14AssetBlank();bg14AssetEdit=-1;bg14AssetRevision=null;render();}));editor.append(actions,msg);
+}
+
+
 function createOpeningDraft(catalog) {
   return {
-    mode: catalog.originModes[0].id, origin: '', darkAttitude: catalog.darkUrgeAttitudes[1].id,
+    mode: catalog.originModes[0].id, origin: '', darkAttitude: catalog.darkUrgeAttitudes[1].id, gate5230:false,
     name: '', portraitDataUrl: '', race: '', subrace: '', racialCantripId: '', className: '', subclass: '', originSubclass: '', background: '',
     classSpecial: '', classLore: '', classExtra: '', wowRouteId:'', wowEarly:false, wowSpeciesChoice:wowOpeningSpeciesDefaults(),
     alignment: '', backgroundType: '', faith: defaultFaithId, customFaith: '', appearance: '', personality: '',
@@ -5127,7 +5617,7 @@ function createOpeningDraft(catalog) {
     skillQuotaMode:'strict', gold:catalog.equipment?.budgetModes.find(mode => mode.id === 'standard')?.startingGold ?? 35,
     abilityMode:'standard', bonusOne:'', bonusTwo:'',
     abilities: Object.fromEntries(abilityKeys.map((key, index) => [key, (catalog.rules?.abilities.standardArray ?? [15,14,13,12,10,8])[index]])),
-    skills: {}, spellIds: [], featIds: [], featChoices:{}, traitIds: [], gearIds: [], itemQuantities: {}, assetIds: [], act1AssetId:'',
+    skills: {}, spellIds: [], featIds: [], featChoices:{}, traitIds: [], gearIds: [], gearDraft:null, itemQuantities: {}, assetIds: [], act1AssetId:'', assetDrafts:[], assetTemplates:[], wealthRows:[],
     customSpells: [], customTraits: [], customGear: [], relations: [], locks: [], originEditable: false,
     injection: Object.fromEntries((catalog.injectionCategories ?? []).map(item => [item.id, item.defaultDirect])),
   };
@@ -5320,7 +5810,7 @@ function companionCopy(catalog) {
 }
 
 function createCompanionDraft(catalog, id) {
-  return { ...peopleDraft('companion', catalog), id, confirmed:false, setupStep:'identity',
+  return { ...peopleDraft('companion', catalog), id, confirmed:false, setupStep:'identity', gate5230:false,
     personality:'', background:'', backgroundType:'', subrace:'', gender:'', originScope:'faerun_original',
     classStyle:'', signatureGear:'', signatureMoves:'', locks:[], touched:[],
     isDarkUrge:false, tendency:defaultDarkUrgeCompanion(catalog).tendency,
@@ -5403,6 +5893,7 @@ function companionSetupIssues(person, draft, catalog) {
   require(person.race.trim() && (raceInfo?.name === person.race || person.legacyDurge), 'career', '请选择目录中的种族。');
   if(!person.legacyDurge) for(const message of openingAncestryIssues({...person.build,mode:'自建塔夫',race:person.race,subrace:person.subrace},catalog))require(false,'career',message);
   require(classInfo || (person.legacyDurge && person.className.trim()), 'career', '请选择目录中的职业。');
+  if(!person.legacyDurge)require(!bg10Gate(person.className,person.subclass,person.race,null,person.subrace,person.gate5230).blocked,'career','战狂道途须取得主持许可。');
   require(!b12RetiredMagus(person.className),'career',"魔剑士已停止用于新建角色和兼职。请另选职业；已建立的旧档不会改职。");
   require(!person.subclass || person.legacyDurge || wowOpeningRoute(person.build,person.className,person.subclass,catalog) || openingCompanionSubclasses(classInfo,rules).some(item=>item.name===person.subclass),
     'career', '该子职在当前职业的 1 级开局不可用。');
@@ -5429,6 +5920,7 @@ function companionBuildIssues(person, draft, catalog) {
   require(build.gearIds.every(id => catalog.equipment.weaponsAndArmor.some(item => item.id === id)) &&
     Object.entries(build.itemQuantities).every(([id, qty]) => Number.isInteger(qty) && qty >= 0 && qty <= 99 &&
       catalog.equipment.consumablesAndTools.some(item => item.id === id)), 'loadout', '请选择目录装备或道具，数量为 0～99。');
+  const gearIssue=openingGearIssue(build,catalog);require(!gearIssue,'loadout',gearIssue);
   require(buildBudget(build, catalog).remaining >= 0, 'loadout', '伙伴独立预算不足，请减少装备、道具或专长。');
   return issues;
 }
@@ -5485,6 +5977,7 @@ function validateDraft(draft, catalog, pendingForms = {}) {
   require((origin && !draft.originEditable) || draft.faith !== customFaithId || draft.customFaith.trim(),
     'persona', '请填写自定义信仰，或改选目录中的神祇。');
   require(className, 'character', '请选择或填写职业。');
+  if(!origin||draft.originEditable) require(!bg10Gate(className,subclass,race,null,draft.subrace,draft.gate5230).blocked,'character','战狂道途须取得主持许可。');
   require(!b12RetiredMagus(className),'character',"魔剑士已停止用于新建角色和兼职。请另选职业；已建立的旧档不会改职。");
   const lockedSpells = catalog.rules.spellsAndFeatures.filter(item => !openingSpellAllowed(item));
   require(!lockedSpells.some(item => draft.spellIds.includes(item.id) || draft.customSpells.some(spell => canonicalBg3Term(spell.name.trim()) === item.name)),
@@ -5541,7 +6034,14 @@ function validateDraft(draft, catalog, pendingForms = {}) {
   for (const message of openingAbilityIssues(draft, catalog)) require(false, 'abilities', message);
   require(draft.customGear.every(item => Number.isInteger(item.cost) && item.cost >= 0) &&
     Object.values(draft.itemQuantities).every(qty => Number.isInteger(qty) && qty >= 0),'gear','装备成本与道具数量须为非负整数。');
-  require(Number.isInteger(draft.gold) && draft.gold >= 0, 'gear', '金币必须是非负整数。');
+  require(Number.isSafeInteger(draft.gold) && draft.gold >= 0, 'wealth', '起始金币必须是非负整数。');
+  for(const row of draft.wealthRows??[])try{bg14WealthRow(row);}catch(e){require(false,'wealth',e.message);}
+  try{bg14OpeningAssetRows(draft);if(new Set((draft.assetTemplates??[]).map(x=>x.ref)).size!==(draft.assetTemplates??[]).length)throw Error('同一资产收藏不可重复分配。');}catch(e){require(false,'assets',e.message);}
+  require((draft.assetDrafts??[]).length<=100&&(draft.assetTemplates??[]).length<=100&&(draft.wealthRows??[]).length<=100,'assets','单次开局每类记录最多100项。');
+  const gearIssue=openingGearIssue(draft,catalog);require(!gearIssue,'gear',gearIssue,'gear');
+  {const used=new Set(),actors=[draft,...(draft.customCompanions??[]).filter(p=>p.confirmed&&!p.legacyParked&&p.build).map(p=>p.build)];
+   for(const a of actors)if(a.gearDraft){const lay=openingGearLayout(a,catalog);for(const id of [...Object.values(lay.slots),...lay.bag])if(openingGearItem(a,catalog,id)?.unique){require(!used.has(id),'gear','独特剧情装备不能在队伍中重复配置。');used.add(id);}}
+  }
   require(buildBudget(draft, catalog).remaining >= 0, 'origin', '开局预算为负，请调整选配或预算档位。','budget');
   for (const message of [...openingFeatIssues(draft, catalog),...openingTraitIssues(draft,catalog.rules)]) require(false, 'traits', message);
   for (const [id, step] of [['spell', 'spells'], ['trait', 'traits'], ['gear', 'gear'], ['companion', 'relations'], ['relation', 'relations']]) {
@@ -5615,6 +6115,7 @@ function buildOpeningMessage(draft, catalog, written = []) {
   return [
     '【我的角色与开局】',
     plan.assets.主角.资产.some(item => item.试用ID) && '【第一幕试用资产】' + draft.act1AssetId,
+    bg14WealthAssetsConfigured(draft) && '【开局资产与财富】以首楼写入的实际资产、行囊及存放财富为准。配置点不折算为金币。存放资金不计入随身GP；远方财物仅可在到达实际所在地且满足剧情条件后由主持裁定。原创资产不继承试用ID的固定效果，不重复发放收益。',
     `姓名：${name}`,
     ...[['主角',{...plan.base.主角,...plan.abilities_skills.主角,...plan.spells_features.主角,...plan.gear_items.主角}],...Object.entries(plan.companions_relations.同伴档案).filter(([,actor]) => actor.位置 === '在队')]
       .flatMap(([who,actor]) => {
@@ -5691,6 +6192,7 @@ function buildOpeningMessage(draft, catalog, written = []) {
     }),
     `【同伴初始位置】${JSON.stringify(positions)}`,
     catalog.uiCopy.companionEntranceRule,
+    '叙事操作边界：只有剧情确需玩家决定时再留决策点；不要让同伴承担固定每轮提问、重复导航或重复征询下一步的界面职能。',
     ...draft.relations.map(person => `人际：${person.name} · ${person.roleTitle} · ${person.location}`),
     written.length ? `【前端已直接写入】${written.map(id => labels.get(id) ?? '身份与起点').join('、')}` : '',
     sections.length ? '【待本轮 AI 润色并写入变量】\n' + sections.join('\n') : '',
@@ -5732,6 +6234,9 @@ function migrateOpeningDraft(old = {}, catalog) {
     if (fallback && typeof fallback === 'object') return [key, { ...fallback, ...value }];
     return [key, typeof value === typeof fallback ? value : fallback];
   }));
+  draft.assetDrafts=(draft.assetDrafts??[]).slice(0,100).filter(x=>x&&typeof x==='object').map(x=>bg14AssetDraft(x,false));
+  draft.assetTemplates=(draft.assetTemplates??[]).slice(0,100).map(bg14AssetPin).filter(x=>x.ref);
+  draft.wealthRows=(draft.wealthRows??[]).slice(0,100).filter(x=>x&&typeof x==='object').map(x=>bg14WealthRow(x,false));
   draft.customTraits = draft.customTraits.filter(item=>typeof item?.name === 'string' && item.name.trim())
     .map(({name,summary})=>({name:name.trim(),summary:typeof summary==='string' ? summary : ''}));
   draft.portraitDataUrl = cleanPortrait(draft.portraitDataUrl);
@@ -5904,12 +6409,23 @@ function createOpeningSession({ catalog, storage, chatKey, currentChatKey, readP
 
 
 const aiConfigKey = 'bg3-tabletop-mvu:ai-assist-config:v1';
+const extraApiPolicyKey='bg3-tabletop-mvu:extra-api-permissions:v1';
+const extraApiConfigEvent='bg3:extra-api-config-changed';
+const extraApiPolicyEvent='bg3:extra-api-policy-changed';
+function openingExtraAllowed(session,local,id) {
+  const parse=s=>{try{return JSON.parse(s?.getItem(extraApiPolicyKey)??'null')}catch{return null}};
+  return (parse(session)?.core?.[id]??parse(local)?.core?.[id])!==false;
+}
+function openingOrigin(value){
+  try{return new URL(value).origin}catch{return ''}
+}
 
 function normalizeApiEndpoint(baseUrl) {
   let url;
   try { url = new URL(baseUrl.trim()); } catch { throw new Error('请输入完整的 HTTP 或 HTTPS API 地址。'); }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-    throw new Error('API 地址仅支持 HTTP 或 HTTPS，地址中不能包含账号、密钥参数或片段。');
+  const loopback=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+  if ((url.protocol!=='https:'&&!(url.protocol==='http:'&&loopback)) || url.username || url.password || url.search || url.hash) {
+    throw new Error('远程 API 须使用 HTTPS；本机连接可用 HTTP。地址不能包含账号、参数或片段。');
   }
   const path = url.pathname.replace(/\/+$/, '') || '/v1';
   url.pathname = path.endsWith('/chat/completions') ? path : path + '/chat/completions';
@@ -6048,7 +6564,7 @@ const shortName = value => referenceText(value.replace(/[（(][A-Za-z][^）)]*[�
 function personaLoadout(draft, catalog, className, subclass, effects) {
   const { equipment } = catalog;
   const gear = equipment.weaponsAndArmor;
-  const { 穿戴, 关键物品 } = openingEquipment(startingInventory(draft,equipment),gear,draft.gearIds,{
+  const { 穿戴, 关键物品 } = openingGearWorn(draft,catalog,{
     职业等级:startingClassLevels(className,subclass), 六维属性:effects.abilities,
   });
   return {
@@ -6581,22 +7097,34 @@ function parseAndMergeAiSuggestion(rawText, draft, action, catalog, options = {}
 }
 
 function readAiConfig(session, local) {
-  const defaults = { mode: 'external_api', baseUrl: '', key: '', model: '', remember: false };
+  const defaults = { mode: 'external_api', baseUrl: '', key: '', model: '', remember: false, epoch:'' };
   try {
-    const stored = JSON.parse(local?.getItem(aiConfigKey) || session?.getItem(aiConfigKey) || 'null');
+    const stored = JSON.parse(session?.getItem(aiConfigKey) || local?.getItem(aiConfigKey) || 'null');
     if (!stored) return defaults;
     return { mode: stored.mode === 'tavern_raw' ? stored.mode : defaults.mode,
       baseUrl: String(stored.baseUrl ?? ''), key: String(stored.key ?? ''), model: String(stored.model ?? ''),
-      remember: stored.remember === true };
+      remember: stored.remember === true, epoch:typeof stored.epoch==='string'?stored.epoch:'' };
   } catch {
     return defaults;
   }
 }
 
 function writeAiConfig(config, session, local) {
-  local?.removeItem(aiConfigKey);
-  session?.removeItem(aiConfigKey);
-  if (config) (config.remember ? local : session)?.setItem(aiConfigKey, JSON.stringify(config));
+  const prior=readAiConfig(session,local);
+  if(config){
+    const changed=config.mode!==prior.mode||config.baseUrl!==prior.baseUrl||config.key!==prior.key;
+    config.epoch=!changed&&prior.epoch?prior.epoch:(hostWindow.crypto?.randomUUID?.()??(Date.now()+'-'+Math.random()));
+    const dst=config.remember?local:session, other=config.remember?session:local;
+    if(!dst)throw Error('浏览器存储不可用。');
+    dst.setItem(aiConfigKey,JSON.stringify(config));
+    other?.removeItem(aiConfigKey);
+  } else {
+    local?.removeItem(aiConfigKey);
+    session?.removeItem(aiConfigKey);
+    local?.removeItem(extraApiPolicyKey);
+    session?.removeItem(extraApiPolicyKey);
+  }
+  hostWindow.dispatchEvent(new hostWindow.Event(extraApiConfigEvent));
 }
 
 function redactAiKey(text, key) {
@@ -6811,6 +7339,9 @@ function structuredDraft(draft) {
     const value = draft[key];
     if (key === 'portraitDataUrl') return [key, cleanPortrait(value)];
     if (key === 'customCompanions') return [key, value.map(person => normalizeCompanionDraft(person,catalog))];
+    if (key === 'assetDrafts') return [key, (value??[]).slice(0,100).map(x=>bg14AssetDraft(x,false))];
+    if (key === 'assetTemplates') return [key, (value??[]).slice(0,100).map(bg14AssetPin).filter(x=>x.ref)];
+    if (key === 'wealthRows') return [key, (value??[]).slice(0,100).map(x=>bg14WealthRow(x,false))];
     if (Array.isArray(fallback)) {
       const fieldMap = {
         relations: peopleDraft('relation', catalog),
@@ -7540,17 +8071,173 @@ function renderGearSummaryBar(target, draft, gear, edit, companion) {
   target.append(bar);
 }
 
+const openingGearUiMemory=new Map();
+const openingGearVisuals=Object.freeze({
+  头部:'M4 14V9a8 8 0 0 1 16 0v5l-5 2v5H9v-5zM12 2v12M4 14h4m8 0h4',披风:'M8 4l4 3 4-3 5 17-9-3-9 3zM12 7v11',护甲:'M8 3l4 3 4-3 4 4-3 5v9H7v-9L4 7zM7 12h10M12 7v14',手套:'M5 10V5l3-1 1 5V2h3l1 6 1-5 3 1v6l2-2 2 2-3 9H9z',靴子:'M6 3h8v11l5 3 2 5H4v-7zM5 17h11',项链:'M4 3q0 11 8 15t8-15M12 14l3 4-3 4-3-4z',戒指1:'M7 17a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM7 8l5-5 5 5-5 4z',戒指2:'M7 17a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM7 8l5-5 5 5-5 4z',近战主手:'M4 20l4-4m-2-3 5 5M9 15L20 4l-1 7-8 8',近战副手:'M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM12 7v11M7 12h10',远程主手:'M5 3q19 9 0 18L5 3m0 9h15m-4-4 4 4-4 4',远程副手:'M5 3q19 9 0 18L5 3m0 9h15m-4-4 4 4-4 4',腰带:'M2 8h20v8H2zM8 7h8v10H8zM12 10v4',特殊饰品1:'M12 2l8 5v10l-8 5-8-5V7zM12 6l3 6-3 6-3-6z',特殊饰品2:'M12 2l8 5v10l-8 5-8-5V7zM12 6l3 6-3 6-3-6z',营地服装:'M5 4l4-2 3 3 3-3 4 2 3 7-5 1v10H7V12l-5-1z',营地鞋:'M4 10l8 4h5l4 8H3zM6 12l3-5m0 7 6-4',内衣:'M6 4l6 3 6-3 3 10-5 7-4-5-4 5-5-7z',bag:'M5 8h14l2 12H3zM9 8V5q3-5 6 0v3M3 12h18'
+});
+function renderOpeningGearRpg(target,draft,edit,companion,gearOwner){
+  const gear=catalog.equipment;
+  const model=openingGearDraft(draft,catalog);
+  const mem=openingGearUiMemory.get(gearOwner)||{slot:'',detail:'',q:'',rarity:'all',recommend:false,owned:false,category:'all',source:'all',training:'all',weaponFamily:'all',affordable:false,tab:'slots',showDetail:false,showLooks:false};
+  openingGearUiMemory.set(gearOwner,mem);
+  const S=make('section');S.className='bg3-rpg-gear';target.append(S);
+  const n=(tag,cls,txt)=>{const x=make(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=String(txt);return x;};
+  const b=(text,fn,cls)=>{const x=button(text,fn);if(cls)x.className=cls;return x;};
+  const icon=(k)=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',openingGearVisuals[k]||openingGearVisuals.bag);svg.append(path);return svg;};
+  const all=Object.keys(model.slots),stock=new Map(model.items.map(x=>[x.id,x]));
+  const item=id=>stock.get(id)||null;const name=id=>item(id)?.name||'空槽';
+  const quality=x=>x.rarity==='uncommon'?'精良':gear.rarities.find(r=>r.id===x.rarity)?.label||({common:'普通',uncommon:'精良',rare:'稀有',very_rare:'珍稀',legendary:'传奇',artifact:'神器',story:'剧情'})[x.rarity]||'未标品质';
+  const itemSlots=x=>Array.isArray(x?.slots)?x.slots:[];
+  const cost=x=>Number.isFinite(x?.cost)?x.cost+' 点':model.budgetMode==='free'&&!x?.unavailable?'自由房规':'未登记预算价';
+  const recommend=x=>!!x?.recommendedClasses?.includes(classShortName(companion?draft.className:describeOpening(draft,catalog).className));
+  const points=m=>m.budgetMode==='free'||!Number.isFinite(m.limit)?'自由预算':String(m.points??0)+' / '+m.limit+' 点';
+  const sign=x=>x==null?'待确认':x>=0?'+'+x:String(x);
+  const available=x=>x?.available!==false&&!x?.unavailable;
+  const lib=typeof openingGearLibrary==='function'?openingGearLibrary():null;
+  let modRefs=new Set();try{modRefs=new Set((hostWindow.BG3OpeningModEquipment?.()||[]).map(x=>typeof x==='string'?x:x.ref||x.id))}catch{}
+  const profile=model.actor?equipmentTraining(model.actor):null,meta=new Map();
+  for(const x of model.items){let trained='na',family='',magic=false;try{
+    const row=openingGearItem(draft,catalog,x.id)?.row,def=row&&gear13Core.resolveItem(row,gear.weaponsAndArmor),rule=row&&gear13Rule(row,model.actor);
+    family=def?.family||'';magic=!!(rule?.magic||gearRcTemplate(row)||x.magic||x.magical||x.tags?.some(t=>/魔法|附魔|秘法|法术/.test(t)));
+    if(profile&&row){const armor=protectiveTrainingType(gear13StockId(row))??(gear13Definition(row)?.armorType||def?.shield&&'盾牌');if(armor&&['轻甲','中甲','重甲','盾牌'].includes(armor))trained=profile.protection.has(armor)?'trained':profile.complete?'untrained':'unknown';else if(rule?.dice)trained=weaponTrainingStatus(model.actor,row,profile);}
+  }catch{}meta.set(x.id,{trained,family,magic});}
+  const sourceLabel=x=>x.source==='mod'||x.fromMod||modRefs.has(x.id)?'Mod 装备':x.source==='custom'?'自定义':x.source==='legacy'?'旧工坊':'本体装备';
+  const trainedLabel=x=>({trained:'已熟练',untrained:'未熟练',unknown:'熟练待确认',na:''})[meta.get(x.id)?.trained]||'';
+  
+  const status=n('p','rpg-gear-status');status.setAttribute('role','status');
+  function act(request){
+    try{const patch=openingGearSelect(draft,catalog,request);mem.detail=request.id||'';mem.showDetail=false;mem.tab='slots';edit(patch);}catch(e){status.textContent=String(e.message||e);}
+  }
+  const pageHead=n('header','rpg-gear-head');const title=n('div');title.append(n('small','rpg-kicker','剑湾 · 行囊与军备'),n('h3','','出发前的装备'));
+  const budget=n('div','rpg-budget');budget.append(n('small','','共享起始预算'),n('strong','',companion?'伙伴 · '+points(model):points(model)));
+  if(Number.isFinite(model.remaining))budget.append(n('span',model.remaining<0?'bad':'',model.remaining>=0?'剩余 '+model.remaining+' 点':'超出 '+(-model.remaining)+' 点'));
+  pageHead.append(title,budget);S.append(pageHead);
+  const nav=n('nav','rpg-mobile-tabs');for(const [k,label] of [['slots','穿戴'],['catalog','商城'],['bag','行囊'],['sets','配装'],...(typeof bg4RenderRecommendation==='function'?[['advice','人设推荐']]:[])]){const q=b(label,()=>{mem.tab=k;mem.showDetail=false;paintTabs()});q.dataset.tab=k;nav.append(q);}S.append(nav);
+  const body=n('div','rpg-gear-main');S.append(body);if(typeof bg4RenderRecommendation==='function'){const rec=n('section','rpg-sets');rec.dataset.panel='advice';bg4RenderRecommendation(rec,draft,edit,companion,gearOwner);body.append(rec);}
+  const left=n('section','rpg-gear-equip');left.dataset.panel='slots';const middle=n('section','rpg-gear-catalog');middle.dataset.panel='catalog';const right=n('section','rpg-gear-detail');right.dataset.panel='detail';const bag=n('section','rpg-gear-bag');bag.dataset.panel='bag';body.append(left,middle,right,bag);
+  const equipTitle=n('div','rpg-blockhead');equipTitle.append(n('h4','','当前穿戴'),n('small','','点击部位查看可用装备'));left.append(equipTitle);
+  const buildSlot=slot=>{
+    const id=model.slots[slot],x=item(id),c=b('',()=>{mem.slot=slot;mem.detail=id||'';mem.showDetail=!!id;mem.tab='catalog';paintSlots();paintFilters();paintList();paintDetail();paintTabs()},'rpg-slot');
+    c.dataset.slot=slot;c.dataset.quality=x?.rarity||'empty';c.setAttribute('aria-label',slot+'：'+name(id));c.replaceChildren(icon(slot),n('small','',slot),n('strong','',name(id)));
+    if(mem.slot===slot)c.setAttribute('aria-pressed','true');return c;
+  };
+  const slotsGrid=n('div','rpg-slot-grid');left.append(slotsGrid);
+  function paintSlots(){slotsGrid.replaceChildren();for(const slot of all.filter(x=>!['营地服装','营地鞋','内衣'].includes(x)))slotsGrid.append(buildSlot(slot));const looks=all.filter(x=>['营地服装','营地鞋','内衣'].includes(x));if(looks.length){const d=n('details','rpg-looks');d.open=mem.showLooks;d.ontoggle=()=>mem.showLooks=d.open;d.append(n('summary','','营地外观 · '+looks.length+' 槽'));const grid=n('div','rpg-slot-grid');for(const s of looks)grid.append(buildSlot(s));d.append(grid);slotsGrid.append(d);}}
+  paintSlots();
+  const stats=n('div','rpg-stats');const ac=n('div','rpg-ac');ac.append(icon('护甲'),n('strong','',model.ac??'—'),n('small','','护甲等级'));stats.append(ac);
+  const mini=n('div','rpg-attributes');for(const [k,v] of Object.entries(model.attributes||{}))mini.append(n('span','',k+' '+v));if(Object.keys(model.attributes||{}).length)stats.append(mini);
+  for(const atk of model.attacks||[]){const block=n('div','rpg-attack');block.append(n('small','',atk.slot+' · '+atk.name),n('strong','',atk.hit==null?'命中待确认':'命中 '+sign(atk.hit)),n('span','',atk.damage||''));stats.append(block)}
+  if(model.error)stats.append(n('small','rpg-warning',model.error));try{const risk=model.actor&&gearTrainingText(model.actor);if(risk)stats.append(n('small','rpg-warning',risk))}catch{}left.append(stats);
+  const filters=n('div','rpg-filters');const search=n('input','rpg-search');search.type='search';search.placeholder='搜索装备名称或效果';search.value=mem.q;search.setAttribute('aria-label','搜索全部装备');
+  search.oninput=()=>{mem.q=search.value;paintList()};filters.append(search);
+  const cat=n('div','rpg-categories');for(const [k,t] of [['all','全部'],['weapon','武器'],['armor','防具'],['trinket','饰品'],['unique','唯一／变形']]){
+    const c=b(t,()=>{mem.category=k;mem.slot='';paintSlots();paintFilters();paintList()});c.dataset.filter=k;cat.append(c)
+  }filters.append(cat);
+  const sourceRow=n('div','rpg-categories rpg-sourcefilters');for(const [k,t] of [['all','全部来源'],['recommend','职业推荐'],['basic','基础装备'],['magic','魔法装备'],['favorite','我的收藏'],['mod','已激活 Mod 装备']]){const c=b(t,()=>{mem.source=k;paintFilters();paintList()});c.dataset.sourcefilter=k;sourceRow.append(c)}filters.append(sourceRow);
+  const select=n('select');select.setAttribute('aria-label','装备品质');for(const [k,t] of [['all','全部品质'],...gear.rarities.map(r=>[r.id,r.label]),['artifact','神器']].filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i)){
+    const o=n('option','',t);o.value=k;select.append(o);
+  }select.value=mem.rarity;select.onchange=()=>{mem.rarity=select.value;paintList()};const line=n('div','rpg-filter-line');
+  const rec=b('职业推荐',()=>{mem.recommend=!mem.recommend;paintFilters();paintList()});const owned=b('已选／行囊',()=>{mem.owned=!mem.owned;paintFilters();paintList()});const trained=n('select');trained.setAttribute('aria-label','装备熟练筛选');for(const [k,t] of [['all','不限熟练'],['trained','已熟练'],['untrained','未熟练'],['unknown','待确认']]){const op=n('option','',t);op.value=k;trained.append(op)}trained.value=mem.training||'all';trained.onchange=()=>{mem.training=trained.value;paintList()};
+  const family=n('select');family.setAttribute('aria-label','武器类型筛选');for(const [k,t] of [['all','全部武器类型'],...[...new Set([...meta.values()].map(x=>x.family).filter(Boolean))].map(x=>[x,x])]){const op=n('option','',t);op.value=k;family.append(op)}family.value=mem.weaponFamily||'all';family.onchange=()=>{mem.weaponFamily=family.value;paintList()};
+  const affordable=b('预算可负担',()=>{mem.affordable=!mem.affordable;paintFilters();paintList()});line.append(select,trained,family,affordable,owned);filters.append(line);
+  const selectedSlot=n('div','rpg-selected-slot');filters.append(selectedSlot);
+  function paintFilters(){for(const c of cat.children)c.setAttribute('aria-pressed',String(mem.category===c.dataset.filter));for(const c of sourceRow.children)c.setAttribute('aria-pressed',String((mem.source||'all')===c.dataset.sourcefilter));affordable.setAttribute('aria-pressed',String(!!mem.affordable));owned.setAttribute('aria-pressed',String(mem.owned));selectedSlot.replaceChildren(n('small','',mem.slot?'正在筛选：'+mem.slot:'所有可用装备'));if(mem.slot)selectedSlot.append(b('清除部位筛选',()=>{mem.slot='';paintSlots();paintFilters();paintList()}));}
+  const list=n('div','rpg-catalog-list');const tally=n('small','rpg-total');middle.append(n('h4','','装备目录'),filters,tally,list);
+  const equipped=new Set(Object.values(model.slots).filter(Boolean)),carried=new Set(model.bag);
+  function matches(x){
+    const ss=itemSlots(x),info=meta.get(x.id)||{};
+    if(mem.source==='recommend'&&!recommend(x))return false;
+    if(mem.source==='basic'&&(x.source!=='stock'||info.magic||x.rarity!=='common'))return false;
+    if(mem.source==='magic'&&!info.magic)return false;
+    if(mem.source==='favorite'&&!lib?.isFavorite?.(x.id))return false;
+    if(mem.source==='mod'&&x.source!=='mod'&&!x.fromMod&&!modRefs.has(x.id))return false;
+    if(mem.training&&mem.training!=='all'&&info.trained!==mem.training)return false;
+    if(mem.weaponFamily&&mem.weaponFamily!=='all'&&info.family!==mem.weaponFamily)return false;
+    if(mem.affordable&&(!available(x)||Number.isFinite(model.remaining)&&(!Number.isFinite(x.cost)||x.cost>model.remaining)&&!equipped.has(x.id)&&!carried.has(x.id)))return false;
+    if(mem.slot&&!ss.includes(mem.slot))return false;
+    if(mem.rarity!=='all'&&x.rarity!==mem.rarity)return false;
+    if(mem.recommend&&!recommend(x)&&!equipped.has(x.id))return false;
+    if(mem.owned&&!equipped.has(x.id)&&!carried.has(x.id))return false;
+    if(mem.category==='weapon'&&!ss.some(s=>/^(近战|远程)/.test(s)))return false;
+    if(mem.category==='armor'&&!ss.some(s=>['护甲','头部','手套','靴子','披风'].includes(s)))return false;
+    if(mem.category==='trinket'&&!ss.some(s=>/戒指|项链|饰品|腰带/.test(s)))return false;
+    if(mem.category==='unique'&&!x.unique)return false;
+    const needle=mem.q.trim().toLowerCase();if(needle&&![x.name,x.summary,x.description,x.slot,...(x.tags||[]),playerBenefit(x)].filter(Boolean).join(' ').toLowerCase().includes(needle))return false;
+    return true;
+  }
+  function playerBenefit(x){try{return x.benefit||x.effectsText||x.source==='custom'&&x.description||playerItemBenefit(x)||x.summary||''}catch{return x.summary||x.description||''}}
+  function selectDetail(x){mem.detail=x.id;mem.showDetail=true;paintList();paintDetail();paintTabs();}
+  function paintList(){list.replaceChildren();const rows=model.items.filter(matches);tally.textContent=rows.length+' 项 · 选中装备可查看实际效果';for(const x of rows){
+    const card=b('',()=>selectDetail(x),'rpg-item');card.dataset.quality=x.rarity||'common';card.setAttribute('aria-label',x.name+' · '+quality(x)+' · '+cost(x));
+    if(mem.detail===x.id)card.setAttribute('aria-pressed','true');
+    const art=n('span','rpg-item-icon');art.append(icon(itemSlots(x)[0]||'bag'));const desc=n('span','rpg-item-name');desc.append(n('strong','',x.name),n('small','',quality(x)+' · '+(equipped.has(x.id)?'已穿戴':carried.has(x.id)?'行囊中':itemSlots(x).join('／')||'待确认')+(trainedLabel(x)?' · '+trainedLabel(x):'')));
+    const point=n('span','rpg-item-cost',cost(x));if(recommend(x))point.append(n('small','recommend','推荐'));if(x.unique)point.append(n('small','','唯一'));
+    card.replaceChildren(art,desc,point);list.append(card)
+  }if(!rows.length)list.append(n('p','rpg-empty',mem.source==='mod'?'当前未检测到已激活 Mod 提供的装备。':mem.source==='favorite'?'尚无匹配的已收藏装备模板。':'该筛选下暂无装备。'))}
+  paintFilters();paintList();
+  const bagHead=n('div','rpg-blockhead');bagHead.append(n('h4','','行囊'),n('small','',model.bag.length+' 件未穿戴'));bag.append(bagHead);
+  for(const id of model.bag){const x=item(id);if(!x)continue;const r=n('div','rpg-bag-row');r.append(b(x.name,()=>selectDetail(x)),b('移除',()=>act({slot:'bag',id,remove:true}),'rpg-quiet'));bag.append(r)}
+  if(!model.bag.length)bag.append(n('small','rpg-empty','没有额外携带的装备。'));
+  function statCompare(a,z){const v=n('div','rpg-compare');const row=(label,before,after)=>{const r=n('div');r.append(n('small','',label),n('span','',String(before??'—')),n('span','rpg-arrow','→'),n('strong','',String(after??'—')));v.append(r);};
+    row('护甲等级',a.ac,z.ac);
+    for(const k of new Set([...Object.keys(a.attributes||{}),...Object.keys(z.attributes||{})]))if(a.attributes?.[k]!==z.attributes?.[k])row(k,a.attributes?.[k],z.attributes?.[k]);
+    for(const slot of new Set([...(a.attacks||[]).map(x=>x.slot),...(z.attacks||[]).map(x=>x.slot)])){
+      const o=a.attacks?.find(x=>x.slot===slot),q=z.attacks?.find(x=>x.slot===slot);
+      if(o?.hit!==q?.hit||o?.damage!==q?.damage||o?.name!==q?.name){row(slot+'命中',o?sign(o.hit):'—',q?sign(q.hit):'—');row(slot+'伤害',o?.damage,q?.damage);}
+      if(q?.training==='untrained'||q?.training==='unknown')v.append(n('small','rpg-warning',q.training==='untrained'?'未熟练：实际命中不包含熟练加值。':'熟练待确认：不假定命中加值。'))
+    }
+    if(Number.isFinite(a.remaining)&&Number.isFinite(z.remaining))row('剩余预算',a.remaining+' 点',z.remaining+' 点');return v;
+  }
+  function paintDetail(){
+    right.replaceChildren();const close=b('关闭详情',()=>{mem.showDetail=false;paintTabs()},'rpg-mobile-close');right.append(close);
+    const x=item(mem.detail);if(!x){right.append(n('h4','','装备查阅'),n('p','rpg-empty','选中已穿戴部位或目录中的物品，查看详情、预算和换装前后差异。'));return}
+    const top=n('div','rpg-detail-top');top.dataset.quality=x.rarity||'common';const art=n('span','rpg-detail-icon');art.append(icon(itemSlots(x)[0]||'bag'));const txt=n('div');txt.append(n('h4','',x.name),n('small','',quality(x)+' · '+cost(x)+' · '+sourceLabel(x)+(trainedLabel(x)?' · '+trainedLabel(x):'')));top.append(art,txt);right.append(top,n('p','',x.summary||x.description||''),
+      n('p','rpg-benefit',playerBenefit(x)));
+    if(x.unique)right.append(n('small','rpg-warning','唯一或特殊装备 · 采用已有正式物品记录，不生成额外效果。'));
+    if(x.unavailable||x.available===false)right.append(n('p','rpg-warning',typeof x.unavailable==='string'?x.unavailable:'当前预算模式不可选。'));
+    if(x.source==='custom'&&x.cost===null&&model.budgetMode!=='free'){const input=n('input');input.type='number';input.min='0';input.max='999';input.placeholder='预算点数';input.setAttribute('aria-label','自定义装备预算价');right.append(input,b('确认预算价格',()=>{try{if(input.value.trim()==='')throw Error('请明确填写预算价（可为 0）');const price=Number(input.value);edit(openingGearSelect(draft,catalog,{id:x.id,price}));}catch(e){status.textContent=e.message}}));}
+    const choices=n('div','rpg-detail-options');const valid=itemSlots(x).filter(s=>all.includes(s));const initial=valid.includes(mem.slot)?mem.slot:valid.find(s=>model.slots[s]===x.id)||valid.find(s=>!model.slots[s])||valid[0]||'bag';
+    const pick=n('select');pick.setAttribute('aria-label','选择穿戴部位');for(const s of [...valid,'bag']){const op=n('option','',s==='bag'?'放入行囊':s);op.value=s;pick.append(op)}pick.value=initial;choices.append(pick);right.append(choices);
+    const preview=n('div','rpg-preview');right.append(preview);
+    function canSelect(){
+      preview.replaceChildren();
+      if(!available(x)){preview.append(n('small','rpg-warning','当前不可选择。'));return;}
+      const slot=pick.value,already=slot==='bag'?carried.has(x.id):model.slots[slot]===x.id;
+      try{
+        if(already){preview.append(n('p','','已在该位置。'),b(slot==='bag'?'从行囊移除':'卸下到行囊',()=>act(slot==='bag'?{slot,id:x.id,remove:true}:{slot,id:null}),'rpg-quiet'));if(slot!=='bag')preview.append(b('移除该物品',()=>act({slot,id:x.id,remove:true}),'rpg-quiet'));return;}
+        const patch=openingGearSelect(draft,catalog,{slot,id:x.id}),next=openingGearDraft({...draft,...patch},catalog);
+        if(next.error)throw Error(next.error);preview.append(n('h5','','更换预览'),statCompare(model,next));try{const risk=next.actor&&gearTrainingText(next.actor);if(risk)preview.append(n('small','rpg-warning',risk))}catch{}
+        const displaced=Object.entries(model.slots).filter(([s,id])=>id&&next.slots[s]!==id&&id!==x.id);
+        if(displaced.length)preview.append(n('small','rpg-warning',displaced.map(([s,id])=>s+'：'+name(id)+' → 行囊').join('；')));
+        if(Number.isFinite(next.remaining)&&next.remaining<0){preview.append(n('small','rpg-warning','超过共享预算 '+(-next.remaining)+' 点。'));}
+        preview.append(b(slot==='bag'?'加入行囊':'确认穿戴',()=>act({slot,id:x.id}),'rpg-primary'));
+      }catch(e){preview.append(n('small','rpg-warning',String(e.message||e)))}
+    }pick.onchange=canSelect;canSelect();
+  }
+  function paintTabs(){S.dataset.tab=mem.tab;S.dataset.detail=String(mem.showDetail);for(const c of nav.children)c.setAttribute('aria-pressed',String(c.dataset.tab===mem.tab));}
+  paintDetail();paintTabs();
+  const sets=n('section','rpg-sets');sets.dataset.panel='sets';sets.append(n('h4','','装备方案'));const nme=n('input');nme.placeholder='方案名称';nme.setAttribute('aria-label','装备方案名称');
+  if(typeof bg4RecommendLoadout==='function'){const row=n('div','rpg-setrow'),style=n('select');style.setAttribute('aria-label','配装战斗风格');
+    for(const name of ['自动','前线','远程','施法','均衡']){const option=n('option','',name);option.value=name;style.append(option);}
+    row.append(style,b('一键推荐配装',()=>{try{edit(bg4RecommendLoadout(draft,catalog,style.value));}catch(e){status.textContent=e.message;}}));sets.append(row,n('small','','按职业熟练、属性和战斗风格填补空槽；保留已选装备及金币。'));}
+  if(typeof openingGearSaveSet==='function'){const r=n('div','rpg-setrow');r.append(nme,b('保存当前方案',()=>{try{if(!nme.value.trim())throw Error('请输入方案名称');openingGearSaveSet(draft,catalog,nme.value.trim());render();}catch(e){status.textContent=e.message}}));sets.append(r)}
+  if(typeof openingGearApplySet==='function')for(const t of model.setTemplates||[]){const r=n('div','rpg-setrow');r.append(n('span','',t.name),b('应用',()=>{try{edit(openingGearApplySet(draft,catalog,t.ref||t.id))}catch(e){status.textContent=e.message}}));sets.append(r)}
+  body.append(sets);S.append(status);
+}
+
 function renderGearV5(target, draft, edit = update, companion = false, gearOwner = '主角') {
   const gear = catalog.equipment;
-  if (!companion) target.append(numberField('起始金币（GP）', 'gold', draft.gold, gold => edit({ gold }), 0));
-  renderGearSummaryBar(target, draft, gear, edit, companion);
-  if(!companion)gear13OpeningShowTraining(target,'gear13-opening-training',draft,catalog);
-  const tabs = [[0,'武器、护甲与饰品'],[1,'药水、卷轴与道具'],[2,'剑湾实用资产（免费 0～1 项）'],[3,'自定义工坊']];
+  if(!companion&&gearTab===2)gearTab=0;
+  const rpgTab=companion?companionGearTab:gearTab;
+  if(rpgTab!==0)renderGearSummaryBar(target, draft, gear, edit, companion);
+  if(!companion){if(rpgTab===0){const training=make('details');training.className='loadout-preview';training.append(make('summary','查看武器、防具熟练来源'));gear13OpeningShowTraining(training,'gear13-opening-training',draft,catalog);target.append(training);}else gear13OpeningShowTraining(target,'gear13-opening-training',draft,catalog);}
+  const tabs = [[0,'装备与商城'],[1,'消耗品与工具'],[3,'传统自定义工坊']];
   const activeTab = companion ? companionGearTab : gearTab;
-  subTabs(target, companion ? [tabs[0],tabs[1],tabs[3]] : tabs, activeTab, tab => {
+  subTabs(target, tabs, activeTab, tab => {
     if (companion) companionGearTab = tab; else gearTab = tab;
     gearSubFilter = 'all'; gearSearch = ''; render();
   });
+  if(activeTab===0&&typeof openingGearDraft==='function'&&typeof openingGearSelect==='function'){renderOpeningGearRpg(target,draft,edit,companion,gearOwner);return;}
   if (activeTab === 2) {
     target.append(make('p','可免费选择 1 项开局资产，进入第一幕后生效。'),
       choiceGroup('第一幕随身门路与战备底牌','act1AssetId',[
@@ -7565,11 +8252,11 @@ function renderGearV5(target, draft, edit = update, companion = false, gearOwner
     for(const [index,item] of draft.customGear.entries())if(item.kind==='asset'){
       const row=entryCard(target,{title:item.name,detail:[item.type,item.location,item.status,item.summary].filter(Boolean)});row.append(button('移除',()=>edit({customGear:draft.customGear.filter((_,i)=>i!==index)})));
     }
-    staged(target, '普通道具与剑湾实用资产', '添加物件', 'gear',
+    staged(target, '普通自定义道具', '添加物件', 'gear',
       { name:'名称', kind:'记录到', type:'资产类型', rarity:'稀有度', cost:'预算消耗', location:'所在地', status:'状态', summary:'备注' },
       value => edit({ customGear:[...draft.customGear, {...value,equipmentType:''}] }),
       { initial: { name:'', kind:'item', equipmentType:'', type:'自定义', rarity:'common', cost:0, location:'', status:'', summary:'' },
-        chooseFields: { kind:[{ id:'item',label:'普通道具' },{ id:'asset',label:'资产' }], rarity:gear.rarities },
+        chooseFields: { kind:[{ id:'item',label:'普通道具' }], rarity:gear.rarities },
         showField: (field, form) => !['type','location','status'].includes(field) || form.kind === 'asset' });
     return;
   }
@@ -7786,6 +8473,8 @@ function renderRelationsV5(target, draft) {
 function previewDirect(draft) {
   if(!hasMvu())return [];
   return [...new Set(['base',...catalog.injectionCategories.filter(item=>draft.injection[item.id]).map(item=>item.id),
+    ...(draft.gearDraft?['gear_items']:[]),...(draft.customCompanions.some(p=>p.confirmed&&!p.legacyParked&&p.build?.gearDraft)?['companions_relations']:[]),
+    ...(bg14WealthAssetsConfigured(draft)?['gear_items','assets']:[]),
     ...(draft.customGear.some(r=>r.slot)?['gear_items']:[]),
     ...(wowOpeningNeedsSkillWrite(draft,describeOpening(draft,catalog).race)?['abilities_skills']:[]),
     ...(draft.customCompanions.some(p=>p.build?.customGear?.some(r=>r.slot)||(!p.legacyDurge&&wowOpeningRoute(p.build,p.className,p.subclass,catalog))||(!p.legacyDurge&&wowOpeningNeedsCompanionWrite(p)))?['companions_relations']:[])])];
@@ -7813,13 +8502,138 @@ function positionProblem(problem) {
   openOverlay('problem-panel');
 }
 
+function openingTemplateLibrary(){try{return hostWindow.BG3LocalLibrary10??globalThis.BG3LocalLibrary10??null;}catch{return null;}}
+function openingFavoriteOwners(draft){return ['主角',...(draft.customCompanions??[]).filter(x=>x.confirmed&&!x.legacyParked&&x.name?.trim()).map(x=>x.name.trim())];}
+function openingFavoriteCategories(starting){return starting.flatMap(r=>r.owner==='主角'?(r.kind==='gear'?['gear_items']:['spells_features']):['companions_relations']);}
+function openingFavoriteRoster(state){return {...state.同伴档案,主角:state.主角};}
+function openingFavoriteApply(state,starting,draft,catalog,api){
+ const owners=new Set(openingFavoriteOwners(draft)),gear=catalog.equipment.weaponsAndArmor;
+ const touched=new Set(),expected=[],replaced=[],seen=new Set();
+ let roster=openingFavoriteRoster(state);
+ for(const choice of starting){
+  const {ref,owner}=choice,token=JSON.stringify([owner,ref]);if(seen.has(token))throw Error('同一收藏只能为该角色添加一次');seen.add(token);
+  if(!owners.has(owner)||!Object.hasOwn(roster,owner)||!roster[owner])throw Error('收藏授予角色尚未确认');
+  const t=api.get(ref);if(!t||t.kind!==choice.kind)throw Error('收藏版本不再可用');
+  touched.add(owner);const a=roster[owner];
+  if(t.kind==='skill'){roster={...roster,[owner]:api.grantSkill(a,ref)};expected.push({owner,ref,kind:'skill',name:t.name});continue;}
+  const row=api.gearRow(t);
+  roster={...roster,[owner]:{...a,关键物品:[...(a.关键物品??[]),row]}};
+  if(choice.wear){
+    if(!gear13Core.allowedSlots(row,gear).includes(t.slot))throw Error(t.name+' 不能穿戴在 '+t.slot+'；请选择放入背包');
+    const prior=roster[owner],oldWorn=prior.穿戴??{};
+    const next=gear13Core.transactEquipment(roster,{op:'equip',owner,slot:t.slot,instanceId:row.实例ID},{catalog:gear});
+    for(const [slot,item] of Object.entries(oldWorn))if(item?.名称&&(!next[owner].穿戴?.[slot]||(item.实例ID?next[owner].穿戴[slot].实例ID!==item.实例ID:next[owner].穿戴[slot].名称!==item.名称))){
+      const label=owner+' · '+slot+'：'+item.名称+' → 背包';
+      // Replacing a previously selected favorite makes the selection ambiguous: require correction.
+      if(expected.some(e=>e.owner===owner&&e.wear&&e.ref===item.实例ID))throw Error(t.name+' 与已选择的 '+item.名称+' 冲突；请选择其中一件放入背包');
+      replaced.push(label);
+    }
+    roster=next;
+  }
+  expected.push({owner,ref:row.实例ID,kind:'gear',name:t.name,wear:choice.wear===true,slot:t.slot});
+ }
+ for(const owner of touched){
+  let a=roster[owner];
+  if(starting.some(x=>x.owner===owner&&x.kind==='gear'&&x.wear)){
+    // Recompute from confirmed opening base. Effective ability bonuses remain derived, not baked into six base scores.
+    a={...a,护甲等级:openingWornAc(a,gear)};
+  }
+  roster={...roster,[owner]:api.pools(a)};
+ }
+ const next={...state,主角:roster.主角,同伴档案:{...state.同伴档案}};
+ for(const owner of touched)if(owner!=='主角')next.同伴档案[owner]=roster[owner];
+ return {state:next,expected,touched,replaced};
+}
+function openingFavoriteMatches(written,result,catalog){
+ const roster=openingFavoriteRoster(written??{}),planned=openingFavoriteRoster(result.state);
+ const gear=catalog.equipment.weaponsAndArmor;
+ for(const row of result.expected){
+  const a=roster[row.owner];if(!a)return false;
+  if(row.kind==='skill'){if(!a.已掌握法术与特性?.includes(row.ref))return false;}
+  else if(row.wear){if(a.穿戴?.[row.slot]?.实例ID!==row.ref)return false;}
+  else if(!a.关键物品?.some(x=>x.实例ID===row.ref))return false;
+ }
+ for(const owner of result.touched){
+  const actual=roster[owner],expected=planned[owner];if(!actual)return false;
+  const compareRows=a=>[...Object.entries(a.穿戴??{}).filter(([,r])=>r?.实例ID).map(([s,r])=>s+':'+r.实例ID),...(a.关键物品??[]).filter(r=>r?.实例ID).map(r=>'bag:'+r.实例ID)].sort().join('|');
+  if(compareRows(actual)!==compareRows(expected)||actual.护甲等级!==expected.护甲等级||
+    openingWornAc(actual,gear)!==openingWornAc(expected,gear)||
+    !gear13Abilities.every(k=>gear13AbilityValue(actual,k)===gear13AbilityValue(expected,k)))return false;
+  for(const [key,pool] of Object.entries(expected.职业资源??{}))if(key.startsWith('bg3-custom:')){
+    const got=actual.职业资源?.[key];
+    if(!got||got.上限!==pool.上限||got.剩余!==pool.剩余||got.恢复!==pool.恢复)return false;
+  }
+ }
+ return true;
+}
+function openingFavoritePreview(starting){
+ if(!hasMvu()||!openingIsCurrent())throw Error('首楼变量尚未就绪');
+ const draft=session.draft,base=envMvu().getMvuData({type:'message',message_id:0})?.stat_data;
+ if(!base)throw Error('首楼变量尚未就绪');
+ const plan=openingWritePlan(draft,catalog,describeOpening(draft,catalog));
+ const cats=[...new Set([...previewDirect(draft),...openingFavoriteCategories(starting)])];
+ const merged=cats.reduce((state,id)=>mergeOpeningState(state,plan[id]),base);return openingFavoriteApply(openingGearRequiresDirect(draft)?openingGearFinalize(merged,plan,draft):merged,starting,draft,catalog,openingTemplateLibrary());
+}
+function renderStartingTemplates(){
+ document.getElementById('bg3-starting-templates')?.remove();const api=openingTemplateLibrary();if(!api||!launch)return;
+ const block=make('details');block.id='bg3-starting-templates';block.className='inline-ai-box';
+ block.append(make('summary','我的收藏 · 起始技能与装备'),make('p','选择收藏后，可批量分配给主角或已确认的原创伙伴。正式开局前不会写入变量。'));
+ const owner=make('select');owner.setAttribute('aria-label','分配给');for(const name of openingFavoriteOwners(session.draft)){const x=make('option',name);x.value=name;owner.append(x);}
+ const kindBar=make('div'),tools=make('div'),list=make('div'),summary=make('div'),feedback=make('p');feedback.setAttribute('role','status');
+ let kind='skill',filter='favorites';const selected=new Set();
+ const query=make('input');query.type='search';query.placeholder='搜索名称或效果';query.setAttribute('aria-label','搜索我的收藏');
+ const scope=make('select');for(const [v,n] of [['favorites','我的收藏'],['all','全部自定义模板']]){const o=make('option',n);o.value=v;scope.append(o);}
+ const destination=make('select');destination.setAttribute('aria-label','装备分配方式');for(const [v,n] of [['bag','放入背包'],['wear','直接穿戴（替换装备放回背包）']]){const o=make('option',n);o.value=v;destination.append(o);}
+ const tabs=['skill','gear'].map(k=>button(k==='skill'?'技能收藏':'装备收藏',()=>{kind=k;selected.clear();renderList();}));
+ const add=button('添加所选收藏',()=>{
+  const additions=[...selected].filter(ref=>!launch.starting.some(x=>x.ref===ref&&x.owner===owner.value)).map(ref=>({ref,owner:owner.value,kind,wear:kind==='gear'&&destination.value==='wear'}));
+  if(launch.starting.length+additions.length>64){feedback.textContent='每次开局最多添加64项收藏。';return;}
+  launch.starting.push(...additions);selected.clear();renderList();renderSummary();
+ });
+ function renderList(){
+  tabs.forEach((tab,index)=>tab.setAttribute('aria-pressed',String((index===0?'skill':'gear')===kind)));
+  destination.hidden=kind!=='gear';
+  const rows=(filter==='favorites'?(api.favorites?.(kind)??[]):api.list(kind)).filter(t=>t?.kind===kind);
+  const fresh=new Set(rows.map(t=>api.ref(t)));for(const r of selected)if(!fresh.has(r))selected.delete(r);
+  list.replaceChildren(); const q=query.value.trim().toLowerCase();
+  const matched=rows.filter(t=>(t.name+' '+api.description(t)).toLowerCase().includes(q));
+  for(const t of matched){const r=api.ref(t),label=make('label'),box=make('input');box.type='checkbox';box.checked=selected.has(r);box.setAttribute('aria-label',t.name);
+    on(box,'change',()=>{if(box.checked)selected.add(r);else selected.delete(r);add.textContent='添加所选收藏 ('+selected.size+')';});
+    const span=make('span',t.name+' · '+api.description(t));label.append(box,span);label.style.cssText='display:flex;gap:.5rem;align-items:center;padding:.4rem';list.append(label);}
+  if(!matched.length)list.append(make('p',q?'没有匹配结果':filter==='favorites'?'尚无此类收藏。可先到双库收藏模板，或选择全部自定义模板。':'尚无此类模板。'));
+  add.textContent='添加所选收藏 ('+selected.size+')';
+ }
+ function renderSummary(){
+  summary.replaceChildren(make('h4','待分配清单'));feedback.textContent='';
+  for(const r of launch.starting){
+    const t=api.get(r.ref),row=make('div');row.append(make('span',r.owner+' · '+(t?.name??'失效模板')+' · '+(r.kind==='skill'?'习得':r.wear?'直接穿戴':'背包')));
+    if(r.kind==='gear')row.append(button(r.wear?'改为背包':'改为穿戴',()=>{r.wear=!r.wear;renderSummary();}));
+    row.append(button('移除',()=>{launch.starting=launch.starting.filter(x=>x!==r);renderSummary();}));summary.append(row);
+  }
+  if(!launch.starting.length){summary.append(make('p','尚未分配收藏。'));return;}
+  summary.append(button('取消全部分配',()=>{launch.starting=[];selected.clear();renderList();renderSummary();}));
+  try{
+   const result=openingFavoritePreview(launch.starting);
+   for(const text of result.replaced)summary.append(make('p','将替换：'+text));
+   for(const name of result.touched){const a=openingFavoriteRoster(result.state)[name];
+    if(launch.starting.some(r=>r.owner===name&&r.kind==='gear'&&r.wear)){
+      const changes=gear13Abilities.filter(k=>gear13AbilityValue(a,k)!==a.六维属性?.[k]).map(k=>k+' '+a.六维属性[k]+'→'+gear13AbilityValue(a,k));
+      summary.append(make('p',name+' · 穿戴后 AC '+a.护甲等级+(changes.length?' · '+changes.join('、'):'')));
+    }
+   }
+  }catch(err){feedback.textContent=String(err?.message??'收藏预览失败')+'。请调整选择后再确认。';}
+ }
+ on(query,'input',renderList);on(scope,'change',()=>{filter=scope.value;selected.clear();renderList();});
+ kindBar.append(...tabs);tools.append(owner,query,scope,destination);list.style.cssText='max-height:14rem;overflow-y:auto';
+ block.append(kindBar,tools,list,add,summary,feedback);renderList();renderSummary();el('launch-edit').closest('label')?.after(block);
+}
 function prepareLaunch(mode) {
   if (openingMvuLaunchBlocked()) return;
   const problem = validateDraft(session.draft,catalog,unfinishedForms())[0];
   if (problem) { positionProblem(problem); return; }
   const direct = previewDirect(session.draft);
-  launch = { mode, direct, preview:buildOpeningMessage(session.draft,catalog,direct) };
-  el('launch-edit').value = launch.preview;
+  launch = { mode, direct, starting:[], preview:buildOpeningMessage(session.draft,catalog,direct) };
+  el('launch-edit').value = launch.preview;renderStartingTemplates();
   openOverlay('launch-panel');
 }
 async function finishLaunch() {
@@ -7869,6 +8683,7 @@ function mountV5() {
     if (validateDraft(session.draft,catalog,unfinishedForms()).length) return prepareLaunch(launch.mode);
     const edited = el('launch-edit').value.trim();
     if (!edited) { setText('launch-feedback','开局消息不能为空。'); return; }
+    if(launch.starting.length)try{openingFavoritePreview(launch.starting);}catch(err){setText('launch-feedback',String(err?.message??'收藏预览失败')+'。请调整收藏分配后重试。');return;}
     setText('launch-feedback','');
     launch.message = edited;
     closeOverlay('launch-panel');
@@ -8230,7 +9045,7 @@ function renderCompanionEditor(target, draft, person) {
   const editBuild = (fields, redraw = true) => {
     const latest = current();
     if (!latest) return;
-    patchCompanion(person.id, { build:{ ...latest.build,...fields }, confirmed:false,
+    patchCompanion(person.id, { build:{ ...latest.build,...fields, ...(Object.hasOwn(fields,"gearIds")&&!Object.hasOwn(fields,"gearDraft")?{gearDraft:null}:{}) }, confirmed:false,
       touched:[...new Set([...latest.touched,...Object.keys(fields)])] }, redraw);
   };
   const textField = (key, multiline = false) => {
@@ -8304,6 +9119,7 @@ function renderCompanionEditor(target, draft, person) {
     textField('classStyle'));
     if(!person.legacyDurge){renderOpeningRacialCantrip(fields,'companion-racial-cantrip',build,catalog,editBuild);wowOpeningSpeciesPicker(fields,build,person.race,person.subrace,editBuild,person.id);}
     gear13OpeningShowTraining(fields,'gear13-companion-ancestry-training',build,catalog,{person,raceOnly:true});
+    if(!person.legacyDurge)bg10OpeningGateCard(fields,person.className,person.subclass,person.race,person.subrace,person.gate5230,value=>edit({gate5230:value}));
     const req=catalog.rules.subclassRequirements?.[classShortName(person.className)];
     const unlock = (req&&Object.hasOwn(req,person.subclass)?req[person.subclass]?.[1]:undefined)??catalog.rules.classProgression[classShortName(person.className)]?.subclassLevel;
     if (unlock > 1) body.append(make('p',`该职业在 ${unlock} 级通过升级工坊选择子职。`));
@@ -8453,7 +9269,7 @@ function formatLaunchMessage(draft,message,preview,direct,written) {
   return [message.replace(markers,'').trim(),revised].filter(Boolean).join('\n\n');
 }
 
-async function injectOpening(draft) {
+async function injectOpening(draft,starting=[]) {
   const scope = { type:'message', message_id:0 };
   if (!hasMvu() && typeof globalThis.waitGlobalInitialized === 'function') {
     let timeout;
@@ -8462,13 +9278,13 @@ async function injectOpening(draft) {
     finally { clearTimeout(timeout); }
   }
   if (!hasMvu() || !openingIsCurrent()) return { written:[] };
-  const mvu = envMvu();
+  const mvu = envMvu();let openingTemplateBefore=null,openingTemplateWrote=false;
   try {
-    const before = mvu.getMvuData(scope);
+    const before = mvu.getMvuData(scope);openingTemplateBefore=before;
     if (!before?.stat_data) return { written:[] };
     const plan = openingWritePlan(draft,catalog,describeOpening(draft,catalog));
-    const written = previewDirect(draft);
-    const stat_data = written.reduce((state, id) => mergeOpeningState(state,plan[id]),before.stat_data);
+    const written = [...new Set([...previewDirect(draft),...openingFavoriteCategories(starting)])];
+    let stat_data = written.reduce((state, id) => mergeOpeningState(state,plan[id]),before.stat_data);
     const ancestryRows=plan.spells_features.主角.能力来源.entries.filter(row=>row.id==='race:high-elf-cantrip');
     if(ancestryRows.length&&!written.includes('spells_features')){
       const actor=stat_data.主角,old=actor.能力来源;
@@ -8483,7 +9299,30 @@ async function injectOpening(draft) {
         value:old[name], enumerable:true, writable:true, configurable:true,
       });
     }
-    await mvu.replaceMvuData({ ...before, stat_data },scope);
+    
+    if(openingGearRequiresDirect(draft))stat_data=openingGearFinalize(stat_data,plan,draft);
+    const api=openingTemplateLibrary();
+    let favoriteResult=null;
+    if(starting.length){
+      if(!api||!openingIsCurrent())throw Error('收藏服务不可用');
+      favoriteResult=openingFavoriteApply(stat_data,starting,draft,catalog,api);
+      stat_data=favoriteResult.state;
+    }
+    if(!openingIsCurrent())return {written:[],startingFailed:starting.length>0};
+    openingTemplateWrote=starting.length>0||openingGearRequiresDirect(draft)||bg14WealthAssetsConfigured(draft);await mvu.replaceMvuData({ ...before, stat_data },scope);
+    if(bg14WealthAssetsConfigured(draft)){
+      const actual=mvu.getMvuData(scope)?.stat_data?.主角;
+      if(!openingIsCurrent()||!bg14AssetWealthEqual(actual,stat_data.主角,draft)){
+        if(openingIsCurrent())await mvu.replaceMvuData(before,scope);
+        return {written:[],startingFailed:true};
+      }
+    }
+    if(favoriteResult){const check=mvu.getMvuData(scope)?.stat_data;
+      if(!openingIsCurrent()||!openingFavoriteMatches(check,favoriteResult,catalog)){
+        if(openingIsCurrent())await mvu.replaceMvuData(before,scope);
+        return {written:[],startingFailed:true};
+      }
+    }
     const fields = ['跑团特质','风味标签'].filter(field=>written.includes('base') && plan.base.主角[field]?.length);
     if (fields.length||ancestryRows.length) {
       const saved = mvu.getMvuData(scope)?.stat_data?.主角;
@@ -8494,22 +9333,22 @@ async function injectOpening(draft) {
         return { written:[] };
       }
     }
-    const gearExpected=written.includes('gear_items')&&draft.customGear.some(item=>item.slot);
-    const companionGearNames=new Set(written.includes('companions_relations')?draft.customCompanions.filter(item=>item.build?.customGear?.some(r=>r.slot)).map(item=>item.name.trim()):[]);
+    const gearExpected=written.includes('gear_items')&&(draft.gearDraft||draft.customGear.some(item=>item.slot));
+    const companionGearNames=new Set(written.includes('companions_relations')?draft.customCompanions.filter(item=>item.build?.gearDraft||item.build?.customGear?.some(r=>r.slot)).map(item=>item.name.trim()):[]);
     if(gearExpected||companionGearNames.size){
       const saved=mvu.getMvuData(scope)?.stat_data;
       const signatures=x=>x&&typeof x==='object'?(Array.isArray(x)?x.map(signatures):Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>[k,signatures(x[k])]))):x;
       const gear=a=>JSON.stringify(signatures([a?.穿戴??{},a?.关键物品??[]]));
-      const gearMatches=!gearExpected||gear(saved?.主角)===gear(plan.gear_items.主角);
+      const gearMatches=!gearExpected||gear(saved?.主角)===gear(starting.length||draft.gearDraft?stat_data.主角:plan.gear_items.主角);
       const companions=[...companionGearNames].every(name=>!plan.companions_relations.同伴档案[name]||
-        gear(saved?.同伴档案?.[name])===gear(plan.companions_relations.同伴档案[name]));
-      if(!openingIsCurrent()||!gearMatches||!companions){if(openingIsCurrent())await mvu.replaceMvuData(before,scope);return {written:[]};}
+        gear(saved?.同伴档案?.[name])===gear(starting.length||openingGearRequiresDirect(draft)?stat_data.同伴档案?.[name]:plan.companions_relations.同伴档案[name]));
+      if(!openingIsCurrent()||!gearMatches||!companions||!openingGearReadback(saved,stat_data,draft)){if(openingIsCurrent())await mvu.replaceMvuData(before,scope);return {written:[]};}
     }
     return { written, undo: () => mvu.replaceMvuData(before,scope) };
-  } catch { return { written:[] }; }
+  } catch { if(((starting.length||openingGearRequiresDirect(draft))||bg14WealthAssetsConfigured(draft))&&openingTemplateWrote&&openingTemplateBefore&&openingIsCurrent())try{await mvu.replaceMvuData(openingTemplateBefore,scope);}catch{}return { written:[],startingFailed:starting.length>0 }; }
 }
 
-async function sendToChat(message, { mode = 'adventure', preview = message, direct = [] } = {}) {
+async function sendToChat(message, { mode = 'adventure', preview = message, direct = [], starting=[] } = {}) {
   const host = context();
   if (!openingIsCurrent()) {
     manualReason = '当前首楼已切换，请确认开局分支后再发送。';
@@ -8521,8 +9360,11 @@ async function sendToChat(message, { mode = 'adventure', preview = message, dire
     return;
   }
   const draft = session.draft;
-  const write = await injectOpening(draft);
+  const write = await injectOpening(draft,starting);
+  if(bg14WealthAssetsConfigured(draft)&&(!write.written.includes('assets')||!write.written.includes('gear_items')||write.startingFailed)){manualReason='资产与财富未安全写入首楼，尚未发送。请检查 MVU 和草稿后重试。';throw Error(manualReason);}
+  if((starting.length||openingGearRequiresDirect(draft))&&(write.startingFailed||!write.written.length)){manualReason='起始模板未能安全写入，未发送开局。请返回确认后重试。';throw Error(manualReason);}
   message = formatLaunchMessage(draft,message,preview,direct,write.written);
+  if(starting.length){const api=openingTemplateLibrary();message += '\n\n【起始收藏已写入】'+starting.map(r=>r.owner+'：'+(api.get(r.ref)?.name??'自定义能力')+'（'+(r.kind==='skill'?'已习得':r.wear?'已穿戴':'已入背包')+'）').join('；')+'。不重复发放或重设次数。';}
   let bookNotice = '';
   const additions = openingLoreEntries(draft, catalog);
   if (openingIsCurrent()) bookNotice = await writeOpeningWorldbook({ additions, helper, host,
@@ -8589,7 +9431,7 @@ function on(node, event, handler) {
 }
 
 function update(part, redraw = true) {
-  session.update({ ...session.draft, ...part });
+  session.update({ ...session.draft, ...part, ...(Object.hasOwn(part,"gearIds")&&!Object.hasOwn(part,"gearDraft")?{gearDraft:null}:{}) });
   aiUpdated = aiUpdated.filter(field => !Object.hasOwn(part, field));
   manual = '';
   feedback = '';
@@ -9037,6 +9879,7 @@ function renderCharacterOnly(target, draft) {
     change: (value, redraw = true) => update({[subclassKey]:value,
       ...(!wowOpeningRoute(session.draft,className,value,catalog)?{wowRouteId:'',wowEarly:false}:{})},redraw) });
   if (subclassInfo) appendFeature(target, 'subclass-feature', '子职特色', [subclassInfo.summary]);
+  if(!origin||draft.originEditable)bg10OpeningGateCard(target,className,profile.subclass,profile.race,draft.subrace,draft.gate5230,value=>update({gate5230:value}));
   const setup = openingClassSetup(classInfo);
   if (setup) renderClassSetup(target, draft, classShortName(className) === '术士' ? {
     ...setup,
@@ -9182,6 +10025,7 @@ function renderPersonaV5(target, draft) {
     if (featureHost !== target) target.append(featureHost);
   }
   gear13OpeningShowTraining(target,'gear13-ancestry-training',draft,catalog,{raceOnly:true});
+  {const hint10=bg10Guide(lockedOrigin?origin.race:draft.race,null,lockedOrigin?'':draft.subrace);if(hint10)appendFeature(target,'bg10-ancestry-persona','种族扮演提示',[hint10]);}
 
   target.append(
     portraitUpload('上传主角立绘（本地图片）', 'field-hero-portrait', draft.portraitDataUrl,
@@ -9376,8 +10220,10 @@ function renderOverview(id = 'overview') {
       ...catalog.equipment.consumablesAndTools.filter(item => draft.itemQuantities[item.id] > 0).map(item => item.name + ' ×' + draft.itemQuantities[item.id]),
       ...draft.customGear.filter(item => item.kind !== 'asset').map(item => item.name)].join('、')],
     ['剑湾资产', [...catalog.equipment.swordCoastAssets.filter(item => draft.assetIds.includes(item.id)), ...draft.customGear.filter(item => item.kind === 'asset'),
+      ...(draft.assetDrafts??[]),...(draft.assetTemplates??[]).map(x=>bg14AssetLibrary()?.get(x.ref)??{name:'待导入收藏版本'}),
       act1OpeningAsset(draft.act1AssetId)].filter(Boolean).map(item => item.name ?? item.名称).join('、')],
     ['起始金币', String(draft.gold) + ' GP'],
+    ['额外财富',(draft.wealthRows??[]).map(x=>x.type+' · '+x.name+' ×'+x.qty+' '+x.unit+(x.location?' @'+x.location:'')).join('；')],
     ['配置预算', Number.isFinite(remaining) ? '剩余 ' + remaining + ' 点' : '自由无限制'],
     ['远方家人与剑湾人际', draft.relations],
     ['起点', [scene?.title, scene?.id === 'custom_start' ? draft.place : ''].filter(Boolean).join(' · ')],
@@ -9418,6 +10264,109 @@ function renderOverview(id = 'overview') {
   }
 }
 
+/* Local recommendation, deliberately only fills empty slots and uses actual gear transaction. */
+function bg4RecommendLoadout(draft,catalog,style='自动'){
+ const before=openingGearDraft(draft,catalog),orig=openingGearLayout(draft,catalog);if(!before.actor)throw Error(before.error||'请先确认角色构筑');
+ const prof=equipmentTraining(before.actor),cls=classShortName(describeOpening(draft,catalog).className),a=before.attributes??draft.abilities??{};
+ if(style==='自动')style=['法师','术士','邪术士','牧师','德鲁伊','吟游诗人','灵能师'].includes(cls)&&Math.max(a.智力??0,a.感知??0,a.魅力??0)>=(a.力量??0)?'施法':(a.敏捷??0)>(a.力量??0)?'远程':'前线';
+ const order=style==='远程'?['远程主手','护甲','近战主手','远程副手','近战副手','头部','靴子','披风','项链','手套','腰带','戒指1','戒指2']:
+ style==='施法'?['护甲','近战主手','远程主手','项链','披风','头部','靴子','手套','戒指1','戒指2']:
+ style==='均衡'?['近战主手','护甲','远程主手','近战副手','头部','靴子','项链','披风','手套']:
+ ['近战主手','护甲','近战副手','远程主手','头部','靴子','项链','披风','手套','腰带','戒指1','戒指2'];
+ let next={...draft};
+ for(const slot of order){
+  const current=openingGearDraft(next,catalog);if(current.slots[slot])continue;
+  const options=[];
+  for(const item of current.items.filter(x=>x.source==='stock'&&!x.unique&&!x.unavailable&&Number.isFinite(x.cost)&&x.slots.includes(slot)&&!Object.values(current.slots).includes(x.id)&&!current.bag.includes(x.id))){
+   const row=openingGearItem(next,catalog,item.id)?.row,rule=row&&gear13Rule(row,current.actor);if(!row)continue;
+   const armor=protectiveTrainingType(gear13StockId(row))??(gear13Definition(row)?.armorType||row.装备类型==='盾牌'&&'盾牌');
+   if(armor&&['轻甲','中甲','重甲','盾牌'].includes(armor)&&!prof.protection.has(armor))continue;
+   if(rule?.dice&&weaponTrainingStatus(current.actor,row,prof)!=='trained')continue;
+   try{
+    const patch=openingGearSelect(next,catalog,{slot,id:item.id}),v=openingGearDraft({...next,...patch},catalog);
+    if(v.error||v.remaining<0||Object.entries(current.slots).some(([s,id])=>id&&v.slots[s]!==id))continue;
+    const attack=v.attacks.find(x=>x.slot===slot);let rank=(item.recommendedClasses??[]).some(x=>x===cls)?18:0;
+    rank+=slot==='护甲'||slot.endsWith('副手')?(v.ac-current.ac)*12:0;
+    if(attack){rank+=Number.isFinite(attack.hit)?attack.hit*3:0;const d=/([0-9]+)d([0-9]+)/.exec(String(attack.damage??''));if(d)rank+=+d[1]*(+d[2]+1)/2;}
+    rank-=item.cost*.5;if(style==='施法'&&slot==='近战主手'&&/法杖|长棍|法器/.test(item.name))rank+=12;if(style==='远程'&&slot==='近战主手'&&/匕首|短剑|细剑/.test(item.name))rank+=12;
+    options.push({patch,rank,cost:item.cost,name:item.name});
+   }catch{}
+  }
+  options.sort((x,y)=>y.rank-x.rank||x.cost-y.cost||x.name.localeCompare(y.name,'zh-CN'));
+  if(options[0])next={...next,...options[0].patch};
+ }
+ const done=openingGearDraft(next,catalog);
+ if(Object.entries(orig.slots).some(([s,id])=>done.slots[s]!==id)||done.remaining<0)throw Error('本地配装未能保留原有装备或预算，未采用');
+ return {gearDraft:next.gearDraft??draft.gearDraft,gearIds:next.gearIds??draft.gearIds};
+}
+
+function bg4RenderRecommendation(target,draft,edit,companion,gearOwner){
+  const W=hostWindow||window.parent,L=W.BG3LocalLibrary10,U=W.BG3LocalLibraryUI;
+  target.classList.add('bg4-recommender');
+  target.dataset.bg3DesignEntry='opening';
+  const actions=make('div');actions.className='bg4-rec-actions';
+  const output=make('div');output.className='bg4-rec-output';
+  const status=make('p');status.setAttribute('role','status');
+  const openLibrary=(kind,initialDraft=null)=>{
+    if(!L||!U){status.textContent='自定义库未就绪，请先打开冒险终端。';return}
+    output.replaceChildren();const back=button('返回当前装备配置',()=>{output.replaceChildren();edit({});});output.append(back);
+    const host=make('div');host.dataset.bg3DesignEntry='opening';output.append(host);
+    U.mount(host,{kind,host:{writable:()=>false,getActors:()=>[],builtins:k=>k==='gear'?catalog.equipment.weaponsAndArmor.map(x=>({name:x.name,description:x.summary,slot:x.slot})):Object.entries(W.BG3Combat?.skills||{}).map(([id,x])=>({id,name:x.label,description:x.label,data:x}))},initialDraft});
+  };
+  actions.append(button('自定义技能库',()=>openLibrary('skill')),button('自定义装备库',()=>openLibrary('gear')));
+  const opts=make('label'),original=make('input');original.type='checkbox';opts.style.cssText='display:flex;align-items:center;gap:.5rem;';opts.append(original,make('span','需时推荐原创草稿'));
+  const go=button('根据人设推荐初始配置',async()=>{});go.type='button';
+  go.onclick=async event=>{
+    if(typeof W.BG3OpeningRecommendation!=='function'||!L){status.textContent='额外 API 尚未就绪，请检查中枢配置。';return}
+    const model=openingGearDraft(draft,catalog),p=companion?(session.draft.customCompanions??[]).find(x=>x.id===gearOwner):null;
+    const profile=companion?{race:p?.race||draft.race,career:[p?.className||draft.className,p?.subclass||draft.subclass].filter(Boolean).join('·'),background:p?.background||draft.background,appearance:p?.appearance,personality:[p?.personality,p?.voice,p?.goal].filter(Boolean).join('；')}:{...describeOpening(draft,catalog),appearance:draft.appearance,personality:draft.personality};
+    const aliases=new Map(),idFor=id=>{if(typeof id==='string'&&id.startsWith('bg3-custom:')){let r=[...aliases].find(([,x])=>x===id)?.[0];if(!r){r='local-gear-'+(aliases.size+1);aliases.set(r,id)}return r;}return id};
+    const byId=id=>model.items.find(x=>x.id===id);
+    const picked=[...Object.entries(model.slots).filter(([,id])=>id).map(([slot,id])=>({id:idFor(id),name:byId(id)?.name,slot})),...model.bag.map(id=>({id:idFor(id),name:byId(id)?.name,slot:''})),...Object.entries(draft.itemQuantities??{}).filter(([,q])=>q>0).map(([id])=>({id,name:catalog.equipment.consumablesAndTools.find(x=>x.id===id)?.name,slot:''})),...(draft.act1AssetId?[{id:draft.act1AssetId,name:act1Assets[draft.act1AssetId]?.name}]:[])];
+    const snapshot={profile:{race:profile.race,career:profile.career,background:profile.background,appearance:profile.appearance,personality:profile.personality,attributes:draft.abilities?finalAbilities(draft,catalog.rules):model.attributes,fightingStyle:[draft.classSpecial,draft.classLore,draft.classExtra,session.draft.campaignTone].filter(Boolean).join('；')},free:draft.budgetMode==='free',remaining:model.remaining,companion,allowOriginal:original.checked,gear:model.items.filter(x=>!x.unavailable&&x.source==='stock').map(x=>({...x,id:idFor(x.id),allowedSlots:x.slots})),items:catalog.equipment.consumablesAndTools,assets:companion||draft.act1AssetId?[]:Object.entries(act1Assets).map(([id,a])=>({id,name:a.name,category:a.type,summary:a.detail,cost:0})),picked};
+    go.disabled=true;status.textContent='正在根据角色资料整理配置建议…';
+    try{
+      const result=await W.BG3OpeningRecommendation(event,snapshot);
+      if(!target.isConnected)throw Error('页面或角色草稿已切换，未应用建议。');
+      output.replaceChildren();const rows=[],checks=[];
+      const add=(type,data,label,detail)=>{const row=make('label');row.style.cssText='display:flex;gap:.6rem;align-items:flex-start;border-bottom:1px solid #73664d;padding:.55rem;';const check=make('input');check.type='checkbox';const copy=make('div');copy.append(make('strong',label),make('p',detail));row.append(check,copy);output.append(row);rows.push({type,data,check,copy});return rows.at(-1);};
+      for(const x of result.items)add('stock',{...x,id:aliases.get(x.id)||x.id},x.name+' ×'+x.quantity,[x.slot||'放入行囊',x.cost==null?'自由模式':(x.cost*x.quantity)+' 配置点',x.reason].filter(Boolean).join(' · '));
+      if(result.trial&&!companion)add('trial',result.trial,result.trial.name,'已有免费实用资产 · '+result.trial.summary);
+      for(const g of result.originalGear){const r=add('originalGear',g,g.name+' · 原创装备草稿',L.description(L.norm(g)));const browse=button('打开编辑器',()=>openLibrary('gear',g));r.copy.append(browse);r.copy.append(make('small','勾选确认后保存为新模板并加入背包；自由模式。'));}
+      for(const a of result.originalAssets){const r=add('asset',a,a.name+' · 原创资产草稿',[a.assetType,a.location,a.description,...a.functions].filter(Boolean).join('；'));const price=make('input');price.type='number';price.min='0';price.max='999';price.placeholder='明确填写配置点数';price.value=draft.budgetMode==='free'?'0':'';price.disabled=draft.budgetMode==='free';price.setAttribute('aria-label',a.name+' · 资产预算价');r.copy.append(price);r.price=price;}
+      if(!rows.length){output.append(make('p','没有适合剩余预算和可用槽位的新建议。'));status.textContent='已完成。';return}
+      const all=button('全选目录物品',()=>{for(const r of rows)if(r.type==='stock'||r.type==='trial')r.check.checked=true;});output.append(all);
+      output.append(button('确认所选配置',()=>{
+        try{
+          // Preserve every original slot, item quantity and existing asset. Apply checked choices once to the draft.
+          let next={...draft};
+          const chosen=rows.filter(x=>x.check.checked);if(!chosen.length)throw Error('请先勾选要采用的建议');
+          const stock=chosen.filter(x=>x.type==='stock').map(r=>r.data);
+          const locks=new Set([...(draft.locks??[]),...(p?.locks??[])]);
+          if(stock.some(x=>x.kind==='gear')&&(locks.has('gearIds')||locks.has('gearDraft')||locks.has('loadout')))throw Error('装备已锁定，请先解除锁定');
+          if(stock.some(x=>x.kind==='item')&&(locks.has('itemQuantities')||locks.has('loadout')))throw Error('行囊已锁定，请先解除锁定');
+          if(stock.length)next={...next,...bg4GearRecommendationPatch(next,stock,companion,gearOwner)};
+          const trial=chosen.find(r=>r.type==='trial'),assetDrafts=chosen.filter(r=>r.type==='asset').map(r=>{
+            if(r.price.value.trim()===''||!Number.isInteger(+r.price.value)||+r.price.value<0||+r.price.value>999)throw Error('请为原创资产明确填写配置点数');
+            return {...r.data,cost:+r.price.value};
+          });
+          if(trial||assetDrafts.length){if(locks.has('assetIds')||locks.has('assetDrafts'))throw Error('资产已锁定，请先解除锁定');if(companion||typeof openingAssetRecommendationPatch!=='function')throw Error('资产创角页未就绪');next={...next,...openingAssetRecommendationPatch(next,{trialId:trial?.data.id,assetDrafts})};}
+          if(draft.budgetMode!=='free'&&buildBudget(next,catalog).remaining<0)throw Error('超出剩余配置点，未采用。');
+          for(const r of chosen.filter(r=>r.type==='originalGear')){
+            if(draft.budgetMode!=='free')throw Error('标准配置请先在双库保存并明确预算价');
+            const t=L.save({...r.data,id:undefined,version:undefined});next={...next,...openingGearSelect(next,catalog,{slot:'bag',id:L.ref(t)})};
+          }
+          // Only props changed by proposed operations; preserves base draft/appearance/traits/locks.
+          const patch=Object.fromEntries(Object.entries(next).filter(([k,v])=>v!==draft[k]));edit(patch);
+        }catch(e){status.textContent='未采用：'+String(e.message||e);}
+      }));
+      status.textContent='请逐项勾选。已选与锁定装备作为原有配置保留。';
+    }catch(e){status.textContent='推荐未完成，原草稿保留：'+String(e.message||e)}
+    finally{go.disabled=false}
+  };
+  target.append(make('h4','灵感工坊与人设推荐'));actions.append(go);target.append(actions,opts,status,output);
+}
+
 function render() {
   if (lifecycle.signal.aborted) return;
   el('opening-wizard').setAttribute('data-origin-skin', originSkin(session.draft.mode, session.draft.origin));
@@ -9430,6 +10379,10 @@ function render() {
     return;
   }
   renderPortal();
+  {const mvu=document.querySelector('#opening-wizard .opening-mvu'),portrait=document.querySelector('#opening-wizard section[aria-label="头像风格"]');if(mvu){
+    let pref=document.getElementById('bg4-opening-preferences');if(!pref){pref=make('details');pref.id='bg4-opening-preferences';pref.append(make('summary','开局偏好 · MVU 与头像风格'));mvu.before(pref);}
+    if(mvu.parentElement!==pref)pref.append(mvu);if(portrait&&portrait.parentElement!==pref)pref.append(portrait);
+   }}
   paintOpeningMvu();
   renderAiLocks();
   renderBudget();
@@ -9440,36 +10393,41 @@ function render() {
   el('opening-builder').setAttribute('data-page', companion ? 'companion' : 'wizard');
   const nav = el('steps');
   nav.replaceChildren();
-  catalog.steps.forEach((item, index) => {
-    const cell = make('li');
-    const control = button('', () => go(index));
-    const marker = make('span', String(index + 1));
-    marker.className = 'step-marker';
-    marker.setAttribute('aria-hidden', 'true');
-    const label = make('span', item.label);
-    label.className = 'step-label';
-    control.append(marker, label);
-    control.disabled = session.busy;
-    if (index === step) control.setAttribute('aria-current', 'step');
-    if (completedSteps.has(index)) control.setAttribute('data-complete', 'true');
-    cell.append(control);
-    nav.append(cell);
-  });
+  const groups=[['person','角色构筑',['origin','persona','character','spells','abilities','traits']],['kit','行装与家业',['gear','wealth','assets']],['journey','旅途与启程',['relations','campaign','preview']]];
+  const activeId=catalog.steps[step].id;
+  const activeGroup=groups.find(g=>g[2].includes(activeId))||groups[0];
+  const tier=make('li');tier.className='bg4-step-groups';
+  for(const g of groups){const indices=g[2].map(id=>catalog.steps.findIndex(x=>x.id===id)).filter(i=>i>=0);if(!indices.length)continue;
+   const control=button('',()=>go(indices.includes(step)?step:indices[0]));control.className='bg4-step-group';
+   const count=indices.filter(i=>completedSteps.has(i)).length;
+   control.append(make('strong',g[1]),make('small',count+' / '+indices.length));control.disabled=session.busy;
+   control.setAttribute('aria-pressed',String(g===activeGroup));tier.append(control);
+  }
+  nav.append(tier);
+  const lower=make('li');lower.className='bg4-step-subgroup';const sub=make('ol');sub.className='bg4-step-subnav';
+  for(const id of activeGroup[2]){const index=catalog.steps.findIndex(item=>item.id===id);if(index<0)continue;const item=catalog.steps[index];
+    const cell=make('li');const control=button('',()=>go(index));
+    const marker=make('span',String(index+1));marker.className='step-marker';marker.setAttribute('aria-hidden','true');
+    const label=make('span',item.label);label.className='step-label';control.append(marker,label);control.disabled=session.busy;
+    if(index===step)control.setAttribute('aria-current','step');if(completedSteps.has(index))control.setAttribute('data-complete','true');
+    cell.append(control);sub.append(cell);
+  }
+  lower.append(sub);nav.append(lower);
   setText('step-title', companion ? companion.name || '未命名伙伴' : catalog.steps[step].fullLabel ?? catalog.steps[step].label);
   el('step-title').setAttribute('data-step-index', String(step + 1).padStart(2, '0') + ' / ' + catalog.steps.length);
   const target = el('step-content');
   inlineAiBars = [];
   if (!companion) target.replaceChildren();
   target.disabled = session.busy;
-  const renderSteps = [renderOriginV5, renderPersonaV5, renderCharacterOnly, renderSpellsV5, renderAbilitiesV5, renderTraitsV5,
-    renderGearV5, renderRelationsV5, renderCampaign, renderPreview];
+  const renderSteps = {origin:renderOriginV5,persona:renderPersonaV5,character:renderCharacterOnly,spells:renderSpellsV5,abilities:renderAbilitiesV5,traits:renderTraitsV5,
+    gear:renderGearV5,wealth:renderWealthV14,assets:renderAssetsV14,relations:renderRelationsV5,campaign:renderCampaign,preview:renderPreview};
   if (companion) {
     // Build off-screen so the host iframe never observes an empty companion view.
     const content = document.createDocumentFragment();
     renderCompanionEditor(content, session.draft, companion);
     target.replaceChildren(content);
   } else {
-    renderSteps[step](target, session.draft);
+    renderSteps[catalog.steps[step].id](target, session.draft);
     renderOverview();
   }
   el('back').disabled = step === 0 || session.busy;
@@ -9665,10 +10623,20 @@ async function copyOpening(message) {
 }
 
 function mountAiAssist() {
-  let sessionStorage;
-  try { sessionStorage = window.sessionStorage; } catch { /* Configuration can remain in this frame. */ }
-  let config = readAiConfig(sessionStorage, storage);
-  let request;
+  let sessionStorage, apiLocal;
+  try { sessionStorage=hostWindow.sessionStorage;apiLocal=hostWindow.localStorage; } catch { /* Storage unavailable. */ }
+  let config = readAiConfig(sessionStorage, apiLocal);
+  let request, requestCategory;
+  const otherWindowConfigChanged=()=>{
+    const next=readAiConfig(sessionStorage, apiLocal);
+    if(request&&(next.epoch!==config.epoch||next.model!==config.model))request.abort();
+    config=next;
+    showConfig();
+  };
+  hostWindow.addEventListener(extraApiConfigEvent,otherWindowConfigChanged,{signal:lifecycle.signal});
+  hostWindow.addEventListener(extraApiPolicyEvent,()=>{
+    if(requestCategory&&config.mode==='external_api'&&!openingExtraAllowed(sessionStorage, apiLocal,requestCategory))request?.abort();
+  },{signal:lifecycle.signal});
   const panel = catalog.aiAssist;
   const raw = helper.generateRaw ?? globalThis.generateRaw;
   const stop = helper.stopGenerationById ?? globalThis.stopGenerationById;
@@ -9722,7 +10690,7 @@ function mountAiAssist() {
   }
 
   function saveConfig() {
-    try { writeAiConfig(config, sessionStorage, storage); }
+    try { writeAiConfig(config, sessionStorage, apiLocal); }
     catch { tell('浏览器存储不可用，当前配置仅在本页面有效。'); }
   }
 
@@ -9736,6 +10704,11 @@ function mountAiAssist() {
 
   async function ask(action, models = false, options = {}) {
     if (request || session.archive || session.busy || activeKey() !== chatKey) return;
+    const category=action==='gear13_draft'?'equipment':action==='create_companion'||companionAiActions.has(action)?'companion':'persona';
+    if(!models&&config.mode==='external_api'&&!openingExtraAllowed(sessionStorage, apiLocal,category)){
+      tell('此本体功能的额外 API 授权已关闭，请在随卡中枢「额外 API」开启。');
+      return;
+    }
     if (action === 'create_companion') action = 'companion_all';
     const gearAction=action==='gear13_draft';
     if(gearAction&&!connectionState().ready){aiBridge.openSettings();return;}
@@ -9776,6 +10749,7 @@ function mountAiAssist() {
     }
     const controller = new AbortController();
     request = controller;
+    requestCategory=models?undefined:category;
     const selected = { ...config };
     showRequest();
     tell(models ? '正在读取模型列表…' : '正在为指定字段生成建议…');
@@ -9880,6 +10854,7 @@ function mountAiAssist() {
     } finally {
       if (request === controller) {
         request = undefined;
+        requestCategory=undefined;
         if (!lifecycle.signal.aborted) showRequest();
       }
     }
@@ -9899,7 +10874,12 @@ function mountAiAssist() {
     showConfig();
   });
   for (const [id, field] of Object.entries(configFields)) on(el(id), 'input', () => {
-    config[field] = el(id).value;
+    const value=el(id).value;
+    if(field==='baseUrl'&&config.key&&openingOrigin(config.baseUrl)!==openingOrigin(value)){
+      config.key='';
+      tell('连接主机已变化；请为新主机重新填写密钥。');
+    }
+    config[field] = value;
     if (field === 'baseUrl') el('ai-model-options').replaceChildren();
     saveConfig();
     showConfig();
@@ -9914,7 +10894,7 @@ function mountAiAssist() {
     request = undefined;
     showRequest();
     try {
-      writeAiConfig(null, sessionStorage, storage);
+      writeAiConfig(null, sessionStorage, apiLocal);
       tell('已清除配置与密钥。');
     } catch {
       tell('无法确认浏览器存储已清除。');

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-angel",
+  "version": "2.0.2",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.2",
+  "moduleKey": "angel",
+  "title": "天界飞升者",
+  "summary": "完整神话道途：救赎与惩戒、天界圣域、七美德圣印、开放圣物鉴定与托管，保留既有神话存档。",
+  "category": "神话道途",
+  "icon": "✦",
+  "details": "使用本体内置的官方天界飞升者 V2.0 修订脚本和完整世界书；安装后自动挂载，不需重复导入独立脚本。停用后保留进度。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "angel-r6",
+    "runtimeSha": "07ec7e936a34bc81d5a47afc75d60902c32e9ea53c59088e21cb7f992de90557",
+    "bookSha": "377305955cebbc154c7de021a1820a1128c4c835288ac9941d784eb3a6a557f2"
+  }
+}
