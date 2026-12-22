@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.8",
-  "componentsPath": "updater/releases/v1.4.1-cdn.8/components.json",
-  "componentsSha256": "c803c38d9f123f1cb147788898b294479351af2e6ed4f5520e5436840f09842d",
+  "release": "v1.4.1-cdn.9",
+  "componentsPath": "updater/releases/v1.4.1-cdn.9/components.json",
+  "componentsSha256": "da13249e0bf01fe34d7b39cf742433305837add08c6a62cfeaabd225d739058d",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -112,7 +112,11 @@
     "v1.4.1-cdn.8": {
       "componentsPath": "updater/releases/v1.4.1-cdn.8/components.json",
       "componentsSha256": "c803c38d9f123f1cb147788898b294479351af2e6ed4f5520e5436840f09842d"
+    },
+    "v1.4.1-cdn.9": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.9/components.json",
+      "componentsSha256": "da13249e0bf01fe34d7b39cf742433305837add08c6a62cfeaabd225d739058d"
     }
   },
-  "summary": "诡计大师 V3.0：独立世界书、十八项神话技能、现实漏洞、世界尽头的酒馆与开放式合伙人，三道途按存档互斥。"
+  "summary": "种族扮演指导全面修订、原作同伴口吻强化、真实身份投影修复、旅记正文字号可调。"
 }
