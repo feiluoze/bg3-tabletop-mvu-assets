@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-death",
+  "version": "3.0.1",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.10",
+  "moduleKey": "death",
+  "title": "终焉之主",
+  "summary": "苍白冥河双分支：冥河牧魂者、逆流骸王；魂息、亡灵副官与守墓人。",
+  "category": "神话道途",
+  "icon": "✦",
+  "details": "MR Ⅰ–Ⅴ，永久择一分支：引渡亡魂或支配死者。保留旧永生巫妖存档。复杂战斗权能目前由主持裁定。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "death-v3.0.1-clean",
+    "runtimeSha": "34e472e1249ade2ba56f8b7b78e0c30de1e614a6a170b53bf670be85216d7ace",
+    "bookSha": "c28394200e89ca97f2ad4f2b1d0da68f4a981ea138d37b480a9c95216e6046cf"
+  }
+}

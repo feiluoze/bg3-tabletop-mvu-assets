@@ -8330,7 +8330,7 @@ function gearPassiveText(actor) {
   return lines.join(' · ');
 }
 
-const itemAcquisitionPrompt = `【物品到手才登记】每轮已拾取、买下、收礼或获奖励时，在同一个 replace /冒险事件 数组追加「取得物品」。每种物品一条，事件 ID 用稳定英文小写（同一笔重述始终同 ID），角色写「主角」或在队同伴精确档案键，正文明确写「你」／主角名或实际取得者姓名。物品写正文已确认原名，数量为正整数。依据为本轮正文中包含该原名和已经到手的短句；多件时原句须明确数量，不能从邀请、展示、靠近、计划或未成功的行动推定。备注可省，只记明确描述，不能写成加值、伤害公式或指令。目录物品沿用已知规则；仅目录外且正文明确可穿戴时可填装备类型：单手武器、双手武器、远程武器、护甲、盾牌、饰品。未知功能只入包，备注不能变成属性加成。由玩家整理穿戴，模型不重复写关键物品或穿戴。永燃之刃仍走专属取得战利品；寄生虫样本仍走取得样本；HUD 已结算的物品不报一次新的获得。
+const itemAcquisitionPrompt = `【物品到手才登记】每轮已拾取、买下、收礼或获奖励时，在同一个 replace /冒险事件 数组追加「取得物品」。每种物品一条，事件 ID 用稳定英文小写（同一笔重述始终同 ID），角色写「主角」或在队同伴精确档案键，正文明确写「你」／主角名或实际取得者姓名。物品写正文已确认原名，数量为正整数。依据为本轮正文中包含该原名和已经到手的短句；多件时原句须明确数量，不能从邀请、展示、靠近、计划或未成功的行动推定。备注可省，只记明确描述，不能写成加值、伤害公式或指令。目录物品沿用已知规则；仅目录外且正文明确可穿戴时可填装备类型：单手武器、双手武器、远程武器、护甲、盾牌、饰品。未知功能只入包，备注不能变成属性加成。由玩家整理穿戴，模型不重复写关键物品或穿戴。永燃之刃实际到手时用「取得战利品」或数量为1的「取得物品」；依据可简述本次成功拾取，正文可用代词，不用复述上轮脱手或击败；仅见到、计划或尝试不发。寄生虫样本仍走取得样本；HUD 已结算的物品不报一次新的获得。
 装备动态资料只随同一「取得物品」事件。目录装备只报名称；目录外可报装备部位、品质、来源、重量、价值及装备定义（dice/kind/stat/twoHanded/light/family/category/armorType/armorBase/dexCap/shieldAC/enhancement/effects/actions；只有资料明确要求同调时才带 requiresAttunement:true，只有明确禁止自愿解除时才带 attunementLocked:true）。额外规则超出结构化支持时只记 effects.manual 供主持裁定。购买/打造/强化/修复仅玩家明确确认并且本轮旁白实际交接、付出后，可在该事件附 装备交易:{方式,金币,材料:[{名称,数量}],原件实例,工匠}。使用阿拉伯数字明确实际支付金币及材料量；不要另写扣款、扣料和发放。强化与修复需原件在背包，沿用原件实例 ID；普通强化只提高一级、最多+3；独特能力交主持裁定。重复提及不重报，同一交易只用原有稳定事件 ID。
 示例：正文「你捡起了2枚银戒指。」 → {"类型":"取得物品","事件":"crypt_silver_rings","角色":"主角","物品":"银戒指","数量":2,"装备类型":"饰品","依据":"你捡起了2枚银戒指。"}。`;
 
@@ -10576,6 +10576,58 @@ function stripCombatChoices(text) {
   return text.replace(/\x3cbg3_choices\b[^>]*>[\s\S]*?(?:<\/bg3_choices\s*>|$)/gi,'\n');
 }
 
+// Everburn pickup: the event identifies the item; prose need not repeat two exact quotes.
+function bladeAtHelm(scene){
+  return act1PlaceId(scene)==='pro_helm'||(scene?.章节==='序章'&&/舵室/.test(scene.当前地点??''));
+}
+function bladePartyHas(state){return [state?.主角,...Object.values(state?.同伴档案??{})].some(a=>a&&bladeHeld(a));}
+function bladeReceipt(event,reply,state,legacy=false){
+  if(!['取得战利品','取得物品'].includes(event.类型)||event.物品!=='永燃之刃'||event.装备交易||
+     event.类型==='取得物品'&&event.数量!==1)return false;
+  const actor=event.角色==='主角'?state.主角:state.同伴档案?.[event.角色];if(!actor)return false;
+  const aliases=event.角色==='主角'?['主角','你','我',actor.姓名]:[event.角色,actor.姓名];
+  const other=['扎尔克','指挥官',...(event.角色==='主角'?[]:['你','主角',state.主角?.姓名]),...Object.keys(state.同伴档案??{}).filter(k=>k!==event.角色)].filter(v=>v&&!aliases.includes(v));
+  const target=/永燃之刃|这(?:把|柄)剑|那(?:把|柄)剑|(?:长|巨|大|火|魔)?剑|战利品|它|此物|兵刃|武器|这把|那把/u;
+  const pickup=/(?:捡|拾|拿)(?:了)?起来|夺过|夺来|夺回|抄起|拔出|拎起|捞起|夺下|抓起|揽入|收入鞘中|拾起|拾取|捡起|捡走|捡到|拿起|拿到|拿走|取走|取得|获得|得到|收下|收好|收起|收进|收回|夺得|夺取|抢到|抢下|缴获|入手|收入|装入|放入|放进|塞进|收入囊中|据为己有|带走|带上|握住|握紧|握在|抓住|落入|到手|入包|到(?:了)?(?:你|我|主角)手中|[：:]\s*已领取/u;
+  const neg=/放弃|扔下|丢下|想(?:拾|捡|拿|取|夺)|没能|没把|未把|未将|没将|还没|拿不到|捡不到|拿不起来|没捡成|能不能|要不要|建议|不妨|务必|请(?:你|将|把|拾|捡|拿)|下令|佯装|假装|没有|并未|尚未|未(?:能|曾|及|及得|成功|得|获|拿|捡|拾|取)|没(?:能|有|来得及|拿|捡|拾|取)|不能|无法|来不及|不曾|不敢|不愿|不肯|未遂|失败|扑空|仅看见|只看见|只是看见|仅看到|试图|尝试|打算|准备|计划|想要|想去|即将|将要|如果|假如|能否|是否|似乎|也许|可能|差点|仍在.{0,6}手中|仍握|依然握|尚在.{0,6}手中/u;
+  const strip=s=>String(s??'').replace(/<[^>]{0,160}>/gu,' ').trim();
+  const clauses=s=>strip(s).split(/[。；;！？!?\n，,]/u).map(x=>x.trim()).filter(Boolean);
+  const classify=(q,summary=false)=>{
+    const i=q.search(pickup),t=q.search(target);
+    const item=t>=0,tail=i>=0?q.slice(i).replace(pickup,''):'';
+    const bare=i>=0&&/^(?:捡|拾|拿)(?:了)?起来(?:了)?[了矣！!。]?$/u.test(q.slice(i))&&aliases.some(k=>k&&q.slice(0,i).includes(k));
+    if(!item&&!bare&&!(summary&&i>=0))return 0;
+    const ownership=/(?:已经|已|仍|确实)?(?:持有|拥有|带着|握着|放在(?:背包|行囊)|在(?:你|我|主角)的?(?:背包|行囊)里)/u.test(q);
+    if(other.some(k=>q.startsWith(k))&&!(i>=0&&aliases.some(k=>k&&q.slice(0,i).endsWith(k))))return -1;
+    if(neg.test(q))return -2;
+    if(/去(?:拾起|捡起|拿起|拾取|捡走)|(?:下令|要求|命令|催促|建议|喊[道着]?|说道|说[：:])[^。]{0,28}(?:拾|捡|拿|夺)/u.test(q))return -1;
+
+    if(/(?:看见|望着|看着|看到|命令|要求|试图让|目睹).{0,10}(?:拾|捡|拿|夺|收|取)/u.test(q))return -1;
+    if(i>=0&&(item||summary||bare)){
+      // Do not link "你捡起金币" to a named weapon somewhere else.
+      if(summary&&!item&&tail.trim()&&!/^(?:了|到手|成功|完毕|入包|完成|已完成|已入包|已获得|成功取得|成功到手|战利品|。|！|[！!。]){1,5}$/u.test(tail.trim()))return 0;
+      if(!summary&&!target.test(tail)&&t>i&&!/到手|入包|据为己有|收入囊中/u.test(q))return 0;
+      if(item&&t<i&&/永燃之刃.{0,12}(?:旁|边|附近).{0,12}(?:捡|拾|拿|取)/u.test(q))return 0;
+      return 1;
+    }
+    if(legacy&&item&&ownership&&aliases.some(k=>k&&q.includes(k)))return 1;
+    if(item&&/(?:看见|见到|瞥见|看到|望见|仍握|仍在|留在|在地上|躺在|只是|就在眼前)/u.test(q))return -1;
+    return 0;
+  };
+  const narrative=clauses(reply).map(q=>classify(q)).filter(Boolean);
+  // A corrected outcome later in the same reply supersedes an earlier attempt.
+  const outcomes=narrative.filter(x=>x===1||x===-2);if(outcomes.length)return outcomes.at(-1)===1;
+  if(narrative.length)return false;
+  if(/(?:径直|直接|只顾|只想).{0,8}(?:接通|连接|冲向|奔向|奔逃|逃离|逃出)|(?:绕过|避开).{0,18}(?:扎尔克|指挥官|战斗)|(?:没有|没|未)(?:拿|捡|拾|夺|取).{0,6}(?:便|就).{0,10}(?:离开|逃走|跃迁)/u.test(strip(reply)))return false;
+  const receipt=clauses(event.依据??event.夺取依据).map(q=>classify(q,true)).filter(Boolean);
+  return !legacy&&receipt.length>0&&receipt.at(-1)===1;
+}
+function bladeLocalZhalk(name){return /^(?:指挥官扎尔克|扎尔克(?:指挥官)?|Commander Zhalk|Zhalk)$/iu.test(String(name??'').trim());}
+function bladeLocalSource(state,a){return bladeAtHelm(state?.世界与场景)&&a?.side==='enemy'&&bladeLocalZhalk(a.name)&&
+  (state?.当前遭遇?.参战单位??[]).some(x=>x.阵营==='敌对'&&bladeLocalZhalk(x.名称));}
+function bladeLocalWon(state,env){const s=env.snapshot;return s?.outcome==='victory'&&bladeAtHelm(state.世界与场景)&&
+ !state.回合结算?.永燃之刃&&!bladePartyHas(state)&&s.actors.some(a=>a.id===env.zhalkLootId&&a.side==='enemy'&&bladeLocalZhalk(a.name)&&a.hp===0&&a.status==='dead');}
+
 function pickupCount(raw) {
   if (/^\d+$/.test(raw)) return Number(raw);
   const value = raw.replaceAll('两','二').replaceAll('〇','零');
@@ -11842,16 +11894,16 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
   state=wow13DhReactionRecovery(state,before,reply,player,log);
   state=wow13ApplyRunicPower(state,before,events,reply,player,log);
   state=wow13BloodRuneOnKill(state,before,reply,log);
-  const fromHelm = act1PlaceId(before.世界与场景) === 'pro_helm' ||
-    (before.世界与场景.章节 === '序章' && /舵室/.test(before.世界与场景.当前地点));
+  const fromHelm = bladeAtHelm(before.世界与场景);
   const helmExit = fromHelm && state.世界与场景.章节 === '第一幕' &&
     (act1PlaceId(state.世界与场景) === 'a1_beach' || /海滩|浅滩/.test(state.世界与场景.当前地点));
   const closing = events.find(event => event.类型 === '遭遇收尾' && evidence(event.依据) &&
     !Object.hasOwn(log.已结算,event.事件) && (before.当前遭遇?.战斗中 || state.当前遭遇?.战斗中 || fromHelm));
   const closed = closing || helmExit || (before.当前遭遇?.战斗中 && !state.当前遭遇?.战斗中);
   const oldPrologue = before.任务与剧情标记?.关键抉择?.序章螺壳舰经历 ?? '';
-  const heldBefore = bladeHeld(before.主角) || Object.values(before.同伴档案 ?? {}).some(bladeHeld) ||
-    /(?:^|[，。；、\s])(?:已)?夺得[「“]?永燃之刃/.test(oldPrologue);
+  const heldBefore = bladePartyHas(before);
+  const oldClaim = /(?:^|[，。；、\s])(?:已)?夺得[「“]?永燃之刃/u.test(oldPrologue);
+  if(heldBefore&&!log.永燃之刃){log.永燃之刃=true;log.已结算.everburn_awarded=true;}
   // Keep the inventory location the player chose. Old saves that already have
   // the blade can keep using their recorded item without taking it again.
   for (const [id,actor] of [['主角',state.主角],...Object.entries(state.同伴档案 ?? {})]) {
@@ -11862,25 +11914,11 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
       ...actor,关键物品:[...(actor.关键物品 ?? []).filter(item => item.名称 !== bladeName),...oldRows],
     });
   }
-  // Generic item events occasionally report a narrative pickup. The unique
-  // prologue reward still requires a separate, explicit drop by Zhalk.
-  const bladeAlreadyDropped=(pickupQuote)=>{
-    const pickupAt=reply.indexOf(pickupQuote);
-    if(pickupAt<0)return false;
-    return reply.slice(0,pickupAt).replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/gu, token=>/^[「『“"]永燃之刃[」』”"]$/u.test(token)?token:" ").split(/[。！？；，,\n]/u).some(clause=>
-      !/未|没|没有|不|无|尝试|试图|打算|准备|差点|如果|若|可能|似乎|仿佛|命令|要求|喝令|假装/u.test(clause) &&
-      /(?:扎尔克(?:指挥官)?(?:[的从]|手中|掌中|[主副]手中){0,4}(?:握着的)?[「『“《]?永燃之刃[」』”》]?(?:从他手中)?(?:脱手|掉落|落地|落在地上|掉在地上)|扎尔克(?:指挥官)?(?:当即|终于|立刻|猛地|把|将|手一松){0,3}(?:扔下|丢下|抛下)[「『“《]?永燃之刃|永燃之刃[」』”》]?从扎尔克(?:指挥官)?(?:的)?(?:手中|掌中|主手)(?:滑落|脱落|掉落|脱手))/u.test(clause));
-  };
-  const loot = fromHelm && !heldBefore && !log.永燃之刃 && events.find(event =>
-    event.物品 === bladeName && !Object.hasOwn(log.已结算,event.事件) &&
-    activePartyActor(before,event.角色) && activePartyActor(state,event.角色) &&
-    (event.类型 === '取得战利品' && evidence(event.脱手依据) && evidence(event.夺取依据) && event.夺取依据.includes(bladeName) &&
-      !/(?:未能|没能|没有|来不及|打算|尚未)\S{0,6}(?:拾|捡|夺|拿|抓)/.test(event.夺取依据) ||
-    event.类型 === '取得物品' && event.数量 === 1 && !event.装备交易 &&
-      typeof event.依据 === 'string' && bladeAlreadyDropped(event.依据.trim()) &&
-      pickupProof(event,reply,bladeName,state)));
+  const loot = (fromHelm||oldClaim) && !heldBefore && !log.永燃之刃 && events.find(event =>
+    !Object.hasOwn(log.已结算,event.事件) && activePartyActor(before,event.角色) &&
+    (activePartyActor(state,event.角色)||helmExit&&Object.hasOwn(state.同伴档案??{},event.角色)) && bladeReceipt(event,reply,state,!fromHelm));
   if (loot) {
-    const actor = activePartyActor(state,loot.角色);
+    const actor = activePartyActor(state,loot.角色)??state.同伴档案[loot.角色];
     state = replacePartyActor(state,loot.角色,{ ...actor,关键物品:[...(actor.关键物品 ?? []),
       { 名称:bladeName,数量:1,备注:bladeNote },
     ] });
@@ -11915,7 +11953,7 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
     if(a&&state.当前遭遇.回合数===round&&a.生命值?.当前!==0)state=replacePartyActor(state,id,bg3WowPartyBrewMark(a,round));
   }
   if (closed) state = { ...state,当前遭遇:{ 战斗中:false,回合数:0,参战单位:[] } };
-  if (helmExit) state = carryBeachState(state,before,Boolean(heldBefore || log.永燃之刃));
+  if (helmExit) state = carryBeachState(state,before,Boolean(heldBefore || oldClaim || log.永燃之刃));
   return prior || Object.keys(log.已结算).length ? { ...state,回合结算:log } : state;
 }
 
@@ -18542,8 +18580,10 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
            [{名称:cut(x.name,60),数量:x.quantity,备注:'本地战斗战利品'}]:[]);
          if(rows.length)next.主角={...next.主角,关键物品:[...(next.主角.关键物品??[]),...rows]};
        }
+       const gotBlade=bladeLocalWon(state,env);
+       if(gotBlade)next.主角={...next.主角,关键物品:[...(next.主角.关键物品??[]),{名称:'永燃之刃',数量:1,备注:rules.bladeNote??'扎尔克的战利品'}]};
        delete next.当前遭遇.本遭遇援军;
-       next.回合结算={...ledger,已结算:{...ledger.已结算,[paid]:true},最近遭遇:{结果:result,依据:'本地战斗结算 · 第'+s.round+'轮'}};
+       next.回合结算={...ledger,...(gotBlade?{永燃之刃:true}:{}),已结算:{...ledger.已结算,[paid]:true},最近遭遇:{结果:result,依据:'本地战斗结算 · 第'+s.round+'轮'}};
      }
    }
    return next;
@@ -18555,6 +18595,10 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    // Initial native encounter and new participant grants commit together.
    const initialState=initial?(win.BG3AngelEffects?.reconcile?.(now.vars.stat_data)??now.vars.stat_data):now.vars.stat_data;const baseState=initial?(win.BG3InfernalLibrary?.reconcile?.(initialState)??initialState):initialState;
    const state=apply(baseState,next);
+   if(!baseState.回合结算?.永燃之刃&&state.回合结算?.永燃之刃&&bladeLocalWon(baseState,next)){
+     const snap=next.snapshot;
+     next.snapshot={...snap,reward:{...snap.reward,loot:[{name:'永燃之刃',quantity:1},...(snap.reward?.loot??[]).filter(x=>x.name!=='永燃之刃')]}};
+   }
    if(validate){const checked=await validate(state);if(!checked?.success){const first=checked?.issues?.[0];error('变量未写入：'+(first? first.path.join(' / ')+' '+first.message:'本卡校验未就绪'));}}
    if(!sameAnchor(last()?.anchor,at.anchor))error('校验时聊天楼层已切换，未写入。');
    const v={...now.vars,stat_data:state,[key]:next};
@@ -18590,13 +18634,15 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    const imported=encounter(at.vars.stat_data).enemies??[];
    const hasImported=raw=>raw.difficultyImported===true||imported.some(e=>e.id===raw.id||e.name===raw.name||e.sourceId&&raw.sourceId===e.sourceId);
    if(options.difficultyId!==undefined&&options.difficultyId!==activeDifficulty?.id)error('跑团基调已变化，请重新核对敌方强化。');
+   let genuineZhalkId;
    const units={}, enemies=options.enemies.flatMap((raw,i)=>{
      const n=raw.quantity??raw.count??1;
      if(!Number.isSafeInteger(n)||n<1||n>12)error('每组敌方数量必须在 1 到 12 之间。');
      return Array.from({length:n},(_,j)=>{
        const stable=cut(raw.id,100);
        const id=/^[\w:-]+$/u.test(stable)&&n===1?stable:'enemy-'+(i+1)+'-'+(j+1);
-       if(raw.sourceId||raw.source)units[id]={...(obj(raw.source)?raw.source:{}),来源遭遇档案:raw.sourceId??raw.source?.来源遭遇档案};
+       if(n===1&&raw.side!=='party'&&bladeLocalSource(at.vars.stat_data,{name:raw.name,side:'enemy'})&&imported.some(e=>e.id===raw.id&&bladeLocalZhalk(e.name)))genuineZhalkId=id;
+        if(raw.sourceId||raw.source)units[id]={...(obj(raw.source)?raw.source:{}),来源遭遇档案:raw.sourceId??raw.source?.来源遭遇档案};
        if(raw.name?.trim()===''||!Number.isSafeInteger(raw.hp)||raw.hp<1||!Number.isSafeInteger(raw.ac)||raw.ac<1||raw.ac>35)error('请填写有效敌方名称、生命和 AC。');
        const a=raw.attack??{};
        const base={...raw,id,side:raw.side==='party'?'party':'enemy',name:cut(raw.name,70)+(n>1?' '+(j+1):''),maxHp:raw.maxHp??raw.hp,
@@ -18639,7 +18685,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
      const controls=Object.fromEntries(participants.filter(p=>Object.hasOwn(openingControls,p.id)&&
        ['manual','auto'].includes(openingControls[p.id])).map(p=>[p.id,openingControls[p.id]]));
      const tactical={v:1,speed:1,controls,moves:{},plans:{},team:false,n:0};
-     await commit(at,{snapshot,participants,units,difficulty:activeDifficulty,environment:cut(options.environment,300),delivered:-1,...(Object.keys(controls).length?{tactical}:{})},{initial:true});
+     await commit(at,{snapshot,participants,units,zhalkLootId:genuineZhalkId,difficulty:activeDifficulty,environment:cut(options.environment,300),delivered:-1,...(Object.keys(controls).length?{tactical}:{})},{initial:true});
      prefs=pref;
    } finally {busy=false;emit();}
    schedule();

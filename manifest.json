@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.4.1-cdn.10",
+  "releaseTag": "v1.4.1-cdn.11",
   "cardVersion": "1.4.1",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 1960667,
-      "sha256": "b2d6c52961254dfa71e8f6e66c4fe407f634364ccf75a778b62a81c7110f2d75"
+      "bytes": 1965661,
+      "sha256": "7d56db9240efa5deddd05e6e9837bae938fa1e3e65de748770fe6f2e10303caa"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
@@ -106,11 +106,11 @@
     },
     "workshop/catalog.json": {
       "bytes": 3194,
-      "sha256": "9a47acc9b7f4bf29ba23ba5885608ffe9ab2c84336358a2850ff89a158f75366"
+      "sha256": "5dd6ad8c6b836056c2d55daa42ecc7ee46a674616e615b809dc51675b9292b16"
     },
     "worldbook/worldbook-bundle.json": {
-      "bytes": 3674351,
-      "sha256": "9e365c1c6243f6e70afecbde7b540e5405418c993cdc8f2fdd4d367022abbddd"
+      "bytes": 3414097,
+      "sha256": "fc86d84b75c451c89ab81db88abfcb0549a60211d1940fb018c27cd48a31bf01"
     },
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -807,7 +807,19 @@
     "workshop/modules/death-3.0.0.mjs": {
       "bytes": 1469619,
       "sha256": "4f47d291e4a077a921841daf7891504db3ccb2341b34dce9dcc3cb189e22a731"
+    },
+    "workshop/mods/bg3-death/3.0.1/package.json": {
+      "bytes": 730,
+      "sha256": "b5ae33f2ed8e4212e82f35dfc38b5fd1a17d688ac424669f6d2e790f31be1191"
+    },
+    "workshop/mods/bg3-death/3.0.1/cover-original.jpg": {
+      "bytes": 77956,
+      "sha256": "bb9da34f59c12ff63f8309d9f6bc93eb64542253c306eef06eb18db6114c8d89"
+    },
+    "workshop/modules/death-3.0.1.mjs": {
+      "bytes": 1467481,
+      "sha256": "c356fed4b0984a420dc7333df6886c1a085ec95fb6ab2d7bffb2bf55b0518998"
     }
   },
-  "sourceBuild": "local.10-r7-death-v3"
+  "sourceBuild": "everburn-relaxed-death-3.0.1"
 }
