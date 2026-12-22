@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.3",
-  "componentsPath": "updater/releases/v1.4.1-cdn.3/components.json",
-  "componentsSha256": "4099e263a89bf7ec47bceb50b745739ca8eef1fc05ef94d3c05e496dff5aba64",
+  "release": "v1.4.1-cdn.4",
+  "componentsPath": "updater/releases/v1.4.1-cdn.4/components.json",
+  "componentsSha256": "151434a4144f8959f724037ecef64874ed17f5204f607353cd597e9c2f4b6168",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -92,7 +92,11 @@
     "v1.4.1-cdn.3": {
       "componentsPath": "updater/releases/v1.4.1-cdn.3/components.json",
       "componentsSha256": "4099e263a89bf7ec47bceb50b745739ca8eef1fc05ef94d3c05e496dff5aba64"
+    },
+    "v1.4.1-cdn.4": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.4/components.json",
+      "componentsSha256": "151434a4144f8959f724037ecef64874ed17f5204f607353cd597e9c2f4b6168"
     }
   },
-  "summary": "热修：酒馆助手 iframe 初始化时 D20 随卡中枢被 HTML 解析器截断。仅修复更新器脚本，保留 r6-p1 资源、世界书与玩家存档。"
+  "summary": "修复种族指导实际叙事注入：新增 142 条种族文化、亚种与社会交涉指导及当前队伍动态投影；不改变变量、存档与本地战斗。"
 }
