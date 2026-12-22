@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.6",
-  "componentsPath": "updater/releases/v1.4.1-cdn.6/components.json",
-  "componentsSha256": "1a111f967f1d988ed6a563b56c34a94f8181f521a6e053fb0a72f518fcc84cca",
+  "release": "v1.4.1-cdn.7",
+  "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
+  "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -104,7 +104,11 @@
     "v1.4.1-cdn.6": {
       "componentsPath": "updater/releases/v1.4.1-cdn.6/components.json",
       "componentsSha256": "1a111f967f1d988ed6a563b56c34a94f8181f521a6e053fb0a72f518fcc84cca"
+    },
+    "v1.4.1-cdn.7": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
+      "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562"
     }
   },
-  "summary": "本体减重：两套神话道途与美术独立按需加载；不安装则不下载。存档与玩法不变。"
+  "summary": "独立拓展更新检查、神话道途按存档互斥、删除无效纯文本试探入口。"
 }

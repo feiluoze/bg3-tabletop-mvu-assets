@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "project": "bg3-tabletop-mvu-card-1.1",
+  "release": "v1.4.1-cdn.7",
+  "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
+  "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562",
+  "releases": {
+    "v1.1.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
+      "componentsSha256": "dc99745afb62e7234cb2b6b442f23fdbd36b2d3dfb841d7606123a9bc52514fa"
+    },
+    "v1.1.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.1.1-cdn.1/components.json",
+      "componentsSha256": "a3f154acd39c91d7c960d6529cf7249c5109ee4faff7af8c54faa95532ee93e2"
+    },
+    "v1.2.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.0-cdn.1/components.json",
+      "componentsSha256": "5870a8312d6742567e7dc14e87997fdf5bd87a209278d2c90d4f98c2c0ae7029"
+    },
+    "v1.2.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
+      "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f"
+    },
+    "v1.2.2-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
+      "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27"
+    },
+    "v1.2.3-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.3-cdn.1/components.json",
+      "componentsSha256": "e643e5fee8861d67aa50bdbe8733fcf8f02bb92916dffaffc0eb889cff7a0b2b"
+    },
+    "v1.2.4-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.4-cdn.1/components.json",
+      "componentsSha256": "ebb89eefd8587c6d36411686205423c4bd787b4c9409265f9e9b4ce6212b530e"
+    },
+    "v1.3.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.1/components.json",
+      "componentsSha256": "7169c6710e856587c9f18e59ff93379b1efb45349f3b353f175ba5f71cb38740"
+    },
+    "v1.2.4-cdn.2": {
+      "componentsPath": "updater/releases/v1.2.4-cdn.2/components.json",
+      "componentsSha256": "65cb0e3adf1ba7efc400bc5ae06c2376b9c011a663117bcdcecaf6781c789b98"
+    },
+    "v1.3.0-cdn.2": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.2/components.json",
+      "componentsSha256": "e26e375c1994ea9f38dce6e8974962a086f4873a39ba02e6e95c2c94689b4c6f"
+    },
+    "v1.3.0-cdn.3": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.3/components.json",
+      "componentsSha256": "be19b6feaf4f489d955dc2106195eb51495343623d0e5243d39df4a2a43550c8"
+    },
+    "v1.3.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.4/components.json",
+      "componentsSha256": "34a1265d361d55485af4a11763f9da162c04300d8e279769340eae1867c1016f"
+    },
+    "v1.3.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.5/components.json",
+      "componentsSha256": "76349ad07a7223901979b39f4512e35937c5647de45091b967a539793e2c3d19"
+    },
+    "v1.3.0-cdn.6": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.6/components.json",
+      "componentsSha256": "af9a53e817c82d4d61d6448f0366a9b145c259f1a894065d04a348d1767e354d"
+    },
+    "v1.3.0-cdn.7": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.7/components.json",
+      "componentsSha256": "2fe37bb412320dd899ada2cb71260faa7fe7787387b6945df05ef36531f2c2f3"
+    },
+    "v1.3.0-cdn.8": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.8/components.json",
+      "componentsSha256": "895da5859178fe19a2531a0ab84d9868d29e76ee0993940da180c5c671fbd6b6"
+    },
+    "v1.3.0-cdn.9": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.9/components.json",
+      "componentsSha256": "47fbc76cd8cd73c185cd336c4e44968e8084c539a3cbdbc6981b2cc418dacd1e"
+    },
+    "v1.3.0-cdn.10": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.10/components.json",
+      "componentsSha256": "560bc731b0d1059f9aca7ad2d95599ac7796fd9f29b55788515faa0a0eb9f7b9"
+    },
+    "v1.4.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.4.0-cdn.1/components.json",
+      "componentsSha256": "143f0cee736afb195449055479d9e85fa044011a312f9b7fdd7c096a941344eb"
+    },
+    "v1.4.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.1/components.json",
+      "componentsSha256": "403537f866a90425812df151070c9ade9e45d0d8da28268906e627d7b5780f04"
+    },
+    "v1.4.1-cdn.2": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.2/components.json",
+      "componentsSha256": "474f4c5b05c9e79c2b44ca4d5dc72c36b9cd28e2a38aeecb8b9e1b2e769b6d02"
+    },
+    "v1.4.1-cdn.3": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.3/components.json",
+      "componentsSha256": "4099e263a89bf7ec47bceb50b745739ca8eef1fc05ef94d3c05e496dff5aba64"
+    },
+    "v1.4.1-cdn.4": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.4/components.json",
+      "componentsSha256": "151434a4144f8959f724037ecef64874ed17f5204f607353cd597e9c2f4b6168"
+    },
+    "v1.4.1-cdn.5": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.5/components.json",
+      "componentsSha256": "e772a2a2f273f1a911b9557baf1ad01200bab2ba0b7c591a8deaa2aa58d67c7b"
+    },
+    "v1.4.1-cdn.6": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.6/components.json",
+      "componentsSha256": "1a111f967f1d988ed6a563b56c34a94f8181f521a6e053fb0a72f518fcc84cca"
+    },
+    "v1.4.1-cdn.7": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
+      "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562"
+    }
+  },
+  "summary": "独立拓展更新检查、神话道途按存档互斥、删除无效纯文本试探入口。"
+}
