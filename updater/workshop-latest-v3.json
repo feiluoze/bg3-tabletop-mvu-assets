@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "82cb5e741925d9cc0691907b6000e9dd9f30f34d",
-  "catalogSha256": "6a783bf51326555618d08bd3f831d0f9ae21c807173c9cf172bc9db102602144",
+  "commit": "a80ff358dcabf0f1f2a32d6ddfbbf615df765f36",
+  "catalogSha256": "4bcb0df2ec80217a3bc28c2267650cd611c6768bd2e0dc386887ff114340f8a5",
   "records": [
     {
       "key": "angel",
@@ -146,6 +146,60 @@
         },
         "sha256": "c9dd07f66c71b9d237f9860c28ab2461175054d4122d35458d12d01bad43748e"
       }
+    },
+    {
+      "key": "angel",
+      "file": "workshop/modules/angel-2.0.4.mjs",
+      "bytes": 1734634,
+      "sha256": "e48559d04b92b4fb8432b9d407fdffabbe8a38b669bb5302442717f8e2a52de2",
+      "manifest": {
+        "id": "bg3-angel",
+        "version": "2.0.4",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "angel-language-v2.0.4",
+          "runtimeSha": "5e4929282c1c68e1079071fa75bd6841ca7b7cd471557d6fdf2c7a3eda79488c",
+          "bookSha": "f4fdcf26dca1416efed21db71ccff59590ea0abf7b98f975f0747f85ded4b4c9"
+        },
+        "sha256": "f262de167b92b6bc59bca08f40ffbf5167f17a3a05df58f842ff4ac285ce10f5"
+      },
+      "commit": "a80ff358dcabf0f1f2a32d6ddfbbf615df765f36"
+    },
+    {
+      "key": "infernal",
+      "file": "workshop/modules/infernal-3.0.3.mjs",
+      "bytes": 2322528,
+      "sha256": "3eabe7d77976eab9fb252b1fd54a7b5114333f0c25f9b63048647443389e0cca",
+      "manifest": {
+        "id": "bg3-infernal",
+        "version": "3.0.3",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "infernal-language-v3.0.3",
+          "runtimeSha": "3c0fa0c1ebeaaf8ca13c2e003a73d11b4a7b1d81257a97c48bb6fe4eb8dbd259",
+          "bookSha": "6d9c7811a740329abefc37f586f9b7a4a92777037aa75770c66cbc0f326c5fe2"
+        },
+        "sha256": "e2dc3a69171b8c3aafba123079e2a816a99d1eeff8dc65ebbe6938cdbe8e0705"
+      },
+      "commit": "a80ff358dcabf0f1f2a32d6ddfbbf615df765f36"
+    },
+    {
+      "key": "trickster",
+      "file": "workshop/modules/trickster-3.0.1.mjs",
+      "bytes": 1603801,
+      "sha256": "a3e01f9534fa232e00aee7ee4cde4692c4e65a3da570c9720dc50b3f00616da0",
+      "manifest": {
+        "id": "bg3-trickster",
+        "version": "3.0.1",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "trickster-v3.0.1-language",
+          "runtimeSha": "344c626d336e44fb70fa0c24cf70bebc6ec3e5ccec1a102238a0cce9a581eb1d",
+          "bookSha": "7be9617969771c80c08d78158786013ae4d667e83eaeeb308e7f5c4f76c0ccac"
+        },
+        "sha256": "57cd107279aaf56eb82dad232eb0abe2f8fc7064f8e02f1c187fb60c75f2ee94"
+      },
+      "commit": "a80ff358dcabf0f1f2a32d6ddfbbf615df765f36"
     }
   ]
 }
