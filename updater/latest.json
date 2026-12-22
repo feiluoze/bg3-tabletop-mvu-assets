@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.5",
-  "componentsPath": "updater/releases/v1.4.1-cdn.5/components.json",
-  "componentsSha256": "e772a2a2f273f1a911b9557baf1ad01200bab2ba0b7c591a8deaa2aa58d67c7b",
+  "release": "v1.4.1-cdn.6",
+  "componentsPath": "updater/releases/v1.4.1-cdn.6/components.json",
+  "componentsSha256": "1a111f967f1d988ed6a563b56c34a94f8181f521a6e053fb0a72f518fcc84cca",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -100,7 +100,11 @@
     "v1.4.1-cdn.5": {
       "componentsPath": "updater/releases/v1.4.1-cdn.5/components.json",
       "componentsSha256": "e772a2a2f273f1a911b9557baf1ad01200bab2ba0b7c591a8deaa2aa58d67c7b"
+    },
+    "v1.4.1-cdn.6": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.6/components.json",
+      "componentsSha256": "1a111f967f1d988ed6a563b56c34a94f8181f521a6e053fb0a72f518fcc84cca"
     }
   },
-  "summary": "地狱契约主 V3.0.1 官方拓展（17张新美术）；修复种族指导旧档兼容和原作伙伴口吻动态投影，保留天界与现有本体。"
+  "summary": "本体减重：两套神话道途与美术独立按需加载；不安装则不下载。存档与玩法不变。"
 }
