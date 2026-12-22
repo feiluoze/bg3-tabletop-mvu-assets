@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "commit": "d4cd1af53a8c7af48d23573994cf8254797d0a9e",
+  "catalogSha256": "aa4c1bde85a5a9ed36a64c2f638be4fbc24e3da54c9ddb2de1d254a148dd49b4",
+  "records": [
+    {
+      "key": "angel",
+      "commit": "1c7c4ff05a8c2301a588357b0c902d6a223640b9",
+      "file": "workshop/modules/angel-2.0.2.mjs",
+      "bytes": 1711435,
+      "sha256": "9f5736a50887bbb9378214be75ba8bc2d9639b27c331f6dd98f29f604a291db2",
+      "manifest": {
+        "id": "bg3-angel",
+        "version": "2.0.2",
+        "requiredHost": "v1.4.1-cdn.2",
+        "data": {
+          "officialRuntime": "angel-r6",
+          "runtimeSha": "07ec7e936a34bc81d5a47afc75d60902c32e9ea53c59088e21cb7f992de90557",
+          "bookSha": "377305955cebbc154c7de021a1820a1128c4c835288ac9941d784eb3a6a557f2"
+        },
+        "sha256": "450a0e31ea59a26c18ed7378d973b3008185aa252cd9ac632a2b08415ddfa45c"
+      }
+    },
+    {
+      "key": "infernal",
+      "commit": "1c7c4ff05a8c2301a588357b0c902d6a223640b9",
+      "file": "workshop/modules/infernal-3.0.1.mjs",
+      "bytes": 2300420,
+      "sha256": "c3c113ff8a52034ef2c379fbbc5277d306364b1857b4bcf9579e8fd59b7c312b",
+      "manifest": {
+        "id": "bg3-infernal",
+        "version": "3.0.1",
+        "requiredHost": "v1.4.1-cdn.5",
+        "data": {
+          "officialRuntime": "infernal-v3-r7",
+          "runtimeSha": "09ce96b2f6c841fb58e0f974a366df234c897c849ba96e15e90ad85a08c20b45",
+          "bookSha": "79e0a99b3aa2d247079a644f84140830fb77d23ca71558372a4e6cea80cfce69"
+        },
+        "sha256": "d758da98b64867269812e4012e9c27cea37963d037539e842389e415d5eca48f"
+      }
+    },
+    {
+      "key": "trickster",
+      "commit": "d4cd1af53a8c7af48d23573994cf8254797d0a9e",
+      "file": "workshop/modules/trickster-3.0.0.mjs",
+      "bytes": 1604087,
+      "sha256": "312e7eea5ac0b64fb90239ad1bb596825d99a102dfe5fcf87ffd90c5678f7f08",
+      "manifest": {
+        "id": "bg3-trickster",
+        "version": "3.0.0",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "trickster-v3-local",
+          "runtimeSha": "70b4c5792f67b8c0d77ea4747dcb8bc84ad80fe3aa4a4f18a56acc28952340e1",
+          "bookSha": "e8fd2052e77eb55faca87c127de9734feb6082d88e01c1dae326c8b4349e26a8"
+        },
+        "sha256": "f2dbfc4009f08279dbdfc158489916e1f880659b9ba6ab4469f4c14465ab545c"
+      }
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.7",
-  "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
-  "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562",
+  "release": "v1.4.1-cdn.8",
+  "componentsPath": "updater/releases/v1.4.1-cdn.8/components.json",
+  "componentsSha256": "c803c38d9f123f1cb147788898b294479351af2e6ed4f5520e5436840f09842d",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -108,7 +108,11 @@
     "v1.4.1-cdn.7": {
       "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
       "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562"
+    },
+    "v1.4.1-cdn.8": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.8/components.json",
+      "componentsSha256": "c803c38d9f123f1cb147788898b294479351af2e6ed4f5520e5436840f09842d"
     }
   },
-  "summary": "独立拓展更新检查、神话道途按存档互斥、删除无效纯文本试探入口。"
+  "summary": "诡计大师 V3.0：独立世界书、十八项神话技能、现实漏洞、世界尽头的酒馆与开放式合伙人，三道途按存档互斥。"
 }
