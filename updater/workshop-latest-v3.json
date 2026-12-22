@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "commit": "f62269c6d58181bc053c7ae345e5832093b41acb",
+  "catalogSha256": "9a47acc9b7f4bf29ba23ba5885608ffe9ab2c84336358a2850ff89a158f75366",
+  "records": [
+    {
+      "key": "angel",
+      "commit": "1c7c4ff05a8c2301a588357b0c902d6a223640b9",
+      "file": "workshop/modules/angel-2.0.2.mjs",
+      "bytes": 1711435,
+      "sha256": "9f5736a50887bbb9378214be75ba8bc2d9639b27c331f6dd98f29f604a291db2",
+      "manifest": {
+        "id": "bg3-angel",
+        "version": "2.0.2",
+        "requiredHost": "v1.4.1-cdn.2",
+        "data": {
+          "officialRuntime": "angel-r6",
+          "runtimeSha": "07ec7e936a34bc81d5a47afc75d60902c32e9ea53c59088e21cb7f992de90557",
+          "bookSha": "377305955cebbc154c7de021a1820a1128c4c835288ac9941d784eb3a6a557f2"
+        },
+        "sha256": "450a0e31ea59a26c18ed7378d973b3008185aa252cd9ac632a2b08415ddfa45c"
+      }
+    },
+    {
+      "key": "infernal",
+      "commit": "1c7c4ff05a8c2301a588357b0c902d6a223640b9",
+      "file": "workshop/modules/infernal-3.0.1.mjs",
+      "bytes": 2300420,
+      "sha256": "c3c113ff8a52034ef2c379fbbc5277d306364b1857b4bcf9579e8fd59b7c312b",
+      "manifest": {
+        "id": "bg3-infernal",
+        "version": "3.0.1",
+        "requiredHost": "v1.4.1-cdn.5",
+        "data": {
+          "officialRuntime": "infernal-v3-r7",
+          "runtimeSha": "09ce96b2f6c841fb58e0f974a366df234c897c849ba96e15e90ad85a08c20b45",
+          "bookSha": "79e0a99b3aa2d247079a644f84140830fb77d23ca71558372a4e6cea80cfce69"
+        },
+        "sha256": "d758da98b64867269812e4012e9c27cea37963d037539e842389e415d5eca48f"
+      }
+    },
+    {
+      "key": "trickster",
+      "commit": "d4cd1af53a8c7af48d23573994cf8254797d0a9e",
+      "file": "workshop/modules/trickster-3.0.0.mjs",
+      "bytes": 1604087,
+      "sha256": "312e7eea5ac0b64fb90239ad1bb596825d99a102dfe5fcf87ffd90c5678f7f08",
+      "manifest": {
+        "id": "bg3-trickster",
+        "version": "3.0.0",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "trickster-v3-local",
+          "runtimeSha": "70b4c5792f67b8c0d77ea4747dcb8bc84ad80fe3aa4a4f18a56acc28952340e1",
+          "bookSha": "e8fd2052e77eb55faca87c127de9734feb6082d88e01c1dae326c8b4349e26a8"
+        },
+        "sha256": "f2dbfc4009f08279dbdfc158489916e1f880659b9ba6ab4469f4c14465ab545c"
+      }
+    },
+    {
+      "key": "angel",
+      "file": "workshop/modules/angel-2.0.3.mjs",
+      "bytes": 1735177,
+      "sha256": "ff9d88c0bd5439ffc4fea81dcadad2076a79887c42fd68cba0dc7eb322a70875",
+      "manifest": {
+        "id": "bg3-angel",
+        "version": "2.0.3",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "angel-mentor-v1",
+          "runtimeSha": "54c228d625cf7875628019a08bd112bfa1c665d60cd7c31b907cfad0d810ea94",
+          "bookSha": "6dfb145f8c2a0d26485514d1a55d8ead0bcb5efb8b56490e963de4402867283f"
+        },
+        "sha256": "e09a92eca57437f7ceee48e18724571fcc2977491e2cf90951eaec2634a4ed54"
+      },
+      "commit": "db5b798ed81aa18d7488f53887b629b45bb650fd"
+    },
+    {
+      "key": "infernal",
+      "file": "workshop/modules/infernal-3.0.2.mjs",
+      "bytes": 2324701,
+      "sha256": "01e3386704c60734d4b862b61004c54c5482d1ecd1264a0533058e073ea6888d",
+      "manifest": {
+        "id": "bg3-infernal",
+        "version": "3.0.2",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "infernal-mentor-v1",
+          "runtimeSha": "aa6806b202a8c6c1d986dc6f0b7e71f71a1e4a9e1202bb616c8c4abb3488383f",
+          "bookSha": "c012380eb8e8b4e84adde2d222025a84b1a69848617643df4d1af0135b5dda9a"
+        },
+        "sha256": "135daf5cbb1ada407b27b4b1d0aea5e60412e8135274d7ff1be684fa85daaabc"
+      },
+      "commit": "db5b798ed81aa18d7488f53887b629b45bb650fd"
+    },
+    {
+      "key": "death",
+      "commit": "f62269c6d58181bc053c7ae345e5832093b41acb",
+      "file": "workshop/modules/death-3.0.0.mjs",
+      "bytes": 1469619,
+      "sha256": "4f47d291e4a077a921841daf7891504db3ccb2341b34dce9dcc3cb189e22a731",
+      "manifest": {
+        "id": "bg3-death",
+        "version": "3.0.0",
+        "requiredHost": "v1.4.1-cdn.10",
+        "data": {
+          "officialRuntime": "death-v3-local",
+          "runtimeSha": "bbf1c617146795ee3a413c642eeec675318ac6c12cac4bc8936dd58de3a6a829",
+          "bookSha": "b1fd49f5df181191409a5cb9114eacd610a08e7468bfc1bfe2558cd18cc080e6"
+        },
+        "sha256": "1c7e56e652418f79e2b39f3de2c597490c391239b956dc688cdbc075fff375c1"
+      }
+    }
+  ]
+}

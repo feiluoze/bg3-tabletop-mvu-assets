@@ -1,12 +1,11 @@
-# 博德之门3 · v1.4.1-cdn.9
+# 博德之门3 · v1.4.1-cdn.10
 
-- 142 项种族扮演指导全量修订，强化卓尔、精灵、跨世界族裔的文化和交涉差异；同一轮按实际在场角色、真实亚种投影，不混用外族身份。
-- 10 位原作同伴口吻及对应角色锚点同步精修。
-- 修正营地范围、扩展亚种识别、旧档哈尔辛木精灵默认及中文简称触发。世界书总数仍为 1049，种族指导正文更精简。
-- 冒险终端 → 本体设置 → 旅记正文字号：默认不小于酒馆字号，可自主选择 16～32 px，叙述与对白同步。
-- 天界飞升者 2.0.3、地狱契约主 3.0.2、诡计大师 3.0.0 保持现有独立工坊渠道；旧玩家不需重装。
-- 旧玩家在 D20 中枢点击备份并更新；更新修改卡内脚本和主世界书对应条目，保留本地自定义内容。新玩家可导入完整 PNG。
+- 新增第四个独立神话道途「终焉之主 V3.0」：神话Ⅰ永久择一，冥河牧魂者引渡亡魂，逆流骸王支配亡灵、副官与亡骸工坊。
+- 保留两条路线五阶技能典籍、14 张原版美术及守墓人会面；支持原永生巫妖存档的分支迁移和现有同档互斥机制。
+- 复杂战斗权能目前依主持裁定，尚未自动接入本地战棋。
+- 本体主世界书和 .9 扮演指导、字号修复不变；其他三道途的历史和现行版本继续兼容。
+- 旧玩家在 D20 中枢点击「备份并更新」，刷新后进入拓展工坊安装终焉之主；已安装的其他道途不需要重装。
 
-[完整角色卡](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.9/player/bg3-tabletop-mvu-v1.4.1-cdn.9.png) · [D20恢复脚本](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.3/updater/releases/v1.4.1-cdn.3/BG3-D20-recovery.js)
+[完整角色卡](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.10/player/bg3-tabletop-mvu-v1.4.1-cdn.10.png) · [D20恢复脚本](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.3/updater/releases/v1.4.1-cdn.3/BG3-D20-recovery.js)
 
 免费同人作品，非 Larian 或 Wizards of the Coast 官方产品。角色及原作权利归各自权利人。
