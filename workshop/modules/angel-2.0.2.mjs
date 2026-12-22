@@ -3923,135 +3923,6 @@ ${item2.detail}`);
   function handoffPanelReceipt(doc, host, state) {
     return writeDraftToComposer(doc, host, actionDraft(state));
   }
-  function roleplayDraftHelpers(pathId, mr = 0, state = null) {
-    if (!pathId) {
-      return [
-        {
-          id: "spark_resonance",
-          label: "体察无名火花",
-          cost: "纯叙事 · 0 MP",
-          summary: "尝试感受星界火花对当前遭遇或心念的回应，不预设结果。",
-          text: "我凝神体察意识边缘那缕无名火花的微弱震颤，留意眼前的境遇与自己的念头是否牵动了它。"
-        }
-      ];
-    }
-    if (mr === 0) {
-      const mr0ByPath = {
-        celestial_ascendant: {
-          id: "celestial_mr0_omen",
-          label: "倾听天界余晖",
-          cost: "MR 0 共鸣 · 0 MP",
-          summary: "尝试回应心中微弱的天界光辉，交由剧情自然裁定是否触发觉醒契机。",
-          text: "我静下心来回应体内那缕微弱而澄澈的星界余晖，观察眼前的抉择或异象是否唤起更清晰的共鸣。"
-        },
-        infernal_pactlord: {
-          id: "infernal_mr0_omen",
-          label: "权衡利害筹码",
-          cost: "MR 0 共鸣 · 0 MP",
-          summary: "在对话或僵局中审视各方所求与筹码，为后续契约直觉铺垫。",
-          text: "我冷静打量眼前景况里各方的筹码与顾忌，任由体内那缕炽热火花随我的权衡一同跃动。"
-        },
-        immortal_lich: {
-          id: "lich_mr0_omen",
-          label: "感受死生寒意",
-          cost: "MR 0 共鸣 · 0 MP",
-          summary: "体察指尖与周遭的微弱寒意，交由剧情自然接续。",
-          text: "我垂目感受体内渗出的微弱寒意，留意四周是否残留着死灵气息或值得记录的异状。"
-        },
-        trickster: {
-          id: "trickster_mr0_omen",
-          label: "捕捉反常巧合",
-          cost: "MR 0 共鸣 · 0 MP",
-          summary: "留意看似严密的局面中是否有微妙的破绽或岔路。",
-          text: "我打量着眼前看似只有一条路的局势，留意其中是否有反常的细节或可试探的微小岔路。"
-        }
-      };
-      return mr0ByPath[pathId] ? [mr0ByPath[pathId]] : [];
-    }
-    if (pathId === "celestial_ascendant") {
-      const items = [
-        {
-          id: "celestial_sense",
-          label: "天界感知",
-          cost: "专注 · 0 MP",
-          summary: "感知 60 尺内未受遮蔽的天界、邪魔、不死气息与圣亵地点。",
-          text: "我开启天界感知，留意六十尺内是否存在未受遮蔽的天界、邪魔、不死气息或圣亵之地；若有遮蔽，请按察觉或洞悉核对。"
-        }
-      ];
-      if (mr >= 2) {
-        items.push({
-          id: "celestial_holy_word",
-          label: "圣言交涉",
-          cost: "交涉 · 0 MP",
-          summary: "符合天界本质的庄重劝说或威慑，由 DM 裁定是否触发优势。",
-          text: "我以坦诚而庄重的天界圣言向对方陈述立场或予以震慑，具体交互反应与检定条件交由当前场景裁定。"
-        });
-      }
-      return items;
-    }
-    if (pathId === "infernal_pactlord") {
-      return [
-        {
-          id: "infernal_desire",
-          label: "欲望鉴识",
-          cost: "探索 · 0 MP",
-          summary: "察言观色，辨识对方当前最迫切却不愿明言的诉求（非读心）。",
-          text: "我仔细观察对方的言行神态与当前处境，试着以欲望鉴识判断其最迫切却藏而不露的诉求，不越界读心。"
-        },
-        {
-          id: "infernal_review",
-          label: "契约审视",
-          cost: "交涉 · 0 MP",
-          summary: "逐字核查约定、文书或誓言的措辞与漏洞。",
-          text: "我逐条审视眼前的约定、誓言或文书措辞，查验其中是否存在隐晦约束或可利用的条款漏洞。"
-        }
-      ];
-    }
-    if (pathId === "immortal_lich") {
-      const items = [
-        {
-          id: "lich_sight",
-          label: "死灵灵视",
-          cost: "探索 · 0 MP",
-          summary: "辨识近处可感知的死亡印迹与负能量残留。",
-          text: "我动用死灵灵视，感知周遭残留的负能量印迹、近期死亡痕迹或未安息的死灵气息。"
-        }
-      ];
-      if (mr >= 2) {
-        items.push({
-          id: "lich_anatomy",
-          label: "亡者解剖洞察",
-          cost: "检视 · 0 MP",
-          summary: "检视遗骸死亡经过、结构特征及是否可作为合法载体。",
-          text: "我上前检视眼前的遗骸与伤痕，判断其死亡经过、结构完好程度与是否可作为合法载体。"
-        });
-      }
-      return items;
-    }
-    if (pathId === "trickster") {
-      const frac = state?.path_state?.trickster?.fracture;
-      const items = [];
-      if (!frac || frac === "none") {
-        items.push({
-          id: "trickster_intuition",
-          label: "破绽直觉",
-          cost: "常驻 · 0 MP",
-          summary: "指出具体反直觉破绽，向 DM 争取相应技能的优势。",
-          text: "我指出眼前说法或局势中一处具体的反直觉破绽，借此试探对方或为接下来的行动争取相应优势。"
-        });
-      }
-      items.push({
-        id: "trickster_prank",
-        label: "无害恶作剧",
-        cost: "探索 · 0 MP",
-        summary: "在 30 尺内制造持续约 1 分钟的无害小把戏。",
-        text: "我顺手在三十尺内制造一个一分钟内消散的无害小把戏，用来吸引注意或观察周围人的真实反应。"
-      });
-      return items;
-    }
-    return [];
-  }
-
   // src/ui/sword-native-send.mjs
   function swordSendContext(host, doc) {
     const context = host.SillyTavern?.getContext?.(), helper = host.TavernHelper, box = usableComposerBox(doc);
@@ -5024,7 +4895,7 @@ ${item2.detail}`);
       notes.push("当前 Lv." + context.level + "，下阶 MR " + ROMAN[mr + 1] + " 建议 Lv." + nextLevel + "（差 " + (nextLevel - context.level) + " 级）");
     }
     if (context?.ready && !context.inCombat && ["infernal_pactlord", "immortal_lich", "trickster"].includes(pathId) && mr >= 2) {
-      notes.push("当前非战斗：战场主动权能需在遭遇战中发动，探索交涉可使用下方纯文本草稿");
+      notes.push("当前非战斗：战场主动权能需在遭遇战中发动");
     }
     if (notes.length) {
       const impact = doc.createElement("p");
@@ -5034,49 +4905,6 @@ ${item2.detail}`);
     }
     return strip;
   }
-  function renderRoleplayDraftHelpers({ doc, button, pathId, mr = 0, state = null, draftOnly, heading = "" }) {
-    if (typeof draftOnly !== "function") return null;
-    const helpers = roleplayDraftHelpers(pathId, mr, state);
-    if (!helpers.length) return null;
-    const box = doc.createElement("section");
-    box.className = "mw-draft-helpers";
-    box.setAttribute("aria-label", heading || "纯文本叙事辅助草稿");
-    const head = doc.createElement("div");
-    head.className = "mw-draft-helpers-head";
-    const title = doc.createElement("strong");
-    title.className = "mw-draft-helpers-title";
-    title.textContent = heading || (mr === 0 ? "未觉醒共鸣试探（纯文本草稿）" : "常驻与探索演练（纯文本草稿）");
-    const note = doc.createElement("span");
-    note.className = "mw-draft-helpers-note";
-    note.textContent = "仅填入输入框，不改写存档与骰点";
-    head.append(title, note);
-    box.append(head);
-    const list = doc.createElement("div");
-    list.className = "mw-draft-helpers-list";
-    for (const item2 of helpers) {
-      const row = doc.createElement("article");
-      row.className = "mw-draft-helper-item";
-      const copy = doc.createElement("div");
-      copy.className = "mw-draft-helper-copy";
-      const top = doc.createElement("div");
-      top.className = "mw-draft-helper-top";
-      const name = doc.createElement("strong");
-      name.textContent = item2.label;
-      const cost = doc.createElement("span");
-      cost.className = "mw-draft-helper-cost";
-      cost.textContent = item2.cost;
-      top.append(name, cost);
-      const desc = doc.createElement("p");
-      desc.textContent = item2.summary;
-      copy.append(top, desc);
-      const btn = button("拟定" + item2.label, () => draftOnly(item2.text), "mw-draft-helper-btn");
-      row.append(copy, btn);
-      list.append(row);
-    }
-    box.append(list);
-    return box;
-  }
-
   // src/ui/workspace-style.mjs
   var workspaceStyles = `
 #bg3-mythic-panel[data-mythic-workspace]{
@@ -7003,21 +6831,6 @@ ${item2.detail}`);
         }
         feedbackBar.replaceChildren(...children);
       }
-      const draftOnly = (text) => {
-        guard();
-        const result = writeDraftToComposer(doc, host, text);
-        if (result === "filled") {
-          pendingDraft = null;
-          renderFeedbackBar("已填入输入框，未发送，也未改动存档。");
-        } else if (result === "draft") {
-          pendingDraft = { stamp, text };
-          renderFeedbackBar("输入框已有草稿，未覆盖；可选择「复制草稿」或「追加到输入框」。");
-        } else {
-          pendingDraft = { stamp, text };
-          renderFeedbackBar("未找到可用的酒馆输入框，可在下方「复制草稿」。");
-        }
-        feedbackBar.scrollIntoView?.({ block: "nearest" });
-      };
       const chatState = host?.SillyTavern?.getContext?.();
       const isGeneratingNow = (typeof chatState?.isGenerating === "function" ? chatState.isGenerating() : chatState?.isGenerating) || doc.body?.dataset?.generating === "true";
       const floorContext = parseFloorContext(floor, {
@@ -7054,15 +6867,6 @@ ${item2.detail}`);
             }
           }
         }));
-        const sparkDrafts = renderRoleplayDraftHelpers({
-          doc,
-          button,
-          pathId: null,
-          mr: 0,
-          state: state.v11,
-          draftOnly
-        });
-        if (sparkDrafts) slots.append(sparkDrafts);
       } else if (workspace && state.v11?.mythic.legend_renounced && !isLegend) {
         slots.append(el("h2", "mw-name", "凡人传奇"));
       }
@@ -7072,7 +6876,7 @@ ${item2.detail}`);
         const view = views.get(path2.id);
         if (view) {
           if (state.v11?.mythic.legend_renounced && !isLegend) continue;
-          view.render({ card, path: path2, state, rawState: raw, floor, level, levelCap, legendNative, readLegendNative, applyLegendAction, encounter, readEncounter, readFloorState: () => readFloor(host, ctx), draftOnly, registry, preview, commit, el, button, row, title, muted, ranks, workspace, workspaceScope, workspaceDraft, relicHost, refresh:()=>draw(), writable: accessible && valid && bound });
+          view.render({ card, path: path2, state, rawState: raw, floor, level, levelCap, legendNative, readLegendNative, applyLegendAction, encounter, readEncounter, readFloorState: () => readFloor(host, ctx), registry, preview, commit, el, button, row, title, muted, ranks, workspace, workspaceScope, workspaceDraft, relicHost, refresh:()=>draw(), writable: accessible && valid && bound });
           choices.append(card);
           continue;
         }

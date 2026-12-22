@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.4.1-cdn.6",
+  "releaseTag": "v1.4.1-cdn.7",
   "cardVersion": "1.4.1",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -753,13 +753,13 @@
       "sha256": "d1269aebe1ba2c7a70044fcc6b575376e8ab824c86b99322746e05e6a6051e70"
     },
     "workshop/modules/angel-2.0.2.mjs": {
-      "bytes": 1720009,
-      "sha256": "f059029b9f274ca41cf5f8b895f1387c83710e79f222e9753e9a1bd7f75658c1"
+      "bytes": 1711435,
+      "sha256": "9f5736a50887bbb9378214be75ba8bc2d9639b27c331f6dd98f29f604a291db2"
     },
     "workshop/modules/infernal-3.0.1.mjs": {
-      "bytes": 2308994,
-      "sha256": "d67ecd71a91335629605f6d2db40f4b62334224aee1879e6df98b8af8cc54f04"
+      "bytes": 2300420,
+      "sha256": "c3c113ff8a52034ef2c379fbbc5277d306364b1857b4bcf9579e8fd59b7c312b"
     }
   },
-  "sourceBuild": "local.10-r7-slim-modules"
+  "sourceBuild": "local.10-r7-exclusive-workshop"
 }
