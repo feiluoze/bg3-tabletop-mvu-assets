@@ -1440,3 +1440,7 @@
 #chat:has(.bg3-story-mount .bg3-journal[data-theme=obsidian]) > .mes[is_user=true]:not([is_system=true]):not(.is-editing):not(:has(.edit_textarea)) .mes_text a{
   color:#ecc786;
 }
+
+html[data-bg3-story-width=wide] .bg3-journal{max-width:1440px}
+html[data-bg3-story-width=wide] .bg3-journal :is(.bj-flow,.bj-raw){max-width:82em}
+html[data-bg3-story-width=follow] .bg3-journal,html[data-bg3-story-width=follow] .bg3-journal :is(.bj-flow,.bj-raw){max-width:none}

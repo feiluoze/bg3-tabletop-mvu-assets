@@ -1059,3 +1059,90 @@ dialog[open] {border:3px double var(--leaf-edge);box-shadow:0 10px 45px #110c1d6
 .bg3c-inline-label{background:#27211b;border:1px solid #5f4e35;border-radius:.25rem;padding:.2rem .35rem;font-size:.85rem}
 .bg3c-pane .bg3c-expand{width:100%;text-align:left}
 @media(max-width:440px){.bg3c-pane{padding:.45rem}.bg3c-actions>*{flex:1 1 8rem}}
+
+/* The training dossier owns its surface and ink, not the surrounding paper-doll colors. */
+#bg3-status-hud .gear13-training-dossier {
+  --training-paper: #181d25;
+  --training-ink: #f3ebdb;
+  --training-secondary: #cfc2ab;
+  --training-accent: #f1cc88;
+  --training-rule: #766247;
+  --training-select-bg: #ead3a1;
+  --training-select-ink: #261b10;
+  background: var(--training-paper);
+  color: var(--training-ink);
+  border-color: var(--training-rule);
+  padding: 0 clamp(10px, 2vw, 16px) 10px;
+  min-width: 0;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  letter-spacing: normal;
+}
+:is(:root, body):is([data-theme="day"], [data-theme="parchment"]) #bg3-status-hud .gear13-training-dossier {
+  --training-paper: #faf2e2;
+  --training-ink: #27231e;
+  --training-secondary: #514a3f;
+  --training-accent: #563619;
+  --training-rule: #826949;
+  --training-select-bg: #563619;
+  --training-select-ink: #fff8ec;
+}
+#bg3-status-hud .gear13-training-dossier:not([open]) { padding-block-end: 0; }
+#bg3-status-hud .gear13-training-dossier > summary {
+  color: var(--training-accent);
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 0;
+}
+#bg3-status-hud .gear13-training-dossier > summary:focus-visible {
+  outline: 2px solid var(--training-accent);
+  outline-offset: 1px;
+}
+#bg3-status-hud .gear13-training-dossier > .bg3g13-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: clamp(12px, 3vw, 22px);
+  row-gap: 5px;
+  align-items: start;
+  margin: 0;
+  padding-block: 9px;
+  border-block-start: 1px solid var(--training-rule);
+}
+#bg3-status-hud .gear13-training-dossier dt { color: var(--training-secondary); font-weight: 650; }
+#bg3-status-hud .gear13-training-dossier :is(dd, .gear13-training-source, li) {
+  color: var(--training-ink);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+#bg3-status-hud .gear13-training-dossier > h5 {
+  color: var(--training-accent);
+  font: inherit;
+  font-weight: 700;
+  margin: 0;
+  padding-block-start: 7px;
+  border-block-start: 1px solid var(--training-rule);
+}
+#bg3-status-hud .gear13-training-dossier > .gear13-training-source { margin: 4px 0 0; padding-inline-start: 20px; }
+#bg3-status-hud .gear13-training-dossier .gear13-training-source li + li { margin-block-start: 3px; }
+#bg3-status-hud .gear13-training-dossier > .bg3g13-muted { color: var(--training-secondary); margin: 6px 0 0; }
+#bg3-status-hud .gear13-training-dossier ::selection {
+  color: var(--training-select-ink);
+  background: var(--training-select-bg);
+}
+
+/* All rules local to the combat pane. */
+.gear13-training-glance{margin:0 0 8px;padding:8px 10px;border:1px solid #766247;border-radius:8px;background:#202630;color:#fbf0dc;text-align:start;font-size:.9rem}
+.gear13-training-glance>.gear13-training-glance-rows{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) minmax(0,.75fr);gap:8px 14px;margin:0}
+.gear13-training-glance-row{min-width:0}
+.gear13-training-glance-row dt{margin:0 0 2px;color:#ebc587;font-weight:700}
+.gear13-training-glance-row dd{margin:0;color:#fbf0dc;overflow-wrap:anywhere}
+.gear13-training-glance-row dd.gear13-training-empty{color:#cfbea3}
+.gear13-item-training{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;padding:8px 10px;margin:8px 0;border-radius:7px;border:1px solid currentColor;background:#202630}
+.gear13-item-training small{flex-basis:100%;color:#f3e6cd}
+.gear13-slot-training{font-size:.84em}
+:is(.gear13-item-training,.gear13-slot-training)[data-training="trained"]{color:#aee7c8}
+:is(.gear13-item-training,.gear13-slot-training)[data-training="untrained"]{color:#ffc6a7}
+:is(.gear13-item-training,.gear13-slot-training)[data-training="unknown"]{color:#f1d89d}
+.bg3g13-slot:has(.gear13-slot-training){height:auto}
+#hero-training-glance:not(:empty){margin-top:8px}
+@media(max-width:530px){.gear13-training-glance>.gear13-training-glance-rows{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}.gear13-training-glance-row:first-child{grid-column:1/-1}}

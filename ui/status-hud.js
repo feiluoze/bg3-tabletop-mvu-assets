@@ -3218,14 +3218,29 @@ function equipmentTrainingView(actor,companionName,selection) {
   ]};
 }
 
-function weaponTrainingStatus(actor, row, profile) {
+function weaponTrainingRequirement(row) {
   const def=gear13Definition(row);
   const family = prof13WeaponFamily(wow13WarglaiveTemplate(row)?.family??weaponFamilies[gear13StockId(row)]??(gear13Str(def.family,30)||((def.dice||row?.装备类型?.includes("武器"))?row?.名称:"")));
-  if (!family && !['简易武器','军用武器','火器'].includes(def.category)) return 'unknown';
+  if (!family && !['简易武器','军用武器','火器'].includes(def.category)) return null;
   const category = ['简易武器','军用武器','火器'].includes(def.category)?def.category:family === '火器' ? family : simpleWeaponFamilies.has(family) ? '简易武器' : '军用武器';
+  return {family,category};
+}
+function weaponTrainingStatus(actor, row, profile) {
+  const requirement=weaponTrainingRequirement(row);
+  if(!requirement)return 'unknown';
+  const {family,category}=requirement;
   return profile.weapons.has(family) || profile.weapons.has(category) || (category==='军用武器' && ['长弓','手弩','重弩','吹箭筒','吹管','网'].includes(family) && profile.weapons.has('军用远程武器')) ? 'trained' : profile.complete ? 'untrained' : 'unknown';
 }
 
+function protectiveTrainingRequirement(row) {
+    const definition=gear13Definition(row);
+    // Match resolveItem: a custom definition without a catalogue ID is not
+    // stock solely because its display name collides with a stock item.
+    const custom=definition===row.装备定义&&!row.目录ID;
+    const id=custom?undefined:gear13StockId(row);
+    const exact = protectiveTrainingType(id) ?? (['轻甲','中甲','重甲'].includes(definition.armorType)?definition.armorType:definition.shieldAC||row.装备类型 === '盾牌' ? '盾牌' : null);
+  return {id,exact};
+}
 function armorTrainingState(actor, profile = equipmentTraining(actor)) {
   const untrained = [];
   const unknown = [];
@@ -3233,9 +3248,7 @@ function armorTrainingState(actor, profile = equipmentTraining(actor)) {
     const row = gear13Row(actor,slot);
     if (!row) continue;
     const name = row.名称;
-    const id = gear13StockId(row);
-    const definition=gear13Definition(row);
-    const exact = protectiveTrainingType(id) ?? (['轻甲','中甲','重甲'].includes(definition.armorType)?definition.armorType:definition.shieldAC||row.装备类型 === '盾牌' ? '盾牌' : null);
+    const {id,exact}=protectiveTrainingRequirement(row);
     if (exact && !profile.protection.has(exact)) (profile.complete ? untrained : unknown).push(name);
     else if (!id && !exact && slot === '护甲') unknown.push(name);
   }
@@ -10009,7 +10022,7 @@ function gearUi130Node(tag,cls,text) {
   const node=document.createElement(tag); if(cls) node.className=cls;
   if(text!==undefined) node.textContent=gearUi130Text(text); return node;
 }
-const gearUi130Quality={common:'普通',uncommon:'非普通',rare:'稀有',very_rare:'非常稀有',veryrare:'非常稀有',legendary:'传说',artifact:'神器',普通:'普通',精良:'非普通',非普通:'非普通',稀有:'稀有',非常稀有:'非常稀有',传说:'传说',神器:'神器'};
+const gearUi130Quality={common:'普通',uncommon:'精良',rare:'稀有',very_rare:'非常稀有',veryrare:'非常稀有',legendary:'传说',artifact:'神器',普通:'普通',精良:'精良',非普通:'精良',稀有:'稀有',非常稀有:'非常稀有',传说:'传说',神器:'神器'};
 const gearUi130Slots={
   头部:['头部','♜'],披风:['披风','◩'],护甲:['护甲','♜'],手套:['手套','✥'],靴子:['靴子','♞'],项链:['项链','♢'],戒指1:['戒指Ⅰ','◈'],戒指2:['戒指Ⅱ','◈'],
   近战主手:['近战主手','⚔'],近战副手:['近战副手','⛨'],远程主手:['远程主手','➶'],远程副手:['远程副手','➶'],腰带:['腰带','⋈'],
@@ -10076,11 +10089,19 @@ function gearUi130Mount(box,api) {
     if(!table.childNodes.length)return N('p','bg3g13-muted','没有已计算的差异。特殊效果请查看两件装备的说明。');
     return table;
   }
-  function details(c,actor,holder,stats,wornSlot){
+  function details(c,actor,holder,stats,wornSlot,profile){
     const el=N('section','bg3g13-detail'),title=N('h4','',c.row.名称??c.def.name);
     el.append(title,btn('关闭详情',()=>{ui.item='';ui.anon=null;ui.selectedWorn=false;render()},{key:'close-detail'}));
 
     const d={...c.def,...c.def.definition},r=c.row;
+    const slot=wornSlot||(c.slots.includes(ui.slot)?ui.slot:c.slots[0]);
+    const training=api.itemTraining?.(actor,r,slot,profile);
+    if(training){
+      const glance=N('div','gear13-item-training');glance.dataset.training=training.status;
+      glance.append(N('strong','',gearUi130TrainingLabels[training.status]),N('span','','熟练要求：'+training.requirement));
+      if(training.effect)glance.append(N('small','',training.effect));
+      el.append(glance);
+    }
     const gun=d.twoHanded===true?'双手':d.grip??d.持握方式;
     const act=Array.isArray(d.actions)?d.actions.map(a=>[a.name,a.max!=null?a.max+' 次':'',a.recovery?'每'+a.recovery+'恢复':'',a.description].filter(Boolean).join(' · ')):d.active??d.主动技能;
     const effects=d.effects??{};
@@ -10090,7 +10111,7 @@ function gearUi130Mount(box,api) {
     const pairs=[
       ['品质',c.quality],['分类',c.category],['部位',c.slots.map(s=>gearUi130Slots[s]?.[0]??s)],['武器类别',d.family??d.weaponType??d.武器类别],['伤害骰',d.dice??d.damage??d.伤害骰],['伤害类型',d.kind??d.damageType??d.伤害类型],
       ['攻击加值',d.attackBonus??d.攻击加值],['护甲等级',d.armorBase??d.armorClass??d.ac??d.护甲等级],['盾牌 AC',d.shieldAC],['附魔',d.enhancement??d.附魔],
-      ['熟练要求',d.requirements??d.装备要求??d.armorType],['使用限制',[d.minStrength?'力量至少 '+d.minStrength:'',d.stealth?'潜行劣势':''].filter(Boolean)],
+      [training?'额外要求':'熟练要求',d.requirements??d.装备要求??(!training?d.armorType:undefined)],['使用限制',[d.minStrength?'力量至少 '+d.minStrength:'',d.stealth?'潜行劣势':''].filter(Boolean)],
       ['持握',gun],['重量',d.weight??d.重量??r.重量],['价值',d.value??d.价值??r.价值],['使用次数',r.剩余次数??d.uses],['恢复方式',d.recovery??d.恢复方式],
       ['自动计算',automatic],['主动技能',act],['DM 裁定',effects.manual],['来源',r.来源??d.source??d.来源]];
 
@@ -10115,7 +10136,7 @@ function gearUi130Mount(box,api) {
       if(bound&&r.装备定义?.attunementLocked)el.append(N("p","bg3g13-muted","此物品不能主动解除同调。"));
       el.append(N("p","bg3g13-muted","确认已知物品性质并符合其同调条件后操作；成功将使用一次实际短休。"));
     }
-    if(wornSlot) { const warning=api.trainingWarning?.(actor,holder,r,wornSlot);if(warning)el.append(N('p','bg3g13-training-warning',warning));
+    if(wornSlot) {
       actions.append(btn('卸下',()=>submit({op:'unequip',owner:holder,slot:wornSlot,instanceId:c.id}),{disabled:block()}));
       const legacy=api.wornControls?.(actor,holder,wornSlot,r);if(legacy)actions.append(legacy);
     } else {
@@ -10126,7 +10147,7 @@ function gearUi130Mount(box,api) {
         for(const s of slots){const o=N('option','',gearUi130Slots[s]?.[0]??s);o.value=s;select.append(o);}
         select.value=selected;select.dataset.gearFocus='slot-chooser';select.addEventListener('change',()=>{ui.slot=select.value;render()});
         const action={op:'equip',owner:holder,slot:selected,instanceId:c.id};
-        const replacing=actor.穿戴?.[selected]; const warning=api.trainingWarning?.(actor,holder,r,selected); if(warning)el.append(N('p','bg3g13-training-warning',warning));
+        const replacing=actor.穿戴?.[selected];
         actions.append(select,btn(replacing?'确认替换':'确认穿戴',()=>submit(action),{disabled:block()||!c.id,key:'equip'}));
         const cmp=N('div','bg3g13-compare-wrap');
         cmp.append(N('h5','',replacing?'更换对比':'穿戴预览'),N('p','', (replacing?.名称||'空槽')+' → '+r.名称));
@@ -10170,10 +10191,12 @@ function gearUi130Mount(box,api) {
     const roster=api.roster();if(!gearUi130Own(roster,ui.owner))ui.owner='主角';
     const actor=roster[ui.owner];box.replaceChildren();if(!actor){box.append(N('p','','暂无可管理的角色。'));return;}
     const stats=api.stats(actor)||{};
+    const training=api.trainingProfile?.(actor,ui.owner);
     const party=N('nav','bg3g13-party');party.setAttribute('aria-label','选择队伍成员');
     for(const id of Object.keys(roster))party.append(btn(api.label(id),()=>{Object.assign(ui,{owner:id,item:'',anon:null,slot:'',selectedWorn:false});render();},{pressed:id===ui.owner,key:'actor:'+id}));
     const head=N('div','bg3g13-heading');
     head.append(N('h3','',api.label(ui.owner)),N('span','',[actor.等级?actor.等级+' 级':'',Object.keys(actor.职业等级??{}).join(' / ')||actor.职业].filter(Boolean).join(' · ')));
+    const summary=training&&gearUi130TrainingSummary(training);
     const paper=N('div','bg3g13-paper'),left=N('div','bg3g13-side'),right=N('div','bg3g13-side'),center=N('figure','bg3g13-avatar'),foot=N('div','bg3g13-foot'),weapon=N('div','bg3g13-weapon');
     const portrait=api.portrait(ui.owner,actor);
     if(portrait)center.append(portrait);
@@ -10182,9 +10205,11 @@ function gearUi130Mount(box,api) {
     function slotButton(slot){
       const item=actor.穿戴?.[slot],pair=gearUi130Slots[slot]??[slot,'◇'];
       const rawBlock=(slot==='近战副手'||slot==='远程副手')&&api.occupied?.(actor,slot);
-      const b=btn('',()=>{ui.slot=ui.slot===slot&&!item?'':slot;ui.item=item?.实例ID??'';ui.anon=null;ui.selectedWorn=Boolean(item); ui.category='全部';ui.rarity='';ui.query='';render();},{cls:'bg3g13-slot'+(item?' filled':''),pressed:ui.slot===slot,key:'slot:'+slot});
+      const b=btn('',()=>{ui.slot=ui.slot===slot&&!item?'':slot;ui.item=item?.实例ID??'';ui.anon=null;ui.selectedWorn=Boolean(item); ui.category='全部';ui.rarity='';ui.query='';render();if(item&&box.isConnected)box.querySelector('.bg3g13-detail')?.scrollIntoView({block:'nearest'});},{cls:'bg3g13-slot'+(item?' filled':''),pressed:ui.slot===slot,key:'slot:'+slot});
       b.append(N('span','bg3g13-icon',pair[1]),N('span','',pair[0]),N('strong','',item?.名称||(rawBlock?'双手占用':'空')));
-      b.title=[pair[0],item?.名称].filter(Boolean).join(' · ');return b;
+      const itemTraining=item&&training&&api.itemTraining?.(actor,item,slot,training);
+      if(itemTraining){const mark=N('small','gear13-slot-training',gearUi130TrainingLabels[itemTraining.status]);mark.dataset.training=itemTraining.status;b.append(mark);}
+      b.title=[pair[0],item?.名称,itemTraining?.requirement].filter(Boolean).join(' · ');return b;
     }
     if(ui.appearance){
       ['营地服装','营地鞋','内衣'].forEach(s=>foot.append(slotButton(s)));
@@ -10239,7 +10264,7 @@ function gearUi130Mount(box,api) {
     const query=ui.query.trim().toLowerCase();
     const filtered=all.filter(c=>(!query||gearUi130Text(c.row.名称).toLowerCase().includes(query))&&(!ui.rarity||c.quality===ui.rarity)
       &&(ui.category==='全部'||c.category===ui.category)&&(!ui.slot||c.slots.includes(ui.slot))&&(!ui.eligible||c.slots.length));
-    const rarityRank=['','普通','非普通','稀有','非常稀有','传说','神器'];
+    const rarityRank=['','普通','精良','稀有','非常稀有','传说','神器'];
     filtered.sort((a,b)=> ui.sort==='quality'?rarityRank.indexOf(b.quality)-rarityRank.indexOf(a.quality):ui.sort==='name'?a.row.名称.localeCompare(b.row.名称,'zh'):gearUi130Categories.indexOf(a.category)-gearUi130Categories.indexOf(b.category));
     const bag=N('div','bg3g13-bag');
     for(const c of filtered){
@@ -10251,7 +10276,8 @@ function gearUi130Mount(box,api) {
     const footer=N('div','bg3g13-footer');
     const load=api.load?.(actor);footer.append(N('span','','金币 '+(api.gold?.(actor)??'—')),N('span','','负重 '+(load??'未登记')),N('span','',filtered.length+' / '+all.length+' 条'));
     const status=N('p','bg3g13-status',ui.note||(!api.writable()?'当前楼层只读，脱战后可在最新楼层整理。':''));status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-    box.append(party,head,paper,mode,readOut,tabs,notes,N('h3','bg3g13-bag-title','装备背包'),toolbar,cats,footer);
+    box.append(party,head);if(summary)box.append(summary);
+    box.append(paper,mode,readOut,tabs,notes,N('h3','bg3g13-bag-title','装备背包'),toolbar,cats,footer);
     if(!filtered.length)box.append(N('p','bg3g13-muted',all.length?'没有符合筛选的物品。':'背包是空的。'));
 
     const migrations=api.migrations?.(ui.owner)??[];
@@ -10265,7 +10291,7 @@ function gearUi130Mount(box,api) {
 
     const worn=ui.selectedWorn&&actor.穿戴?.[ui.slot];
     const chosen=worn?card(worn):(!ui.selectedWorn?all.find(x=>ui.item?x.id===ui.item:Number.isSafeInteger(ui.anon)&&x.index===ui.anon):null);
-    if(chosen)box.append(details(chosen,actor,ui.owner,stats,worn?ui.slot:''));
+    if(chosen)box.append(details(chosen,actor,ui.owner,stats,worn?ui.slot:'',training));
     if(focus){const el=Array.from(box.querySelectorAll('[data-gear-focus]')).find(x=>x.dataset.gearFocus===focus);if(el){el.focus({preventScroll:true});if(searchFocus)try{el.setSelectionRange(...searchFocus)}catch{}}}
   }
   render();return render;
@@ -10312,23 +10338,39 @@ function gearUi130RacialTraining(actor) {
     :'种族熟练：无额外熟练；角色最终熟练另见人物档案。';
   return '种族熟练：'+grants.join('；')+'。角色最终熟练另见人物档案。';
 }
-function gearUi130TrainingWarning(actor,id,row,slot) {
-  if(!row||!slot)return '';
-  const name=id==='主角'?undefined:id;
-  const profile=equipmentTraining(actor,name);
+function gearUi130TrainingSummary(profile) {
+  const N=gearUi130Node;
+  const el=N('section','gear13-training-glance');
+  el.setAttribute('aria-label','装备熟练');
+  const rows=N('dl','gear13-training-glance-rows');
+  const protection=[...profile.protection];
+  for(const [label,values] of [['武器熟练',[...profile.weapons]],['护甲熟练',protection.filter(x=>x!=='盾牌')],['盾牌熟练',protection.filter(x=>x==='盾牌')]]){
+    const row=N('div','gear13-training-glance-row');
+    const empty=profile.complete?(label==='盾牌熟练'?'未熟练':'无'):'资料待确认';
+    row.append(N('dt','',label),N('dd',values.length?'':'gear13-training-empty',label==='盾牌熟练'&&values.length?'已熟练':values.join('、')||empty));
+    rows.append(row);
+  }
+  el.append(rows);
+  return el;
+}
+function gearUi130ItemTraining(actor,row,slot,profile) {
+  if(!row||!slot)return null;
   const item=gear13Core.resolveItem(row,adventureEquipment);
   if(item?.part==='近战武器'||item?.part==='远程武器'){
-    const status=weaponTrainingStatus(actor,row,profile);
-    return status==='untrained'?'未熟练武器：可穿戴；攻击不加熟练加值。':status==='unknown'?'武器熟练待确认；以已登记的武器类别和角色来源为准。':'已熟练武器：攻击可计入熟练加值。';
+    const r=weaponTrainingRequirement(row), status=weaponTrainingStatus(actor,row,profile);
+    return {status,requirement:r?[r.family,r.category!==r.family?r.category:''].filter(Boolean).join(' · '):'武器类别待确认',
+      effect:status==='untrained'?'可以穿戴，攻击不加熟练加值。':status==='trained'?'武器攻击计入熟练加值。':''};
   }
   if(slot==='护甲'||item?.shield){
-    const after={...actor,启用武器组:item?.shield?'近战':actor.启用武器组,穿戴:{...actor.穿戴,[slot]:row}};
-    const r=armorTrainingState(after,profile);
-    return r.untrained.includes(row.名称)?'未熟练防具：AC 仍生效；不能施法；力量/敏捷检定、豁免、攻击劣势。':
-      r.unknown.includes(row.名称)?'防具熟练待确认：不自动施加惩罚。':'已熟练防具：不触发未熟练惩罚。';
+    const {id,exact:type}=protectiveTrainingRequirement(row);
+    if(!type)return !id&&slot==='护甲'?{status:'unknown',requirement:'护甲类别待确认',effect:'不自动施加未熟练惩罚。'}:null;
+    const status=profile.protection.has(type)?'trained':profile.complete?'untrained':'unknown';
+    return {status,requirement:type,effect:status==='untrained'?'穿戴并生效时，AC 仍生效；不能施法；力量／敏捷检定、豁免和攻击有劣势。':
+      status==='unknown'?'不自动施加未熟练惩罚。':''};
   }
-  return '';
+  return null;
 }
+const gearUi130TrainingLabels={trained:'已熟练',untrained:'未熟练',unknown:'待确认'};
 function gearUi130Actors(state) {
   if(!state?.主角)return {};
   const entries=[['主角',state.主角]];
@@ -10415,7 +10457,7 @@ function gearUi130RenderPanel(state){
     return updated;
   }
   const opts={
-    roster:()=>roster,label,writable,preview,shamanState:()=>state,trainingPanel:gearUi130TrainingPanel,trainingWarning:gearUi130TrainingWarning,
+    roster:()=>roster,label,writable,preview,shamanState:()=>state,trainingPanel:gearUi130TrainingPanel,trainingProfile:(actor,id)=>equipmentTraining(actor,id==='主角'?undefined:id),itemTraining:gearUi130ItemTraining,
     canFocus:id=>Boolean(activePartyActor(state,id)&&state.世界与场景?.短休剩余>0),
     resolve:row=>gear13Core.resolveItem(row,adventureEquipment),
     slots:row=>gear13Core.allowedSlots(row,adventureEquipment),
@@ -11767,6 +11809,12 @@ function render() {
     const primary = Object.keys(player.职业等级 ?? {})[0] ?? player.职业与子职;
     document.getElementById('player-career').prepend(createClassIcon(primary));
   }
+  const heroCareer=getLevel('player-career');
+  if(heroCareer){
+    let glance=getLevel('hero-training-glance');
+    if(!glance){glance=gearUi130Node('div','');glance.id='hero-training-glance';(heroCareer.closest('.hud-player-header')??heroCareer).after(glance);}
+    glance.replaceChildren(...(player?[gearUi130TrainingSummary(equipmentTraining(player))]:[]));
+  }
   tileList('player-abilities', Object.entries(player?.六维属性 ?? {}).map(([name, score]) => {
     score = gearAbility(player,name);
     const modifier = Math.floor((score-10)/2);
@@ -11807,7 +11855,7 @@ function render() {
       name => activeHudTab === 'team' ? hudCompanionPortrait(name, state.同伴档案[name], portraitDraft, scene.章节,state.任务与剧情标记?.关键抉择) : '',
       name => {
         const actor = state.同伴档案[name];
-        return [combatHud(actor), partyEffects(actor), gearUi130TrainingPanel(actor,name), ...(actor.位置 === '在队'||actor.位置==='营地'&&bg3Withers.atCamp(state) ? [companionGear(actor,name)] : []),
+        return [gearUi130TrainingSummary(equipmentTraining(actor,name)), combatHud(actor), partyEffects(actor), gearUi130TrainingPanel(actor,name), ...(actor.位置 === '在队'||actor.位置==='营地'&&bg3Withers.atCamp(state) ? [companionGear(actor,name)] : []),
           companionActions({ id:'companion:' + name, name, actor, origin:name })];
       });
   }

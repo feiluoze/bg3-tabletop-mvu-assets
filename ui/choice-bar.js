@@ -2505,7 +2505,7 @@ function refresh() {
 }
 
 function readTheme() {
-  try { document.documentElement.dataset.theme = localStorage.getItem('bg3-hud-theme') ?? 'day'; } catch {}
+  try { document.documentElement.dataset.theme = localStorage.getItem('bg3-choice-theme') === 'dark' ? 'obsidian' : (localStorage.getItem('bg3-hud-theme') ?? 'day'); } catch {}
 }
 function readMode() {
   try { mode = localStorage.getItem(modeKey) === 'send' ? 'send' : 'fill'; } catch {}
@@ -2517,11 +2517,12 @@ function setMode(value) {
   refresh();
 }
 readTheme();
+try{window.parent.addEventListener('bg3-choice-theme:changed',readTheme);window.addEventListener('pagehide',()=>window.parent.removeEventListener('bg3-choice-theme:changed',readTheme),{once:true});}catch{}
 readMode();
 fillMode.addEventListener('click',() => setMode('fill'));
 sendMode.addEventListener('click',() => setMode('send'));
 window.addEventListener('storage',event => {
-  if (!event.key || event.key === 'bg3-hud-theme') readTheme();
+  if (!event.key || ['bg3-hud-theme','bg3-choice-theme'].includes(event.key)) readTheme();
   if (!event.key || event.key === modeKey) { readMode(); refresh(); }
 });
 const initialChat = context();

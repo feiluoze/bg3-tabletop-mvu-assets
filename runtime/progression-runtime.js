@@ -5787,8 +5787,11 @@ function armorTrainingState(actor, profile = equipmentTraining(actor)) {
     const row = gear13Row(actor,slot);
     if (!row) continue;
     const name = row.名称;
-    const id = gear13StockId(row);
     const definition=gear13Definition(row);
+    // Match resolveItem: a custom definition without a catalogue ID is not
+    // stock solely because its display name collides with a stock item.
+    const custom=definition===row.装备定义&&!row.目录ID;
+    const id=custom?undefined:gear13StockId(row);
     const exact = protectiveTrainingType(id) ?? (['轻甲','中甲','重甲'].includes(definition.armorType)?definition.armorType:definition.shieldAC||row.装备类型 === '盾牌' ? '盾牌' : null);
     if (exact && !profile.protection.has(exact)) (profile.complete ? untrained : unknown).push(name);
     else if (!id && !exact && slot === '护甲') unknown.push(name);
@@ -10421,11 +10424,23 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
       ...actor,关键物品:[...(actor.关键物品 ?? []).filter(item => item.名称 !== bladeName),...oldRows],
     });
   }
+  // Generic item events occasionally report a narrative pickup. The unique
+  // prologue reward still requires a separate, explicit drop by Zhalk.
+  const bladeAlreadyDropped=(pickupQuote)=>{
+    const pickupAt=reply.indexOf(pickupQuote);
+    if(pickupAt<0)return false;
+    return reply.slice(0,pickupAt).replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/gu, token=>/^[「『“"]永燃之刃[」』”"]$/u.test(token)?token:" ").split(/[。！？；，,\n]/u).some(clause=>
+      !/未|没|没有|不|无|尝试|试图|打算|准备|差点|如果|若|可能|似乎|仿佛|命令|要求|喝令|假装/u.test(clause) &&
+      /(?:扎尔克(?:指挥官)?(?:[的从]|手中|掌中|[主副]手中){0,4}(?:握着的)?[「『“《]?永燃之刃[」』”》]?(?:从他手中)?(?:脱手|掉落|落地|落在地上|掉在地上)|扎尔克(?:指挥官)?(?:当即|终于|立刻|猛地|把|将|手一松){0,3}(?:扔下|丢下|抛下)[「『“《]?永燃之刃|永燃之刃[」』”》]?从扎尔克(?:指挥官)?(?:的)?(?:手中|掌中|主手)(?:滑落|脱落|掉落|脱手))/u.test(clause));
+  };
   const loot = fromHelm && !heldBefore && !log.永燃之刃 && events.find(event =>
-    event.类型 === '取得战利品' && event.物品 === bladeName && !Object.hasOwn(log.已结算,event.事件) &&
+    event.物品 === bladeName && !Object.hasOwn(log.已结算,event.事件) &&
     activePartyActor(before,event.角色) && activePartyActor(state,event.角色) &&
-    evidence(event.脱手依据) && evidence(event.夺取依据) && event.夺取依据.includes(bladeName) &&
-    !/(?:未能|没能|没有|来不及|打算|尚未)\S{0,6}(?:拾|捡|夺|拿|抓)/.test(event.夺取依据));
+    (event.类型 === '取得战利品' && evidence(event.脱手依据) && evidence(event.夺取依据) && event.夺取依据.includes(bladeName) &&
+      !/(?:未能|没能|没有|来不及|打算|尚未)\S{0,6}(?:拾|捡|夺|拿|抓)/.test(event.夺取依据) ||
+    event.类型 === '取得物品' && event.数量 === 1 && !event.装备交易 &&
+      typeof event.依据 === 'string' && bladeAlreadyDropped(event.依据.trim()) &&
+      pickupProof(event,reply,bladeName,state)));
   if (loot) {
     const actor = activePartyActor(state,loot.角色);
     state = replacePartyActor(state,loot.角色,{ ...actor,关键物品:[...(actor.关键物品 ?? []),
@@ -12545,6 +12560,13 @@ function buildCheckRequestOptions(state, skills = []) {
 // BG3 1.4 local combat projection boundary.
 const bg3LocalProjectionApi = () => globalThis.BG3LocalCombatProjection ?? globalThis.window?.parent?.BG3LocalCombatProjection;
 const bg3LocalProjectionContext = args => bg3LocalProjectionApi()?.getRuntimeContext(args) ?? null;
+function bg3ProsePrompt9(storage){
+ let key, raw;try{key=storage?.getItem('bg3-prose-pref');raw=storage?.getItem('bg3-prose-custom');}catch{return null;}
+ const defaultTargets={short:600,normal:1200,long:2200};
+ const n=key==='custom'?Math.min(6000,Math.max(300,Math.round(Number(raw)||3000))):Object.hasOwn(defaultTargets,key)?defaultTargets[key]:null;
+ if(!n)return null;
+ return {id:'bg3-prose-target',role:'system',position:'in_chat',depth:0,should_scan:false,content:'【玩家正文篇幅偏好】本轮故事正文目标约 '+n+' 个汉字（不含 MVU、检定块和选项）。用场景细节、人物动作与对话充分展开当前局势，不靠复述、灌水或代替玩家行动凑字；在需要玩家决定时自然收束。篇幅为目标，不改变输出协议。'};
+}
 function bindProgression({ on, first = on, host, helper, mvu, rules, events, readChannel, choiceInput, journalEnabled = () => true }) {
   const provisions = new WeakMap();
   const checkWrites = new WeakMap();
@@ -12909,11 +12931,12 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         galeTurn=undefined;
         galeLatePrompt?.uninject();
         galeLatePrompt=undefined;
-        helper.uninjectPrompts?.(['bg3-alpha35-gale']);
+        helper.uninjectPrompts?.(['bg3-alpha35-gale','bg3-prose-target']);
       }
       if (dryRun || options?.signal?.aborted || options?.skipWIAN || type === 'quiet' || type === 'impersonate') return;
       if (mvu()?.isDuringExtraAnalysis?.()) return;
       if (!helper.injectPrompts) return;
+      const prose = type === 'continue' ? null : (()=>{try{return bg3ProsePrompt9(window.parent.localStorage);}catch{return null;}})();
       const journalHost = host();
       const chat = journalHost?.chat;
       // Native Generate has not yet read/cleared the composer or applied
@@ -12938,11 +12961,12 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if (localCombat) {
         const reader = readerEnabled ? {id:readerPromptId,role:'system',position:'in_chat',depth:0,should_scan:false,content:BG3_STORY_READER_PROMPT}:null;
         const compact = bg3LocalProjectionApi().generationPrompts(state,localCombat,extraUpdate,reader);
+        if(prose)compact.push(prose);
         turnPrompts?.uninject(); gatePrompt?.uninject(); gatePrompt = undefined;
         turnPrompts = helper.injectPrompts(compact,{once:true});
         return;
       }
-      if (!state?.主角 || !state?.世界与场景) return;
+      if (!state?.主角 || !state?.世界与场景) { if(prose){turnPrompts?.uninject();turnPrompts=helper.injectPrompts([prose],{once:true});}return; }
       // Never narrate actions from the very reply being replaced. An already
       // appended player message still belongs to the preceding assistant floor.
       const branch = replacing ? null : hudNoteBranch(chat,index);
@@ -13093,6 +13117,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           });
         }
       }
+      if(prose)prompts.push(prose);
       const injected = helper.injectPrompts(prompts,{ once:true });
       turnPrompts = injected;
       if (keys.length) {
@@ -17571,6 +17596,14 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
       }
     }
     const extra = currentMvu()?.isDuringExtraAnalysis?.();
+    if(!extra) for(const name of ['characterLore','globalLore','chatLore','personaLore']){
+      const rows=lores[name];if(!Array.isArray(rows))continue;
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i];
+        if(row?.world===book&&Number(row.uid)===1001&&typeof row.content==='string'&&row.content.includes("每次回复推进一小段可交互局势后收住"))
+          rows[i]={...row,content:row.content.replace("每次回复推进一小段可交互局势后收住","每次回复围绕当前可交互局势充分展开，按玩家的正文篇幅偏好铺叙，到需要玩家回应、行动或选择时自然收住")};
+      }
+    }
     if(!localCombat) activateSceneRules(lores,book,state,player?.mes,extra,phaseTwoCampNotes(chat,player),extra && pendingD20Reply(chat,state));
     routeBg3MvuEntries(lores,book,await progressionChannel(book));
   }));
