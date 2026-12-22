@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.0-cdn.1",
-  "componentsPath": "updater/releases/v1.4.0-cdn.1/components.json",
-  "componentsSha256": "143f0cee736afb195449055479d9e85fa044011a312f9b7fdd7c096a941344eb",
+  "release": "v1.4.1-cdn.1",
+  "componentsPath": "updater/releases/v1.4.1-cdn.1/components.json",
+  "componentsSha256": "403537f866a90425812df151070c9ade9e45d0d8da28268906e627d7b5780f04",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -80,7 +80,11 @@
     "v1.4.0-cdn.1": {
       "componentsPath": "updater/releases/v1.4.0-cdn.1/components.json",
       "componentsSha256": "143f0cee736afb195449055479d9e85fa044011a312f9b7fdd7c096a941344eb"
+    },
+    "v1.4.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.1/components.json",
+      "componentsSha256": "403537f866a90425812df151070c9ade9e45d0d8da28268906e627d7b5780f04"
     }
   },
-  "summary": "合并 1.3.1 穿戴及邪念伙伴变量兼容修复；新增本地手动、自动战斗、反应与自由裁定、刷新续战和增量战报。默认叙事战斗，世界书和原有剧情保留。"
+  "summary": "修复开局 MVU 报黄、护甲熟练显示与判定、品质名称及永燃之刃拾取；随卡中枢改用桌面侧栏与手机抽屉，新增正文篇幅、抉择主题和阅读宽度设置。未合入新版战棋及 MOD 工坊。"
 }
