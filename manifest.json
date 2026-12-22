@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.4.1-cdn.5",
+  "releaseTag": "v1.4.1-cdn.6",
   "cardVersion": "1.4.1",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -751,7 +751,15 @@
     "workshop/mods/bg3-infernal/3.0.1/cover-original.webp": {
       "bytes": 109752,
       "sha256": "d1269aebe1ba2c7a70044fcc6b575376e8ab824c86b99322746e05e6a6051e70"
+    },
+    "workshop/modules/angel-2.0.2.mjs": {
+      "bytes": 1720009,
+      "sha256": "f059029b9f274ca41cf5f8b895f1387c83710e79f222e9753e9a1bd7f75658c1"
+    },
+    "workshop/modules/infernal-3.0.1.mjs": {
+      "bytes": 2308994,
+      "sha256": "d67ecd71a91335629605f6d2db40f4b62334224aee1879e6df98b8af8cc54f04"
     }
   },
-  "sourceBuild": "local.10-r7-p1-infernal-art-voice"
+  "sourceBuild": "local.10-r7-slim-modules"
 }
