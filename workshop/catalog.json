@@ -15,6 +15,21 @@
       "package": "mods/bg3-angel/2.0.2/package.json",
       "sha256": "450a0e31ea59a26c18ed7378d973b3008185aa252cd9ac632a2b08415ddfa45c",
       "cover": "mods/bg3-angel/2.0.2/cover-original.png"
+    },
+    {
+      "id": "bg3-infernal",
+      "version": "3.0.1",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.5",
+      "moduleKey": "infernal",
+      "title": "地狱契约主",
+      "summary": "五阶炼狱权柄·赤字与契约、万法特许、灵魂金库、独立炼狱行宫。",
+      "category": "神话道途",
+      "icon": "⚖",
+      "details": "完整地狱契约主 V3.0；本地工坊安装并启用独立世界书。与天界飞升者并列安装，角色道途互斥。",
+      "package": "mods/bg3-infernal/3.0.1/package.json",
+      "sha256": "d758da98b64867269812e4012e9c27cea37963d037539e842389e415d5eca48f",
+      "cover": "mods/bg3-infernal/3.0.1/cover-original.webp"
     }
   ]
 }

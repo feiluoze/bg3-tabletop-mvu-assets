@@ -1,3 +1,20 @@
+// Narrative model may propose only an eligibility boolean; progression and all
+// physical ledger mutations have dedicated program transactions.
+function bg3InfernalRestoreOwnedState(after,before){
+  const root=before?.拓展?.神话道途, live=after?.拓展?.神话道途;
+  const old=root?.path_state?.infernal_pactlord;
+  if(root?.mythic?.path_id!=='infernal_pactlord'){
+    // Preserve a dormant ledger while leaving every other path in charge of itself.
+    if(!old||!live)return after;
+    return {...after,拓展:{...after.拓展,神话道途:{...live,path_state:{...live.path_state,infernal_pactlord:JSON.parse(JSON.stringify(old))}}}};
+  }
+  if(!after)return after;
+  const copy=JSON.parse(JSON.stringify(root)),m=copy.mythic;
+  const level=after.主角?.等级,need=[3,7,11,15,18][m.mr];
+  if(live?.mythic?.ascension_ready===true&&m.enabled===true&&!m.legend_renounced&&old?.fracture!=='backlash'&&Number.isInteger(level)&&need!==undefined&&level>=need)m.ascension_ready=true;
+  return {...after,拓展:{...after.拓展,神话道途:copy}};
+}
+
 // BG3 local tactical scheduler. The host owns all authoritative mutations.
 (function(root,f){if(typeof module==='object'&&module.exports)module.exports=f();else root.BG3TacticalAuto=f();})(globalThis,()=>{
 'use strict';
@@ -420,6 +437,8 @@ function resumeWalk(s){
  while(f.index<f.path.length){
    const before=a.cell,p=f.path[f.index];
    if(a.economy.move<5||!segmentLegal(s,a,before,p)){moveInterrupted(s,a.economy.move<5?'移动力不足':'下一格已不可通行');return;}
+   if(s.infernal&&a.side==='enemy'&&infActive(s,'decree_lockdown')&&infJurisdiction(s,a)&&s.actors.some(x=>x.side==='party'&&(x.id===s.infernal.owner||s.infernal.signedAllies.includes(x.id))&&standing(x)&&feet(x.cell,before)<=5&&feet(x.cell,p)>5)&&infOnce(s,'lockdown:'+a.id,'turn')){
+     infTrueFire(s,a,roll(s,s.infernal.pb+'d6','封锁敕令'));if(alive(a)){const r=infSave(s,a,'str',infDebtor(s,a)&&infCourt(s,a)?-1:0,true,false);if(!r.ok){a.economy.move=0;addEffect(a,'prone',1,infOwner(s),null,a);infBreach(s,a);moveInterrupted(s,'封锁敕令：移动力归零');return;}}infBreach(s,a);if(!alive(a)){moveInterrupted(s,'封锁敕令击倒');return;}}
    for(const e of edgeThreats(s,a,before,p)){
      const token=[f.commandId,f.index,e.id].join('|');if(f.handled[token])continue;
      f.handled[token]=true;
@@ -535,7 +554,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     return [...result.values()];
   }
   function resolveSkillFor(a,id){
-    id=skillId(id);if(own(angelSpec,id)&&a?.skills.includes(id))return angelSpec[id];if(own(SKILLS,id))return SKILLS[id];
+    id=skillId(id);if(own(infernalSpec,id)&&a?.skills.includes(id))return infernalSpec[id];if(own(angelSpec,id)&&a?.skills.includes(id))return angelSpec[id];if(own(SKILLS,id))return SKILLS[id];
     if(!id.startsWith('custom:')||!a)return null;
     return customRows(a.customSkills).find(row=>row.id===id)??null;
   }
@@ -578,16 +597,277 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     const savesAdvantage=Object.fromEntries(AB.map(k=>[k,int((input.saveAdvantage??input.savesAdvantage)?.[k],0,-1,1)]));
     return {id:key(input.id),name:clean(input.name||input.id),...(input.angelOwnerKey?{angelOwnerKey:clean(input.angelOwnerKey,160)}:{}),...(input.angelStableId?{angelStableId:clean(input.angelStableId,160)}:{}),...(Number.isInteger(input.angelProficiency)&&input.angelProficiency>=2&&input.angelProficiency<=6?{angelProficiency:input.angelProficiency}:{}),side:input.side,important:!!(input.important||input.boss||input.questTarget),hp,maxHp,tempHp:int(input.tempHp,0,0,9999),ac:int(input.ac,10,0,100),initiative:int(input.initiative,abilities.dex,-60,60),position:int(input.position,input.side==='party'?0:30,-10000,10000),
       attack:normalizeAttack(input.attack||{bonus:abilities.str,dice:'1',damageType:'bludgeoning'},'1',5),ranged:normalizeAttack(input.ranged,'1d6',80),offhand:normalizeAttack(input.offhand,'1d4',5),speed,abilities,saves,savesAdvantage,concentrationSave:input.concentrationSave==null?null:int(input.concentrationSave,0,-40,40),concentrationSaveAdvantage:int(input.concentrationSaveAdvantage,0,-1,1),deathSave:int(input.deathSave,0,-40,40),deathSaveAdvantage:int(input.deathSaveAdvantage,0,-1,1),skills,customSkills,angelTriggers:input.side==='party'?angelNormalizeTriggers(input.angelTriggers):[],resources,spellDC:int(input.spellDC,12,1,45),spellMod:int(input.spellMod,0,-40,40),
-      spellDCBySkill:Object.fromEntries([...Object.entries(input.spellDCBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,12,1,45)]),...customSkills.map(x=>[x.id,8+customPB(input)+customMod({abilities},x)])]),
-      level:int(input.level,1,1,20),invocations:{agonizingBlast:input.invocations?.agonizingBlast===true,repellingBlast:input.invocations?.repellingBlast===true},fighterLevel:int(input.fighterLevel,1,1,20),bardLevel:int(input.bardLevel,1,1,20),monkLevel:int(input.monkLevel,1,1,20),spellAttackBySkill:Object.fromEntries([...Object.entries(input.spellAttackBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)]),...customSkills.map(x=>[x.id,customPB(input)+customMod({abilities},x)])]),
-      spellModBySkill:Object.fromEntries([...Object.entries(input.spellModBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)]),...customSkills.map(x=>[x.id,customMod({abilities},x)])]),
+      spellDCBySkill:Object.fromEntries([...Object.entries(input.spellDCBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,12,1,45)]),...customSkills.map(x=>[x.id,x.templateId?.startsWith('custom:inf_')?int(input.spellDCBySkill?.[x.id],Math.min(35,Math.max(input.spellDC??0,8+customPB(input)+Math.max(...Object.values(abilities)))),1,35):8+customPB(input)+customMod({abilities},x)])]),
+      level:int(input.level,1,1,20),invocations:{agonizingBlast:input.invocations?.agonizingBlast===true,repellingBlast:input.invocations?.repellingBlast===true},fighterLevel:int(input.fighterLevel,1,1,20),bardLevel:int(input.bardLevel,1,1,20),monkLevel:int(input.monkLevel,1,1,20),spellAttackBySkill:Object.fromEntries([...Object.entries(input.spellAttackBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)]),...customSkills.map(x=>[x.id,x.templateId?.startsWith('custom:inf_')?int(input.spellAttackBySkill?.[x.id],customPB(input)+Math.max(...Object.values(abilities)),-40,40):customPB(input)+customMod({abilities},x)])]),
+      spellModBySkill:Object.fromEntries([...Object.entries(input.spellModBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)]),...customSkills.map(x=>[x.id,x.templateId?.startsWith('custom:inf_')?Math.max(...Object.values(abilities)):customMod({abilities},x)])]),
       sneakDice:parseDice(input.sneakDice||'1d6',20,100,100).expr,leadershipDice:parseDice(input.leadershipDice||'1d6',4,100,100).expr, extraAttacks:int(input.extraAttacks,1,1,8),
       resistances:(Array.isArray(input.resistances)?input.resistances:[]).map(rawType).filter(Boolean),immunities:(Array.isArray(input.immunities)?input.immunities:[]).map(rawType).filter(Boolean),vulnerabilities:(Array.isArray(input.vulnerabilities)?input.vulnerabilities:[]).map(rawType).filter(Boolean),
-      status,deathSuccess:int(input.deathSuccess,0,0,3),deathFailure:int(input.deathFailure,0,0,3),economy:economy(speed),turns:0,effects,concentrating:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name)?{kind:'external',name:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name),until:int(input.concentrating?.until,0,0,500)||null}:null,concentrationLost:false,once:{},attackChain:0,autopilot:!!input.autopilot,creatureType:clean(input.creatureType||''),sourceId:input.sourceId?key(input.sourceId):null,owner:input.owner?key(input.owner):null,...(Number.isSafeInteger(input.legendaryResistance)&&input.legendaryResistance>=0?{legendaryResistance:input.legendaryResistance}:{})};
+      status,deathSuccess:int(input.deathSuccess,0,0,3),deathFailure:int(input.deathFailure,0,0,3),economy:economy(speed),turns:0,effects,concentrating:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name)?{kind:'external',name:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name),until:int(input.concentrating?.until,0,0,500)||null}:null,concentrationLost:false,once:{},attackChain:0,autopilot:!!input.autopilot,creatureType:clean(input.creatureType||''),sourceId:input.sourceId?key(input.sourceId):null,owner:input.owner?key(input.owner):null,...(Number.isSafeInteger(input.legendaryResistance)&&input.legendaryResistance>=0?{legendaryResistance:input.legendaryResistance}:{}),...(Number.isSafeInteger(input.legendaryActions)&&input.legendaryActions>=0?{legendaryActions:input.legendaryActions}:{}),...(input.infernalStoryLock===true?{infernalStoryLock:true}:{}),...(input.infernalSoulBlocked===true?{infernalSoulBlocked:true}:{}),...(typeof input.infernalSoulEligible==='boolean'?{infernalSoulEligible:input.infernalSoulEligible}:{}),...(typeof input.infernalExclusiveClaim==='boolean'?{infernalExclusiveClaim:input.infernalExclusiveClaim}:{}),...(typeof input.infernalSoulSubject==='string'?{infernalSoulSubject:clean(input.infernalSoulSubject,160)}:{})};
   }
 
   // Trusted, local, declarative reducers. Specifications are runtime-only; spend receipts are in the battle envelope.
   const hookRules=new Map();
+  // Infernal V3: trusted snapshot reducer. No runtime remote code or model decisions.
+  const infernalSpec=Object.freeze({
+    inf_brand:{label:'债权烙印',mr:1,mp:0,cost:'bonus',target:'enemy',range:60},
+    inf_brand_replace:{label:'替换债权烙印',mr:1,mp:0,cost:'bonus',target:'enemy',range:60,maxTargets:2},
+    inf_ray:{label:'狱火射线',mr:2,mp:1,cost:'action',target:'enemy',range:90},
+    inf_ray_fast:{label:'狱火射线 · 加速执律',mr:3,mp:1,cost:'bonus',target:'enemy',range:90,fast:true},
+    inf_lockdown:{label:'封锁敕令',mr:3,mp:1,cost:'bonus',target:'self',range:0,decrees:['decree_lockdown']},
+    inf_exaction:{label:'征税敕令',mr:3,mp:1,cost:'bonus',target:'self',range:0,decrees:['decree_exaction']},
+    inf_monopoly:{label:'垄断敕令',mr:3,mp:1,cost:'bonus',target:'self',range:0,decrees:['decree_monopoly']},
+    inf_monopoly_weapon:{label:'专精特许 · 武器/徒手',mr:3,mp:0,cost:'bonus',target:'ally',range:0,maxTargets:3},
+    inf_pair_le:{label:'封锁 + 征税',mr:4,mp:2,cost:'bonus',target:'self',range:0,decrees:['decree_lockdown','decree_exaction'],first:true},
+    inf_pair_lm:{label:'封锁 + 垄断',mr:4,mp:2,cost:'bonus',target:'self',range:0,decrees:['decree_lockdown','decree_monopoly'],first:true},
+    inf_pair_em:{label:'征税 + 垄断',mr:4,mp:2,cost:'bonus',target:'self',range:0,decrees:['decree_exaction','decree_monopoly'],first:true},
+    inf_tax:{label:'执行征税 · 选择目标',mr:3,mp:0,cost:'free',target:'enemy',range:120,maxTargets:3},
+    inf_step:{label:'狱火位移 · 附赠',mr:3,mp:0,cost:'bonus',target:'cell',range:30,freeCell:true,gridOnly:true},
+    inf_step_move:{label:'狱火位移 · 移动力',mr:3,mp:0,cost:'movement',target:'cell',range:30,freeCell:true,gridOnly:true},
+    inf_court:{label:'九狱法庭 · 展开／收敛',mr:4,mp:0,cost:'free',target:'self',range:0},
+    inf_prison:{label:'炼狱监禁',mr:4,mp:3,cost:'action',target:'enemy',range:90},
+    inf_six:{label:'悬契六翼',mr:5,mp:4,cost:'bonus',target:'self',range:0},
+    inf_soul:{label:'最终条款 · 灵魂没收',mr:5,mp:3,cost:'action',target:'enemy',range:60},
+    inf_soul_contract:{label:'最终条款 · 依约没收',mr:5,mp:3,cost:'action',target:'enemy',range:60},
+    inf_chains:{label:'最终条款 · 律法枷锁',mr:5,mp:3,cost:'action',target:'enemy',range:60},
+  });
+  const infOwner=s=>s.infernal&&actor(s,s.infernal.owner);
+  const infPB=s=>s.infernal.pb;
+  const infCourtRange=s=>s.infernal?.six_wings_active?60:30;
+  const infCourt=(s,t)=>!!s.infernal&&s.infernal.mr>=4&&s.infernal.court_state==='expanded'&&dist(infOwner(s),t)<=infCourtRange(s);
+  const infDebtor=(s,t)=>!!s.infernal&&t?.side==='enemy'&&(s.infernal.branded_debtors.includes(t.id)||s.infernal.formalDebtors.includes(t.id)||s.infernal.six_wings_active&&infCourt(s,t));
+  const infJurisdiction=(s,t)=>!!s.infernal&&t?.side==='enemy'&&dist(infOwner(s),t)<=(infDebtor(s,t)?s.infernal.six_wings_active?120:90:s.infernal.six_wings_active?60:30);
+  const infActive=(s,id)=>s.infernal?.active_decrees.includes(id);
+  const infLimit=s=>[0,1,2,3,infPB(s),infPB(s)][s.infernal.mr];
+  const infOnce=(s,id,scope='turn')=>{
+    const z=s.infernal, ledger=scope==='battle'?z.combat_flags:scope==='round'?z.round_flags:z.turn_flags, token=scope==='battle'?true:scope==='round'?s.round:s.seqTurn;
+    if(ledger[id]===token)return false;ledger[id]=token;return true;
+  };
+  const infDefMax=s=>s.infernal.deficit_max+(s.infernal.six_wings_active?2:0);
+  const infCanOverdraft=(s,n=1)=>{const z=s.infernal;if(!z||z.debt_ledger.active_deficit+n>infDefMax(s))return false;const used=z.overdraft.turn===s.seqTurn?z.overdraft.count:0;return z.six_wings_active||used<(z.mr>=4?2:1);};
+  function infOverdraft(s,n){assert(infCanOverdraft(s,n),'炼狱赤字额度或本回合透支次数不足');const z=s.infernal,old=z.debt_ledger.active_deficit;z.debt_ledger.active_deficit+=n;if(z.overdraft.turn!==s.seqTurn)z.overdraft={turn:s.seqTurn,count:0};z.overdraft.count++;say(s,'权柄透支：赤字 '+old+'→'+z.debt_ledger.active_deficit);}
+  function infMP(s,delta){const z=s.infernal,a=infOwner(s),before=z.mp;z.mp=clamp(z.mp+delta,0,z.mp_max);a.resources.infernal_mp=z.mp;change(s,a,'resources.infernal_mp',before,z.mp);}
+  function infCost(s,id,n,c={}){
+    const z=s.infernal;if(!n)return 0;
+    if(z.six_wings_active&&['inf_ray','inf_ray_fast','inf_mirror'].includes(id)&&z.turn_flags.six_free!==s.seqTurn)return 0;
+    const charges=Math.min(n,z.penalty_charges),over=(c.overdraft===true&&infCanOverdraft(s,1))?1:0;
+    return Math.max(0,n-charges-over);
+  }
+  function infSpend(s,id,n,c={}){
+    const z=s.infernal;if(!n)return;
+    if(z.six_wings_active&&['inf_ray','inf_ray_fast','inf_mirror'].includes(id)&&z.turn_flags.six_free!==s.seqTurn){z.turn_flags.six_free=s.seqTurn;say(s,'悬契六翼 · 本回合首发免费');return;}
+    assert(z.mp>=infCost(s,id,n,c),'神话之力不足；可选择透支');
+    const charges=Math.min(n,z.penalty_charges);z.penalty_charges-=charges;n-=charges;
+    if(n&&c.overdraft===true){infOverdraft(s,1);n--;}
+    if(n)infMP(s,-n);
+  }
+  function infStart(s,raw){
+    if(!raw||s.angel||!Number.isInteger(raw.mr)||raw.mr<1||raw.mr>5)return;
+    const a=actor(s,raw.owner);if(!a||a.side!=='party')return;
+    const l=raw.limits||{},pb=int(l.pb??raw.pb,customPB(a),2,6),mr=raw.mr,ledger=copy(raw.debt_ledger||{});
+    ledger.active_deficit=int(ledger.active_deficit,0,0,999);ledger.frozen_mp=int(ledger.frozen_mp,0,0,99);
+    const max=int(l.mp_effective_max,Math.max(1,mr+2+int(raw.economy?.bonus_mp,0,0,3)-ledger.frozen_mp),1,10);
+    const deficit=int(l.deficit_max,raw.fracture==='backlash'?Math.floor((pb+int(raw.economy?.bonus_deficit,0,0,4))/2):pb+int(raw.economy?.bonus_deficit,0,0,4),0,10);
+    const formal=(Array.isArray(raw.formalDebtors)?raw.formalDebtors:[]).filter(id=>actor(s,id)?.side==='enemy'),allies=(Array.isArray(raw.signedAllies)?raw.signedAllies:[]).filter(id=>actor(s,id)?.side==='party');
+    const highest=Math.max(a.spellDC,...Object.values(a.spellDCBySkill||{}),8+pb+Math.max(...Object.values(a.abilities||{})));
+    s.infernal={owner:a.id,mr,pb,mp:int(raw.mp,0,0,max),mp_max:max,deficit_max:deficit,dc:Math.min(35,highest),fracture:raw.fracture||'none',court_state:mr<4?'locked':raw.court_state==='suppressed'?'suppressed':'expanded',debt_ledger:ledger,long_rest_locks:copy(raw.long_rest_locks||{}),branded_debtors:[],formalDebtors:[...new Set(formal)],signedAllies:[...new Set(allies)],active_decrees:[],monopoly_grants:[],breach_penalties_this_round:{},breach_round:1,penalty_charges:0,six_wings_active:false,omnipotent_active:false,turn_flags:{},round_flags:{},combat_flags:{},receipts:[],overdraft:{turn:0,count:0},pending_claims:[],breach_policy:'charge',liquidation_policy:'mp',taxDue:false,allFranchiseSkills:copy(raw.allFranchiseSkills||[]),grantFingerprint:raw.grantFingerprint??'[]',soulContracts:copy(raw.soulContracts??[]).filter(c=>actor(s,c.targetId)?.side==='enemy'&&typeof c.contractId==='string'&&typeof c.subjectId==='string')};
+    a.resources.infernal_mp=s.infernal.mp;
+    if(mr>=2)a.speed=Math.max(a.speed,[0,0,30,40,60,60][mr]);
+    if(!a.resistances.includes('fire'))a.resistances.push('fire');
+    if(mr>=4)a.effects=a.effects.filter(e=>!['frightened','charmed'].includes(e.kind));a.infernalCourtImmunity=mr>=4;
+    if(mr===5){a.creatureType='fiend';for(const x of ['fire','poison'])if(!a.immunities.includes(x))a.immunities.push(x);a.infernalPoisonImmunity=true;a.effects=a.effects.filter(e=>e.kind!=='poisoned');}
+    a.skills.push(...Object.keys(infernalSpec).filter(id=>infernalSpec[id].mr<=mr));
+  }
+  function infTrueFire(s,t,amount,src=infOwner(s)?.id){return damages(s,t,[{amount,type:'fire',infernalFire:true}],false,src);}
+  function infBreach(s,t){
+    const z=s.infernal;if(!z||z.mr<3||!t||t.side!=='enemy')return;
+    if(z.breach_round!==s.round){z.breach_round=s.round;z.breach_penalties_this_round={};}
+    const used=z.breach_penalties_this_round;if(own(used,t.id)||Object.keys(used).length>=z.mr)return;used[t.id]=1;
+    if(z.breach_policy==='fine'){infTrueFire(s,t,2*z.pb);say(s,t.name+'违约追罚 · 炼狱真火');return;}
+    if(z.debt_ledger.active_deficit>0){z.debt_ledger.active_deficit--;say(s,t.name+'违约追罚 · 赤字−1');}
+    else if(z.breach_policy==='charge'&&z.penalty_charges<2){z.penalty_charges++;say(s,t.name+'违约追罚 · 罚金充能+1');}
+    else angelTemp(s,infOwner(s),3*z.pb);
+  }
+  function infLiquidate(s,t){
+    const z=s.infernal;if(!z||!infDebtor(s,t)||!['down','dead'].includes(t.status)||!infOnce(s,'liquidate:'+t.id,'battle'))return;
+    const paid=Math.min(2,z.debt_ledger.active_deficit);z.debt_ledger.active_deficit-=paid;
+    if(z.fracture==='backlash'||z.liquidation_policy==='temp_hp'){if(paid<2)angelTemp(s,infOwner(s),4*z.pb);}
+    else if(paid<2)infMP(s,2-paid);
+    z.branded_debtors=z.branded_debtors.filter(id=>id!==t.id);
+    say(s,t.name+' · 债权清算（赤字−'+paid+'）');
+  }
+  function infBrandHit(s,a,t,crit=false,opening=true){
+    const z=s.infernal;if(!z||!a||a.side!=='party'||t?.side!=='enemy'||!alive(t))return 0;
+    if(opening&&z.owner===a.id&&s.round===1&&a.turns===1&&!infDebtor(s,t)&&z.branded_debtors.length<infLimit(s)&&infOnce(s,'opening-brand','battle')){z.branded_debtors.push(t.id);say(s,'首击附带债权烙印：'+t.name);}
+    if(!infDebtor(s,t))return 0;
+    if(z.owner===a.id&&infOnce(s,'brand:'+t.id,'turn'))return roll(s,z.mr>=5?'2d8':z.mr>=3?'2d6':'1d6','债权烙印',crit)+z.pb;
+    if(z.owner!==a.id&&infOnce(s,'ally-brand:'+a.id,'round'))return z.pb;
+    return 0;
+  }
+  function infSave(s,t,ab,adv=0,applyLR=true,brand=true){
+    const z=s.infernal,a=infOwner(s);
+    const ok=save(s,t,ab,z.dc,null,adv,a,null,true);
+    if(!ok&&applyLR&&Number.isSafeInteger(t.legendaryResistance)&&t.legendaryResistance>0){const before=t.legendaryResistance;t.legendaryResistance--;change(s,t,'legendaryResistance',before,t.legendaryResistance);say(s,t.name+'消耗真实传奇抗性');infBreach(s,t);return {ok:true,legendary:true};}
+    if(!ok&&brand){const bonus=infBrandHit(s,a,t,false,false);if(bonus)infTrueFire(s,t,bonus);}
+    return {ok,legendary:false};
+  }
+  function infExecute(s,t,label){
+    const old=t.hp;t.hp=0;change(s,t,'hp',old,0);setStatus(s,t,'dead');say(s,t.name+' '+label);hitMetric(s,infOwner(s).id,'downs',1);infLiquidate(s,t);
+  }
+  function infRay(s,a,t){
+    const z=s.infernal,isDebtor=infDebtor(s,t),hit=isDebtor||!infSave(s,t,'dex',0,true,false).ok;
+    if(!alive(t))return;
+    const base=roll(s,(z.pb+2)+'d6','狱火射线');infTrueFire(s,t,hit?base:Math.floor(base/2));
+    if(!alive(t))return;
+    if(isDebtor||hit){const extra=infBrandHit(s,a,t,false,false);if(extra)infTrueFire(s,t,extra);}
+    if(!alive(t))return;
+    addEffect(t,'noHeal',2,a,null,a);
+    if(z.six_wings_active&&isDebtor&&t.hp<=z.pb*12){
+      if(t.infernalStoryLock){infTrueFire(s,t,roll(s,'4d10','神性保护 · 炼狱真火'));if(Number.isSafeInteger(t.legendaryResistance)&&t.legendaryResistance>0){const before=t.legendaryResistance;t.legendaryResistance--;change(s,t,'legendaryResistance',before,t.legendaryResistance);}say(s,'已登记剧情不死锁，改结算强化伤害');}
+      else infExecute(s,t,'悬契六翼 · 无豁免处决');
+      return;
+    }
+    if(t.hp<=z.pb*(z.mr<=3?10:z.mr===4?14:18)){const result=infSave(s,t,'con',z.mr>=4&&isDebtor?-1:0,true,false);if(!result.ok&&!t.infernalStoryLock)infExecute(s,t,'狱火处决');}
+  }
+  function infTax(s,targets){
+    const z=s.infernal,a=infOwner(s);assert(z.taxDue&&infActive(s,'decree_exaction'),'本回合没有待选征税目标');
+    assert(targets.length>0&&targets.length<=(z.six_wings_active?3:z.mr>=4?2:1)&&targets.every(t=>infJurisdiction(s,t)),'选择法庭管辖内征税目标');
+    z.taxDue=false;
+    for(const t of targets){
+      const r=infSave(s,t,'wis',infDebtor(s,t)&&infCourt(s,t)?-1:0,true,false);
+      if(!r.ok&&alive(t)){addEffect(t,'prone',1,a,null,t);t.economy.reaction=0;addEffect(t,'infernal_weak',2,a,null,t,{amount:z.pb});angelTemp(s,a,z.pb*4);}
+      else if(alive(t))infTrueFire(s,t,z.pb*2);
+      infBreach(s,t);
+    }
+  }
+  function infPenalty(s,t,kind){
+    const z=s.infernal;if(!z||!alive(t)||!infJurisdiction(s,t)||!infActive(s,'decree_monopoly')||!infOnce(s,'monopoly:'+t.id,'turn'))return false;
+    infTrueFire(s,t,roll(s,z.pb+'d6','垄断敕令'));if(alive(t))addEffect(t,'infernal_monopoly',1,infOwner(s),null,t);infBreach(s,t);say(s,t.name+'触犯垄断敕令');
+    return true;
+  }
+  class InfernalChipOffer extends Error{constructor(details){super('权柄透支待选择');this.details=details;}}
+  function infChip(s,t,total,dc,mode,source=null){
+    const z=s.infernal,a=infOwner(s),rec=s._guardianReplay;if(!z||!rec||!standing(a)||!infCanOverdraft(s,1))return 0;
+    const delta=mode==='enemy_save'?-(z.mr>=5?4:z.mr>=3?3:2):z.pb;
+    if(mode==='enemy_save'){
+      if(!infDebtor(s,t)||source?.id!==z.owner||total<dc||total+delta>=dc)return 0;
+    }else if(t.side!=='party'||!(t.id===z.owner||z.signedAllies.includes(t.id)&&dist(a,t)<=30)||total>=dc||total+delta<dc)return 0;
+    const index=rec.index++;
+    if(index>=rec.choices.length)throw new InfernalChipOffer({kind:'infernal_chip',actor:a.id,target:t.id,mode,delta,total,dc,label:'权柄透支'});
+    const choice=rec.choices[index];if(!choice?.use){say(s,'略过权柄透支');return 0;}
+    infOverdraft(s,1);say(s,'篡改筹码：'+t.name+' 检定 '+(delta>0?'+':'')+delta);return delta;
+  }
+  class InfernalMirrorOffer extends Error{constructor(details){super('恶咒转嫁待选择');this.details=details;}}
+  function infMirror(s,t,amount,condition=null,duration=null){
+    const z=s.infernal,a=infOwner(s),rec=s._guardianReplay;
+    if(!z||!rec||z.mr<2||a.id!==t.id||!standing(a)||!available(s,a)||a.economy.reaction<=0||(!condition&&amount<=0))return false;
+    const targets=s.actors.filter(x=>alive(x)&&infDebtor(s,x)&&dist(a,x)<=60).map(x=>x.id);
+    const canOverdraft=infCanOverdraft(s,1),free=z.six_wings_active&&z.turn_flags.six_free!==s.seqTurn;
+    if(!targets.length||!free&&z.mp+z.penalty_charges+(canOverdraft?1:0)<1)return false;
+    const index=rec.index++;
+    if(index>=rec.choices.length)throw new InfernalMirrorOffer({kind:'infernal_mirror',actor:a.id,target:a.id,amount,mode:condition?'save':'damage',condition,duration,targets,canOverdraft,label:'恶咒转嫁'});
+    const choice=rec.choices[index];if(!choice?.use){say(s,'略过恶咒转嫁');return false;}
+    assert(targets.includes(choice.target),'请选择仍在范围内的真实债务人');
+    const enemy=actor(s,choice.target);spend(s,a,'reaction');infSpend(s,'inf_mirror',1,{overdraft:choice.overdraft===true});
+    if(condition){
+      const result=infSave(s,enemy,'wis',infCourt(s,enemy)&&infDebtor(s,enemy)?-1:0,true,false);
+      if(!result.ok&&alive(enemy)){addEffect(enemy,condition,Math.min(2,duration),a,null,enemy);say(s,'恶咒代偿：'+condition+'转嫁至'+enemy.name);return 'transferred';}
+      say(s,'债务人通过感知豁免；契约主以优势重掷原豁免');return 'reroll';
+    }
+    const redirected=Math.min(a.maxHp,Math.floor(amount/2));
+    const result=infSave(s,enemy,'con',infCourt(s,enemy)&&infDebtor(s,enemy)?-1:0,true,false);
+    if(alive(enemy))infTrueFire(s,enemy,(result.ok?Math.floor(redirected/2):redirected)+(z.debt_ledger.active_deficit>=2?2*z.pb:0));say(s,'恶咒转嫁 → '+enemy.name+' · 转嫁 '+redirected);
+    return true;
+  }
+  function infCourtDamage(s,t,src){
+    const z=s.infernal,a=src&&actor(s,src);if(!z||!a||a.side!=='enemy'||!alive(a)||!z.active_decrees.length||!infCourt(s,a)||!(t.id===z.owner||z.signedAllies.includes(t.id))||!infOnce(s,'court:'+a.id,'turn'))return;
+    infTrueFire(s,a,z.pb*2);say(s,'九狱法庭 · 连带担保');
+  }
+  function infRound(s,a){
+    const z=s.infernal;if(!z)return;
+    if(z.breach_round!==s.round){z.breach_round=s.round;z.breach_penalties_this_round={};}
+    if(a.id===z.owner)z.taxDue=infActive(s,'decree_exaction');
+  }
+  function infSoulClaim(s,t,track,wasDebtor=false,contract=null){
+    const z=s.infernal;
+    if(!z||!['A','B','C'].includes(track)||!infOnce(s,'soul:'+t.id,'battle'))return;
+    if(['construct','elemental','构装','构装体','元素','元素生物'].includes(t.creatureType)||t.infernalSoulBlocked||t.infernalStoryLock){say(s,'目标明确无可收割灵魂或有排他锁');return;}
+    z.pending_claims.push({claim_id:'local-'+s.id+':'+t.id,subject_id:contract?.subjectId||t.infernalSoulSubject||t.sourceId||s.id+':'+t.id,target_id:t.id,target_name:t.name,contract_id:contract?.contractId??'',acquisition_method:contract?'contract_forfeiture':'combat_forfeiture',source_event:s.id+':'+s.seq,track,creature_type:t.creatureType||'',battle_id:s.id,status:'pending',evidence:'本地战斗：'+track+'轨；目标已死亡，灵魂归属待核验',debtor:wasDebtor});
+    say(s,t.name+' · 灵魂没收凭证待确认（不会凭空铸币）');
+  }
+  function infRows(s,a,id,spec){
+    const z=s.infernal;if(z?.owner!==a.id)return null;
+    const tax=id==='inf_tax',step=id.startsWith('inf_step'),brand=id==='inf_brand',replace=id==='inf_brand_replace',
+      targets=s.actors.filter(t=>spec.target==='self'?t.id===a.id:spec.target==='ally'?alive(t)&&t.side===a.side:alive(t)&&t.side==='enemy'&&(tax?infJurisdiction(s,t):replace?z.branded_debtors.includes(t.id)||dist(a,t)<=spec.range:id==='inf_soul_contract'?dist(a,t)<=spec.range&&z.soulContracts.some(x=>x.targetId===t.id&&!x.blocked):dist(a,t)<=spec.range)).map(t=>t.id);
+    const maxTargets=tax?(z.six_wings_active?3:z.mr>=4?2:1):id==='inf_monopoly_weapon'?(z.mr>=4?3:2):spec.maxTargets||1;
+    let reason=!available(s,a)?'当前不能行动':id==='inf_six'&&(z.six_wings_active||z.long_rest_locks.six_wings===0)?'本长休六翼已使用':brand&&z.branded_debtors.length>=infLimit(s)?'烙印已满，可替换':replace&&!z.branded_debtors.length?'尚无可替换烙印':spec.first&&s.round!==1?'双敕令合发仅限首轮':spec.decrees?.every(x=>infActive(s,x))?'该敕令已生效':id==='inf_monopoly_weapon'&&!infActive(s,'decree_monopoly')?'先颁布垄断敕令':tax&&!z.taxDue?'本回合暂无征税选择':step&&!s.grid?'需棋盘坐标':step&&z.turn_flags.step===s.seqTurn?'本回合已位移':id==='inf_ray_fast'&&(z.round_flags.accelerate===s.round||!infCanOverdraft(s,2))?'本轮加速已用或赤字不足':'';
+    if(!reason&&spec.mp&&z.mp+z.penalty_charges+((infCanOverdraft(s,1))?1:0)<spec.mp&&!(z.six_wings_active&&['inf_ray','inf_ray_fast'].includes(id)&&z.turn_flags.six_free!==s.seqTurn))reason='MP与可用透支不足';
+    const freeStep=step&&z.six_wings_active&&z.turn_flags.step!==s.seqTurn;
+    if(!reason&&!freeStep&&spec.cost!=='free'&&(spec.cost==='movement'?a.economy.move<15:!a.economy[spec.cost]&&!(id==='inf_ray'&&a.attackChain>0&&z.turn_flags.ray_replace!==s.seqTurn)))reason='动作或移动力不足';
+    if(!reason&&['enemy','ally'].includes(spec.target)&&!targets.length)reason='没有合法目标';
+    return {id,label:spec.label,kind:spec.cost==='movement'?'bonus':spec.cost,targets,minTargets:spec.target==='cell'?0:replace?2:1,maxTargets,reason};
+  }
+  function infSkill(s,a,c,id){
+    const z=s.infernal,spec=infernalSpec[id],row=infRows(s,a,id,spec);assert(row&&!row.reason,row?.reason||'未获得炼狱权能');
+    const ids=spec.target==='self'?[a.id]:(c.targets??[]);assert(Array.isArray(ids)&&new Set(ids).size===ids.length&&ids.length>=row.minTargets&&ids.length<=row.maxTargets&&(spec.target==='cell'||ids.every(id=>row.targets.includes(id))),'非法权能目标');
+    if(c.controlSource==='auto')assert(false,'炼狱资源由玩家主动决定');
+    const targets=ids.map(id=>actor(s,id));const step=id.startsWith('inf_step'),freeStep=step&&z.six_wings_active&&z.turn_flags.step!==s.seqTurn;
+    if(id==='inf_ray_fast'){infOverdraft(s,2);z.round_flags.accelerate=s.round;}
+    if(!freeStep){
+      if(id==='inf_ray'&&a.attackChain>0&&z.turn_flags.ray_replace!==s.seqTurn){a.attackChain--;z.turn_flags.ray_replace=s.seqTurn;}else if(id==='inf_ray'&&c.replaceAttack===true&&a.extraAttacks>1&&a.economy.action>0&&z.turn_flags.ray_replace!==s.seqTurn){spend(s,a,'action');a.attackChain=a.extraAttacks-1;z.turn_flags.ray_replace=s.seqTurn;}
+      else if(spec.cost==='movement'){assert(a.economy.move>=15,'移动力不足');a.economy.move-=15;}
+      else if(spec.cost!=='free')spend(s,a,spec.cost);
+    }
+    infSpend(s,id,spec.mp,c);say(s,a.name+'使用'+spec.label);
+    if(id==='inf_brand'||id==='inf_brand_replace'){
+      if(id==='inf_brand_replace'){assert(z.branded_debtors.includes(ids[0])&&!z.branded_debtors.includes(ids[1])&&dist(a,targets[1])<=60,'先选择已烙印对象，再选择新对象');z.branded_debtors=z.branded_debtors.filter(x=>x!==ids[0]);z.branded_debtors.push(ids[1]);}
+      else{assert(!z.branded_debtors.includes(ids[0]),'已经烙印');z.branded_debtors.push(ids[0]);}
+      say(s,'当前烙印 '+z.branded_debtors.length+'/'+infLimit(s));
+    }else if(id==='inf_ray'||id==='inf_ray_fast')infRay(s,a,targets[0]);
+    else if(spec.decrees){
+      const max=z.six_wings_active?3:z.mr>=4?2:1,requested=spec.decrees,prior=z.active_decrees.filter(x=>!requested.includes(x));
+      if(prior.length+requested.length>max){const remove=Array.isArray(c.replaceDecrees)?c.replaceDecrees:[];assert(remove.length===prior.length+requested.length-max&&remove.every(x=>prior.includes(x)),'请选择要替换的敕令');z.active_decrees=prior.filter(x=>!remove.includes(x)).concat(requested);}else z.active_decrees=prior.concat(requested);
+      if(requested.includes('decree_exaction'))z.taxDue=true;
+    }else if(id==='inf_tax')infTax(s,targets);
+    else if(id==='inf_monopoly_weapon'){
+      assert(targets.filter(t=>t.id!==a.id).length<=(z.mr>=4?2:1),'盟友特许人数超过阶位额度');
+      z.monopoly_grants=targets.map(t=>({target:t.id,specialty:'weapon'}));say(s,'武器/徒手专精特许：'+targets.map(t=>t.name).join('、'));
+    }
+    else if(id==='inf_court')z.court_state=z.court_state==='expanded'?'suppressed':'expanded';
+    else if(step){
+      const cell=c.cell;assert(s.grid&&cell&&inside(s,cell)&&!blocked(s,cell,a.id)&&!eq(a.cell,cell)&&feet(a.cell,cell)<=30&&sight(s,a.cell,cell),'选择30尺可见空格');
+      const before=a.cell;a.cell={...cell};a.position=cell.x*5;change(s,a,'cell',before,a.cell);z.turn_flags.step=s.seqTurn;
+      for(const t of s.actors.filter(t=>alive(t)&&infDebtor(s,t)&&(feet(t.cell,before)<=5||feet(t.cell,a.cell)<=5)))damage(s,t,z.pb,'fire',false,a.id);zoneMoved(s,a,before);
+    }else if(id==='inf_six'){
+      z.six_wings_active=z.omnipotent_active=true;z.long_rest_locks.six_wings=0;z.court_state='expanded';
+      const old=a.speed;a.speed=Math.max(old,90);a.economy.move+=Math.max(0,a.speed-old);angelTemp(s,a,z.pb*10);
+      z.active_decrees=['decree_lockdown','decree_exaction','decree_monopoly'];z.taxDue=true;
+      for(const spec of customRows(z.allFranchiseSkills))if(!a.customSkills.some(x=>x.id===spec.id)){a.customSkills.push(spec);a.skills.push(spec.id);const high=Math.max(...Object.values(a.abilities));a.spellDCBySkill[spec.id]=z.dc;a.spellAttackBySkill[spec.id]=z.pb+high;a.spellModBySkill[spec.id]=high;}
+    }else if(id==='inf_prison'){
+      const t=targets[0],base=roll(s,2*z.pb+'d8','炼狱监禁'),debt=infDebtor(s,t);infTrueFire(s,t,base);
+      if(alive(t)){const ab=(t.saves.str??0)<=(t.saves.cha??0)?'str':'cha';const r=infSave(s,t,ab,debt?-1:0,true,false);
+        if(r.legendary){addEffect(t,'ac_bonus',2,a,null,a,{amount:-2});addEffect(t,'speed_bonus',2,a,null,a,{amount:-Math.ceil(t.speed/2)});t.economy.reaction=0;}
+        else if(!r.ok){addEffect(t,'restrained',10,a,null,t,{repeatSave:ab,dc:z.dc,infernalPrison:true});addEffect(t,'noHeal',10,a,null,t,{infernalPrison:true});addEffect(t,'infernal_no_teleport',10,a,null,t,{infernalPrison:true});}
+      }
+      for(const e of s.actors.filter(x=>x.id!==t.id&&x.side==='enemy'&&alive(x)&&dist(x,t)<=15)){const r=infSave(s,e,'dex',0,true,false);infTrueFire(s,e,Math.floor(base/(r.ok?4:2)));if(!r.ok&&alive(e))addEffect(e,'frightened',2,a,null,e);}
+    }else if(id==='inf_soul_contract'){
+      const t=targets[0],contract=z.soulContracts.find(x=>x.targetId===t.id&&x.contractId===c.contractId&&!x.blocked);
+      assert(contract&&c.confirmContract===true&&c.soulVerified===true&&!t.infernalSoulBlocked&&t.infernalExclusiveClaim!==true&&!['construct','elemental','构装','构装体','元素','元素生物'].includes(t.creatureType),'必须选择真实灵魂抵押契约并由主持确认合法执行与排他归属');
+      if(t.infernalStoryLock){say(s,'目标已登记神性保护；依约没收转主持裁定，未擅自判死');return;}
+      infExecute(s,t,'最终条款 · 依法强制没收');infSoulClaim(s,t,'C',true,contract);
+    }else if(id==='inf_soul'){
+      const t=targets[0],debt=infDebtor(s,t);infTrueFire(s,t,roll(s,2*z.pb+'d10','灵魂没收'));
+      if(t.status==='dead')infSoulClaim(s,t,'A',debt);
+      else if(t.hp<=Math.max(100,z.pb*18)&&t.infernalSoulEligible===true&&t.infernalExclusiveClaim===false&&!t.infernalSoulBlocked&&!t.infernalStoryLock&&!['construct','elemental','构装','构装体','元素','元素生物'].includes(t.creatureType)){const r=infSave(s,t,'cha',debt?-1:0,true,false);if(!r.ok){infExecute(s,t,'最终条款 · 强制抽魂');infSoulClaim(s,t,'B',debt);}}else if(t.hp<=Math.max(100,z.pb*18)&&alive(t))say(s,'残血抽魂需核验灵魂与排他归属；未擅自判死');
+    }else if(id==='inf_chains'){
+      const t=targets[0],r=infSave(s,t,'wis',infDebtor(s,t)?-1:0,true,false);
+      if(!r.ok&&alive(t))addEffect(t,'infernal_chained',10,a,null,t,{repeatSave:'wis',dc:z.dc});
+      else if(alive(t)){infTrueFire(s,t,roll(s,z.pb+'d10','律法枷锁'));infBreach(s,t);if(Number.isSafeInteger(t.legendaryActions)&&t.legendaryActions>0){t.legendaryActions--;}else t.economy.reaction=0;addEffect(t,'infernal_weak_all',2,a,null,t);}
+    }
+  }
+  function infFinish(s){
+    const z=s.infernal;if(!z)return;z.six_wings_active=z.omnipotent_active=false;z.penalty_charges=0;z.active_decrees=[];z.branded_debtors=[];z.taxDue=false;z.monopoly_grants=[];z.turn_flags={};z.round_flags={};z.combat_flags={};z.breach_penalties_this_round={};
+  }
+
   const angelSpec = {
     angel_rebuke:{label:'天界斥责',cost:'action',target:'enemy',range:60,mr:2,mp:1},
     angel_sword:{label:'天界神剑',cost:'bonus',target:'self',range:0,mr:1,mp:1,route:'retribution'},
@@ -814,21 +1094,31 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function effectiveAC(a){return Math.max(0,a.ac+(effect(a,'shield')?5:0)+sumEffect(a,'ac_bonus'));}
   function effectiveSpeed(a){return Math.max(0,a.speed+sumEffect(a,'speed_bonus'));}
 
-  function save(s,a,ab,dc,override=null,advOverride=0,source=null,condition=null){
+  function save(s,a,ab,dc,override=null,advOverride=0,source=null,condition=null,skipInfernal=false,conditionDuration=null){
     const restrained=effect(a,'restrained')&&ab==='dex', stunned=(effect(a,'stunned')||effect(a,'paralyzed'))&&['str','dex'].includes(ab);
     if(stunned){say(s,a.name+'豁免自动失败');return false;}
     const foe=typeof source==='string'?actor(s,source):source, virtueAdv=s.angel?.resonance>=7&&a.side==='party'&&foe?.side!==a.side&&['fiend','undead','aberration','邪魔','不死','不死生物','异怪'].includes(foe?.creatureType);
-    const sealAdv=a.angelHumility>=2&&['frightened','charmed'].includes(condition)||a.angelChastity>=1&&['charmed','dominated','possessed'].includes(condition);const nativeAdv=advOverride||a.savesAdvantage?.[ab]||0, inherited=(virtueAdv||sealAdv)?(nativeAdv<0?0:1):nativeAdv, adv=restrained?(inherited>0?0:-1):inherited;
+    const sealAdv=a.angelHumility>=2&&['frightened','charmed'].includes(condition)||a.angelChastity>=1&&['charmed','dominated','possessed'].includes(condition);const infernalAdv=s.infernal&&s.infernal.signedAllies.includes(a.id)&&infCourt(s,a)&&['frightened','charmed'].includes(condition),forced=effect(a,'infernal_weak_all')||ab==='con'&&effect(a,'infernal_monopoly');const nativeAdv=forced?-1:advOverride||a.savesAdvantage?.[ab]||0, inherited=(virtueAdv||sealAdv||infernalAdv)?(nativeAdv<0?0:1):nativeAdv, adv=restrained?(inherited>0?0:-1):inherited;
     const angelBonus=s.angel?.resonance>=2&&a.side==='party'?1:0,angelMinus=effect(a,'angel_save_minus')?2:0;
     if(angelMinus)a.effects=a.effects.filter(e=>e.kind!=='angel_save_minus');
     const r=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus,a.name+' '+AB_LABEL[ab]+'豁免 DC'+dc,adv,effect(a,'bless'),a.id);
     if(r.total<dc&&effect(a,'inspiration')){const e=a.effects.find(x=>x.kind==='inspiration');a.effects=a.effects.filter(x=>x!==e);r.total+=roll(s,e.dice,'诗人激励');}
+    if(s.infernal){const mod=infChip(s,a,r.total,dc,a.side==='enemy'?'enemy_save':'roll',foe);r.total+=mod;}
     let ok=r.total>=dc;
     if(!ok&&s.angel?.resonance>=4&&a.side==='party'&&!s.angel.rerolls[angelStable(a)]&&!s.angel.usage?.legacy_resonance_spent){
       s.angel.rerolls[angelStable(a)]=true;const retry=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus,a.name+' 七美德重掷',adv,effect(a,'bless'));r.total=Math.max(r.total,retry.total);ok=r.total>=dc;
     }
     if(!ok)ok=hookApply(s,'saveFailed',a.id)?.succeed===true;
     if(!ok){const guard=angelGuard(s,a,'save',{dc,ability:ab});if(guard){const retry=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus+angelPB(guard),a.name+' 守护之翼重掷',adv,effect(a,'bless'));r.total=retry.total;ok=r.total>=dc;heal(s,a,angelPB(guard)*2,guard.id);}}
+    if(!ok&&s.infernal&&a.id===s.infernal.owner&&Number.isInteger(conditionDuration)&&conditionDuration>0&&['restrained','prone','poisoned','stunned','frightened','paralyzed','charmed','commanded','blinded','diseased','cursed'].includes(condition)){
+      const mirror=infMirror(s,a,0,condition,conditionDuration);
+      if(mirror==='transferred')ok=true;
+      else if(mirror==='reroll'){const retry=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus'),'恶咒代偿 · 原豁免重掷',1,effect(a,'bless'),a.id);r.total=retry.total;ok=r.total>=dc;}
+    }
+    if(!ok&&!skipInfernal&&s.infernal&&foe?.id===s.infernal.owner&&a.side==='enemy'){
+      if(Number.isSafeInteger(a.legendaryResistance)&&a.legendaryResistance>0){const before=a.legendaryResistance;a.legendaryResistance--;change(s,a,'legendaryResistance',before,a.legendaryResistance);infBreach(s,a);ok=true;}
+      else {const extra=infBrandHit(s,foe,a,false,false);if(extra)infTrueFire(s,a,extra);}
+    }
     say(s,a.name+'豁免'+r.total+'/'+dc+(ok?'成功':'失败'));
     return ok;
   }
@@ -836,21 +1126,21 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function damage(s,a,amount,type,crit=false,src){return damages(s,a,[{amount,type}],crit,src);}
   function damages(s,a,packets,crit=false,src){
     if(!alive(a)) return 0;
-    const items=packets.map(({amount,type})=>{
+    const items=packets.map(({amount,type,infernalFire=false})=>{
       const raw=Math.max(0,int(amount,0,0,99999));
       const z=s.angel,penetrate=type==='radiant'&&z&&src===z.owner;
       const dawn=type==='radiant'&&z?.dawn&&angelDawnRange(s,a);
-      const immune=a.immunities.includes(type)&&!dawn&&!(penetrate&&z.mr>=4);
-      const resist=!dawn&&(effect(a,'angel_all_resist')||((a.immunities.includes(type)&&penetrate&&z.mr>=4)||(!penetrate&&a.resistances.includes(type))));
+      const infernal=type==='fire'&&infernalFire&&s.infernal;const immune=a.immunities.includes(type)&&!dawn&&!(penetrate&&z.mr>=4)&&!(infernal&&infernal.mr>=4);
+      const resist=!dawn&&!(infernal&&infernal.six_wings_active)&&(effect(a,'angel_all_resist')||((a.immunities.includes(type)&&(penetrate&&z.mr>=4||infernal&&infernal.mr>=4))||(!penetrate&&!infernal&&a.resistances.includes(type))));
       const guarded=immune?0:(resist?Math.floor(raw/2):raw)*(a.vulnerabilities.includes(type)?2:1);
       const rule=raw?hookApply(s,'beforeDamage',a.id,{damageType:type,value:guarded,immune}):null;
       const value=Math.max(0,(immune&&rule?.bypass?raw:guarded)+(rule?.delta||0));
       return {type,value};
     });
-    let adjusted=items.reduce((n,k)=>n+k.value,0);
-    const guard=adjusted>0?angelGuard(s,a,'damage',{amount:adjusted}):null;
+    let adjusted=items.reduce((n,k)=>n+k.value,0);const infSrc=src&&actor(s,src);if(infSrc&&effect(infSrc,'infernal_weak'))adjusted=Math.max(0,adjusted-sumEffect(infSrc,'infernal_weak'));
+    const mirror=adjusted>0?infMirror(s,a,adjusted):null;if(mirror)adjusted-=Math.floor(adjusted/2);const guard=adjusted>0?angelGuard(s,a,'damage',{amount:adjusted}):null;
     if(guard)adjusted=Math.floor(adjusted/2);
-    const details=items.map(item=>item.value+TYPE_LABEL[item.type]).join('+')+(guard?' → 守护之翼减半为 '+adjusted:'');
+    const details=items.map(item=>item.value+TYPE_LABEL[item.type]).join('+')+(guard?' → 守护之翼减半为 '+adjusted:mirror?' → 恶咒转嫁后 '+adjusted:'');
     if(!adjusted){say(s,a.name+'未受伤害（'+details+'）');if(guard)heal(s,a,angelPB(guard)*2,guard.id);return 0;}
     const beforeHP=a.hp,beforeTemp=a.tempHp,beforeStatus=a.status;
     const absorbed=Math.min(adjusted,beforeTemp); a.tempHp-=absorbed;
@@ -889,13 +1179,13 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(injury>=beforeHP+a.maxHp || a.side==='enemy'){setStatus(s,a,'dead');say(s,a.name+'死亡');}
       else if(beforeHP>0){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');say(s,a.name+'倒地');}
       else if(injury>0){if(a.status==='stable'){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');} a.deathFailure+=crit?2:1;if(a.deathFailure>=3){setStatus(s,a,'dead');say(s,a.name+'死亡');}}
-    }else if(a.concentrating && !save(s,a,'con',Math.max(10,Math.floor(adjusted/2)),a.concentrationSave,a.concentrationSaveAdvantage,src)) endConcentration(s,a);
-    hitMetric(s,src,'damage',beforeHP-a.hp+beforeTemp-a.tempHp);if(beforeStatus==='standing'&&['down','dead'].includes(a.status))hitMetric(s,src,'downs',1);if(guard)heal(s,a,angelPB(guard)*2,guard.id);return adjusted;
+    }else if(a.concentrating && !save(s,a,'con',Math.max(10,Math.floor(adjusted/2)),a.concentrationSave,a.concentrationSaveAdvantage,src,null,true)) endConcentration(s,a);
+    hitMetric(s,src,'damage',beforeHP-a.hp+beforeTemp-a.tempHp);if(beforeStatus==='standing'&&['down','dead'].includes(a.status))hitMetric(s,src,'downs',1);if(guard)heal(s,a,angelPB(guard)*2,guard.id);if(s.infernal){infLiquidate(s,a);if(adjusted>0)infCourtDamage(s,a,src);}return adjusted;
   }
   function heal(s,a,amount,src,qualifyingAbility=false){if(effect(a,'noHeal')){say(s,a.name+'无法恢复生命');return;}const beforeStatus=a.status;
     if(!alive(a)) return;
     const old=a.hp,source=actor(s,src),z=s.angel, owner=angelOwner(s),pb=owner?angelPB(owner):0;
-    let total=Math.max(0,amount), overflow=0;
+    let total=Math.max(0,amount), overflow=0;if(s.infernal&&a.side==='enemy'&&total>0&&infActive(s,'decree_monopoly')&&infJurisdiction(s,a)){if(infPenalty(s,a,'heal'))total=Math.floor(total/2);if(!alive(a))return;}
     if(z&&a.side==='party'&&total>0){
       const charity=qualifyingAbility&&source?.side==='party'?angelSeal(s,source,'charity'):0, gratitude=angelSeal(s,a,'gratitude');
       if(charity){total+=pb;const spill=Math.max(0,old+total-a.maxHp);if(charity>=2)overflow=Math.max(overflow,Math.min(pb*2,spill));}
@@ -912,6 +1202,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     hitMetric(s,src,'healing',a.hp-old);if(src!==a.id&&['down','stable'].includes(beforeStatus)&&a.hp>0)hitMetric(s,src,'rescues',1);change(s,a,'hp',old,a.hp); say(s,a.name+'恢复'+(a.hp-old)+'HP，剩'+a.hp+'HP');
   }
   function addEffect(a,kind,duration,source,concentration=null,anchor=a,options={}){
+    if(a.infernalCourtImmunity&&['frightened','charmed'].includes(kind)||a.infernalPoisonImmunity&&kind==='poisoned')return;
     if(a.angelCelestialImmunity&&['poisoned','diseased','exhausted','frightened','charmed'].includes(kind)||(a.angelVirtue||a.angelHumility>=3)&&['frightened','charmed'].includes(kind)||a.angelChastity>=3&&['charmed','dominated','possessed'].includes(kind))return;
     if(a.angelVirtue&&!a.angelControlUsed&&angelControl.has(kind)){a.angelControlUsed=true;return;}
 
@@ -957,8 +1248,8 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     if(!p.profile&&a.side==='party')for(const row of a.angelTriggers??[])if(row.kind==='on_hit_damage'&&angelTriggerAvailable(s,a,row)){packets.push({value:roll(s,row.dice,row.label,p.natural===20),type:row.damageType});say(s,row.label+' · 供奉附伤');}
     const star=a.side==='party'&&!p.profile&&angelRelic(s,'sacred_star');if(star&&(star.primary||angelOnce(s,'star:'+star.id+':'+angelStable(a))))packets.push({value:roll(s,star.primary?'1d6':'1d4','神圣星辰',p.natural===20),type:'radiant'});
-    const grouped={}; for(const item of packets) grouped[item.type]=(grouped[item.type]||0)+item.value;
-    damages(s,t,Object.entries(grouped).map(([type,amount])=>({type,amount})),p.natural===20,a.id);
+    const infExtra=infBrandHit(s,a,t,p.natural===20);const grouped={}; for(const item of packets) grouped[item.type]=(grouped[item.type]||0)+item.value;
+    damages(s,t,[...Object.entries(grouped).map(([type,amount])=>({type,amount})),...(infExtra?[{type:'fire',amount:infExtra,infernalFire:true}]:[])],p.natural===20,a.id);
     const armour=t.side==='party'&&!p.profile&&p.weapon!=='ranged'&&dist(a,t)<=5&&angelRelic(s,'luminous_armour');
     if(armour&&(armour.primary||angelOnce(s,'armour:'+armour.id+':'+angelStable(t)))){const owner=angelOwner(s);damage(s,a,angelPB(owner),'radiant',false,owner.id);if(armour.primary&&standing(a))addEffect(a,'angel_relic_disadvantage',100,owner,null,a);say(s,'光耀甲反伤');}
     if(standing(t)&&p.profile?.eb&&a.invocations?.repellingBlast&&p.profile.repelling!==false){say(s,a.name+'触发斥力魔爆');applyEffect(s,a,[t],{kind:'move',direction:'away',distance:10});}
@@ -974,11 +1265,12 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     return resolveAttack(s,p,{shield:p._shield});
   }
   function startAttack(s,a,t,weapon,options={}){
-    const w=options.profile??a[weapon]; assert(w&&standing(a)&&alive(t)&&dist(a,t)<=w.range,'攻击超出射程或目标不可用');
+    const w=options.profile??a[weapon]; assert(!(effect(a,'infernal_chained')&&s.infernal&&(t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))),'律法枷锁：不能伤害契约主或签约盟友');assert(w&&standing(a)&&alive(t)&&dist(a,t)<=w.range,'攻击超出射程或目标不可用');
     const advantage=effect(t,'angel_break')||effect(t,'blinded')||effect(a,'invisible')||w.advantage>0||(effect(t,'restrained')||effect(t,'paralyzed')||effect(t,'faerie_fire')||effect(t,'guided'))||t.status!=='standing'||effect(t,'prone')&&dist(a,t)<=5;
-    const disadvantage=effect(a,'angel_relic_disadvantage')||effect(a,'blinded')||effect(a,'darkness')||effect(t,'invisible')||w.advantage<0||effect(a,'mockery')||effect(a,'poisoned')||effect(a,'frightened')||effect(a,'restrained')||effect(t,'dodge')||effect(t,'prone')&&dist(a,t)>5||(weapon==='ranged'||weapon==='spell'&&w.range>5)&&s.actors.some(x=>x.side!==a.side&&standing(x)&&dist(a,x)<=5);
+    const disadvantage=effect(a,'infernal_weak_all')||effect(a,'angel_relic_disadvantage')||effect(a,'blinded')||effect(a,'darkness')||effect(t,'invisible')||w.advantage<0||effect(a,'mockery')||effect(a,'poisoned')||effect(a,'frightened')||effect(a,'restrained')||effect(t,'dodge')||effect(t,'prone')&&dist(a,t)>5||(weapon==='ranged'||weapon==='spell'&&w.range>5)&&s.actors.some(x=>x.side!==a.side&&standing(x)&&dist(a,x)<=5);
     const adv=advantage===disadvantage?0:advantage?1:-1;
-    const r=d20(s,w.bonus+sumEffect(a,'attack_bonus'),a.name+' '+w.label,adv,effect(a,'bless'),a.id);
+    const r=d20(s,w.bonus+sumEffect(a,'attack_bonus')+(!options.profile&&s.infernal?.monopoly_grants.some(g=>g.target===a.id&&g.specialty==='weapon')?2:0),a.name+' '+w.label,adv,effect(a,'bless'),a.id);
+    if(s.infernal&&r.natural!==1&&r.natural!==20)r.total+=infChip(s,a,r.total,effectiveAC(t),'roll');
     t.effects=t.effects.filter(x=>x.kind!=='guided');a.effects=a.effects.filter(x=>!['mockery','angel_relic_disadvantage'].includes(x.kind));
     if(r.natural!==1&&r.natural!==20&&r.total<effectiveAC(t)&&effect(a,'inspiration')){const e=a.effects.find(x=>x.kind==='inspiration');a.effects=a.effects.filter(x=>x!==e);r.total+=roll(s,e.dice,'诗人激励');}
     const p={source:a.id,target:t.id,weapon,...(options.profile?{profile:options.profile}:{}),natural:((t.status!=='standing'||effect(t,'paralyzed'))&&dist(a,t)<=5&&r.natural!==1&&r.total>=effectiveAC(t)||!options.profile&&s.angel?.owner===a.id&&s.angel.route==='retribution'&&s.angel.sword&&r.natural>=(s.angel.dawn&&angelDawnRange(s,t)?18:s.angel.mr>=2&&angelFoe(t)?19:20))?20:r.natural,total:r.total,adv,wantSmite:options.smite,opportunity:options.opportunity===true,leadership:options.leadership};
@@ -1009,7 +1301,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     for(const t of s.actors)t.effects=t.effects.filter(e=>(e.anchor||t.id)!==a.id || e.expires===null || e.expires>a.turns);
     zoneBegin(s,a);
-    a.economy=economy(zoneSpeed(s,a));angelCustomTurn(s,a);if(a.turns===1&&angelSeal(s,a,'diligence')>=3){a.economy.bonus++;say(s,a.name+'勤勉圣印 · 首回合附赠动作');}
+    a.economy=economy(zoneSpeed(s,a));infRound(s,a);angelCustomTurn(s,a);if(a.turns===1&&angelSeal(s,a,'diligence')>=3){a.economy.bonus++;say(s,a.name+'勤勉圣印 · 首回合附赠动作');}
     hookApply(s,'turnStart',a.id,{economy:a.economy});
     if(a.concentrating?.kind==='local' && !s.actors.some(t=>t.effects.some(e=>e.concentration===a.concentrating.id))&&!(s.zones??[]).some(z=>z.concentration===a.concentrating.id))endConcentration(s,a);
     if(effect(a,'stunned'))endConcentration(s,a);
@@ -1018,7 +1310,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function finish(s,outcome){
     assert(['victory','defeat','retreat','truce','interrupt'].includes(outcome),'战斗结局不合法');
     s.status='finished';s.outcome=outcome;delete s.moveContinuation;s.pending=null;s.paused=true;
-    hookApply(s,'finish',null,{outcome});
+    infFinish(s);hookApply(s,'finish',null,{outcome});
     say(s,'战斗结束：'+{victory:'胜利',defeat:'战败',retreat:'撤退',truce:'停战',interrupt:'中断'}[outcome]);
   }
   function checkFinish(s){
@@ -1028,11 +1320,11 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   }
   function next(s){
     if(s.status!=='active') return;
-    const ending=current(s);for(const e of ending.effects.filter(x=>x.repeatSave)){if(save(s,ending,e.repeatSave,e.dc,null,0,e.source)){ending.effects=ending.effects.filter(x=>x!==e);say(s,ending.name+'解除定身');}}
+    const ending=current(s);for(const e of ending.effects.filter(x=>x.repeatSave)){if(save(s,ending,e.repeatSave,e.dc,null,0,e.source)){ending.effects=ending.effects.filter(x=>x!==e&&!(e.infernalPrison&&x.infernalPrison&&x.source===e.source));say(s,ending.name+'解除定身');}}
     hookApply(s,'turnEnd',ending?.id);
     for(let i=0;i<s.order.length;i++){
       s.currentIndex=(s.currentIndex+1)%s.order.length;
-      if(s.currentIndex===0)s.round++;
+      if(s.currentIndex===0){s.round++;if(s.infernal){s.infernal.breach_round=s.round;s.infernal.breach_penalties_this_round={};}}
       const a=current(s);
       if(alive(a)){enterTurn(s,a);say(s,'下一行动者 '+a.name);return;}
     }
@@ -1049,7 +1341,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       }):[]},
       _rec:{parts:[],rolls:[],changes:[]}};
     if(options.grid)setGrid(s,options.grid);
-    angelStart(s,options.angel);
+    angelStart(s,options.angel);infStart(s,options.infernal);
     const init=actors.map((a,i)=>({id:a.id,i,mod:a.initiative,value:d20(s,a.initiative,a.name+' 先攻').total}));
     init.sort((a,b)=>b.value-a.value||b.mod-a.mod||a.i-b.i);
     s.order=init.map(x=>x.id); s.initiative=Object.fromEntries(init.map(x=>[x.id,x.value]));
@@ -1147,6 +1439,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function canTransfer9(s,a){return a.concentrating?.name==='猎人印记'&&s.actors.some(t=>!standing(t)&&t.effects.some(e=>e.kind==='hunters_mark'&&e.source===a.id&&e.concentration===a.concentrating.id));}
   function targetAllowed(a,t,spec,w,s){
     if(!alive(t))return false;
+    if(effect(a,'infernal_chained')&&s?.infernal&&(t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))&&(spec.attack||spec.spellAttack||spec.effects?.some(e=>e.kind==='damage')))return false;
     if(spec.target==='self')return t.id===a.id;
     if(spec.humanoid&&!['humanoid','类人','类人生物',' humanoid'].includes(t.creatureType))return false;
     if(spec.target==='enemy'&&t.side===a.side)return false;
@@ -1160,12 +1453,13 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function legal(s){
     if(s.status!=='active') return [];
     if(s.pending){
-      return [{id:'react',label:s.pending.kind==='angel_guardian'?'守护之翼':s.pending.kind==='opportunity'?'借机攻击':(s.pending.kind==='shield'||s.pending.kind==='missile_shield')?'使用护盾术':s.pending.kind==='counterspell'?'使用法术反制':'追加至圣斩',kind:s.pending.kind==='smite'?'bonus':'reaction',targets:[],minTargets:0,maxTargets:0,reason:''},{id:'pass',label:'放弃，不消耗资源',kind:'reaction',targets:[],minTargets:0,maxTargets:0,reason:''}];
+      return [{id:'react',label:s.pending.kind==='infernal_chip'?'权柄透支':s.pending.kind==='infernal_mirror'?'恶咒转嫁':s.pending.kind==='angel_guardian'?'守护之翼':s.pending.kind==='opportunity'?'借机攻击':(s.pending.kind==='shield'||s.pending.kind==='missile_shield')?'使用护盾术':s.pending.kind==='counterspell'?'使用法术反制':'追加至圣斩',kind:s.pending.kind==='smite'?'bonus':'reaction',targets:[],minTargets:0,maxTargets:0,reason:''},{id:'pass',label:'放弃，不消耗资源',kind:'reaction',targets:[],minTargets:0,maxTargets:0,reason:''}];
     }
     const a=current(s);
     if(!a)return [];
     const rows=a.skills.map((id)=>{
       const spec=resolveSkillFor(a,id);
+      if(own(infernalSpec,id))return infRows(s,a,id,spec);
       if(own(angelSpec,id)){
         const z=s.angel;if(z?.owner!==a.id)return null;
         const targets=s.actors.filter(t=>spec.target==='self'?t.id===a.id:alive(t)&&dist(a,t)<=spec.range&&(spec.target==='ally'?t.side===a.side:t.side!==a.side)).map(t=>t.id);
@@ -1190,7 +1484,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     const old=a.position;a.position=position;change(s,a,'position',old,a.position);say(s,a.name+(forced?'被移动':'移动')+length+'尺');
   }
   function skill(s,a,c){
-    const id=skillId(c.skill);if(own(angelSpec,id))return angelSkill(s,a,c,id);
+    const id=skillId(c.skill);if(own(infernalSpec,id))return infSkill(s,a,c,id);if(own(angelSpec,id))return angelSkill(s,a,c,id);
     const row=legal(s).find(x=>x.id===id), spec=resolveSkillFor(a,id);
     assert(row&&spec,'不支持本地结算，走自由行动裁定');assert(!row.reason,row.reason);
     const ids=Array.isArray(c.targets)?c.targets.slice():[];
@@ -1229,6 +1523,8 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     if(resource&&a.resources[resource]===resourceBefore)resource=null;
     const run={id,targets:targets.map(t=>t.id),center,extra,command:c,resource,transfer};
+    if(s.infernal&&a.side==='enemy'&&(spec.level>=1||spec.custom&&spec.spellAttack)){infPenalty(s,a,'spell');if(!alive(a))return;}
+    if(s.infernal&&effect(a,'infernal_chained')&&targets.some(t=>t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))&&(spec.effects?.some(e=>e.kind==='damage')||spec.spellAttack)){say(s,'律法枷锁：无法伤害契约主或签约盟友');return;}
     if(spec.level!=null&&!transfer){const enemy=s.actors.find(t=>t.side!==a.side&&available(s,t)&&known(t,'counterspell')&&t.economy.reaction>0&&t.resources.slot3>0&&dist(a,t)<=60&&sight(s,t.cell,a.cell));if(enemy){s.pending={kind:'counterspell',actor:enemy.id,caster:a.id,run,rank:c.slotLevel??spec.level};say(s,enemy.name+'可尝试法术反制');return;}}
     cast9(s,a,run);
   }
@@ -1253,6 +1549,8 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     for(const e of spec.effects??[]){
       const scaled=e.dice?{...e,dice:diceAt(a,e.dice,e.scales,e.upcast?extra:0)}:e;
       if(e.kind==='teleport'){
+        if(s.infernal&&a.side==='enemy'&&(effect(a,'infernal_no_teleport')||infActive(s,'decree_lockdown')&&infJurisdiction(s,a))){
+          if(infActive(s,'decree_lockdown')&&infJurisdiction(s,a)&&infOnce(s,'lockdown:'+a.id,'turn')){infTrueFire(s,a,roll(s,s.infernal.pb+'d6','封锁敕令'));if(alive(a)&&!infSave(s,a,'str',infDebtor(s,a)&&infCourt(s,a)?-1:0,true,false).ok){a.economy.move=0;addEffect(a,'prone',1,infOwner(s),null,a);}infBreach(s,a);}say(s,'炼狱禁令：传送被禁止');continue;}
         const before=a.cell;a.cell=center;a.position=center.x*5;
         change(s,a,'cell',before,center);zoneMoved(s,a,before);
         for(const h of s.grid.hazards.filter(q=>eq(q,center))){say(s,a.name+'进入'+h.label);if(h.damage)damage(s,a,h.damage,h.damageType);}
@@ -1269,13 +1567,14 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function applyEffect(s,a,targets,e,ctx={}){
     const shared=e.kind==='damage'&&e.shared?roll(s,e.dice,(ctx.spec?.label||'范围效果')+'伤害'):null;
     for(const t of targets){
+      if(effect(a,'infernal_chained')&&s.infernal&&(t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))&&e.kind==='damage'){say(s,'律法枷锁：禁止伤害契约主或签约盟友');continue;}
       if(e.kind==='damage'){
         const value=shared??roll(s,e.dice,'伤害'), passed=e.save?save(s,t,e.save,e.dc??a.spellDCBySkill[ctx.skill]??a.spellDC,null,0,a):false;
         damage(s,t,passed?(e.onSave==='half'?Math.floor(value/2):0):value,e.damageType,false,a.id);
         if(e.mockery&&!passed&&standing(t))addEffect(t,'mockery',2,a,null,t);
         if(e.push&&!passed&&standing(t))applyEffect(s,a,[t],{kind:'move',direction:'away',distance:e.push},ctx);
       }else if(e.kind==='heal')heal(s,t,roll(s,e.dice,'治疗')+(e.spellMod?(a.spellModBySkill[ctx.skill]??a.spellMod):0)+(e.fighterLevel?a.fighterLevel:0),a.id,!!ctx.spec&&ctx.spec.resource!=='healing_potion');
-      else if(e.kind==='effect'){const dc=a.spellDCBySkill[ctx.skill]??a.spellDC;if(e.save&&save(s,t,e.save,dc,null,0,a,e.effect))continue;addEffect(t,e.effect,e.duration,a,ctx.concentration,ctx.concentration?a:t,{repeatSave:e.repeat?e.save:null,dc});if(e.turnEnd){t.effects=t.effects.filter(x=>x.kind!=='commanded');addEffect(t,'commanded',2,a,null,t); }if(e.effect==='paralyzed')endConcentration(s,t);if(e.effect==='stunned')endConcentration(s,t);say(s,t.name+'获得'+({bless:'祝福',dodge:'闪避',disengage:'撤离',restrained:'束缚',prone:'倒地姿态',poisoned:'中毒',stunned:'震慑',frightened:'恐慌'}[e.effect]||e.effect));}
+      else if(e.kind==='effect'){const dc=a.spellDCBySkill[ctx.skill]??a.spellDC;if(e.save&&save(s,t,e.save,dc,null,0,a,e.effect,false,e.duration))continue;addEffect(t,e.effect,e.duration,a,ctx.concentration,ctx.concentration?a:t,{repeatSave:e.repeat?e.save:null,dc});if(e.turnEnd){t.effects=t.effects.filter(x=>x.kind!=='commanded');addEffect(t,'commanded',2,a,null,t); }if(e.effect==='paralyzed')endConcentration(s,t);if(e.effect==='stunned')endConcentration(s,t);say(s,t.name+'获得'+({bless:'祝福',dodge:'闪避',disengage:'撤离',restrained:'束缚',prone:'倒地姿态',poisoned:'中毒',stunned:'震慑',frightened:'恐慌'}[e.effect]||e.effect));}
       else if(e.kind==='tempHp'){const before=t.tempHp;t.tempHp=Math.max(before,roll(s,e.dice,'临时生命'));change(s,t,'tempHp',before,t.tempHp);say(s,t.name+'临时生命 '+before+'→'+t.tempHp);}
       else if(e.kind==='move'&&s.grid){const sign=e.direction==='toward'?1:-1,dx=Math.sign(a.cell.x-t.cell.x)*sign,dy=Math.sign(a.cell.y-t.cell.y)*sign; for(let i=0;i<Math.floor(e.distance/5);i++){const p={x:t.cell.x+dx,y:t.cell.y+dy};if(!(dx||dy)||blocked(s,p,t.id)||dx&&dy&&(blocked(s,{x:p.x,y:t.cell.y},t.id)||blocked(s,{x:t.cell.x,y:p.y},t.id)))break;walk(s,t,p,true);if(!standing(t))break;}}
       else if(e.kind==='move'){const dir=e.direction==='toward'?(a.position>=t.position?1:-1):(a.position<=t.position?1:-1);const targetPosition=clamp(t.position+dir*e.distance,-10000,10000);if(targetPosition!==t.position)move(s,t,targetPosition,true);}
@@ -1303,6 +1602,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     say(s,a.name+'：'+r.label);
     if(r.check){
       const dc=r.check.dc,res=d20(s,a.abilities[r.check.ability]+r.check.mod,a.name+' 检定 DC'+dc,r.check.advantage);
+      if(s.infernal)res.total+=infChip(s,a,res.total,dc,'roll');
       say(s,'检定 '+res.total+'/'+dc+(res.total>=dc?'成功':'失败'));
       if(res.total<dc)return;
     }
@@ -1355,7 +1655,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     assert(snapshot?.schema===1&&command&&typeof command==='object','战斗快照或指令无效');
     const id=key(command.id);if(own(snapshot.commands,id))return snapshot;
     assert(command.seq===undefined||command.seq===snapshot.seq,'战斗已推进，请重新确认操作');
-    if(snapshot.pending?.kind==='angel_guardian'){
+    if(['angel_guardian','infernal_mirror','infernal_chip'].includes(snapshot.pending?.kind)){
       const p=snapshot.pending;
       if(p.original.id===id)return snapshot;
       // The intercepted action has never mutated this snapshot. Finish/pause still use normal dispatch.
@@ -1365,7 +1665,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       }
       if(command.actor!=null)assert(command.actor===p.actor,'当前不是该角色的反应机会');
       const restored=copy(snapshot);restored.pending=p.priorPending;restored.seq=p.baseSeq;
-      const choices=[...p.choices,command.type==='react'&&command.choice!==false];
+      const choices=[...p.choices,p.kind.startsWith('infernal_')?{use:command.type==='react'&&command.choice!==false,target:command.choiceTarget,overdraft:command.overdraft===true}:command.type==='react'&&command.choice!==false];
       return angelReplay(restored,p.original,choices,snapshot,command);
     }
     return angelReplay(snapshot,command,[],snapshot,null);
@@ -1376,10 +1676,10 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(response){out.seq=visible.seq+1;out.commands[response.id]=out.seq;out.commands[original.id]=out.seq;const log=out.log.at(-1);if(log)log.seq=out.seq;}
       return out;
     }catch(e){
-      if(!(e instanceof AngelGuardianOffer))throw e;
+      if(!(e instanceof AngelGuardianOffer)&&!(e instanceof InfernalMirrorOffer)&&!(e instanceof InfernalChipOffer))throw e;
       const out=copy(visible);out.seq++;if(response)out.commands[response.id]=out.seq;
       out.pending={...e.details,original:copy(original),priorPending:copy(base.pending),baseSeq:base.seq,choices:[...choices]};
-      out._rec={round:out.round,parts:['守护之翼：'+(actor(out,e.details.target)?.name||'盟友')+(e.details.mode==='damage'?'即将受到 '+e.details.amount+' 伤害':'豁免失败')+'，是否消耗1MP与反应？'],changes:[],rolls:[]};record(out,'reaction_offer',e.details.actor);
+      out._rec={round:out.round,parts:[e.details.kind==='infernal_chip'?'篡改筹码：实际检定 '+e.details.total+'/'+e.details.dc+'，消耗1点赤字可修正 '+e.details.delta+'。':e.details.kind==='infernal_mirror'?'恶咒转嫁：'+(e.details.mode==='save'?'原豁免失败':'即将承受 '+e.details.amount+' 伤害')+'，选择实际债务人或略过。':'守护之翼：'+(actor(out,e.details.target)?.name||'盟友')+(e.details.mode==='damage'?'即将受到 '+e.details.amount+' 伤害':'豁免失败')+'，是否消耗1MP与反应？'],changes:[],rolls:[]};record(out,'reaction_offer',e.details.actor);
       return out;
     }
   }
@@ -1393,7 +1693,12 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     s.seq++;s.commands[id]=s.seq;s._rec={round:s.round,parts:[],changes:[],rolls:[]};
     if(command.actor!=null)assert(command.actor===(pending?.actor||a?.id),'当前不是该角色的行动机会');
     if(!['pause','resume','takeover','finish','retreat','react','pass'].includes(command.type))assert(!pending,'请先处理待定反应');
-    if(command.type==='skill')skill(s,a,command);
+    if(command.type==='infernal_policy'){
+      assert(s.infernal&&a.id===s.infernal.owner&&!pending,'仅本战契约主可改炼狱偏好');
+      if(command.breach!=null){assert(['charge','temp_hp','fine'].includes(command.breach),'追罚选择无效');s.infernal.breach_policy=command.breach;}
+      if(command.liquidation!=null){assert(['mp','temp_hp'].includes(command.liquidation),'清算选择无效');s.infernal.liquidation_policy=command.liquidation;}
+      say(s,'炼狱结算偏好已设置');
+    }else if(command.type==='skill')skill(s,a,command);
     else if(command.type==='move'){if(s.grid)walk(s,a,command.cell,false,command.path,id);else move(s,a,command.position);}
     else if(command.type==='end')next(s);
     else if(command.type==='ruling')ruling(s,a,command);
@@ -1440,7 +1745,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(level&&mode!=='allout'&&+level[1]>3)return false;
       return id!=='divine_smite'||permissions.smite===true;
     };
-    const rows=legal(s).filter(x=>!own(angelSpec,x.id)&&!x.reason&&resourceAllowed(x.id==='hunters_mark'&&canTransfer9(s,a)?null:resolveSkillFor(a,x.id)?.resource,x.id));
+    const rows=legal(s).filter(x=>!own(infernalSpec,x.id)&&!own(angelSpec,x.id)&&!x.reason&&resourceAllowed(x.id==='hunters_mark'&&canTransfer9(s,a)?null:resolveSkillFor(a,x.id)?.resource,x.id));
     const can=id=>rows.find(x=>x.id===id);
     const skill=(id,targets,reason,rest={})=>cmd('skill',{skill:id,targets,reason,cost:resolveSkillFor(a,id)?.resource??null,...rest});
     const allies=s.actors.filter(x=>x.side===a.side&&alive(x));
@@ -1540,7 +1845,8 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     const reason=row?.reason??(id==='angel_guardian'?(s.pending?.kind==='angel_guardian'?'':'等待真实受击／失败豁免窗口'):id==='angel_aegis'?'由合规治疗／防护自动触发':'未解锁或当前非行动者');
     return {id,name:spec.label,description:desc,mr:spec.mr,action:spec.cost,range:spec.range??null,target:spec.target,radius:spec.radius??(id==='angel_dawn'?60:null),damageHealing:desc,duration:['angel_sword','angel_aegis','angel_dawn'].includes(id)?'至战斗结束':id==='angel_rebuke'?'致盲一轮':'立即',mp:spec.mp,mpRemaining:z.mp,remaining:id==='angel_dawn'?(z.locks.dawn_of_light??0):null,recovery:z.mr>=2?'短休／长休回满MP':'长休回满MP',reason,source:'天界飞升者'};
   }
-  return Object.freeze({hooks,grid,create,dispatch,legal,auto,current,actor,match,normalizeRuling,parseDice,effectiveAC,skills:SKILLS,skillId,RuleError,spellPreview,zonesAt,normalizeCustomSkill,customSkillId,resolveSkillFor,angelSkillDetail});
+  function infernalSkillDetail(s,a,id){const z=s.infernal,spec=infernalSpec[id];if(!z||!spec||z.owner!==a?.id)return null;return {name:spec.label,mr:spec.mr,mp:spec.mp,mpRemaining:z.mp,deficit:z.debt_ledger.active_deficit,deficitMax:infDefMax(s),cost:spec.cost,range:spec.range,target:spec.target,reason:infRows(s,a,id,spec)?.reason||'',canOverdraft:infCanOverdraft(s,1),activeDecrees:z.active_decrees,soulContracts:id==='inf_soul_contract'?z.soulContracts.filter(c=>!c.blocked):[],brandCount:z.branded_debtors.length,brandMax:infLimit(s)};}
+  return Object.freeze({hooks,grid,create,dispatch,legal,auto,current,actor,match,normalizeRuling,parseDice,effectiveAC,skills:SKILLS,skillId,RuleError,spellPreview,zonesAt,normalizeCustomSkill,customSkillId,resolveSkillFor,angelSkillDetail,infernalSkillDetail});
 });
 
 ;
@@ -1798,7 +2104,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     // Local battle settlement is the authority for the enabled celestial path.
     const angel=before.拓展?.神话道途;
-    if(angel?.mythic?.enabled&&angel.mythic.path_id==='celestial_ascendant'){
+    if(angel?.mythic?.enabled&&['celestial_ascendant','infernal_pactlord'].includes(angel.mythic.path_id)){
       next.拓展={...next.拓展,神话道途:JSON.parse(JSON.stringify(angel))};
     }
     return globalThis.window?.parent?.BG3AngelEffects?.restorePatienceLedger?.(next,before)??next;
@@ -13909,12 +14215,13 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         if (verified) rememberStoryRoll(chat,chat.length-1);
         if(localCombat && before?.stat_data) variables.stat_data = bg3LocalProjectionApi().restoreOwnedState(variables.stat_data,before.stat_data,localCombat);
         if(before?.stat_data)variables.stat_data=window.parent.BG3AngelEffects?.restorePatienceLedger?.(variables.stat_data,before.stat_data)??variables.stat_data;
+        if(before?.stat_data)variables.stat_data=bg3InfernalRestoreOwnedState(variables.stat_data,before.stat_data);
         variables.bg3_turn_delta = localCombat ? [] : combatTurnDelta(variables.stat_data,before?.stat_data);
         if (!localCombat && before?.stat_data && !before.stat_data.当前遭遇?.战斗中 && !variables.stat_data.当前遭遇?.战斗中 && narrative?.trim()) {
           const prevScene=before.stat_data.世界与场景, nextScene=variables.stat_data.世界与场景;
           const long=nextScene?.经过天数>prevScene?.经过天数&&bg3Race.acknowledgedRest('长休',message,reply);
           const short=nextScene?.短休剩余<prevScene?.短休剩余&&bg3Race.acknowledgedRest('短休',message,reply);
-          if(long||short){variables.stat_data=window.parent?.BG3AngelCommittedRest?.(before.stat_data,variables.stat_data,long?'long':'short')??variables.stat_data;window.parent.BG3WorkshopProjection?.observeRestCandidate?.(long?'long':'short',nextScene);}
+          if(long||short){variables.stat_data=window.parent?.BG3AngelCommittedRest?.(before.stat_data,variables.stat_data,long?'long':'short')??variables.stat_data;const restBefore=variables.stat_data;variables.stat_data=window.parent?.BG3InfernalCommittedRest?.(before.stat_data,restBefore,long?'long':'short')??restBefore;if(variables.stat_data!==restBefore)variables.stat_data={...variables.stat_data,主角:withCombatHealth(variables.stat_data.主角,'生命状态')};window.parent.BG3WorkshopProjection?.observeRestCandidate?.(long?'long':'short',nextScene);}
         }
         // The ordinary actual party/MVU update initializes only newly granted source pools.
         // Dormant source pools retain spent amounts; local combat has its own authoritative transaction.
@@ -18035,6 +18342,7 @@ async function progressionChannel(book, host = progressionHost()) {
 }
 // Injected into progression mount; no changes to the user's app configuration.
 function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal,party,encounter,identity,award,health,validate}) {
+ const infernalInstalled=()=>{try{return win.BG3Hub?.listMods?.().some(m=>m.enabled===true&&(m.id==='bg3-infernal-pactlord'||m.id==='bg3-mythic-paths'&&m.managed!==true&&m.workshopManaged!==true))===true;}catch{return false;}};
  const angelInstalled=()=>{try{return win.BG3Hub?.listMods?.().some(m=>m.id==='bg3-mythic-paths'&&m.enabled===true)===true;}catch{return false;}};
  const key='bg3_local_combat_v1', receipt='bg3_local_handoff_v1', readyEvent='bg3-local-combat:changed';
  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -18199,6 +18507,19 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
        ...(src?.来源资产实例?{来源资产实例:src.来源资产实例}:{})};
    });
    const next={...state,主角:player,同伴档案:companions,当前遭遇:{...prev,战斗中:active,回合数:s.round,参战单位:active?units:[]}};
+   if(s.infernal){
+     const z=s.infernal,old=state.拓展?.神话道途,p=old?.path_state?.infernal_pactlord;
+     if(assert(infernalInstalled()&&old?.mythic?.enabled&&old.mythic.path_id==='infernal_pactlord'&&p?.schema_version==='3.0','地狱道途已经变更，请先处理本地战斗')){
+       const vault=p.soul_vault??{},claims=[...(vault.pending_claims??[])];for(const x of z.pending_claims){
+         if(vault.coins?.some(y=>y.subject_id===x.subject_id&&y.status!=='released'))continue;
+         const i=claims.findIndex(y=>y.subject_id===x.subject_id&&['pending','collected'].includes(y.status));
+         if(i>=0){const y=claims[i];if(x.track==='C'&&y.status==='pending'&&y.contract_id===x.contract_id)claims[i]={...y,track:x.track,source_event:x.source_event,battle_id:x.battle_id,evidence:x.evidence,acquisition_method:'contract_forfeiture'};continue;}
+         if(!claims.some(y=>y.claim_id===x.claim_id))claims.push(x);
+       }
+       const combat={...(old.combat_state?.infernal??{}),battle_id:active?s.id:'',turn_id:active?String(s.seqTurn):'',round_id:active?String(s.round):'',branded_debtors:active?z.branded_debtors:[],active_decrees:active?z.active_decrees:[],monopoly_grants:active?z.monopoly_grants:[],breach_penalties_this_round:active?z.breach_penalties_this_round:{},penalty_charges:active?z.penalty_charges:0,six_wings_active:active&&z.six_wings_active,omnipotent_active:active&&z.omnipotent_active,turn_flags:active?Object.fromEntries(Object.entries(z.turn_flags).map(([k,v])=>[k,v===s.seqTurn])):{},round_flags:active?Object.fromEntries(Object.entries(z.round_flags).map(([k,v])=>[k,v===s.round])):{},combat_flags:active?z.combat_flags:{},receipts:[]};
+       next.拓展={...state.拓展,神话道途:{...old,mythic:{...old.mythic,mp_current:z.mp},path_state:{...old.path_state,infernal_pactlord:{...p,court_state:z.court_state,debt_ledger:{...p.debt_ledger,active_deficit:z.debt_ledger.active_deficit},long_rest_locks:{...p.long_rest_locks,...z.long_rest_locks},soul_vault:{...vault,pending_claims:claims}}},combat_state:{...old.combat_state,infernal:combat}}};
+     }
+   }
    if(s.angel){
      const old=state.拓展?.神话道途,p=old?.path_state?.celestial_ascendant;
      if(assert(angelInstalled()&&old?.mythic?.enabled&&old.mythic.path_id==='celestial_ascendant'&&p,'天界道途已经变更，请先处理本地战斗')){
@@ -18232,7 +18553,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    if(!now||now.chat!==at.chat||!sameAnchor(now.anchor,at.anchor)||at.h.chat.at(-1)!==at.row)error('聊天或分支已切换，未写入战斗。');
    const next={...env,version:1,anchor:at.anchor,origin:initial?at.anchor:env.origin};
    // Initial native encounter and new participant grants commit together.
-   const baseState=initial?(win.BG3AngelEffects?.reconcile?.(now.vars.stat_data)??now.vars.stat_data):now.vars.stat_data;
+   const initialState=initial?(win.BG3AngelEffects?.reconcile?.(now.vars.stat_data)??now.vars.stat_data):now.vars.stat_data;const baseState=initial?(win.BG3InfernalLibrary?.reconcile?.(initialState)??initialState):initialState;
    const state=apply(baseState,next);
    if(validate){const checked=await validate(state);if(!checked?.success){const first=checked?.issues?.[0];error('变量未写入：'+(first? first.path.join(' / ')+' '+first.message:'本卡校验未就绪'));}}
    if(!sameAnchor(last()?.anchor,at.anchor))error('校验时聊天楼层已切换，未写入。');
@@ -18257,7 +18578,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    if(old?.snapshot.status==='active'||old&&delivery(at.h,old,at.index)<old.snapshot.seq)error('请先结束并交接上一场本地战斗。');
    const pref=validPrefs(options);
    if(pref.mode==='narrative')error('叙事模式无需另开本地战斗。');
-   const effectiveState=win.BG3AngelEffects?.reconcile?.(at.vars.stat_data)??at.vars.stat_data;
+   const angelState=win.BG3AngelEffects?.reconcile?.(at.vars.stat_data)??at.vars.stat_data;const effectiveState=win.BG3InfernalLibrary?.reconcile?.(angelState)??angelState;
    const inputs=party(effectiveState); const all=win.BG3WorkshopProjection?.projectParty?.(effectiveState,inputs)??inputs;
    const picks=options.partyIds??options.actors;
    const requested=Array.isArray(picks)?new Set(picks.map(x=>typeof x==='string'?x:x?.id)):null;
@@ -18293,7 +18614,25 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
      const cp=myth?.path_state?.celestial_ascendant;
      const hero=participants.find(p=>p.root==='主角');
      const angel=angelInstalled()&&hero&&myth?.mythic?.enabled&&myth.mythic.path_id==='celestial_ascendant'&&cp?{owner:hero.id,mr:myth.mythic.mr,mp:myth.mythic.mp_current,route:cp.route??cp.stance??'salvation',fracture:cp.fracture,locks:cp.long_rest_locks,usage:cp.usage,rerolls:cp.usage?.rerolls,fatalPriority:cp.fatal_priority,sanctuary:cp.sanctuary,resonance:cp.sanctuary?.level>=5?Object.values(cp.sanctuary?.seals??{}).filter(x=>x.stars===3).length:0}:undefined;
-     const snapshot=engine.create({id,angel,mode:pref.mode,narration:pref.narration,
+     const ip=myth?.path_state?.infernal_pactlord;
+     let infernal;
+     if(infernalInstalled()&&hero&&myth?.mythic?.enabled&&myth.mythic.path_id==='infernal_pactlord'&&ip?.schema_version==='3.0'){
+       const identityOf=x=>[x.id,x.sourceId,x.name,x.angelStableId,x.angelOwnerKey].filter(v=>typeof v==='string'&&v);
+       const uniqueActor=(ref,rows)=>{const matches=rows.filter(x=>identityOf(x).includes(ref));return matches.length===1?matches[0].id:null;};
+       const signedAllies=(ip.contracts??[]).filter(c=>c.status==='active').flatMap(c=>[c.parties?.counterparty,...(c.parties?.guarantors??[])]).map(ref=>uniqueActor(ref,picked.map(x=>x.actor))).filter(Boolean);
+       const formalDebtors=(ip.contracts??[]).filter(c=>c.breach_debtor_active===true&&c.status==='breached').map(c=>uniqueActor(c.parties?.counterparty,enemies)).filter(Boolean);
+       const heroInput=picked.find(x=>x.actor.id===hero.id)?.actor;
+       const soulContracts=(ip.contracts??[]).filter(c=>c.category==='soul_pledge'&&['active','breached'].includes(c.status)&&c.breach_debtor_active===true&&!c.transferred_to).flatMap(c=>{
+         const ref=c.parties?.counterparty,targetId=uniqueActor(ref,enemies),target=enemies.find(x=>x.id===targetId);
+         if(!target||!c.contract_id||typeof ref!=='string'||!ref)return [];
+         const subjectId=target.infernalSoulSubject||target.sourceId||ref;
+         const blocked=(ip.soul_vault?.coins??[]).some(x=>x.subject_id===subjectId&&x.status!=='released')||(ip.soul_vault?.pending_claims??[]).some(x=>x.subject_id===subjectId&&x.status==='pending'&&x.contract_id!==c.contract_id);
+         return [{targetId,contractId:c.contract_id,subjectId,title:c.title??c.contract_id,blocked}];
+       });
+       const allFranchiseSkills=heroInput?.infernalAllSkills??[];const grantFingerprint=JSON.stringify(picked.map(({actor:x,participant:p})=>[p.root==='主角'?'主角':p.name,(win.BG3InfernalLibrary?.project?.(effectiveState,p.root==='主角'?'主角':p.name,p.root==='主角'?effectiveState.主角:effectiveState.同伴档案?.[p.name],{omnipotent_active:true})??[]).map(t=>t.id+':'+t.version).sort()]));
+       infernal={owner:hero.id,mr:myth.mythic.mr,mp:myth.mythic.mp_current,pb:heroInput?.angelProficiency,limits:win.BG3InfernalCore?.infernalLimits?.(ip,myth.mythic.mr,heroInput?.level??1),economy:ip.economy,debt_ledger:ip.debt_ledger,long_rest_locks:ip.long_rest_locks,court_state:ip.court_state,fracture:ip.fracture,signedAllies,formalDebtors,allFranchiseSkills,grantFingerprint,soulContracts};
+     }
+     const snapshot=engine.create({id,angel,infernal,mode:pref.mode,narration:pref.narration,
        actors:[...picked.map(x=>{const ft=options.partyPositions?.[x.actor.id];return Number.isSafeInteger(ft)&&Math.abs(ft)<=10000?{...x.actor,position:ft}:x.actor;}),...enemies],
        grid:options.grid===false?undefined:(options.grid??{width:10,height:10}),reward:options.reward, seed:win.crypto.getRandomValues(new Uint32Array(1))[0]});
      const openingControls=options.openingControls&&typeof options.openingControls==='object'?options.openingControls:{};
@@ -18311,6 +18650,16 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    const env=readEnvelope(at.h,at.index);
    if(!env||env.snapshot.status!=='active')error('没有可操作的本地战斗。');
    let prev=env.snapshot;
+   if(prev.infernal){const myth=at.vars.stat_data?.拓展?.神话道途,p=myth?.path_state?.infernal_pactlord;
+     if(command.type==='skill'&&command.skill==='inf_soul_contract'){
+       const record=prev.infernal.soulContracts.find(x=>x.contractId===command.contractId&&x.targetId===command.targets?.[0]&&!x.blocked),actual=p?.contracts?.find(c=>c.contract_id===record?.contractId&&c.category==='soul_pledge'&&['active','breached'].includes(c.status)&&c.breach_debtor_active===true&&!c.transferred_to);
+       const target=prev.actors.find(x=>x.id===record?.targetId);
+       if(!record||!actual||!target||![target.id,target.name,target.sourceId,target.infernalSoulSubject].includes(actual.parties?.counterparty)||(p.soul_vault?.coins??[]).some(x=>x.subject_id===record.subjectId&&x.status!=='released')||(p.soul_vault?.pending_claims??[]).some(x=>x.subject_id===record.subjectId&&x.status==='pending'&&x.contract_id!==record.contractId))error('正式灵魂契约或排他归属已变化，未执行没收。');
+     }
+     const fingerprint=JSON.stringify(env.participants.map(p=>[p.root==='主角'?'主角':p.name,(win.BG3InfernalLibrary?.project?.(at.vars.stat_data,p.root==='主角'?'主角':p.name,p.root==='主角'?at.vars.stat_data.主角:at.vars.stat_data.同伴档案?.[p.name],{omnipotent_active:true})??[]).map(t=>t.id+':'+t.version).sort()]));
+     if(fingerprint!==prev.infernal.grantFingerprint||!infernalInstalled()||!myth?.mythic?.enabled||myth.mythic.path_id!=='infernal_pactlord'||myth.mythic.mp_current!==prev.infernal.mp||myth.mythic.mr!==prev.infernal.mr||p?.debt_ledger?.active_deficit!==prev.infernal.debt_ledger.active_deficit||(p?.fracture??'none')!==prev.infernal.fracture){
+       if(command.type==='finish'){prev={...prev};delete prev.infernal;}else error('炼狱状态已在其他入口变更，拒绝覆盖；请先结束本地战斗。');}
+   }
    if(prev.angel){const myth=at.vars.stat_data?.拓展?.神话道途,p=myth?.path_state?.celestial_ascendant;
      if(!angelInstalled()||!myth?.mythic?.enabled||myth.mythic.path_id!=='celestial_ascendant'||myth.mythic.mp_current!==prev.angel.mp||myth.mythic.mr!==prev.angel.mr||(p?.route??p?.stance??'salvation')!==prev.angel.route||(p?.fracture??'none')!==prev.angel.fracture){if(command.type==='finish'){prev={...prev};delete prev.angel;}else error('天界道途状态本场已在其他入口变更，未覆盖神话资源；请结束本地战斗再修改道途。');}
    }
@@ -18688,7 +19037,16 @@ function bg14Party(state) {
     const {skills,unported,...skillStats}=bg14Skills(state,id,owner,view,gv,resources,progression);
     // Only the current actor's actual owned/worn revision references are resolved.
     // Missing local archive or invalid pools disable the ability without manufacturing uses.
-    const customSkills=[];
+    const customSkills=[],infernalAllSkills=[];
+    try {
+      const lib=globalThis.window?.parent?.BG3InfernalLibrary,E=globalThis.BG3Combat;
+      for(const template of lib?.project?.(state,owner,raw,{omnipotent_active:true})??[]){
+        if(template?.mode==='manual')continue;
+        try{const row=E.normalizeCustomSkill(template);if(!infernalAllSkills.some(t=>t.id===template.id&&t.version===template.version))infernalAllSkills.push(template);
+          if(row.resource){const pool=raw.职业资源?.[row.resource],recovery=row.restore==='short'?'短休':'长休';if(pool?.上限===row.uses&&pool.恢复===recovery&&Number.isSafeInteger(pool.剩余)&&pool.剩余>=0&&pool.剩余<=row.uses){resources[row.resource]=pool.剩余;paths[row.resource]={root:'职业资源',key:row.resource};}}
+        }catch{}
+      }
+    }catch{}
     try {
       const api=globalThis.window?.parent?.BG3LocalLibrary10??globalThis.BG3LocalLibrary10, E=globalThis.BG3Combat;
       const owned=api?.getOwnedSkills?.(owner,raw,state,id);
@@ -18726,9 +19084,9 @@ function bg14Party(state) {
     const proficiency=growthProficiency(view.等级??1);
     const abilityMods=Object.fromEntries(Object.entries(bg14Attr).map(([name,k])=>[k,combatAbilityModifier(gv.ability[name])]));
     for(const spec of customSkills){
-      const mod=abilityMods[spec.ability]??0;
+      const infernalGrant=spec.templateId?.startsWith('custom:inf_');const mod=infernalGrant?Math.max(...Object.values(abilityMods)):abilityMods[spec.ability]??0;
       const angelStats=globalThis.window?.parent?.BG3AngelEffects?.forActor(view).stats;
-      skillStats.spellDCBySkill[spec.id]=Math.min(35,8+proficiency+mod+(angelStats?.spellDC??0));
+      skillStats.spellDCBySkill[spec.id]=Math.min(35,infernalGrant?Math.max(8+proficiency+mod,...Object.entries(skillStats.spellDCBySkill).filter(([id])=>!id.startsWith('custom:')).map(([,v])=>v)):8+proficiency+mod+(angelStats?.spellDC??0));
       skillStats.spellAttackBySkill[spec.id]=proficiency+mod+(angelStats?.spell??0);
       skillStats.spellModBySkill[spec.id]=mod;
     }
@@ -18752,7 +19110,7 @@ function bg14Party(state) {
     const presentEffects=bg14EffectRows(view,Number(state?.当前遭遇?.回合数)||0);
     if(potionRows.length&&!Object.hasOwn(resources,'healing_potion'))unported.push({id:'item:potion-review',actorId:id,name:'治疗药水（核对背包）',description:'治疗药水缺少唯一实例，或分属多个药水栈；在物品工坊确认后再授权消耗。'});
     const actor={id,side:'party',name:bg14Text(raw.姓名,90)||owner,sourceId,angelStableId:bg14Text(raw.角色ID??raw.同伴ID??raw.原作起源ID??owner,160)||owner,angelOwnerKey:owner,angelProficiency:proficiency,position:0,level:raw.等级??1,
-      hp:gv.hp,maxHp:gv.maxHp,tempHp:view.生命值.临时??0,ac:gv.ac,initiative:gv.initiative,
+      infernalAllSkills,hp:gv.hp,maxHp:gv.maxHp,tempHp:view.生命值.临时??0,ac:gv.ac,initiative:gv.initiative,
       speed:gv.movement===null?undefined:Math.round(gv.movement/0.3),status,
       abilities:abilityMods,saves,saveAdvantage,concentrating:raw.专注?.名称?{name:raw.专注.名称,until:raw.专注.结束==='第几回合'?Math.max(1,(raw.专注.回合??1)-(state?.当前遭遇?.回合数??0)):undefined}:null,concentrationSave:stat('专注豁免')+(training.has('体质')?proficiency:0),
       deathSave:stat('死亡豁免'),deathSaveAdvantage:bg14Mode(gearCheckMode(view,'死亡豁免','常规','')),

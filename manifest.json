@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.4.1-cdn.2",
+  "releaseTag": "v1.4.1-cdn.5",
   "cardVersion": "1.4.1",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 1916887,
-      "sha256": "83995086dd1e4ba7921b22fdf8c5d5a966404138f6093c325eafe2d784d263f7"
+      "bytes": 1960667,
+      "sha256": "b2d6c52961254dfa71e8f6e66c4fe407f634364ccf75a778b62a81c7110f2d75"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
@@ -101,16 +101,16 @@
       "sha256": "a8790012727ab141d27bb7061fb09a50be073d5aa4ec482ba6f0a0c8cbf714d3"
     },
     "ui/status-hud.js": {
-      "bytes": 1285067,
-      "sha256": "7b4e1899cebb14efefb37084261f7a70f5b3120f3c65e1dcc702c4e63ee11e48"
+      "bytes": 1289611,
+      "sha256": "01080dd053ac49d4a628bdfe665cc5b87134ddbe212ed1a49bb0ea817d406fb2"
     },
     "workshop/catalog.json": {
-      "bytes": 808,
-      "sha256": "80d7e8a9e8a14a93b382c9413585ba55b8bc0296e4d1545d69572a87c74413f4"
+      "bytes": 1520,
+      "sha256": "8625f05d074f5ba45ba62422336fa808ae071f08e8a1c7366c9e7038cd65557a"
     },
     "worldbook/worldbook-bundle.json": {
-      "bytes": 3052107,
-      "sha256": "67090080f470cccd3c4870c6938547615f4df6cb2b4d13a7f62784deeaa8b0ad"
+      "bytes": 3649935,
+      "sha256": "119236b4e27cb8bc71ed01d78f20f9a8b697c40f8590719d843e1d439a0d64a8"
     },
     "assets/maps/deck.webp": {
       "bytes": 20148,
@@ -743,7 +743,15 @@
     "workshop/mods/bg3-angel/2.0.2/package.json": {
       "bytes": 782,
       "sha256": "450a0e31ea59a26c18ed7378d973b3008185aa252cd9ac632a2b08415ddfa45c"
+    },
+    "workshop/mods/bg3-infernal/3.0.1/package.json": {
+      "bytes": 720,
+      "sha256": "d758da98b64867269812e4012e9c27cea37963d037539e842389e415d5eca48f"
+    },
+    "workshop/mods/bg3-infernal/3.0.1/cover-original.webp": {
+      "bytes": 109752,
+      "sha256": "d1269aebe1ba2c7a70044fcc6b575376e8ab824c86b99322746e05e6a6051e70"
     }
   },
-  "sourceBuild": "local.10-r6-p1"
+  "sourceBuild": "local.10-r7-p1-infernal-art-voice"
 }

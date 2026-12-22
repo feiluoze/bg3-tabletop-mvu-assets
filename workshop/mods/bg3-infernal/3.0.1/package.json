@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-infernal",
+  "version": "3.0.1",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.5",
+  "moduleKey": "infernal",
+  "title": "地狱契约主",
+  "summary": "五阶炼狱权柄·赤字与契约、万法特许、灵魂金库、独立炼狱行宫。",
+  "category": "神话道途",
+  "icon": "⚖",
+  "details": "完整地狱契约主 V3.0；本地工坊安装并启用独立世界书。与天界飞升者并列安装，角色道途互斥。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "infernal-v3-r7",
+    "runtimeSha": "09ce96b2f6c841fb58e0f974a366df234c897c849ba96e15e90ad85a08c20b45",
+    "bookSha": "79e0a99b3aa2d247079a644f84140830fb77d23ca71558372a4e6cea80cfce69"
+  }
+}
