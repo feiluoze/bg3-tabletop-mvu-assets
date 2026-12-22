@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-trickster",
+  "version": "3.0.1",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.8",
+  "moduleKey": "trickster",
+  "title": "诡计大师",
+  "summary": "十八项神话技能、荒诞巧合、现实漏洞、世界尽头的酒馆与开放式合伙人。",
+  "category": "神话道途",
+  "icon": "♦",
+  "details": "V3.0 独立道途，包含五阶能力和自由合伙人、神话导师；与其他神话道途按存档互斥。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "trickster-v3.0.1-language",
+    "runtimeSha": "344c626d336e44fb70fa0c24cf70bebc6ec3e5ccec1a102238a0cce9a581eb1d",
+    "bookSha": "7be9617969771c80c08d78158786013ae4d667e83eaeeb308e7f5c4f76c0ccac"
+  }
+}

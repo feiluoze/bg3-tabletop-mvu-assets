@@ -105,8 +105,8 @@
       "sha256": "01080dd053ac49d4a628bdfe665cc5b87134ddbe212ed1a49bb0ea817d406fb2"
     },
     "workshop/catalog.json": {
-      "bytes": 3194,
-      "sha256": "6a783bf51326555618d08bd3f831d0f9ae21c807173c9cf172bc9db102602144"
+      "bytes": 2993,
+      "sha256": "4bcb0df2ec80217a3bc28c2267650cd611c6768bd2e0dc386887ff114340f8a5"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -831,7 +831,43 @@
     "workshop/mods/bg3-death/3.0.2/cover-original.jpg": {
       "bytes": 77956,
       "sha256": "bb9da34f59c12ff63f8309d9f6bc93eb64542253c306eef06eb18db6114c8d89"
+    },
+    "workshop/modules/angel-2.0.4.mjs": {
+      "bytes": 1734634,
+      "sha256": "e48559d04b92b4fb8432b9d407fdffabbe8a38b669bb5302442717f8e2a52de2"
+    },
+    "workshop/mods/bg3-angel/2.0.4/package.json": {
+      "bytes": 810,
+      "sha256": "f262de167b92b6bc59bca08f40ffbf5167f17a3a05df58f842ff4ac285ce10f5"
+    },
+    "workshop/mods/bg3-angel/2.0.4/cover-original.png": {
+      "bytes": 1815814,
+      "sha256": "7320d20e5034036e10899172225b41ab67fecd9d0eddeedac59567facb8b4ffb"
+    },
+    "workshop/modules/infernal-3.0.3.mjs": {
+      "bytes": 2322528,
+      "sha256": "3eabe7d77976eab9fb252b1fd54a7b5114333f0c25f9b63048647443389e0cca"
+    },
+    "workshop/mods/bg3-infernal/3.0.3/package.json": {
+      "bytes": 770,
+      "sha256": "e2dc3a69171b8c3aafba123079e2a816a99d1eeff8dc65ebbe6938cdbe8e0705"
+    },
+    "workshop/mods/bg3-infernal/3.0.3/cover-original.webp": {
+      "bytes": 109752,
+      "sha256": "d1269aebe1ba2c7a70044fcc6b575376e8ab824c86b99322746e05e6a6051e70"
+    },
+    "workshop/modules/trickster-3.0.1.mjs": {
+      "bytes": 1603801,
+      "sha256": "a3e01f9534fa232e00aee7ee4cde4692c4e65a3da570c9720dc50b3f00616da0"
+    },
+    "workshop/mods/bg3-trickster/3.0.1/package.json": {
+      "bytes": 725,
+      "sha256": "57cd107279aaf56eb82dad232eb0abe2f8fc7064f8e02f1c187fb60c75f2ee94"
+    },
+    "workshop/mods/bg3-trickster/3.0.1/cover-original.jpg": {
+      "bytes": 87844,
+      "sha256": "2cc44fa1d6b3ae7de62d8e6d721e86c1444663a2109b7f6332293e57c66ae180"
     }
   },
-  "sourceBuild": "workshop-death-v3.0.2-language"
+  "sourceBuild": "workshop-language-angel-2.0.4_infernal-3.0.3_trickster-3.0.1"
 }
