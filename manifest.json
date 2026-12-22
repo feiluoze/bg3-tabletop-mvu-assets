@@ -106,7 +106,7 @@
     },
     "workshop/catalog.json": {
       "bytes": 3194,
-      "sha256": "5dd6ad8c6b836056c2d55daa42ecc7ee46a674616e615b809dc51675b9292b16"
+      "sha256": "6a783bf51326555618d08bd3f831d0f9ae21c807173c9cf172bc9db102602144"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -819,7 +819,19 @@
     "workshop/modules/death-3.0.1.mjs": {
       "bytes": 1467481,
       "sha256": "c356fed4b0984a420dc7333df6886c1a085ec95fb6ab2d7bffb2bf55b0518998"
+    },
+    "workshop/modules/death-3.0.2.mjs": {
+      "bytes": 1467386,
+      "sha256": "cc8136ca2501a2ba4d3bf1c6f5537e091887ddeacfafa0e41326faf378976995"
+    },
+    "workshop/mods/bg3-death/3.0.2/package.json": {
+      "bytes": 733,
+      "sha256": "c9dd07f66c71b9d237f9860c28ab2461175054d4122d35458d12d01bad43748e"
+    },
+    "workshop/mods/bg3-death/3.0.2/cover-original.jpg": {
+      "bytes": 77956,
+      "sha256": "bb9da34f59c12ff63f8309d9f6bc93eb64542253c306eef06eb18db6114c8d89"
     }
   },
-  "sourceBuild": "everburn-relaxed-death-3.0.1"
+  "sourceBuild": "workshop-death-v3.0.2-language"
 }

@@ -48,18 +48,18 @@
     },
     {
       "id": "bg3-death",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.10",
       "moduleKey": "death",
       "title": "终焉之主",
-      "summary": "苍白冥河双分支：冥河牧魂者、逆流骸王；魂息、亡灵副官与守墓人。",
+      "summary": "苍白之河双分支：亡魂引渡者、亡灵君主；赐福、亡灵副官与守墓人。",
       "category": "神话道途",
       "icon": "✦",
       "details": "MR Ⅰ–Ⅴ，永久择一分支：引渡亡魂或支配死者。保留旧永生巫妖存档。复杂战斗权能目前由主持裁定。",
-      "package": "mods/bg3-death/3.0.1/package.json",
-      "cover": "mods/bg3-death/3.0.1/cover-original.jpg",
-      "sha256": "b5ae33f2ed8e4212e82f35dfc38b5fd1a17d688ac424669f6d2e790f31be1191"
+      "package": "mods/bg3-death/3.0.2/package.json",
+      "cover": "mods/bg3-death/3.0.2/cover-original.jpg",
+      "sha256": "c9dd07f66c71b9d237f9860c28ab2461175054d4122d35458d12d01bad43748e"
     }
   ]
 }
