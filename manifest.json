@@ -105,8 +105,8 @@
       "sha256": "01080dd053ac49d4a628bdfe665cc5b87134ddbe212ed1a49bb0ea817d406fb2"
     },
     "workshop/catalog.json": {
-      "bytes": 2227,
-      "sha256": "aa4c1bde85a5a9ed36a64c2f638be4fbc24e3da54c9ddb2de1d254a148dd49b4"
+      "bytes": 2483,
+      "sha256": "e6bd6d3342a3a99ab5c7742f6ba2d7cc210830db4bb3dcbb1afca5fc2f1f431c"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3649935,
@@ -771,7 +771,31 @@
     "workshop/modules/trickster-3.0.0.mjs": {
       "bytes": 1604087,
       "sha256": "312e7eea5ac0b64fb90239ad1bb596825d99a102dfe5fcf87ffd90c5678f7f08"
+    },
+    "workshop/mods/bg3-angel/2.0.3/package.json": {
+      "bytes": 917,
+      "sha256": "e09a92eca57437f7ceee48e18724571fcc2977491e2cf90951eaec2634a4ed54"
+    },
+    "workshop/mods/bg3-angel/2.0.3/cover-original.png": {
+      "bytes": 1815814,
+      "sha256": "7320d20e5034036e10899172225b41ab67fecd9d0eddeedac59567facb8b4ffb"
+    },
+    "workshop/modules/angel-2.0.3.mjs": {
+      "bytes": 1735177,
+      "sha256": "ff9d88c0bd5439ffc4fea81dcadad2076a79887c42fd68cba0dc7eb322a70875"
+    },
+    "workshop/mods/bg3-infernal/3.0.2/package.json": {
+      "bytes": 852,
+      "sha256": "135daf5cbb1ada407b27b4b1d0aea5e60412e8135274d7ff1be684fa85daaabc"
+    },
+    "workshop/mods/bg3-infernal/3.0.2/cover-original.webp": {
+      "bytes": 109752,
+      "sha256": "d1269aebe1ba2c7a70044fcc6b575376e8ab824c86b99322746e05e6a6051e70"
+    },
+    "workshop/modules/infernal-3.0.2.mjs": {
+      "bytes": 2324701,
+      "sha256": "01e3386704c60734d4b862b61004c54c5482d1ecd1264a0533058e073ea6888d"
     }
   },
-  "sourceBuild": "local.10-r7-trickster-v3"
+  "sourceBuild": "local.10-r7-mentor-workshop"
 }

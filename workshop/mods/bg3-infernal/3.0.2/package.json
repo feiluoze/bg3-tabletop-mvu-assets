@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-infernal",
+  "version": "3.0.2",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.8",
+  "moduleKey": "infernal",
+  "title": "地狱契约主",
+  "summary": "五阶炼狱权柄·赤字与契约、万法特许、灵魂金库、独立炼狱行宫。 新增独立神话导师会晤。",
+  "category": "神话道途",
+  "icon": "⚖",
+  "details": "完整地狱契约主 V3.0；本地工坊安装并启用独立世界书。与天界飞升者并列安装，角色道途互斥。 新增一位固定导师，独立会晤与长休邀请，原有道途玩法及存档保留。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "infernal-mentor-v1",
+    "runtimeSha": "aa6806b202a8c6c1d986dc6f0b7e71f71a1e4a9e1202bb616c8c4abb3488383f",
+    "bookSha": "c012380eb8e8b4e84adde2d222025a84b1a69848617643df4d1af0135b5dda9a"
+  }
+}
