@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.10",
-  "componentsPath": "updater/releases/v1.4.1-cdn.10/components.json",
-  "componentsSha256": "26b3ceaba553def4e8c348724dd7b47c6d733f6d191b3df2d5fbbb9663e6b1fa",
+  "release": "v1.4.1-cdn.11",
+  "componentsPath": "updater/releases/v1.4.1-cdn.11/components.json",
+  "componentsSha256": "43a44ce9b30e13fb7f549a551bed0ead4f6b84579d47716ed4ee7a033b58f852",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -120,7 +120,11 @@
     "v1.4.1-cdn.10": {
       "componentsPath": "updater/releases/v1.4.1-cdn.10/components.json",
       "componentsSha256": "26b3ceaba553def4e8c348724dd7b47c6d733f6d191b3df2d5fbbb9663e6b1fa"
+    },
+    "v1.4.1-cdn.11": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.11/components.json",
+      "componentsSha256": "43a44ce9b30e13fb7f549a551bed0ead4f6b84579d47716ed4ee7a033b58f852"
     }
   },
-  "summary": "终焉之主 V3 独立神话道途、冥河牧魂者与逆流骸王、14 张原画及守墓人会面。"
+  "summary": "永燃之刃拾取与战利品结算修复；终焉之主 V3.0.1 简化分支选择。"
 }

@@ -1,11 +1,10 @@
-# 博德之门3 · v1.4.1-cdn.10
+# 博德之门3 · v1.4.1-cdn.11
 
-- 新增第四个独立神话道途「终焉之主 V3.0」：神话Ⅰ永久择一，冥河牧魂者引渡亡魂，逆流骸王支配亡灵、副官与亡骸工坊。
-- 保留两条路线五阶技能典籍、14 张原版美术及守墓人会面；支持原永生巫妖存档的分支迁移和现有同档互斥机制。
-- 复杂战斗权能目前依主持裁定，尚未自动接入本地战棋。
-- 本体主世界书和 .9 扮演指导、字号修复不变；其他三道途的历史和现行版本继续兼容。
-- 旧玩家在 D20 中枢点击「备份并更新」，刷新后进入拓展工坊安装终焉之主；已安装的其他道途不需要重装。
+- 放宽永燃之刃拾取确认：允许跨轮拾取、自然语言及简洁战利品登记；实际取得后才入包，避免重复发放。
+- 本地战斗击败扎尔克会正确结算永燃之刃；已取得但漏入包的旧档可在确认后补领一次。
+- 终焉之主 V3.0.1 移除固定分支演出文案，直接展示分支实际功能；原有存档和数值不变。
+- 旧卡通过 D20 备份并更新，刷新后在拓展工坊单独检查并更新终焉之主。
 
-[完整角色卡](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.10/player/bg3-tabletop-mvu-v1.4.1-cdn.10.png) · [D20恢复脚本](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.3/updater/releases/v1.4.1-cdn.3/BG3-D20-recovery.js)
+[完整角色卡](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.11/player/bg3-tabletop-mvu-v1.4.1-cdn.11.png) · [D20恢复脚本](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.3/updater/releases/v1.4.1-cdn.3/BG3-D20-recovery.js)
 
-免费同人作品，非 Larian 或 Wizards of the Coast 官方产品。角色及原作权利归各自权利人。
+同人作品，非 Larian 或 Wizards of the Coast 官方产品。
