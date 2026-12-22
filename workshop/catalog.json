@@ -45,6 +45,21 @@
       "package": "mods/bg3-trickster/3.0.0/package.json",
       "cover": "mods/bg3-trickster/3.0.0/cover-original.jpg",
       "sha256": "f2dbfc4009f08279dbdfc158489916e1f880659b9ba6ab4469f4c14465ab545c"
+    },
+    {
+      "id": "bg3-death",
+      "version": "3.0.0",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.10",
+      "moduleKey": "death",
+      "title": "终焉之主",
+      "summary": "苍白冥河双分支：冥河牧魂者、逆流骸王；魂息、亡灵副官与守墓人。",
+      "category": "神话道途",
+      "icon": "✦",
+      "details": "MR Ⅰ–Ⅴ，永久择一分支：引渡亡魂或支配死者。保留旧永生巫妖存档。复杂战斗权能目前由主持裁定。",
+      "package": "mods/bg3-death/3.0.0/package.json",
+      "cover": "mods/bg3-death/3.0.0/cover-original.jpg",
+      "sha256": "1c7e56e652418f79e2b39f3de2c597490c391239b956dc688cdbc075fff375c1"
     }
   ]
 }
