@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.15",
-  "componentsPath": "updater/releases/v1.4.1-cdn.15/components.json",
-  "componentsSha256": "0d181b0658535fffaab817b89e03feae93591308979424e3468e2905368f3301",
+  "release": "v1.4.1-cdn.16",
+  "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
+  "componentsSha256": "2c509fb551ada1197d57cf3a5585a67a273e7a5643cbc9739595711bb0be74c0",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -132,7 +132,11 @@
     "v1.4.1-cdn.15": {
       "componentsPath": "updater/releases/v1.4.1-cdn.15/components.json",
       "componentsSha256": "0d181b0658535fffaab817b89e03feae93591308979424e3468e2905368f3301"
+    },
+    "v1.4.1-cdn.16": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
+      "componentsSha256": "2c509fb551ada1197d57cf3a5585a67a273e7a5643cbc9739595711bb0be74c0"
     }
   },
-  "summary": "修复 .14 正式卡误带离线热更新标记，保留真龙化身、角色数据和所有原有功能。"
+  "summary": "原初荒野 V3：四季领域、万灵权柄、伴生伙伴与荒野浮庭，34张全新美术。"
 }
