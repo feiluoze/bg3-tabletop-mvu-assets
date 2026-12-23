@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 2085160,
-      "sha256": "5a9d6cd433ab71628c5c92c189f64ab24a2d059af20bbb5c48877240e1bf5205"
+      "bytes": 2085155,
+      "sha256": "c7ef96262ef21ed9577369fbdb04330cdb493774c040e414d40b43bd638d41c8"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
