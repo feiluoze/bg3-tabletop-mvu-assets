@@ -106,7 +106,7 @@
     },
     "workshop/catalog.json": {
       "bytes": 4479,
-      "sha256": "869f9413712c84f40519e6c39498c9198c23bff327cad76da7511d4fe63121f1"
+      "sha256": "26c0ac4f497ec20879ac761770769340b3ca25f16c3fbae4a142aae11b85a742"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1025,12 +1025,12 @@
       "sha256": "229896918ed28a169f615ca44511e89414bf39588230802cc48ffb03300c5226"
     },
     "workshop/modules/wilderness-3.0.0.mjs": {
-      "bytes": 156281,
-      "sha256": "86a2b01cf832e3d7fb55ad734426197577f0714bf6c1c7639c040ad3e8fa52da"
+      "bytes": 156786,
+      "sha256": "fb08f6e95a41d1a8a971a2cd2e59b96eca6eae95a60183cf60365113c90ed8cf"
     },
     "workshop/mods/bg3-wilderness/3.0.0/package.json": {
       "bytes": 777,
-      "sha256": "4c8be65fe631d919eec988d51b81533d6b5c6beb9697905aeb955527cb79770a"
+      "sha256": "ceb9515a3b442cc1ae34fc392a7a73827ebc640ac70c9566e42b9e09440d5c7d"
     },
     "workshop/mods/bg3-wilderness/3.0.0/cover-original.webp": {
       "bytes": 214474,

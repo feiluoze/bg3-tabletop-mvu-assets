@@ -89,7 +89,7 @@
       "details": "五阶神话成长：掌握四季荒野、十项万灵权柄，培养独立伴生伙伴，建设荒野浮庭。双导师会晤、妖精交易及七种额外API设计入口；基础玩法不依赖额外API。",
       "package": "mods/bg3-wilderness/3.0.0/package.json",
       "cover": "mods/bg3-wilderness/3.0.0/cover-original.webp",
-      "sha256": "4c8be65fe631d919eec988d51b81533d6b5c6beb9697905aeb955527cb79770a"
+      "sha256": "ceb9515a3b442cc1ae34fc392a7a73827ebc640ac70c9566e42b9e09440d5c7d"
     }
   ]
 }
