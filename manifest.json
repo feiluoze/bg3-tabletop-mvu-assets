@@ -105,8 +105,8 @@
       "sha256": "af644a55580af1edd39263d30b1ef61058d83c4d47944b212c13262f59055773"
     },
     "workshop/catalog.json": {
-      "bytes": 4479,
-      "sha256": "7ba61db4a422257b17fce15e43780b9ce0f4ef5ef0d59ef6bc0f7952b25d0def"
+      "bytes": 5239,
+      "sha256": "eff83ac87c56d4cba7759bc78f0c4c8fd855f766a5df09fceb7c8fb6f957203e"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1187,7 +1187,19 @@
     "workshop/mods/bg3-death/3.0.3/cover-original.jpg": {
       "bytes": 77956,
       "sha256": "bb9da34f59c12ff63f8309d9f6bc93eb64542253c306eef06eb18db6114c8d89"
+    },
+    "workshop/modules/legendary-3.0.2.mjs": {
+      "bytes": 2120204,
+      "sha256": "b7f69787cc91bc3af3128064a57430cc66020ebc219ecc85b724b13d57edb241"
+    },
+    "workshop/mods/bg3-legendary/3.0.2/package.json": {
+      "bytes": 770,
+      "sha256": "5c915589fc3ffe0c996d1be88d5e6bb6fcf572f5dc38bf4d9e4965076b383331"
+    },
+    "workshop/mods/bg3-legendary/3.0.2/cover-original.webp": {
+      "bytes": 260838,
+      "sha256": "4439c3054a275c699bdd494774efe701c9ea3fe5887c32b142f6da2982a8c75e"
     }
   },
-  "sourceBuild": "workshop-death-v3.0.3-ascension"
+  "sourceBuild": "workshop-legendary-v3.0.2-art"
 }

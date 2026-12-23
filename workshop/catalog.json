@@ -90,6 +90,21 @@
       "package": "mods/bg3-wilderness/3.0.0/package.json",
       "cover": "mods/bg3-wilderness/3.0.0/cover-original.webp",
       "sha256": "0757df57bc48bf22a502f1bb3189c6293d1be0ddbbe6e86badb77b99be818b3a"
+    },
+    {
+      "id": "bg3-legendary",
+      "version": "3.0.2",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.18",
+      "moduleKey": "legendary",
+      "title": "凡人传奇",
+      "summary": "观察、研习与创作，传奇抗性和传奇行动，专属职业特性。",
+      "category": "神话道途",
+      "icon": "✦",
+      "details": "MR Ⅰ–Ⅴ；可直接选择或由 MR Ⅲ–Ⅴ 的其他道途转入。保留职业等级及原有职业资源，行为效果尚需主持裁定的部分不宣称自动战棋结算。",
+      "package": "mods/bg3-legendary/3.0.2/package.json",
+      "cover": "mods/bg3-legendary/3.0.2/cover-original.webp",
+      "sha256": "5c915589fc3ffe0c996d1be88d5e6bb6fcf572f5dc38bf4d9e4965076b383331"
     }
   ]
 }
