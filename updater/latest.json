@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.16",
-  "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
-  "componentsSha256": "20d33879be46cedb5fe923deb9f2fd448c70a9d726d86c0619a16bf0eef1610e",
+  "release": "v1.4.1-cdn.17",
+  "componentsPath": "updater/releases/v1.4.1-cdn.17/components.json",
+  "componentsSha256": "5052a7a21e0af38dcb9b6315bbee4104cdaa07cfb46ef0cb6b9e86ac1cecc148",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -136,7 +136,11 @@
     "v1.4.1-cdn.16": {
       "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
       "componentsSha256": "20d33879be46cedb5fe923deb9f2fd448c70a9d726d86c0619a16bf0eef1610e"
+    },
+    "v1.4.1-cdn.17": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.17/components.json",
+      "componentsSha256": "5052a7a21e0af38dcb9b6315bbee4104cdaa07cfb46ef0cb6b9e86ac1cecc148"
     }
   },
-  "summary": "原初荒野 V3：四季领域、万灵权柄、伴生伙伴与荒野浮庭，34张全新美术。"
+  "summary": "剑湾自由冒险三幕开放：动态原创支线与同伴知情回响；序章可绕开噬脑怪，修复参战单位变量与热更新识别。"
 }
