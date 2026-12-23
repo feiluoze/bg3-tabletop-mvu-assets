@@ -1,0 +1,314 @@
+{
+  "schema": 1,
+  "id": "bg3-wilderness",
+  "version": "3.0.0",
+  "origin": "34 approved production NAI images",
+  "files": {
+    "cover-portrait": {
+      "file": "cover-portrait.webp",
+      "mediaType": "image/webp",
+      "width": 832,
+      "height": 1216,
+      "bytes": 214474,
+      "sha256": "390d34b830917e6853b6cd9bd7cccd590f1c7dc6eaa51d4f383d970bb3437752",
+      "name": "原初荒野 · 主视觉"
+    },
+    "icon-bounce": {
+      "file": "icon-bounce.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 160576,
+      "sha256": "7465c9738f4663d7e334a0b9f1b3520c74b1490031a0736adeb5e49c74fecd2b",
+      "name": "流光弹射"
+    },
+    "icon-tailwind": {
+      "file": "icon-tailwind.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 276646,
+      "sha256": "c23ca6d22277f64c07f0c64bccd25e11de8293767707ea0d6340ddb9826c0b16",
+      "name": "顺风"
+    },
+    "icon-abundance": {
+      "file": "icon-abundance.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 258064,
+      "sha256": "4d68de7d4e287585f42671954c9c9c1b0498022e5fb4a9b04e235f8bbd8fc8ac",
+      "name": "大地丰饶"
+    },
+    "icon-oath": {
+      "file": "icon-oath.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 172132,
+      "sha256": "7eb8c709e55917b61bb405f6ab71dfe6811f26cf8fffb403f4b71ed7ec5a0756",
+      "name": "同心誓言"
+    },
+    "icon-oak": {
+      "file": "icon-oak.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 288362,
+      "sha256": "c04c2d3137e8928d611b94dd09b3db437c4afc4ad82cdd975f6395a62b46396a",
+      "name": "古橡护甲"
+    },
+    "icon-disaster": {
+      "file": "icon-disaster.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 337034,
+      "sha256": "6cc5975d90bd46a848c00ccde803d0fd33d3a41178b745f06ce877a76b5070b2",
+      "name": "天灾"
+    },
+    "icon-wildshape": {
+      "file": "icon-wildshape.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 259100,
+      "sha256": "95f5defe7d27867a6c4e18db3c740ed7db22f311d859694a938acf2fe62f8275",
+      "name": "野性化身"
+    },
+    "icon-hunt": {
+      "file": "icon-hunt.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 247914,
+      "sha256": "f1330fb0449e1e5fa7be7aed527a9464331d5d80d53bb220da424ca2c575b1e5",
+      "name": "荒野狂猎"
+    },
+    "icon-steal-name": {
+      "file": "icon-steal-name.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 250630,
+      "sha256": "96cf0dd66287a7247e0ebc1e7ad68e44943c157f2d43ac49c6aa3bf8ad5cbf11",
+      "name": "窃名"
+    },
+    "icon-gale": {
+      "file": "icon-gale.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 313492,
+      "sha256": "7623b42c8bef691ae1b22fc3005f986752376c1f44c14540469670cda096475f",
+      "name": "无拘疾风"
+    },
+    "icon-wild-step": {
+      "file": "icon-wild-step.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 262168,
+      "sha256": "068064c61dcc03d529d843e60d1c31d52426f28a85cd0f6573bf9df8bc7011eb",
+      "name": "荒野步"
+    },
+    "icon-four-seasons": {
+      "file": "icon-four-seasons.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 278140,
+      "sha256": "754b07a80c0b88435b0f85846c4d6bdf8555a5a3bc083e1ab39e7299b4f58cfd",
+      "name": "四季齐至"
+    },
+    "icon-lost-name": {
+      "file": "icon-lost-name.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 229582,
+      "sha256": "d530bed37608b4cf78469499bb5060d514c1db450fd25bbc8fef1d0651b03b46",
+      "name": "失去名字"
+    },
+    "icon-companion": {
+      "file": "icon-companion.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 222048,
+      "sha256": "53a97597d52626f155253445090c8c92f4de7c540b05cfb53ed4cfdc1e7ad407",
+      "name": "伴生伙伴"
+    },
+    "icon-reunion": {
+      "file": "icon-reunion.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 258448,
+      "sha256": "aec88fa96758f306a734a643d52d2d103e64acab8c50f065d43c1c232026d97b",
+      "name": "合灵"
+    },
+    "icon-bargain": {
+      "file": "icon-bargain.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 148638,
+      "sha256": "91226c91837849b5561ac1a21be303f6ad4a99c93c272bb7d5b88e78db5b6834",
+      "name": "妖精交易"
+    },
+    "icon-court": {
+      "file": "icon-court.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 246790,
+      "sha256": "9b73979f6fbfe61819c49bcc9d3488e79ee9ad085f8633b28ed4af3a4e4d7819",
+      "name": "妖精王庭"
+    },
+    "rank-1": {
+      "file": "rank-1.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 227754,
+      "sha256": "9d8bb7bbf583fc1ea4b4ee59eafccd642fb6dab086494e6fc315fba8c1b25f7f",
+      "name": "Ⅰ 萌芽"
+    },
+    "rank-2": {
+      "file": "rank-2.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 274204,
+      "sha256": "5bb5193f6896b0382c689184b4dc68c6d208508029afb41b1742a3745365ec7f",
+      "name": "Ⅱ 盛放"
+    },
+    "rank-3": {
+      "file": "rank-3.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 202510,
+      "sha256": "65f0e4e4fa3a1d1c31271342499f4acca1fa65397b54b4797c4f77671f258bab",
+      "name": "Ⅲ 繁衍"
+    },
+    "rank-4": {
+      "file": "rank-4.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 246846,
+      "sha256": "b9a683d9331f34e44bb98816aff3e0bb22ceca429f8e68d21bc3521c466c8f39",
+      "name": "Ⅳ 王庭"
+    },
+    "rank-5": {
+      "file": "rank-5.webp",
+      "mediaType": "image/webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 291402,
+      "sha256": "aa3b245689ca135b4398f5b79e458ab265d185e9c5cb27840f7640d17228b756",
+      "name": "Ⅴ 大妖精"
+    },
+    "court-1": {
+      "file": "court-1.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 188096,
+      "sha256": "6e381b867c7be6eaa3971ce0c6e8c3be01e71110dd3d0fab8ccc504ebfb0b16c",
+      "name": "Ⅰ 幼树"
+    },
+    "court-2": {
+      "file": "court-2.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 218710,
+      "sha256": "c52c5b2347b22dc19e0b1a92bf8a4c0b0353c9479c1f53ff38ccdd3c5107356e",
+      "name": "Ⅱ 林间居所"
+    },
+    "court-3": {
+      "file": "court-3.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 246792,
+      "sha256": "163e78cfa5ff611d34a6ff05d6a4d915230f2373b467a50a1fbe4d702a8df7b3",
+      "name": "Ⅲ 四季王庭"
+    },
+    "court-4": {
+      "file": "court-4.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 286944,
+      "sha256": "bcbe137018149a00c774263ac10db97dba165516031732f68ca9179bd5bf6cb1",
+      "name": "Ⅳ 王庭领地"
+    },
+    "court-5": {
+      "file": "court-5.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 255646,
+      "sha256": "8e459adc9cd7c73f0712364f838dc4978b27f8de82fd1a04fc4412c66c2f2f56",
+      "name": "Ⅴ 浮空荒野"
+    },
+    "season-spring": {
+      "file": "season-spring.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 263814,
+      "sha256": "8ed15813c41bffba3cdcf7d580f4fd1b66103fda533f539a951371d5593f461e",
+      "name": "春季荒野"
+    },
+    "season-summer": {
+      "file": "season-summer.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 304526,
+      "sha256": "e1d91cc3cff9d93cd1a0817244dee2c0e57c5dd2e22a0088702d65d699a48e90",
+      "name": "夏季荒野"
+    },
+    "season-autumn": {
+      "file": "season-autumn.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 348876,
+      "sha256": "508b8861067af6b9339f72ec555f3cdd548817469db9f56cdad889262628aee6",
+      "name": "秋季荒野"
+    },
+    "season-winter": {
+      "file": "season-winter.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 260484,
+      "sha256": "761c376569ca5ed1036af73fe310632043f125befb9757ad67803b4770e10d32",
+      "name": "冬季荒野"
+    },
+    "miracle-summer": {
+      "file": "miracle-summer.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 299996,
+      "sha256": "c518549f8e218d47938593e5cbbea761d570085f9d993fc27de25d231c4b26a8",
+      "name": "盛夏复苏"
+    },
+    "miracle-winter": {
+      "file": "miracle-winter.webp",
+      "mediaType": "image/webp",
+      "width": 1344,
+      "height": 768,
+      "bytes": 193054,
+      "sha256": "06b1bf9bdc1908b2541f227cc73d4c6999eef3db384cd708fbc01563354fb535",
+      "name": "凛冬狂猎"
+    }
+  }
+}
