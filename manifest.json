@@ -106,7 +106,7 @@
     },
     "workshop/catalog.json": {
       "bytes": 4479,
-      "sha256": "6a66c17fe39a801d6a6d6192e2c7a5d3db29cf44174aa70d219b54f2081843ea"
+      "sha256": "7ba61db4a422257b17fce15e43780b9ce0f4ef5ef0d59ef6bc0f7952b25d0def"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1175,7 +1175,19 @@
     "workshop/mods/bg3-wilderness/3.0.0/art/miracle-winter.webp": {
       "bytes": 193054,
       "sha256": "06b1bf9bdc1908b2541f227cc73d4c6999eef3db384cd708fbc01563354fb535"
+    },
+    "workshop/modules/death-3.0.3.mjs": {
+      "bytes": 1469832,
+      "sha256": "ecc9e9a289d6326155c3e633481be78fcd002ce14a91445dd2773b26e21ea608"
+    },
+    "workshop/mods/bg3-death/3.0.3/package.json": {
+      "bytes": 734,
+      "sha256": "216b3c906933f82ea85c763d222f551921b8d4425aa2058b38fc7f761eb7de65"
+    },
+    "workshop/mods/bg3-death/3.0.3/cover-original.jpg": {
+      "bytes": 77956,
+      "sha256": "bb9da34f59c12ff63f8309d9f6bc93eb64542253c306eef06eb18db6114c8d89"
     }
   },
-  "sourceBuild": "workshop-language-angel-2.0.4_infernal-3.0.3_trickster-3.0.1"
+  "sourceBuild": "workshop-death-v3.0.3-ascension"
 }
