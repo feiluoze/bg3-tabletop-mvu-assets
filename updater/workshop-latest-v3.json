@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "a80ff358dcabf0f1f2a32d6ddfbbf615df765f36",
-  "catalogSha256": "4bcb0df2ec80217a3bc28c2267650cd611c6768bd2e0dc386887ff114340f8a5",
+  "commit": "604c01e58749af1d1f7b121f69d752ff603e89a2",
+  "catalogSha256": "6d267e47deaa9202d21396fb582bd64ba3aecdb843d78944143889203ba2bcb4",
   "records": [
     {
       "key": "angel",
@@ -200,6 +200,24 @@
         "sha256": "57cd107279aaf56eb82dad232eb0abe2f8fc7064f8e02f1c187fb60c75f2ee94"
       },
       "commit": "a80ff358dcabf0f1f2a32d6ddfbbf615df765f36"
+    },
+    {
+      "key": "dragon",
+      "file": "workshop/modules/dragon-3.0.0.mjs",
+      "bytes": 604585,
+      "sha256": "783196a08f11905e2525a4566891fdfe641dc6007cfa72e8db8cf2c4f762390d",
+      "manifest": {
+        "id": "bg3-dragon",
+        "version": "3.0.0",
+        "requiredHost": "v1.4.1-cdn.14",
+        "data": {
+          "officialRuntime": "dragon-v3",
+          "runtimeSha": "53551c93b16ec6b66deeae68f4f360546864d6c64d2ae467f5a1e46fa0e6b271",
+          "bookSha": "002ac26c6a8653c7f3913afcb36fdb601196b4622a15e71b357fdbd940013d97"
+        },
+        "sha256": "700148a55e0e42b7cde9ccd1dc655d3dd86ac9e70ea41987c83dc81f33fab1c5"
+      },
+      "commit": "604c01e58749af1d1f7b121f69d752ff603e89a2"
     }
   ]
 }
