@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-wilderness",
+  "version": "3.0.0",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.16",
+  "moduleKey": "wilderness",
+  "title": "原初荒野",
+  "summary": "四季领域、十项万灵权柄、伴生伙伴与妖精王庭。",
+  "category": "神话道途",
+  "icon": "✦",
+  "details": "五阶神话成长：掌握四季荒野、十项万灵权柄，培养独立伴生伙伴，建设荒野浮庭。双导师会晤、妖精交易及七种额外API设计入口；基础玩法不依赖额外API。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "wilderness-v3",
+    "runtimeSha": "7ec7d289caeaa7e263bc3271b308f8ddbc423bc06206152b8ce92e4a3aab3848",
+    "bookSha": "7683484d721a2b7598b4540976cbdb553d3c9186c7744cf5871454e0e577f10f"
+  }
+}

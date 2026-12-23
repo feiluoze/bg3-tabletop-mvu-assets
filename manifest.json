@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.4.1-cdn.14",
+  "releaseTag": "v1.4.1-cdn.16",
   "cardVersion": "1.4.1",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 2085155,
-      "sha256": "c7ef96262ef21ed9577369fbdb04330cdb493774c040e414d40b43bd638d41c8"
+      "bytes": 2085271,
+      "sha256": "ee596540db85fbfb9108f9a2c0a09abad46595b1b930faef7ea6162f32560d6d"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
@@ -101,12 +101,12 @@
       "sha256": "a8790012727ab141d27bb7061fb09a50be073d5aa4ec482ba6f0a0c8cbf714d3"
     },
     "ui/status-hud.js": {
-      "bytes": 1305184,
-      "sha256": "336145312d08b54719c17512e45ffab5ae4db42645cd89747352ca3432421343"
+      "bytes": 1305226,
+      "sha256": "af644a55580af1edd39263d30b1ef61058d83c4d47944b212c13262f59055773"
     },
     "workshop/catalog.json": {
-      "bytes": 3705,
-      "sha256": "6d267e47deaa9202d21396fb582bd64ba3aecdb843d78944143889203ba2bcb4"
+      "bytes": 4479,
+      "sha256": "ae2c6b9772d6275f7f88cb381937a2f88297c924a39f071abf2e349134f6fb47"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1023,6 +1023,158 @@
     "workshop/mods/bg3-dragon/3.0.0/art/manifest.json": {
       "bytes": 25772,
       "sha256": "229896918ed28a169f615ca44511e89414bf39588230802cc48ffb03300c5226"
+    },
+    "workshop/modules/wilderness-3.0.0.mjs": {
+      "bytes": 156083,
+      "sha256": "f922d485d2809803113eb22f9649a56e01bc7b63e75b9711c7db3ab3522a888a"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/package.json": {
+      "bytes": 777,
+      "sha256": "d8b0b19543afdb484e6e2cc0c5f2f81e6dc608bfa5694f87e0d80be9be5afb04"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/cover-original.webp": {
+      "bytes": 214474,
+      "sha256": "390d34b830917e6853b6cd9bd7cccd590f1c7dc6eaa51d4f383d970bb3437752"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/manifest.json": {
+      "bytes": 9415,
+      "sha256": "6a9374e2d7e4fae86383d0e02af219af4be74bc87eb38b229a6450c4aff86bb3"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/cover-portrait.webp": {
+      "bytes": 214474,
+      "sha256": "390d34b830917e6853b6cd9bd7cccd590f1c7dc6eaa51d4f383d970bb3437752"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-bounce.webp": {
+      "bytes": 160576,
+      "sha256": "7465c9738f4663d7e334a0b9f1b3520c74b1490031a0736adeb5e49c74fecd2b"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-tailwind.webp": {
+      "bytes": 276646,
+      "sha256": "c23ca6d22277f64c07f0c64bccd25e11de8293767707ea0d6340ddb9826c0b16"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-abundance.webp": {
+      "bytes": 258064,
+      "sha256": "4d68de7d4e287585f42671954c9c9c1b0498022e5fb4a9b04e235f8bbd8fc8ac"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-oath.webp": {
+      "bytes": 172132,
+      "sha256": "7eb8c709e55917b61bb405f6ab71dfe6811f26cf8fffb403f4b71ed7ec5a0756"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-oak.webp": {
+      "bytes": 288362,
+      "sha256": "c04c2d3137e8928d611b94dd09b3db437c4afc4ad82cdd975f6395a62b46396a"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-disaster.webp": {
+      "bytes": 337034,
+      "sha256": "6cc5975d90bd46a848c00ccde803d0fd33d3a41178b745f06ce877a76b5070b2"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-wildshape.webp": {
+      "bytes": 259100,
+      "sha256": "95f5defe7d27867a6c4e18db3c740ed7db22f311d859694a938acf2fe62f8275"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-hunt.webp": {
+      "bytes": 247914,
+      "sha256": "f1330fb0449e1e5fa7be7aed527a9464331d5d80d53bb220da424ca2c575b1e5"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-steal-name.webp": {
+      "bytes": 250630,
+      "sha256": "96cf0dd66287a7247e0ebc1e7ad68e44943c157f2d43ac49c6aa3bf8ad5cbf11"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-gale.webp": {
+      "bytes": 313492,
+      "sha256": "7623b42c8bef691ae1b22fc3005f986752376c1f44c14540469670cda096475f"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-wild-step.webp": {
+      "bytes": 262168,
+      "sha256": "068064c61dcc03d529d843e60d1c31d52426f28a85cd0f6573bf9df8bc7011eb"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-four-seasons.webp": {
+      "bytes": 278140,
+      "sha256": "754b07a80c0b88435b0f85846c4d6bdf8555a5a3bc083e1ab39e7299b4f58cfd"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-lost-name.webp": {
+      "bytes": 229582,
+      "sha256": "d530bed37608b4cf78469499bb5060d514c1db450fd25bbc8fef1d0651b03b46"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-companion.webp": {
+      "bytes": 222048,
+      "sha256": "53a97597d52626f155253445090c8c92f4de7c540b05cfb53ed4cfdc1e7ad407"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-reunion.webp": {
+      "bytes": 258448,
+      "sha256": "aec88fa96758f306a734a643d52d2d103e64acab8c50f065d43c1c232026d97b"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-bargain.webp": {
+      "bytes": 148638,
+      "sha256": "91226c91837849b5561ac1a21be303f6ad4a99c93c272bb7d5b88e78db5b6834"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/icon-court.webp": {
+      "bytes": 246790,
+      "sha256": "9b73979f6fbfe61819c49bcc9d3488e79ee9ad085f8633b28ed4af3a4e4d7819"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/rank-1.webp": {
+      "bytes": 227754,
+      "sha256": "9d8bb7bbf583fc1ea4b4ee59eafccd642fb6dab086494e6fc315fba8c1b25f7f"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/rank-2.webp": {
+      "bytes": 274204,
+      "sha256": "5bb5193f6896b0382c689184b4dc68c6d208508029afb41b1742a3745365ec7f"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/rank-3.webp": {
+      "bytes": 202510,
+      "sha256": "65f0e4e4fa3a1d1c31271342499f4acca1fa65397b54b4797c4f77671f258bab"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/rank-4.webp": {
+      "bytes": 246846,
+      "sha256": "b9a683d9331f34e44bb98816aff3e0bb22ceca429f8e68d21bc3521c466c8f39"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/rank-5.webp": {
+      "bytes": 291402,
+      "sha256": "aa3b245689ca135b4398f5b79e458ab265d185e9c5cb27840f7640d17228b756"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/court-1.webp": {
+      "bytes": 188096,
+      "sha256": "6e381b867c7be6eaa3971ce0c6e8c3be01e71110dd3d0fab8ccc504ebfb0b16c"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/court-2.webp": {
+      "bytes": 218710,
+      "sha256": "c52c5b2347b22dc19e0b1a92bf8a4c0b0353c9479c1f53ff38ccdd3c5107356e"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/court-3.webp": {
+      "bytes": 246792,
+      "sha256": "163e78cfa5ff611d34a6ff05d6a4d915230f2373b467a50a1fbe4d702a8df7b3"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/court-4.webp": {
+      "bytes": 286944,
+      "sha256": "bcbe137018149a00c774263ac10db97dba165516031732f68ca9179bd5bf6cb1"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/court-5.webp": {
+      "bytes": 255646,
+      "sha256": "8e459adc9cd7c73f0712364f838dc4978b27f8de82fd1a04fc4412c66c2f2f56"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/season-spring.webp": {
+      "bytes": 263814,
+      "sha256": "8ed15813c41bffba3cdcf7d580f4fd1b66103fda533f539a951371d5593f461e"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/season-summer.webp": {
+      "bytes": 304526,
+      "sha256": "e1d91cc3cff9d93cd1a0817244dee2c0e57c5dd2e22a0088702d65d699a48e90"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/season-autumn.webp": {
+      "bytes": 348876,
+      "sha256": "508b8861067af6b9339f72ec555f3cdd548817469db9f56cdad889262628aee6"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/season-winter.webp": {
+      "bytes": 260484,
+      "sha256": "761c376569ca5ed1036af73fe310632043f125befb9757ad67803b4770e10d32"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/miracle-summer.webp": {
+      "bytes": 299996,
+      "sha256": "c518549f8e218d47938593e5cbbea761d570085f9d993fc27de25d231c4b26a8"
+    },
+    "workshop/mods/bg3-wilderness/3.0.0/art/miracle-winter.webp": {
+      "bytes": 193054,
+      "sha256": "06b1bf9bdc1908b2541f227cc73d4c6999eef3db384cd708fbc01563354fb535"
     }
   },
   "sourceBuild": "workshop-language-angel-2.0.4_infernal-3.0.3_trickster-3.0.1"

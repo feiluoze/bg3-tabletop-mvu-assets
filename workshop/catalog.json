@@ -75,6 +75,21 @@
       "package": "mods/bg3-dragon/3.0.0/package.json",
       "cover": "mods/bg3-dragon/3.0.0/cover-original.webp",
       "sha256": "700148a55e0e42b7cde9ccd1dc655d3dd86ac9e70ea41987c83dc81f33fab1c5"
+    },
+    {
+      "id": "bg3-wilderness",
+      "version": "3.0.0",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.16",
+      "moduleKey": "wilderness",
+      "title": "原初荒野",
+      "summary": "四季领域、十项万灵权柄、伴生伙伴与妖精王庭。",
+      "category": "神话道途",
+      "icon": "✦",
+      "details": "五阶神话成长：掌握四季荒野、十项万灵权柄，培养独立伴生伙伴，建设荒野浮庭。双导师会晤、妖精交易及七种额外API设计入口；基础玩法不依赖额外API。",
+      "package": "mods/bg3-wilderness/3.0.0/package.json",
+      "cover": "mods/bg3-wilderness/3.0.0/cover-original.webp",
+      "sha256": "d8b0b19543afdb484e6e2cc0c5f2f81e6dc608bfa5694f87e0d80be9be5afb04"
     }
   ]
 }
