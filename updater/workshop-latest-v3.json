@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "99c58442925f8793e9b749bece64db0352aeaf7d",
-  "catalogSha256": "7ba61db4a422257b17fce15e43780b9ce0f4ef5ef0d59ef6bc0f7952b25d0def",
+  "commit": "2870ee34caa3e501dbccafc7fd75eebcd6cbc6db",
+  "catalogSha256": "eff83ac87c56d4cba7759bc78f0c4c8fd855f766a5df09fceb7c8fb6f957203e",
   "records": [
     {
       "key": "angel",
@@ -253,6 +253,24 @@
           "bookSha": "eddb8ca6c0dddfc961ccbf425f78cc4e86ccb71b3db81356c87651388aa1badd"
         },
         "sha256": "216b3c906933f82ea85c763d222f551921b8d4425aa2058b38fc7f761eb7de65"
+      }
+    },
+    {
+      "key": "legendary",
+      "commit": "2870ee34caa3e501dbccafc7fd75eebcd6cbc6db",
+      "file": "workshop/modules/legendary-3.0.2.mjs",
+      "bytes": 2120204,
+      "sha256": "b7f69787cc91bc3af3128064a57430cc66020ebc219ecc85b724b13d57edb241",
+      "manifest": {
+        "id": "bg3-legendary",
+        "version": "3.0.2",
+        "requiredHost": "v1.4.1-cdn.18",
+        "data": {
+          "officialRuntime": "legendary-v3-local",
+          "runtimeSha": "cbbede34224865d8965d570ade22f87e5ec3fe256e6335f5d888a2acf3bfd66d",
+          "bookSha": "528d6a796f8672555ac5b59da9701e6620fe0ee35fbacf037591f2f2f1f68276"
+        },
+        "sha256": "5c915589fc3ffe0c996d1be88d5e6bb6fcf572f5dc38bf4d9e4965076b383331"
       }
     }
   ]
