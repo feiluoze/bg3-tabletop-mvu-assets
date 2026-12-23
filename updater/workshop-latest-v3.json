@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "6a5490d90e1660b6083e7a5f9f05d0390d24636d",
-  "catalogSha256": "26c0ac4f497ec20879ac761770769340b3ca25f16c3fbae4a142aae11b85a742",
+  "commit": "6d55fb6d5565209bdab05aaba723729d924e52f8",
+  "catalogSha256": "6a66c17fe39a801d6a6d6192e2c7a5d3db29cf44174aa70d219b54f2081843ea",
   "records": [
     {
       "key": "angel",
@@ -223,19 +223,19 @@
       "key": "wilderness",
       "file": "workshop/modules/wilderness-3.0.0.mjs",
       "bytes": 156786,
-      "sha256": "fb08f6e95a41d1a8a971a2cd2e59b96eca6eae95a60183cf60365113c90ed8cf",
+      "sha256": "c66c2991c4916464b49c431efd1af11284f3907b611d32f1928f6d6f3145b8ff",
       "manifest": {
         "id": "bg3-wilderness",
         "version": "3.0.0",
         "requiredHost": "v1.4.1-cdn.16",
         "data": {
           "officialRuntime": "wilderness-v3",
-          "runtimeSha": "9ade9bdb1eb9a47567751c39242526d3b0c6880dce5aec39d154641e2d4d57e5",
+          "runtimeSha": "e68cd893370c53cc9e9b10667e467e239cded6a2e6a63bbce04956e6bd8a8645",
           "bookSha": "7683484d721a2b7598b4540976cbdb553d3c9186c7744cf5871454e0e577f10f"
         },
-        "sha256": "ceb9515a3b442cc1ae34fc392a7a73827ebc640ac70c9566e42b9e09440d5c7d"
+        "sha256": "0757df57bc48bf22a502f1bb3189c6293d1be0ddbbe6e86badb77b99be818b3a"
       },
-      "commit": "6a5490d90e1660b6083e7a5f9f05d0390d24636d"
+      "commit": "6d55fb6d5565209bdab05aaba723729d924e52f8"
     }
   ]
 }
