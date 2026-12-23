@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.4.1-cdn.11",
+  "releaseTag": "v1.4.1-cdn.14",
   "cardVersion": "1.4.1",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 1965661,
-      "sha256": "7d56db9240efa5deddd05e6e9837bae938fa1e3e65de748770fe6f2e10303caa"
+      "bytes": 2085160,
+      "sha256": "5a9d6cd433ab71628c5c92c189f64ab24a2d059af20bbb5c48877240e1bf5205"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
@@ -101,12 +101,12 @@
       "sha256": "a8790012727ab141d27bb7061fb09a50be073d5aa4ec482ba6f0a0c8cbf714d3"
     },
     "ui/status-hud.js": {
-      "bytes": 1289611,
-      "sha256": "01080dd053ac49d4a628bdfe665cc5b87134ddbe212ed1a49bb0ea817d406fb2"
+      "bytes": 1305184,
+      "sha256": "336145312d08b54719c17512e45ffab5ae4db42645cd89747352ca3432421343"
     },
     "workshop/catalog.json": {
-      "bytes": 2993,
-      "sha256": "4bcb0df2ec80217a3bc28c2267650cd611c6768bd2e0dc386887ff114340f8a5"
+      "bytes": 3705,
+      "sha256": "6d267e47deaa9202d21396fb582bd64ba3aecdb843d78944143889203ba2bcb4"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -867,6 +867,162 @@
     "workshop/mods/bg3-trickster/3.0.1/cover-original.jpg": {
       "bytes": 87844,
       "sha256": "2cc44fa1d6b3ae7de62d8e6d721e86c1444663a2109b7f6332293e57c66ae180"
+    },
+    "workshop/modules/dragon-3.0.0.mjs": {
+      "bytes": 604585,
+      "sha256": "783196a08f11905e2525a4566891fdfe641dc6007cfa72e8db8cf2c4f762390d"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/package.json": {
+      "bytes": 719,
+      "sha256": "700148a55e0e42b7cde9ccd1dc655d3dd86ac9e70ea41987c83dc81f33fab1c5"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/cover-original.webp": {
+      "bytes": 31514,
+      "sha256": "8bfafc7f0dac60af61074ec9bb90c5d9a879b721a4684aeabda095ad7a4b8126"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_emblem_chromatic_v1.webp": {
+      "bytes": 182056,
+      "sha256": "0cfe7a77cde853062e4ba3a2f5bccc6ffa28e09753a42ab42969b4f650ce869a"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_emblem_platinum_v3.webp": {
+      "bytes": 145106,
+      "sha256": "57d1958ea1f4e200d469e760bf9d7ca99a8794109ac61fee93c3c0755ac57453"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_emblem_ruby_v6_final.webp": {
+      "bytes": 151790,
+      "sha256": "89553c2fad840178e72f673bb6f31a9005d466e405797bd3268ed575429ddfe3"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_icon1_scales_v1.webp": {
+      "bytes": 26394,
+      "sha256": "d37bf4275f5c4ae0d7d2e1c9531d461f649f36de3b29f03ca5e4ad8de69f3665"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_icon2_wings_v1.webp": {
+      "bytes": 27510,
+      "sha256": "88c8572ffbdb216a46c098f5451713fabc22fce00db71341355848b4e66926e7"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_icon3_presence_v1.webp": {
+      "bytes": 28824,
+      "sha256": "4b426f793d7183d6fd4eceda4d49d17a000ad6bc8220ca6fc5a65f591abe8235"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_icon4_lair_v1.webp": {
+      "bytes": 27032,
+      "sha256": "8e59333fdaf103010929bfcd64389813144cd1e9e61d515209dcbcfce3faeffa"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_icon5_ancient_v1.webp": {
+      "bytes": 31514,
+      "sha256": "8bfafc7f0dac60af61074ec9bb90c5d9a879b721a4684aeabda095ad7a4b8126"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_chromatic_1_dormant_v1.webp": {
+      "bytes": 103050,
+      "sha256": "360a300f8c4b7a2dd9e2fc514ff92015d11d8a3b74ededbd2997a87cbdce54a2"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_chromatic_2_stirring_v1.webp": {
+      "bytes": 116834,
+      "sha256": "fd7afc04afb67bdccca8c7e98ae5b8e4b6120d0a71b11bd91be8d10a4692764d"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_chromatic_3_awakened_v1.webp": {
+      "bytes": 180948,
+      "sha256": "95f6439529b11eb34d6aeefb0e459b6f853cd72a6edd52b241095ef51250ea01"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_chromatic_4_ascendant_v2.webp": {
+      "bytes": 254204,
+      "sha256": "959dd47cb398ea1380aac644604d9652b6fe56d1e5f4bb2cb942c4f951224a61"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_platinum_1_dormant_v2.webp": {
+      "bytes": 159822,
+      "sha256": "b7bf2063e4950cc4c2d15b534721ad4524d90c6d45188a2f7a4bf7b6ce1ac8ee"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_platinum_2_stirring_v1.webp": {
+      "bytes": 249740,
+      "sha256": "b1455c4ae72ac9003bc3801830cdff3e7d7aed55ace48017f2141ebc555c5368"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_platinum_3_awakened_v2.webp": {
+      "bytes": 188618,
+      "sha256": "c2ab6dbdcab4b2d5e1068f7f4cb4a37ccab107948f99910470ac11b8dc78cd89"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_platinum_4_ascendant_v3.webp": {
+      "bytes": 301214,
+      "sha256": "b891976681c59c7eb9a1ad8793e7b193bedc76ca3a0d5ce2fb3d96ab46391f8c"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_ruby_1_dormant_v1.webp": {
+      "bytes": 168554,
+      "sha256": "689977f44c8a9e01c53398e9f1bf1a2cbaceb2e55207e09e5f081eb5f1c55722"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_ruby_2_stirring_v1.webp": {
+      "bytes": 172740,
+      "sha256": "a4e68f827c8ab8979af454aa09e083e35af7231ac00f3bc77c6a84d6c905df43"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_ruby_3_awakened_v1.webp": {
+      "bytes": 198736,
+      "sha256": "23d2db92ec90392c61c49dd98f18e6303b1df9a043d20d95cf5aba79da730d02"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_lair_ruby_4_ascendant_v1.webp": {
+      "bytes": 225110,
+      "sha256": "3e4561c6e5b1ef89914bf0da93336a887398a4f529fc450b48520ccce999569c"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_chromatic_fivefold_breath_gilt_v6.webp": {
+      "bytes": 65456,
+      "sha256": "b4ff7ee028987efc6f29b4163cfbfd06661b9feace542581903f39f0f1871a7a"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_chromatic_tribute_gilt_v2.webp": {
+      "bytes": 71690,
+      "sha256": "6599d00cc9123f7a1e9aaef9c7aee1811d1ac73f2997d541d1cf3be90b24e841"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_chromatic_wrath_gilt_v1.webp": {
+      "bytes": 65146,
+      "sha256": "8653cc7a1ca39af221560cad72dae41a18eafad89258b77033fe9146f70fa326"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_platinum_breath_gilt_v1.webp": {
+      "bytes": 61824,
+      "sha256": "445a9f2cfe7a8a1d3de30867b8524200adedc2e97d92d29a2b44b606fb30880d"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_platinum_gift_gilt_v2.webp": {
+      "bytes": 70780,
+      "sha256": "7e823adca2840b937adbc5569e1444dc4b84db83a85bd536a3364e52e5b94a44"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_platinum_radiance_gilt_v1.webp": {
+      "bytes": 66102,
+      "sha256": "38098103697d787ae7a5f4b3ce6173ae3ab68eebc998d325b76ba1b7f0ffdc56"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_ruby_echoes_gilt_v1.webp": {
+      "bytes": 73918,
+      "sha256": "e5f24e16b607758267b4e1535a6dce7329a3cf719622029fe421bb9af8b4a4ab"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_ruby_sight_gilt_v1.webp": {
+      "bytes": 74470,
+      "sha256": "c08ef697cecf07930affa49b95f8f1c3119691c69a78647204b79963efea200e"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_skill_ruby_singularity_gilt_v1.webp": {
+      "bytes": 64030,
+      "sha256": "3bdeebc1ed6c97ab8565937c08ff2b25eff39dd56c516d548b0f59244b599221"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_sys_blood_molt_gilt_v1.webp": {
+      "bytes": 60246,
+      "sha256": "d68f2b09102d8377b75901e8c27653bf1c8d2d7e4fc90b90036218beb58dd844"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_sys_breath_gilt_v1.webp": {
+      "bytes": 58002,
+      "sha256": "c5799959f4967b7b2e895f141818f4dfad59e086127936aaf96d404e5626a71f"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_sys_dragon_form_gilt_v1.webp": {
+      "bytes": 52952,
+      "sha256": "f3cd570062e5169e71cd13d5a4e3b701903f18df44d39e95b72ba05c2782d84b"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_sys_hoard_gilt_v1.webp": {
+      "bytes": 59208,
+      "sha256": "56b3fc5ba12c2e66d90f4dde7060f74e004401498db621f8da77ff5fe6d35567"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_sys_lair_projection_gilt_v1.webp": {
+      "bytes": 65722,
+      "sha256": "423da7b55d43326f5af79af1551c90589a04be4990150b7a2f4e618498d29b0e"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/dragon_sys_treasure_sense_gilt_v1.webp": {
+      "bytes": 62086,
+      "sha256": "c389f2c49c7b4606aeeba313e65cb5c91328c473f68edb4c56c4f39ed1ebc63d"
+    },
+    "workshop/mods/bg3-dragon/3.0.0/art/manifest.json": {
+      "bytes": 25772,
+      "sha256": "229896918ed28a169f615ca44511e89414bf39588230802cc48ffb03300c5226"
     }
   },
   "sourceBuild": "workshop-language-angel-2.0.4_infernal-3.0.3_trickster-3.0.1"

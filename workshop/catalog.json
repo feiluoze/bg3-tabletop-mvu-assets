@@ -60,6 +60,21 @@
       "package": "mods/bg3-death/3.0.2/package.json",
       "cover": "mods/bg3-death/3.0.2/cover-original.jpg",
       "sha256": "c9dd07f66c71b9d237f9860c28ab2461175054d4122d35458d12d01bad43748e"
+    },
+    {
+      "id": "bg3-dragon",
+      "version": "3.0.0",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.14",
+      "moduleKey": "dragon",
+      "title": "真龙化身",
+      "summary": "白金龙、五色龙、红宝石龙三系；龙形、吐息、传奇权柄与成长宝库。",
+      "category": "神话道途",
+      "icon": "✦",
+      "details": "MR Ⅰ–Ⅴ，三条永久路线、四阶龙巢、独立导师与七种创作方式。使用作者提交的原版35张塔罗美术。",
+      "package": "mods/bg3-dragon/3.0.0/package.json",
+      "cover": "mods/bg3-dragon/3.0.0/cover-original.webp",
+      "sha256": "700148a55e0e42b7cde9ccd1dc655d3dd86ac9e70ea41987c83dc81f33fab1c5"
     }
   ]
 }

@@ -388,7 +388,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  const victims=Array.isArray(spell?.targets)?spell.targets.map(id=>A.find(a=>a.id===id)).filter(Boolean):A.filter(a=>live(a)&&area.some(q=>same(q,a.cell))),friendly=victims.filter(a=>a.side===unit?.side);
  const mover=useE.actors.find(x=>x.id===unit?.id);
  const pv=p&&moving&&unit?.cell&&C.preview(useE,unit.id,p,{risk:true}),path=moving?(m.manualPath&&m.route?.length?m.route:pv?.path||[]):[];
- const feet=path.length?(path.length-1)*5:0,canMove=feet>0&&feet<=(mover?.economy?.move||0);
+ const feet=path.length?(pv?.distance??(path.length-1)*5):0,canMove=feet>0&&feet<=(mover?.economy?.move||0);
  const walked=moving&&!terminal&&unit?.cell?C.reachable(useE,unit.id):[],manual=!!m.manualPath;
  const commandTarget=find(m.commandTarget);
 
@@ -401,7 +401,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  const areaOK=ground&&p&&(spell?!spell.reason:(spec.target==='cell'||victims.length>0)&&Number.isFinite(range)&&distance<=range&&(!C.hasLineOfSight||C.hasLineOfSight(s,unit.cell,p)));
  const targetOK=ground?areaOK:projectile?allocations.length===projectileCount:targets.length>=(ability?.minTargets||1)&&targets.length<=(ability?.maxTargets||1)&&(selected!=='command_strike'||!!commandTarget);
  if(spec.upcast&&/^slot\d+$/.test(spec.resource||'')&&!m.slotLevel){const min=Number(spec.resource.slice(4));const ks=Object.keys(unit.resources||{}).filter(k=>/^slot[1-9]$/.test(k)&&Number(k.slice(4))>=min&&unit.resources[k]>0).sort();if(ks.length)m.slotLevel=Number(ks[0].slice(4));}
- const cmd=moving&&p&&canMove?{type:'move',cell:{...p},path:path.map(q=>({...q}))}:selected&&ability&&!ability.reason&&targetOK?{type:'skill',skill:selected,targets,...(selected?.startsWith('inf_')?{overdraft:m.infOverdraft===true,replaceDecrees:m.infReplace??[],replaceAttack:m.infReplaceAttack===true,contractId:m.infSoulContract??'',confirmContract:m.infConfirmContract===true,soulVerified:m.infSoulVerified===true}:{}),...(projectile?{allocations:[...allocations]}:{}),...(selected==='command'?{choice:'halt'}:{}),...(selected==='eldritch_blast'&&unit.invocations?.repellingBlast?{repelling:m.repelling!==false}:{}),...(ground?{cell:{...p}}:{}),...(selected==='command_strike'?{choice:commandTarget.id}:{}),...(m.slotLevel?{slotLevel:m.slotLevel}:{})}:null;
+ const cmd=moving&&p&&canMove?{type:'move',cell:{...p},path:path.map(q=>({...q}))}:selected&&ability&&!ability.reason&&targetOK?{type:'skill',skill:selected,targets,...(selected?.startsWith('inf_')?{overdraft:m.infOverdraft===true,replaceDecrees:m.infReplace??[],replaceAttack:m.infReplaceAttack===true,contractId:m.infSoulContract??'',confirmContract:m.infConfirmContract===true,soulVerified:m.infSoulVerified===true}:{}),...(projectile?{allocations:[...allocations]}:{}),...(selected==='command'?{choice:'halt'}:{}),...(selected==='eldritch_blast'&&unit.invocations?.repellingBlast?{repelling:m.repelling!==false}:{}),...(ground?{cell:{...p}}:{}),...(selected==='command_strike'?{choice:commandTarget.id}:{}),...(m.slotLevel?{slotLevel:m.slotLevel}:{}),...(selected==='wild_bounty'?{recovery:m.wildRecovery??{}}:{}),...(selected?.startsWith('wild_')&&m.wildDamageType?{damageType:m.wildDamageType}:{})}:null;
  const el=(tag,cls,txt)=>{const x=d.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=String(txt);return x};
  const put=(x,...ys)=>{x.append(...ys.flat().filter(Boolean));return x};
  function icon(k){const x=d.createElementNS('http://www.w3.org/2000/svg','svg'),q=d.createElementNS(x.namespaceURI,'path');x.setAttribute('viewBox','0 0 24 24');x.setAttribute('aria-hidden','true');x.dataset.glyph=k;q.setAttribute('d',glyph[k]||glyph.class);x.append(q);return x}
@@ -454,8 +454,8 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  const board=el('div','c8-board');board.dataset.terrain=terrain;board.setAttribute('role','group');board.setAttribute('aria-label','战术地图');board.style.setProperty('--cols',g.width);board.style.setProperty('--rows',g.height);
  for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++){
    const q={x,y},u=A.find(v=>same(v.cell,q)&&live(v))||A.find(v=>same(v.cell,q)),block=g.obstacles.some(v=>same(v,q)),haz=g.hazards.find(v=>same(v,q)),r=path.findIndex(v=>same(v,q));
-   const b=el('button','c8-cell');b.type='button';b.dataset.key='cell-'+(y*g.width+x);b.dataset.variant=String((x*7+y*11)%4);if((x+y)%2)b.dataset.alt='';if(block)b.dataset.wall='';if(haz)b.dataset.hazard='';if(r>=0)b.dataset.route='';if(walked.some(v=>same(v,q)))b.dataset.walk='';if(same(p,q))b.dataset.aim='';if(area.some(v=>same(v,q)))b.dataset.area='';if(E.zonesAt?.(s,q)?.length)b.dataset.area='';if(range&&p&&unit?.cell&&distance!==null&&C.feet(unit.cell,q)<=range)b.dataset.range='';
-   const desc=loc(q)+(u?' '+name(u)+' '+u.hp+'/'+u.maxHp+(status(u)?' '+status(u):''):'')+(block?' 障碍':'')+(haz?' '+haz.label:'');b.setAttribute('aria-label',desc);b.title=desc;b.tabIndex=same(m.keyboardCell??p??unit?.cell,q)?0:-1;
+   const b=el('button','c8-cell');b.type='button';b.dataset.key='cell-'+(y*g.width+x);b.dataset.variant=String((x*7+y*11)%4);if((x+y)%2)b.dataset.alt='';if(block)b.dataset.wall='';if(haz)b.dataset.hazard='';if(r>=0)b.dataset.route='';if(walked.some(v=>same(v,q)))b.dataset.walk='';if(same(p,q))b.dataset.aim='';if(area.some(v=>same(v,q)))b.dataset.area='';if(E.zonesAt?.(s,q)?.length)b.dataset.area='';const w=s.wilderness,owner=w&&find(w.owner);if(owner?.cell&&w.active.length&&C.feet(owner.cell,q)<=(w.mr===5?60:30)){const colors={spring:'#a2d8a0',summer:'#f2a05c',autumn:'#cda568',winter:'#9bc5fa'};b.dataset.wildZone='';b.style.boxShadow='inset 0 0 0 1px '+colors[w.active[0]]+'80'+(w.active.length>1?',inset 0 0 10px '+colors[w.active[1]]+'4d':'');}if(range&&p&&unit?.cell&&distance!==null&&C.feet(unit.cell,q)<=range)b.dataset.range='';
+   if(s.dragon&&s.dragon.lair.projection&&find(s.dragon.owner)?.cell&&C.feet(find(s.dragon.owner).cell,q)<=(s.dragon.lair.stage==='ascendant'?60:30)){const c={platinum:'#d8e4f5',chromatic:'#f49c70',ruby:'#df96e5'}[s.dragon.route];b.style.boxShadow='inset 0 0 0 1px '+c+'80';}const desc=loc(q)+(u?' '+name(u)+' '+u.hp+'/'+u.maxHp+(status(u)?' '+status(u):''):'')+(block?' 障碍':'')+(haz?' '+haz.label:'');b.setAttribute('aria-label',desc);b.title=desc;b.tabIndex=same(m.keyboardCell??p??unit?.cell,q)?0:-1;
    b.onclick=()=>repaint(()=>{m.keyboardCell=q;cellPick(q,u);},b.dataset.key);
    b.onkeydown=e=>{const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!direction)return;
      const k={x:Math.max(0,Math.min(g.width-1,x+direction[0])),y:Math.max(0,Math.min(g.height-1,y+direction[1]))};const dst=board.querySelector('[data-key="cell-'+(k.y*g.width+k.x)+'"]');
@@ -470,7 +470,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
    }board.append(b);
  }
  const mapFoot=put(el('div','c8-grid-foot'),el('span','','1 格 · 5 尺'),el('span','','敌方边框'),el('span','','危险地形'));
- const themeSelect=el('select','c9-theme-select');themeSelect.setAttribute('aria-label','战场地面主题');for(const [k,t] of Object.entries(themes)){const o=el('option','',t);o.value=k;themeSelect.append(o);}themeSelect.value=themeKey;themeSelect.onchange=()=>repaint(()=>artPref({theme:themeSelect.value}));mapFoot.prepend(themeSelect);put(field,board,mapFoot);
+ if(s.wilderness?.active.length)mapFoot.append(el('span','','四季领域 · '+s.wilderness.active.map(k=>({spring:'春',summer:'夏',autumn:'秋',winter:'冬'}[k])).join('/')+' · '+(s.wilderness.mr===5?60:30)+'尺'));const themeSelect=el('select','c9-theme-select');themeSelect.setAttribute('aria-label','战场地面主题');for(const [k,t] of Object.entries(themes)){const o=el('option','',t);o.value=k;themeSelect.append(o);}themeSelect.value=themeKey;themeSelect.onchange=()=>repaint(()=>artPref({theme:themeSelect.value}));mapFoot.prepend(themeSelect);put(field,board,mapFoot);
  const tabBar=el('nav','c8-inspector-tabs'),tabs=[['target','目标','map'],['queue','指令','end'],['log','日志','log'],['policy','托管','auto']];
  for(const [k,t,i] of tabs)tabBar.append(btn(t,()=>repaint(()=>{m.tab=k;}),{i,on:(m.tab||'target')===k}));
  inspect.append(tabBar);
@@ -481,7 +481,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
   else if(target){put(body,el('p','c8-kicker',target.side==='enemy'?'敌方目标':'当前查看'),put(el('div','c8-target-card'),img(target),put(el('div',''),el('h4','',name(target)),hp(target),el('p','',target.hp+' / '+target.maxHp+' HP · AC '+(E.effectiveAC?.(target)??target.ac)))),distance!=null?el('p','',distance+' 尺 · '+loc(p)+(status(target)?' · '+status(target):'')):null);
    if(!selected&&target.side==='enemy'&&editable&&unit.attack){const w=unit.attack,ac=E.effectiveAC?.(target)??target.ac;body.append(el('p','c8-rule','普攻预览：命中 '+(w.bonus>=0?'+':'')+w.bonus+' · '+w.dice+' · 射程 '+(w.range??5)+'尺 · '+(distance>(w.range??5)?'距离不足':'距离内')+(Number.isFinite(ac)?' · 目标 AC '+ac+' · 基础预计命中 '+Math.min(95,Math.max(5,(21+w.bonus-ac)*5))+'%':'')));const nx=C.approach(useE,mover,target);body.append(btn('预览自动接近',()=>repaint(()=>{m.category='move';m.skill=null;m.manualPath=false;m.aim=nx??null;}),{i:'move',off:!nx||same(nx,unit.cell)}));}}
   else {put(body,el('p','c8-kicker','战场指令'),el('h4','',ability?.label||'选择下一步'),el('p','',selected?'选择高亮目标或区域中心。':'点地移动，点敌人查看目标，点队友预排指令。'));if(!selected&&unit)put(body,put(el('div','c8-target-card'),img(unit),put(el('div'),el('strong','',name(unit)),hp(unit),el('p','',unit.hp+' / '+unit.maxHp+' HP · AC '+(E.effectiveAC?.(unit)??unit.ac)))),el('p','c8-muted',status(unit)||'无已显示异常状态'),unit.concentrating?el('p','c8-rule','专注：'+(unit.concentrating.name||'持续效果')):null);}
-  if(selected&&ability){const infernal=E.infernalSkillDetail?.(s,unit,selected);if(infernal){
+  if(selected&&ability){if(selected?.startsWith('dg_')&&s.dragon){const z=s.dragon;body.append(el('p','c8-rule','真龙化身 · 神话之力 '+z.mp+'/'+z.mp_max+' · 神话DC '+z.dc+(selected==='dg_ultimate'?' · 3MP / 长休1次':'')+' · 自然吐息不可法术反制'));}if(selected==='wild_bounty'&&s.wilderness){const z=s.wilderness,box=el('div','c8-rule');box.append(el('h4','','选择每名队员的恢复资源'));m.wildRecovery??={};for(const a of A.filter(x=>x.side==='party'&&live(x))){const missing=Object.keys(z.caps[a.id]??{}).filter(k=>Number(a.resources[k]??0)<z.caps[a.id][k]&&(/^slot[1-9]$/.test(k)||['action_surge','second_wind','bardic_inspiration','ki','leadership','superiority_dice','channel_divinity','wild_shape','rage','sorcery_points','pact_slot'].includes(k)));const sel=el('select');const opts=[['','自动按合法缺口恢复'],['slots','恢复法术位（优先高环）'],...missing.filter(k=>!k.startsWith('slot')).map(k=>[k,'恢复 '+res(k)])];for(const [k,label] of opts){const opt=el('option','',label);opt.value=k;sel.append(opt);}sel.value=m.wildRecovery[a.id]?.key??(m.wildRecovery[a.id]?.type==='slots'?'slots':'');sel.onchange=()=>repaint(()=>{if(!sel.value)delete m.wildRecovery[a.id];else m.wildRecovery[a.id]=sel.value==='slots'?{type:'slots'}:{type:'resource',key:sel.value};});put(box,el('p','',a.name),sel);}body.append(box);}if(selected&&selected.includes('summer')||selected==='wild_storm'){const sel=el('select');for(const [k,label] of [['lightning','闪电'],['fire','火焰']]){const opt=el('option','',label);opt.value=k;sel.append(opt);}sel.value=m.wildDamageType||'lightning';sel.onchange=()=>repaint(()=>{m.wildDamageType=sel.value;});body.append(put(el('label','c8-rule'),el('span','','伤害类型'),sel));}if(selected?.startsWith('wild_')&&s.wilderness){const z=s.wilderness;body.append(el('p','c8-rule','原初荒野 · MP '+z.mp+'/'+z.mp_max+(selected.includes('_step_')||selected.includes('_both_')?' · '+(z.huntStep?'狂猎奖励步':z.freeStep?'本战首步免费':'消耗1 MP'):'')+' · '+(ability.reason||'确认后在本地结算')));}if(selected==='legendary_surge'&&s.legendary){const z=s.legendary;body.append(el('p','c8-rule','英雄点 '+z.mp+'/'+z.mp_max+' · 长休剩余 '+z.long_rest_locks.legendary_surge+' 次 · 消耗3英雄点，解除受支持的控制状态，获得1额外动作；可选择敌方有传奇抗性的单位直接移除1次。'));}const infernal=E.infernalSkillDetail?.(s,unit,selected);if(infernal){
     const box=el('div','c8-rule');put(box,el('h4','',infernal.name+' · MR '+infernal.mr),el('p','','消耗 '+infernal.mp+' MP；剩余 '+infernal.mpRemaining+' / 赤字 '+infernal.deficit+' / '+infernal.deficitMax),el('p','','射程 '+infernal.range+'尺；烙印 '+infernal.brandCount+'/'+infernal.brandMax));
     if(infernal.mp>0&&infernal.canOverdraft){const l=el('label','');const c=el('input','');c.type='checkbox';c.checked=m.infOverdraft===true;c.onchange=()=>repaint(()=>{m.infOverdraft=c.checked;});l.append(c,' 使用1点赤字抵扣本次MP');box.append(l);}
     if(selected==='inf_soul_contract'){
@@ -517,9 +517,9 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  scene.append(party,field,inspect);sheet.append(scene);
  if(terminal){node.append(sheet);return sheet;}
  if(hand){const react=el('div','c8-reaction'),src=find(hand.actor),dst=find(hand.target??hand.attacker??hand.source??hand.caster);
-  const names=hand.kind==='infernal_chip'?['权柄透支','实际检定 '+hand.total+'/'+hand.dc,'确认篡改筹码','消耗1点赤字，实际结果修正 '+hand.delta+'；略过不扣费。']:hand.kind==='infernal_mirror'?['恶咒转嫁',hand.mode==='save'?'原豁免失败':'即将受到 '+hand.amount+' 伤害',hand.mode==='save'?'确认恶咒代偿':'确认伤痛分摊','请选择债务人；消耗1 MP或明确透支。略过不扣费。']:hand.kind==='angel_guardian'?['守护之翼',hand.mode==='damage'?'盟友即将受 '+hand.amount+' 伤害':'盟友豁免失败','使用守护之翼','1 MP与反应；伤害减半或重掷豁免并治疗。略过不扣费。']:hand.kind==='opportunity'?['借机攻击','离开近战威胁时暂停移动','进行借机攻击','本次反应；略过不耗费，可继续移动。']:hand.kind==='counterspell'?['法术反制','敌方施法待结算','施放法术反制','消耗三环法术位与反应；略过继续原施法。']:hand.kind==='missile_shield'?['护盾术','魔法飞弹待结算','施放护盾术','本次反应保护当前目标；略过则照常受击。']:hand.kind==='shield'?['护盾术','命中待结算','施放护盾术','一环法术位与反应；略过则原命中继续结算。']:['至圣斩','命中后可追加伤害','确认至圣斩','消耗见当前能力；略过不会扣除法术位。'];
+  const dNames={wild_dragon_shockwave:'宝库范围冲击',wild_dragon_wall_a:'光墙起点',wild_dragon_wall_b:'光墙终点',wild_dragon_terrain:'地面变形区域',wild_dragon_resistance:'传奇抗性：失败改成功',wild_dragon_wing_guard:'龙翼庇护',wild_dragon_deflect:'念力偏转',wild_dragon_tail_sweep:'尾扫',wild_dragon_phase:'古龙神话阶段',wild_dragon_revive:'复生（确认自愿与灵魂自由）',wild_dragon_legendary_action:'选择传奇行动',wild_dragon_legendary_target:'传奇行动目标',wild_dragon_legendary_move:'传奇移动落点',wild_dragon_legendary_breath:'传奇吐息朝向',wild_dragon_lair_action:'先攻20 · 巢穴动作',wild_dragon_lair_element:'巢穴元素',wild_dragon_lair_element_target:'元素地带目标',wild_dragon_lair_swap_a:'选择第一个位置交换目标',wild_dragon_lair_swap_b:'选择第二个位置交换目标'};const names=hand.kind.startsWith('wild_dragon_')?[dNames[hand.kind]||'真龙化身',hand.amount!=null?'即将受到 '+hand.amount+' 伤害':'合法触发时机','确认执行','略过不消耗。']:hand.kind.startsWith('wild_')?['原初荒野 · '+(hand.kind==='wild_oath_rescue'?'同心誓言':hand.kind==='wild_oath_transfer'?'转移伤害':hand.kind==='wild_bounce'?'流光弹射':hand.kind==='wild_tailwind'?'顺风':hand.kind==='wild_blossom'?'复生':hand.kind==='wild_law_reaction'?'荒野律令（1MP及反应）':hand.kind==='wild_legendary_freeze'?'冬季荒野·冻结传奇动作':hand.kind.includes('partner')?'伴生伙伴':hand.kind.includes('steal')?'窃名':'权柄触发'),(hand.total!=null?'实际投骰 '+hand.total+'/'+hand.dc:hand.amount!=null?'即将承受 '+hand.amount+' 伤害':'符合原初荒野的触发条件'),'执行','略过不消耗。']:hand.kind==='legendary_hero'?['英雄点','投骰 '+hand.total+'/'+hand.dc,hand.mode==='bonus'?'加入熟练加值':'重投取高','消耗 1 英雄点；略过不消耗。']:hand.kind==='legendary_resistance'?['传奇抗性','豁免 '+hand.total+'/'+hand.dc,'将失败改为成功','消耗 1 次传奇抗性；长休恢复。']:hand.kind==='legendary_parry'?['紧急招架','即将受到 '+hand.amount+' 伤害','将伤害减半','消耗 1 英雄点及 1 次反应；略过正常受伤。']:hand.kind==='legendary_stroke'?['幸运一击','攻击失败 '+hand.total+'/'+hand.dc,'改为命中','消耗 1 次幸运一击；短休或长休恢复。']:hand.kind==='infernal_chip'?['权柄透支','实际检定 '+hand.total+'/'+hand.dc,'确认篡改筹码','消耗1点赤字，实际结果修正 '+hand.delta+'；略过不扣费。']:hand.kind==='infernal_mirror'?['恶咒转嫁',hand.mode==='save'?'原豁免失败':'即将受到 '+hand.amount+' 伤害',hand.mode==='save'?'确认恶咒代偿':'确认伤痛分摊','请选择债务人；消耗1 MP或明确透支。略过不扣费。']:hand.kind==='angel_guardian'?['守护之翼',hand.mode==='damage'?'盟友即将受 '+hand.amount+' 伤害':'盟友豁免失败','使用守护之翼','1 MP与反应；伤害减半或重掷豁免并治疗。略过不扣费。']:hand.kind==='opportunity'?['借机攻击','离开近战威胁时暂停移动','进行借机攻击','本次反应；略过不耗费，可继续移动。']:hand.kind==='counterspell'?['法术反制','敌方施法待结算','施放法术反制','消耗三环法术位与反应；略过继续原施法。']:hand.kind==='missile_shield'?['护盾术','魔法飞弹待结算','施放护盾术','本次反应保护当前目标；略过则照常受击。']:hand.kind==='shield'?['护盾术','命中待结算','施放护盾术','一环法术位与反应；略过则原命中继续结算。']:['至圣斩','命中后可追加伤害','确认至圣斩','消耗见当前能力；略过不会扣除法术位。'];
   const p=put(el('div','c8-react-faces'),src&&img(src),icon('attack'),dst&&img(dst));
-  if(hand.kind==='infernal_mirror'){
+  if(hand.kind.startsWith('wild_')&&hand.targets?.length){const pick=el('select');for(const id of hand.targets){const opt=el('option','',hand.choiceLabels?.[id]||name(find(id)));opt.value=id;pick.append(opt);}put(react,p,el('h4','',names[0]),el('p','',names[1]),pick,put(el('div','c8-row'),btn('略过',()=>send({type:'pass'},src),{off:locked}),btn(names[2],()=>send({type:'react',choice:true,choiceTarget:pick.value},src),{off:locked,c:'c8-main'})));sheet.append(react);}else if(hand.kind==='infernal_mirror'){
     const pick=el('select',''),label=el('label','');for(const id of hand.targets??[]){const o=el('option','',name(find(id)));o.value=id;pick.append(o);}label.append('转嫁目标 ',pick);
     const credit=el('input','');credit.type='checkbox';credit.disabled=!hand.canOverdraft;const l=el('label','');l.append(credit,' 透支抵扣');
     put(react,p,el('h4','',names[0]),el('p','',names[1]),label,l,put(el('div','c8-row'),btn('略过',()=>send({type:'pass'},src),{off:locked}),btn(names[2],()=>send({type:'react',choice:true,choiceTarget:pick.value,overdraft:credit.checked},src),{off:locked,c:'c8-main'})));
@@ -530,19 +530,22 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  }
  const bottom=el('section','c8-control');
  const economy=unit?.economy||{},info=put(el('div','c8-resource'),unit&&img(unit),put(el('div',''),el('h4','',name(unit)),el('small','',(unit===actual?'当前行动':'正在查看')+' · '+(E.effectiveAC?.(unit)??unit.ac)+' AC')),...[['动作',economy.action],['附赠',economy.bonus],['反应',economy.reaction],['移动',(economy.move??0)+' 尺']].map(([k,v])=>put(el('div','c8-budget'),el('b','',v??0),el('span','',k))));
- const categoryOf=id=>{const z=ownedSpec(id)||{};return z.attack?'attack':/^slot\d+$/.test(z.resource||'')||z.spell||Number.isInteger(z.level)||['fireball','burning_hands','lightning_bolt','bless','healing_word'].includes(id)?'spell':id==='potion'||z.item?'item':['dash','disengage'].includes(id)?'move':'class';};
+ if(unit?.id===s.dragon?.owner){const z=s.dragon;info.append(...[['神话之力',z.mp+'/'+z.mp_max],['真龙形态',({original:'原貌',half:'半龙',dragon:'真龙',shifted:'化形'})[z.form]],['传奇抗性',z.resources.resistance_left],['传奇行动',z.cb.legendary_points],['终极吐息',z.resources.ultimate_breath_left],['神话阶段',z.resources.mythic_phase_left]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.wilderness?.owner){const z=s.wilderness,n={spring:'春',summer:'夏',autumn:'秋',winter:'冬'};info.append(...[['神话之力',z.mp+'/'+z.mp_max],['四季',z.active.map(k=>n[k]).join('/')||'未展开'],['丰饶',z.rest.abundance],['誓言',z.rest.oath],['神迹',z.rest.miracle]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.legendary?.owner){const z=s.legendary;info.append(...[['英雄点',z.mp+'/'+z.mp_max],['传奇抗性',z.resistance_left],['传奇行动',z.legendary_points]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}const categoryOf=id=>{if(id?.startsWith('dg_'))return 'dragon';if(id?.startsWith('wild_'))return 'wild';const z=ownedSpec(id)||{};return z.attack?'attack':/^slot\d+$/.test(z.resource||'')||z.spell||Number.isInteger(z.level)||['fireball','burning_hands','lightning_bolt','bless','healing_word'].includes(id)?'spell':id==='potion'||z.item?'item':['dash','disengage'].includes(id)?'move':'class';};
  const visible=legal.filter(r=>!['movement','turn','ruling','reaction','passive'].includes(r.kind));
  const modesBar=el('nav','c8-hot-tabs');
- for(const [k,t] of Object.entries(labels))modesBar.append(btn(t,()=>repaint(()=>{m.category=k;cancel();m.drawer=true;}),{i:k,on:m.category===k,key:'dock-'+k}));
+ for(const [k,t] of Object.entries({...labels,...(visible.some(x=>x.id.startsWith('wild_'))?{wild:'原初荒野'}:{}),...(visible.some(x=>x.id.startsWith('dg_'))?{dragon:'真龙化身'}:{})}))modesBar.append(btn(t,()=>repaint(()=>{m.category=k;cancel();m.drawer=true;}),{i:k,on:m.category===k,key:'dock-'+k}));
  const tray=el('div','c8-hot-body');if(m.drawer)tray.dataset.open='';
  const levelFor=x=>Number((ownedSpec(x.id)?.resource||'').match(/^slot(\d+)$/)?.[1]||0);
  if(m.category==='spell'){const filter=el('div','c8-levels');for(const k of ['all',...new Set(visible.filter(x=>categoryOf(x.id)==='spell').map(levelFor))])filter.append(btn(k==='all'?'全部环阶':k===0?'戏法':k+' 环',()=>repaint(()=>{m.range=k;}),{on:m.range===k}));tray.append(filter);}
  const hot=el('div','c8-hot-skills');
+ const wz=s.wilderness,wl={spring:'春季',summer:'夏季',autumn:'秋季',winter:'冬季'};if(m.category==='wild'&&wz){if(!wz.seasons.includes(m.wildPrimary))m.wildPrimary=wz.primary||wz.seasons[0];if(m.wildSecondary==null)m.wildSecondary=wz.secondary||'';if(m.wildPrimary===m.wildSecondary)m.wildSecondary='';const box=el('div','c8-levels');const picker=(field,label,items)=>{const select=el('select');select.setAttribute('aria-label',label);for(const [id,name] of items){const opt=el('option','',name);opt.value=id;select.append(opt);}select.value=m[field]??'';select.onchange=()=>repaint(()=>{m[field]=select.value;cancel();});return put(el('label',''),el('span','',label+' '),select);};box.append(picker('wildPrimary','主季',wz.seasons.map(k=>[k,wl[k]])));if(wz.mr>=4&&wz.fracture<2)box.append(picker('wildSecondary','次季',[['','无'],...wz.seasons.filter(k=>k!==m.wildPrimary).map(k=>[k,wl[k]])]));tray.append(box);}
+ const dz=s.dragon;const dgNames={radiant:'白金',heal:'治疗',push:'推斥',weak:'削弱',paralyze:'麻痹',fire:'火焰',lightning:'闪电',poison:'毒素',acid:'强酸',cold:'寒冷',amethyst:'紫晶',emerald:'翡翠',crystal:'水晶',sapphire:'蓝宝石',topaz:'黄玉'};const dgOptions=visible.map(x=>/^dg_normal_([a-z]+)$/.exec(x.id)?.[1]).filter(Boolean);if(m.category==='dragon'&&dz){if(!dgOptions.includes(m.dgElement))m.dgElement=dgOptions[0];const pick=el('select');pick.setAttribute('aria-label','吐息种类');for(const k of dgOptions){const opt=el('option','',dgNames[k]);opt.value=k;pick.append(opt);}pick.value=m.dgElement;pick.onchange=()=>repaint(()=>{m.dgElement=pick.value;cancel();});tray.append(put(el('label','c8-levels'),el('span','','吐息种类 '),pick));}const dgVisible=id=>{const t=/^dg_(?:normal|bonus|replace|line|bonusline|replaceline)_([a-z]+)$/.exec(id);return !t||t[1]===m.dgElement;};const wildVisible=id=>{const a=/^wild_(field|step|both)_([a-z]+)(?:_([a-z]+))?$/.exec(id);if(!a)return true;if(!wz)return false;if(a[1]==='step'&&wz.allUntil==null)return a[2]===wz.primary&&!a[3];return a[2]===m.wildPrimary&&(a[3]??'')===m.wildSecondary;};
  if(m.category==='move')hot.append(btn('移动至地面',()=>repaint(()=>{m.skill=null;m.aim=null;m.manualPath=false;}),{i:'move',on:!m.skill}));
- for(const x of visible.filter(v=>categoryOf(v.id)===m.category&&(m.category!=='spell'||m.range==='all'||m.range===levelFor(v)))){
+ for(const x of visible.filter(v=>categoryOf(v.id)===m.category&&wildVisible(v.id)&&dgVisible(v.id)&&(m.category!=='spell'||m.range==='all'||m.range===levelFor(v)))){
   const z=ownedSpec(x.id)||{},cost=[costName[z.cost],z.resource?res(z.resource)+' '+(unit.resources?.[z.resource]||0):'',z.concentration?'专注':''].filter(Boolean).join(' · ');
   const chip=btn(x.label,()=>repaint(()=>{m.skill=x.id;m.slotLevel=null;m.infOverdraft=false;m.infReplace=[];m.infReplaceAttack=false;m.infSoulContract='';m.infConfirmContract=false;m.infSoulVerified=false;m.aim=z.target==='self'?unit.cell:null;m.selected=z.target==='self'?[unit.id]:[];m.notice=x.reason||'';m.route=null;m.tab='target';m.drawer=false;},'dock-'+m.category),{i:iconOf(x.id,z),on:x.id===selected,title:x.reason||cost,c:'c8-skill',key:'skill-'+x.id});
-  if(x.reason)chip.dataset.unavailable='';const inf=E.infernalSkillDetail?.(s,unit,x.id);if(inf)chip.append(el('small','','MP '+inf.mp));
+  if(x.id?.startsWith('wild_')){const id=x.id,k=id.startsWith('wild_step_')||id.startsWith('wild_both_')?'icon-wild-step.jpg':id.startsWith('wild_field_')?'season-'+id.split('_')[2]+'.jpg':id==='wild_all'||id==='wild_off'?'icon-four-seasons.jpg':id==='wild_bounty'?'icon-abundance.jpg':id.startsWith('wild_law_')?'icon-law.jpg':id.startsWith('wild_miracle_')?'icon-miracle.jpg':id.startsWith('wild_form_')||id==='wild_mark'?'icon-wildshape.jpg':id==='wild_storm'?'season-summer.jpg':id==='wild_dispel'?'season-autumn.jpg':id==='wild_partner_rejoin'?'icon-reunion.jpg':null;const artMap=d.defaultView?.BG3WildernessArt??d.defaultView?.parent?.BG3WildernessArt,uri=k&&artMap?.[k];if(typeof uri==='string'){const img=el('img','');img.src=uri;img.alt='';img.style.cssText='display:none;width:29px;height:29px;object-fit:cover;border-radius:3px;grid-row:1/3';img.onload=()=>{chip.querySelector('svg')?.remove();img.style.display='block';};img.onerror=()=>img.remove();chip.prepend(img);}}
+  if(x.reason)chip.dataset.unavailable='';const inf=E.infernalSkillDetail?.(s,unit,x.id);if(inf)chip.append(el('small','','MP '+inf.mp));if(x.id==='legendary_surge')chip.append(el('small','','3 英雄点 · 长休1次'));
   const angel=E.angelSkillDetail?.(s,unit,x.id);
   if(angel){const uri=(d.defaultView?.BG3AngelSkillIcons??d.defaultView?.parent?.BG3AngelSkillIcons)?.[angel.id];if(typeof uri==='string'&&uri.startsWith('data:image/')){const art=el('img','');art.src=uri;art.alt='';art.style.cssText='width:29px;height:29px;object-fit:contain;border-radius:3px;grid-row:1/3';chip.querySelector('svg')?.replaceWith(art);}chip.append(el('small','',cost+' · '+angel.mp+' MP'));}
   else if(cost)chip.append(el('small','',cost));hot.append(chip);
@@ -561,7 +564,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  const more=el('details','c8-more');more.open=!!m.more;more.ontoggle=()=>{if(more.isConnected)m.more=more.open;};more.append(el('summary','','托管与战斗设置'));
  if(auto){const speed=el('select');speed.setAttribute('aria-label','演出速度');for(const [k,t] of [['1','1×'],['2','2×'],['4','4×'],['skip','跳过演出']]){const o=el('option','',t);o.value=k;speed.append(o);}speed.value=String(plan.speed??1);speed.onchange=()=>repaint(()=>auto.setSpeed(speed.value==='skip'?'skip':Number(speed.value)));
  more.append(put(el('div','c8-row'),btn(plan.team?'恢复单独分工':'全队托管',()=>repaint(()=>{m.more=true;auto.all(!plan.team);}),{i:'auto',off:locked}),btn('执行单步',()=>enact(()=>auto.step()),{i:'end',off:locked||playing||!!hand}),btn('连续战斗',()=>{const waiting=auto.start();refresh();Promise.resolve(waiting).then(v=>{if(v?.stop)m.notice=v.stop;}).catch(e=>{m.notice=e.message;}).finally(refresh);},{i:'play',off:locked||playing||!!hand}),speed));}
- const motion=el('input');motion.type='checkbox';motion.checked=!!pref.reduced;motion.onchange=()=>repaint(()=>artPref({reduced:motion.checked}));more.append(put(el('label','c8-check'),motion,el('span','','减少战斗动画')));
+ if(active&&!hand&&s.wilderness&&A.some(x=>x.side==='enemy'&&live(x)&&x.legendaryActions>0)){const form=el('details','c8-rule');form.append(el('summary','','声明已确认的敌方传奇动作'));m.wildLegendary??={};const dft=m.wildLegendary,foes=A.filter(x=>x.side==='enemy'&&live(x)&&x.legendaryActions>0),allies=A.filter(x=>x.side==='party'&&live(x));const addSelect=(key,label,items)=>{const sel=el('select');for(const [id,label] of items){const opt=el('option','',label);opt.value=id;sel.append(opt);}if(!items.some(x=>x[0]===dft[key]))dft[key]=items[0]?.[0];sel.value=dft[key];sel.onchange=()=>{dft[key]=sel.value;};form.append(put(el('label',''),el('span','',label+' '),sel));};const input=(key,label,type)=>{const elInput=el('input');elInput.type=type;elInput.value=dft[key]??'';elInput.setAttribute('aria-label',label);if(type==='number')elInput.min='1';elInput.oninput=()=>{dft[key]=elInput.value;};form.append(put(el('label',''),el('span','',label+' '),elInput));};addSelect('boss','敌人',foes.map(x=>[x.id,x.name+' · '+x.legendaryActions+'点']));addSelect('target','目标',allies.map(x=>[x.id,x.name]));input('cost','声明消耗点数','number');input('label','已确认的动作名称','text');input('dice','已确认的伤害骰式','text');addSelect('dtype','伤害类型',[['slashing','挥砍'],['bludgeoning','钝击'],['piercing','穿刺'],['fire','火焰'],['cold','寒冷'],['lightning','闪电'],['acid','强酸'],['psychic','心灵'],['necrotic','死灵'],['radiant','光耀'],['force','力场'],['thunder','雷鸣'],['poison','毒素']]);form.append(el('p','c8-muted','仅按当前已知动作填写；不会为敌人凭空创建动作。'),btn('确认声明',()=>{const boss=find(dft.boss),t=find(dft.target),cost=Number(dft.cost);if(!boss||!t||!Number.isInteger(cost)||cost<1||cost>boss.legendaryActions||!dft.label?.trim()||!dft.dice?.trim()){m.notice='请填写合法的已确认动作、点数和伤害骰。';refresh();return;}send({type:'legendary_action',legendaryActor:boss.id,legendaryCost:cost,targets:[t.id],ruling:{label:dft.label,cost:null,effects:[{kind:'damage',dice:dft.dice,damageType:dft.dtype}]}},boss);},{off:locked||playing}));more.append(form);}const motion=el('input');motion.type='checkbox';motion.checked=!!pref.reduced;motion.onchange=()=>repaint(()=>artPref({reduced:motion.checked}));more.append(put(el('label','c8-check'),motion,el('span','','减少战斗动画')));
  if(host.handoff&&view.pendingReport)more.append(btn('提交待演绎战报',()=>enact(()=>host.handoff()),{i:'log',off:locked||!!hand}));
  if(host.end||host.dispatch)more.append(put(el('div','c8-row'),...['撤退','谈判停战','中断战斗'].map((t,i)=>btn(t,()=>{if(!d.defaultView?.confirm?.('确认'+t+'？'))return;enact(()=>host.end?host.end(['retreat','truce','interrupt'][i]):host.dispatch({type:'finish',outcome:['retreat','truce','interrupt'][i]}));},{off:locked||playing||!!hand}))));
  if(!playing&&!hand)put(bottom,info,modesBar,tray,quick,more);else put(bottom,info,playing?quick:null);
@@ -588,7 +591,7 @@ const KIND={action:'动作',bonus:'附赠动作',reaction:'反应',free:'自由'
 const nameOf=x=>x?.name??x?.label??x?.id??'未命名';
 const actorList=s=>Array.isArray(s?.actors)?s.actors:Object.values(s?.actors??{});
 const options=o=>Object.entries(o);
-const emptyEnemy=()=>({difficultyVitality:'base',difficultyOffense:'base',name:'',count:1,hp:'',currentHp:'',ac:'',initiative:0,speed:30,position:30,attackBonus:'',dice:'',damageType:'slashing',range:5,rewardXP:0});
+const emptyEnemy=()=>({legendaryResistance:'',legendaryActions:'',legendaryActionsMax:'',difficultyVitality:'base',difficultyOffense:'base',name:'',count:1,hp:'',currentHp:'',ac:'',initiative:0,speed:30,position:30,attackBonus:'',dice:'',damageType:'slashing',range:5,rewardXP:0});
 const actorName=(s,id)=>nameOf(actorList(s).find(a=>a.id===id)??{name:id});
 let commandCounter=0;
 function id(){return root.crypto?.randomUUID?.()??('combat-ui-'+Date.now()+'-'+(++commandCounter));}
@@ -831,7 +834,7 @@ function mount(element, host){
      if(editEnemies.has(e)){
        b.append(grid(n('count','数量',1,12),n('currentHp','当前生命（留空为满血）',1,5000),
          n('initiative','先攻修正',-20,50),n('position','初始位置（尺）',-10000,10000),n('speed','移动速度（尺）',0,300),
-         select('伤害类型',options(DAMAGE),e.damageType,x=>put('damageType',x)),n('range','攻击射程（尺）',5,1200)));
+         select('伤害类型',options(DAMAGE),e.damageType,x=>put('damageType',x)),n('range','攻击射程（尺）',5,1200),n('legendaryResistance','传奇抗性次数（已知才填）',0,20),n('legendaryActions','传奇动作剩余点（已知才填）',0,20),n('legendaryActionsMax','每回合恢复的传奇点上限（已知才填）',0,20)));
        if(e.notes)b.append(note(e.notes));
        b.append(btn('移除此敌人',()=>{setupDirty=true;enemies.splice(i,1);render();},{off:enemies.length<2,rerender:false}));
      }
@@ -878,7 +881,7 @@ function mount(element, host){
        const maxHp=numeric(e.hp,'最大生命',1,5000),hp=e.currentHp===''?maxHp:numeric(e.currentHp,'当前生命',1,maxHp),ac=numeric(e.ac,'护甲等级',1,35),count=numeric(e.count,'敌人数量',1,12);
        const dice=e.dice.trim();if(!validDice(dice))throw Error(name+'：请填写伤害骰（如 1d6+2），或选择一组简化数值。');
        const attack={...(e.attack??{}),bonus:numeric(e.attackBonus,'攻击修正',-20,50),dice,damageType:e.damageType,range:numeric(e.range,'射程',5,1200)};
-       const common={...e,name,side:'enemy',hp,maxHp,ac,initiative:numeric(e.initiative,'先攻',-20,50),position:numeric(e.position,'初始位置',-10000,10000),speed:numeric(e.speed,'移动速度',0,300),attack};
+       const common={...e,legendaryResistance:e.legendaryResistance===''||e.legendaryResistance==null?undefined:numeric(e.legendaryResistance,'传奇抗性次数',0,20),legendaryActions:e.legendaryActions===''||e.legendaryActions==null?undefined:numeric(e.legendaryActions,'传奇动作剩余点',0,20),legendaryActionsMax:e.legendaryActionsMax===''||e.legendaryActionsMax==null?undefined:numeric(e.legendaryActionsMax,'传奇动作上限',0,20),name,side:'enemy',hp,maxHp,ac,initiative:numeric(e.initiative,'先攻',-20,50),position:numeric(e.position,'初始位置',-10000,10000),speed:numeric(e.speed,'移动速度',0,300),attack};
        for(let index=0;index<count;index++)payload.push({...common,id:count===1&&e.id?String(e.id):'enemy-'+id(),name:count>1?name+' '+(index+1):name,count:1});
      }
      if(payload.length>24)throw Error('一次最多支持 24 位敌人。');
@@ -4051,6 +4054,7 @@ function bg3B12AncillaryTraining(actor,race,skills,tools){
  return {skills:[...skillSet],tools:[...toolSet],sources:[...rows.values()].map(r=>({...r,skills:[...r.skills],tools:[...r.tools]}))};
 }
 const bg3Rc1ClassProficiency={"守望者":{"saves":["力量","体质"],"tools":[]},"督军":{"saves":["感知","魅力"],"tools":[]},"调查员":{"saves":["敏捷","智力"],"tools":[]},"殉道者":{"saves":["力量","感知"],"tools":[]},"女巫":{"saves":["感知","魅力"],"tools":["草药工具"]},"炼金术士":{"saves":["敏捷","智力"],"tools":["炼金工具"]},"药剂师":{"saves":["智力","感知"],"tools":[]},"猎鸥":{"saves":["敏捷","智力"],"tools":[]}};
+function legendaryNativeSaves(actor){return new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])].map(x=>String(x).replace(/豁免$/u,"")));}
 function equipmentTraining(actor,companionName,selection){
   const weapons=new Set(), protection=new Set(), sources=[];
   const add=(kind,label,w=[],p=[],uncertain=false)=>{
@@ -4086,8 +4090,8 @@ function equipmentTraining(actor,companionName,selection){
   }
   const side=bg3B12AncillaryTraining(actor,race,[...prof13ReadLabels(actor?.技能熟练),...bg3KhTraining(actor,"skill")],[...prof13ReadLabels(actor?.工具熟练),...bg3KhTraining(actor,"tool"),...Object.keys(actor?.职业等级??{}).flatMap(name=>bg3Rc1ClassProficiency[name]?.tools??[])]);
   return {weapons,protection,complete:complete&&!hasUnknownCareer&&!race.uncertain,sources:[...sources,...side.sources],
-    skills:side.skills,tools:side.tools,
-    saves:new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])]),languages:prof13ReadLabels(actor?.语言)};
+    skills:globalThis.window?.parent?.BG3LegendaryEffects?.knownSkills(actor,side.skills)??side.skills,tools:side.tools,
+    saves:globalThis.window?.parent?.BG3LegendaryEffects?.saveTraining(actor,legendaryNativeSaves(actor))??legendaryNativeSaves(actor),languages:prof13ReadLabels(actor?.语言)};
 }
 function equipmentTrainingView(actor,companionName,selection) {
   const ancestry=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
@@ -4633,7 +4637,7 @@ function gear13Dynamic(actor) {
     if(!/^(近战|远程)/u.test(slot))for(const s of gear13List(e.extra))if(gear13ExtraValid(s)&&!out.extra.includes(s))out.extra.push(s);
   }
   for(const k of bg3RcWardResists(actor,gear13DamageTypes))out.resistances.add(k);
-  return globalThis.window?.parent?.BG3AngelEffects?.mergeStats(actor,out)??out;
+  const existing=globalThis.window?.parent?.BG3AngelEffects?.mergeStats(actor,out)??out;return globalThis.window?.parent?.BG3LegendaryEffects?.mergeStats(actor,existing,legendaryNativeSaves(actor))??existing;
 }
 function gear13ExtraValid(v) {
   const m=/^(?:[1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)\s+(.+)$/u.exec(v);
@@ -5874,7 +5878,7 @@ function offhandOccupied(actor,gear) {
 
 function equipmentAc(actor, gear, worn) {
   const view={...actor,穿戴:worn};
-  globalThis.window?.parent?.BG3AngelEffects?.inherit(actor,view);
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(actor,view);globalThis.window?.parent?.BG3LegendaryEffects?.inherit(actor,view);
   const rows=gear13Rows(view);
   const dex=gearAbility(view,'敏捷')??10, dexMod=combatAbilityModifier(dex);
   const score=Object.fromEntries(gear13Abilities.map(key=>[key,gearAbility(view,key)]));
@@ -5906,7 +5910,7 @@ function gear13ProjectActor(raw,gear,owner,occupiedIds) {
   const seed=raw.穿戴 ? raw : {...raw,...legacyOpeningEquipment(raw.关键物品??[],Array.isArray(gear)?gear:gear?.adventureEquipment??gear?.weaponsAndArmor??[])};
   const charged=typeof gear13CarryLegacyCharges==='function'?gear13CarryLegacyCharges(seed):seed;
   const next=gear13Core.normalizeActor(charged,{owner,catalog:gear,occupiedIds});
-  globalThis.window?.parent?.BG3AngelEffects?.inherit(raw,next);
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(raw,next);globalThis.window?.parent?.BG3LegendaryEffects?.inherit(raw,next);
   if (owner) return next;
   // Generic visual/use projections don't know the actor key. Keep original IDs
   // and defer granting new durable IDs to authorized operations.
@@ -5918,7 +5922,7 @@ function gear13ProjectActor(raw,gear,owner,occupiedIds) {
   };
   const display={...next,穿戴:Object.fromEntries(Object.entries(next.穿戴??{}).map(([slot,row])=>[slot,hide(row)])),
     关键物品:(next.关键物品??[]).map(hide)};
-  return globalThis.window?.parent?.BG3AngelEffects?.inherit(next,display)??display;
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(next,display);return globalThis.window?.parent?.BG3LegendaryEffects?.inherit(next,display)??display;
 }
 function openingEquipment(inventory,gear,selectedIds,actor,owner) {
   if (!selectedIds) return legacyOpeningEquipment(inventory,gear,selectedIds,actor);
@@ -8122,7 +8126,7 @@ function canWriteLevel(needsChat = true) {
     (!needsChat || typeof hudLevelHelper().updateVariablesWith === 'function');
 }
 
-function angelHudState(state) {const E=window.parent.BG3AngelEffects;if(E&&state?.主角){E.attach(state.主角,state,'主角');for(const [key,actor] of Object.entries(state.同伴档案??{}))E.attach(actor,state,key);}return state;}
+function angelHudState(state) {const E=window.parent.BG3AngelEffects,L=window.parent.BG3LegendaryEffects;if(state?.主角){E?.attach(state.主角,state,'主角');L?.attach(state.主角,state,'主角');for(const [key,actor] of Object.entries(state.同伴档案??{})){E?.attach(actor,state,key);L?.attach(actor,state,key);}}return state;}
 function levelState() {
   return angelHudState(hudLevelMvu()?.getMvuData({ type:'message',message_id:messageId })?.stat_data ?? levelRefreshState);
 }
@@ -8236,7 +8240,7 @@ async function saveHudChange(change, queue, note, chatFields, messageFields, gea
     const branch = queue && hudNoteBranch(host?.chat,messageId);
     const gearTicket=gearDurable?gearUi130DurableTicket(gearDurable.swipe):null;
     const changed = change(before.stat_data);
-    const next=!changed?.当前遭遇?.战斗中?(shared.BG3AngelEffects?.reconcile?.(changed)??changed):changed;
+    const angel=!changed?.当前遭遇?.战斗中?(shared.BG3AngelEffects?.reconcile?.(changed)??changed):changed;const next=!angel?.当前遭遇?.战斗中?(shared.BG3LegendaryEffects?.reconcile(angel)??angel):angel;
     const gearExpected=gearTicket?gearUi130ChangedActors(before.stat_data,next):null;
     gearTicket?.check();
     await mvu.replaceMvuData({ ...before, stat_data:next,...messageFields?.(before) },scope);
@@ -8520,7 +8524,7 @@ async function respecWrite(action) {
   const result = await saveHudChange(state => bg3Withers.transition(state,action,{
     ...respecEnv(),
     rebuild:({actor,actorId,draft})=>bg3RebuildRespec({actor,actorId,draft,catalog:levelCatalog,rules:levelRules,
-      multiclassRule:state.世界与场景.兼职规则,gear:adventureEquipment,patienceApplied:window.parent.BG3AngelEffects?.appliedPatience?.(state,actorId==='player'?'主角':actorId.slice(10),actor)??0})
+      multiclassRule:state.世界与场景.兼职规则,gear:adventureEquipment,patienceApplied:(window.parent.BG3AngelEffects?.appliedPatience?.(state,actorId==='player'?'主角':actorId.slice(10),actor)??0)+(window.parent.BG3LegendaryEffects?.applied(state,actorId==='player'?'主角':actorId.slice(10),actor)??0)})
   }),undefined,undefined,undefined,undefined,true);
   return result;
 }
@@ -8995,10 +8999,11 @@ function mountLevelWorkshop() {
 }
 
 
-function actorCheckBonus(actor, check, skills, ability) {
+function actorCheckBonus(actor, check, skills, ability, includeLegendSave=true) {
   const name = canonicalBg3Term(check);
   const skill = skills.find(item => item.name === name);
-  const known = [...(actor.技能熟练 ?? []),...bg3KhTraining(actor,"skill")].map(canonicalBg3Term);
+  const baseKnown = [...(actor.技能熟练 ?? []),...bg3KhTraining(actor,"skill")].map(canonicalBg3Term);
+  const known = globalThis.window?.parent?.BG3LegendaryEffects?.knownSkills(actor,baseKnown)??baseKnown;
   const training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
   const proficiency = growthProficiency(actor.等级);
   const save = name.endsWith('豁免');
@@ -9010,7 +9015,8 @@ function actorCheckBonus(actor, check, skills, ability) {
   const traitBonus = name.startsWith('专注') && hasActorTrait(actor,'trait_pain_tolerance') ? 2 :
     name==='毒素豁免' ? 2*(Number(hasActorTrait(actor,'trait_iron_stomach'))-Number(hasActorTrait(actor,'trait_fragile_stomach'))) : 0;
   const bonus = traitBonus + (save ? stats.save + special + (gear13Dynamic(actor).saves[name]??gear13Dynamic(actor).saves[attr]??0) : stats.skills[name] ?? 0);
-  return { value:combatAbilityModifier(score) + training * proficiency + bonus, training, score, ability:attr, ...(bonus && {equipment:bonus}) };
+  const legendSave=includeLegendSave&&save?(globalThis.window?.parent?.BG3LegendaryEffects?.extraSavingThrow(actor,attr,legendaryNativeSaves(actor))??0):0;
+  return { value:combatAbilityModifier(score) + training * proficiency + bonus+legendSave, training, score, ability:attr, ...((bonus+legendSave) && {equipment:bonus+legendSave}) };
 }
 
 
@@ -9267,17 +9273,18 @@ function rollCheck(actor, name, input, skillList, roll = rollDie) {
   if (!name || !check.trim() || !Number.isInteger(dc) || dc < 1 || dc > 35) throw new Error('请填写检定项和 1～35 的难度。');
   const bonus = actorCheckBonus(actor,check,skillList,input.ability);
   const mode = gearCheckMode(actor,canonicalBg3Term(check),input.mode,bonus.ability);
-  const modifier = bonus.value + (guidance ? roll(4) : 0) + (input.powerBonus ?? 0);
+  let modifier = bonus.value + (guidance ? roll(4) : 0) + (input.powerBonus ?? 0);
   const firstRoll = applyHalflingLucky(actor,roll(20),roll);
   const first = firstRoll.value;
   const secondRoll = mode === '常规' ? null : applyHalflingLucky(actor,roll(20),roll);
   const second = secondRoll ? secondRoll.value : null;
   const luckyNotes = [firstRoll,secondRoll].filter(item => item?.rerolled).map(item => '半身人幸运重掷自然 1（1→'+item.value+'）');
   const score = checkDie(first,second,mode);
+  const mastery=window.parent.BG3LegendaryEffects?.checkFloor(actor,canonicalBg3Term(check),score+modifier,bonus.training>0)??0;modifier+=mastery;
   const total = score + modifier;
   const result = checkOutcome(score,total,dc,actor);
   return { 发起人:name, 检定项:check, 难度DC:dc, 掷骰d20:score, 修正值:modifier, 总值:total,
-    判定:result, 后果摘要:[second === null ? '' : '骰面 '+first+' / '+second,...luckyNotes,guidance ? '含神导术' : '',
+    判定:result, 后果摘要:[second === null ? '' : '骰面 '+first+' / '+second,...luckyNotes,mastery?'技能大师补正 +'+mastery:'',guidance ? '含神导术' : '',
       input.powerBonus ? '幸运的彼界 +' + input.powerBonus : '',input.inspired ? '使用激励重骰' : ''].filter(Boolean).join(' · '),
     来源:'HUD亲手掷骰', 模式:mode };
 }
@@ -9286,9 +9293,9 @@ function rerollAutomaticCheck(original,roll,actor) {
   const first = roll(20);
   const second = original.模式 === '常规' ? null : roll(20);
   const score = checkDie(first,second,original.模式);
-  const total = score + original.修正值;
-  return { ...original,掷骰d20:score,总值:total,判定:checkOutcome(score,total,original.难度DC,actor),
-    后果摘要:['使用激励重骰',second === null ? '' : '骰面 '+first+' / '+second,
+  const oldBonus=Number(String(original.后果摘要??'').match(/技能大师补正 \+(\d+)/)?.[1]??0),base=original.修正值-oldBonus,mastery=window.parent.BG3LegendaryEffects?.checkFloor(actor,canonicalBg3Term(original.检定项),score+base)??0;const modifier=base+mastery,total=score+modifier;
+  return { ...original,掷骰d20:score,修正值:modifier,总值:total,判定:checkOutcome(score,total,original.难度DC,actor),
+    后果摘要:['使用激励重骰',mastery?'技能大师补正 +'+mastery:'',second === null ? '' : '骰面 '+first+' / '+second,
       original.神导术 ? '保留神导术加值' : '',
       original.后果摘要.match(/幸运的彼界 \+\d+/)?.[0]].filter(Boolean).join(' · ') };
 }
@@ -11523,7 +11530,7 @@ function gearUi130RenderPanel(state){
     canFocus:id=>Boolean(activePartyActor(state,id)&&state.世界与场景?.短休剩余>0),
     resolve:row=>gear13Core.resolveItem(row,adventureEquipment),
     slots:row=>gear13Core.allowedSlots(row,adventureEquipment),
-    stats:actor=>{const v=effectiveGearStats(actor,adventureEquipment),bonus=window.parent.BG3AngelEffects?.forActor(actor).sources?.length?equipmentAc(actor,adventureEquipment,actor.穿戴??{})-equipmentAc({...actor},adventureEquipment,actor.穿戴??{}):0;return {...v,ac:actor.护甲等级!=null?Math.min(35,Math.max(1,actor.护甲等级+bonus)):v.ac,passive:gearPassiveText(actor),training:gearTrainingText(actor)};},
+    stats:actor=>{const v=effectiveGearStats(actor,adventureEquipment),bonus=(window.parent.BG3AngelEffects?.forActor(actor).sources?.length||window.parent.BG3LegendaryEffects?.forActor(actor))?equipmentAc(actor,adventureEquipment,actor.穿戴??{})-equipmentAc({...actor},adventureEquipment,actor.穿戴??{}):0;return {...v,ac:actor.护甲等级!=null?Math.min(35,Math.max(1,actor.护甲等级+bonus)):v.ac,passive:gearPassiveText(actor),training:gearTrainingText(actor)};},
     portrait:(id,actor)=>{
       const src=id==='主角'
         ? ((actor.姓名===draft?.name?.trim()&&cleanPortrait(draft.portraitDataUrl))||originPortrait(actor.出身类型,actor.原作起源ID,actor,chapter,facts))
@@ -12518,7 +12525,7 @@ const bg3R22aHudIds={"trapper":["陷阱大师","陷阱大师（Heliana’s）"],
 function combatHud(actor, compact = false) {
   const hp = actor.生命值;
   const armor = equipmentArmorBreakdown(actor,adventureEquipment);
-  const angelSource=window.parent.BG3AngelEffects?.forActor(actor);const angelAC=angelSource?.sources?.length?(equipmentAc(actor,adventureEquipment,actor.穿戴??{})-equipmentAc({...actor},adventureEquipment,actor.穿戴??{})):0;
+  const angelSource=window.parent.BG3AngelEffects?.forActor(actor);const angelAC=(angelSource?.sources?.length||window.parent.BG3LegendaryEffects?.forActor(actor))?(equipmentAc(actor,adventureEquipment,actor.穿戴??{})-equipmentAc({...actor},adventureEquipment,actor.穿戴??{})):0;
   const currentAC = (armor?.effective ?? (actor.护甲等级 + temporaryGearArmor(actor)))+angelAC;
   const panel = document.createElement('div');
   panel.className = 'hud-combat';

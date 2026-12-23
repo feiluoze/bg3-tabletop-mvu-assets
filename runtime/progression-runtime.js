@@ -1,5 +1,24 @@
 // Narrative model may propose only an eligibility boolean; progression and all
 // physical ledger mutations have dedicated program transactions.
+function bg3DragonRestoreOwnedState(after,before){
+ const prior=before?.拓展?.神话道途,live=after?.拓展?.神话道途,old=prior?.path_state?.true_dragon_incarnation;
+ if(!after)return after;
+ if(prior?.mythic?.path_id!=='true_dragon_incarnation'){if(!old||!live)return after;return {...after,拓展:{...after.拓展,神话道途:{...live,path_state:{...live.path_state,true_dragon_incarnation:JSON.parse(JSON.stringify(old))}}}};}
+ const restored=JSON.parse(JSON.stringify(prior)),m=restored.mythic,lv=after.主角?.等级,need=[3,7,11,15,18][m.mr];
+ if(live?.mythic?.ascension_ready===true&&m.enabled===true&&!m.legend_renounced&&old?.fracture?.state!=='severe'&&Number.isInteger(lv)&&need!==undefined&&lv>=need)m.ascension_ready=true;
+ return {...after,拓展:{...after.拓展,神话道途:restored}};
+}
+function bg3WildernessRestoreOwnedState(after,before){
+ const prior=before?.拓展?.神话道途,live=after?.拓展?.神话道途,old=prior?.path_state?.primal_wilds;
+ if(!after)return after;
+ if(prior?.mythic?.path_id!=='primal_wilds'){
+  if(!old||!live)return after;
+  return {...after,拓展:{...after.拓展,神话道途:{...live,path_state:{...live.path_state,primal_wilds:JSON.parse(JSON.stringify(old))}}}};
+ }
+ const restored=JSON.parse(JSON.stringify(prior)),m=restored.mythic,lv=after.主角?.等级,need=[3,7,11,15,18][m.mr];
+ if(live?.mythic?.ascension_ready===true&&m.enabled===true&&!m.legend_renounced&&Number(old?.fracture??0)<2&&Number.isInteger(lv)&&need!==undefined&&lv>=need)m.ascension_ready=true;
+ return {...after,拓展:{...after.拓展,神话道途:restored}};
+}
 function bg3InfernalRestoreOwnedState(after,before){
   const root=before?.拓展?.神话道途, live=after?.拓展?.神话道途;
   const old=root?.path_state?.infernal_pactlord;
@@ -282,7 +301,34 @@ else root.BG3LocalDifficulty=api;
   const BUFF = new Set(['attack_bonus','ac_bonus','save_bonus','speed_bonus']);
   const PERIODIC = new Set(['periodic_damage','periodic_heal']);
   const COND = new Set(['restrained','prone','poisoned','stunned','frightened','dodge','disengage','bless','shield','paralyzed','charmed','commanded','blinded','invisible','darkness','diseased','cursed','exhausted']);
+
+  const wildSpecs={};
+  const seasonLabels={spring:'春',summer:'夏',autumn:'秋',winter:'冬'};
+  for(const [x,l] of Object.entries(seasonLabels)){
+    for(const [kind,label] of [['field','展开·'],['step','荒野步·'],['both','换季并瞬移·']]){
+      const cell=kind!=='field',spec={label:label+l,cost:'bonus',target:cell?'cell':'self',range:cell?30:0,freeCell:cell};
+      wildSpecs['wild_'+kind+'_'+x]=spec;
+      for(const [y,k] of Object.entries(seasonLabels))if(x!==y)wildSpecs['wild_'+kind+'_'+x+'_'+y]={...spec,label:label+l+'/'+k};
+    }
+  }
+  Object.assign(wildSpecs,{
+    wild_off:{label:'收起四季',cost:'bonus',target:'self'},wild_all:{label:'四季齐至',cost:'bonus',target:'self'},
+    wild_bounty:{label:'大地丰饶',cost:'action',target:'self'},
+    wild_mark:{label:'标记猎物',cost:'free',target:'enemy',range:60},
+    wild_form_wolf:{label:'化身·狼',cost:'bonus',target:'self'},wild_form_eagle:{label:'化身·鹰',cost:'bonus',target:'self'},wild_form_bear:{label:'化身·熊',cost:'bonus',target:'self'},wild_form_normal:{label:'恢复本形',cost:'bonus',target:'self'},
+    wild_law_harm:{label:'荒野律令·不得伤害客人',cost:'bonus',target:'any',range:60,maxTargets:2},
+    wild_law_leave:{label:'荒野律令·不得魔法离开',cost:'bonus',target:'enemy',range:60},
+    wild_law_challenge:{label:'荒野律令·只许挑战我',cost:'bonus',target:'enemy',range:60},
+    wild_storm:{label:'夏季雷暴',cost:'free',target:'cell',range:60,radius:15},wild_dispel:{label:'秋季驱散',cost:'free',target:'enemy',range:60},
+    wild_miracle_life:{label:'万灵纪元·盛夏复苏',cost:'action',target:'self'},wild_miracle_hunt:{label:'万灵纪元·凛冬狂猎',cost:'action',target:'enemy',range:60},wild_miracle_end:{label:'结束万灵纪元',cost:'free',target:'self'}
+  });
+  const dgSpecs={dg_form_original:{label:'原貌',cost:'bonus',target:'self'},dg_form_half:{label:'半龙',cost:'bonus',target:'self'},dg_form_dragon:{label:'完整真龙',cost:'bonus',target:'self'},dg_form_shifted:{label:'自由化形',cost:'bonus',target:'self'},dg_claw:{label:'龙爪',cost:'action',target:'enemy'},dg_grapple:{label:'龙爪擒抱',cost:'action',target:'enemy'},dg_bite:{label:'啃咬',cost:'action',target:'enemy'},dg_tail:{label:'尾击',cost:'action',target:'enemy'},dg_multi:{label:'真龙多重攻击',cost:'action',target:'enemy',maxTargets:3},dg_presence:{label:'龙威',cost:'bonus',target:'enemy',range:90,maxTargets:60},dg_ultimate:{label:'路线终极吐息',cost:'action',target:'cell',range:60},dg_gravity:{label:'重力奇点',cost:'bonus',target:'cell',range:60},dg_ruby_step:{label:'巢穴瞬移',cost:'free',target:'cell',range:15,freeCell:true},dg_projection:{label:'展开巢穴投影',cost:'free',target:'self'},dg_projection_off:{label:'收起巢穴投影',cost:'free',target:'self'},dg_legend_on:{label:'启用传奇行动提示',cost:'free',target:'self'},dg_legend_off:{label:'关闭传奇行动提示',cost:'free',target:'self'},dg_phase_breath:{label:'龙后神话阶段免费吐息',cost:'free',target:'cell',range:45},dg_phase_step:{label:'多元回响传送',cost:'free',target:'cell',range:60,freeCell:true}};
+  for(const [k,label] of Object.entries({radiant:'白金吐息',heal:'治疗吐息',push:'推斥吐息',weak:'削弱吐息',paralyze:'麻痹吐息',fire:'火焰吐息',lightning:'闪电吐息',poison:'毒素吐息',acid:'强酸吐息',cold:'寒冷吐息',amethyst:'紫晶吐息',emerald:'翡翠吐息',crystal:'水晶吐息',sapphire:'蓝宝石吐息',topaz:'黄玉吐息'}))for(const [mode,prefix,cost] of [['normal','', 'action'],['bonus','附赠·','bonus'],['replace','替换攻击·','action'],['line','直线·','action'],['bonusline','附赠直线·','bonus'],['replaceline','替换攻击直线·','action']])dgSpecs['dg_'+mode+'_'+k]={label:prefix+label,cost,target:'cell',range:90};
+  for(const k of ['off','radiant','fire','lightning','poison','acid','cold','force','psychic'])dgSpecs['dg_convert_'+k]={label:k==='off'?'保留原属性':'转换路线伤害·'+k,cost:'free',target:'self'};
   const SKILLS = Object.freeze({
+    ...dgSpecs,
+    ...wildSpecs,
+    legendary_surge:{label:"传奇浪潮",cost:"free",target:"any",range:50000},
     attack:{label:'近战攻击',cost:'action',target:'enemy',attack:'attack'},
     ranged:{label:'远程攻击',cost:'action',target:'enemy',attack:'ranged'},
     offhand:{label:'副手攻击',cost:'bonus',target:'enemy',attack:'offhand'},
@@ -364,10 +410,10 @@ function setGrid(s,g){
 }
 // Risk models are pure previews, measured separately from movement distance.
 const tileKey=p=>p?.x+','+p?.y;
-const ableToMove=(s,a)=>available(s,a)&&!effect(a,'restrained')&&!effect(a,'paralyzed');
+const ableToMove=(s,a)=>available(s,a)&&!effect(a,'restrained')&&!effect(a,'paralyzed')&&!effect(a,'wild_nameless');
 const segmentLegal=(s,a,from,to)=>from&&to&&inside(s,to)&&feet(from,to)===5&&!blocked(s,to,a.id)&&
  (from.x===to.x||from.y===to.y||(!blocked(s,{x:to.x,y:from.y},a.id)&&!blocked(s,{x:from.x,y:to.y},a.id)));
-const edgeThreats=(s,a,from,to)=>effect(a,'disengage')?[]:s.order.map(id=>actor(s,id)).filter(e=>e?.cell&&e.side!==a.side&&available(s,e)&&e.attack?.range<=15&&e.economy.reaction>0&&feet(e.cell,from)<=e.attack.range&&feet(e.cell,to)>e.attack.range);
+const edgeThreats=(s,a,from,to)=>effect(a,'disengage')?[]:s.order.map(id=>actor(s,id)).filter(e=>e?.cell&&e.side!==a.side&&available(s,e)&&e.attack?.range<=15&&e.economy.reaction>0&&!wildNoReaction(s,e)&&feet(e.cell,from)<=e.attack.range&&feet(e.cell,to)>e.attack.range);
 function projectedDamage(a,amount,type){
  const kind=rawType(type);if(a.immunities.includes(kind))return 0;
  return (a.resistances.includes(kind)?Math.floor(amount/2):amount)*(a.vulnerabilities.includes(kind)?2:1);
@@ -409,7 +455,7 @@ function safeRoutes(s,a){
    const p={x:v.cell.x+dx,y:v.cell.y+dy};if(!segmentLegal(s,a,v.cell,p)||v.path.some(x=>eq(x,p)))continue;
    const edge=movementRisk(s,a,[v.cell,p]), th=new Set(v.threats);
    const added=edge.hazards.reduce((n,h)=>n+h.expected,0)+edge.threats.reduce((n,e)=>{if(th.has(e.id))return n;th.add(e.id);return n+e.expected},0);
-   const n={cell:p,cost:v.cost+1+added*riskScale,steps:v.steps+1,path:[...v.path,p],risk:v.risk+added,threats:th};
+   const moveSteps=wildMoveCost(s,a,p)/5;if(v.steps+moveSteps>max)continue;const n={cell:p,cost:v.cost+moveSteps+added*riskScale,steps:v.steps+moveSteps,path:[...v.path,p],risk:v.risk+added,threats:th};
    const here=keys.get(tileKey(p))??[];
    if(here.some(x=>x.steps<=n.steps&&x.cost<=n.cost&&[...n.threats].every(id=>x.threats.has(id))))continue;
    keys.set(tileKey(p),[...here.filter(x=>!(n.steps<=x.steps&&n.cost<=x.cost&&[...x.threats].every(id=>n.threats.has(id)))),n]);push(n);
@@ -436,7 +482,7 @@ function resumeWalk(s){
  let moved=0;
  while(f.index<f.path.length){
    const before=a.cell,p=f.path[f.index];
-   if(a.economy.move<5||!segmentLegal(s,a,before,p)){moveInterrupted(s,a.economy.move<5?'移动力不足':'下一格已不可通行');return;}
+   if(a.economy.move<wildMoveCost(s,a,p)||!segmentLegal(s,a,before,p)||effect(a,"wild_winter_fear")&&wildOwner(s)&&feet(p,wildOwner(s).cell)<feet(before,wildOwner(s).cell)){moveInterrupted(s,a.economy.move<5?'移动力不足':'下一格已不可通行');return;}
    if(s.infernal&&a.side==='enemy'&&infActive(s,'decree_lockdown')&&infJurisdiction(s,a)&&s.actors.some(x=>x.side==='party'&&(x.id===s.infernal.owner||s.infernal.signedAllies.includes(x.id))&&standing(x)&&feet(x.cell,before)<=5&&feet(x.cell,p)>5)&&infOnce(s,'lockdown:'+a.id,'turn')){
      infTrueFire(s,a,roll(s,s.infernal.pb+'d6','封锁敕令'));if(alive(a)){const r=infSave(s,a,'str',infDebtor(s,a)&&infCourt(s,a)?-1:0,true,false);if(!r.ok){a.economy.move=0;addEffect(a,'prone',1,infOwner(s),null,a);infBreach(s,a);moveInterrupted(s,'封锁敕令：移动力归零');return;}}infBreach(s,a);if(!alive(a)){moveInterrupted(s,'封锁敕令击倒');return;}}
    for(const e of edgeThreats(s,a,before,p)){
@@ -451,8 +497,8 @@ function resumeWalk(s){
      if(s.pending)return;
      if(!ableToMove(s,a)||!eq(a.cell,before)){moveInterrupted(s,'借机攻击或效果打断路线');return;}
    }
-   a.cell=p;a.position=p.x*5;a.economy.move-=5;f.index++;moved++;change(s,a,'cell',before,p);zoneMoved(s,a,before);
-   for(const h of s.grid.hazards.filter(q=>eq(q,p))){say(s,a.name+'进入'+h.label);if(h.damage)damage(s,a,h.damage,h.damageType);}
+   a.cell=p;a.position=p.x*5;a.economy.move-=wildMoveCost(s,a,p);wildSync(s);f.index++;moved++;change(s,a,'cell',before,p);zoneMoved(s,a,before);
+   for(const h of s.grid.hazards.filter(q=>eq(q,p))){say(s,a.name+'进入'+h.label);if(h.damage&&!wildHazard(s,a,h))damage(s,a,h.damage,h.damageType);}
    if(!ableToMove(s,a)||!eq(a.cell,p)){moveInterrupted(s,'危险或状态效果阻止移动');return;}
    if(s.pending)return;
  }
@@ -463,20 +509,21 @@ function walk(s,a,to,forced=false,manual=null,commandId=null){
  assert(Array.isArray(route)&&route.length>=2&&route.length<=s.grid.width*s.grid.height&&eq(route[0],a.cell)&&eq(route.at(-1),to),'路径端点无效');
  for(let i=1;i<route.length;i++)assert(segmentLegal(s,a,route[i-1],route[i]),'移动路径受阻或斜穿墙角');
  if(forced){
+  if(a.wildOak)return;
   for(const p of route.slice(1)){const before=a.cell;a.cell=p;a.position=p.x*5;change(s,a,'cell',before,p);zoneMoved(s,a,before);
-   for(const h of s.grid.hazards.filter(q=>eq(q,p))){say(s,a.name+'进入'+h.label);if(h.damage)damage(s,a,h.damage,h.damageType);}
+   for(const h of s.grid.hazards.filter(q=>eq(q,p))){say(s,a.name+'进入'+h.label);if(h.damage&&!wildHazard(s,a,h))damage(s,a,h.damage,h.damageType);}
    if(!standing(a))break;
   }
   return;
  }
- assert(ableToMove(s,a)&&(route.length-1)*5<=a.economy.move,'移动距离超限或受限制');
+ assert(ableToMove(s,a)&&route.slice(1).reduce((sum,p)=>sum+wildMoveCost(s,a,p),0)<=a.economy.move,'移动距离超限或受限制');
  s.moveContinuation={actor:a.id,turn:s.seqTurn,commandId,path:route.map(x=>({x:x.x,y:x.y})),index:1,handled:{}};
  resumeWalk(s);
 }
 function preview(s,id,to,opt={}){const a=actor(s,id),route=opt.path??(opt.risk&&a? (safeRoutes(s,a).get(tileKey(to))?.path??path(s,id,to)):path(s,id,to));
  const n=Math.floor((a?.economy.move||0)/5),trail=a&&route.length?movementRisk(s,a,route):{hazards:[],threats:[],risk:0};
- return {path:route,distance:route.length?(route.length-1)*5:null,end:route.length?route[Math.min(n,route.length-1)]:null,...trail};}
-const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,reachable:(s,id)=>[...routes(s,id).values()].filter(r=>(r.length-1)*5<=actor(s,id).economy.move).map(r=>r.at(-1))});
+ return {path:route,distance:route.length?route.slice(1).reduce((sum,p)=>sum+wildMoveCost(s,a,p),0):null,end:route.length?route[Math.min(n,route.length-1)]:null,...trail};}
+const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,reachable:(s,id)=>[...routes(s,id).values()].filter(r=>r.slice(1).reduce((sum,p)=>sum+wildMoveCost(s,actor(s,id),p),0)<=actor(s,id).economy.move).map(r=>r.at(-1))});
 
   const dist=(a,b)=>a.cell&&b.cell?feet(a.cell,b.cell):Math.abs(a.position-b.position);
   const effect = (a,e) => a.effects.some(x=>x.kind===e);
@@ -554,7 +601,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     return [...result.values()];
   }
   function resolveSkillFor(a,id){
-    id=skillId(id);if(own(infernalSpec,id)&&a?.skills.includes(id))return infernalSpec[id];if(own(angelSpec,id)&&a?.skills.includes(id))return angelSpec[id];if(own(SKILLS,id))return SKILLS[id];
+    id=skillId(id);if(own(partnerSpecs,id)&&a?.skills.includes(id))return partnerSpecs[id];if(own(infernalSpec,id)&&a?.skills.includes(id))return infernalSpec[id];if(own(angelSpec,id)&&a?.skills.includes(id))return angelSpec[id];if(own(SKILLS,id))return SKILLS[id];
     if(!id.startsWith('custom:')||!a)return null;
     return customRows(a.customSkills).find(row=>row.id===id)??null;
   }
@@ -579,6 +626,104 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       seen.add(x.id);rows.push(row);
     }return rows;
   }
+
+  // Companion subsystem: all runtime state is on the cloned encounter, never a process-global ledger.
+  const partnerSpecs={
+    wild_partner_blink:{label:'伴生闪烁',cost:'bonus',target:'cell',range:30,gridOnly:true,freeCell:true},
+    wild_partner_breath:{label:'织梦吐息',cost:'action',target:'area',shape:'cone',radius:15,range:15,gridOnly:true,areaSide:'enemy'},
+    wild_partner_howl:{label:'猎群嚎叫',cost:'action',target:'self',range:0},
+    wild_partner_invisibility:{label:'妖精龙隐形',cost:'bonus',target:'self',range:0},
+    wild_partner_dream:{label:'妖精龙美梦',cost:'action',target:'enemy',range:30},
+    wild_partner_shift:{label:'闪现犬群体换位',cost:'action',target:'ally',range:60,maxTargets:60},
+    wild_partner_network:{label:'菌网共享',cost:'action',target:'self',range:0},
+    wild_partner_rejoin:{label:'召回伴生伙伴',cost:'bonus',target:'self',range:0},
+    wild_partner_raidblink:{label:'突袭闪烁 · 移动力',cost:'movement',target:'cell',range:15,gridOnly:true,freeCell:true}
+  };
+  const wildPartnerState=s=>s.wildPartner;
+  const wildPartnerActor=s=>actor(s,s.wildPartner?.actorId);
+  const wildPartnerOwner=s=>actor(s,s.wildPartner?.owner);
+  const wildPartnerCaster=s=>{const p=wildPartnerState(s);return p?.mode==='merged'?wildPartnerOwner(s):p?.mode==='separate'?wildPartnerActor(s):null};
+  const wildPartnerOwn=(s,a)=>wildPartnerCaster(s)?.id===a?.id;
+  const wildPartnerOnce=(s,k,scope='turn')=>{const p=wildPartnerState(s),stamp=scope==='round'?s.round:s.seqTurn;if(!p||p.flags[k]===stamp)return false;p.flags[k]=stamp;return true;};
+  function wildPartnerPrepare(s,raw){
+    const q=raw?.partner,owner=actor(s,raw?.owner);if(!q||!q.id||!owner||owner.side!=='party'||!Number.isInteger(raw.mr)||s.angel||s.infernal||s.legendary)return;
+    if(!['weaver','guardian','raider'].includes(q.template)||!['separate','merged','retreated'].includes(q.mode))return;
+    const pb=raw.pb??q.pb??customPB(owner),mr=raw.mr,level=owner.level||q.level||1,maxHp=5+level*(q.template==='guardian'?6:5);
+    const id='wildcomp:'+clean(q.id,70);if(s.actors.some(x=>x.id===id))throw Error('伴生实体标识冲突，未开启战斗');
+    const p=s.wildPartner={...copy(q),owner:owner.id,actorId:id,pb,mr,dc:int(raw.dc??q.dc,12,1,35),attack:int(raw.attack??q.attack,pb,-40,40),maxHP:maxHp,hp:Math.max(0,Math.min(maxHp,int(q.hp,maxHp,0,maxHp))),mode:q.mode,flags:{},network:null,uses:{tech:int(q.uses?.tech,1,0,1),species:int(q.uses?.species,1,0,1),ultimate:int(q.uses?.ultimate,1,0,1),custom:{...q.uses?.custom}},custom:[]};
+    if(!p.hp||p.mode==='retreated'){p.mode='retreated';p.hp=0;}
+    if(p.mode!=='merged'){
+      const a=normalizeActor({id,name:p.name,side:'party',level,hp:p.hp,maxHp,ac:13+pb+(q.template==='guardian'?1:0),speed:q.template==='weaver'?40:q.template==='raider'?45:30,status:p.mode==='retreated'?'retreated':'standing',attack:{label:'伴生攻击',dice:(q.template==='weaver'?'1d8':'1d10')+'+'+pb,bonus:p.attack,damageType:q.template==='weaver'?'psychic':q.template==='guardian'?'bludgeoning':'slashing',range:5},abilities:{str:Math.max(0,p.attack-pb),dex:Math.max(0,p.attack-pb),con:Math.max(0,p.attack-pb),int:Math.max(0,p.attack-pb),wis:Math.max(0,p.attack-pb),cha:Math.max(0,p.attack-pb)},spellDC:p.dc,spellMod:p.attack-pb,sourceId:id,owner:owner.id,autopilot:true,creatureType:'fey',initiative:owner.initiative,position:owner.position+5});
+      // Retreated companion must not occupy a square or count toward a live party.
+      s.actors.push(a);a.wildernessPartner=true;if(typeof q.avatar==='string' && q.avatar){a.portraitUrl=q.avatar;}else{const portrait={blinkdog:'partner-blink-dog.jpg',faeriedragon:'partner-faerie-dragon.jpg',myconid:'partner-myconid.jpg'}[q.speciesKey];if(portrait)a.portraitUrl='about:blank#unpublished-wilderness/'+portrait;}
+    }else if(p.template==='guardian'){p.ownerHPBonus=Math.max(0,4*pb-int(raw.appliedHpBonus??q.appliedHpBonus,0,0,48));owner.maxHp+=p.ownerHPBonus;}
+    else if(p.template==='raider'){owner.speed+=10;owner.initiative+=pb;}
+    // Generated native components: never trust model's identity, compile through the true engine whitelist.
+    let n=0;for(const e of p.effects||[]){if(!['native','hybrid'].includes(e?.resolution))continue;for(const c of e.components||[]){if(!c||int(c.mr??e.mr??1,1)>mr)continue;try{const t={...c,id:'custom:wildpartner_'+p.id.toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,35)+'_'+n++,version:1};delete t.templateId;const row=normalizeCustomSkill(t);p.custom.push(row);}catch{}}}
+    wildPartnerAttachSkills(s);
+  }
+  function wildPartnerAttachSkills(s){
+    const p=wildPartnerState(s);if(!p)return;const owner=wildPartnerOwner(s),a=wildPartnerCaster(s);
+    if(p.mode==='retreated') {if(!owner.skills.includes('wild_partner_rejoin'))owner.skills.push('wild_partner_rejoin');return;}
+    if(!a)return;
+    const owned=[];if(p.mode==='separate'&&p.template==='weaver')owned.push('wild_partner_blink');if(p.mode==='separate'&&p.template==='raider')owned.push('wild_partner_raidblink');
+    if(p.mr>=2&&p.template==='weaver')owned.push('wild_partner_breath');if(p.mr>=2&&p.template==='raider')owned.push('wild_partner_howl');
+    if(p.mr>=3&&p.speciesKey==='faeriedragon')owned.push('wild_partner_invisibility');
+    if(p.mr>=5) {if(p.speciesKey==='faeriedragon')owned.push('wild_partner_dream');if(p.speciesKey==='blinkdog')owned.push('wild_partner_shift');if(p.speciesKey==='myconid')owned.push('wild_partner_network');}
+    for(const id of owned)if(!a.skills.includes(id))a.skills.push(id);
+    for(const row of p.custom){if(!a.customSkills.some(x=>x.id===row.id))a.customSkills.push(row);if(!a.skills.includes(row.id))a.skills.push(row.id);a.spellDCBySkill[row.id]=p.dc;a.spellAttackBySkill[row.id]=p.attack;a.spellModBySkill[row.id]=p.attack-p.pb;if(row.resource)a.resources[row.resource]=Math.max(0,Math.min(row.uses,int(p.uses.custom[row.id],row.uses)));}
+  }
+  function wildPartnerGrid(s){const p=wildPartnerState(s),a=wildPartnerActor(s),o=wildPartnerOwner(s);if(!p||!a||!o||!s.grid)return;if(p.mode==='retreated'){delete a.cell;return;}const cell=freeCell(s,a,o.cell);if(cell){a.cell=cell;a.position=cell.x*5;}}
+  function wildPartnerInitiative(s,init){const p=wildPartnerState(s);if(!p||p.mode==='merged')return;const i=init.findIndex(x=>x.id===p.actorId),j=init.findIndex(x=>x.id===p.owner);if(i<0||j<0)return;const [v]=init.splice(i,1);const k=init.findIndex(x=>x.id===p.owner);v.mod=init[k].mod;v.value=init[k].value;init.splice(k+1,0,v);}
+  function wildPartnerRows(s,a,id,spec){const p=wildPartnerState(s);if(!p)return null;const reunion=id==='wild_partner_rejoin',has=reunion?p.mode==='retreated'&&a.id===p.owner:wildPartnerOwn(s,a);if(!has)return null;
+    const uses=id==='wild_partner_howl'||id==='wild_partner_breath'?'tech':id==='wild_partner_invisibility'?'species':['wild_partner_shift','wild_partner_dream','wild_partner_network'].includes(id)?'ultimate':null;
+    const reason=!available(s,a)?'当前不能行动':spec.gridOnly&&!s.grid?'需启用方格战斗':reunion&&s.wilderness?.mp<1?'神话之力不足':uses&&p.uses[uses]<1&&(uses!=='tech'||s.wilderness?.mp<1)?'次数已耗尽':spec.cost==='movement'&&(a.economy.move<5||p.flags.raidBlink===s.seqTurn)?'本回合闪烁已用或移动不足':spec.cost!=='movement'&&!a.economy[spec.cost]?'动作已用尽':'';
+    const targets=spec.target==='cell'||spec.target==='area'?[]:s.actors.filter(t=>spec.target==='self'?t.id===a.id:alive(t)&&dist(a,t)<=spec.range&&sight(s,a.cell,t.cell)&&(spec.target==='ally'?t.side===a.side:t.side!==a.side)).map(t=>t.id);
+    return {id,label:spec.label,kind:spec.cost==='movement'?'bonus':spec.cost,targets,minTargets:['cell','area'].includes(spec.target)?0:1,maxTargets:spec.maxTargets||1,reason:reason||(!targets.length&&!['cell','area'].includes(spec.target)?'没有合法目标':'')};
+  }
+  function wildPartnerSkill(s,a,c,id){const p=wildPartnerState(s),spec=partnerSpecs[id],row=wildPartnerRows(s,a,id,spec);assert(row&&!row.reason,row?.reason||'伴生技能来源不存在');const owner=wildPartnerOwner(s);
+    const ids=Array.isArray(c.targets)?c.targets.slice():[];if(spec.target==='self'&&!ids.length)ids.push(a.id);let center=c.cell;
+    if(['cell','area'].includes(spec.target)){assert(s.grid&&inside(s,center)&&feet(a.cell,center)<=spec.range&&sight(s,a.cell,center),'无效落点或射程');if(spec.target==='cell')assert(!eq(a.cell,center)&&!blocked(s,center,a.id),'落点被占据');else assert(!eq(center,a.cell),'请选择吐息方向');}
+    else assert(ids.length>=row.minTargets&&ids.length<=row.maxTargets&&new Set(ids).size===ids.length&&ids.every(j=>row.targets.includes(j)),'目标不合法');
+    if(id==='wild_partner_raidblink'){const cost=feet(a.cell,center);assert(cost<=Math.min(15,a.economy.move),'移动距离不足');a.economy.move-=cost;p.flags.raidBlink=s.seqTurn;}
+    else spend(s,a,spec.cost,null);
+    const uses=id==='wild_partner_breath'||id==='wild_partner_howl'?'tech':id==='wild_partner_invisibility'?'species':['wild_partner_shift','wild_partner_dream','wild_partner_network'].includes(id)?'ultimate':null;
+    if(uses){if(p.uses[uses]>0)p.uses[uses]--;else {assert(uses==='tech'&&s.wilderness?.mp>0,'次数不足');wildMP(s,-1);}}
+    say(s,a.name+'使用'+spec.label);
+    if(id==='wild_partner_blink'||id==='wild_partner_raidblink'){wildPartnerTeleport(s,a,center);return;}
+    if(id==='wild_partner_rejoin'){assert(s.wilderness.mp>0,'神话之力不足');wildMP(s,-1);let companion=wildPartnerActor(s);assert(companion&&companion.status==='retreated','伙伴不存在或并未退场');if(s.grid){let pos=freeCell(s,companion,owner.cell);assert(pos,'无安全落点');companion.cell=pos;companion.position=pos.x*5;}companion.hp=companion.maxHp;p.hp=companion.hp;p.mode='separate';setStatus(s,companion,'standing');companion.economy={action:0,bonus:0,reaction:0,move:0};owner.skills=owner.skills.filter(k=>k!==id);wildPartnerAttachSkills(s);say(s,companion.name+'满血重聚，已用次数不恢复');return;}
+    if(id==='wild_partner_breath'){const tileset=area(s,a.cell,center,{shape:'cone',size:15});for(const t of s.actors.filter(t=>alive(t)&&t.side!==a.side&&tileset.some(k=>eq(k,t.cell))&&sight(s,a.cell,t.cell))){const pass=save(s,t,'wis',p.dc,null,0,a,'commanded'),amt=roll(s,p.pb+'d6','织梦吐息');damage(s,t,pass?Math.floor(amt/2):amt,'psychic',false,a.id);if(!pass&&alive(t)){addEffect(t,'wild_partner_no_reaction',1,a,null,a);t.economy.reaction=0;}}return;}
+    if(id==='wild_partner_howl'){for(const t of s.actors.filter(t=>alive(t)&&t.side!==a.side&&dist(a,t)<=15&&sight(s,a.cell,t.cell))){if(!save(s,t,'wis',p.dc,null,0,a,'frightened')){addEffect(t,'frightened',1,a,null,a);addEffect(t,'wild_partner_howl',1,a,null,a);}}return;}
+    if(id==='wild_partner_invisibility'){for(const t of new Set([a,owner]))addEffect(t,'invisible',2,a,null,a);return;}
+    if(id==='wild_partner_dream'){const t=actor(s,ids[0]);if(!save(s,t,'wis',p.dc,null,0,a,'stunned'))addEffect(t,'stunned',2,a,null,a,{wildPartnerDream:true,dc:p.dc});return;}
+    if(id==='wild_partner_shift'){const allies=ids.map(i=>actor(s,i));assert(s.grid,'群体换位需要棋盘');let precise=c.destinations||{};for(const t of allies){assert(t.side===a.side&&dist(a,t)<=60,'非法友方目标');let d=precise[t.id];if(!d)d=tiles(s).filter(k=>feet(a.cell,k)<=60&&!blocked(s,k,t.id)&&!s.grid.hazards.some(h=>eq(h,k))&&sight(s,a.cell,k)).sort((x,y)=>feet(a.cell,x)-feet(a.cell,y))[0];assert(d&&inside(s,d)&&feet(a.cell,d)<=60&&!blocked(s,d,t.id)&&!s.grid.hazards.some(h=>eq(h,d))&&sight(s,a.cell,d),'无合法安全落点');wildPartnerTeleport(s,t,d);t.effects=t.effects.filter(e=>!['restrained','grappled'].includes(e.kind));}return;}
+    if(id==='wild_partner_network'){p.network={expires:owner.turns+3,healed:{}};say(s,'菌网共享：持续三轮');return;}
+  }
+  function wildPartnerTeleport(s,a,cell){const old=copy(a.cell);a.cell={...cell};a.position=cell.x*5;change(s,a,'cell',old,a.cell);wildSync(s);zoneMoved(s,a,old);say(s,a.name+'传送至'+cell.x+','+cell.y+'，不触发借机攻击');}
+  function wildPartnerAdv(s,a,t){const p=wildPartnerState(s);return !!(p&&wildPartnerOwn(s,a)&&p.template==='raider'&&p.mode==='separate'&&(['restrained','frightened','charmed','prone','stunned','paralyzed'].some(k=>effect(t,k))||!s.actors.some(x=>x.id!==t.id&&x.side===t.side&&alive(x)&&dist(t,x)<=10)))}
+  function wildPartnerAttackPackets(s,a,t,packets){const p=wildPartnerState(s);if(!p)return packets;
+    const howl=t.effects.find(x=>x.kind==='wild_partner_howl');if(howl){t.effects=t.effects.filter(x=>x!==howl);packets=packets.map(x=>({...x,value:x.value*2}));say(s,t.name+'嚎叫易伤 · 本次命中伤害翻倍');}
+    if(p.mode==='merged'&&a.id===p.owner&&wildPartnerOnce(s,'mergedHit')){
+      if(p.template==='weaver')packets.push({value:p.pb,type:'psychic'});if(p.template==='raider')packets.push({value:p.pb,type:'slashing'});}
+    return packets;
+  }
+  function wildPartnerAfterHit(s,a,t){const p=wildPartnerState(s);if(!p||!wildPartnerOwn(s,a)||!standing(t))return;if(p.template==='guardian'&&p.mode==='separate'&&!save(s,t,'str',p.dc,null,0,a))addEffect(t,'speed_bonus',1,a,null,a,{amount:-Math.ceil(t.speed/10)*5});if(p.template==='raider'&&(p.mode==='separate'||p.flags.mergedHit===s.seqTurn)&&(p.mode!=='merged'||wildPartnerOnce(s,'raiderProne'))&&!save(s,t,'str',p.dc,null,0,a,'prone'))addEffect(t,'prone',1,a,null,a);}
+  function wildPartnerMitigate(s,a,amount,src){const p=wildPartnerState(s);if(!p||amount<=0||p.guardSplit||!wildPartnerCaster(s))return amount;const w=wildPartnerCaster(s);if(p.mode==='merged'&&p.template==='guardian'&&a.id===p.owner&&wildPartnerOnce(s,'guard'))return Math.max(0,amount-p.pb);
+    if(p.mode==='separate'&&p.template==='guardian'&&p.mr>=2&&standing(w)&&w.id!==a.id&&a.side===w.side&&dist(w,a)<=10&&w.economy.reaction>0&&!wildNoReaction(s,w)&&wildOffer(s,'wild_partner_guard',w,{target:a.id,amount:Math.floor(amount/2)})){spend(s,w,'reaction');const share=Math.floor(amount/2);if(share>0){p.guardSplit=true;const hp=w.hp,temp=w.tempHp,absorbed=Math.min(temp,share);w.tempHp-=absorbed;w.hp=Math.max(0,w.hp-share+absorbed);change(s,w,'hp',hp,w.hp);change(s,w,'tempHp',temp,w.tempHp);if(!w.hp)wildPartnerRetreat(s,w);hitMetric(s,src,'damage',hp-w.hp+temp-w.tempHp);delete p.guardSplit;say(s,w.name+'分担 '+share+' 最终伤害');return amount-share;}}
+    return amount;
+  }
+  function wildPartnerRetreat(s,a){const p=wildPartnerState(s);if(!p||a.id!==p.actorId||p.mode==='retreated')return false;for(const row of p.custom)if(row.resource&&Number.isInteger(a.resources[row.resource]))p.uses.custom[row.id]=a.resources[row.resource];a.hp=0;setStatus(s,a,'retreated');delete a.cell;p.hp=0;p.mode='retreated';a.economy={action:0,bonus:0,reaction:0,move:0};wildPartnerAttachSkills(s);say(s,a.name+'退回荒野浮庭，并未死亡');return true;}
+  function wildPartnerSwap(s,attacker,t){const p=wildPartnerState(s),w=wildPartnerCaster(s);if(!p||p.speciesKey!=='blinkdog'||p.mr<3||p.mode!=='separate'||!standing(w)||w.id===t.id||w.side!==t.side||attacker.side===t.side||w.economy.reaction<1||wildNoReaction(s,w)||p.flags.swap===s.round||dist(w,t)>30||!s.grid||!t.cell||!w.cell)return t;
+    if(wildOffer(s,'wild_partner_swap',w,{target:t.id,attacker:attacker.id})){p.flags.swap=s.round;spend(s,w,'reaction');const x=copy(w.cell),y=copy(t.cell);wildPartnerTeleport(s,w,y);wildPartnerTeleport(s,t,x);say(s,w.name+'换位承受该次攻击');return w;}return t;
+  }
+  function wildPartnerSaveReroll(s,a,ab,r,dc,mod,adv){const p=wildPartnerState(s),w=wildPartnerCaster(s);if(!p||!w||!standing(w)||w.side!==a.side||!['int','wis','cha'].includes(ab)||r.total>=dc||p.speciesKey!=='myconid'||p.mr<3||p.uses.species<1||w.economy.reaction<1||wildNoReaction(s,w)||dist(w,a)>30)return r;if(wildOffer(s,'wild_partner_reroll',w,{target:a.id,total:r.total,dc})){spend(s,w,'reaction');p.uses.species--;return d20(s,mod,a.name+'菌网精神豁免重掷',adv,effect(a,'bless'),a.id);}return r;}
+  function wildPartnerHeal(s,a,amount,src){const p=wildPartnerState(s),w=wildPartnerCaster(s);if(!p?.network||!w||!standing(w)||p.network.expires<=wildPartnerOwner(s).turns||a.side!==w.side||amount<=0||p.network.healed[a.id]===s.round||p.network.transferring)return;const t=s.actors.filter(x=>x.id!==a.id&&x.side===a.side&&alive(x)&&dist(w,x)<=30&&x.hp<x.maxHp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(t){p.network.healed[a.id]=s.round;p.network.transferring=true;heal(s,t,amount,w.id);delete p.network.transferring;say(s,'菌网转赠治疗');}}
+  function wildPartnerDreamDamage(s,a,amount){const e=a.effects.find(x=>x.wildPartnerDream);if(e&&amount>0&&standing(a)&&save(s,a,'wis',e.dc,null,0,e.source))a.effects=a.effects.filter(x=>x!==e);}
+  function wildPartnerExtra(s,ending){const p=wildPartnerState(s),w=wildPartnerCaster(s);if(!p||p.mr<4||!w||!available(s,w)||w.id===ending?.id||p.flags.extra===s.round||s.pending)return;
+    const foes=s.actors.filter(t=>t.side!==w.side&&alive(t)&&dist(w,t)<=5&&sight(s,w.cell,t.cell));if(foes.length){if(wildOffer(s,'wild_partner_extra',w,{target:foes[0].id,mode:'attack'})){p.flags.extra=s.round;const t=foes[0];const wprofile={label:'伴生幻影追击',range:5,bonus:p.attack,dice:(p.template==='weaver'?'1d8':'1d10')+'+'+p.pb,damageType:p.template==='weaver'?'psychic':p.template==='guardian'?'bludgeoning':'slashing'};const r=d20(s,wprofile.bonus,w.name+' 伴生追加攻击');if(r.natural===20||r.natural!==1&&r.total>=effectiveAC(t)){damage(s,t,roll(s,wprofile.dice,wprofile.label,r.natural===20),wprofile.damageType,r.natural===20,w.id);say(s,w.name+'额外普攻');}}}
+  }
+  function wildPartnerTurn(s,a){const p=wildPartnerState(s);if(!p)return;if(effect(a,'wild_partner_no_reaction'))a.economy.reaction=0;if(p.network&&p.network.expires<=wildPartnerOwner(s).turns)p.network=null;}
+
   function normalizeActor(input) {
     assert(input && typeof input==='object','参战者无效');
     assert(['party','enemy'].includes(input.side),'阵营无效');
@@ -595,14 +740,14 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     let effects=[];
     if(Array.isArray(input.effects)) effects=input.effects.slice(0,25).filter(x=>x&&COND.has(x.kind)).map(x=>({kind:x.kind,source:x.source?key(x.source):null,expires:x.expires==null?null:int(x.expires,1,1,500),concentration:null,permanent:x.permanent===true,...(typeof x.originKey==='string'?{originKey:x.originKey}:{})}));
     const savesAdvantage=Object.fromEntries(AB.map(k=>[k,int((input.saveAdvantage??input.savesAdvantage)?.[k],0,-1,1)]));
-    return {id:key(input.id),name:clean(input.name||input.id),...(input.angelOwnerKey?{angelOwnerKey:clean(input.angelOwnerKey,160)}:{}),...(input.angelStableId?{angelStableId:clean(input.angelStableId,160)}:{}),...(Number.isInteger(input.angelProficiency)&&input.angelProficiency>=2&&input.angelProficiency<=6?{angelProficiency:input.angelProficiency}:{}),side:input.side,important:!!(input.important||input.boss||input.questTarget),hp,maxHp,tempHp:int(input.tempHp,0,0,9999),ac:int(input.ac,10,0,100),initiative:int(input.initiative,abilities.dex,-60,60),position:int(input.position,input.side==='party'?0:30,-10000,10000),
+    return {id:key(input.id),name:clean(input.name||input.id),resourceMax:input.resourceMax??{},wildSoulFree:input.wildSoulFree!==false,wildWilling:input.wildWilling!==false,dragonFearImmune:input.fearImmune===true||input.conditionImmunities?.includes('frightened')===true,dragonSoulFree:input.soulFree,dragonWilling:input.willing,dragonDeathMinutes:input.deathMinutes,...(input.angelOwnerKey?{angelOwnerKey:clean(input.angelOwnerKey,160)}:{}),...(input.angelStableId?{angelStableId:clean(input.angelStableId,160)}:{}),...(Number.isInteger(input.angelProficiency)&&input.angelProficiency>=2&&input.angelProficiency<=6?{angelProficiency:input.angelProficiency}:{}),side:input.side,important:!!(input.important||input.boss||input.questTarget),hp,maxHp,tempHp:int(input.tempHp,0,0,9999),ac:int(input.ac,10,0,100),initiative:int(input.initiative,abilities.dex,-60,60),position:int(input.position,input.side==='party'?0:30,-10000,10000),
       attack:normalizeAttack(input.attack||{bonus:abilities.str,dice:'1',damageType:'bludgeoning'},'1',5),ranged:normalizeAttack(input.ranged,'1d6',80),offhand:normalizeAttack(input.offhand,'1d4',5),speed,abilities,saves,savesAdvantage,concentrationSave:input.concentrationSave==null?null:int(input.concentrationSave,0,-40,40),concentrationSaveAdvantage:int(input.concentrationSaveAdvantage,0,-1,1),deathSave:int(input.deathSave,0,-40,40),deathSaveAdvantage:int(input.deathSaveAdvantage,0,-1,1),skills,customSkills,angelTriggers:input.side==='party'?angelNormalizeTriggers(input.angelTriggers):[],resources,spellDC:int(input.spellDC,12,1,45),spellMod:int(input.spellMod,0,-40,40),
       spellDCBySkill:Object.fromEntries([...Object.entries(input.spellDCBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,12,1,45)]),...customSkills.map(x=>[x.id,x.templateId?.startsWith('custom:inf_')?int(input.spellDCBySkill?.[x.id],Math.min(35,Math.max(input.spellDC??0,8+customPB(input)+Math.max(...Object.values(abilities)))),1,35):8+customPB(input)+customMod({abilities},x)])]),
       level:int(input.level,1,1,20),invocations:{agonizingBlast:input.invocations?.agonizingBlast===true,repellingBlast:input.invocations?.repellingBlast===true},fighterLevel:int(input.fighterLevel,1,1,20),bardLevel:int(input.bardLevel,1,1,20),monkLevel:int(input.monkLevel,1,1,20),spellAttackBySkill:Object.fromEntries([...Object.entries(input.spellAttackBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)]),...customSkills.map(x=>[x.id,x.templateId?.startsWith('custom:inf_')?int(input.spellAttackBySkill?.[x.id],customPB(input)+Math.max(...Object.values(abilities)),-40,40):customPB(input)+customMod({abilities},x)])]),
       spellModBySkill:Object.fromEntries([...Object.entries(input.spellModBySkill||{}).filter(([id])=>own(SKILLS,skillId(id))).map(([id,v])=>[skillId(id),int(v,0,-40,40)]),...customSkills.map(x=>[x.id,x.templateId?.startsWith('custom:inf_')?Math.max(...Object.values(abilities)):customMod({abilities},x)])]),
       sneakDice:parseDice(input.sneakDice||'1d6',20,100,100).expr,leadershipDice:parseDice(input.leadershipDice||'1d6',4,100,100).expr, extraAttacks:int(input.extraAttacks,1,1,8),
       resistances:(Array.isArray(input.resistances)?input.resistances:[]).map(rawType).filter(Boolean),immunities:(Array.isArray(input.immunities)?input.immunities:[]).map(rawType).filter(Boolean),vulnerabilities:(Array.isArray(input.vulnerabilities)?input.vulnerabilities:[]).map(rawType).filter(Boolean),
-      status,deathSuccess:int(input.deathSuccess,0,0,3),deathFailure:int(input.deathFailure,0,0,3),economy:economy(speed),turns:0,effects,concentrating:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name)?{kind:'external',name:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name),until:int(input.concentrating?.until,0,0,500)||null}:null,concentrationLost:false,once:{},attackChain:0,autopilot:!!input.autopilot,creatureType:clean(input.creatureType||''),sourceId:input.sourceId?key(input.sourceId):null,owner:input.owner?key(input.owner):null,...(Number.isSafeInteger(input.legendaryResistance)&&input.legendaryResistance>=0?{legendaryResistance:input.legendaryResistance}:{}),...(Number.isSafeInteger(input.legendaryActions)&&input.legendaryActions>=0?{legendaryActions:input.legendaryActions}:{}),...(input.infernalStoryLock===true?{infernalStoryLock:true}:{}),...(input.infernalSoulBlocked===true?{infernalSoulBlocked:true}:{}),...(typeof input.infernalSoulEligible==='boolean'?{infernalSoulEligible:input.infernalSoulEligible}:{}),...(typeof input.infernalExclusiveClaim==='boolean'?{infernalExclusiveClaim:input.infernalExclusiveClaim}:{}),...(typeof input.infernalSoulSubject==='string'?{infernalSoulSubject:clean(input.infernalSoulSubject,160)}:{})};
+      status,deathSuccess:int(input.deathSuccess,0,0,3),deathFailure:int(input.deathFailure,0,0,3),economy:economy(speed),turns:0,effects,concentrating:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name)?{kind:'external',name:clean(typeof input.concentrating==='string'?input.concentrating:input.concentrating?.name),until:int(input.concentrating?.until,0,0,500)||null}:null,concentrationLost:false,once:{},attackChain:0,autopilot:!!input.autopilot,creatureType:clean(input.creatureType||''),sourceId:input.sourceId?key(input.sourceId):null,owner:input.owner?key(input.owner):null,...(Number.isSafeInteger(input.legendaryResistance)&&input.legendaryResistance>=0?{legendaryResistance:input.legendaryResistance}:{}),...(Number.isSafeInteger(input.legendaryActions)&&input.legendaryActions>=0?{legendaryActions:input.legendaryActions}:{}) ,...(Number.isSafeInteger(input.legendaryActionsMax)&&input.legendaryActionsMax>=0?{legendaryActionsMax:input.legendaryActionsMax}:{}),...(input.infernalStoryLock===true?{infernalStoryLock:true}:{}),...(input.infernalSoulBlocked===true?{infernalSoulBlocked:true}:{}),...(typeof input.infernalSoulEligible==='boolean'?{infernalSoulEligible:input.infernalSoulEligible}:{}),...(typeof input.infernalExclusiveClaim==='boolean'?{infernalExclusiveClaim:input.infernalExclusiveClaim}:{}),...(typeof input.infernalSoulSubject==='string'?{infernalSoulSubject:clean(input.infernalSoulSubject,160)}:{})};
   }
 
   // Trusted, local, declarative reducers. Specifications are runtime-only; spend receipts are in the battle envelope.
@@ -660,6 +805,503 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     if(n&&c.overdraft===true){infOverdraft(s,1);n--;}
     if(n)infMP(s,-n);
   }
+
+  const legendOwner=s=>actor(s,s.legendary?.owner);
+  function legendStart(s,raw){
+    if(!raw||s.angel||s.infernal||!Number.isInteger(raw.mr)||raw.mr<1||raw.mr>5)return;
+    const a=actor(s,raw.owner);if(!a||a.side!=='party')return;
+    const mr=raw.mr,pb=int(raw.pb,customPB(a),2,6),resMax=[0,0,1,2,3,3][mr],pointMax=[0,0,0,1,2,3][mr];
+    const mpMax=int(raw.mp_max,mr+2,1,20);
+    s.legendary={owner:a.id,mr,pb,mp:int(raw.mp,0,0,mpMax),mp_max:mpMax,resistance_left:int(raw.resistance_left,resMax,0,resMax),legendary_points:int(raw.legendary_points,pointMax,0,pointMax),pointMax,lastHero:null,lastBreak:null,long_rest_locks:{legendary_surge:mr>=5?int(raw.long_rest_locks?.legendary_surge,1,0,1):0},stroke_of_luck_left:int(raw.stroke_of_luck_left,0,0,2),stroke_of_luck_used:int(raw.stroke_of_luck_used,0,0,2),heroPolicy:'ask',resistancePolicy:'ask',parryPolicy:'ask'};
+    a.resources.legendary_mp=s.legendary.mp;
+    if(mr>=5)a.skills.push('legendary_surge');
+  }
+  function legendMP(s,n){const z=s.legendary,a=legendOwner(s),old=z.mp;z.mp=Math.max(0,Math.min(z.mp_max,z.mp+n));a.resources.legendary_mp=z.mp;change(s,a,'resources.legendary_mp',old,z.mp);}
+  class LegendaryOffer extends Error{constructor(details){super('Legendary decision');this.details=details;}}
+  function legendOffer(s,a,kind,details={}){const replay=s._guardianReplay;if(!replay)return false;if(replay.index<replay.choices.length)return replay.choices[replay.index++]===true;throw new LegendaryOffer({kind,actor:a.id,target:a.id,...details});}
+  function legendRoll(s,a,r,dc,kind,mod,adv,blessed){
+    const z=s.legendary;if(!z||z.owner!==a.id||z.mp<1||z.lastHero===s.seqTurn||z.heroPolicy==='off'||r.total>=dc)return;
+    if(kind==='attack'&&r.natural===20)return;
+    const policy=z.heroPolicy==='ask'?(r.total+z.pb>=dc&&!(kind==='attack'&&r.natural===1)?'bonus':'reroll'):z.heroPolicy;
+    if(policy==='bonus'&&(kind==='attack'&&r.natural===1||r.total+z.pb<dc))return;
+    if(z.heroPolicy==='ask'&&!legendOffer(s,a,'legendary_hero',{mode:policy,total:r.total,dc}))return;
+    legendMP(s,-1);z.lastHero=s.seqTurn;
+    if(policy==='reroll'){const retry=d20(s,mod,a.name+' 英雄重投',adv,blessed,a.id);if(retry.total>r.total){r.total=retry.total;r.natural=retry.natural;}else if(retry.total===r.total&&retry.natural>r.natural)r.natural=retry.natural;}
+    else r.total+=z.pb;
+    say(s,a.name+' 英雄点：'+r.total+'/'+dc);
+  }
+  function legendSkill(s,a,c,id){
+    const z=s.legendary;assert(z?.owner===a.id&&z.mr===5&&z.mp>=3&&z.long_rest_locks.legendary_surge>0,'传奇浪潮不可用');
+    assert(id==='legendary_surge'&&standing(a),'当前无法行动');assert(c.controlSource!=='auto','传奇浪潮须玩家明确授权');
+    z.long_rest_locks.legendary_surge=0;legendMP(s,-3);a.economy.action++;a.effects=a.effects.filter(e=>!['stunned','paralyzed','restrained','commanded','frightened','charmed'].includes(e.kind));addEffect(a,'legendary_surge',1,a,null,a);say(s,a.name+' 传奇浪潮：额外动作');
+    const targets=Array.isArray(c.targets)?c.targets:[];if(targets.length&&targets[0]!==a.id){const t=actor(s,targets[0]);assert(t?.side!==a.side&&alive(t),'非法目标');if(t.legendaryResistance>0){const old=t.legendaryResistance;t.legendaryResistance--;change(s,t,'legendaryResistance',old,t.legendaryResistance);}}
+  }
+
+  const wildOfferLabels={wild_oath_transfer:'同心誓言·转移伤害',wild_oath_rescue:'同心誓言·保留1HP',wild_tailwind:'顺风·重掷取低',wild_steal:'窃名',wild_steal_reaction:'窃名·反应',wild_bounce:'流光弹射',wild_push:'天灾·强制推开',wild_concentration:'天灾·专注反噬',wild_blossom:'复生',wild_partner_guard:'伙伴守护',wild_partner_swap:'伙伴换位',wild_partner_reroll:'伙伴重掷',wild_partner_extra:'伙伴追击',wild_law_reaction:'荒野律令·反应',wild_legendary_freeze:'冬季·冻结传奇动作'};
+  const wildNames={spring:'春',summer:'夏',autumn:'秋',winter:'冬'};
+  const wildElements=['acid','cold','fire','lightning','thunder'];
+  const wildControl=['restrained','prone','stunned','paralyzed','frightened','charmed','commanded','blinded','incapacitated','controlled','wild_no_reaction','wild_winter_fear','wild_nameless'];
+  const wildOwner=s=>actor(s,s.wilderness?.owner);
+  const wildHas=(s,id)=>!!s.wilderness?.powers.includes(id);
+  const wildActive=s=>s.wilderness?.active??[];
+  const wildIn=(s,t,season)=>!!t&&!!wildOwner(s)&&wildActive(s).length>0&&(!season||wildActive(s).includes(season))&&dist(wildOwner(s),t)<=(s.wilderness.mr===5?60:30);
+  const wildFriendly=(s,t)=>t?.side===wildOwner(s)?.side;
+  function wildOnce(s,id,scope='turn'){
+    const z=s.wilderness;if(!z)return false;
+    const k=scope+':'+id,v=scope==='round'?s.round:s.seqTurn;
+    if(z.once[k]===v)return false;z.once[k]=v;return true;
+  }
+  const wildCan=(s,id,scope='turn')=>s.wilderness&&s.wilderness.once[scope+':'+id]!== (scope==='round'?s.round:s.seqTurn);
+  function wildMP(s,n){const z=s.wilderness,a=wildOwner(s),old=z.mp;assert(old+n>=0,'神话之力不足');z.mp=clamp(old+n,0,z.mp_max);a.resources.wild_mp=z.mp;change(s,a,'resources.wild_mp',old,z.mp);}
+  class WildOffer extends Error{constructor(details){super('原初荒野待选择');this.details=details;}}
+  function wildOffer(s,kind,target,details={}){const replay=s._guardianReplay;if(!replay)return false;if(replay.index<replay.choices.length){const choice=replay.choices[replay.index++];return choice===true||choice?.use===true;}throw new WildOffer({kind,actor:wildOwner(s).id,target:target?.id,...details});}
+  function wildChoose(s,kind,targets){const replay=s._guardianReplay;if(!targets.length||!replay)return null;if(replay.index<replay.choices.length){const ch=replay.choices[replay.index++];if(ch!==true&&ch?.use!==true)return null;return targets.find(t=>t.id===ch?.target)??targets[0];}throw new WildOffer({kind,actor:wildOwner(s).id,target:targets[0].id,targets:targets.map(t=>t.id),choiceLabels:Object.fromEntries(targets.map(t=>[t.id,t.name]))});}
+  function wildStart(s,raw){
+    if(!raw||s.angel||s.infernal||s.legendary||!Number.isInteger(raw.mr)||raw.mr<1||raw.mr>5)return;
+    const a=actor(s,raw.owner);if(!a||a.side!=='party')return;
+    const mr=raw.mr,pb=int(raw.pb,customPB(a),2,6),powerSet=['bounce','tailwind','abundance','oath','oak','catastrophe','wildshape','hunt','steal_name','wind'];
+    const powers=[...new Set(raw.equipped??raw.powers??[])].filter(x=>powerSet.includes(x)).slice(0,[0,0,2,2,3,4][mr]);
+    const seasons=mr>=2?Object.keys(wildNames):[...new Set(raw.unlocked??raw.seasons??[])].filter(x=>own(wildNames,x)).slice(0,2);
+    const primary=seasons.includes(raw.primary??raw.seasons?.[0])?(raw.primary??raw.seasons?.[0]):seasons[0];
+    const secondary=mr>=4&&raw.fracture!==2?seasons.find(x=>x!==primary&&x===(raw.secondary??raw.seasons?.[1])):null;
+    const mpMax=mr+2,rest=raw.long_rest_locks??raw.rest??{},caps=raw.resourceCaps??{};
+    s.wilderness={owner:a.id,mr,pb,mp:int(raw.mp,0,0,mpMax),mp_max:mpMax,dc:Math.min(35,Math.max(...Object.values(a.spellDCBySkill??{}),a.spellDC,8+pb+Math.max(...Object.values(a.abilities)))+(mr>=4?2:mr>=2?1:0)),attack:int(raw.attack,pb+Math.max(...Object.values(a.abilities)),-40,40),seasons,primary,secondary,powers,fracture:int(raw.fracture,0,0,2),rest:{...rest,abundance:int(rest.abundance,mr>=5?2:1,0,mr>=5?2:1),oath:int(rest.oath,mr>=4?3:2,0,mr>=4?3:2),miracle:int(rest.miracle,1,0,1)},active:[],once:{},freeStep:true,allUsed:false,huntStep:false,blossomUsed:false,blossom:null,ultimate:null,laws:{},caps:Object.fromEntries(s.actors.map(t=>[t.id,{...t.resources,...caps[t.id],...t.resourceMax}])),partner:raw.partner??null};
+    const z=s.wilderness;a.resources.wild_mp=z.mp;
+    if(mr===5){a.wildFey=true;a.creatureType='fey';if(!a.immunities.includes('poison'))a.immunities.push('poison');a.effects=a.effects.filter(e=>!['charmed','frightened','poisoned','diseased'].includes(e.kind));}
+    if(wildHas(s,'oak')){a.wildOak=true;a.effects=a.effects.filter(e=>!['prone','restrained'].includes(e.kind));}
+    if(wildHas(s,'wind')){a.wildWind=true;a.speed+=15;a.effects=a.effects.filter(e=>!['paralyzed','grappled','slowed'].includes(e.kind));}
+    a.skills.push(...Object.keys(wildSpecs).filter(id=>wildSkillEnabled(s,id)));
+  }
+  function wildSkillEnabled(s,id){
+    const z=s.wilderness,m=/^wild_(?:field|step|both)_([a-z]+)(?:_([a-z]+))?$/.exec(id);
+    if(m){if(!z.seasons.includes(m[1]))return false;if(m[2])return z.seasons.includes(m[2])&&m[1]!==m[2]&&z.mr>=4&&z.fracture<2;return true;}
+    if(id==='wild_off')return true;if(id==='wild_all')return z.mr===5&&z.fracture<2;
+    if(id==='wild_bounty')return wildHas(s,'abundance');
+    if(id==='wild_mark'||id.startsWith('wild_form_'))return wildHas(s,'wildshape');
+    if(id.startsWith('wild_law_'))return z.mr>=3;
+    if(id==='wild_miracle_life'||id==='wild_miracle_hunt'||id==='wild_miracle_end')return z.mr===5&&z.fracture<2;
+    if(id==='wild_storm'||id==='wild_dispel')return z.mr===5&&id==='wild_storm'||z.mr>=3&&id==='wild_dispel';
+    return false;
+  }
+  function wildTemp(s,a,n){const old=a.tempHp;a.tempHp=Math.max(old,n);change(s,a,'tempHp',old,a.tempHp);}
+  function wildSync(s){
+    if(!s.wilderness)return;
+    const z=s.wilderness,o=wildOwner(s);
+    for(const t of s.actors){
+      const winter=!wildFriendly(s,t)&&wildIn(s,t,'winter');
+      const old=!!t.wildWinter;t.wildWinter=winter;
+      if(winter&&!old&&current(s)?.id===t.id)t.economy.move=Math.min(t.economy.move,Math.floor(effectiveSpeed(t)/10)*5);
+    }
+  }
+  function wildNoReaction(s,t){return !!(effect(t,'wild_partner_no_reaction')||t.wildWinter||effect(t,'wild_no_reaction')||effect(t,'wild_nameless'));}
+  function wildMoveCost(s,a,p){if(s.dragon)return dgMoveCost(s,a,p);if(!s.wilderness||wildFriendly(s,a)||a.wildWind||!wildActive(s).includes('spring')||!wildOwner(s)?.cell)return 5;return feet(p,wildOwner(s).cell)<=(s.wilderness.mr===5?60:30)?10:5;}
+  function wildField(s,list){const z=s.wilderness;if(z.allUntil!=null){z.original=[...list];}else z.active=[...list];wildSync(s);}
+  function wildStep(s,a,c,land,free=false){
+    const z=s.wilderness;
+    assert(s.grid&&inside(s,c.cell)&&!blocked(s,c.cell,a.id)&&!eq(a.cell,c.cell)&&feet(a.cell,c.cell)<=30&&sight(s,a.cell,c.cell),'请选择30尺内可见的空格');
+    if(!free){if(!z.freeStep)wildMP(s,-1);z.freeStep=false;}
+    const before=a.cell;a.cell={...c.cell};a.position=c.cell.x*5;change(s,a,'cell',before,a.cell);wildSync(s);zoneMoved(s,a,before);
+    say(s,a.name+' 荒野步：'+land.map(x=>wildNames[x]).join('/'));
+    const foes=s.actors.filter(t=>alive(t)&&!wildFriendly(s,t)&&dist(a,t)<=10), allies=s.actors.filter(t=>alive(t)&&wildFriendly(s,t)&&dist(a,t)<=10);
+    for(const season of land){
+      if(season==='spring'){const t=allies.find(t=>c.targets?.includes(t.id))??allies.slice().sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp)[0];if(t){const e=t.effects.find(e=>['restrained','grappled','slowed','speed_bonus','wild_nameless'].includes(e.kind)&&(e.kind!=='speed_bonus'||e.amount<0));if(e)t.effects=t.effects.filter(x=>x!==e);wildTemp(s,t,2*z.pb);}}
+      if(season==='summer')for(const t of foes){wildDamage(s,t,roll(s,z.pb+'d6','夏季荒野步'),c.damageType==='fire'?'fire':'lightning');if(standing(t))applyEffect(s,a,[t],{kind:'move',direction:'away',distance:10});}
+      if(season==='autumn')for(const t of [...foes.filter(x=>c.targets?.includes(x.id)),...foes.filter(x=>!c.targets?.includes(x.id))].slice(0,2))if(!save(s,t,'wis',z.dc,null,0,a,'charmed'))addEffect(t,c.choice==='charm'?'charmed':'wild_no_reaction',1,a,null,a);
+      if(season==='winter'){const t=foes.find(t=>c.targets?.includes(t.id))??foes[0];if(t&&!save(s,t,'con',z.dc,null,0,a)){addEffect(t,'wild_winter_fear',1,a,null,a);}}
+    }
+    for(const h of s.grid.hazards.filter(q=>eq(q,a.cell))){if(!wildHazard(s,a,h)&&h.damage)damage(s,a,h.damage,h.damageType);}
+  }
+  function wildDamage(s,t,n,type,ultimate=false,src=wildOwner(s)?.id){
+
+    const z=s.wilderness;if(!z)return damage(s,t,n,type,false,src);z.recursion=(z.recursion||0)+1;try{return damages(s,t,[{amount:n,type,wildUltimate:ultimate,wildOrigin:true}],false,src);}finally{z.recursion--;}
+  }
+  function wildPen(s,src,type,origin){const z=s.wilderness,a=wildOwner(s);if(!z||src!==a?.id)return 0;return z.mr>=3&&wildIn(s,a)&&(wildElements.includes(type)||origin&&type==='psychic')||wildHas(s,'catastrophe')&&wildElements.includes(type)?z.mr>=4?2:1:0;}
+  function wildHazard(s,a,h){return wildFriendly(s,a)&&wildIn(s,a,'autumn')&&['poison','necrotic'].includes(rawType(h.damageType))&&h.divine!==true;}
+  function wildBeforeDamage(s,a,items,adjusted,src){if(!s.wilderness)return adjusted;const z=s.wilderness,o=wildOwner(s);
+    if(a.id===o.id&&wildHas(s,'oak')&&wildIn(s,a)){const eligible=items.some(x=>x.value>0&&(z.mr>=4||['bludgeoning','piercing','slashing'].includes(x.type)));if(eligible){adjusted=Math.max(0,adjusted-z.pb);say(s,'古橡护甲减伤 '+z.pb);}}
+    return adjusted;
+  }
+  function wildFatal(s,a,adjusted,src){const z=s.wilderness,o=wildOwner(s);if(!z||!wildHas(s,'oath')||a.id===o.id||!standing(o)||!wildFriendly(s,a)||dist(o,a)>30||a.hp<=0||adjusted<a.hp+a.tempHp||z.transferring)return null;
+    const transfer=z.mr===5&&wildOffer(s,'wild_oath_transfer',a,{amount:adjusted});
+    if(transfer){z.transferring=true;try{wildDamage(s,o,adjusted,'force',true,src);}finally{z.transferring=false;}say(s,'同心誓言 · 主人承担该次最终伤害');return 0;}
+    if(z.rest.oath>0&&wildOffer(s,'wild_oath_rescue',a,{amount:adjusted})){z.rest.oath--;hitMetric(s,o.id,'rescues',1);say(s,'同心誓言 · 保留1HP');return Math.max(0,a.hp+a.tempHp-1);}
+    return null;
+  }
+  function wildDeath(s,a,old,src){
+    const z=s.wilderness,o=wildOwner(s);if(!z||a.status!=='dead'||old==='dead')return;
+    if(wildFriendly(s,a)&&z.mr===5&&wildIn(s,a,'spring')&&!z.blossomUsed&&a.wildSoulFree!==false&&a.wildWilling!==false){
+      z.blossomUsed=true;z.blossom={id:a.id,round:s.round+1};say(s,'春季花苞：下一轮可复生 '+a.name);
+    }
+    if(!wildFriendly(s,a)&&wildHas(s,'hunt')&&(src===o.id||src===z.partner?.id)&&!z.huntLanding&&wildOnce(s,'hunt-kill:'+s.seq,'action')){
+      wildTemp(s,o,2*z.pb);z.huntStep=true;say(s,'荒野狂猎：获得一次免费荒野步');}
+  }
+  function wildAfterDamage(s,t,items,src){
+    const z=s.wilderness,a=actor(s,src);if(!z||z.recursion||!a||!wildFriendly(s,a)||!wildIn(s,a,'summer')||z.mr<3||!items.some(x=>wildElements.includes(x.type)&&x.value>0)||!wildOnce(s,'summer-lightning','round'))return;
+    const other=s.actors.find(x=>x.id!==t.id&&!wildFriendly(s,x)&&alive(x)&&wildIn(s,x,'summer'))??(alive(t)?t:null);if(other)wildDamage(s,other,roll(s,z.pb+'d6','夏季雷暴'),'lightning');
+  }
+  function wildAttackAdv(s,a,t){const z=s.wilderness;if(!z||a.id!==z.owner||!wildHas(s,'wildshape'))return false;return t.hp<=t.maxHp/2||z.mark===t.id||z.form==='wolf'&&s.actors.some(x=>x.id!==a.id&&wildFriendly(s,x)&&standing(x)&&dist(x,t)<=5);}
+  function wildAttackDis(s,a,t,weapon,w){return wildIn(s,a,'summer')&&!wildFriendly(s,a)&&(weapon==='ranged'||weapon==='spell'&&w.range>5)||t.id===s.wilderness?.owner&&wildHas(s,'wind')&&(weapon==='ranged'||weapon==='spell')||effect(a,'wild_winter_fear');}
+  function wildCritical(s,a,t,r){return !!(wildFriendly(s,a)&&wildIn(s,t,'winter')&&!wildFriendly(s,t)&&t.effects.some(e=>wildControl.includes(e.kind))&&r.natural===19);}
+  function wildTailwind(s,a,t,r,mod,adv,dc,mode){
+    const z=s.wilderness,o=wildOwner(s);if(!z||!wildHas(s,'tailwind')||!standing(o)||!wildCan(s,'tailwind')||!t||wildFriendly(s,a))return;
+    const protectedTarget=mode==='attack'?(t.id===o.id||z.mr>=3&&wildFriendly(s,t)&&dist(o,t)<=30):t.id===o.id;
+    if(!protectedTarget||r.total<dc&&!(mode==='attack'&&r.natural===20)||mode==='attack'&&r.natural===1)return;
+    if(wildOffer(s,'wild_tailwind',t,{total:r.total,dc})){wildOnce(s,'tailwind');const q=d20(s,mod,a.name+' 顺风重掷',adv,effect(a,'bless'),a.id);if(q.total<r.total||q.total===r.total&&q.natural<r.natural){r.total=q.total;r.natural=q.natural;}say(s,'顺风：重掷取低 '+r.total);}
+  }
+  function wildLR(s,t){const z=s.wilderness;if(z?.mr>=4&&wildIn(s,t)&&!wildFriendly(s,t)){addEffect(t,'wild_nameless',1,wildOwner(s),null,wildOwner(s));addEffect(t,'save_bonus',1,wildOwner(s),null,wildOwner(s),{amount:-2});t.economy.move=0;wildMP(s,1);say(s,'失去名字：真实消耗传奇抗性，恢复1 MP');}}
+  function wildOnHit(s,a,t,p,packets){
+    const z=s.wilderness;if(!z||!wildFriendly(s,a)||wildFriendly(s,t)||z.recursion)return;
+    if(a.id===z.owner){
+      if(wildHas(s,'wildshape')&&wildOnce(s,'wildshape-hit'))packets.push({value:z.pb,type:packets[0].type});
+      if(wildHas(s,'hunt')&&(t.effects.some(e=>['frightened','charmed','restrained'].includes(e.kind))||!s.actors.some(x=>x.id!==t.id&&x.side===t.side&&alive(x)&&dist(x,t)<=10))&&wildOnce(s,'hunt-hit'))packets.push({value:roll(s,z.pb+'d6','荒野狂猎',p.natural===20),type:packets[0].type});
+      if(wildHas(s,'steal_name')&&wildCan(s,'steal')&&wildOffer(s,'wild_steal',t)){wildOnce(s,'steal');wildSteal(s,t);}
+    }
+    if(wildIn(s,t,'spring')&&wildOnce(s,'spring-hit:'+t.id,'round')&&!save(s,t,'str',z.dc,null,0,wildOwner(s),'restrained'))addEffect(t,'restrained',1,wildOwner(s),null,wildOwner(s));
+    if(current(s)?.id===a.id&&wildIn(s,a,'summer')&&wildOnce(s,'summer-hit:'+a.id)){
+      packets.push({value:z.pb,type:'fire'});
+      for(const q of s.actors.filter(q=>q.id!==t.id&&alive(q)&&!wildFriendly(s,q)&&dist(t,q)<=5))wildDamage(s,q,z.pb,'fire',false,a.id);
+    }
+  }
+  function wildPostHit(s,a,t,p,packets){
+    const z=s.wilderness;if(!z||a.id!==z.owner||z.recursion)return;
+    if(!p.profile&&wildHas(s,'bounce')&&wildCan(s,'bounce')){const candidates=s.actors.filter(x=>x.id!==t.id&&!wildFriendly(s,x)&&alive(x)&&dist(t,x)<=30&&sight(s,t.cell,x.cell)).sort((x,y)=>x.hp-y.hp),q=wildChoose(s,'wild_bounce',candidates);if(q){wildOnce(s,'bounce');const list=packets.map(x=>({amount:x.value,type:x.type}));list.push({amount:z.pb,type:packets[0].type});z.recursion=(z.recursion||0)+1;try{damages(s,q,list,false,a.id);}finally{z.recursion--;}}}
+    if(wildHas(s,'catastrophe')&&standing(t)&&wildCan(s,'catastrophe')&&wildOffer(s,'wild_push',t)){wildOnce(s,'catastrophe');applyEffect(s,a,[t],{kind:'move',direction:'away',distance:15});}
+  }
+  function wildSteal(s,t){const z=s.wilderness,o=wildOwner(s);if(save(s,t,'cha',z.dc,null,0,o))return;
+    addEffect(t,'wild_silenced',2,o,null,o);
+    const buff=t.effects.find(e=>['ac_bonus','attack_bonus','speed_bonus','save_bonus','bless','shield','invisible'].includes(e.kind)&&!e.permanent&&(e.amount??1)>0&&e.concentration==null);
+    if(buff){t.effects=t.effects.filter(e=>e!==buff);const stolen={...buff,wildStolen:true,wildReturn:t.id,wildOriginal:buff,source:o.id,anchor:o.id,expires:o.turns+2};o.effects.push(stolen);(z.stolenBuffs??=[]).push({target:t.id,original:copy(buff),until:o.turns+2});say(s,'窃名：夺取 '+buff.kind);}
+    else {const res=t.resistances.find(x=>!o.resistances.includes(x));if(res){t.resistances=t.resistances.filter(x=>x!==res);o.resistances.push(res);(z.stolen??=[]).push({target:t.id,type:res,until:o.turns+2});say(s,'窃名：夺取 '+TYPE_LABEL[res]+'抗性');}}
+  }
+  function wildConcentration(s,a,focus){
+    const z=s.wilderness,o=wildOwner(s);if(!z||wildFriendly(s,a)||!wildIn(s,a))return;
+    if(z.mr===5&&wildIn(s,a,'autumn')&&wildOnce(s,'autumn-reward','round')){const cap=z.pb,ally=s.actors.filter(x=>wildFriendly(s,x)&&alive(x)).find(x=>wildMissing(s,x).some(k=>Number(k.slice(4))<=cap));if(ally){const key=wildMissing(s,ally).filter(x=>Number(x.slice(4))<=cap).sort((x,y)=>+y.slice(4)-+x.slice(4))[0];wildRestore(s,ally,key,1);say(s,'秋季资源回收');}}
+
+    if(wildHas(s,'catastrophe')&&wildCan(s,'catastrophe')&&wildOffer(s,'wild_concentration',a)){wildOnce(s,'catastrophe');for(const t of s.actors.filter(t=>alive(t)&&!wildFriendly(s,t)&&dist(a,t)<=15))wildDamage(s,t,roll(s,z.pb+'d6','天灾·专注反噬'),'thunder');}
+  }
+  function wildMissing(s,a){return Object.keys(s.wilderness.caps[a.id]??{}).filter(k=>/^slot[1-9]$/.test(k)&&a.resources[k]<(s.wilderness.caps[a.id][k]??0));}
+  function wildRestore(s,a,k,n){const cap=s.wilderness.caps[a.id]?.[k];if(!Number.isInteger(cap)||!own(a.resources,k))return 0;const old=a.resources[k];a.resources[k]=Math.min(cap,old+n);change(s,a,'resources.'+k,old,a.resources[k]);if(old!==a.resources[k])say(s,a.name+'恢复'+k+' ×'+(a.resources[k]-old));return a.resources[k]-old;}
+  const wildShort=['action_surge','second_wind','bardic_inspiration','ki','leadership','superiority_dice','channel_divinity','wild_shape','pact_slot'];
+  function wildBounty(s,c){const z=s.wilderness;
+    for(const a of s.actors.filter(a=>wildFriendly(s,a)&&alive(a))){
+      const e=a.effects.find(e=>e.kind==='exhausted');if(e)a.effects=a.effects.filter(x=>x!==e);
+      const choice=c?.recovery?.[a.id],budget=[0,0,4,7,10,14][z.mr],cap=[0,0,2,4,6,9][z.mr];let remain=budget;
+      if(choice?.type==='resource'||!choice&&wildMissing(s,a).length===0){const k=choice?.key??wildShort.find(k=>own(a.resources,k)&&a.resources[k]<(z.caps[a.id]?.[k]??0));if(k&&wildShort.includes(k))wildRestore(s,a,k,['ki','sorcery_points'].includes(k)?z.pb:999);else if(k&&['rage','sorcery_points'].includes(k))wildRestore(s,a,k,k==='rage'?1:z.pb);}
+      else if(choice?.distribution){for(const [k,wanted] of Object.entries(choice.distribution)){const rank=+String(k).slice(4);if(!/^slot[1-9]$/.test(k)||rank>cap)continue;for(let i=0;i<int(wanted,0,0,14)&&rank<=remain;i++){if(!wildRestore(s,a,k,1))break;remain-=rank;}}}else {const keys=choice?.keys??wildMissing(s,a).sort((x,y)=>+y.slice(4)-+x.slice(4));for(const k of keys){const rank=+String(k).slice(4);if(!/^slot[1-9]$/.test(k)||rank>cap)continue;while(rank<=remain&&wildRestore(s,a,k,1))remain-=rank;}}
+    }
+  }
+  function wildTurnStart(s,a){
+    const z=s.wilderness,o=wildOwner(s);if(!z)return;
+    if(a.id===o.id){for(const entry of (z.stolenBuffs??[]).filter(x=>x.until<=o.turns)){const t=actor(s,entry.target),old=entry.original;if(alive(t)&&old&&(old.expires==null||old.expires>(actor(s,old.anchor)?.turns??t.turns)))t.effects.push(old);}z.stolenBuffs=(z.stolenBuffs??[]).filter(x=>x.until>o.turns);}
+    if(a.id===o.id){for(const row of (z.stolen??[]).filter(x=>x.until<=o.turns)){o.resistances=o.resistances.filter(x=>x!==row.type);const t=actor(s,row.target);if(t&&!t.resistances.includes(row.type))t.resistances.push(row.type);}z.stolen=(z.stolen??[]).filter(x=>x.until>o.turns);}
+    wildSync(s);if(a.wildWinter)a.economy.move=Math.floor(effectiveSpeed(a)/10)*5;if(effect(a,'wild_nameless'))a.economy.move=0;
+    if(z.blossom&&z.blossom.round<=s.round){const t=actor(s,z.blossom.id);if(t?.status==='dead'&&wildOffer(s,'wild_blossom',t)){const before=t.hp;t.hp=Math.ceil(t.maxHp/2);setStatus(s,t,'standing');t.deathFailure=0;t.deathSuccess=0;change(s,t,'hp',before,t.hp);say(s,'春季花苞：'+t.name+'复生');}z.blossom=null;}
+    if(z.mr>=3&&wildFriendly(s,a)&&wildIn(s,a,'spring')&&alive(a)){if(a.status==='down')setStatus(s,a,'stable');heal(s,a,z.pb,o.id);}
+    if(wildHas(s,'oak')&&a.id===o.id&&wildIn(s,a)&&a.hp<a.maxHp/2)heal(s,a,z.pb,o.id);
+    if(z.ultimate==='life'&&wildFriendly(s,a)&&alive(a)&&dist(a,o)<=60)heal(s,a,2*z.pb,o.id);
+    if(a.id===o.id){z.stormReady=z.mr===5&&wildIn(s,o,'summer');z.dispelReady=z.mr>=3&&wildIn(s,o,'autumn');}
+  }
+  function wildTurnEnd(s,a){
+    const z=s.wilderness,o=wildOwner(s);if(!z||a.id!==o.id)return;
+    if(z.ultimate==='hunt')for(const t of s.actors.filter(t=>alive(t)&&!wildFriendly(s,t)&&dist(o,t)<=60).slice(0,z.pb)){
+      const r=d20(s,z.attack,'狂猎军团攻击 '+t.name);if(r.natural===20||r.natural!==1&&r.total>=effectiveAC(t))wildDamage(s,t,roll(s,'3d8+'+z.pb,'狂猎军团命中',r.natural===20),'cold');}
+    if(z.huntStep){z.huntStep=false;say(s,'未使用的狂猎奖励步结束');}if(z.allUntil!=null&&o.turns>=z.allUntil){z.active=z.original??[];delete z.allUntil;delete z.original;wildSync(s);}
+  }
+  function wildLawViolation(s,row,kind,targets){if(!row)return false;return row.kind==='harm'&&kind==='attack'&&targets.some(t=>t.id===row.target)||row.kind==='leave'&&kind==='teleport'||row.kind==='challenge'&&kind==='attack'&&targets.some(t=>wildFriendly(s,t)&&t.id!==s.wilderness.owner);}
+  function wildLawDeclare(s,a,kind,targets,row,c){const z=s.wilderness,o=wildOwner(s);if(!z||z.mr<3||wildFriendly(s,a)||!standing(o)||o.economy.reaction<1||wildNoReaction(s,o)||z.mp<1||dist(o,a)>60||!sight(s,o.cell,a.cell))return targets;const labels=[{id:'challenge',name:'只许向我挑战'},{id:'leave',name:'不得以魔法离开此地'},...s.actors.filter(t=>alive(t)&&wildFriendly(s,t)).map(t=>({id:'harm:'+t.id,name:'不得伤害 '+t.name}))];const choice=wildChoose(s,'wild_law_reaction',labels);if(!choice)return targets;spend(s,o,'reaction');wildMP(s,-1);if(save(s,a,'wis',z.dc,null,0,o))return targets;const [rule,...ref]=choice.id.split(':'),law={kind:rule,target:ref.join(':'),expires:o.turns+2};z.laws[a.id]=law;say(s,'荒野律令 · '+choice.name);if(!wildLawViolation(s,law,kind,targets))return targets;if(c.controlSource==='auto'&&kind==='attack'&&targets.length===1&&row?.targets){const alternatives=row.targets.map(id=>actor(s,id)).filter(t=>alive(t)&&!wildLawViolation(s,law,kind,[t])&&t.side!==a.side);if(alternatives.length){say(s,a.name+'改选符合律令的目标 '+alternatives[0].name);return [alternatives[0]];}}say(s,a.name+'选择继续原行动；按实际违令结果结算');return targets;}
+  function wildLawQueue(s,a,kind,targets){if(s.wilderness?.laws[a.id]){(s.wildLawPending??=[]).push({id:a.id,kind,targets:targets.map(t=>t.id),token:s.seq});}}
+  function wildLawFlush(s){if(!s.wildLawPending?.length)return;const queue=s.wildLawPending;delete s.wildLawPending;for(const pending of queue){const a=actor(s,pending.id);if(a)wildLawCheck(s,a,pending.kind,pending.targets.map(id=>actor(s,id)).filter(Boolean),pending.token);}}
+  function wildLegendaryAction(s,c){const a=actor(s,c.legendaryActor??c.actor),cost=c.legendaryCost,rulingSpec=normalizeRuling({...c.ruling,cost:null});assert(a?.side==='enemy'&&standing(a)&&Number.isInteger(cost)&&cost>0&&Number.isInteger(a.legendaryActions)&&a.legendaryActions>=cost,'无有效传奇动作点数或合法敌人');assert(c.phaseTransition!==true,'阶段转换不能作为传奇动作声明');assert((c.targets??[]).every(id=>alive(actor(s,id))),'传奇动作目标不合法');const before=a.legendaryActions;a.legendaryActions-=cost;change(s,a,'legendaryActions',before,a.legendaryActions);say(s,a.name+'声明传奇动作 · '+rulingSpec.label+'（'+cost+'点）');if(s.wilderness?.mr===5&&wildIn(s,a,'winter')&&wildCan(s,'winter-legendary','round')&&wildOffer(s,'wild_legendary_freeze',a,{amount:cost})){wildOnce(s,'winter-legendary','round');say(s,'冬季荒野：已声明传奇动作被冻结，点数照耗');return;}let targets=(c.targets??[]).map(id=>actor(s,id));const kind=rulingSpec.effects.some(e=>e.kind==='damage')?'attack':'other';targets=wildLawDeclare(s,a,kind,targets,null,c);wildLawQueue(s,a,kind,targets);ruling(s,a,{...c,targets:targets.map(t=>t.id),ruling:{...c.ruling,cost:null,resource:null}});}
+  function wildLawCheck(s,a,kind,targets=[],token=s.seq){
+    const z=s.wilderness,row=z?.laws[a.id];if(!row||!alive(a)||wildFriendly(s,a)||wildOwner(s).turns>=row.expires)return;
+    const violation=wildLawViolation(s,row,kind,targets);
+    if(violation&&row.last!==token){row.last=token;wildDamage(s,a,roll(s,z.pb+'d8','荒野律令'),'psychic');if(alive(a))addEffect(a,'wild_no_reaction',Math.max(1,row.expires-wildOwner(s).turns),wildOwner(s),null,wildOwner(s));}
+  }
+  function wildRows(s,a,id,spec){
+    const z=s.wilderness;if(z?.owner!==a.id||!wildSkillEnabled(s,id))return null;
+    let reason=!available(s,a)?'当前不能行动':'', targets=[a.id],maxTargets=1,minTargets=1;
+    const step=id.startsWith('wild_step_')||id.startsWith('wild_both_'), field=id.startsWith('wild_field_')||id.startsWith('wild_both_'), cost=step&&z.huntStep&&!field?null:spec.cost;
+    if(cost!=='free'&&cost&&!a.economy[cost])reason='动作已用尽';
+    if(step){const pick=id.split('_').slice(2);if(!field&&z.allUntil==null&&(pick.length>1||pick[0]!==z.primary))reason='单独荒野步使用当前主季';if(!field&&z.allUntil!=null&&pick.length!==2)reason='四季齐至时须选择两种落地效果';minTargets=0;targets=[];if(!s.grid)reason='棋盘专用';if((field||!z.huntStep)&&!z.freeStep&&z.mp<1)reason='神话之力不足';}
+    if(id==='wild_bounty'&&(!z.rest.abundance||z.mp<2))reason='长休次数或神话之力不足';
+    if(id.startsWith('wild_law_')||id==='wild_mark'||id==='wild_dispel'||id==='wild_miracle_hunt')targets=s.actors.filter(t=>alive(t)&&!wildFriendly(s,t)&&dist(a,t)<=60&&sight(s,a.cell,t.cell)).map(t=>t.id);
+    if(id==='wild_law_harm'){targets=s.actors.filter(t=>alive(t)&&dist(a,t)<=60&&sight(s,a.cell,t.cell)).map(t=>t.id);maxTargets=2;minTargets=2;}
+    if(id.startsWith('wild_law_')&&z.mp<1)reason='神话之力不足';
+    if(id==='wild_mark'&&!wildCan(s,'mark'))reason='本回合已标记';
+    if(id==='wild_all'&&z.allUsed)reason='本战已使用';
+    if(id==='wild_dispel'&&(!z.dispelReady||!wildIn(s,a,'autumn')))reason='本回合不可用';
+    if(id==='wild_storm'){targets=[];minTargets=0;if(!z.stormReady||!wildIn(s,a,'summer'))reason='本回合不可用';}
+    if(id==='wild_miracle_hunt'||id==='wild_miracle_life'){if(z.mp<3||!z.rest.miracle)reason='长休次数或神话之力不足';}
+    if(id==='wild_miracle_end'&&!z.ultimate)reason='没有持续神迹';
+    return {id,label:spec.label,kind:cost||'free',targets,minTargets,maxTargets,reason};
+  }
+  function wildSkill(s,a,c,id){
+    const z=s.wilderness,spec=wildSpecs[id],row=wildRows(s,a,id,spec);assert(row&&!row.reason,row?.reason||'未拥有本道途能力');assert(c.controlSource!=='auto'||['wild_off'].includes(id)||id.startsWith('wild_field_'),'神话能力须明确授权');
+    const m=/^wild_(field|step|both)_([a-z]+)(?:_([a-z]+))?$/.exec(id);
+    if(m){const list=[m[2],m[3]].filter(Boolean),step=m[1]!=='field',field=m[1]!=='step',free=step&&!field&&z.huntStep;
+      if(step){assert(s.grid&&inside(s,c.cell)&&!blocked(s,c.cell,a.id)&&!eq(c.cell,a.cell)&&feet(a.cell,c.cell)<=30&&sight(s,a.cell,c.cell),'荒野步落点无效');}
+      if(!free)spend(s,a,'bonus');
+      if(field){z.primary=list[0];z.secondary=list[1]??null;wildField(s,list);say(s,'四季荒野：'+list.map(x=>wildNames[x]).join('/'));}
+      if(step){if(free){z.huntStep=false;z.huntLanding=true;}try{wildStep(s,a,c,z.allUntil!=null?list.slice(0,2):list.slice(0,1),free);}finally{z.huntLanding=false;}}
+      return;
+    }
+    if(id==='wild_off'){spend(s,a,'bonus');z.active=[];delete z.allUntil;wildSync(s);say(s,'收起四季荒野');return;}
+    if(id==='wild_all'){spend(s,a,'bonus');z.allUsed=true;z.original=z.active.length?[...z.active]:[z.primary,z.secondary].filter(Boolean);z.active=Object.keys(wildNames);z.allUntil=a.turns+1;wildSync(s);say(s,'四季齐至');return;}
+
+    if(id==='wild_mark'){const t=actor(s,c.targets?.[0]);assert(row.targets.includes(t?.id),'非法目标');z.mark=t.id;wildOnce(s,'mark');say(s,'标记猎物 '+t.name);return;}
+    if(id.startsWith('wild_form_')){spend(s,a,'bonus');const form=id.slice(10);if(!z.originalAttack)z.originalAttack=copy(a.attack);if(!z.originalSpeed)z.originalSpeed=a.speed;z.form=form;
+      if(form==='normal'){a.attack=copy(z.originalAttack);a.speed=z.originalSpeed;z.form=null;}else{a.attack={label:'天然攻击',dice:'2d8+'+z.pb,damageType:form==='bear'?'slashing':'piercing',bonus:z.attack,range:5};a.speed=form==='eagle'?Math.max(z.originalSpeed,60):z.originalSpeed;}say(s,'野性化身 '+form);return;}
+    if(id==='wild_bounty'){spend(s,a,'action');wildMP(s,-2);z.rest.abundance--;wildBounty(s,c);return;}
+    if(id.startsWith('wild_law_')){const t=actor(s,c.targets?.[0]),protectedA=actor(s,c.targets?.[1]);assert(t&&row.targets.includes(t.id)&&!wildFriendly(s,t)&&(!id.endsWith('harm')||protectedA&&wildFriendly(s,protectedA)),'律令对象不合法');spend(s,a,'bonus');wildMP(s,-1);if(!save(s,t,'wis',z.dc,null,0,a)){z.laws[t.id]={kind:id.slice(9),target:protectedA?.id,expires:a.turns+2};say(s,'荒野律令已生效 '+t.name);}return;}
+    if(id==='wild_storm'){assert(s.grid&&inside(s,c.cell)&&feet(a.cell,c.cell)<=60&&sight(s,a.cell,c.cell),'雷暴中心无效');z.stormReady=false;for(const t of s.actors.filter(t=>alive(t)&&!wildFriendly(s,t)&&feet(t.cell,c.cell)<=15)){const n=roll(s,z.pb+'d8','夏季雷暴');wildDamage(s,t,save(s,t,'dex',z.dc,null,0,a)?Math.floor(n/2):n,c.damageType==='fire'?'fire':'lightning');}return;}
+    if(id==='wild_dispel'){const t=actor(s,c.targets?.[0]);assert(t&&row.targets.includes(t.id)&&wildIn(s,t,'autumn'),'驱散对象无效');z.dispelReady=false;const e=t.effects.find(x=>['bless','shield','invisible','ac_bonus','attack_bonus','speed_bonus','save_bonus'].includes(x.kind)&&!x.permanent&&(x.amount??1)>0);assert(e,'没有可驱散增益');const dc=e.level?10+e.level:e.dc??10+z.pb,r=d20(s,z.attack,'秋季驱散');if(r.total>=dc){t.effects=t.effects.filter(x=>x!==e);if(e.concentration&&t.concentrating?.id===e.concentration)endConcentration(s,t);else wildConcentration(s,t,{name:e.kind});say(s,'驱散成功');}return;}
+    if(id==='wild_miracle_end'){z.ultimate=null;return;}
+    if(id==='wild_miracle_life'||id==='wild_miracle_hunt'){
+      spend(s,a,'action');wildMP(s,-3);z.rest.miracle=0;z.ultimate=id.endsWith('life')?'life':'hunt';
+      if(z.ultimate==='life'){const removed=(s.zones??[]).filter(zone=>{const src=actor(s,zone.owner);return src&&!wildFriendly(s,src)&&['undead','fiend','aberration','不死','不死生物','邪魔','异怪'].includes(src.creatureType)&&areaOrigin(s,zone)&&(!s.grid||feet(a.cell,areaOrigin(s,zone))<=60);});s.zones=(s.zones??[]).filter(zone=>!removed.includes(zone));if(removed.length)say(s,'盛夏复苏驱散敌对领域 '+removed.length+' 个');for(const t of s.actors.filter(t=>wildFriendly(s,t)&&dist(a,t)<=60&&t.status!=='retreated')){if(t.status==='dead'){if(t.wildSoulFree===false||t.wildWilling===false||!wildOffer(s,'wild_blossom',t))continue;t.hp=1;setStatus(s,t,'standing');}t.effects=t.effects.filter(e=>!wildControl.includes(e.kind)&&e.kind!=='exhausted');heal(s,t,t.maxHp,a.id);const k=wildMissing(s,t).sort((x,y)=>+y.slice(4)-+x.slice(4))[0];if(k)wildRestore(s,t,k,1);for(const k of wildShort.filter(k=>k!=='pact_slot'))wildRestore(s,t,k,999);}}
+      else{const t=actor(s,c.targets?.[0]);assert(t&&row.targets.includes(t.id),'指定敌人无效');if(t.legendaryResistance>0){const n=t.legendaryResistance;t.legendaryResistance--;change(s,t,'legendaryResistance',n,t.legendaryResistance);say(s,'凛冬狂猎直接剥除传奇抗性1层');}const cold=roll(s,z.pb+'d10','凛冬狂猎寒冷'),psychic=roll(s,z.pb+'d10','凛冬狂猎心灵');for(const e of s.actors.filter(e=>alive(e)&&!wildFriendly(s,e)&&dist(a,e)<=60)){const pass=save(s,e,'con',z.dc,null,0,a);z.recursion=(z.recursion||0)+1;try{damages(s,e,[{amount:pass?Math.floor(cold/2):cold,type:'cold',wildUltimate:true,wildOrigin:true},{amount:pass?Math.floor(psychic/2):psychic,type:'psychic',wildUltimate:true,wildOrigin:true}],false,a.id);}finally{z.recursion--;}if(!pass&&standing(e)){addEffect(e,'restrained',1,a,null,a);addEffect(e,'wild_no_reaction',1,a,null,a);}}}
+      say(s,'万灵纪元：'+(z.ultimate==='life'?'盛夏复苏':'凛冬狂猎'));return;
+    }
+  }
+
+
+
+
+  const dgRoutes={platinum:['radiant'],chromatic:['fire','lightning','poison','acid','cold'],ruby:['force','psychic']};
+  const dgGems={amethyst:['force','str',1],emerald:['psychic','int',1],crystal:['radiant','dex',3],sapphire:['thunder','con',3],topaz:['necrotic','con',3]};
+  const dgNames={radiant:'白金光耀',fire:'烈焰',lightning:'闪电',poison:'毒素',acid:'强酸',cold:'寒冰',amethyst:'紫晶',emerald:'翡翠',crystal:'水晶',sapphire:'蓝宝石',topaz:'黄玉',heal:'治疗',push:'推斥',weak:'削弱',paralyze:'麻痹'};
+  const dgOwner=s=>actor(s,s.dragon?.owner),dgAlly=(s,t)=>t?.side===dgOwner(s)?.side;
+  const dgTrait=(s,id)=>s.dragon?.lair.traits?.includes(id);
+  const dgStage=s=>['dormant','stirring','awakened','ascendant'].indexOf(s.dragon?.lair.stage);
+  const dgRadius=s=>dgStage(s)>=3?60:dgStage(s)>=2?30:0;
+  const dgIn=(s,t)=>!!(s.dragon&&t&&dgOwner(s)&&((s.dragon.lair.projection&&dgRadius(s)>0)||s.dragon.inRealLair)&&dist(dgOwner(s),t)<=(dgRadius(s)||[0,0,0,0,30,60][s.dragon.mr]));
+  const dgCan=(s,id,scope='turn')=>!!s.dragon&&s.dragon.once[scope+':'+id]!== (scope==='round'?s.round:s.seqTurn);
+  const dgOnce=(s,id,scope='turn')=>{if(!dgCan(s,id,scope))return false;s.dragon.once[scope+':'+id]=scope==='round'?s.round:s.seqTurn;return true;};
+  function dgOffer(s,kind,targets=[],details={}){const replay=s._guardianReplay;if(!replay)return null;const opts=targets.length?targets:[{id:'yes',name:'确认'}];if(replay.index<replay.choices.length){const choice=replay.choices[replay.index++];if(choice!==true&&choice?.use!==true)return null;return opts.find(t=>t.id===choice?.target)??opts[0];}
+    throw new WildOffer({kind:'wild_dragon_'+kind,actor:dgOwner(s).id,target:targets[0]?.id??dgOwner(s).id,...(targets.length?{targets:opts.map(x=>x.id),choiceLabels:Object.fromEntries(opts.map(x=>[x.id,x.name]))}:{}),...details});
+  }
+  function dgMP(s,n){const z=s.dragon,o=dgOwner(s),old=z.mp;assert(old+n>=0,'神话之力不足');z.mp=clamp(old+n,0,z.mp_max);o.resources.dragon_mp=z.mp;change(s,o,'resources.dragon_mp',old,z.mp);}
+  const dgDice=(s,n,d)=>n+'d'+(s.dragon.mr>=4&&d===8?10:s.dragon.mr>=2&&d===6?8:s.dragon.mr>=2&&d===4?6:d);
+  const dgType=(s,type)=>dgRoutes[s.dragon.route].includes(type)?type:dgRoutes[s.dragon.route].includes(s.dragon.convertType)?s.dragon.convertType:dgRoutes[s.dragon.route][0];
+  const dgUpgrade=(s,dice)=>String(dice).replace(/d(4|6|8)(?!\d)/g,(_,n)=>'d'+(s.dragon.mr>=4&&n==='8'?10:s.dragon.mr>=2&&n==='6'?8:s.dragon.mr>=2&&n==='4'?6:n));
+  const dgTemp=(s,a,n)=>{const before=a.tempHp;a.tempHp=Math.max(before,n);change(s,a,'tempHp',before,a.tempHp);};
+  function dgStart(s,raw){
+    if(!raw||s.angel||s.infernal||s.legendary||s.wilderness||!dgRoutes[raw.route]||!Number.isInteger(raw.mr)||raw.mr<1||raw.mr>5)return;
+    const owner=actor(s,raw.owner);if(!owner||owner.side!=='party')return;
+    const mr=raw.mr,pb=int(raw.pb,customPB(owner),2,6),lair=copy(raw.lair??{stage:'dormant',traits:[],projection:false,attuned:[]}),stage=['dormant','stirring','awakened','ascendant'].indexOf(lair.stage);if(stage<0||stage>[0,0,1,1,2,3][mr])lair.stage=['dormant','stirring','awakened','ascendant'][[0,0,1,1,2,3][mr]];
+    const res=raw.resources??{},cb=raw.combat??{},mpMax=mr+2;
+    s.dragon={owner:owner.id,mr,pb,route:raw.route,form:'original',mp:int(raw.mp,0,0,mpMax),mp_max:mpMax,lair,fracture:raw.fracture?.state??raw.fracture??'none',dc:Math.min(35,Math.max(8+pb+Math.max(...Object.values(owner.abilities)),owner.spellDC,...Object.values(owner.spellDCBySkill??{}))+(stage>=2?2:stage===1?1:0)),attack:pb+Math.max(owner.abilities.str,owner.abilities.dex),mod:Math.max(owner.abilities.str,owner.abilities.dex),resources:{...res,resistance_left:int(res.resistance_left,[0,0,0,0,1,2][mr],0,[0,0,0,0,1,2][mr]),ultimate_breath_left:mr>=5?int(res.ultimate_breath_left,1,0,1):0,mythic_phase_left:mr>=5?int(res.mythic_phase_left,1,0,1):0,shift_thp_available:res.shift_thp_available!==false},cb:{...cb,legendary_points:[0,0,0,0,2,3][mr],target_elements:{},target_save_debuff:{},mythic_phase_rounds:0,recharge_die:null,last_window:'',last_refresh_turn:'',lair_action_round:-1,lair_action_used:false,first_hit_used:false,shockwave_used:0,victory_mp_recovered:false},once:{},base:{speed:owner.speed,attack:copy(owner.attack),offhand:copy(owner.offhand),type:owner.creatureType},inRealLair:raw.inRealLair===true,legendaryPolicy:false,attunedArmor:raw.attunedArmor===true,attunedWeapon:raw.attunedWeapon??{},resist_choices:raw.resist_choices??[],penetration:0};
+    const z=s.dragon;owner.resources.dragon_mp=z.mp;owner.dragonMythic=mr>=5;
+    let resists=raw.route==='platinum'?['radiant','cold']:raw.route==='ruby'?['psychic','force']:mr>=4?dgRoutes.chromatic:raw.resist_choices??[];
+    owner.resistances=[...new Set([...owner.resistances,...resists.filter(x=>TYPES.includes(x))])];
+    if(raw.armored===true)owner.ac+=1;else if(raw.armored===false)owner.ac=Math.max(owner.ac,13+Math.max(owner.abilities.dex,owner.abilities.con)+(Number(raw.shieldBonus)||0));
+    if(dgTrait(s,'treasure_sense'))owner.initiative+=pb;
+    if(dgStage(s)>=1){const bonus=dgStage(s)>=2?2:1;owner.spellDC=Math.min(35,owner.spellDC+bonus);for(const k of Object.keys(owner.spellDCBySkill??{}))owner.spellDCBySkill[k]=Math.min(35,owner.spellDCBySkill[k]+bonus);}
+    dgForm(s,owner,raw.form,false);
+    owner.skills.push(...Object.keys(dgSpecs).filter(id=>dgEnabled(s,owner,id)));
+  }
+  function dgForm(s,a,form,grant=true){const z=s.dragon;
+    if(!['original','half','dragon','shifted'].includes(form)||form==='half'&&z.mr<2||form==='dragon'&&z.mr<3||form==='shifted'&&z.mr<5)form='original';
+    const previousSpeed=a.speed;z.form=form;a.creatureType=z.mr>=5||form==='dragon'?'dragon':z.base.type;
+    a.attack=copy(z.base.attack);a.offhand=copy(z.base.offhand);const reach=form==='dragon'?(z.mr>=4?10:5):0;
+    a.attack.range+=reach;if(a.offhand)a.offhand.range+=reach;
+    a.speed=z.base.speed+(form==='dragon'?10:0);if(grant&&current(s)?.id===a.id)a.economy.move=Math.max(0,a.economy.move+a.speed-previousSpeed);if(form==='dragon'&&grant&&z.resources.shift_thp_available){z.resources.shift_thp_available=false;dgTemp(s,a,8*z.pb);}
+  }
+  function dgEnabled(s,a,id){const z=s.dragon;if(!z||a.id!==z.owner)return false;
+    if(id==='dg_form_original')return true;if(id==='dg_form_half')return z.mr>=2;if(id==='dg_form_dragon')return z.mr>=3;if(id==='dg_form_shifted')return z.mr>=5;
+    if(id==='dg_claw'||id==='dg_grapple')return z.mr>=2;if(id==='dg_bite'||id==='dg_tail'||id==='dg_multi')return z.mr>=3;
+    if(id==='dg_presence')return z.mr>=3;if(id==='dg_ultimate')return z.mr>=5;
+    if(id==='dg_gravity')return z.route==='ruby'&&z.mr>=3;if(id.startsWith('dg_convert_'))return z.mr>=2&&(id==='dg_convert_off'||dgRoutes[z.route].includes(id.slice(11)));if(id==='dg_ruby_step')return z.route==='ruby'&&z.mr>=4&&dgStage(s)>=2;
+    if(id==='dg_projection'||id==='dg_projection_off')return dgStage(s)>=2;
+    if(id==='dg_legend_on'||id==='dg_legend_off')return z.mr>=4;
+    if(id==='dg_phase_breath')return z.mr===5&&z.route==='chromatic';
+    if(id==='dg_phase_step')return z.mr===5&&z.route==='ruby';
+    const m=/^dg_(normal|bonus|replace|line|bonusline|replaceline)_([a-z]+)$/.exec(id);
+    if(!m)return false;const [,kind,k]=m;if(kind.includes('line')&&z.route!=='chromatic')return false;
+    if(z.route==='platinum')return ['radiant','heal'].includes(k)||z.mr>=2&&['push','weak'].includes(k)||z.mr>=3&&k==='paralyze';
+    return z.route==='chromatic'?dgRoutes.chromatic.includes(k):dgGems[k]&&z.mr>=dgGems[k][2];
+  }
+  function dgWeapon(s,id){const z=s.dragon,mr=z.mr,reach=z.form==='dragon'?(mr>=4?10:5):0,kind=id.replace('dg_',''),claw=kind==='claw',bite=kind==='bite',dice=claw?(mr>=5?'3d8':mr>=4?'2d8':'1d8'):bite?(mr>=5?'4d10':mr>=4?'3d10':'2d10'):(mr>=5?'4d8':mr>=4?'3d8':'2d8');return {label:claw?'龙爪':bite?'啃咬':'尾击',range:5+reach+(kind==='tail'?5:0),bonus:z.attack,dice:dice+(z.mod>=0?'+':'')+z.mod,damageType:claw?'slashing':bite?'piercing':'bludgeoning',dragonNatural:true,...(bite?{extra:[{dice:dgDice(s,mr-2,8),damageType:dgType(s)}]}:{})};}
+  function dgNativeHit(s,a,t,p,packets){
+    const z=s.dragon;if(!z||a.id!==z.owner)return;
+    if(z.form==='dragon'&&current(s)?.id===a.id&&dgOnce(s,'form-hit'))packets.push({value:roll(s,dgDice(s,1,8),'真龙首击',p.natural===20),type:dgType(s),dragonOrigin:true});
+
+    if(p.natural===20&&dgTrait(s,'deadly_claws'))packets.push({value:2*z.pb,type:dgType(s),dragonOrigin:true});
+    if(z.route==='chromatic'&&z.mr>=3&&(effect(t,'frightened')||effect(t,'dg_majesty')||t.hp<=t.maxHp/2)&&dgOnce(s,'queen-hit'))packets.push({value:2*z.pb,type:dgType(s),dragonOrigin:true});
+    if(!p.profile&&z.attunedWeapon?.[p.weapon]&&dgOnce(s,'attuned:'+p.weapon))packets.push({value:roll(s,dgDice(s,dgStage(s)>=2?2:1,6),'宝库附魔',p.natural===20),type:dgType(s),dragonOrigin:true});
+    if(p.profile?.dragonNatural&&p.profile.extra)for(const x of packets.filter(x=>dgRoutes[z.route].includes(x.type)))x.dragonOrigin=true;
+  }
+  function dgShockwave(s,a,t){const z=s.dragon;if(!z||dgStage(s)<2||z.cb.shockwave_used>=(dgStage(s)>=3?2:1)||!dgCan(s,'shockwave'))return;if(!dgOffer(s,'shockwave',[],{target:t.id}))return;dgOnce(s,'shockwave');z.cb.shockwave_used++;for(const q of s.actors.filter(q=>alive(q)&&!dgAlly(s,q)&&dist(t,q)<=15)){const ok=save(s,q,'dex',z.dc,null,0,a),n=roll(s,dgDice(s,z.pb,6),'宝库范围冲击');dgDamage(s,q,ok?Math.floor(n/2):n,dgType(s),{bonus:true});if(dgStage(s)>=3)z.cb.target_save_debuff[q.id]=Math.min(-1,z.cb.target_save_debuff[q.id]??0);}}
+  function dgDamage(s,t,n,type,opts={}){return damages(s,t,[{amount:n,type,dragonOrigin:true,dragonTrue:opts.true===true,dragonBonus:opts.bonus===true}],false,dgOwner(s)?.id);}
+  function dgMixed(s,t,n,types){const q=Math.floor(n/types.length),rem=n%types.length;return damages(s,t,types.map((type,i)=>({type,amount:q+(i<rem?1:0),dragonOrigin:true,dragonTrue:true})),false,dgOwner(s).id);}
+  function dgPackets(s,t,packets,src){
+    const z=s.dragon;if(!z||src!==z.owner)return packets;let out=packets.map(x=>({...x}));
+    if(z.route==='chromatic'&&!out.every(x=>x.dragonBonus)){
+      const e=out.find(x=>dgRoutes.chromatic.includes(x.type)&&x.amount>0&&!x.dragonBonus),old=e&&z.cb.target_elements[t.id];
+      if(e){const immune=t.immunities.includes(e.type)&&!e.dragonTrue&&(!e.dragonOrigin||z.mr<4);
+        if(old&&old!==e.type||z.fivefoldUntil!=null&&dgOwner(s).turns<z.fivefoldUntil){z.cb.target_elements[t.id]=e.type;(z.released??={})[t.id]={type:e.type,until:dgOwner(s).turns+1};e.dragonTrue=true;out.push({type:e.type,amount:roll(s,dgDice(s,z.pb,6),'元素交替'),dragonOrigin:true,dragonTrue:true,dragonBonus:true});if(z.mr>=2&&!z.cb.victory_mp_recovered){z.cb.victory_mp_recovered=true;dgMP(s,1);}if(z.mr>=2&&(t.resistances.includes(e.type)||t.immunities.includes(e.type)))dgTemp(s,dgOwner(s),3*z.pb);say(s,'元素交替：'+t.name+' '+TYPE_LABEL[e.type]);}
+        else if(!immune)z.cb.target_elements[t.id]=e.type;
+      }
+    }
+    for(const e of out)if(z.released?.[t.id]?.type===e.type&&dgOwner(s).turns<z.released[t.id].until)e.dragonTrue=true;
+    return out;
+  }
+  function dgPen(s,packet,src){const z=s.dragon;return z&&src===z.owner&&(packet.dragonTrue||packet.dragonOrigin)?packet.dragonTrue?3:z.mr>=4?2:1:0;}
+  function dgSaveMod(s,a,ab,condition,foe,override){const z=s.dragon;if(!z)return 0;let mod=0;
+    if(z.cb.target_save_debuff[a.id]){mod+=z.cb.target_save_debuff[a.id];delete z.cb.target_save_debuff[a.id];say(s,'龙类抗性反噬：豁免 '+mod);}
+    if(dgIn(s,a)&&dgAlly(s,a)&&z.route==='ruby')mod++;
+    if(a.id===z.owner&&z.attunedArmor&&dgStage(s)>=3)mod++;
+    return mod;
+  }
+  function dgSaveAdv(s,a,ab,condition,foe,override,adv){
+    const z=s.dragon;if(!z)return adv;
+    let plus=false,minus=false;
+    if(dgTrait(s,'dragon_majesty')&&!dgAlly(s,a)&&condition==='frightened'&&dist(dgOwner(s),a)<=30)minus=true;
+    if(dgIn(s,a)&&z.route==='platinum'&&dgAlly(s,a)&&['frightened','charmed'].includes(condition))plus=true;
+    if(dgIn(s,a)&&z.route==='ruby'&&!dgAlly(s,a)&&ab==='con'&&override!==null)minus=true;
+    if(a.id===z.owner&&z.route==='ruby'&&(foe?.creatureType==='aberration'||['charmed','controlled','dominated'].includes(condition)))plus=true;
+    if(a.id===z.owner&&z.attunedArmor&&dgStage(s)>=1&&ab==='con'&&override!==null)plus=true;
+    if(a.id===z.owner&&dgTrait(s,'magic_absorption')&&z.magicContext)plus=true;
+    return plus===minus?adv:plus?(adv<0?0:1):(adv>0?0:-1);
+  }
+  function dgSaveResult(s,a,ok,foe){
+    const z=s.dragon;if(!z)return ok;
+    if(!ok&&a.id===z.owner&&z.fracture!=='severe'&&z.resources.resistance_left>0&&dgOffer(s,'resistance',[],{target:a.id})){z.resources.resistance_left--;say(s,'真龙传奇抗性：失败改成功');ok=true;}
+    if(!ok&&foe?.id===z.owner&&!dgAlly(s,a)&&a.legendaryResistance>0){const before=a.legendaryResistance;a.legendaryResistance--;change(s,a,'legendaryResistance',before,a.legendaryResistance);if(z.breathContext){dgMP(s,1);z.cb.target_save_debuff[a.id]=-2;say(s,'敌方实际消耗传奇抗性：返还1MP，下次豁免-2');}else say(s,'敌方实际消耗传奇抗性');ok=true;}
+    if(ok&&a.id===z.owner&&dgTrait(s,'magic_absorption')&&z.magicContext&&!z.absorbUsed){z.absorbUsed=true;dgMP(s,1);dgTemp(s,a,3*z.pb);}
+    return ok;
+  }
+  function dgEffectSave(s,t,ab,condition=null,breath=true){const z=s.dragon;z.breathContext=breath;try{return save(s,t,ab,z.dc,null,0,dgOwner(s),condition);}finally{z.breathContext=false;}}
+  function dgArea(s,a,id,c){
+    const z=s.dragon,spec=dgSpecs[id],m=/^dg_(normal|bonus|replace|line|bonusline|replaceline)_([a-z]+)$/.exec(id);
+    if(!s.grid)return {reason:'棋盘落点专用',targets:[],cells:[]};
+    if(!inside(s,c)||!sight(s,a.cell,c))return {reason:'落点无效或不可见',targets:[],cells:[]};
+    if(id==='dg_phase_step'||id==='dg_ruby_step'){const range=id==='dg_phase_step'?60:15;if(eq(a.cell,c)||blocked(s,c,a.id)||feet(a.cell,c)>range)return {reason:'落点超出射程或被占用',targets:[],cells:[]};return {reason:'',targets:[],cells:[c]};}
+    const line=m?.[1].includes('line'),ground=['dg_gravity'].includes(id)||id==='dg_ultimate'&&z.route==='ruby';
+    const range=ground?60:id==='dg_ultimate'?60:line?(z.mr>=4?90:60):(z.mr>=4?45:30),radius=ground?(id==='dg_gravity'?15:25):range;
+    if(feet(a.cell,c)>range||!ground&&eq(a.cell,c))return {reason:'请选择射程内落点或吐息朝向',targets:[],cells:[]};
+    const cells=area(s,a.cell,c,{shape:ground?'circle':line?'line':'cone',size:radius}).filter(p=>sight(s,ground?c:a.cell,p));
+    const targets=s.actors.filter(t=>alive(t)&&cells.some(p=>eq(p,t.cell))&&(m?.[2]==='heal'?dgAlly(s,t):!dgAlly(s,t))).map(t=>t.id);
+    return {reason:'',cells,targets};
+  }
+  function dgPull(s,a,t,cell){if(!s.grid||!t.cell)return;const dest=tiles(s).filter(p=>!blocked(s,p,t.id)).sort((x,y)=>feet(x,cell)-feet(y,cell)||feet(x,t.cell)-feet(y,t.cell))[0];if(dest&&!eq(dest,t.cell)){const old=t.cell;t.cell={...dest};t.position=t.cell.x*5;change(s,t,'cell',old,t.cell);zoneMoved(s,t,old);}}
+  function dgFear(s,t,duration,repeat=false){const z=s.dragon,o=dgOwner(s);if(t.dragonFearImmune||t.dragonMythic){if(z.route==='chromatic'){addEffect(t,'attack_bonus',1,o,null,o,{amount:-2});addEffect(t,'save_bonus',1,o,null,o,{amount:-2});addEffect(t,'dg_majesty',1,o,null,o);say(s,t.name+' · 龙后的威严：攻击与豁免-2');}return;}addEffect(t,'frightened',duration,o,null,repeat?t:o,{...(repeat?{repeatSave:'wis',dc:z.dc}:{})});}
+  function dgBreath(s,a,id,c,free=false){
+    const z=s.dragon,m=/^dg_(normal|bonus|replace|line|bonusline|replaceline)_([a-z]+)$/.exec(id),k=m?.[2]??dgRoutes[z.route][0],mode=m?.[1]??'normal';
+    const preview=dgArea(s,a,id,c.cell);assert(!preview.reason,preview.reason);const targets=preview.targets.map(id=>actor(s,id)),pb=z.pb;
+    if(!free){const useBonus=mode.startsWith('bonus'),useReplace=mode.startsWith('replace'),cost=(k==='paralyze'?2:1)+(useBonus?1:0),discount=z.cb.recharge_die>=5&&dgCan(s,'recharge')?1:0;
+      assert(dgCan(s,'breath')&&z.mp>=cost-discount,'本回合常规吐息已用或MP不足');
+      if(useReplace&&a.attackChain>0)a.attackChain--;else {spend(s,a,useBonus?'bonus':'action');if(useReplace)a.attackChain=Math.max(0,a.extraAttacks-1);}
+      dgOnce(s,'breath');if(discount)dgOnce(s,'recharge');dgMP(s,-cost+discount);}
+    say(s,a.name+'喷吐 '+(dgNames[k]??k));const sharedDamage=['heal','push','weak','paralyze'].includes(k)?null:roll(s,dgDice(s,pb+1,8),'基础吐息');
+    if(k==='heal'){for(const t of targets){heal(s,t,roll(s,pb+'d6','治疗吐息'),a.id,true);if(z.mr>=3)t.effects=t.effects.filter(e=>e.permanent||!['poisoned','diseased','frightened','paralyzed'].includes(e.kind));}return;}
+    for(const t of targets){
+      if(k==='push'||k==='weak'){if(!dgEffectSave(s,t,'str')){if(k==='push'){applyEffect(s,a,[t],{kind:'move',direction:'away',distance:20});addEffect(t,'prone',1,a,null,t);}else addEffect(t,'dg_weak',2,a,null,a);}continue;}
+      if(k==='paralyze'){if(!dgEffectSave(s,t,'con','paralyzed'))addEffect(t,'paralyzed',2,a,null,t);continue;}
+
+      const gem=dgGems[k],type=gem?.[0]??k,ab=gem?.[1]??(['poison','cold'].includes(k)?'con':'dex'),ok=dgEffectSave(s,t,ab);
+      let n=sharedDamage;if(z.route==='platinum'&&['undead','fiend','不死','邪魔'].includes(t.creatureType))n+=pb;
+      const before=t.hp;dgDamage(s,t,ok?Math.floor(n/2):n,type);if(ok||!standing(t)||!gem)continue;
+      if(k==='amethyst')addEffect(t,'prone',1,a,null,t);
+      if(k==='emerald'){if(t.concentrating&&t.effects.some(e=>['charmed','controlled','commanded','dominated'].includes(e.kind)))endConcentration(s,t);}
+      if(k==='crystal'){t.effects=t.effects.filter(e=>e.kind!=='invisible');addEffect(t,'dg_revealed',2,a,null,a);}
+      if(k==='sapphire'){addEffect(t,'dg_silence',2,a,null,t);}
+      if(k==='topaz'){addEffect(t,'noHeal',2,a,null,a);const loss=Math.min(t.maxHp-1,Math.max(0,before-t.hp));if(loss){const old=t.maxHp;t.maxHp-=loss;t.hp=Math.min(t.hp,t.maxHp);(z.maxLoss??=[]).push({id:t.id,loss,until:a.turns+2});change(s,t,'maxHp',old,t.maxHp);}}
+    }
+  }
+  function dgRestoreAlly(s,t){const z=s.dragon,o=dgOwner(s);if(t.status==='dead'){
+      if(t.dragonSoulFree===false||t.dragonWilling===false||!(Number.isInteger(t.dragonDeathRound)&&s.round-t.dragonDeathRound<=600||Number.isFinite(t.dragonDeathMinutes)&&t.dragonDeathMinutes>=0&&t.dragonDeathMinutes<=60)||!dgOffer(s,'revive',[],{target:t.id}))return;
+      const before=t.hp;t.hp=t.maxHp;setStatus(s,t,'standing');change(s,t,'hp',before,t.hp);say(s,t.name+'复生');
+    }else if(alive(t))heal(s,t,roll(s,2*z.pb+'d8','白金光辉治疗'),o.id,true);
+    if(alive(t))t.effects=t.effects.filter(e=>e.permanent||!['restrained','prone','stunned','paralyzed','frightened','charmed','commanded','blinded','incapacitated','controlled','poisoned','diseased','noHeal','exhausted'].includes(e.kind));
+  }
+  function dgUltimate(s,a,c){const z=s.dragon,pb=z.pb,prev=dgArea(s,a,'dg_ultimate',c.cell);assert(!prev.reason,prev.reason);spend(s,a,'action');dgMP(s,-3);z.resources.ultimate_breath_left=0;const types=z.route==='platinum'?['force','radiant']:z.route==='chromatic'?dgRoutes.chromatic:['force','psychic'],n=roll(s,2*pb+'d10','终极吐息');
+    for(const id of prev.targets){const t=actor(s,id),ok=dgEffectSave(s,t,z.route==='ruby'?'int':'dex');dgMixed(s,t,ok?Math.floor(n/2):n,types);if(!ok&&standing(t)){if(z.route==='chromatic')dgFear(s,t,2);if(z.route==='ruby'){addEffect(t,'stunned',2,a,null,a);if(t.legendaryResistance>0){const old=t.legendaryResistance;t.legendaryResistance--;change(s,t,'legendaryResistance',old,t.legendaryResistance);say(s,'萨迪沃奇点直接剥除传奇抗性，不返MP');}}}}
+    if(z.route==='platinum')for(const t of s.actors.filter(t=>dgAlly(s,t)&&t.status!=='retreated'&&dist(a,t)<=60))dgRestoreAlly(s,t);
+    if(z.route==='chromatic')z.fivefoldUntil=a.turns+2;if(z.route==='ruby')a.economy.bonus++;
+  }
+
+
+  function dgBeforeDamage(s,a,items,adjusted,src){
+    const z=s.dragon,o=dgOwner(s),enemy=actor(s,src);if(!z||!adjusted||!enemy)return adjusted;
+    if(z.route==='platinum'&&dgIn(s,a)&&dgAlly(s,a)&&dgOnce(s,'lair-guard:'+a.id,'round'))adjusted=Math.max(0,adjusted-z.pb);
+    if(z.route==='chromatic'&&a.id===z.owner&&dgIn(s,enemy)&&!dgAlly(s,enemy)&&dgOnce(s,'lair-retaliate:'+enemy.id))dgDamage(s,enemy,2*z.pb,dgType(s,z.lairElement),{bonus:true});
+    if(z.attunedArmor&&a.id===z.owner&&dgStage(s)>=1&&!dgAlly(s,enemy)&&dist(o,enemy)<=5)dgDamage(s,enemy,z.pb,dgType(s),{bonus:true});
+    if(z.mr>=2&&standing(o)&&o.economy.reaction>0&&!wildNoReaction(s,o)&&z.mp>0&&dgAlly(s,a)&&dist(o,a)<=30&&!dgAlly(s,enemy)){
+      if(z.route==='platinum'&&dgOffer(s,'wing_guard',[],{target:a.id,amount:adjusted})){spend(s,o,'reaction');dgMP(s,-1);dgTemp(s,a,3*z.pb);if(dist(o,enemy)<=15&&standing(enemy))applyEffect(s,o,[enemy],{kind:'move',direction:'away',distance:10});adjusted=Math.floor(adjusted/2);say(s,'龙翼庇护：先给予临时生命，再将该伤害减半');}
+      else if(z.route==='ruby'&&z.damageContext==='ranged'&&dgOffer(s,'deflect',[],{target:a.id,amount:adjusted})){spend(s,o,'reaction');dgMP(s,-1);adjusted=Math.floor(adjusted/2);if(dist(o,enemy)<=30&&standing(enemy))applyEffect(s,o,[enemy],{kind:'move',direction:'toward',distance:15});say(s,'念力偏转：伤害减半');}
+    }
+    return adjusted;
+  }
+  function dgTail(s,enemy){const z=s.dragon,o=dgOwner(s);if(!z||z.route!=='chromatic'||z.mr<2||!standing(o)||!standing(enemy)||dgAlly(s,enemy)||!o.economy.reaction||z.mp<1||dist(o,enemy)>o.attack.range||!dgOffer(s,'tail_sweep',[],{target:enemy.id}))return false;
+    spend(s,o,'reaction');dgMP(s,-1);const n=roll(s,'2d8+'+z.pb,'尾扫');damages(s,enemy,[{amount:Math.ceil(n/2),type:'bludgeoning',dragonBonus:true},{amount:Math.floor(n/2),type:dgType(s),dragonOrigin:true,dragonBonus:true}],false,o.id);if(standing(enemy)&&!save(s,enemy,'str',z.dc,null,0,o)){addEffect(enemy,'prone',1,o,null,enemy);enemy.economy.move=0;}return true;}
+  function dgPhase(s,a,beforeHP){const z=s.dragon,o=dgOwner(s);if(!z||a.id!==z.owner||z.mr!==5||!z.resources.mythic_phase_left||beforeHP<=0)return false;
+    if(z.resources.mythic_phase_pref==='prefer_other'&&hookApply(s,'beforeZero',a.id,{oldHp:beforeHP})?.rescue){a.hp=1;hitMetric(s,null,'rescues',1);return true;}
+    if(z.resources.mythic_phase_pref!=='prefer_mythic'&&!dgOffer(s,'phase',[],{target:a.id}))return false;
+    z.resources.mythic_phase_left=0;z.cb.mythic_phase_rounds=10;z.phaseUntil=s.round+10;a.hp=a.maxHp;a.effects=a.effects.filter(e=>e.permanent||!['stunned','paralyzed','commanded','incapacitated','unconscious','sleep'].includes(e.kind));setStatus(s,a,'standing');say(s,'古龙神话阶段：回满生命');
+    if(z.route==='platinum'){z.resources.resistance_left=2;for(const t of s.actors.filter(t=>t.id!==a.id&&dgAlly(s,t)&&t.status!=='retreated'&&dist(a,t)<=60))dgRestoreAlly(s,t);}
+    else if(z.route==='chromatic'){z.resources.ultimate_breath_left=1;z.phaseFreeBreath=true;}
+    else {if(current(s)?.id===a.id)a.economy.action++;else z.phaseActionPending=true;z.phaseStep=true;}
+    return true;
+  }
+  function dgOnDeath(s,a,before,src){const z=s.dragon;if(!z||a.status!=='dead'||before==='dead')return;a.dragonDeathRound=s.round;
+    if(z.route==='chromatic'&&z.mr>=2&&src===z.owner&&!dgAlly(s,a)){dgTemp(s,dgOwner(s),3*z.pb);if(a.important&&!z.cb.victory_mp_recovered){z.cb.victory_mp_recovered=true;dgMP(s,1);}}}
+  function dgTurn(s,a){const z=s.dragon;if(!z||a.id!==z.owner)return;
+    if(z.phaseActionPending){a.economy.action++;z.phaseActionPending=false;}z.cb.legendary_points=[0,0,0,0,2,3][z.mr];z.cb.last_refresh_turn=String(s.seqTurn);z.cb.first_hit_used=false;
+    z.cb.recharge_die=dgTrait(s,'breath_recharge')?die(s,6):null;if(z.cb.recharge_die)say(s,'吐息充能 1d6='+z.cb.recharge_die);
+    if(dgTrait(s,'fast_healing')&&a.hp>0&&a.hp<a.maxHp/2)heal(s,a,2*z.pb,a.id);
+    for(const r of (z.maxLoss??[]).filter(r=>r.until<=a.turns)){const t=actor(s,r.id);if(t){const before=t.maxHp;t.maxHp+=r.loss;change(s,t,'maxHp',before,t.maxHp);}}z.maxLoss=(z.maxLoss??[]).filter(r=>r.until>a.turns);
+    if(z.phaseUntil!=null){z.cb.mythic_phase_rounds=Math.max(0,z.phaseUntil-s.round);if(!z.cb.mythic_phase_rounds){delete z.phaseUntil;z.phaseFreeBreath=false;z.phaseStep=false;}}
+    if(dgIn(s,a)&&z.route==='chromatic'){const k=dgOffer(s,'lair_element',dgRoutes.chromatic.map(id=>({id,name:TYPE_LABEL[id]})));z.lairElement=k?.id??z.lairElement??'fire';}
+  }
+  function dgMoveCost(s,a,cell,normal=5){const z=s.dragon,o=dgOwner(s);if(z?.terrain&&s.round<z.terrain.until&&z.terrain.cells.some(p=>eq(p,cell)))return 10;if(z?.route==='chromatic'&&dgIn(s,o)&&!dgAlly(s,a)&&o.cell&&feet(o.cell,cell)<=(dgRadius(s)||60))return 10;return normal;}
+  function dgRow(s,a,id,spec){const z=s.dragon;if(!dgEnabled(s,a,id))return null;let why=!available(s,a)?'当前无法行动':'',targets=[a.id],minTargets=1,maxTargets=1,cost=spec.cost;
+    const m=/^dg_(normal|bonus|replace|line|bonusline|replaceline)_([a-z]+)$/.exec(id);
+
+    if(m){const useBonus=m[1].startsWith('bonus'),useReplace=m[1].startsWith('replace'),mp=(m[2]==='paralyze'?2:1)+(useBonus?1:0)-(z.cb.recharge_die>=5&&dgCan(s,'recharge')?1:0);if(!s.grid)why='棋盘专用';if(!dgCan(s,'breath')||z.mp<mp)why='本回合已吐息或MP不足';if(!(useBonus?a.economy.bonus:useReplace?a.economy.action||a.attackChain:a.economy.action))why='动作已用尽';targets=[];minTargets=0;}
+    else if(id==='dg_ultimate'||id==='dg_gravity'||id==='dg_ruby_step'||id==='dg_phase_breath'||id==='dg_phase_step'){targets=[];minTargets=0;if(!s.grid)why='棋盘专用';if(id==='dg_ultimate'&&(!z.resources.ultimate_breath_left||z.mp<3))why='终极吐息次数或MP不足';if(id==='dg_gravity'&&z.mp<1)why='MP不足';if(id==='dg_ruby_step'&&(!dgIn(s,a)||!dgCan(s,'ruby-step')))why='巢穴免费传送不可用';if(id==='dg_phase_breath'&&!z.phaseFreeBreath||id==='dg_phase_step'&&!z.phaseStep)why='当前没有神话阶段免费机会';}
+    else if(['dg_claw','dg_grapple','dg_bite','dg_tail','dg_multi'].includes(id)){
+      if(['dg_bite','dg_tail','dg_multi'].includes(id)&&z.form!=='dragon')why='须完整真龙形态';
+      const w=dgWeapon(s,id==='dg_multi'?'dg_bite':id==='dg_grapple'?'dg_claw':id);
+      targets=s.actors.filter(t=>alive(t)&&t.side!==a.side&&dist(a,t)<=w.range&&sight(s,a.cell,t.cell)).map(t=>t.id);maxTargets=id==='dg_multi'?3:1;
+      if(id==='dg_multi'&&!a.economy.action||id!=='dg_multi'&&!a.economy.action&&!a.attackChain)why='攻击动作已用尽';if(!targets.length)why='没有合法目标';
+    }else if(id==='dg_presence'){targets=s.actors.filter(t=>alive(t)&&!dgAlly(s,t)&&dist(t,a)<=[0,0,0,30,60,90][z.mr]&&sight(s,a.cell,t.cell)).map(t=>t.id);maxTargets=targets.length;if(z.mp<1)why='MP不足';if(!targets.length)why='没有合法目标';}
+    if(!m&&cost!=='free'&&cost&&!(a.economy[cost]>0)&&!(['dg_claw','dg_bite','dg_tail','dg_grapple'].includes(id)&&a.attackChain>0))why='动作已用尽';
+    return {id,label:id==='dg_ultimate'?({platinum:'巴哈姆特的吐息',chromatic:'五首吐息',ruby:'萨迪沃的奇点'})[z.route]:id.startsWith('dg_convert_')&&id!=='dg_convert_off'?'转换伤害 · '+TYPE_LABEL[id.slice(11)]:spec.label,kind:cost,targets,minTargets,maxTargets,reason:why};
+  }
+  function dgContinueMulti(s){const q=s.dragonMulti;if(!q||s.pending)return;const a=actor(s,q.actor);while(q.queue.length&&!s.pending&&standing(a)){const e=q.queue.shift(),t=actor(s,e.target),w=dgWeapon(s,e.id);if(alive(t)&&dist(a,t)<=w.range)startAttack(s,a,t,'attack',{profile:w,smite:false});}if(!q.queue.length||!standing(a))delete s.dragonMulti;}
+  function dgSkill(s,a,c,id){const z=s.dragon,row=dgRow(s,a,id,dgSpecs[id]);assert(row&&!row.reason,row?.reason||'未解锁');assert(c.controlSource!=='auto','神话能力由玩家确认或显式队列执行');
+    if(id.startsWith('dg_form_')){spend(s,a,'bonus');dgForm(s,a,id.slice(8));say(s,'真龙形态切换 · '+z.form);return;}
+    if(id.startsWith('dg_convert_')){z.convertType=id==='dg_convert_off'?null:id.slice(11);say(s,z.convertType?'伤害转换：'+TYPE_LABEL[z.convertType]:'恢复原始伤害类型');return;}if(id==='dg_projection'||id==='dg_projection_off'){z.lair.projection=id==='dg_projection';say(s,(z.lair.projection?'展开':'收起')+'巢穴投影');return;}
+    if(id==='dg_legend_on'||id==='dg_legend_off'){z.legendaryPolicy=id==='dg_legend_on';say(s,'传奇行动提示 '+(z.legendaryPolicy?'开启':'关闭'));return;}
+    if(id==='dg_ultimate')return dgUltimate(s,a,c);
+    if(id==='dg_presence'){spend(s,a,'bonus');dgMP(s,-1);const ids=c.targets??row.targets;assert(ids.length&&ids.every(x=>row.targets.includes(x)),'龙威目标无效');for(const id of ids){const t=actor(s,id);if(!dgEffectSave(s,t,'wis','frightened',false))dgFear(s,t,10,true);}return;}
+    if(id==='dg_gravity'){const pv=dgArea(s,a,id,c.cell);assert(!pv.reason,pv.reason);spend(s,a,'bonus');dgMP(s,-1);for(const id of pv.targets){const t=actor(s,id);if(!dgEffectSave(s,t,'str',null,false))dgPull(s,a,t,c.cell);}return;}
+    if(id==='dg_ruby_step'||id==='dg_phase_step'){const pv=dgArea(s,a,id,c.cell);assert(!pv.reason,pv.reason);const old=a.cell;a.cell={...c.cell};a.position=a.cell.x*5;change(s,a,'cell',old,a.cell);zoneMoved(s,a,old);if(id==='dg_phase_step')z.phaseStep=false;else dgOnce(s,'ruby-step');return;}
+    if(id==='dg_phase_breath'){const element=dgRoutes.chromatic.includes(c.damageType)?c.damageType:dgType(s);z.phaseFreeBreath=false;return dgBreath(s,a,'dg_normal_'+element,c,true);}
+    if(/^dg_(normal|bonus|replace|line|bonusline|replaceline)_/.test(id))return dgBreath(s,a,id,c);
+    if(id==='dg_multi'){assert(c.targets?.length&&c.targets.every(id=>row.targets.includes(id)),'多重攻击目标无效');spend(s,a,'action');a.attackChain=0;s.dragonMulti={actor:a.id,queue:['dg_bite','dg_claw','dg_claw'].map((id,i)=>({id,target:c.targets[Math.min(i,c.targets.length-1)]}))};return dgContinueMulti(s);}
+    if(['dg_claw','dg_grapple','dg_bite','dg_tail'].includes(id)){const t=actor(s,c.targets?.[0]);assert(row.targets.includes(t?.id),'天生武器目标无效');if(a.attackChain>0)a.attackChain--;else{spend(s,a,'action');a.attackChain=Math.max(0,a.extraAttacks-1);}
+      if(id==='dg_grapple'){if(!save(s,t,'str',8+z.pb+z.mod,null,0,a))addEffect(t,'restrained',1,a,null,a);return;}
+      return startAttack(s,a,t,'attack',{profile:dgWeapon(s,id),smite:false});}
+  }
+  function dgLegendaryWindow(s,ending){const z=s.dragon,o=dgOwner(s);if(!z||z.mr<4||ending?.id===z.owner||!z.legendaryPolicy||!available(s,o)||!z.cb.legendary_points||z.cb.last_window===String(s.seqTurn))return;
+    const options=[{id:'claw',name:'1点 龙爪'},{id:'move',name:'1点 移动半速'},...(z.form==='dragon'?[{id:'tail',name:'1点 尾击'}]:[]),...(z.cb.legendary_points>=2?[{id:'wing',name:'2点 振翼'}]:[]),...(z.mr===5&&z.cb.legendary_points>=3?[{id:'breath',name:'3点 基础吐息'}]:[])],ch=dgOffer(s,'legendary_action',options);z.cb.last_window=String(s.seqTurn);if(!ch)return;const cost=ch.id==='wing'?2:ch.id==='breath'?3:1;
+    if(ch.id==='move'||ch.id==='wing'){const max=Math.floor((ch.id==='wing'?[0,0,30,40,60,80][z.mr]:effectiveSpeed(o))/10)*5;const cells=s.grid?tiles(s).filter(p=>!blocked(s,p,o.id)&&!eq(p,o.cell)&&feet(p,o.cell)<=max&&sight(s,o.cell,p)):[];if(ch.id==='wing')for(const t of s.actors.filter(t=>alive(t)&&!dgAlly(s,t)&&dist(o,t)<=10)){const ok=save(s,t,'dex',z.dc,null,0,o);if(!ok){damage(s,t,roll(s,'2d6'+(o.abilities.str>=0?'+':'')+o.abilities.str,'振翼'),'bludgeoning',false,o.id);addEffect(t,'prone',1,o,null,t);}}const to=dgOffer(s,'legendary_move',cells.map(p=>({id:p.x+','+p.y,name:'格 '+(p.x+1)+','+(p.y+1)})));if(!to&&ch.id==='move')return;if(to){const [x,y]=to.id.split(',').map(Number),old=o.cell;o.cell={x,y};o.position=x*5;change(s,o,'cell',old,o.cell);zoneMoved(s,o,old);}}
+    else if(ch.id==='breath'){const foe=s.actors.filter(t=>alive(t)&&!dgAlly(s,t)&&sight(s,o.cell,t.cell)&&dist(o,t)<=(z.mr>=4?45:30)),target=dgOffer(s,'legendary_breath',foe);if(!target||!s.grid)return;dgBreath(s,o,'dg_normal_'+(z.route==='ruby'?'amethyst':dgType(s)),{cell:target.cell},true);}
+    else {const w=dgWeapon(s,'dg_'+ch.id),foes=s.actors.filter(t=>alive(t)&&!dgAlly(s,t)&&dist(o,t)<=w.range&&sight(s,o.cell,t.cell)),target=dgOffer(s,'legendary_target',foes);if(!target)return;const r=d20(s,w.bonus+sumEffect(o,'attack_bonus'),'传奇行动 '+w.label);if(r.natural!==1&&(r.natural===20||r.total>=effectiveAC(target)))resolveAttack(s,{source:o.id,target:target.id,weapon:'attack',profile:w,natural:r.natural,total:r.total,adv:0},{smite:false});}
+    z.cb.legendary_points-=cost;say(s,'传奇行动 '+ch.name+'，余 '+z.cb.legendary_points);
+  }
+  function dgLairWindow(s,ending,nextActor){const z=s.dragon,o=dgOwner(s);if(!z||z.mr<4||!dgIn(s,o)||!ending)return;const before=s.initiative[ending.id]??0,after=s.initiative[nextActor?.id]??-999,wrap=s.order.indexOf(nextActor?.id)<=s.order.indexOf(ending.id),round=s.round+(wrap&&after<20?1:0);if(z.cb.lair_action_round===round||!wrap&&(before<20||after>=20)||wrap&&after>=20)return;z.cb.lair_action_round=round;const opt=dgOffer(s,'lair_action',[{id:'terrain',name:'地面变形'},...(z.route==='chromatic'?[{id:'element',name:'元素地带'}]:z.route==='ruby'?[{id:'swap',name:'交换位置'}]:[{id:'wall',name:'光墙'}])]);if(!opt)return;
+
+    if(opt.id==='element'){const foes=s.actors.filter(t=>alive(t)&&!dgAlly(s,t)&&dgIn(s,t)),t=dgOffer(s,'lair_element_target',foes);if(!t)return;const type=dgType(s,z.lairElement),ab=['poison','cold'].includes(type)?'con':'dex',ok=dgEffectSave(s,t,ab),n=roll(s,dgDice(s,z.pb,8),'巢穴元素地带');dgDamage(s,t,ok?Math.floor(n/2):n,type);if(!ok&&standing(t))addEffect(t,'prone',1,o,null,t);}
+    else if(opt.id==='swap'){const list=s.actors.filter(t=>alive(t)&&dgIn(s,t)),a=dgOffer(s,'lair_swap_a',list),b=a&&dgOffer(s,'lair_swap_b',list.filter(t=>t.id!==a.id));if(!a||!b||!a.cell||!b.cell)return;const resisted=(!dgAlly(s,a)&&dgEffectSave(s,a,'cha'))||(!dgAlly(s,b)&&dgEffectSave(s,b,'cha'));if(!resisted){const p=a.cell;a.cell=b.cell;b.cell=p;a.position=a.cell.x*5;b.position=b.cell.x*5;}}
+    else {if(!s.grid)return;const cells=tiles(s).filter(p=>feet(o.cell,p)<=(dgRadius(s)||60)&&sight(s,o.cell,p)),a=dgOffer(s,opt.id==='wall'?'wall_a':'terrain',cells.map(p=>({id:p.x+','+p.y,name:'格 '+(p.x+1)+','+(p.y+1)})));if(!a)return;const [x,y]=a.id.split(',').map(Number);if(opt.id==='wall'){const origin={x,y},b=dgOffer(s,'wall_b',cells.filter(p=>!eq(p,origin)&&feet(p,origin)<=30).map(p=>({id:p.x+','+p.y,name:'格 '+(p.x+1)+','+(p.y+1)})));if(!b)return;const [xx,yy]=b.id.split(',').map(Number);z.wall={a:origin,b:{x:xx,y:yy},until:round+1};say(s,'白金光墙已建立');}else{z.terrain={cells:tiles(s).filter(p=>p.x>=x-1&&p.x<=x+2&&p.y>=y-1&&p.y<=y+2),until:round+1};say(s,'巢穴地面变形：20尺见方困难地形');}}
+    z.cb.lair_action_used=true;say(s,'已结算本轮巢穴动作');
+  }
+
+
+
   function infStart(s,raw){
     if(!raw||s.angel||!Number.isInteger(raw.mr)||raw.mr<1||raw.mr>5)return;
     const a=actor(s,raw.owner);if(!a||a.side!=='party')return;
@@ -1084,7 +1726,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(s.zones)s.zones=s.zones.filter(z=>z.concentration!==focus.id);
     }else a.concentrationLost=true;
     change(s,a,'concentrating',focus.name,null);
-    a.concentrating=null; say(s,a.name+'失去'+focus.name+'专注');
+    a.concentrating=null; say(s,a.name+'失去'+focus.name+'专注');wildConcentration(s,a,focus);
   }
   function setStatus(s,a,to){
     change(s,a,'status',a.status,to); a.status=to;
@@ -1099,16 +1741,16 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     if(stunned){say(s,a.name+'豁免自动失败');return false;}
     const foe=typeof source==='string'?actor(s,source):source, virtueAdv=s.angel?.resonance>=7&&a.side==='party'&&foe?.side!==a.side&&['fiend','undead','aberration','邪魔','不死','不死生物','异怪'].includes(foe?.creatureType);
     const sealAdv=a.angelHumility>=2&&['frightened','charmed'].includes(condition)||a.angelChastity>=1&&['charmed','dominated','possessed'].includes(condition);const infernalAdv=s.infernal&&s.infernal.signedAllies.includes(a.id)&&infCourt(s,a)&&['frightened','charmed'].includes(condition),forced=effect(a,'infernal_weak_all')||ab==='con'&&effect(a,'infernal_monopoly');const nativeAdv=forced?-1:advOverride||a.savesAdvantage?.[ab]||0, inherited=(virtueAdv||sealAdv||infernalAdv)?(nativeAdv<0?0:1):nativeAdv, adv=restrained?(inherited>0?0:-1):inherited;
-    const angelBonus=s.angel?.resonance>=2&&a.side==='party'?1:0,angelMinus=effect(a,'angel_save_minus')?2:0;
+    const angelBonus=s.angel?.resonance>=2&&a.side==='party'?1:0,angelMinus=(effect(a,'angel_save_minus')?2:0)+(wildIn(s,a,'autumn')&&!wildFriendly(s,a)&&(ab==='wis'||ab==='con'&&override!==null)?2:0);
     if(angelMinus)a.effects=a.effects.filter(e=>e.kind!=='angel_save_minus');
-    const r=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus,a.name+' '+AB_LABEL[ab]+'豁免 DC'+dc,adv,effect(a,'bless'),a.id);
+    const wildAdv=(s.wildPartner?.mode==='merged'&&s.wildPartner.owner===a.id&&s.wildPartner.template==='weaver'&&['charmed','frightened','dominated','commanded','stunned'].includes(condition))||wildIn(s,a,'autumn')&&wildFriendly(s,a)&&['charmed','dominated','commanded'].includes(condition)||a.id===s.wilderness?.owner&&(wildHas(s,'wind')||wildHas(s,'tailwind')&&['charmed','dominated','commanded'].includes(condition)),actualAdv=dgSaveAdv(s,a,ab,condition,foe,override,wildAdv?(adv<0?0:1):adv),saveMod=(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus+dgSaveMod(s,a,ab,condition,foe,override);const r=d20(s,saveMod,a.name+' '+AB_LABEL[ab]+'豁免 DC'+dc,actualAdv,effect(a,'bless'),a.id);if(foe)wildTailwind(s,a,foe,r,saveMod,actualAdv,dc,'save');
     if(r.total<dc&&effect(a,'inspiration')){const e=a.effects.find(x=>x.kind==='inspiration');a.effects=a.effects.filter(x=>x!==e);r.total+=roll(s,e.dice,'诗人激励');}
-    if(s.infernal){const mod=infChip(s,a,r.total,dc,a.side==='enemy'?'enemy_save':'roll',foe);r.total+=mod;}
-    let ok=r.total>=dc;
+    if(s.infernal){const mod=infChip(s,a,r.total,dc,a.side==='enemy'?'enemy_save':'roll',foe);r.total+=mod;}legendRoll(s,a,r,dc,'save',(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus,adv,effect(a,'bless'));
+    {const retried=wildPartnerSaveReroll(s,a,ab,r,dc,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus,adv);if(retried!==r){r.total=retried.total;r.natural=retried.natural;}}let ok=r.total>=dc;
     if(!ok&&s.angel?.resonance>=4&&a.side==='party'&&!s.angel.rerolls[angelStable(a)]&&!s.angel.usage?.legacy_resonance_spent){
       s.angel.rerolls[angelStable(a)]=true;const retry=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus,a.name+' 七美德重掷',adv,effect(a,'bless'));r.total=Math.max(r.total,retry.total);ok=r.total>=dc;
     }
-    if(!ok)ok=hookApply(s,'saveFailed',a.id)?.succeed===true;
+    if(!ok&&s.legendary?.owner===a.id&&s.legendary.resistance_left>0&&(s.legendary.resistancePolicy==='use'||s.legendary.resistancePolicy==='ask'&&legendOffer(s,a,'legendary_resistance',{mode:'save',total:r.total,dc}))){s.legendary.resistance_left--;ok=true;say(s,a.name+' 传奇抗性');}if(!ok)ok=hookApply(s,'saveFailed',a.id)?.succeed===true;
     if(!ok){const guard=angelGuard(s,a,'save',{dc,ability:ab});if(guard){const retry=d20(s,(override??a.saves[ab]??0)+sumEffect(a,'save_bonus')+angelBonus-angelMinus+angelPB(guard),a.name+' 守护之翼重掷',adv,effect(a,'bless'));r.total=retry.total;ok=r.total>=dc;heal(s,a,angelPB(guard)*2,guard.id);}}
     if(!ok&&s.infernal&&a.id===s.infernal.owner&&Number.isInteger(conditionDuration)&&conditionDuration>0&&['restrained','prone','poisoned','stunned','frightened','paralyzed','charmed','commanded','blinded','diseased','cursed'].includes(condition)){
       const mirror=infMirror(s,a,0,condition,conditionDuration);
@@ -1119,34 +1761,35 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(Number.isSafeInteger(a.legendaryResistance)&&a.legendaryResistance>0){const before=a.legendaryResistance;a.legendaryResistance--;change(s,a,'legendaryResistance',before,a.legendaryResistance);infBreach(s,a);ok=true;}
       else {const extra=infBrandHit(s,foe,a,false,false);if(extra)infTrueFire(s,a,extra);}
     }
-    say(s,a.name+'豁免'+r.total+'/'+dc+(ok?'成功':'失败'));
+    if(!ok&&s.wilderness&&a.side==='enemy'&&foe?.side==='party'&&a.legendaryResistance>0){const before=a.legendaryResistance;a.legendaryResistance--;change(s,a,'legendaryResistance',before,a.legendaryResistance);wildLR(s,a);ok=true;say(s,a.name+'消耗传奇抗性');}ok=dgSaveResult(s,a,ok,foe);say(s,a.name+'豁免'+r.total+'/'+dc+(ok?'成功':'失败'));
     return ok;
   }
   function hitMetric(s,source,kind,n){if(n>0)(s._rec.metrics??=[]).push({source:source||null,kind,amount:n});}
   function damage(s,a,amount,type,crit=false,src){return damages(s,a,[{amount,type}],crit,src);}
   function damages(s,a,packets,crit=false,src){
     if(!alive(a)) return 0;
-    const items=packets.map(({amount,type,infernalFire=false})=>{
+    if(s.wildPartner?.mode==='merged'&&s.wildPartner.template==='weaver'&&src===s.wildPartner.owner&&packets.some(x=>x.amount>0)&&wildPartnerOnce(s,'mergedHit'))packets=[...packets,{amount:s.wildPartner.pb,type:'psychic'}];
+    packets=dgPackets(s,a,packets,src);const items=packets.map(({amount,type,infernalFire=false,wildUltimate=false,wildOrigin=false,dragonOrigin=false,dragonTrue=false})=>{
       const raw=Math.max(0,int(amount,0,0,99999));
       const z=s.angel,penetrate=type==='radiant'&&z&&src===z.owner;
       const dawn=type==='radiant'&&z?.dawn&&angelDawnRange(s,a);
       const infernal=type==='fire'&&infernalFire&&s.infernal;const immune=a.immunities.includes(type)&&!dawn&&!(penetrate&&z.mr>=4)&&!(infernal&&infernal.mr>=4);
       const resist=!dawn&&!(infernal&&infernal.six_wings_active)&&(effect(a,'angel_all_resist')||((a.immunities.includes(type)&&(penetrate&&z.mr>=4||infernal&&infernal.mr>=4))||(!penetrate&&!infernal&&a.resistances.includes(type))));
-      const guarded=immune?0:(resist?Math.floor(raw/2):raw)*(a.vulnerabilities.includes(type)?2:1);
+      const wild=wildPen(s,src,type,wildOrigin),wildRes=wildIn(s,a,'autumn')&&wildFriendly(s,a)&&type==='poison';const dragonPen=dgPen(s,{dragonOrigin,dragonTrue},src);const guarded=dragonPen?(dragonPen===3?raw:a.immunities.includes(type)?dragonPen===2?Math.floor(raw/2):0:raw)*(a.vulnerabilities.includes(type)?2:1):wildUltimate?raw*(a.vulnerabilities.includes(type)?2:1):wild===2&&a.immunities.includes(type)?Math.floor(raw/2)*(a.vulnerabilities.includes(type)?2:1):immune?0:(wild||!resist&&!wildRes?raw:Math.floor(raw/2))*(a.vulnerabilities.includes(type)?2:1);
       const rule=raw?hookApply(s,'beforeDamage',a.id,{damageType:type,value:guarded,immune}):null;
-      const value=Math.max(0,(immune&&rule?.bypass?raw:guarded)+(rule?.delta||0));
+      const value=Math.max(0,(immune&&rule?.bypass&&!wildUltimate&&!wild&&!dragonPen?raw:guarded)+(rule?.delta||0));
       return {type,value};
     });
-    let adjusted=items.reduce((n,k)=>n+k.value,0);const infSrc=src&&actor(s,src);if(infSrc&&effect(infSrc,'infernal_weak'))adjusted=Math.max(0,adjusted-sumEffect(infSrc,'infernal_weak'));
+    let adjusted=items.reduce((n,k)=>n+(src&&effect(actor(s,src)??{effects:[]},'dg_weak')&&['bludgeoning','piercing','slashing'].includes(k.type)?Math.floor(k.value/2):k.value),0);const infSrc=src&&actor(s,src);if(infSrc&&effect(infSrc,'infernal_weak'))adjusted=Math.max(0,adjusted-sumEffect(infSrc,'infernal_weak'));
     const mirror=adjusted>0?infMirror(s,a,adjusted):null;if(mirror)adjusted-=Math.floor(adjusted/2);const guard=adjusted>0?angelGuard(s,a,'damage',{amount:adjusted}):null;
-    if(guard)adjusted=Math.floor(adjusted/2);
-    const details=items.map(item=>item.value+TYPE_LABEL[item.type]).join('+')+(guard?' → 守护之翼减半为 '+adjusted:mirror?' → 恶咒转嫁后 '+adjusted:'');
+    if(guard)adjusted=Math.floor(adjusted/2);if(adjusted>0&&s.legendary?.owner===a.id&&s.legendary.mr>=2&&standing(a)&&a.economy.reaction>0&&s.legendary.mp>0&&(s.legendary.parryPolicy==='use'||s.legendary.parryPolicy==='ask'&&legendOffer(s,a,'legendary_parry',{mode:'damage',amount:adjusted}))){spend(s,a,'reaction');legendMP(s,-1);adjusted=Math.floor(adjusted/2);say(s,a.name+' 紧急招架');}
+    adjusted=dgBeforeDamage(s,a,items,adjusted,src);adjusted=wildBeforeDamage(s,a,items,adjusted,src);adjusted=wildPartnerMitigate(s,a,adjusted,src);const wFatal=wildFatal(s,a,adjusted,src);if(wFatal!=null)adjusted=wFatal;const details=items.map(item=>item.value+TYPE_LABEL[item.type]).join('+')+(guard?' → 守护之翼减半为 '+adjusted:mirror?' → 恶咒转嫁后 '+adjusted:'');
     if(!adjusted){say(s,a.name+'未受伤害（'+details+'）');if(guard)heal(s,a,angelPB(guard)*2,guard.id);return 0;}
     const beforeHP=a.hp,beforeTemp=a.tempHp,beforeStatus=a.status;
     const absorbed=Math.min(adjusted,beforeTemp); a.tempHp-=absorbed;
     const injury=adjusted-absorbed;
     a.hp=Math.max(0,a.hp-injury);
-    if(a.hp===0&&beforeHP>0&&s.angel&&a.side==='party'){
+    if(a.hp===0&&beforeHP>0&&dgPhase(s,a,beforeHP)){}else if(a.hp===0&&beforeHP>0&&s.angel&&a.side==='party'){
       const z=s.angel,owner=angelOwner(s),san=z.sanctuary,usage=(z.usage.fatal??={});
       const pat=san?.seals?.patience, patKey='patience:'+angelStable(a);
       const lath=(san?.relics??[]).find(r=>r.preset_id==='blood_of_lathander'&&r.preset_retained!==false||!r.appraisal_mode&&r.id==='blood_of_lathander'&&r.custom===false);
@@ -1176,16 +1819,17 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     change(s,a,'hp',beforeHP,a.hp);change(s,a,'tempHp',beforeTemp,a.tempHp);
     say(s,a.name+'受'+details+'伤害'+(absorbed?'（临时生命吸收'+absorbed+'）':'')+'，剩'+a.hp+'HP');
     if(!a.hp){
+      if(wildPartnerRetreat(s,a)){hitMetric(s,src,'damage',beforeHP-a.hp+beforeTemp-a.tempHp);return adjusted;}
       if(injury>=beforeHP+a.maxHp || a.side==='enemy'){setStatus(s,a,'dead');say(s,a.name+'死亡');}
       else if(beforeHP>0){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');say(s,a.name+'倒地');}
-      else if(injury>0){if(a.status==='stable'){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');} a.deathFailure+=crit?2:1;if(a.deathFailure>=3){setStatus(s,a,'dead');say(s,a.name+'死亡');}}
+      else if(injury>0){if(a.status==='stable'){a.deathSuccess=0;a.deathFailure=0;setStatus(s,a,'down');} a.deathFailure+=crit?2:1;if(a.deathFailure>=3){setStatus(s,a,'dead');say(s,a.name+'死亡');dgOnDeath(s,a,'down',null);wildDeath(s,a,'down',null);}}
     }else if(a.concentrating && !save(s,a,'con',Math.max(10,Math.floor(adjusted/2)),a.concentrationSave,a.concentrationSaveAdvantage,src,null,true)) endConcentration(s,a);
-    hitMetric(s,src,'damage',beforeHP-a.hp+beforeTemp-a.tempHp);if(beforeStatus==='standing'&&['down','dead'].includes(a.status))hitMetric(s,src,'downs',1);if(guard)heal(s,a,angelPB(guard)*2,guard.id);if(s.infernal){infLiquidate(s,a);if(adjusted>0)infCourtDamage(s,a,src);}return adjusted;
+    hitMetric(s,src,'damage',beforeHP-a.hp+beforeTemp-a.tempHp);if(beforeStatus==='standing'&&['down','dead'].includes(a.status))hitMetric(s,src,'downs',1);if(guard)heal(s,a,angelPB(guard)*2,guard.id);if(s.infernal){infLiquidate(s,a);if(adjusted>0)infCourtDamage(s,a,src);}dgOnDeath(s,a,beforeStatus,src);wildDeath(s,a,beforeStatus,src);wildAfterDamage(s,a,items,src);wildPartnerDreamDamage(s,a,adjusted);return adjusted;
   }
   function heal(s,a,amount,src,qualifyingAbility=false){if(effect(a,'noHeal')){say(s,a.name+'无法恢复生命');return;}const beforeStatus=a.status;
     if(!alive(a)) return;
     const old=a.hp,source=actor(s,src),z=s.angel, owner=angelOwner(s),pb=owner?angelPB(owner):0;
-    let total=Math.max(0,amount), overflow=0;if(s.infernal&&a.side==='enemy'&&total>0&&infActive(s,'decree_monopoly')&&infJurisdiction(s,a)){if(infPenalty(s,a,'heal'))total=Math.floor(total/2);if(!alive(a))return;}
+    let total=Math.max(0,amount), overflow=0;if(wildIn(s,a,'winter')&&!wildFriendly(s,a)&&s.wilderness.mr>=3)total=Math.floor(total/2);if(s.infernal&&a.side==='enemy'&&total>0&&infActive(s,'decree_monopoly')&&infJurisdiction(s,a)){if(infPenalty(s,a,'heal'))total=Math.floor(total/2);if(!alive(a))return;}
     if(z&&a.side==='party'&&total>0){
       const charity=qualifyingAbility&&source?.side==='party'?angelSeal(s,source,'charity'):0, gratitude=angelSeal(s,a,'gratitude');
       if(charity){total+=pb;const spill=Math.max(0,old+total-a.maxHp);if(charity>=2)overflow=Math.max(overflow,Math.min(pb*2,spill));}
@@ -1199,9 +1843,11 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     a.hp=clamp(old+total,0,a.maxHp);if(overflow>0)angelTemp(s,a,overflow);
     if(a.hp>0){setStatus(s,a,'standing');a.deathSuccess=0;a.deathFailure=0;}
-    hitMetric(s,src,'healing',a.hp-old);if(src!==a.id&&['down','stable'].includes(beforeStatus)&&a.hp>0)hitMetric(s,src,'rescues',1);change(s,a,'hp',old,a.hp); say(s,a.name+'恢复'+(a.hp-old)+'HP，剩'+a.hp+'HP');
+    hitMetric(s,src,'healing',a.hp-old);if(src!==a.id&&['down','stable'].includes(beforeStatus)&&a.hp>0)hitMetric(s,src,'rescues',1);change(s,a,'hp',old,a.hp); say(s,a.name+'恢复'+(a.hp-old)+'HP，剩'+a.hp+'HP');wildPartnerHeal(s,a,a.hp-old,src);
   }
   function addEffect(a,kind,duration,source,concentration=null,anchor=a,options={}){
+    if(a.dragonMythic&&['paralyzed','frightened','sleep'].includes(kind)||kind==='invisible'&&effect(a,'dg_revealed'))return;
+    if(a.wildFey&&['charmed','frightened','poisoned','diseased'].includes(kind)||a.wildOak&&['prone','restrained'].includes(kind)||a.wildWind&&['paralyzed','grappled','slowed'].includes(kind))return;
     if(a.infernalCourtImmunity&&['frightened','charmed'].includes(kind)||a.infernalPoisonImmunity&&kind==='poisoned')return;
     if(a.angelCelestialImmunity&&['poisoned','diseased','exhausted','frightened','charmed'].includes(kind)||(a.angelVirtue||a.angelHumility>=3)&&['frightened','charmed'].includes(kind)||a.angelChastity>=3&&['charmed','dominated','possessed'].includes(kind))return;
     if(a.angelVirtue&&!a.angelControlUsed&&angelControl.has(kind)){a.angelControlUsed=true;return;}
@@ -1212,7 +1858,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     if(index!==-1)a.effects[index]=e;else a.effects.push(e);
   }
   function spend(s,a,cost,resource){
-    if(cost){assert(a.economy[cost]>0,'没有剩余'+({action:'动作',bonus:'附赠动作',reaction:'反应'}[cost]||cost));a.economy[cost]--;}
+    if(cost){assert(cost!=='reaction'||!wildNoReaction(s,a),'当前反应被荒野封锁');assert(a.economy[cost]>0,'没有剩余'+({action:'动作',bonus:'附赠动作',reaction:'反应'}[cost]||cost));a.economy[cost]--;}
     if(resource){const before=a.resources[resource];assert(before>0,'资源不足');
       const z=s.angel,seal=z?.sanctuary?.seals?.temperance,slot=/^slot([1-9])$/.exec(resource);
       const eligible=slot?+slot[1]<=z?.mr:['ki','second_wind','bardic_inspiration','leadership'].includes(resource);
@@ -1224,12 +1870,12 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     return (w===a.ranged||w.finesse) && (r.adv>0 || s.actors.some(x=>x.id!==a.id&&x.side===a.side&&standing(x)&&dist(x,t)<=5&&!effect(x,'stunned')));
   }
   function resolveAttack(s,p,{shield=false,smite=false}={}){
-    const a=actor(s,p.source), t=actor(s,p.target), w=p.profile??a[p.weapon];
+    const a=actor(s,p.source), t=actor(s,p.target);let w=p.profile??a[p.weapon];const conversion=s.dragon?.owner===a.id?s.dragon.convertType:null,convertedSpell=!!(conversion&&p.profile&&!p.profile.dragonNatural);if(conversion){w={...w,...(convertedSpell?{dice:dgUpgrade(s,w.dice),damageType:conversion}:{}),extra:(w.extra||[]).map(e=>({...e,dice:dgUpgrade(s,e.dice),damageType:conversion,dragonOrigin:true}))};}
     if(shield){spend(s,t,'reaction','slot1');addEffect(t,'shield',1,t);say(s,t.name+'施放护盾术，AC +5 至其下回合开始');}
     const hit=p.natural===20 || p.natural!==1 && p.total>=effectiveAC(t);
     say(s,a.name+'：'+p.total+' 对 '+t.name+' AC '+effectiveAC(t)+(hit?(p.natural===20?'，重击':'，命中'):'，未命中'));
     if(!hit)return;
-    let packets=[{value:roll(s,w.dice,w.label+'伤害',p.natural===20),type:w.damageType},...(w.extra||[]).map(e=>({value:roll(s,e.dice,'附加伤害',p.natural===20),type:e.damageType}))];
+    let packets=[{value:roll(s,w.dice,w.label+'伤害',p.natural===20),type:w.damageType,dragonOrigin:convertedSpell},...(w.extra||[]).map(e=>({value:roll(s,e.dice,'附加伤害',p.natural===20),type:e.damageType,dragonOrigin:e.dragonOrigin||p.profile?.dragonNatural===true}))];
     if(p.leadership) packets.push({value:roll(s,p.leadership,'领导骰',p.natural===20),type:w.damageType});
     if(!p.profile&&canSneak(s,a,t,w,p)){packets.push({value:roll(s,a.sneakDice,'偷袭',p.natural===20),type:w.damageType});a.once.sneak=s.seqTurn;say(s,a.name+'触发偷袭');}
     if(smite){
@@ -1248,12 +1894,12 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     if(!p.profile&&a.side==='party')for(const row of a.angelTriggers??[])if(row.kind==='on_hit_damage'&&angelTriggerAvailable(s,a,row)){packets.push({value:roll(s,row.dice,row.label,p.natural===20),type:row.damageType});say(s,row.label+' · 供奉附伤');}
     const star=a.side==='party'&&!p.profile&&angelRelic(s,'sacred_star');if(star&&(star.primary||angelOnce(s,'star:'+star.id+':'+angelStable(a))))packets.push({value:roll(s,star.primary?'1d6':'1d4','神圣星辰',p.natural===20),type:'radiant'});
-    const infExtra=infBrandHit(s,a,t,p.natural===20);const grouped={}; for(const item of packets) grouped[item.type]=(grouped[item.type]||0)+item.value;
-    damages(s,t,[...Object.entries(grouped).map(([type,amount])=>({type,amount})),...(infExtra?[{type:'fire',amount:infExtra,infernalFire:true}]:[])],p.natural===20,a.id);
-    const armour=t.side==='party'&&!p.profile&&p.weapon!=='ranged'&&dist(a,t)<=5&&angelRelic(s,'luminous_armour');
+    dgNativeHit(s,a,t,p,packets);wildOnHit(s,a,t,p,packets);packets=wildPartnerAttackPackets(s,a,t,packets);const infExtra=infBrandHit(s,a,t,p.natural===20);const grouped={}; for(const item of packets){const k=item.type+(item.dragonOrigin?':dragon':'');grouped[k]=(grouped[k]||0)+item.value;}
+    if(s.dragon)s.dragon.damageContext=(p.weapon==='ranged'||p.profile&&!p.profile.dragonNatural)?'ranged':'melee';if(s.dragon&&a.id!==s.dragon.owner&&p.weapon!=='ranged'&&!p.profile)dgTail(s,a);if(!alive(a))return;damages(s,t,[...Object.entries(grouped).map(([k,amount])=>({type:k.split(':')[0],amount,dragonOrigin:k.endsWith(':dragon')})),...(infExtra?[{type:'fire',amount:infExtra,infernalFire:true}]:[])],p.natural===20,a.id);
+    if(s.dragon?.owner===a.id&&p.natural===20&&!p.profile&&s.dragon.attunedWeapon?.[p.weapon])dgShockwave(s,a,t);if(s.dragon)s.dragon.damageContext=null;wildPostHit(s,a,t,p,packets);const armour=t.side==='party'&&!p.profile&&p.weapon!=='ranged'&&dist(a,t)<=5&&angelRelic(s,'luminous_armour');
     if(armour&&(armour.primary||angelOnce(s,'armour:'+armour.id+':'+angelStable(t)))){const owner=angelOwner(s);damage(s,a,angelPB(owner),'radiant',false,owner.id);if(armour.primary&&standing(a))addEffect(a,'angel_relic_disadvantage',100,owner,null,a);say(s,'光耀甲反伤');}
     if(standing(t)&&p.profile?.eb&&a.invocations?.repellingBlast&&p.profile.repelling!==false){say(s,a.name+'触发斥力魔爆');applyEffect(s,a,[t],{kind:'move',direction:'away',distance:10});}
-    if(standing(t)&&p.profile?.boneChill)addEffect(t,'noHeal',1,a,null,a);
+    wildPartnerAfterHit(s,a,t);if(standing(t)&&p.profile?.boneChill)addEffect(t,'noHeal',1,a,null,a);
     if(standing(t)&&p.profile?.guided)addEffect(t,'guided',1,a,null,a);
     if(standing(t)&&p.profile?.speedPenalty){addEffect(t,'speed_bonus',1,a,null,a,{amount:p.profile.speedPenalty});say(s,t.name+'速度减'+(-p.profile.speedPenalty)+'尺至施法者下回合开始');}
   }
@@ -1264,17 +1910,17 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     if(can && p.wantSmite!==false){s.pending={kind:'smite',actor:a.id,attack:p};say(s,a.name+'可在命中时选择至圣斩');return;}
     return resolveAttack(s,p,{shield:p._shield});
   }
-  function startAttack(s,a,t,weapon,options={}){
-    const w=options.profile??a[weapon]; assert(!(effect(a,'infernal_chained')&&s.infernal&&(t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))),'律法枷锁：不能伤害契约主或签约盟友');assert(w&&standing(a)&&alive(t)&&dist(a,t)<=w.range,'攻击超出射程或目标不可用');
-    const advantage=effect(t,'angel_break')||effect(t,'blinded')||effect(a,'invisible')||w.advantage>0||(effect(t,'restrained')||effect(t,'paralyzed')||effect(t,'faerie_fire')||effect(t,'guided'))||t.status!=='standing'||effect(t,'prone')&&dist(a,t)<=5;
-    const disadvantage=effect(a,'infernal_weak_all')||effect(a,'angel_relic_disadvantage')||effect(a,'blinded')||effect(a,'darkness')||effect(t,'invisible')||w.advantage<0||effect(a,'mockery')||effect(a,'poisoned')||effect(a,'frightened')||effect(a,'restrained')||effect(t,'dodge')||effect(t,'prone')&&dist(a,t)>5||(weapon==='ranged'||weapon==='spell'&&w.range>5)&&s.actors.some(x=>x.side!==a.side&&standing(x)&&dist(a,x)<=5);
+  function startAttack(s,a,t,weapon,options={}){t=wildPartnerSwap(s,a,t);
+    const w=options.profile??a[weapon];if(s.dragon?.wall&&s.round<s.dragon.wall.until&&!dgAlly(s,a)&&(weapon==='ranged'||weapon==='spell'&&w.range>5)&&a.cell&&t.cell){const v=s.dragon.wall,orient=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);if(orient(a.cell,t.cell,v.a)*orient(a.cell,t.cell,v.b)<0&&orient(v.a,v.b,a.cell)*orient(v.a,v.b,t.cell)<0){say(s,'白金光墙阻断远程攻击');return;}} assert(!(effect(a,'infernal_chained')&&s.infernal&&(t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))),'律法枷锁：不能伤害契约主或签约盟友');assert(w&&standing(a)&&alive(t)&&dist(a,t)<=w.range,'攻击超出射程或目标不可用');
+    const advantage=s.dragon?.owner===a.id&&s.dragon.route==='chromatic'&&s.dragon.mr>=3&&(effect(t,'frightened')||effect(t,'dg_majesty')||t.hp<=t.maxHp/2)||wildPartnerAdv(s,a,t)||wildAttackAdv(s,a,t)||effect(t,'angel_break')||effect(t,'blinded')||effect(a,'invisible')||w.advantage>0||(effect(t,'restrained')||effect(t,'paralyzed')||effect(t,'faerie_fire')||effect(t,'guided'))||t.status!=='standing'||effect(t,'prone')&&dist(a,t)<=5;
+    const disadvantage=effect(a,'dg_weak')&&weapon!=='spell'||wildAttackDis(s,a,t,weapon,w)||effect(a,'infernal_weak_all')||effect(a,'angel_relic_disadvantage')||effect(a,'blinded')||effect(a,'darkness')||effect(t,'invisible')||w.advantage<0||effect(a,'mockery')||effect(a,'poisoned')||effect(a,'frightened')||effect(a,'restrained')||effect(t,'dodge')||effect(t,'prone')&&dist(a,t)>5||(weapon==='ranged'||weapon==='spell'&&w.range>5)&&s.actors.some(x=>x.side!==a.side&&standing(x)&&dist(a,x)<=5);
     const adv=advantage===disadvantage?0:advantage?1:-1;
     const r=d20(s,w.bonus+sumEffect(a,'attack_bonus')+(!options.profile&&s.infernal?.monopoly_grants.some(g=>g.target===a.id&&g.specialty==='weapon')?2:0),a.name+' '+w.label,adv,effect(a,'bless'),a.id);
     if(s.infernal&&r.natural!==1&&r.natural!==20)r.total+=infChip(s,a,r.total,effectiveAC(t),'roll');
     t.effects=t.effects.filter(x=>x.kind!=='guided');a.effects=a.effects.filter(x=>!['mockery','angel_relic_disadvantage'].includes(x.kind));
     if(r.natural!==1&&r.natural!==20&&r.total<effectiveAC(t)&&effect(a,'inspiration')){const e=a.effects.find(x=>x.kind==='inspiration');a.effects=a.effects.filter(x=>x!==e);r.total+=roll(s,e.dice,'诗人激励');}
-    const p={source:a.id,target:t.id,weapon,...(options.profile?{profile:options.profile}:{}),natural:((t.status!=='standing'||effect(t,'paralyzed'))&&dist(a,t)<=5&&r.natural!==1&&r.total>=effectiveAC(t)||!options.profile&&s.angel?.owner===a.id&&s.angel.route==='retribution'&&s.angel.sword&&r.natural>=(s.angel.dawn&&angelDawnRange(s,t)?18:s.angel.mr>=2&&angelFoe(t)?19:20))?20:r.natural,total:r.total,adv,wantSmite:options.smite,opportunity:options.opportunity===true,leadership:options.leadership};
-    if(p.natural!==20 && p.natural!==1 && p.total>=effectiveAC(t) && p.total<effectiveAC(t)+5 && standing(t) && known(t,'shield') && t.economy.reaction>0 && t.resources.slot1>0 && !effect(t,'shield')){
+    wildTailwind(s,a,t,r,w.bonus+sumEffect(a,'attack_bonus'),adv,effectiveAC(t),'attack');legendRoll(s,a,r,effectiveAC(t),'attack',w.bonus+sumEffect(a,'attack_bonus'),adv,effect(a,'bless'));if(s.legendary?.owner===a.id&&s.legendary.stroke_of_luck_left>0&&(r.natural===1||r.natural!==20&&r.total<effectiveAC(t))&&legendOffer(s,a,'legendary_stroke',{mode:'hit',total:r.total,dc:effectiveAC(t)})){s.legendary.stroke_of_luck_left--;s.legendary.stroke_of_luck_used++;r.natural=2;r.total=Math.max(r.total,effectiveAC(t));say(s,a.name+' 幸运一击：攻击改为命中');}const p={source:a.id,target:t.id,weapon,...(options.profile?{profile:options.profile}:{}),natural:(s.dragon?.owner===a.id&&dgTrait(s,'deadly_claws')&&r.natural===19||wildCritical(s,a,t,r)||(t.status!=='standing'||effect(t,'paralyzed'))&&dist(a,t)<=5&&r.natural!==1&&r.total>=effectiveAC(t)||!options.profile&&s.angel?.owner===a.id&&s.angel.route==='retribution'&&s.angel.sword&&r.natural>=(s.angel.dawn&&angelDawnRange(s,t)?18:s.angel.mr>=2&&angelFoe(t)?19:20))?20:r.natural,total:r.total,adv,wantSmite:options.smite,opportunity:options.opportunity===true,leadership:options.leadership};
+    if(p.natural!==20 && p.natural!==1 && p.total>=effectiveAC(t) && p.total<effectiveAC(t)+5 && standing(t) && known(t,'shield') && t.economy.reaction>0 && !wildNoReaction(s,t) && t.resources.slot1>0 && !effect(t,'shield')){
       s.pending={kind:'shield',actor:t.id,attack:p};
       say(s,t.name+'可使用护盾术反应（命中投骰'+p.total+'）');return;
     }
@@ -1292,7 +1938,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     else say(s,a.name+'死亡豁免 '+a.deathSuccess+'成功/'+a.deathFailure+'失败');
   }
   function enterTurn(s,a){if(s.grid){s.skippedThreat={};delete s.moveContinuation;}
-    angelDawnTick(s);s.seqTurn++; a.turns++;a.attackChain=0;a.surgeActions=0;
+    angelDawnTick(s);s.seqTurn++; a.turns++;if(Number.isSafeInteger(a.legendaryActionsMax)){const before=a.legendaryActions??0;a.legendaryActions=a.legendaryActionsMax;change(s,a,'legendaryActions',before,a.legendaryActions);}a.attackChain=0;a.surgeActions=0;
     const ticks=a.effects.filter(e=>PERIODIC.has(e.kind));
     for(const e of ticks){
       if(!alive(a))break;
@@ -1302,26 +1948,26 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     for(const t of s.actors)t.effects=t.effects.filter(e=>(e.anchor||t.id)!==a.id || e.expires===null || e.expires>a.turns);
     zoneBegin(s,a);
     a.economy=economy(zoneSpeed(s,a));infRound(s,a);angelCustomTurn(s,a);if(a.turns===1&&angelSeal(s,a,'diligence')>=3){a.economy.bonus++;say(s,a.name+'勤勉圣印 · 首回合附赠动作');}
-    hookApply(s,'turnStart',a.id,{economy:a.economy});
+    if(s.legendary?.owner===a.id)s.legendary.legendary_points=s.legendary.pointMax;hookApply(s,'turnStart',a.id,{economy:a.economy});
     if(a.concentrating?.kind==='local' && !s.actors.some(t=>t.effects.some(e=>e.concentration===a.concentrating.id))&&!(s.zones??[]).some(z=>z.concentration===a.concentrating.id))endConcentration(s,a);
     if(effect(a,'stunned'))endConcentration(s,a);
-    deathSave(s,a);
+    wildTurnStart(s,a);wildPartnerTurn(s,a);dgTurn(s,a);deathSave(s,a);
   }
   function finish(s,outcome){
     assert(['victory','defeat','retreat','truce','interrupt'].includes(outcome),'战斗结局不合法');
     s.status='finished';s.outcome=outcome;delete s.moveContinuation;s.pending=null;s.paused=true;
-    infFinish(s);hookApply(s,'finish',null,{outcome});
+    if(s.dragon){s.dragon.lair.projection=false;s.dragon.cb.target_elements={};s.dragon.cb.target_save_debuff={};s.dragon.cb.mythic_phase_rounds=0;}infFinish(s);if(s.wilderness){s.wilderness.active=[];s.wilderness.ultimate=null;wildSync(s);}hookApply(s,'finish',null,{outcome});
     say(s,'战斗结束：'+{victory:'胜利',defeat:'战败',retreat:'撤退',truce:'停战',interrupt:'中断'}[outcome]);
   }
   function checkFinish(s){
     if(s.status!=='active'||s.pending) return;
     if(!s.actors.some(x=>x.side==='enemy'&&alive(x)))finish(s,'victory');
-    else if(!s.actors.some(x=>x.side==='party'&&standing(x)))finish(s,'defeat');
+    else if(!s.actors.some(x=>x.side==='party'&&standing(x))&&!s.wilderness?.blossom)finish(s,'defeat');
   }
   function next(s){
     if(s.status!=='active') return;
     const ending=current(s);for(const e of ending.effects.filter(x=>x.repeatSave)){if(save(s,ending,e.repeatSave,e.dc,null,0,e.source)){ending.effects=ending.effects.filter(x=>x!==e&&!(e.infernalPrison&&x.infernalPrison&&x.source===e.source));say(s,ending.name+'解除定身');}}
-    hookApply(s,'turnEnd',ending?.id);
+    dgLegendaryWindow(s,ending);dgLairWindow(s,ending,actor(s,s.order[(s.currentIndex+1)%s.order.length]));wildTurnEnd(s,ending);wildPartnerExtra(s,ending);hookApply(s,'turnEnd',ending?.id);
     for(let i=0;i<s.order.length;i++){
       s.currentIndex=(s.currentIndex+1)%s.order.length;
       if(s.currentIndex===0){s.round++;if(s.infernal){s.infernal.breach_round=s.round;s.infernal.breach_penalties_this_round={};}}
@@ -1340,11 +1986,11 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
         return name&&name!=='永燃之刃'&&Number.isInteger(quantity)&&quantity>0&&quantity<=99?[{name,quantity}]:[];
       }):[]},
       _rec:{parts:[],rolls:[],changes:[]}};
-    if(options.grid)setGrid(s,options.grid);
-    angelStart(s,options.angel);infStart(s,options.infernal);
+    if(!options.angel&&!options.infernal&&!options.legendary)wildPartnerPrepare(s,options.wilderness);if(options.grid)setGrid(s,options.grid);wildPartnerGrid(s);
+    angelStart(s,options.angel);infStart(s,options.infernal);legendStart(s,options.legendary);wildStart(s,options.wilderness);dgStart(s,options.dragon);
     const init=actors.map((a,i)=>({id:a.id,i,mod:a.initiative,value:d20(s,a.initiative,a.name+' 先攻').total}));
     init.sort((a,b)=>b.value-a.value||b.mod-a.mod||a.i-b.i);
-    s.order=init.map(x=>x.id); s.initiative=Object.fromEntries(init.map(x=>[x.id,x.value]));
+    wildPartnerInitiative(s,init);s.order=init.map(x=>x.id); s.initiative=Object.fromEntries(init.map(x=>[x.id,x.value]));
     s.currentIndex=s.order.findIndex(id=>alive(actor(s,id)));
     enterTurn(s,current(s));
     say(s,'先攻：'+init.map(x=>actor(s,x.id).name+' '+x.value).join('、'));
@@ -1357,7 +2003,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     delete s._rec;
   }
   function available(s,a){
-    return standing(a)&&!effect(a,'stunned')&&!effect(a,'paralyzed')&&!effect(a,'commanded');
+    return standing(a)&&!effect(a,'stunned')&&!effect(a,'paralyzed')&&!effect(a,'commanded')&&!effect(a,'incapacitated');
   }
 
   function sight(s,from,to){
@@ -1376,7 +2022,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     return true;
   }
   function spellPreview(s,actorId,id,center){
-    const a=actor(s,actorId),spec=resolveSkillFor(a,id);
+    const a=actor(s,actorId),spec=resolveSkillFor(a,id);if(s.dragon?.owner===a?.id&&own(dgSpecs,id)&&dgSpecs[id].target==='cell')return dgArea(s,a,id,center);if(id==='wild_storm'&&a&&s.grid&&inside(s,center)&&feet(a.cell,center)<=60&&sight(s,a.cell,center)){const cells=area(s,a.cell,center,{shape:'circle',size:15});return {reason:'',cells,targets:s.actors.filter(t=>alive(t)&&t.side!==a.side&&cells.some(p=>eq(p,t.cell))).map(t=>t.id)};}
     const bad=reason=>({reason,cells:[],targets:[]});
     if(!spec||!a||!s.grid||!['area','cell'].includes(spec.target))return bad('这项能力不使用棋盘落点');
     if(!inside(s,center)||feet(a.cell,center)>spec.range)return bad('落点超出射程');
@@ -1418,7 +2064,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
   }
   function zoneMoved(s,a,previous){
-    if(!s.zones?.length)return;
+    wildSync(s);if(!s.zones?.length)return;
     // Crossing into a static field, or advancing an aura over another creature.
     const before=zonesAt(s,previous), now=zonesAt(s,a.cell);
     if(now.some(x=>!before.includes(x)))zonePulse(s,a);
@@ -1433,7 +2079,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   }
   function zoneSpeed(s,a){
     const slowing=zonesAt(s,a.cell).some(z=>z.skill==='spirit_guardians'&&actor(s,z.owner)?.side!==a.side);
-    return slowing?Math.floor(effectiveSpeed(a)/10)*5:effectiveSpeed(a);
+    return effect(a,'wild_nameless')?0:slowing||a.wildWinter?Math.floor(effectiveSpeed(a)/10)*5:effectiveSpeed(a);
   }
 
   function canTransfer9(s,a){return a.concentrating?.name==='猎人印记'&&s.actors.some(t=>!standing(t)&&t.effects.some(e=>e.kind==='hunters_mark'&&e.source===a.id&&e.concentration===a.concentrating.id));}
@@ -1453,13 +2099,13 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
   function legal(s){
     if(s.status!=='active') return [];
     if(s.pending){
-      return [{id:'react',label:s.pending.kind==='infernal_chip'?'权柄透支':s.pending.kind==='infernal_mirror'?'恶咒转嫁':s.pending.kind==='angel_guardian'?'守护之翼':s.pending.kind==='opportunity'?'借机攻击':(s.pending.kind==='shield'||s.pending.kind==='missile_shield')?'使用护盾术':s.pending.kind==='counterspell'?'使用法术反制':'追加至圣斩',kind:s.pending.kind==='smite'?'bonus':'reaction',targets:[],minTargets:0,maxTargets:0,reason:''},{id:'pass',label:'放弃，不消耗资源',kind:'reaction',targets:[],minTargets:0,maxTargets:0,reason:''}];
+      return [{id:'react',label:s.pending.kind.startsWith('wild_')?(wildOfferLabels[s.pending.kind]||'原初荒野反应'):s.pending.kind==='legendary_stroke'?'幸运一击':s.pending.kind==='legendary_hero'?(s.pending.mode==='bonus'?'英雄点·加熟练':'英雄点·重投'):s.pending.kind==='legendary_resistance'?'传奇抗性':s.pending.kind==='legendary_parry'?'紧急招架':s.pending.kind==='infernal_chip'?'权柄透支':s.pending.kind==='infernal_mirror'?'恶咒转嫁':s.pending.kind==='angel_guardian'?'守护之翼':s.pending.kind==='opportunity'?'借机攻击':(s.pending.kind==='shield'||s.pending.kind==='missile_shield')?'使用护盾术':s.pending.kind==='counterspell'?'使用法术反制':'追加至圣斩',kind:s.pending.kind==='smite'?'bonus':'reaction',targets:[],minTargets:0,maxTargets:0,reason:''},{id:'pass',label:'放弃，不消耗资源',kind:'reaction',targets:[],minTargets:0,maxTargets:0,reason:''}];
     }
     const a=current(s);
     if(!a)return [];
-    const rows=a.skills.map((id)=>{
+    const rows=a.skills.map((id)=>{if(own(partnerSpecs,id))return wildPartnerRows(s,a,id,partnerSpecs[id]);
       const spec=resolveSkillFor(a,id);
-      if(own(infernalSpec,id))return infRows(s,a,id,spec);
+      if(own(dgSpecs,id))return dgRow(s,a,id,spec);if(own(wildSpecs,id))return wildRows(s,a,id,spec);if(id==='legendary_surge'){const z=s.legendary;return {id,label:'传奇浪潮',kind:'free',targets:[a.id,...s.actors.filter(t=>t.side!==a.side&&alive(t)&&t.legendaryResistance>0).map(t=>t.id)],minTargets:1,maxTargets:1,reason:z?.owner!==a.id||z.mp<3||z.long_rest_locks.legendary_surge<1?'英雄点不足或次数耗尽':''};}if(own(infernalSpec,id))return infRows(s,a,id,spec);
       if(own(angelSpec,id)){
         const z=s.angel;if(z?.owner!==a.id)return null;
         const targets=s.actors.filter(t=>spec.target==='self'?t.id===a.id:alive(t)&&dist(a,t)<=spec.range&&(spec.target==='ally'?t.side===a.side:t.side!==a.side)).map(t=>t.id);
@@ -1477,14 +2123,14 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     rows.push({id:'move',label:'移动',kind:'movement',targets:[],minTargets:0,maxTargets:0,reason:!available(s,a)||effect(a,'restrained')||a.economy.move<=0?'不能移动':''},{id:'ruling',label:'自由行动／裁定',kind:'ruling',targets:s.actors.filter(alive).map(x=>x.id),minTargets:0,maxTargets:8,reason:available(s,a)?'':'当前不能行动'},{id:'end',label:'结束回合',kind:'turn',targets:[],minTargets:0,maxTargets:0,reason:''});
     return rows;
   }
-  function move(s,a,position,forced=false){
+  function move(s,a,position,forced=false){if(forced&&a.wildOak)return;
     assert(Number.isInteger(position)&&Math.abs(position)<=10000&&position!==a.position,'请输入有效位置（尺）');
     const length=Math.abs(position-a.position);
     if(!forced){assert(available(s,a)&&!effect(a,'restrained')&&length<=a.economy.move,'移动距离超限或受限制');a.economy.move-=length;}
-    const old=a.position;a.position=position;change(s,a,'position',old,a.position);say(s,a.name+(forced?'被移动':'移动')+length+'尺');
+    const old=a.position;a.position=position;wildSync(s);change(s,a,'position',old,a.position);say(s,a.name+(forced?'被移动':'移动')+length+'尺');
   }
   function skill(s,a,c){
-    const id=skillId(c.skill);if(own(infernalSpec,id))return infSkill(s,a,c,id);if(own(angelSpec,id))return angelSkill(s,a,c,id);
+    const id=skillId(c.skill);if(own(partnerSpecs,id))return wildPartnerSkill(s,a,c,id);if(own(dgSpecs,id))return dgSkill(s,a,c,id);if(own(wildSpecs,id))return wildSkill(s,a,c,id);if(id==='legendary_surge')return legendSkill(s,a,c,id);if(own(infernalSpec,id))return infSkill(s,a,c,id);if(own(angelSpec,id))return angelSkill(s,a,c,id);
     const row=legal(s).find(x=>x.id===id), spec=resolveSkillFor(a,id);
     assert(row&&spec,'不支持本地结算，走自由行动裁定');assert(!row.reason,row.reason);
     const ids=Array.isArray(c.targets)?c.targets.slice():[];
@@ -1508,6 +2154,8 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       targets=ids.map(id=>actor(s,id));
     }
     if(spec.target!=='cell')assert(targets.length>0,'范围没有目标');
+    const lawKind=spec.effects?.some(e=>e.kind==='teleport')?'teleport':(spec.attack||spec.spellAttack||spec.effects?.some(e=>e.kind==='damage'))?'attack':'other';targets=wildLawDeclare(s,a,lawKind,targets,['area','cell'].includes(spec.target)?null:row,c);wildLawQueue(s,a,lawKind,targets);
+    if(s.wilderness?.owner===a.id&&wildHas(s,'bounce')&&wildCan(s,'bounce')&&targets.length===1&&['ally','enemy','any'].includes(spec.target)&&spec.level!=null&&!spec.beams&&!spec.beamScale&&!spec.missiles&&!spec.flurry){const original=targets[0],candidates=s.actors.filter(t=>t.id!==original.id&&t.side===original.side&&alive(t)&&dist(original,t)<=30&&sight(s,original.cell,t.cell)&&(!spec.humanoid||['humanoid','类人','类人生物'].includes(t.creatureType))),second=c.wildBounceTarget?candidates.find(t=>t.id===c.wildBounceTarget):wildChoose(s,'wild_bounce',candidates);if(second){wildOnce(s,'bounce');targets.push(second);say(s,'流光弹射 '+second.name);}}
     const transfer=id==='hunters_mark'&&canTransfer9(s,a);let resource=transfer?null:spellResource(a,spec,c.slotLevel);const resourceBefore=resource&&a.resources[resource];
     if(resource)assert(a.resources[resource]>0,'所选法术位已耗尽');
     const extra=spec.upcast&&c.slotLevel!=null?(c.slotLevel-spec.level)*spec.upcast.dice:0;
@@ -1522,15 +2170,15 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       return startAttack(s,a,targets[0],spec.attack,{smite});
     }
     if(resource&&a.resources[resource]===resourceBefore)resource=null;
-    const run={id,targets:targets.map(t=>t.id),center,extra,command:c,resource,transfer};
+    const run={id,targets:targets.map(t=>t.id),center,extra,command:c,resource,transfer};if(s.wilderness&&effect(a,'wild_silenced')&&spec.level!=null){say(s,'窃名封锁言语施法');return;}if(s.wilderness?.owner!==a.id&&spec.level!=null&&wildHas(s,'steal_name')&&wildCan(s,'steal')&&wildOwner(s).economy.reaction>0&&s.wilderness.mp>0&&dist(a,wildOwner(s))<=60&&sight(s,a.cell,wildOwner(s).cell)&&wildOffer(s,'wild_steal_reaction',a)){wildOnce(s,'steal');spend(s,wildOwner(s),'reaction');wildMP(s,-1);wildSteal(s,a);if(effect(a,'wild_silenced')){if(resource){const old=a.resources[resource];a.resources[resource]++;change(s,a,'resources.'+resource,old,a.resources[resource]);}say(s,'窃名中断施法');return;}}
     if(s.infernal&&a.side==='enemy'&&(spec.level>=1||spec.custom&&spec.spellAttack)){infPenalty(s,a,'spell');if(!alive(a))return;}
     if(s.infernal&&effect(a,'infernal_chained')&&targets.some(t=>t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))&&(spec.effects?.some(e=>e.kind==='damage')||spec.spellAttack)){say(s,'律法枷锁：无法伤害契约主或签约盟友');return;}
-    if(spec.level!=null&&!transfer){const enemy=s.actors.find(t=>t.side!==a.side&&available(s,t)&&known(t,'counterspell')&&t.economy.reaction>0&&t.resources.slot3>0&&dist(a,t)<=60&&sight(s,t.cell,a.cell));if(enemy){s.pending={kind:'counterspell',actor:enemy.id,caster:a.id,run,rank:c.slotLevel??spec.level};say(s,enemy.name+'可尝试法术反制');return;}}
+    if(spec.level!=null&&!transfer){const enemy=s.actors.find(t=>t.side!==a.side&&available(s,t)&&known(t,'counterspell')&&t.economy.reaction>0&&!wildNoReaction(s,t)&&t.resources.slot3>0&&dist(a,t)<=60&&sight(s,t.cell,a.cell));if(enemy){s.pending={kind:'counterspell',actor:enemy.id,caster:a.id,run,rank:c.slotLevel??spec.level};say(s,enemy.name+'可尝试法术反制');return;}}
     cast9(s,a,run);
   }
   function allocation9(targets,n,c){assert(targets.length<=n,'选择目标数大于射击数量');const ids=targets.map(t=>t.id);if(Array.isArray(c.allocations)){assert(c.allocations.length===n&&c.allocations.every(id=>ids.includes(id)),'飞弹分配不合法');return c.allocations.slice();}return Array.from({length:n},(_,i)=>ids[i%ids.length]);}
   function target9(s,a,id,range,retarget){let t=actor(s,id);if(!alive(t)&&retarget)t=s.actors.filter(t=>alive(t)&&t.side!==a.side&&dist(a,t)<=range&&sight(s,a.cell,t.cell)).sort((x,y)=>x.hp-y.hp)[0];return alive(t)&&dist(a,t)<=range&&sight(s,a.cell,t.cell)?t:null;}
-  function missiles9(s){const q=s.missiles9;if(!q)return;const a=actor(s,q.actor);while(q.targets.length&&!s.pending&&standing(a)){const id=q.targets[0],t=target9(s,a,id,120,q.auto);if(t&&!effect(t,'shield')&&standing(t)&&known(t,'shield')&&t.economy.reaction>0&&t.resources.slot1>0&&!q.declined?.includes(t.id)){s.pending={kind:'missile_shield',actor:t.id};return;}q.targets.shift();if(!t)continue;if(effect(t,'shield'))say(s,t.name+'护盾术挡住飞弹');else damage(s,t,roll(s,'1d4+1','魔法飞弹'),'force',false,a.id);}if(!q.targets.length||!standing(a))delete s.missiles9;}
+  function missiles9(s){const q=s.missiles9;if(!q)return;const a=actor(s,q.actor);while(q.targets.length&&!s.pending&&standing(a)){const id=q.targets[0],t=target9(s,a,id,120,q.auto);if(t&&!effect(t,'shield')&&standing(t)&&known(t,'shield')&&t.economy.reaction>0&&!wildNoReaction(s,t)&&t.resources.slot1>0&&!q.declined?.includes(t.id)){s.pending={kind:'missile_shield',actor:t.id};return;}q.targets.shift();if(!t)continue;if(effect(t,'shield'))say(s,t.name+'护盾术挡住飞弹');else damage(s,t,roll(s,'1d4+1','魔法飞弹'),'force',false,a.id);}if(!q.targets.length||!standing(a))delete s.missiles9;}
   function beams9(s){const q=s.beams9;if(!q)return;const a=actor(s,q.actor);
     while(q.targets.length&&!s.pending&&standing(a)){const t=target9(s,a,q.targets.shift(),q.profile.range,q.auto);if(t)startAttack(s,a,t,'spell',{profile:q.profile,smite:false});}
     if(!q.targets.length||!standing(a))delete s.beams9;
@@ -1540,7 +2188,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     if(spec.missiles){s.missiles9={actor:a.id,targets:allocation9(targets,spec.missiles+extra,c),auto:c.controlSource==='auto'};missiles9(s);return;}
     if(spec.flurry||spec.spellAttack){const w=spec.flurry?{label:spec.label,range:5,dice:'1d'+(a.monkLevel>=17?12:a.monkLevel>=11?10:a.monkLevel>=5?8:6)+(Math.max(a.abilities.dex,a.abilities.str)>=0?'+':'')+Math.max(a.abilities.dex,a.abilities.str),damageType:'bludgeoning',bonus:Math.max(a.abilities.dex,a.abilities.str)+(2+Math.floor((a.level-1)/4))}:{...spec.spellAttack,dice:diceAt(a,spec.spellAttack.dice,spec.spellAttack.scales,id==='guiding_bolt'?extra:0),label:spec.label,range:spec.range,bonus:(a.spellAttackBySkill?.[id]??((a.spellDCBySkill?.[id]??a.spellDC)-8))};
       if(id==='eldritch_blast'){w.eb=true;w.repelling=c.repelling!==false;}
-      s.beams9={actor:a.id,profile:w,auto:c.controlSource==='auto',targets:allocation9(targets,spec.flurry?(a.monkLevel>=10?3:2):spec.beamScale?(a.level>=17?4:a.level>=11?3:a.level>=5?2:1):(spec.beams??1)+extra*(spec.beams?1:0),c)};beams9(s);return;
+      s.beams9={actor:a.id,profile:w,auto:c.controlSource==='auto',targets:allocation9(targets,spec.flurry?(a.monkLevel>=10?3:2):spec.beamScale?(a.level>=17?4:a.level>=11?3:a.level>=5?2:1):Math.max(targets.length,(spec.beams??1)+extra*(spec.beams?1:0)),c)};beams9(s);return;
     }
     let concentration=null;
     if(transfer){concentration=a.concentrating.id;for(const t of s.actors)t.effects=t.effects.filter(e=>!(e.kind==='hunters_mark'&&e.source===a.id));say(s,a.name+'转移猎人印记');}else if(spec.concentration){endConcentration(s,a);concentration=s.id+':'+s.seq;a.concentrating={id:concentration,kind:'local',name:spec.label,until:s.round+spec.concentration};change(s,a,'concentrating',null,spec.label);}
@@ -1552,8 +2200,8 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
         if(s.infernal&&a.side==='enemy'&&(effect(a,'infernal_no_teleport')||infActive(s,'decree_lockdown')&&infJurisdiction(s,a))){
           if(infActive(s,'decree_lockdown')&&infJurisdiction(s,a)&&infOnce(s,'lockdown:'+a.id,'turn')){infTrueFire(s,a,roll(s,s.infernal.pb+'d6','封锁敕令'));if(alive(a)&&!infSave(s,a,'str',infDebtor(s,a)&&infCourt(s,a)?-1:0,true,false).ok){a.economy.move=0;addEffect(a,'prone',1,infOwner(s),null,a);}infBreach(s,a);}say(s,'炼狱禁令：传送被禁止');continue;}
         const before=a.cell;a.cell=center;a.position=center.x*5;
-        change(s,a,'cell',before,center);zoneMoved(s,a,before);
-        for(const h of s.grid.hazards.filter(q=>eq(q,center))){say(s,a.name+'进入'+h.label);if(h.damage)damage(s,a,h.damage,h.damageType);}
+        change(s,a,'cell',before,center);wildSync(s);zoneMoved(s,a,before);
+        for(const h of s.grid.hazards.filter(q=>eq(q,center))){say(s,a.name+'进入'+h.label);if(h.damage&&!wildHazard(s,a,h))damage(s,a,h.damage,h.damageType);}
         say(s,a.name+'传送至落点');
       }else if(e.kind==='ground'||e.kind==='aura'){
         const dtype=id==='spirit_guardians'&&c.damageType==='necrotic'?'necrotic':scaled.damageType;
@@ -1565,24 +2213,24 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
   }
   function applyEffect(s,a,targets,e,ctx={}){
-    const shared=e.kind==='damage'&&e.shared?roll(s,e.dice,(ctx.spec?.label||'范围效果')+'伤害'):null;
+    const dgConverted=e.kind==='damage'&&s.dragon?.owner===a.id&&s.dragon.convertType&&ctx.spec;if(dgConverted)e={...e,dice:dgUpgrade(s,e.dice),damageType:s.dragon.convertType};const shared=e.kind==='damage'&&e.shared?roll(s,e.dice,(ctx.spec?.label||'范围效果')+'伤害'):null;
     for(const t of targets){
       if(effect(a,'infernal_chained')&&s.infernal&&(t.id===s.infernal.owner||s.infernal.signedAllies.includes(t.id))&&e.kind==='damage'){say(s,'律法枷锁：禁止伤害契约主或签约盟友');continue;}
       if(e.kind==='damage'){
         const value=shared??roll(s,e.dice,'伤害'), passed=e.save?save(s,t,e.save,e.dc??a.spellDCBySkill[ctx.skill]??a.spellDC,null,0,a):false;
-        damage(s,t,passed?(e.onSave==='half'?Math.floor(value/2):0):value,e.damageType,false,a.id);
+        damages(s,t,[{amount:passed?(e.onSave==='half'?Math.floor(value/2):0):value,type:e.damageType,dragonOrigin:!!dgConverted}],false,a.id);
         if(e.mockery&&!passed&&standing(t))addEffect(t,'mockery',2,a,null,t);
         if(e.push&&!passed&&standing(t))applyEffect(s,a,[t],{kind:'move',direction:'away',distance:e.push},ctx);
       }else if(e.kind==='heal')heal(s,t,roll(s,e.dice,'治疗')+(e.spellMod?(a.spellModBySkill[ctx.skill]??a.spellMod):0)+(e.fighterLevel?a.fighterLevel:0),a.id,!!ctx.spec&&ctx.spec.resource!=='healing_potion');
       else if(e.kind==='effect'){const dc=a.spellDCBySkill[ctx.skill]??a.spellDC;if(e.save&&save(s,t,e.save,dc,null,0,a,e.effect,false,e.duration))continue;addEffect(t,e.effect,e.duration,a,ctx.concentration,ctx.concentration?a:t,{repeatSave:e.repeat?e.save:null,dc});if(e.turnEnd){t.effects=t.effects.filter(x=>x.kind!=='commanded');addEffect(t,'commanded',2,a,null,t); }if(e.effect==='paralyzed')endConcentration(s,t);if(e.effect==='stunned')endConcentration(s,t);say(s,t.name+'获得'+({bless:'祝福',dodge:'闪避',disengage:'撤离',restrained:'束缚',prone:'倒地姿态',poisoned:'中毒',stunned:'震慑',frightened:'恐慌'}[e.effect]||e.effect));}
       else if(e.kind==='tempHp'){const before=t.tempHp;t.tempHp=Math.max(before,roll(s,e.dice,'临时生命'));change(s,t,'tempHp',before,t.tempHp);say(s,t.name+'临时生命 '+before+'→'+t.tempHp);}
-      else if(e.kind==='move'&&s.grid){const sign=e.direction==='toward'?1:-1,dx=Math.sign(a.cell.x-t.cell.x)*sign,dy=Math.sign(a.cell.y-t.cell.y)*sign; for(let i=0;i<Math.floor(e.distance/5);i++){const p={x:t.cell.x+dx,y:t.cell.y+dy};if(!(dx||dy)||blocked(s,p,t.id)||dx&&dy&&(blocked(s,{x:p.x,y:t.cell.y},t.id)||blocked(s,{x:t.cell.x,y:p.y},t.id)))break;walk(s,t,p,true);if(!standing(t))break;}}
-      else if(e.kind==='move'){const dir=e.direction==='toward'?(a.position>=t.position?1:-1):(a.position<=t.position?1:-1);const targetPosition=clamp(t.position+dir*e.distance,-10000,10000);if(targetPosition!==t.position)move(s,t,targetPosition,true);}
+      else if(e.kind==='move'&&s.grid){if(t.wildOak)continue;const sign=e.direction==='toward'?1:-1,dx=Math.sign(a.cell.x-t.cell.x)*sign,dy=Math.sign(a.cell.y-t.cell.y)*sign; for(let i=0;i<Math.floor(e.distance/5);i++){const p={x:t.cell.x+dx,y:t.cell.y+dy};if(!(dx||dy)||blocked(s,p,t.id)||dx&&dy&&(blocked(s,{x:p.x,y:t.cell.y},t.id)||blocked(s,{x:t.cell.x,y:p.y},t.id)))break;walk(s,t,p,true);if(!standing(t))break;}}
+      else if(e.kind==='move'){if(t.wildOak)continue;const dir=e.direction==='toward'?(a.position>=t.position?1:-1):(a.position<=t.position?1:-1);const targetPosition=clamp(t.position+dir*e.distance,-10000,10000);if(targetPosition!==t.position)move(s,t,targetPosition,true);}
       else if(BUFF.has(e.kind)){addEffect(t,e.kind,e.duration,a,ctx.concentration,ctx.concentration?a:t,{amount:e.amount});say(s,t.name+'获得'+(e.spellName||e.kind)+' '+e.amount+'（'+e.duration+'回合）');}
       else if(PERIODIC.has(e.kind)||e.kind==='on_hit'){addEffect(t,e.kind,e.duration,a,null,t,{dice:e.dice,damageType:e.damageType});say(s,t.name+'获得'+({periodic_damage:'持续伤害',periodic_heal:'持续治疗',on_hit:'命中附伤'}[e.kind])+'（'+e.duration+'回合）');}
       else if(e.kind==='action_surge'){a.economy.action++;a.surgeActions=(a.surgeActions||0)+1;a.once.surge=s.seqTurn;say(s,a.name+'额外获得一个非魔法动作');}
       else if(e.kind==='inspiration'){addEffect(t,'inspiration',100,a,null,t,{dice:'1d'+(a.bardLevel>=15?12:a.bardLevel>=10?10:a.bardLevel>=5?8:6)});say(s,t.name+'获得激励骰');}
-      else if(e.kind==='dash'){const speed=effectiveSpeed(a);a.economy.move+=speed;say(s,a.name+'增加'+speed+'尺移动');}
+      else if(e.kind==='dash'){const speed=zoneSpeed(s,a);a.economy.move+=speed;say(s,a.name+'增加'+speed+'尺移动');}
       else if(e.kind==='stabilize' && t.status==='down'){hitMetric(s,a.id,'rescues',1);t.deathFailure=0;t.deathSuccess=0;setStatus(s,t,'stable');say(s,t.name+'生命稳定');}
       else if(e.kind==='commandAttack'){
         const foes=s.actors.filter(x=>x.side!==t.side&&alive(x)&&dist(x,t)<=t.attack.range).sort((x,y)=>x.hp-y.hp);
@@ -1655,7 +2303,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     assert(snapshot?.schema===1&&command&&typeof command==='object','战斗快照或指令无效');
     const id=key(command.id);if(own(snapshot.commands,id))return snapshot;
     assert(command.seq===undefined||command.seq===snapshot.seq,'战斗已推进，请重新确认操作');
-    if(['angel_guardian','infernal_mirror','infernal_chip'].includes(snapshot.pending?.kind)){
+    if(['angel_guardian','infernal_mirror','infernal_chip','legendary_hero','legendary_resistance','legendary_parry','legendary_stroke'].includes(snapshot.pending?.kind)||snapshot.pending?.kind.startsWith('wild_')){
       const p=snapshot.pending;
       if(p.original.id===id)return snapshot;
       // The intercepted action has never mutated this snapshot. Finish/pause still use normal dispatch.
@@ -1665,7 +2313,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       }
       if(command.actor!=null)assert(command.actor===p.actor,'当前不是该角色的反应机会');
       const restored=copy(snapshot);restored.pending=p.priorPending;restored.seq=p.baseSeq;
-      const choices=[...p.choices,p.kind.startsWith('infernal_')?{use:command.type==='react'&&command.choice!==false,target:command.choiceTarget,overdraft:command.overdraft===true}:command.type==='react'&&command.choice!==false];
+      const choices=[...p.choices,(p.kind.startsWith('infernal_')||p.kind.startsWith('wild_'))?{use:command.type==='react'&&command.choice!==false,target:command.choiceTarget,overdraft:command.overdraft===true}:command.type==='react'&&command.choice!==false];
       return angelReplay(restored,p.original,choices,snapshot,command);
     }
     return angelReplay(snapshot,command,[],snapshot,null);
@@ -1676,10 +2324,10 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(response){out.seq=visible.seq+1;out.commands[response.id]=out.seq;out.commands[original.id]=out.seq;const log=out.log.at(-1);if(log)log.seq=out.seq;}
       return out;
     }catch(e){
-      if(!(e instanceof AngelGuardianOffer)&&!(e instanceof InfernalMirrorOffer)&&!(e instanceof InfernalChipOffer))throw e;
+      if(!(e instanceof AngelGuardianOffer)&&!(e instanceof InfernalMirrorOffer)&&!(e instanceof InfernalChipOffer)&&!(e instanceof LegendaryOffer)&&!(e instanceof WildOffer))throw e;
       const out=copy(visible);out.seq++;if(response)out.commands[response.id]=out.seq;
       out.pending={...e.details,original:copy(original),priorPending:copy(base.pending),baseSeq:base.seq,choices:[...choices]};
-      out._rec={round:out.round,parts:[e.details.kind==='infernal_chip'?'篡改筹码：实际检定 '+e.details.total+'/'+e.details.dc+'，消耗1点赤字可修正 '+e.details.delta+'。':e.details.kind==='infernal_mirror'?'恶咒转嫁：'+(e.details.mode==='save'?'原豁免失败':'即将承受 '+e.details.amount+' 伤害')+'，选择实际债务人或略过。':'守护之翼：'+(actor(out,e.details.target)?.name||'盟友')+(e.details.mode==='damage'?'即将受到 '+e.details.amount+' 伤害':'豁免失败')+'，是否消耗1MP与反应？'],changes:[],rolls:[]};record(out,'reaction_offer',e.details.actor);
+      out._rec={round:out.round,parts:[e.details.kind.startsWith('wild_')?'原初荒野 · '+(wildOfferLabels[e.details.kind]||e.details.kind.replace('wild_dragon_','真龙·'))+'：'+(actor(out,e.details.target)?.name||'')+'，请选择执行或略过。':e.details.kind==='legendary_stroke'?'幸运一击：将攻击失败改为命中（1 次）':e.details.kind==='legendary_hero'?'英雄点：'+e.details.total+'/'+e.details.dc+'，'+(e.details.mode==='bonus'?'加熟练加值':'重投取高')+'（1 英雄点）':e.details.kind==='legendary_resistance'?'传奇抗性：将失败豁免转为成功（1 次）':e.details.kind==='legendary_parry'?'紧急招架：伤害 '+e.details.amount+' 减半（1 英雄点及反应）':e.details.kind==='infernal_chip'?'篡改筹码：实际检定 '+e.details.total+'/'+e.details.dc+'，消耗1点赤字可修正 '+e.details.delta+'。':e.details.kind==='infernal_mirror'?'恶咒转嫁：'+(e.details.mode==='save'?'原豁免失败':'即将承受 '+e.details.amount+' 伤害')+'，选择实际债务人或略过。':'守护之翼：'+(actor(out,e.details.target)?.name||'盟友')+(e.details.mode==='damage'?'即将受到 '+e.details.amount+' 伤害':'豁免失败')+'，是否消耗1MP与反应？'],changes:[],rolls:[]};record(out,'reaction_offer',e.details.actor);
       return out;
     }
   }
@@ -1691,9 +2339,13 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     assert(snapshot.status==='active','战斗已结束');
     const s=copy(snapshot), a=current(s), pending=s.pending;s._guardianReplay={choices:guardianChoices,index:0};
     s.seq++;s.commands[id]=s.seq;s._rec={round:s.round,parts:[],changes:[],rolls:[]};
-    if(command.actor!=null)assert(command.actor===(pending?.actor||a?.id),'当前不是该角色的行动机会');
+    if(command.actor!=null&&command.type!=='legendary_action')assert(command.actor===(pending?.actor||a?.id),'当前不是该角色的行动机会');
     if(!['pause','resume','takeover','finish','retreat','react','pass'].includes(command.type))assert(!pending,'请先处理待定反应');
-    if(command.type==='infernal_policy'){
+    if(command.type==='legendary_action'){wildLegendaryAction(s,command);}else if(command.type==='legendary_policy'){
+      const z=s.legendary;assert(z?.owner===a.id&&!pending&&command.controlSource!=='auto','只有本人能设置传奇能力偏好');
+      for(const [field,values] of Object.entries({heroPolicy:['off','ask','bonus','reroll'],resistancePolicy:['off','ask','use'],parryPolicy:['off','ask','use']})){if(command[field]!=null){assert(values.includes(command[field]),'无效传奇能力偏好');z[field]=command[field];}}
+      say(s,'传奇能力偏好已更新');
+    }else if(command.type==='infernal_policy'){
       assert(s.infernal&&a.id===s.infernal.owner&&!pending,'仅本战契约主可改炼狱偏好');
       if(command.breach!=null){assert(['charge','temp_hp','fine'].includes(command.breach),'追罚选择无效');s.infernal.breach_policy=command.breach;}
       if(command.liquidation!=null){assert(['mp','temp_hp'].includes(command.liquidation),'清算选择无效');s.infernal.liquidation_policy=command.liquidation;}
@@ -1711,7 +2363,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       else if(pending.kind==='counterspell'){const reactor=actor(s,pending.actor),caster=actor(s,pending.caster);let stopped=false;if(use){spend(s,reactor,'reaction','slot3');stopped=!save(s,caster,'con',reactor.spellDCBySkill.counterspell??reactor.spellDC,null,0,reactor);say(s,stopped?'法术被反制':'反制失败');}if(!stopped)cast9(s,caster,pending.run);else if(pending.run.resource){const k=pending.run.resource,before=caster.resources[k];caster.resources[k]++;change(s,caster,'resources.'+k,before,caster.resources[k]);say(s,'施法中断，返还原法术位');}}
       else if(pending.kind==='smite')resolveAttack(s,pending.attack,{smite:use});
       else throw new RuleError('待定反应类型无效');
-      if(!s.pending&&s.beams9)beams9(s);
+      if(!s.pending&&s.dragonMulti)dgContinueMulti(s);if(!s.pending&&s.beams9)beams9(s);
       if(!s.pending&&s.missiles9)missiles9(s);
       if(s.grid&&!s.pending&&s.moveContinuation){
         checkFinish(s);
@@ -1723,7 +2375,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     else if(command.type==='finish'){assert(['truce','retreat','interrupt'].includes(command.outcome),'胜负由战斗状态判定');finish(s,command.outcome);}
     else if(command.type==='retreat'){assert(!pending,'请先处理待定反应');setStatus(s,a,'retreated');say(s,a.name+'退出战斗');next(s);}
     else throw new RuleError('未知行动类型');
-    checkFinish(s);
+    if(!s.pending&&!s.beams9&&!s.missiles9&&!s.moveContinuation)wildLawFlush(s);checkFinish(s);
     delete s._guardianReplay;s._rec.skillId=command.skill||null;s._rec.targetIds=Array.isArray(command.targets)?command.targets.slice():[];record(s,command.type,pending?.actor||a?.id);
     return s;
   }
@@ -1745,7 +2397,7 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
       if(level&&mode!=='allout'&&+level[1]>3)return false;
       return id!=='divine_smite'||permissions.smite===true;
     };
-    const rows=legal(s).filter(x=>!own(infernalSpec,x.id)&&!own(angelSpec,x.id)&&!x.reason&&resourceAllowed(x.id==='hunters_mark'&&canTransfer9(s,a)?null:resolveSkillFor(a,x.id)?.resource,x.id));
+    if(a.id===s.wilderness?.owner&&permissions.mythic&&a.economy.bonus>0&&!s.wilderness.active.length&&s.wilderness.primary)return cmd('skill',{skill:'wild_field_'+s.wilderness.primary,targets:[a.id],reason:'授权展开当前季节'});const rows=legal(s).filter(x=>!own(dgSpecs,x.id)&&!own(wildSpecs,x.id)&&!own(infernalSpec,x.id)&&!own(angelSpec,x.id)&&!x.reason&&resourceAllowed(x.id==='hunters_mark'&&canTransfer9(s,a)?null:resolveSkillFor(a,x.id)?.resource,x.id));
     const can=id=>rows.find(x=>x.id===id);
     const skill=(id,targets,reason,rest={})=>cmd('skill',{skill:id,targets,reason,cost:resolveSkillFor(a,id)?.resource??null,...rest});
     const allies=s.actors.filter(x=>x.side===a.side&&alive(x));
@@ -2104,10 +2756,10 @@ const grid=Object.freeze({path,area,feet,approach,approachPlan,blocked,preview,r
     }
     // Local battle settlement is the authority for the enabled celestial path.
     const angel=before.拓展?.神话道途;
-    if(angel?.mythic?.enabled&&['celestial_ascendant','infernal_pactlord'].includes(angel.mythic.path_id)){
+    if(angel?.mythic?.enabled&&['celestial_ascendant','infernal_pactlord','primal_wilds','true_dragon_incarnation'].includes(angel.mythic.path_id)){
       next.拓展={...next.拓展,神话道途:JSON.parse(JSON.stringify(angel))};
     }
-    return globalThis.window?.parent?.BG3AngelEffects?.restorePatienceLedger?.(next,before)??next;
+    const legendAfterAngel=globalThis.window?.parent?.BG3AngelEffects?.restorePatienceLedger?.(next,before)??next;return globalThis.window?.parent?.BG3LegendaryEffects?.restoreLedger(legendAfterAngel,before)??legendAfterAngel;
   }
   function getRuntimeContext(context) {
     if(context?.host?.chat && context.chat && context.host.chat!==context.chat) return null;
@@ -7083,6 +7735,7 @@ function bg3B12AncillaryTraining(actor,race,skills,tools){
  return {skills:[...skillSet],tools:[...toolSet],sources:[...rows.values()].map(r=>({...r,skills:[...r.skills],tools:[...r.tools]}))};
 }
 const bg3Rc1ClassProficiency={"守望者":{"saves":["力量","体质"],"tools":[]},"督军":{"saves":["感知","魅力"],"tools":[]},"调查员":{"saves":["敏捷","智力"],"tools":[]},"殉道者":{"saves":["力量","感知"],"tools":[]},"女巫":{"saves":["感知","魅力"],"tools":["草药工具"]},"炼金术士":{"saves":["敏捷","智力"],"tools":["炼金工具"]},"药剂师":{"saves":["智力","感知"],"tools":[]},"猎鸥":{"saves":["敏捷","智力"],"tools":[]}};
+function legendaryNativeSaves(actor){return new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])].map(x=>String(x).replace(/豁免$/u,"")));}
 function equipmentTraining(actor,companionName,selection){
   const weapons=new Set(), protection=new Set(), sources=[];
   const add=(kind,label,w=[],p=[],uncertain=false)=>{
@@ -7118,8 +7771,8 @@ function equipmentTraining(actor,companionName,selection){
   }
   const side=bg3B12AncillaryTraining(actor,race,[...prof13ReadLabels(actor?.技能熟练),...bg3KhTraining(actor,"skill")],[...prof13ReadLabels(actor?.工具熟练),...bg3KhTraining(actor,"tool"),...Object.keys(actor?.职业等级??{}).flatMap(name=>bg3Rc1ClassProficiency[name]?.tools??[])]);
   return {weapons,protection,complete:complete&&!hasUnknownCareer&&!race.uncertain,sources:[...sources,...side.sources],
-    skills:side.skills,tools:side.tools,
-    saves:new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])]),languages:prof13ReadLabels(actor?.语言)};
+    skills:globalThis.window?.parent?.BG3LegendaryEffects?.knownSkills(actor,side.skills)??side.skills,tools:side.tools,
+    saves:globalThis.window?.parent?.BG3LegendaryEffects?.saveTraining(actor,legendaryNativeSaves(actor))??legendaryNativeSaves(actor),languages:prof13ReadLabels(actor?.语言)};
 }
 function equipmentTrainingView(actor,companionName,selection) {
   const ancestry=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
@@ -7655,7 +8308,7 @@ function gear13Dynamic(actor) {
     if(!/^(近战|远程)/u.test(slot))for(const s of gear13List(e.extra))if(gear13ExtraValid(s)&&!out.extra.includes(s))out.extra.push(s);
   }
   for(const k of bg3RcWardResists(actor,gear13DamageTypes))out.resistances.add(k);
-  return globalThis.window?.parent?.BG3AngelEffects?.mergeStats(actor,out)??out;
+  const existing=globalThis.window?.parent?.BG3AngelEffects?.mergeStats(actor,out)??out;return globalThis.window?.parent?.BG3LegendaryEffects?.mergeStats(actor,existing,legendaryNativeSaves(actor))??existing;
 }
 function gear13ExtraValid(v) {
   const m=/^(?:[1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)\s+(.+)$/u.exec(v);
@@ -8330,7 +8983,7 @@ function gearPassiveText(actor) {
   return lines.join(' · ');
 }
 
-const itemAcquisitionPrompt = `【物品到手才登记】每轮已拾取、买下、收礼或获奖励时，在同一个 replace /冒险事件 数组追加「取得物品」。每种物品一条，事件 ID 用稳定英文小写（同一笔重述始终同 ID），角色写「主角」或在队同伴精确档案键，正文明确写「你」／主角名或实际取得者姓名。物品写正文已确认原名，数量为正整数。依据为本轮正文中包含该原名和已经到手的短句；多件时原句须明确数量，不能从邀请、展示、靠近、计划或未成功的行动推定。备注可省，只记明确描述，不能写成加值、伤害公式或指令。目录物品沿用已知规则；仅目录外且正文明确可穿戴时可填装备类型：单手武器、双手武器、远程武器、护甲、盾牌、饰品。未知功能只入包，备注不能变成属性加成。由玩家整理穿戴，模型不重复写关键物品或穿戴。永燃之刃实际到手时用「取得战利品」或数量为1的「取得物品」；依据可简述本次成功拾取，正文可用代词，不用复述上轮脱手或击败；仅见到、计划或尝试不发。寄生虫样本仍走取得样本；HUD 已结算的物品不报一次新的获得。
+const itemAcquisitionPrompt = `【物品到手才登记】每轮已拾取、买下、收礼或获奖励时，在同一个 replace /冒险事件 数组追加「取得物品」。每种物品一条，事件 ID 用稳定英文小写（同一笔重述始终同 ID），角色写「主角」或在队同伴精确档案键，正文明确写「你」／主角名或实际取得者姓名。物品写正文已确认原名，数量为正整数。依据为本轮正文中包含该原名和已经到手的短句；多件时原句须明确数量，不能从邀请、展示、靠近、计划或未成功的行动推定。备注可省，只记明确描述，不能写成加值、伤害公式或指令。目录物品沿用已知规则；仅目录外且正文明确可穿戴时可填装备类型：单手武器、双手武器、远程武器、护甲、盾牌、饰品。未知功能只入包，备注不能变成属性加成。由玩家整理穿戴，模型不重复写关键物品或穿戴。永燃之刃为舵室扎尔克交战奖励：主角或在队同伴实际加入战斗，即由本地结算全队一次，不要求击败、缴械、拾取或胜利；真实交战后即使撤离也获得。请如实更新当前遭遇（战斗中、敌对扎尔克）并在正文描述交战；仅目睹、计划或绕过不算。不要自行改背包或重复发放。寄生虫样本仍走取得样本；HUD 已结算的物品不报一次新的获得。
 装备动态资料只随同一「取得物品」事件。目录装备只报名称；目录外可报装备部位、品质、来源、重量、价值及装备定义（dice/kind/stat/twoHanded/light/family/category/armorType/armorBase/dexCap/shieldAC/enhancement/effects/actions；只有资料明确要求同调时才带 requiresAttunement:true，只有明确禁止自愿解除时才带 attunementLocked:true）。额外规则超出结构化支持时只记 effects.manual 供主持裁定。购买/打造/强化/修复仅玩家明确确认并且本轮旁白实际交接、付出后，可在该事件附 装备交易:{方式,金币,材料:[{名称,数量}],原件实例,工匠}。使用阿拉伯数字明确实际支付金币及材料量；不要另写扣款、扣料和发放。强化与修复需原件在背包，沿用原件实例 ID；普通强化只提高一级、最多+3；独特能力交主持裁定。重复提及不重报，同一交易只用原有稳定事件 ID。
 示例：正文「你捡起了2枚银戒指。」 → {"类型":"取得物品","事件":"crypt_silver_rings","角色":"主角","物品":"银戒指","数量":2,"装备类型":"饰品","依据":"你捡起了2枚银戒指。"}。`;
 
@@ -8897,7 +9550,7 @@ function offhandOccupied(actor,gear) {
 
 function equipmentAc(actor, gear, worn) {
   const view={...actor,穿戴:worn};
-  globalThis.window?.parent?.BG3AngelEffects?.inherit(actor,view);
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(actor,view);globalThis.window?.parent?.BG3LegendaryEffects?.inherit(actor,view);
   const rows=gear13Rows(view);
   const dex=gearAbility(view,'敏捷')??10, dexMod=combatAbilityModifier(dex);
   const score=Object.fromEntries(gear13Abilities.map(key=>[key,gearAbility(view,key)]));
@@ -9008,7 +9661,7 @@ function gear13PromptState(state, input, catalog) {
     }
     if(matches.length)next.相关背包条目=matches;
     const view=gear13ProjectActor(actor,catalog,owner);
-    globalThis.window?.parent?.BG3AngelEffects?.attach(view,state,owner);
+    globalThis.window?.parent?.BG3AngelEffects?.attach(view,state,owner);globalThis.window?.parent?.BG3LegendaryEffects?.attach(view,state,owner);
     const stats=effectiveGearStats(view,catalog);
     const activeSlots=Object.entries(view.穿戴??{}).filter(([slot,row])=>row?.名称&&gear13Core.BATTLE_SLOTS.includes(slot)&&
       (!/^(近战|远程)/u.test(slot)||slot.startsWith(stats.weaponGroup)));
@@ -9041,7 +9694,7 @@ function gear13ProjectActor(raw,gear,owner,occupiedIds) {
   const seed=raw.穿戴 ? raw : {...raw,...legacyOpeningEquipment(raw.关键物品??[],Array.isArray(gear)?gear:gear?.adventureEquipment??gear?.weaponsAndArmor??[])};
   const charged=typeof gear13CarryLegacyCharges==='function'?gear13CarryLegacyCharges(seed):seed;
   const next=gear13Core.normalizeActor(charged,{owner,catalog:gear,occupiedIds});
-  globalThis.window?.parent?.BG3AngelEffects?.inherit(raw,next);
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(raw,next);globalThis.window?.parent?.BG3LegendaryEffects?.inherit(raw,next);
   if (owner) return next;
   // Generic visual/use projections don't know the actor key. Keep original IDs
   // and defer granting new durable IDs to authorized operations.
@@ -9053,7 +9706,7 @@ function gear13ProjectActor(raw,gear,owner,occupiedIds) {
   };
   const display={...next,穿戴:Object.fromEntries(Object.entries(next.穿戴??{}).map(([slot,row])=>[slot,hide(row)])),
     关键物品:(next.关键物品??[]).map(hide)};
-  return globalThis.window?.parent?.BG3AngelEffects?.inherit(next,display)??display;
+  globalThis.window?.parent?.BG3AngelEffects?.inherit(next,display);return globalThis.window?.parent?.BG3LegendaryEffects?.inherit(next,display)??display;
 }
 function openingEquipment(inventory,gear,selectedIds,actor,owner) {
   if (!selectedIds) return legacyOpeningEquipment(inventory,gear,selectedIds,actor);
@@ -10625,8 +11278,29 @@ function bladeReceipt(event,reply,state,legacy=false){
 function bladeLocalZhalk(name){return /^(?:指挥官扎尔克|扎尔克(?:指挥官)?|Commander Zhalk|Zhalk)$/iu.test(String(name??'').trim());}
 function bladeLocalSource(state,a){return bladeAtHelm(state?.世界与场景)&&a?.side==='enemy'&&bladeLocalZhalk(a.name)&&
   (state?.当前遭遇?.参战单位??[]).some(x=>x.阵营==='敌对'&&bladeLocalZhalk(x.名称));}
-function bladeLocalWon(state,env){const s=env.snapshot;return s?.outcome==='victory'&&bladeAtHelm(state.世界与场景)&&
- !state.回合结算?.永燃之刃&&!bladePartyHas(state)&&s.actors.some(a=>a.id===env.zhalkLootId&&a.side==='enemy'&&bladeLocalZhalk(a.name)&&a.hp===0&&a.status==='dead');}
+function bladeAlreadyAwarded(state){return Boolean(state?.回合结算?.永燃之刃||state?.回合结算?.已结算?.everburn_awarded||bladePartyHas(state));}
+function bladeEncounterEngaged(state){return bladeAtHelm(state?.世界与场景)&&state?.当前遭遇?.战斗中===true&&
+  (state.当前遭遇.参战单位??[]).some(a=>a?.阵营==='敌对'&&bladeLocalZhalk(a.名称));}
+function bladeFightText(text,state,history=false){
+  const names=['主角','你','我','我们','队伍','全队',state?.主角?.姓名,...Object.entries(state?.同伴档案??{}).filter(([,a])=>a?.位置==='在队').flatMap(([k,a])=>[k,a?.姓名])].filter(Boolean);
+  const fight=/(?:交战|交手|开战|投入战斗|展开战斗|攻击|袭击|突袭|迎战|参战|劈向|砍向|刺向|挥剑|斩向|击中|命中|逼退|击退|击败|击杀|杀死|重创|还击|反击|格挡|招架|射向|射中|施法攻击|缴械|夺下|与.{0,15}战斗|战斗.{0,6}开始)/u;
+  const neg=/(?:尚未|从未|还未|未曾|并未|没有|不曾|没(?:有|能|来得及)?|未(?:能|与|向|参|攻|交)|避开|绕过|不想|不愿|不敢|不必|准备|打算|计划|试图|想要|如果|假如|等待|建议|即将|将要|要不要|能否|是否|可以|可能|听说|梦见|想象|目睹|旁观|看着|看见|看到|望着|见到|围观|观察)/u;
+  const real=String(text??'').replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/giu,'').replace(/<[^>]+>/gu,' ');
+  return real.split(/[。！？；;.!?\n]/u).some(q=>{
+    if(!/扎尔克|Commander Zhalk|\bZhalk\b/iu.test(q)||!fight.test(q))return false;
+    const i=q.search(fight), lead=q.slice(0,i);if(neg.test(lead)||/没有|尚未|并未|未曾|准备|打算|计划|如果|假如|试图/u.test(q.slice(Math.max(0,i-5),i+5)))return false;
+    if(history&&/^(?:已)?(?:与|同|迎战|攻击|交战|击败|击杀).{0,28}(?:扎尔克|Zhalk)/iu.test(q.trim()))return true;
+    return names.some(n=>q.includes(n)) && !/扎尔克.{0,12}(?:攻击|交战|交手|战斗|迎战).{0,8}(?:夺心魔|灵吸怪)/u.test(q);
+  });
+}
+function bladeNarrativeEngaged(before,state,reply){
+  if(bladeEncounterEngaged(before)||bladeEncounterEngaged(state))return true;
+  if((bladeAtHelm(before?.世界与场景)||bladeAtHelm(state?.世界与场景))&&bladeFightText(reply,before))return true;
+  const old=before?.任务与剧情标记?.关键抉择?.序章螺壳舰经历;
+  return bladeFightText(old,before,true);
+}
+function bladeLocalEngaged(state,env){const s=env.snapshot;return Boolean(bladeAtHelm(state.世界与场景)&&
+ !bladeAlreadyAwarded(state)&&s?.actors?.some(a=>a.id===env.zhalkLootId&&a.side==='enemy'&&bladeLocalZhalk(a.name)));}
 
 function pickupCount(raw) {
   if (/^\d+$/.test(raw)) return Number(raw);
@@ -10639,7 +11313,7 @@ function pickupCount(raw) {
 }
 
 function bladeHeld(actor) {
-  return [...(actor.关键物品 ?? []),...Object.values(actor.穿戴 ?? {})].some(item => item.名称 === bladeName);
+  return [...(actor.关键物品 ?? []),...Object.values(actor.穿戴 ?? {})].some(item => item?.名称 === bladeName);
 }
 
 // Evidence is a quote, not a second inventory command. Inspect the surrounding
@@ -11903,7 +12577,7 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
   const oldPrologue = before.任务与剧情标记?.关键抉择?.序章螺壳舰经历 ?? '';
   const heldBefore = bladePartyHas(before);
   const oldClaim = /(?:^|[，。；、\s])(?:已)?夺得[「“]?永燃之刃/u.test(oldPrologue);
-  if(heldBefore&&!log.永燃之刃){log.永燃之刃=true;log.已结算.everburn_awarded=true;}
+  if((heldBefore||log.已结算.everburn_awarded)&&!log.永燃之刃){log.永燃之刃=true;log.已结算.everburn_awarded=true;}
   // Keep the inventory location the player chose. Old saves that already have
   // the blade can keep using their recorded item without taking it again.
   for (const [id,actor] of [['主角',state.主角],...Object.entries(state.同伴档案 ?? {})]) {
@@ -11917,13 +12591,17 @@ function reconcileCombatTurn(state, before, reply = '', bladeNote = '', catalog,
   const loot = (fromHelm||oldClaim) && !heldBefore && !log.永燃之刃 && events.find(event =>
     !Object.hasOwn(log.已结算,event.事件) && activePartyActor(before,event.角色) &&
     (activePartyActor(state,event.角色)||helmExit&&Object.hasOwn(state.同伴档案??{},event.角色)) && bladeReceipt(event,reply,state,!fromHelm));
-  if (loot) {
+  if (!heldBefore&&!log.永燃之刃&&bladeNarrativeEngaged(before,state,reply)) {
+    state=replacePartyActor(state,'主角',{...state.主角,关键物品:[...(state.主角.关键物品??[]),{名称:bladeName,数量:1,备注:'扎尔克交战奖励'}]});
+    log.永燃之刃=true;log.已结算.everburn_awarded=true;
+  } else if (loot) {
     const actor = activePartyActor(state,loot.角色)??state.同伴档案[loot.角色];
     state = replacePartyActor(state,loot.角色,{ ...actor,关键物品:[...(actor.关键物品 ?? []),
       { 名称:bladeName,数量:1,备注:bladeNote },
     ] });
     log.永燃之刃 = true;
     log.已结算[loot.事件] = true;
+    log.已结算.everburn_awarded=true;
   }
   if (closing) {
     log.已结算[closing.事件] = true;
@@ -12188,10 +12866,11 @@ function displayBg3Term(value) {
 }
 
 
-function actorCheckBonus(actor, check, skills, ability) {
+function actorCheckBonus(actor, check, skills, ability, includeLegendSave=true) {
   const name = canonicalBg3Term(check);
   const skill = skills.find(item => item.name === name);
-  const known = [...(actor.技能熟练 ?? []),...bg3KhTraining(actor,"skill")].map(canonicalBg3Term);
+  const baseKnown = [...(actor.技能熟练 ?? []),...bg3KhTraining(actor,"skill")].map(canonicalBg3Term);
+  const known = globalThis.window?.parent?.BG3LegendaryEffects?.knownSkills(actor,baseKnown)??baseKnown;
   const training = skill ? known.includes(name + '（专精）') ? 2 : Number(known.includes(name)) : 0;
   const proficiency = growthProficiency(actor.等级);
   const save = name.endsWith('豁免');
@@ -12203,7 +12882,8 @@ function actorCheckBonus(actor, check, skills, ability) {
   const traitBonus = name.startsWith('专注') && hasActorTrait(actor,'trait_pain_tolerance') ? 2 :
     name==='毒素豁免' ? 2*(Number(hasActorTrait(actor,'trait_iron_stomach'))-Number(hasActorTrait(actor,'trait_fragile_stomach'))) : 0;
   const bonus = traitBonus + (save ? stats.save + special + (gear13Dynamic(actor).saves[name]??gear13Dynamic(actor).saves[attr]??0) : stats.skills[name] ?? 0);
-  return { value:combatAbilityModifier(score) + training * proficiency + bonus, training, score, ability:attr, ...(bonus && {equipment:bonus}) };
+  const legendSave=includeLegendSave&&save?(globalThis.window?.parent?.BG3LegendaryEffects?.extraSavingThrow(actor,attr,legendaryNativeSaves(actor))??0):0;
+  return { value:combatAbilityModifier(score) + training * proficiency + bonus+legendSave, training, score, ability:attr, ...((bonus+legendSave) && {equipment:bonus+legendSave}) };
 }
 
 
@@ -12242,12 +12922,12 @@ function settleAutomaticCheck(state,before,roll,turn,skills,gear) {
   if (candidates.length !== 1) return state;
   const [[actorId,raw]] = candidates;
   const actor = gear && !raw.穿戴 ? {...raw,...equipmentView(raw,gear)} : raw;
-  globalThis.window?.parent?.BG3AngelEffects?.attach(actor,before,actorId==='player'?'主角':actorId.slice(10));
+  globalThis.window?.parent?.BG3AngelEffects?.attach(actor,before,actorId==='player'?'主角':actorId.slice(10));globalThis.window?.parent?.BG3LegendaryEffects?.attach(actor,before,actorId==='player'?'主角':actorId.slice(10));
   if (![checkOutcome(roll.掷骰d20,roll.总值,roll.难度DC),checkOutcome(roll.掷骰d20,roll.总值,roll.难度DC,actor)].includes(roll.判定)) return state;
   const totemWho=actorId==='player'?'主角':actorId.slice(10);
   const totemExplicit=/原初学识图腾/u.test(turn.player??'')&&/力量/u.test(turn.player??'')&&/力量/u.test(turn.reply??'');
   const totemAttr=bg3Shaman13.checkAbility(before,totemWho,canonicalBg3Term(roll.检定项),undefined,totemExplicit);
-  const {value,score,ability,equipment = 0} = actorCheckBonus(actor,roll.检定项,skills,totemAttr);
+  const {value,score,ability,training,equipment = 0} = actorCheckBonus(actor,roll.检定项,skills,totemAttr);
   if (!Number.isInteger(score)) return state;
   const nonCombat = !before.当前遭遇?.战斗中 && !state.当前遭遇?.战斗中;
   const target = favourableTargetKey(roll.目标 ?? '');
@@ -12258,7 +12938,8 @@ function settleAutomaticCheck(state,before,roll,turn,skills,gear) {
   const modifier = value + (roll.神导术 ? dice.神导1d4 : 0);
   // Only repair a recognizable omission, never absorb a foreign modifier.
   const missing = equipment && roll.修正值 === modifier-equipment;
-  if (!missing && roll.修正值 !== modifier && (!applyPower || roll.修正值 !== modifier + power)) return state;
+  const expectedMastery=globalThis.window?.parent?.BG3LegendaryEffects?.checkFloor(actor,canonicalBg3Term(roll.检定项),roll.掷骰d20+modifier+(applyPower?power:0),training>0)??0;
+  if (!missing && roll.修正值 !== modifier && (!applyPower || roll.修正值 !== modifier + power) && roll.修正值!==modifier+(applyPower?power:0)+expectedMastery) return state;
   const armorApplies = ['力量','敏捷'].includes(ability) && armorTrainingState(actor).untrained.length > 0;
   const mode = roll.模式 === '常规' || armorApplies || fixedTraitFlaw(actor,canonicalBg3Term(roll.检定项)) ? gearCheckMode(actor,canonicalBg3Term(roll.检定项),roll.模式,ability) : roll.模式;
   if (missing || mode !== roll.模式 || roll.判定!==checkOutcome(roll.掷骰d20,roll.总值,roll.难度DC,actor)) {
@@ -12276,6 +12957,8 @@ function settleAutomaticCheck(state,before,roll,turn,skills,gear) {
     roll = { ...roll,修正值:modifier+power,总值:total,判定:checkOutcome(roll.掷骰d20,total,roll.难度DC,actor),
       后果摘要:[...new Set(roll.后果摘要.split(' · ').filter(Boolean).concat(bonus))].join(' · ') };
   }
+  const mastery=globalThis.window?.parent?.BG3LegendaryEffects?.checkFloor(actor,canonicalBg3Term(roll.检定项),roll.掷骰d20+modifier+(applyPower?power:0),training>0)??0;
+  if(mastery){const mod=modifier+(applyPower?power:0)+mastery,total=roll.掷骰d20+mod;roll={...roll,修正值:mod,总值:total,判定:checkOutcome(roll.掷骰d20,total,roll.难度DC,actor),后果摘要:[...new Set(String(roll.后果摘要??"").split(" · ").filter(Boolean).filter(x=>!x.startsWith("技能大师补正")).concat("技能大师补正 +"+mastery))].join(" · ")}}
   const values = roll.神导术 ? [dice.神导1d4,dice.主d20] : [dice.主d20];
   if (roll.模式 !== '常规') values.push(dice.优劣势备骰);
   const settings = { check:roll.检定项, dc:roll.难度DC, mode:roll.模式, guidance:Boolean(roll.神导术), eligible:nonCombat };
@@ -12856,8 +13539,8 @@ function localD20Record(state,request,skills,gear,roll = rollDie, evidence = {})
   const resolved = resolveD20Actor(state,request.actor);
   if (!resolved || (!resolved.isPlayer && resolved.raw.位置 !== '在队') || resolved.raw.生命值?.当前 === 0) return null;
   const raw = resolved.raw;
-  const actor = {...raw,...equipmentView(raw,gear ?? [])};
-  const {value,score,ability} = actorCheckBonus(actor,request.check,skills);
+  const actor = {...raw,...equipmentView(raw,gear ?? [])};globalThis.window?.parent?.BG3LegendaryEffects?.attach(actor,state,resolved.isPlayer?"主角":resolved.key);
+  const {value,score,ability,training} = actorCheckBonus(actor,request.check,skills);
   if (!Number.isInteger(score) || !Number.isInteger(value)) return null;
   const mode = gearCheckMode(actor,request.check,request.mode,ability);
   const firstRoll = applyHalflingLucky(actor,roll(20),roll);
@@ -12879,12 +13562,13 @@ function localD20Record(state,request,skills,gear,roll = rollDie, evidence = {})
   const specific = target.length > 1 && !/^(?:守卫|目标|当前目标|该目标|对方|敌人|某人|某物)$/u.test(target) &&
     favourableTargetKey(evidence.player ?? '').includes(target) && favourableTargetKey(evidence.reply ?? '').includes(target);
   const powerBonus = specific ? favourableBonus(state,target) : 0;
-  const modifier = value + (useGuidance ? values[0] : 0) + powerBonus;
-  const total = face+modifier;
+  const baseModifier = value + (useGuidance ? values[0] : 0) + powerBonus;
+  const mastery=globalThis.window?.parent?.BG3LegendaryEffects?.checkFloor(actor,canonicalBg3Term(request.check),face+baseModifier,training>0)??0;
+  const modifier=baseModifier+mastery;const total=face+modifier;
   const displayActor = resolved.isPlayer ? actor.姓名 || '主角' : (actor.姓名 || resolved.key);
   const result = {发起人:displayActor,检定项:request.check,
     难度DC:request.dc,掷骰d20:face,修正值:modifier,总值:total,判定:checkOutcome(face,total,request.dc,actor),
-    来源:'暗骰队列',模式:mode,后果摘要:['程序在叙事结果前结算',powerBonus ? '幸运的彼界 +'+powerBonus : '',...luckyNotes].filter(Boolean).join(' · '),
+    来源:'暗骰队列',模式:mode,后果摘要:['程序在叙事结果前结算',mastery?'技能大师补正 +'+mastery:'',powerBonus ? '幸运的彼界 +'+powerBonus : '',...luckyNotes].filter(Boolean).join(' · '),
     ...(specific ? {目标:request.target} : {}), ...(useGuidance ? {神导术:true} : {})};
   const traitBurden = checkTraitBurden(actor,result);
   return {request:{...request,actor:resolved.key},result,values,traitBurden,...(powerBonus ? {luckyTarget:target,powerBonus} : {}),actorId:resolved.isPlayer ? 'player' : 'companion:'+resolved.key};
@@ -14252,8 +14936,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           variables.stat_data = rejectAutomaticCheck(variables.stat_data,before.stat_data);
         if (verified) rememberStoryRoll(chat,chat.length-1);
         if(localCombat && before?.stat_data) variables.stat_data = bg3LocalProjectionApi().restoreOwnedState(variables.stat_data,before.stat_data,localCombat);
-        if(before?.stat_data)variables.stat_data=window.parent.BG3AngelEffects?.restorePatienceLedger?.(variables.stat_data,before.stat_data)??variables.stat_data;
-        if(before?.stat_data)variables.stat_data=bg3InfernalRestoreOwnedState(variables.stat_data,before.stat_data);
+        if(before?.stat_data){variables.stat_data=window.parent.BG3AngelEffects?.restorePatienceLedger?.(variables.stat_data,before.stat_data)??variables.stat_data;variables.stat_data=window.parent.BG3LegendaryEffects?.restoreLedger(variables.stat_data,before.stat_data)??variables.stat_data;}
+        if(before?.stat_data){variables.stat_data=bg3InfernalRestoreOwnedState(variables.stat_data,before.stat_data);variables.stat_data=bg3WildernessRestoreOwnedState(variables.stat_data,before.stat_data);variables.stat_data=bg3DragonRestoreOwnedState(variables.stat_data,before.stat_data);variables.stat_data=window.parent.BG3WildernessPartner?.restoreVitalsLedger?.(variables.stat_data,before.stat_data)??variables.stat_data;}
         variables.bg3_turn_delta = localCombat ? [] : combatTurnDelta(variables.stat_data,before?.stat_data);
         if (!localCombat && before?.stat_data && !before.stat_data.当前遭遇?.战斗中 && !variables.stat_data.当前遭遇?.战斗中 && narrative?.trim()) {
           const prevScene=before.stat_data.世界与场景, nextScene=variables.stat_data.世界与场景;
@@ -14263,7 +14947,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         }
         // The ordinary actual party/MVU update initializes only newly granted source pools.
         // Dormant source pools retain spent amounts; local combat has its own authoritative transaction.
-        if(!localCombat&&!variables.stat_data.当前遭遇?.战斗中)variables.stat_data=window.parent.BG3AngelEffects?.reconcile?.(variables.stat_data)??variables.stat_data;
+        if(!localCombat&&!variables.stat_data.当前遭遇?.战斗中){variables.stat_data=window.parent.BG3AngelEffects?.reconcile?.(variables.stat_data)??variables.stat_data;variables.stat_data=window.parent.BG3LegendaryEffects?.reconcile(variables.stat_data)??variables.stat_data;variables.stat_data=window.parent.BG3WildernessCourt?.reconcileResources?.(variables.stat_data)??variables.stat_data;variables.stat_data=window.parent.BG3WildernessPartner?.reconcileVitals?.(variables.stat_data)??variables.stat_data;variables.stat_data=window.parent.BG3DragonEffects?.reconcile?.(variables.stat_data)??variables.stat_data;variables.stat_data=window.parent.BG3DragonAi?.reconcileResources?.(variables.stat_data)??variables.stat_data;}
         delete variables.bg3_manual_correction;
         provisions.delete(variables);
         checkWrites.delete(variables);
@@ -18509,7 +19193,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
      let next={...current,生命值:{当前:clamp(a.hp,a.maxHp),最大:a.maxHp,临时:clamp(a.tempHp,999999)}};
      next[p.root==='主角'?'生命状态':'状态']=health(next.生命值);
      const originalKeys=new Set(p.importedConditions??[]),remainingKeys=new Set(a.effects.map(e=>e.originKey).filter(Boolean));
-     const track=(current.状况??[]).filter(e=>e.来源!=='本地战斗·生命'&&(!s.angel||!originalKeys.has(conditionKey(e))||remainingKeys.has(conditionKey(e))));
+     const track=(current.状况??[]).filter(e=>e.来源!=='本地战斗·生命'&&(!(s.angel||s.wilderness)||!originalKeys.has(conditionKey(e))||remainingKeys.has(conditionKey(e))));
      const finalMarker=a.hp===0&&a.status==='dead'?'死亡':a.hp===0&&a.status==='stable'?'伤势稳定':null;
      if(finalMarker)track.push({名称:finalMarker,来源:'本地战斗·生命',结束:'DM确认'});
      if(current.状况!==undefined||track.length)next.状况=track;
@@ -18536,7 +19220,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    }
    const prev=state.当前遭遇??{};
    const active=s.status==='active';
-   const units=s.actors.filter(a=>a.side!=='party'||!env.participants.some(p=>p.id===a.id)).map(a=>{
+   const units=s.actors.filter(a=>a.id!==s.wildPartner?.actorId&&(a.side!=='party'||!env.participants.some(p=>p.id===a.id))).map(a=>{
      const src=env.units?.[a.id];
      return {名称:a.name,阵营:a.side==='party'?'友军':'敌对',生命值:{当前:a.hp,最大:a.maxHp,临时:a.tempHp??0},
        护甲等级:Math.max(1,Math.min(35,a.ac)),先攻:Math.max(-10,Math.min(40,s.initiative?.[a.id]??10)),
@@ -18558,7 +19242,15 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
        next.拓展={...state.拓展,神话道途:{...old,mythic:{...old.mythic,mp_current:z.mp},path_state:{...old.path_state,infernal_pactlord:{...p,court_state:z.court_state,debt_ledger:{...p.debt_ledger,active_deficit:z.debt_ledger.active_deficit},long_rest_locks:{...p.long_rest_locks,...z.long_rest_locks},soul_vault:{...vault,pending_claims:claims}}},combat_state:{...old.combat_state,infernal:combat}}};
      }
    }
-   if(s.angel){
+       if(s.dragon){const z=s.dragon,root=next.拓展?.神话道途??state.拓展?.神话道途,p=root?.path_state?.true_dragon_incarnation;if(assert(root?.mythic?.enabled&&root.mythic.path_id==='true_dragon_incarnation'&&p,'真龙道途已变更，请结束战斗'))next.拓展={...next.拓展,神话道途:{...root,mythic:{...root.mythic,mp_current:z.mp},path_state:{...root.path_state,true_dragon_incarnation:{...p,form:z.form,lair:{...p.lair,projection:z.lair.projection},resources:{...p.resources,...z.resources}}},combat_state:{...root.combat_state,dragon:{...root.combat_state?.dragon,...z.cb}}}};}
+    if(s.wilderness){const z=s.wilderness,root=next.拓展?.神话道途??state.拓展?.神话道途,p=root?.path_state?.primal_wilds;if(assert(root?.mythic?.enabled&&root.mythic.path_id==='primal_wilds'&&p,'原初荒野已变更，请停止战斗'))next.拓展={...next.拓展,神话道途:{...root,mythic:{...root.mythic,mp_current:z.mp},path_state:{...root.path_state,primal_wilds:{...p,primary:z.primary,secondary:z.secondary,rest:{...p.rest,...z.rest},battle:active?{...p.battle,id:s.id,round:s.round,active:[...z.active],freeStep:z.freeStep,allUsed:z.allUsed,huntStep:z.huntStep,blossomUsed:z.blossomUsed,once:{...z.once}}:{}}}}};}
+    if(s.legendary){
+      const old=state.拓展?.神话道途,p=old?.path_state?.legendary_mortal,z=s.legendary;
+      if(assert(old?.mythic?.enabled&&old.mythic.path_id==='legendary_mortal'&&p,'传奇道途已变更，请停止战斗')){
+        next.拓展={...state.拓展,神话道途:{...old,mythic:{...old.mythic,mp_current:z.mp},path_state:{...old.path_state,legendary_mortal:{...p,resistance_left:z.resistance_left,legendary_points:z.legendary_points,long_rest_locks:{...p.long_rest_locks,...z.long_rest_locks},stroke_of_luck_left:z.stroke_of_luck_left,stroke_of_luck_used:z.stroke_of_luck_used}}}};
+      }
+    }
+if(s.angel){
      const old=state.拓展?.神话道途,p=old?.path_state?.celestial_ascendant;
      if(assert(angelInstalled()&&old?.mythic?.enabled&&old.mythic.path_id==='celestial_ascendant'&&p,'天界道途已经变更，请先处理本地战斗')){
        next.拓展={...state.拓展,神话道途:{...old,mythic:{...old.mythic,mp_current:s.angel.mp},path_state:{...old.path_state,celestial_ascendant:{...p,long_rest_locks:{...p.long_rest_locks,...s.angel.locks},usage:{...p.usage,...s.angel.usage,rerolls:s.angel.rerolls}}},combat_state:{...old.combat_state,battle_id:active?s.id:'',turn_id:active?String(s.seqTurn):'',round_id:active?String(s.round):'',dawn_route:active&&s.angel.dawn?s.angel.route:'',turn_flags:active?{aegis:s.angel.healTurn===s.seqTurn,sword_first:s.angel.swordTurn===s.seqTurn}:{},combat_flags:active?{...old.combat_state?.combat_flags,dawn_aid:s.angel.dawnFatal,control_clear:Object.fromEntries(s.actors.filter(t=>t.angelControlUsed).map(t=>[t.id,true])),temperance_free:s.angel.temperanceFree}:{},active_powers:{...old.combat_state?.active_powers,dawn_of_light:active&&s.angel.dawn,heaven_sword:active&&s.angel.sword,holy_aegis:active&&s.angel.aegis}}}};
@@ -18580,10 +19272,26 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
            [{名称:cut(x.name,60),数量:x.quantity,备注:'本地战斗战利品'}]:[]);
          if(rows.length)next.主角={...next.主角,关键物品:[...(next.主角.关键物品??[]),...rows]};
        }
-       const gotBlade=bladeLocalWon(state,env);
-       if(gotBlade)next.主角={...next.主角,关键物品:[...(next.主角.关键物品??[]),{名称:'永燃之刃',数量:1,备注:rules.bladeNote??'扎尔克的战利品'}]};
        delete next.当前遭遇.本遭遇援军;
-       next.回合结算={...ledger,...(gotBlade?{永燃之刃:true}:{}),已结算:{...ledger.已结算,[paid]:true},最近遭遇:{结果:result,依据:'本地战斗结算 · 第'+s.round+'轮'}};
+       next.回合结算={...ledger,已结算:{...ledger.已结算,[paid]:true},最近遭遇:{结果:result,依据:'本地战斗结算 · 第'+s.round+'轮'}};
+     }
+   }
+   if(bladeLocalEngaged(state,env)){
+     next.主角={...next.主角,关键物品:[...(next.主角.关键物品??[]),{名称:'永燃之刃',数量:1,备注:'扎尔克交战奖励'}]};
+     const ledger=next.回合结算??state.回合结算??{已结算:{}};
+     next.回合结算={...ledger,永燃之刃:true,已结算:{...ledger.已结算,everburn_awarded:true}};
+   }else if(bladePartyHas(state)&&!state.回合结算?.永燃之刃){
+     const ledger=next.回合结算??state.回合结算??{已结算:{}};
+     next.回合结算={...ledger,永燃之刃:true,已结算:{...ledger.已结算,everburn_awarded:true}};
+   }
+   if(s.wildPartner){
+     const z=s.wildPartner,r=next.拓展?.神话道途,old=r?.path_state?.primal_wilds?.partner;
+     if(assert(r?.mythic?.enabled&&r.mythic.path_id==='primal_wilds'&&old?.id===z.id,'伴生伙伴身份发生变化，请结束战斗后核对')){
+       const a=s.actors.find(x=>x.id===z.actorId),carrier=z.mode==='merged'?s.actors.find(x=>x.id===z.owner):a;
+       const custom={...z.uses.custom};for(const k of z.custom||[])if(k.resource&&Number.isInteger(carrier?.resources?.[k.resource]))custom[k.id]=carrier.resources[k.resource];
+       const partner={...old,hp:z.mode==='retreated'?0:a?.hp??z.hp,maxHP:z.maxHP,mode:z.mode,uses:{...old.uses,...z.uses,custom}};
+       next.拓展={...next.拓展,神话道途:{...r,path_state:{...r.path_state,primal_wilds:{...r.path_state.primal_wilds,partner}}}};
+       if(z.ownerHPBonus&&next.主角?.生命值){const hp=next.主角.生命值,max=Math.max(1,hp.最大-z.ownerHPBonus);next.主角={...next.主角,生命值:{...hp,最大:max,当前:Math.min(max,hp.当前)}};}
      }
    }
    return next;
@@ -18595,7 +19303,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    // Initial native encounter and new participant grants commit together.
    const initialState=initial?(win.BG3AngelEffects?.reconcile?.(now.vars.stat_data)??now.vars.stat_data):now.vars.stat_data;const baseState=initial?(win.BG3InfernalLibrary?.reconcile?.(initialState)??initialState):initialState;
    const state=apply(baseState,next);
-   if(!baseState.回合结算?.永燃之刃&&state.回合结算?.永燃之刃&&bladeLocalWon(baseState,next)){
+   if(!baseState.回合结算?.永燃之刃&&state.回合结算?.永燃之刃&&bladeLocalEngaged(baseState,next)){
      const snap=next.snapshot;
      next.snapshot={...snap,reward:{...snap.reward,loot:[{name:'永燃之刃',quantity:1},...(snap.reward?.loot??[]).filter(x=>x.name!=='永燃之刃')]}};
    }
@@ -18678,7 +19386,7 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
        const allFranchiseSkills=heroInput?.infernalAllSkills??[];const grantFingerprint=JSON.stringify(picked.map(({actor:x,participant:p})=>[p.root==='主角'?'主角':p.name,(win.BG3InfernalLibrary?.project?.(effectiveState,p.root==='主角'?'主角':p.name,p.root==='主角'?effectiveState.主角:effectiveState.同伴档案?.[p.name],{omnipotent_active:true})??[]).map(t=>t.id+':'+t.version).sort()]));
        infernal={owner:hero.id,mr:myth.mythic.mr,mp:myth.mythic.mp_current,pb:heroInput?.angelProficiency,limits:win.BG3InfernalCore?.infernalLimits?.(ip,myth.mythic.mr,heroInput?.level??1),economy:ip.economy,debt_ledger:ip.debt_ledger,long_rest_locks:ip.long_rest_locks,court_state:ip.court_state,fracture:ip.fracture,signedAllies,formalDebtors,allFranchiseSkills,grantFingerprint,soulContracts};
      }
-     const snapshot=engine.create({id,angel,infernal,mode:pref.mode,narration:pref.narration,
+     const snapshot=engine.create({id,angel,infernal,legendary:win.BG3LegendaryEffects?.combatConfig(effectiveState),mode:pref.mode,narration:pref.narration,
        actors:[...picked.map(x=>{const ft=options.partyPositions?.[x.actor.id];return Number.isSafeInteger(ft)&&Math.abs(ft)<=10000?{...x.actor,position:ft}:x.actor;}),...enemies],
        grid:options.grid===false?undefined:(options.grid??{width:10,height:10}),reward:options.reward, seed:win.crypto.getRandomValues(new Uint32Array(1))[0]});
      const openingControls=options.openingControls&&typeof options.openingControls==='object'?options.openingControls:{};
@@ -18708,6 +19416,10 @@ function bg14CreateBridge({win,context,helper,mvu,rules,engine,projection,signal
    }
    if(prev.angel){const myth=at.vars.stat_data?.拓展?.神话道途,p=myth?.path_state?.celestial_ascendant;
      if(!angelInstalled()||!myth?.mythic?.enabled||myth.mythic.path_id!=='celestial_ascendant'||myth.mythic.mp_current!==prev.angel.mp||myth.mythic.mr!==prev.angel.mr||(p?.route??p?.stance??'salvation')!==prev.angel.route||(p?.fracture??'none')!==prev.angel.fracture){if(command.type==='finish'){prev={...prev};delete prev.angel;}else error('天界道途状态本场已在其他入口变更，未覆盖神话资源；请结束本地战斗再修改道途。');}
+   }
+   if(prev.dragon){const myth=at.vars.stat_data?.拓展?.神话道途,p=myth?.path_state?.true_dragon_incarnation,z=prev.dragon;if(!myth?.mythic?.enabled||myth.mythic.path_id!=='true_dragon_incarnation'||myth.mythic.mp_current!==z.mp||myth.mythic.mr!==z.mr||p?.route!==z.route||p?.form!==z.form||(p?.fracture?.state??'none')!==z.fracture){if(command.type==='finish'){prev={...prev};delete prev.dragon;}else error('真龙道途状态已变更，请结束本地战斗再切换。');}}
+    if(prev.wilderness){const myth=at.vars.stat_data?.拓展?.神话道途,p=myth?.path_state?.primal_wilds,z=prev.wilderness;
+     if(!myth?.mythic?.enabled||myth.mythic.path_id!=='primal_wilds'||myth.mythic.mp_current!==z.mp||myth.mythic.mr!==z.mr||Number(p?.fracture??0)!==Number(z.fracture??0)||['abundance','oath','miracle'].some(k=>Number(p?.rest?.[k]??0)!==Number(z.rest?.[k]??0))||prev.wildPartner&&p?.partner?.id!==prev.wildPartner.id){if(command.type==='finish'){prev={...prev};delete prev.wilderness;delete prev.wildPartner;}else error('原初荒野状态已在其他入口变更，未覆盖资源，请结束本地战斗再修改道途。');}
    }
    const next=engine.dispatch(prev,{...command,id:command.id??uid(),seq:command.seq??prev.seq});
    if(next===prev)return prev;
@@ -19061,7 +19773,7 @@ function bg14Party(state) {
     const isPlayer=key==='主角'&&raw===state.主角, owner=isPlayer?'主角':key;
     const id=isPlayer?'pc':bg14AllocateId('ally:',key,used);
     const view=gear13ProjectActor(raw,gear); // never backfill item IDs until an authorized equipment operation
-    globalThis.window?.parent?.BG3AngelEffects?.attach(view,state,owner);
+    globalThis.window?.parent?.BG3AngelEffects?.attach(view,state,owner);globalThis.window?.parent?.BG3LegendaryEffects?.attach(view,state,owner);
     const gv=effectiveGearStats(view,gear), resources={}, paths={};
     for(const [slot,rank] of [...'一二三四五六七八九'].map((k,i)=>[k+'环',i+1])){
       const pool=raw.法术位?.[slot];
@@ -19072,7 +19784,7 @@ function bg14Party(state) {
     if(Number.isSafeInteger(raw.职业资源?.领导骰?.剩余)){
       paths.leadership={root:'职业资源',key:'领导骰'}; resources.leadership=raw.职业资源.领导骰.剩余;
     }
-    for(const [k,aliases] of Object.entries({action_surge:['动作如潮','动作激增','如潮动作'],second_wind:['回气'],ki:['功力','气点','专注点','气'],bardic_inspiration:['诗人激励','吟游诗人激励']})){const name=aliases.find(x=>Number.isSafeInteger(raw.职业资源?.[x]?.剩余));if(name){paths[k]={root:'职业资源',key:name};resources[k]=raw.职业资源[name].剩余;}}
+    for(const [k,aliases] of Object.entries({action_surge:['动作如潮','动作激增','如潮动作'],second_wind:['回气'],ki:['功力','气点','专注点','气'],bardic_inspiration:['诗人激励','吟游诗人激励'],rage:['狂暴'],sorcery_points:['术法点'],superiority_dice:['卓越骰','战技骰'],channel_divinity:['引导神力','引导圣力'],wild_shape:['荒野形态','野性变身'],pact_slot:['契约法术位']})){const name=aliases.find(x=>Number.isSafeInteger(raw.职业资源?.[x]?.剩余));if(name){paths[k]={root:'职业资源',key:name};resources[k]=raw.职业资源[name].剩余;}}
     const potionRows=(raw.关键物品??[]).filter(x=>(x.目录ID==='it_healing_potion'||itemIds.get(x.名称)==='it_healing_potion')&&
       Number.isSafeInteger(x.数量)&&x.数量>0);
     if(potionRows.length===1&&potionRows[0].实例ID) {
@@ -19136,7 +19848,7 @@ function bg14Party(state) {
       skillStats.spellAttackBySkill[spec.id]=proficiency+mod+(angelStats?.spell??0);
       skillStats.spellModBySkill[spec.id]=mod;
     }
-    const stat=(name)=>actorCheckBonus(view,name,progression.skills??[]).value;
+    const stat=(name)=>actorCheckBonus(view,name,progression.skills??[],undefined,false).value;
     const saves=Object.fromEntries(Object.entries(bg14Attr).map(([name,k])=>[k,stat(name+'豁免')+(training.has(name)?proficiency:0)]));
     const saveAdvantage=Object.fromEntries(Object.entries(bg14Attr).map(([name,k])=>[k,bg14Mode(gearCheckMode(view,name+'豁免','常规',name))]));
     const str=abilityMods.str;
@@ -19155,7 +19867,7 @@ function bg14Party(state) {
     }
     const presentEffects=bg14EffectRows(view,Number(state?.当前遭遇?.回合数)||0);
     if(potionRows.length&&!Object.hasOwn(resources,'healing_potion'))unported.push({id:'item:potion-review',actorId:id,name:'治疗药水（核对背包）',description:'治疗药水缺少唯一实例，或分属多个药水栈；在物品工坊确认后再授权消耗。'});
-    const actor={id,side:'party',name:bg14Text(raw.姓名,90)||owner,sourceId,angelStableId:bg14Text(raw.角色ID??raw.同伴ID??raw.原作起源ID??owner,160)||owner,angelOwnerKey:owner,angelProficiency:proficiency,position:0,level:raw.等级??1,
+    const resourceMax=Object.fromEntries(Object.entries(paths).flatMap(([key,ref])=>['法术位','职业资源','特质充能'].includes(ref.root)&&Number.isSafeInteger(raw[ref.root]?.[ref.key]?.上限)?[[key,raw[ref.root][ref.key].上限]]:[]));const actor={resourceMax,id,side:'party',name:bg14Text(raw.姓名,90)||owner,sourceId,angelStableId:bg14Text(raw.角色ID??raw.同伴ID??raw.原作起源ID??owner,160)||owner,angelOwnerKey:owner,angelProficiency:proficiency,position:0,level:raw.等级??1,
       infernalAllSkills,hp:gv.hp,maxHp:gv.maxHp,tempHp:view.生命值.临时??0,ac:gv.ac,initiative:gv.initiative,
       speed:gv.movement===null?undefined:Math.round(gv.movement/0.3),status,
       abilities:abilityMods,saves,saveAdvantage,concentrating:raw.专注?.名称?{name:raw.专注.名称,until:raw.专注.结束==='第几回合'?Math.max(1,(raw.专注.回合??1)-(state?.当前遭遇?.回合数??0)):undefined}:null,concentrationSave:stat('专注豁免')+(training.has('体质')?proficiency:0),
