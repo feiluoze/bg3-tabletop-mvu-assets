@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "6d55fb6d5565209bdab05aaba723729d924e52f8",
-  "catalogSha256": "6a66c17fe39a801d6a6d6192e2c7a5d3db29cf44174aa70d219b54f2081843ea",
+  "commit": "99c58442925f8793e9b749bece64db0352aeaf7d",
+  "catalogSha256": "7ba61db4a422257b17fce15e43780b9ce0f4ef5ef0d59ef6bc0f7952b25d0def",
   "records": [
     {
       "key": "angel",
@@ -236,6 +236,24 @@
         "sha256": "0757df57bc48bf22a502f1bb3189c6293d1be0ddbbe6e86badb77b99be818b3a"
       },
       "commit": "6d55fb6d5565209bdab05aaba723729d924e52f8"
+    },
+    {
+      "key": "death",
+      "commit": "99c58442925f8793e9b749bece64db0352aeaf7d",
+      "file": "workshop/modules/death-3.0.3.mjs",
+      "bytes": 1469832,
+      "sha256": "ecc9e9a289d6326155c3e633481be78fcd002ce14a91445dd2773b26e21ea608",
+      "manifest": {
+        "id": "bg3-death",
+        "version": "3.0.3",
+        "requiredHost": "v1.4.1-cdn.10",
+        "data": {
+          "officialRuntime": "death-v3.0.3-ascension",
+          "runtimeSha": "b3e41ddaeaeb60494dbea281169c62cba9bc1bffa06490f8708b1734e2373d1c",
+          "bookSha": "eddb8ca6c0dddfc961ccbf425f78cc4e86ccb71b3db81356c87651388aa1badd"
+        },
+        "sha256": "216b3c906933f82ea85c763d222f551921b8d4425aa2058b38fc7f761eb7de65"
+      }
     }
   ]
 }
