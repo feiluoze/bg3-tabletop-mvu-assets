@@ -1797,7 +1797,7 @@ function renderWorkshop(container,service){
   const rows=v.rows.filter(x=>(mode==='all'||mode==='installed'&&x.installed||mode==='update'&&(x.updateAvailable||x.hostUpdateRequired))&&(!cat.value||x.record.category===cat.value)&&(!q||[x.record.id,x.record.title,x.record.summary].some(s=>s.toLocaleLowerCase().includes(q))));
   for(const r of rows){
    const m=r.record, card=el('article','','bg3ws-card'),top=el('div','','bg3ws-card-top'),copy=el('div');
-   if(r.coverUrl){const img=el('img');img.src=r.coverUrl;img.loading='lazy';img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';img.alt='';img.onerror=()=>img.remove();top.append(img);}
+   if(r.coverUrl){const img=el('img');img.src=r.coverUrl;img.loading='lazy';img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';img.alt='';img.onerror=()=>{const base='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@';const suffix=img.src.startsWith(base)?img.src.slice(base.length):'';const ref=suffix.slice(0,40);img.onerror=()=>img.remove();if(/^[a-f0-9]{40}$/.test(ref)&&suffix[40]==='/')img.src='https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/'+suffix;else img.remove();};top.append(img);}
    else{const mark=el('span',m.icon||'✦','bg3ws-icon');mark.setAttribute('aria-hidden','true');top.append(mark);}
    copy.append(el('h4',m.title),el('p',m.category+' · v'+m.version),el('p',m.summary));
    copy.append(el('p','兼容本体 '+(m.requiredHost??(m.minHost+(m.maxHost?'～'+m.maxHost:' 及以上')))+(!r.compatible?' · 当前版本不兼容':''),'bg3ws-note'));

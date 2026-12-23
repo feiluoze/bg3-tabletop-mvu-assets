@@ -3,7 +3,7 @@
   "project": "bg3-tabletop-mvu-card-1.1",
   "release": "v1.4.1-cdn.16",
   "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
-  "componentsSha256": "7a91d0187a2c861d12b995c42720551618b6cd9f46b739781199827a90fbb901",
+  "componentsSha256": "20d33879be46cedb5fe923deb9f2fd448c70a9d726d86c0619a16bf0eef1610e",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -135,7 +135,7 @@
     },
     "v1.4.1-cdn.16": {
       "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
-      "componentsSha256": "7a91d0187a2c861d12b995c42720551618b6cd9f46b739781199827a90fbb901"
+      "componentsSha256": "20d33879be46cedb5fe923deb9f2fd448c70a9d726d86c0619a16bf0eef1610e"
     }
   },
   "summary": "原初荒野 V3：四季领域、万灵权柄、伴生伙伴与荒野浮庭，34张全新美术。"
