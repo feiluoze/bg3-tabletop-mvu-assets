@@ -1511,7 +1511,7 @@ function transactEquipment(actors,action,{catalog,occupiedIds:existingIds}={}) {
 return {BATTLE_SLOTS,APPEARANCE_SLOTS,SLOTS,normalizeActor,resolveItem,allowedSlots,transactEquipment,migrationIssues,collectOccupiedGearIds};
 })();
 export async function mount(ctx, showArchive = false) {
-const { traitData, raceCatalog, portraitPaths, npcAliases, npcPaths, mapTerrain, mapPaths, hudGlyphs, levelCatalog, levelRules, adventureGear, adventureEquipment, carriedGoods, adventureStock, mapCopy } = await ctx.read("data/hud-bundle.json");
+const { traitData, raceCatalog, portraitPaths, npcAliases, npcPaths, mapTerrain, mapPaths, hudGlyphs, levelCatalog, levelRules, adventureGear, adventureEquipment, carriedGoods, adventureStock, mapCopy } = await (async()=>{let last;for(const target of ["https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/eef4180327f968616802adef4ed49f975c4d5990/data/hud-bundle.json","https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@eef4180327f968616802adef4ed49f975c4d5990/data/hud-bundle.json"]){try{const r=await fetch(target,{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error("地图包读取失败 "+r.status);const bytes=await r.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!=="83c3d03b7fae7b349f500384503f8e8572754bb32bf711424477813cc7e65cc6")throw Error("地图包校验失败");return JSON.parse(new TextDecoder().decode(bytes));}catch(error){last=error;}}throw last;})();
 const portraits = Object.fromEntries(Object.entries(portraitPaths).map(([name,path]) => [name,ctx.url(path)]));
 const bg3Portrait = (function makePortraitStyle(window, ctx, atlas = {}) {
   const parent = window.parent || window;
@@ -6176,7 +6176,9 @@ function campaignMap(state) {
   const current = act1PlaceId(scene);
   const stored = state.旅途地图 ?? { 地点:{},路线:{} };
   const previousName = current && stored.地点[current]?.名称;
-  return { current,地点:current ? { ...stored.地点,[current]:{ 状态:'到访',
+  // From the pod the damaged low side exit is visibly a possible route, not proven safe. Do not invent a past visit or unlock it before arrival.
+  const visible=current==='pro_pod'&&!stored.地点.pro_deck?{pro_deck:{状态:'已知',名称:'螺壳舰外舷甲板'}}:{};
+  return { current,地点:current ? { ...stored.地点,...visible,[current]:{ 状态:'到访',
     名称:displayMapLocation(previousName || scene.当前地点) } } : stored.地点,路线:stored.路线 };
 }
 
@@ -6223,11 +6225,11 @@ function disclosedPlaceName(node,reply) {
   }).sort((a,b) => b.length-a.length)[0];
 }
 
-const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏入|进入|站在|站上|脚下就是/u;
+const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏入|进入|站在|站上|脚下就是|退回|折返至|回到|返回|撤回|走进|走入|跨入|飞抵|降落在|传送至|传送到/u;
 const mapPassage = /可通行|畅通|放行|走得通|能(?:够)?(?:走|通|穿过|过去)|可以(?:沿|走|通|过去|穿过)|(?:阶梯|小路|通道|栈桥|廊道|走廊|坡道|道路|石径).*通(?:向|往)|穿过|越过/u;
 const mapBlocked = /封[锁死闭住]|堵[住死塞]|挡住|阻断|坍塌|坍方|无路可走|过不去|不可通行|不能(?:通过|过去|走)|不让(?:过去|通行)|无法(?:通过|前进|抵达|登上|进入)|未能(?:通过|抵达|走完|进入)|(?:路|前方|前路)有阻/u;
-const mapAnticipated = /尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
-const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索/u;
+const mapAnticipated = /如果|假如|假设|倘若|尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
+const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索|折返|退回|回到|返回|返塔|离开|撤离|脱离|绕过|绕开|逃离|逃出|出去|跳下|飞往|传送到/u;
 const mapClauses = text => text.split(/[。！？!?；;\n]+/u).map(line=>line.trim()).filter(Boolean);
 const plainMapEvidence = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu,'');
 
@@ -6249,10 +6251,27 @@ function matchesMapEvidence(line,evidence) {
   return false;
 }
 
+function mapPlayerMovementIntent(message,node) {
+  const input=String(message??"");
+  if (/^【上路：[a-z0-9_]+】/.test(input)) return true;
+  const parts=input.split(/[，,。！？!?；;\n]+/u).map(t=>t.trim()).filter(Boolean);
+  const blocked=/(?:不|别|不要|先不|不想|不打算|拒绝|取消)(?:\s*)(?:上路|前往|前进|出发|走|去|进|踏上|离开|登上|移动|折返|返回|回到)|(?:原地|留在).*(?:等待|不动)/u;
+  const positive=parts.filter(x=>mapMovement.test(x)&&!blocked.test(x)&&!/(?:能否|是否|可以吗|怎么走|怎么去|问路|在哪|哪里|如何前往)/u.test(x));
+  if (!positive.length) return false;
+  return !parts.some(x=>blocked.test(x)&&disclosedPlaceName(node,x)) || positive.some(x=>disclosedPlaceName(node,x));
+}
+function mapSkipOptionalBalcony(message) {
+  const raw=String(message??"");
+  const skip=/(?:不理(?:会)?|无视|忽略|拒绝|不救|不管|不去|绕(?:开|过)|跳过|别去|不登|不上)[^，。；！？\n]{0,18}(?:噬脑怪|高台|「我们」|“我们”|我们|呼救|求救|低语)/u.test(raw);
+  const explicit=raw.split(/[，,。！？!?；;\n]+/u).some(x=>!/(?:不|拒绝|绕开|绕过|无视|忽略|跳过)/u.test(x)&&/(?:登上|走上|前往|走向|去|攀上|回到|返回|踏上|探索|查看)[^，。；！？\n]{0,20}高台/u.test(x));
+  return skip&&!explicit;
+}
+
 function mapArrivalEvidence(node,reply,evidence,message) {
-  if (!mapMovement.test(message ?? '') || /(?:不|别|不要|先不)(?:上路|前往|前进|出发|走|进|踏上)|(?:原地|留在).*(?:等待|不动)/u.test(message)) return false;
+  if (!mapPlayerMovementIntent(message,node)) return false;
   const clauses = mapClauses(reply);
-  if (clauses.some(line=>mapBlocked.test(line))) return false;
+  if (node.layer!=='prologue' && clauses.some(line=>mapBlocked.test(line))) return false;
+  if (node.layer==='prologue' && clauses.some(line=>disclosedPlaceName(node,line)&&mapBlocked.test(line))) return false;
   return clauses.some(line=>disclosedPlaceName(node,line) && mapArrival.test(line) &&
     !mapAnticipated.test(line) && (!evidence || matchesMapEvidence(line,evidence)));
 }
@@ -6512,7 +6531,8 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
       const route = mapTravelChoices(requested ? before : {...before,旅途地图:{
         地点:{...prior.地点,[map.current]:map.地点[map.current]},路线:prior.路线,
       }}).find(item => item.id === routeId);
-      const arrival = route && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
+      const optionalRedirect=prior.current==='pro_pod' && map.current==='pro_balcony' && mapSkipOptionalBalcony(message) && requested!=='pro_pod___pro_balcony';
+      const arrival = route && !optionalRedirect && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
         route.id === requested && route.ready && events.some(event => event.类型 === '确认抵达' && event.地点 === route.to &&
           mapArrivalEvidence(act1MapPlaces[route.to],reply,event.依据,message)) :
         mapArrivalEvidence(act1MapPlaces[route.to],reply,undefined,message));
@@ -9300,10 +9320,9 @@ function rerollAutomaticCheck(original,roll,actor) {
       original.后果摘要.match(/幸运的彼界 \+\d+/)?.[0]].filter(Boolean).join(' · ') };
 }
 const taskPriority = { 高:0, 中:1, 低:2 };
-function orderedTasks(tasks) {
-  const entries = Object.entries(tasks ?? {});
-  return { active:entries.filter(([,item]) => item.状态 === '进行中').sort(([,a],[,b]) =>
-    (taskPriority[a.关注度] ?? 1) - (taskPriority[b.关注度] ?? 1)), archive:entries.filter(([,item]) => item.状态 !== '进行中') };
+function orderedTasks(tasks,free) {
+  const entries = Object.entries(tasks ?? {}),abandoned=new Set(Object.values(free?.lines??{}).filter(l=>l.state==='abandoned').map(l=>l.taskKey)),isArchive=([name,item])=>item.状态!=='进行中'||abandoned.has(name);
+  return {active:entries.filter(x=>!isArchive(x)).sort(([,a],[,b])=>(taskPriority[a.关注度]??1)-(taskPriority[b.关注度]??1)),archive:entries.filter(isArchive).map(([name,item])=>[name,abandoned.has(name)?{...item,状态:'已放弃'}:item])};
 }
 function searchLore(query, lore, catalog, rules) {
   const clean = input => input.toLowerCase().replace(/[\s？?，,。！!]+/g,'');
@@ -12010,6 +12029,10 @@ function renderAct1Map(state) {
     go.disabled = !canWriteLevel(false);
     details.append(levelNode('p',route.crossLayer ? '跨层路线 · '+route.travelTime : route.travelTime),go,draft);
   }
+  if (!route?.ready && route?.id==='pro_pod___pro_deck' && route.availability==='未确认' && !state.当前遭遇?.战斗中) {
+    const draft=levelNode('textarea');draft.readOnly=true;draft.hidden=true;draft.setAttribute('aria-label','可复制的绕行意图');
+    const go=levelAction('探查侧门并前往甲板',()=>fillAct1Action('我不登上高台，沿孵化舱底层的受损侧门与船壳破口绕行，若道路实际可通行便前往外舷甲板。',draft));go.disabled=!canWriteLevel(false);details.append(levelNode('p','先探明底层绕行路线。'),go,draft);
+  }
   places.append(details);
   atlas.append(places);
   box.append(atlas);
@@ -12601,7 +12624,7 @@ function tileList(id, items, fallback, pictureFor = () => '', extraFor) {
     return;
   }
   target.replaceChildren();
-  for (const [title, ...lines] of items) {
+  for (const [itemIndex,[title, ...lines]] of items.entries()) {
     const tile = document.createElement('div');
     const source = pictureFor(title);
     tile.className = source ? 'hud-tile has-portrait' : 'hud-tile';
@@ -12628,7 +12651,7 @@ function tileList(id, items, fallback, pictureFor = () => '', extraFor) {
         tile.append(line);
       }
     }
-    if (extraFor) tile.append(...extraFor(title));
+    if (extraFor) tile.append(...extraFor(title,itemIndex));
     target.append(tile);
   }
   if (!items.length) target.textContent = fallback;
@@ -12722,8 +12745,9 @@ function renderEncounter(encounter, chapter, result, state) {
   set('encounter-title', active || units.length ? `⚔ 当前战局 · 第 ${encounter.回合数} 回合` : result ? '遭遇已结束 · '+result.结果 : '');
   set('encounter-result', !active && result ? result.依据 : '');
   const factionTone = { 敌对:'red', 友军:'green', 中立:'gold' };
-  tileList('encounter-units', [...units].sort((a,b) => b.先攻 - a.先攻).map(unit => [
-    unit.名称, [unit.阵营,factionTone[unit.阵营]], hudHpBadge(unit.生命值), [`AC ${unit.护甲等级}`,'gold'],
+  const sortedUnits=[...units].sort((a,b)=>b.先攻-a.先攻);
+  tileList('encounter-units', sortedUnits.map(unit => [
+    unit.名称, [unit.临时参战?'临时友军':unit.阵营,factionTone[unit.阵营]], hudHpBadge(unit.生命值), [`AC ${unit.护甲等级}`,'gold'],
     [`先攻 ${unit.先攻}`,'blue'],
     unit.状态与专注 && unit.状态与专注 !== '正常' ? [unit.状态与专注,'violet'] : null,
     unit.备注,
@@ -12731,7 +12755,7 @@ function renderEncounter(encounter, chapter, result, state) {
     name => chapter==='第二幕'&&act2NpcView?.index?.nameKey(name)
       ? hudNpcPortrait(name,chapter,true)
       : (state?.同伴档案?.[name] ? hudCompanionPortrait(name,state.同伴档案[name],savedOpeningPortraitDraft(),chapter,state?.任务与剧情标记?.关键抉择) : companionPortrait(name)) || hudNpcPortrait(name, chapter, true),
-    name => [hpMeter(units.find(unit => unit.名称 === name).生命值)]);
+    (_name,index) => [hpMeter(sortedUnits[index].生命值)]);
 }
 
 function render() {
@@ -12793,9 +12817,11 @@ function render() {
   }
   mountHudDock(player,state.当前遭遇,correct,state);
   const members = [['主角',player],...Object.entries(state.同伴档案 ?? {}).filter(([,person]) => person.位置 === '在队')];
-  set('encounter-focus',state.当前遭遇?.战斗中 ? members.flatMap(([name,actor]) => actor?.专注 ? [
-    `${name} · 专注 ${actor.专注.名称}${actor.专注.待豁免DC ? ' · 待体质豁免 DC '+actor.专注.待豁免DC : ''}`,
-  ] : []).join(' / ') : '');
+  set('encounter-focus',state.当前遭遇?.战斗中 ? members.flatMap(([name,actor])=>{
+    const note=actor?.遭遇简记;
+    const parts=[actor?.专注?('专注 '+actor.专注.名称+(actor.专注.待豁免DC?' · 待体质豁免 DC '+actor.专注.待豁免DC:'')):'',note?.先攻!==undefined?'先攻 '+note.先攻:'',note?.状态与专注&&note.状态与专注!=='正常'?note.状态与专注:'',note?.备注].filter(Boolean);
+    return parts.length?[name+' · '+parts.join(' · ')]:[];
+  }).join(' / ') : '');
   const portraitDraft = savedOpeningPortraitDraft();
   set('location', displayMapLocation(scene.当前地点));
   set('scene', [scene.章节,scene.当前区域,sceneDayText(scene),sceneClockText(scene),scene.跑团基调 ?? '平衡跑团'].filter(Boolean).join(' · '));
@@ -12987,7 +13013,7 @@ function render() {
         : companionPortrait(name,state?.同伴档案?.[name],scene.章节,state?.任务与剧情标记?.关键抉择) || hudNpcPortrait(name, scene.章节);
     });
   const quests = state.任务与剧情标记;
-  const taskGroups = orderedTasks(quests?.活跃任务);
+  const taskGroups = orderedTasks(quests?.活跃任务,state.拓展?.剑湾自由冒险);
   tileList('hud-tasks',taskGroups.active.map(([name,item]) =>
     [name,['关注度 '+(item.关注度 ?? '中'), ({高:'red',中:'gold',低:'mint'})[item.关注度] ?? 'gold'],
       [item.类型,'blue'],[item.状态,'gold'],item.当前节点]),'暂无活跃任务');
