@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.14",
-  "componentsPath": "updater/releases/v1.4.1-cdn.14/components.json",
-  "componentsSha256": "df7c67aa2106808e56f42e8e1eeb1afdee0a02f6a50b512171e9e86f1e591921",
+  "release": "v1.4.1-cdn.15",
+  "componentsPath": "updater/releases/v1.4.1-cdn.15/components.json",
+  "componentsSha256": "0d181b0658535fffaab817b89e03feae93591308979424e3468e2905368f3301",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -128,7 +128,11 @@
     "v1.4.1-cdn.14": {
       "componentsPath": "updater/releases/v1.4.1-cdn.14/components.json",
       "componentsSha256": "df7c67aa2106808e56f42e8e1eeb1afdee0a02f6a50b512171e9e86f1e591921"
+    },
+    "v1.4.1-cdn.15": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.15/components.json",
+      "componentsSha256": "0d181b0658535fffaab817b89e03feae93591308979424e3468e2905368f3301"
     }
   },
-  "summary": "真龙化身 V3 独立拓展与本体战斗适配"
+  "summary": "修复 .14 正式卡误带离线热更新标记，保留真龙化身、角色数据和所有原有功能。"
 }
