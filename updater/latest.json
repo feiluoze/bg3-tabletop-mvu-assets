@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.18",
-  "componentsPath": "updater/releases/v1.4.1-cdn.18/components.json",
-  "componentsSha256": "75af1bf1e0797b6ee9eaec1fb6cb8d0fc98013bd2573c6c35b97676b6815b2ba",
+  "release": "v1.4.1-cdn.19",
+  "componentsPath": "updater/releases/v1.4.1-cdn.19/components.json",
+  "componentsSha256": "673fbc2453f284cc2316737dd23a8555f5dd95f514cff3fdff8d387f4fc14274",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -144,7 +144,11 @@
     "v1.4.1-cdn.18": {
       "componentsPath": "updater/releases/v1.4.1-cdn.18/components.json",
       "componentsSha256": "75af1bf1e0797b6ee9eaec1fb6cb8d0fc98013bd2573c6c35b97676b6815b2ba"
+    },
+    "v1.4.1-cdn.19": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.19/components.json",
+      "componentsSha256": "673fbc2453f284cc2316737dd23a8555f5dd95f514cff3fdff8d387f4fc14274"
     }
   },
-  "summary": "凡人传奇 V3 正式开放：完整28张美术、神话晋升、独立工坊与本体接口；保留其他道途及存档。"
+  "summary": "深渊魔君 V3.0.2 正式开放，44张配套美术、本地战斗与独立世界书；其余七条神话道途封面和主图标重制，修复晋升入口。"
 }

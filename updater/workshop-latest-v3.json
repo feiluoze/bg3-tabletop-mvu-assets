@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
-  "catalogSha256": "00796b72b6d0c33b04e5dbcf2de584ca4e92e897f208d96eae8fd97b22c19a59",
+  "commit": "dfbbf2835e9d4ad07f74588896f261cabf6b2a3e",
+  "catalogSha256": "e9cc2427f3db50447d9ca4ce22d46109a1e5810d1839363f01468ad7606a0cf3",
   "records": [
     {
       "key": "angel",
@@ -398,6 +398,24 @@
         "sha256": "0a427ff653446ee76cbe0ef35867deba69b0432f1a0bbb3f3161f846e45a63b9"
       },
       "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5"
+    },
+    {
+      "key": "abyss",
+      "file": "workshop/modules/abyss-3.0.2.mjs",
+      "bytes": 283668,
+      "sha256": "66ab4b437ea4b124ed493c60d9c880ab65941df8039a38f7dd639c06d4a87744",
+      "manifest": {
+        "id": "bg3-abyss",
+        "version": "3.0.2",
+        "requiredHost": "v1.4.1-cdn.19",
+        "data": {
+          "officialRuntime": "abyss-v3.0.2-full-art",
+          "runtimeSha": "9c31f118f0abc6d620e9b23456a75dfb0d9eb6bf548cdb11062e63c7c8715e0f",
+          "bookSha": "81ec6886372cba9182d7042fc3aa5ef9c6af2b47153109c70671a673cc08cb78"
+        },
+        "sha256": "3431a99c5fe69e96dd6991149cb4c7fa89284f3e934eb022fa8a56e9d8e45567"
+      },
+      "commit": "dfbbf2835e9d4ad07f74588896f261cabf6b2a3e"
     }
   ]
 }
