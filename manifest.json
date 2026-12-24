@@ -105,8 +105,8 @@
       "sha256": "11d15bff0729f681f365233371853b2a8fdd6d6d873a822c8821c3aa5493e23a"
     },
     "workshop/catalog.json": {
-      "bytes": 5261,
-      "sha256": "00796b72b6d0c33b04e5dbcf2de584ca4e92e897f208d96eae8fd97b22c19a59"
+      "bytes": 5982,
+      "sha256": "491940e8d126edf1986c09be6c9a964ce1bb8b6643b388990fd1b8d4a66f89a5"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1471,7 +1471,15 @@
     "workshop/mods/bg3-abyss/3.0.2/assets/mutations/wings.webp": {
       "bytes": 70442,
       "sha256": "eb0c9676377d78228be46ebf2d1057954eb1c3cb92d67e043cebd07e7428fed8"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/package.json": {
+      "bytes": 744,
+      "sha256": "40ea1fabfd8da76054e1aa9cf5cf787d5479e12da878ba6efcdc43cc07c409e5"
+    },
+    "workshop/modules/abyss-3.0.2.mjs": {
+      "bytes": 283231,
+      "sha256": "aa96abc7dee7d67620f57935932ab57f8045bbeee0db79bb03f356f268889738"
     }
   },
-  "sourceBuild": "v1.4.1-cdn.19-abyss-art-runtime"
+  "sourceBuild": "v1.4.1-cdn.19"
 }

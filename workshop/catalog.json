@@ -105,6 +105,21 @@
       "package": "mods/bg3-legendary/3.0.3/package.json",
       "cover": "mods/bg3-legendary/3.0.3/cover-original.webp",
       "sha256": "0a427ff653446ee76cbe0ef35867deba69b0432f1a0bbb3f3161f846e45a63b9"
+    },
+    {
+      "id": "bg3-abyss",
+      "version": "3.0.2",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.19",
+      "moduleKey": "abyss",
+      "title": "深渊魔君",
+      "summary": "深渊狂怒、十九种恶魔魔相、魔血进化、军团领地与真名召唤。",
+      "category": "神话道途",
+      "icon": "✦",
+      "details": "五阶神话成长，十九种魔相、六项突变、独立深渊领地与本地战斗。44张美术资源已接入；道途互斥、额外API主动授权。",
+      "package": "mods/bg3-abyss/3.0.2/package.json",
+      "cover": "mods/bg3-abyss/3.0.2/assets/cover.webp",
+      "sha256": "40ea1fabfd8da76054e1aa9cf5cf787d5479e12da878ba6efcdc43cc07c409e5"
     }
   ]
 }

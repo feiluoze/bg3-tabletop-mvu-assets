@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-abyss",
+  "version": "3.0.2",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.19",
+  "moduleKey": "abyss",
+  "title": "深渊魔君",
+  "summary": "深渊狂怒、十九种恶魔魔相、魔血进化、军团领地与真名召唤。",
+  "category": "神话道途",
+  "icon": "✦",
+  "details": "五阶神话成长，十九种魔相、六项突变、独立深渊领地与本地战斗。44张美术资源已接入；道途互斥、额外API主动授权。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "abyss-v3.0.2-full-art",
+    "runtimeSha": "c97e046e26078e7513e8395179b11f01226432a61addc3eda856b466b429a4bb",
+    "bookSha": "81ec6886372cba9182d7042fc3aa5ef9c6af2b47153109c70671a673cc08cb78"
+  }
+}
