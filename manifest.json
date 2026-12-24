@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 2248745,
-      "sha256": "e8bb4bfe19602e1ad88337e959874e86cb9b1fe7313f963b24c77579a0476983"
+      "bytes": 2305491,
+      "sha256": "eb985b4f82a5548b5e7c4e097d499e623b4a039d9744ce5e4570f072d51d1319"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
@@ -1479,7 +1479,179 @@
     "workshop/modules/abyss-3.0.2.mjs": {
       "bytes": 283668,
       "sha256": "66ab4b437ea4b124ed493c60d9c880ab65941df8039a38f7dd639c06d4a87744"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/cover.webp": {
+      "bytes": 320870,
+      "sha256": "824002e5ddf7c1aa56bd9510f57356d40c7288dfd73b5ebb0be627ceb8c05dc7"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/branch_sanctified.webp": {
+      "bytes": 412694,
+      "sha256": "e7f6ff1fff3a1501749aebbfb922342cd1873c147c547d0b9d78a86bd10625d8"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/branch_devouring.webp": {
+      "bytes": 336150,
+      "sha256": "f25200465f42e9b1252aa62356272358cb61e0a987b420576d52ecaa76b191ef"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/branch_psionic.webp": {
+      "bytes": 303508,
+      "sha256": "c7b50692a46d70f172727b1c667db594c94549e2971ad9604bd280951c5d0e1e"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/body_sovereign.webp": {
+      "bytes": 74610,
+      "sha256": "c88e692f56f6560fbb6011999b5a2158ec03c2a25e4ff25cb7d20d2c5b164d5b"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/body_symbiote.webp": {
+      "bytes": 47556,
+      "sha256": "904ade802ffae9072d53c95347b80c6816f3fce3109ac1addffcd5e07632f92f"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/body_swarm.webp": {
+      "bytes": 65848,
+      "sha256": "a0f7e7cd5204934194bbd17fcf7a9601c94f87188251b5096b558e195b5819fc"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/rank_1.webp": {
+      "bytes": 58894,
+      "sha256": "4ab728953788d9099dc79b6af9b9087eb0e5d69714856f7653502d73f406f298"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/rank_2.webp": {
+      "bytes": 85870,
+      "sha256": "2af9d653745cca38d57f2ec27257683ab11d742ac0576a81d5a48b0f51679e53"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/rank_3.webp": {
+      "bytes": 52822,
+      "sha256": "4146853adf48744793e2589117ec712e2ada77dfeeeb53a52d1a0ee7893d3c6e"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/rank_4.webp": {
+      "bytes": 68718,
+      "sha256": "02e2500fab373a07665fe59d3f63d0229ae4375631f83ed8801498c008326c8f"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/rank_5.webp": {
+      "bytes": 77832,
+      "sha256": "8b4d3ebcdd02b93a771e014f1b1bb07c3103fdca1b875fe105b71fa1b89272ff"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_carapace.webp": {
+      "bytes": 59494,
+      "sha256": "c186d218360e4cc74edd0acc76a2c90c9d2a4e8777ec9ee0d9cac1f583dfa17c"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_wings.webp": {
+      "bytes": 74306,
+      "sha256": "5e93cf1eb8aadf781e9b7b718657ebe01407941f107676f2a4672d302bd4e779"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_mandibles.webp": {
+      "bytes": 49768,
+      "sha256": "b2574f975a1d50c475bcbdbe5f8fc6a314a8b684d4129f6155e6c1a81a1d8dd2"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_mimic.webp": {
+      "bytes": 65832,
+      "sha256": "7a60434f6774ab075c53842225db1dbd41ef0268072884dfcff453d6de82fd9a"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_web.webp": {
+      "bytes": 79362,
+      "sha256": "a52aa4dcdc3c40adc2b94b5e29c8cbae2d59691a74ee71c6b07859362d4625bf"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_share.webp": {
+      "bytes": 61796,
+      "sha256": "c128511ae6ed1ad3ae0c3144e70dcb2372130f5921cbc96666a256cca94c40a9"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_heal.webp": {
+      "bytes": 62474,
+      "sha256": "9d6147e527cb5f9d85238d0d32ac2957ee70a58342ac4efd617b8413a7627824"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/gene_stun.webp": {
+      "bytes": 90608,
+      "sha256": "b0c966f4f7fc81ac52d510bc7f32861f1027344473c96269104192440ec84247"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_disperse.webp": {
+      "bytes": 56144,
+      "sha256": "1b45d0f3ee997d894b99470955b77ae2185edd15542be7e44bf002ddd00e93d7"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_surge.webp": {
+      "bytes": 60604,
+      "sha256": "af14118e71d5b912f8cfca19afc74f652650f62e3ee113e1ff36a57a5de4de3c"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_overload.webp": {
+      "bytes": 67424,
+      "sha256": "db70b97e184649d57a4fe579b02b38535c6c02d52d555a85234f2d43bddf1603"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_spawn.webp": {
+      "bytes": 68580,
+      "sha256": "4d2e304428dce4a94665c97797610f32bb95d790f549473a21bcaa584c75506a"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_swap.webp": {
+      "bytes": 64334,
+      "sha256": "cfffd257664a0fff210f24f19939f3f957a4c625666e6f0667762994d8001d34"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_sync.webp": {
+      "bytes": 100118,
+      "sha256": "eb9ed091c1bbabda69ce3fd9431b0944840a8a1a9ae68e9dcb7517ce60b2deed"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_legend_break.webp": {
+      "bytes": 65312,
+      "sha256": "09f0e1734a089c0929ba60f49c9cb73e37ad9396b6665205d7691f6200696270"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_reform.webp": {
+      "bytes": 67294,
+      "sha256": "b6b5b0008937fad85994103b9414fa9b6e3330a15934c250b055d2b0b12e9608"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_signal.webp": {
+      "bytes": 49736,
+      "sha256": "2d393c3927fdc2a13bc9f8dc99a9ec34b3c70dc262b2834c10a35e8666efea34"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/miracle_sanctified.webp": {
+      "bytes": 50912,
+      "sha256": "fdbe4f1ea60e0523c6686ce1acf9cc873e3bb56de43a25a6c79b51897212ac18"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/miracle_devouring.webp": {
+      "bytes": 87434,
+      "sha256": "d4190c04b7ae053e228eb17c8f7b67664f446a9abb4d57559b3e9e39387d7422"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/miracle_psionic.webp": {
+      "bytes": 74168,
+      "sha256": "c10f6c99937966872ea4c6284cc04d8c21c3047c245cf0200863378b1e401258"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_devour_magic.webp": {
+      "bytes": 50346,
+      "sha256": "32280131a333b68361e893e112850050dd5c445d23fbf0133984a6dc705a8b66"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/skill_interrupt.webp": {
+      "bytes": 71246,
+      "sha256": "be6d342cb54b6692fe3e6bd133ce238018dd4169fc9dcf95a18eea400e0cf00f"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_mirrorwing.webp": {
+      "bytes": 83152,
+      "sha256": "3f4f9e0b29db017a2f2da812f3059ac4b833e783dea4f7902e9ec575427ca7ae"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_bee.webp": {
+      "bytes": 67480,
+      "sha256": "a5ef5c7232c9865de1f7d00832cbba8681a1849be54919acb4feeff26fc94913"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_moth.webp": {
+      "bytes": 50102,
+      "sha256": "694a1bb7025be385ad6835f64471982c57c192f49a8f9810aff56d62fe5118bb"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_hunter.webp": {
+      "bytes": 60262,
+      "sha256": "88e1237cbc62243ca75ef3d90578a7b991f1b12d9d48d943b8badf36e4ea18af"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_webweaver.webp": {
+      "bytes": 85014,
+      "sha256": "cc3e32825b42c6bb534dd41bf2423c7824b67b8fe33f1750d0ccca82ad27ba89"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_scarab.webp": {
+      "bytes": 81264,
+      "sha256": "817073401286bcdc7d9e1fa0a1061eab9a6cf525301218456186d14c14f6bdc7"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/talent_cicada.webp": {
+      "bytes": 80634,
+      "sha256": "baab6872fbe6193d982c8d8656291703a20a3de7af6df7ac8a797ae6cf8c892f"
+    },
+    "workshop/mods/bg3-hive/3.0.0/assets/nest.webp": {
+      "bytes": 197288,
+      "sha256": "a6dbb1437d9845e47a434a474fa91d3ab5ebf32486621650dc302f1262060161"
+    },
+    "workshop/mods/bg3-hive/3.0.0/art-manifest.json": {
+      "bytes": 11051,
+      "sha256": "d97f83e99d60d35d7ab07cab99c1dab0fd37b426504ab0e2383ef5add4290d63"
     }
   },
-  "sourceBuild": "v1.4.1-cdn.19"
+  "sourceBuild": "v1.4.1-cdn.20-hive-art"
 }

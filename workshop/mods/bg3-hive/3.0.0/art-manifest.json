@@ -1,0 +1,383 @@
+{
+  "count": 42,
+  "art": [
+    {
+      "id": "cover",
+      "title": "道途封面",
+      "file": "assets/cover.webp",
+      "sha256": "824002e5ddf7c1aa56bd9510f57356d40c7288dfd73b5ebb0be627ceb8c05dc7",
+      "bytes": 320870,
+      "width": 832,
+      "height": 1248
+    },
+    {
+      "id": "branch_sanctified",
+      "title": "净世圣巢",
+      "file": "assets/branch_sanctified.webp",
+      "sha256": "e7f6ff1fff3a1501749aebbfb922342cd1873c147c547d0b9d78a86bd10625d8",
+      "bytes": 412694,
+      "width": 832,
+      "height": 1248
+    },
+    {
+      "id": "branch_devouring",
+      "title": "贪噬灾巢",
+      "file": "assets/branch_devouring.webp",
+      "sha256": "f25200465f42e9b1252aa62356272358cb61e0a987b420576d52ecaa76b191ef",
+      "bytes": 336150,
+      "width": 832,
+      "height": 1248
+    },
+    {
+      "id": "branch_psionic",
+      "title": "灵能心巢",
+      "file": "assets/branch_psionic.webp",
+      "sha256": "c7b50692a46d70f172727b1c667db594c94549e2971ad9604bd280951c5d0e1e",
+      "bytes": 303508,
+      "width": 832,
+      "height": 1248
+    },
+    {
+      "id": "body_sovereign",
+      "title": "母巢主宰",
+      "file": "assets/body_sovereign.webp",
+      "sha256": "c88e692f56f6560fbb6011999b5a2158ec03c2a25e4ff25cb7d20d2c5b164d5b",
+      "bytes": 74610,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "body_symbiote",
+      "title": "共生宿主",
+      "file": "assets/body_symbiote.webp",
+      "sha256": "904ade802ffae9072d53c95347b80c6816f3fce3109ac1addffcd5e07632f92f",
+      "bytes": 47556,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "body_swarm",
+      "title": "虫群化身",
+      "file": "assets/body_swarm.webp",
+      "sha256": "a0f7e7cd5204934194bbd17fcf7a9601c94f87188251b5096b558e195b5819fc",
+      "bytes": 65848,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "rank_1",
+      "title": "MR1 初生",
+      "file": "assets/rank_1.webp",
+      "sha256": "4ab728953788d9099dc79b6af9b9087eb0e5d69714856f7653502d73f406f298",
+      "bytes": 58894,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "rank_2",
+      "title": "MR2 分化",
+      "file": "assets/rank_2.webp",
+      "sha256": "2af9d653745cca38d57f2ec27257683ab11d742ac0576a81d5a48b0f51679e53",
+      "bytes": 85870,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "rank_3",
+      "title": "MR3 蜕变",
+      "file": "assets/rank_3.webp",
+      "sha256": "4146853adf48744793e2589117ec712e2ada77dfeeeb53a52d1a0ee7893d3c6e",
+      "bytes": 52822,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "rank_4",
+      "title": "MR4 扩张",
+      "file": "assets/rank_4.webp",
+      "sha256": "02e2500fab373a07665fe59d3f63d0229ae4375631f83ed8801498c008326c8f",
+      "bytes": 68718,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "rank_5",
+      "title": "MR5 万虫归一",
+      "file": "assets/rank_5.webp",
+      "sha256": "8b4d3ebcdd02b93a771e014f1b1bb07c3103fdca1b875fe105b71fa1b89272ff",
+      "bytes": 77832,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_carapace",
+      "title": "几丁重甲",
+      "file": "assets/gene_carapace.webp",
+      "sha256": "c186d218360e4cc74edd0acc76a2c90c9d2a4e8777ec9ee0d9cac1f583dfa17c",
+      "bytes": 59494,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_wings",
+      "title": "振翅飞群",
+      "file": "assets/gene_wings.webp",
+      "sha256": "5e93cf1eb8aadf781e9b7b718657ebe01407941f107676f2a4672d302bd4e779",
+      "bytes": 74306,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_mandibles",
+      "title": "噬魔口器",
+      "file": "assets/gene_mandibles.webp",
+      "sha256": "b2574f975a1d50c475bcbdbe5f8fc6a314a8b684d4129f6155e6c1a81a1d8dd2",
+      "bytes": 49768,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_mimic",
+      "title": "拟态潜虫",
+      "file": "assets/gene_mimic.webp",
+      "sha256": "7a60434f6774ab075c53842225db1dbd41ef0268072884dfcff453d6de82fd9a",
+      "bytes": 65832,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_web",
+      "title": "蜂巢魔网",
+      "file": "assets/gene_web.webp",
+      "sha256": "a52aa4dcdc3c40adc2b94b5e29c8cbae2d59691a74ee71c6b07859362d4625bf",
+      "bytes": 79362,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_share",
+      "title": "共生分担",
+      "file": "assets/gene_share.webp",
+      "sha256": "c128511ae6ed1ad3ae0c3144e70dcb2372130f5921cbc96666a256cca94c40a9",
+      "bytes": 61796,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_heal",
+      "title": "自愈工虫",
+      "file": "assets/gene_heal.webp",
+      "sha256": "9d6147e527cb5f9d85238d0d32ac2957ee70a58342ac4efd617b8413a7627824",
+      "bytes": 62474,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "gene_stun",
+      "title": "蜂鸣麻痹腺",
+      "file": "assets/gene_stun.webp",
+      "sha256": "b0c966f4f7fc81ac52d510bc7f32861f1027344473c96269104192440ec84247",
+      "bytes": 90608,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_disperse",
+      "title": "虫躯化散",
+      "file": "assets/skill_disperse.webp",
+      "sha256": "1b45d0f3ee997d894b99470955b77ae2185edd15542be7e44bf002ddd00e93d7",
+      "bytes": 56144,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_surge",
+      "title": "常态涌袭",
+      "file": "assets/skill_surge.webp",
+      "sha256": "af14118e71d5b912f8cfca19afc74f652650f62e3ee113e1ff36a57a5de4de3c",
+      "bytes": 60604,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_overload",
+      "title": "过载虫潮",
+      "file": "assets/skill_overload.webp",
+      "sha256": "db70b97e184649d57a4fe579b02b38535c6c02d52d555a85234f2d43bddf1603",
+      "bytes": 67424,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_spawn",
+      "title": "虫群分躯",
+      "file": "assets/skill_spawn.webp",
+      "sha256": "4d2e304428dce4a94665c97797610f32bb95d790f549473a21bcaa584c75506a",
+      "bytes": 68580,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_swap",
+      "title": "分躯换位",
+      "file": "assets/skill_swap.webp",
+      "sha256": "cfffd257664a0fff210f24f19939f3f957a4c625666e6f0667762994d8001d34",
+      "bytes": 64334,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_sync",
+      "title": "同频齐袭",
+      "file": "assets/skill_sync.webp",
+      "sha256": "eb9ed091c1bbabda69ce3fd9431b0944840a8a1a9ae68e9dcb7517ce60b2deed",
+      "bytes": 100118,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_legend_break",
+      "title": "虫群破传奇",
+      "file": "assets/skill_legend_break.webp",
+      "sha256": "09f0e1734a089c0929ba60f49c9cb73e37ad9396b6665205d7691f6200696270",
+      "bytes": 65312,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_reform",
+      "title": "分躯重构",
+      "file": "assets/skill_reform.webp",
+      "sha256": "b6b5b0008937fad85994103b9414fa9b6e3330a15934c250b055d2b0b12e9608",
+      "bytes": 67294,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_signal",
+      "title": "共生信标",
+      "file": "assets/skill_signal.webp",
+      "sha256": "2d393c3927fdc2a13bc9f8dc99a9ec34b3c70dc262b2834c10a35e8666efea34",
+      "bytes": 49736,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "miracle_sanctified",
+      "title": "黄金净世潮",
+      "file": "assets/miracle_sanctified.webp",
+      "sha256": "fdbe4f1ea60e0523c6686ce1acf9cc873e3bb56de43a25a6c79b51897212ac18",
+      "bytes": 50912,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "miracle_devouring",
+      "title": "吞天蚀地潮",
+      "file": "assets/miracle_devouring.webp",
+      "sha256": "d4190c04b7ae053e228eb17c8f7b67664f446a9abb4d57559b3e9e39387d7422",
+      "bytes": 87434,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "miracle_psionic",
+      "title": "蜂巢奇点网",
+      "file": "assets/miracle_psionic.webp",
+      "sha256": "c10f6c99937966872ea4c6284cc04d8c21c3047c245cf0200863378b1e401258",
+      "bytes": 74168,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_devour_magic",
+      "title": "吞噬魔法",
+      "file": "assets/skill_devour_magic.webp",
+      "sha256": "32280131a333b68361e893e112850050dd5c445d23fbf0133984a6dc705a8b66",
+      "bytes": 50346,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "skill_interrupt",
+      "title": "蜂巢截断",
+      "file": "assets/skill_interrupt.webp",
+      "sha256": "be6d342cb54b6692fe3e6bd133ce238018dd4169fc9dcf95a18eea400e0cf00f",
+      "bytes": 71246,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_mirrorwing",
+      "title": "镜翅拟态者种源天赋",
+      "file": "assets/talent_mirrorwing.webp",
+      "sha256": "3f4f9e0b29db017a2f2da812f3059ac4b833e783dea4f7902e9ec575427ca7ae",
+      "bytes": 83152,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_bee",
+      "title": "蜜蜂指挥者种源天赋",
+      "file": "assets/talent_bee.webp",
+      "sha256": "a5ef5c7232c9865de1f7d00832cbba8681a1849be54919acb4feeff26fc94913",
+      "bytes": 67480,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_moth",
+      "title": "月蛾织梦者种源天赋",
+      "file": "assets/talent_moth.webp",
+      "sha256": "694a1bb7025be385ad6835f64471982c57c192f49a8f9810aff56d62fe5118bb",
+      "bytes": 50102,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_hunter",
+      "title": "镰足猎手种源天赋",
+      "file": "assets/talent_hunter.webp",
+      "sha256": "88e1237cbc62243ca75ef3d90578a7b991f1b12d9d48d943b8badf36e4ea18af",
+      "bytes": 60262,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_webweaver",
+      "title": "织网者种源天赋",
+      "file": "assets/talent_webweaver.webp",
+      "sha256": "cc3e32825b42c6bb534dd41bf2423c7824b67b8fe33f1750d0ccca82ad27ba89",
+      "bytes": 85014,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_scarab",
+      "title": "圣甲守卫种源天赋",
+      "file": "assets/talent_scarab.webp",
+      "sha256": "817073401286bcdc7d9e1fa0a1061eab9a6cf525301218456186d14c14f6bdc7",
+      "bytes": 81264,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "talent_cicada",
+      "title": "晶蝉传讯者种源天赋",
+      "file": "assets/talent_cicada.webp",
+      "sha256": "baab6872fbe6193d982c8d8656291703a20a3de7af6df7ac8a797ae6cf8c892f",
+      "bytes": 80634,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "nest",
+      "title": "营地繁殖巢",
+      "file": "assets/nest.webp",
+      "sha256": "a6dbb1437d9845e47a434a474fa91d3ab5ebf32486621650dc302f1262060161",
+      "bytes": 197288,
+      "width": 1200,
+      "height": 675
+    }
+  ]
+}
