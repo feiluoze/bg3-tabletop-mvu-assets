@@ -101,12 +101,12 @@
       "sha256": "a8790012727ab141d27bb7061fb09a50be073d5aa4ec482ba6f0a0c8cbf714d3"
     },
     "ui/status-hud.js": {
-      "bytes": 1311718,
-      "sha256": "11d15bff0729f681f365233371853b2a8fdd6d6d873a822c8821c3aa5493e23a"
+      "bytes": 1311831,
+      "sha256": "0a25b28b1053f3edc4f6203eb2ddfb742b7ed467e318971dcc4943630f404c3d"
     },
     "workshop/catalog.json": {
       "bytes": 5982,
-      "sha256": "491940e8d126edf1986c09be6c9a964ce1bb8b6643b388990fd1b8d4a66f89a5"
+      "sha256": "e9cc2427f3db50447d9ca4ce22d46109a1e5810d1839363f01468ad7606a0cf3"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1474,11 +1474,11 @@
     },
     "workshop/mods/bg3-abyss/3.0.2/package.json": {
       "bytes": 744,
-      "sha256": "40ea1fabfd8da76054e1aa9cf5cf787d5479e12da878ba6efcdc43cc07c409e5"
+      "sha256": "3431a99c5fe69e96dd6991149cb4c7fa89284f3e934eb022fa8a56e9d8e45567"
     },
     "workshop/modules/abyss-3.0.2.mjs": {
-      "bytes": 283231,
-      "sha256": "aa96abc7dee7d67620f57935932ab57f8045bbeee0db79bb03f356f268889738"
+      "bytes": 283668,
+      "sha256": "66ab4b437ea4b124ed493c60d9c880ab65941df8039a38f7dd639c06d4a87744"
     }
   },
   "sourceBuild": "v1.4.1-cdn.19"
