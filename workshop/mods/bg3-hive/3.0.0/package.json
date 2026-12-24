@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-hive",
+  "version": "3.0.0",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.20",
+  "moduleKey": "hive",
+  "title": "万虫母巢",
+  "summary": "三巢与三种身体、独立眷属、生命印记、分躯与虫潮、繁殖巢及五阶神话能力。",
+  "category": "神话道途",
+  "icon": "✣",
+  "details": "V3 独立神话道途：保留原身或自选共生形态，培养拥有自主意志的独立眷属；三巢、七种种源、进化和巢穴传承。基于本体战斗及自建伙伴，42 张美术完整接入，取消种源头像；正式版。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "hive-v3.0.0-full-art",
+    "runtimeSha": "915137cc950f8752f468bafd574d2d406a0ac2450eff4b6cd313be01bfa59235",
+    "bookSha": "2ed1c53b96ebd25f7ff388ba8ef7b2a7852a1fed83ca92505a99df31f00fd574"
+  }
+}

@@ -93,18 +93,18 @@
     },
     {
       "id": "bg3-legendary",
-      "version": "3.0.3",
+      "version": "3.0.4",
       "minHost": "1.4.1",
-      "requiredHost": "v1.4.1-cdn.18",
+      "requiredHost": "v1.4.1-cdn.20",
       "moduleKey": "legendary",
       "title": "凡人传奇",
       "summary": "观察、研习与创作，传奇抗性和传奇行动，专属职业特性。",
       "category": "神话道途",
       "icon": "✦",
       "details": "MR Ⅰ–Ⅴ；可直接选择或由 MR Ⅲ–Ⅴ 的其他道途转入。保留职业等级及原有职业资源，行为效果尚需主持裁定的部分不宣称自动战棋结算。",
-      "package": "mods/bg3-legendary/3.0.3/package.json",
-      "cover": "mods/bg3-legendary/3.0.3/cover-original.webp",
-      "sha256": "0a427ff653446ee76cbe0ef35867deba69b0432f1a0bbb3f3161f846e45a63b9"
+      "package": "mods/bg3-legendary/3.0.4/package.json",
+      "cover": "mods/bg3-legendary/3.0.4/cover-original.webp",
+      "sha256": "8b99b3334783bea6cd13155c69e185e0d1ac6ff9e209bf48c9ebc28c48ce94fe"
     },
     {
       "id": "bg3-abyss",
@@ -120,6 +120,21 @@
       "package": "mods/bg3-abyss/3.0.2/package.json",
       "cover": "mods/bg3-abyss/3.0.2/assets/cover.webp",
       "sha256": "3431a99c5fe69e96dd6991149cb4c7fa89284f3e934eb022fa8a56e9d8e45567"
+    },
+    {
+      "id": "bg3-hive",
+      "version": "3.0.0",
+      "minHost": "1.4.1",
+      "requiredHost": "v1.4.1-cdn.20",
+      "moduleKey": "hive",
+      "title": "万虫母巢",
+      "summary": "三巢与三种身体、独立眷属、生命印记、分躯与虫潮、繁殖巢及五阶神话能力。",
+      "category": "神话道途",
+      "icon": "✣",
+      "details": "V3 独立神话道途：保留原身或自选共生形态，培养拥有自主意志的独立眷属；三巢、七种种源、进化和巢穴传承。基于本体战斗及自建伙伴，42 张美术完整接入，取消种源头像；正式版。",
+      "package": "mods/bg3-hive/3.0.0/package.json",
+      "cover": "mods/bg3-hive/3.0.0/assets/cover.webp",
+      "sha256": "0f5aa986a71b9d4c69ffbc31842144b9442d8efdc247496c2a69b194e8e29357"
     }
   ]
 }

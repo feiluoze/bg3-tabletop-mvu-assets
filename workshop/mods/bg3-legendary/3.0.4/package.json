@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-legendary",
+  "version": "3.0.4",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.20",
+  "moduleKey": "legendary",
+  "title": "凡人传奇",
+  "summary": "观察、研习与创作，传奇抗性和传奇行动，专属职业特性。",
+  "category": "神话道途",
+  "icon": "✦",
+  "details": "MR Ⅰ–Ⅴ；可直接选择或由 MR Ⅲ–Ⅴ 的其他道途转入。保留职业等级及原有职业资源，行为效果尚需主持裁定的部分不宣称自动战棋结算。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "legendary-v3.0.4-hive-compat",
+    "runtimeSha": "06427761ca7b476201c5aaf9f42b7086a771d41992fa6f29859b1be6329f9703",
+    "bookSha": "528d6a796f8672555ac5b59da9701e6620fe0ee35fbacf037591f2f2f1f68276"
+  }
+}
