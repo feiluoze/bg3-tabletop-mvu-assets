@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-dragon",
+  "version": "3.0.1",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.14",
+  "moduleKey": "dragon",
+  "title": "真龙化身",
+  "summary": "白金龙、五色龙、红宝石龙三系；龙形、吐息、传奇权柄与成长宝库。",
+  "category": "神话道途",
+  "icon": "✦",
+  "details": "MR Ⅰ–Ⅴ，三条永久路线、四阶龙巢、独立导师与七种创作方式。新版厚涂主封面及三路线立绘，其他既有美术保持。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "dragon-v3.0.1-ascension",
+    "runtimeSha": "1fbd4c0b7283d767689d77f2fefe607dbbd8d59bb3d8e3893ac5b49f01d04e9d",
+    "bookSha": "002ac26c6a8653c7f3913afcb36fdb601196b4622a15e71b357fdbd940013d97"
+  }
+}

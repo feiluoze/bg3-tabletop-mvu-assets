@@ -105,8 +105,8 @@
       "sha256": "af644a55580af1edd39263d30b1ef61058d83c4d47944b212c13262f59055773"
     },
     "workshop/catalog.json": {
-      "bytes": 5239,
-      "sha256": "eff83ac87c56d4cba7759bc78f0c4c8fd855f766a5df09fceb7c8fb6f957203e"
+      "bytes": 5261,
+      "sha256": "c14f8dcc090835beeb04372d1147ab52dfec12e8caa6ed7d1ff78f8e4df5ec55"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1199,7 +1199,91 @@
     "workshop/mods/bg3-legendary/3.0.2/cover-original.webp": {
       "bytes": 260838,
       "sha256": "4439c3054a275c699bdd494774efe701c9ea3fe5887c32b142f6da2982a8c75e"
+    },
+    "workshop/mods/bg3-angel/2.0.5/cover-painterly.webp": {
+      "bytes": 195756,
+      "sha256": "ead5001bf4097afea3e36fdbdbe60f13d862b0c7f1c7aa30acac05126b4033c6"
+    },
+    "workshop/mods/bg3-angel/2.0.5/package.json": {
+      "bytes": 821,
+      "sha256": "0e84a2ff408ce8a3b6cf96bc6c251ccfd980d6a35342ad7ebb26bb62d54513d5"
+    },
+    "workshop/modules/angel-2.0.5.mjs": {
+      "bytes": 2466091,
+      "sha256": "62a6cccba491cb44f0b5032b128ad6506eff57e1af2db02914962d3bfaccc831"
+    },
+    "workshop/mods/bg3-infernal/3.0.4/cover-painterly.webp": {
+      "bytes": 152608,
+      "sha256": "8e6df363d4a43c530557ba09f0a39a7b349618ff80e48d8c6740f8bc309b93d8"
+    },
+    "workshop/mods/bg3-infernal/3.0.4/package.json": {
+      "bytes": 781,
+      "sha256": "e105e7daf59b6149e14c360b0f259a28dc9c5643b51d2dd363ef80e95f92852d"
+    },
+    "workshop/modules/infernal-3.0.4.mjs": {
+      "bytes": 2381140,
+      "sha256": "2e60fe4f77a9ce90677344a611d69031e9fe62a18aa18834a4a0e4ab04e0a32a"
+    },
+    "workshop/mods/bg3-death/3.0.4/cover-original.webp": {
+      "bytes": 214416,
+      "sha256": "9ce6f171ac9e627cb92eb1dd23960d882b9fced202b313dfe46b424d6c3638c7"
+    },
+    "workshop/mods/bg3-death/3.0.4/package.json": {
+      "bytes": 737,
+      "sha256": "13c2305fedd03e3cd3a8976de3ea8c563dad90aef7f79eaa4457ea1d9696fae7"
+    },
+    "workshop/modules/death-3.0.4.mjs": {
+      "bytes": 2051128,
+      "sha256": "68f8aef4df59b77a480d69bbde6351bf181c8dc090eb6db65677070e4b5681d2"
+    },
+    "workshop/mods/bg3-trickster/3.0.2/cover-original.webp": {
+      "bytes": 240648,
+      "sha256": "0b7ca6dd0eb623493fb4d8eab0d5cfd958b24441b9f4b4576508ddd88d801d87"
+    },
+    "workshop/mods/bg3-trickster/3.0.2/package.json": {
+      "bytes": 726,
+      "sha256": "f6eb284955f23b9c792999dd375751ce739ca69fb79b75346a07f8bc82cd60f9"
+    },
+    "workshop/modules/trickster-3.0.2.mjs": {
+      "bytes": 1809472,
+      "sha256": "5e5a9574afa4975bf9de392a5958e8d8d0a74f3836249afe23a53a3246edca46"
+    },
+    "workshop/mods/bg3-dragon/3.0.1/art/chromatic.webp": {
+      "bytes": 223718,
+      "sha256": "71ddcc3e5eedfb91f23163aa940a0f924edddd3c2a2483572b20a80d06223302"
+    },
+    "workshop/mods/bg3-dragon/3.0.1/art/platinum.webp": {
+      "bytes": 230168,
+      "sha256": "b14b12aa938e10aef00f6946ea3c99543c7577b520e8f4c911d802d87643da20"
+    },
+    "workshop/mods/bg3-dragon/3.0.1/art/ruby.webp": {
+      "bytes": 245438,
+      "sha256": "f27690f2e7ab83b24bbb5549cf2848afe9fcac925b7281cf03a4f18d7e410ee8"
+    },
+    "workshop/mods/bg3-dragon/3.0.1/cover-original.webp": {
+      "bytes": 246172,
+      "sha256": "19ab69023d3a98107983e79a40f4c243698176f3c223a031f93734d06f890f07"
+    },
+    "workshop/mods/bg3-dragon/3.0.1/package.json": {
+      "bytes": 755,
+      "sha256": "ed617757f59735c409b0ecda502f2d0fda9bcc41c014d525e34166cf31d6b903"
+    },
+    "workshop/modules/dragon-3.0.1.mjs": {
+      "bytes": 1866722,
+      "sha256": "27eb31e45e781c27417ee85da99a0d983a3100dbc341bc8c85a19a0b84296ea2"
+    },
+    "workshop/mods/bg3-wilderness/3.0.1/cover-original.webp": {
+      "bytes": 345496,
+      "sha256": "521e78d9d8caa3ffd26ad7101e554263b5b8853a0bea6f48ebafe2ef1200b796"
+    },
+    "workshop/mods/bg3-wilderness/3.0.1/package.json": {
+      "bytes": 777,
+      "sha256": "b37836f461baa32c674c1dfbe8cc6a84323549d1bd5554ceb3e7a22db7880495"
+    },
+    "workshop/modules/wilderness-3.0.1.mjs": {
+      "bytes": 616785,
+      "sha256": "4255406b64cd3b6c5e0b99293649f49397635e395167c02f3961d04d582d770b"
     }
   },
-  "sourceBuild": "workshop-legendary-v3.0.2-art"
+  "sourceBuild": "workshop-painterly-covers-rank-repair-20261224"
 }

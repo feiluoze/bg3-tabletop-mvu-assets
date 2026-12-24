@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "bg3-infernal",
+  "version": "3.0.4",
+  "minHost": "1.4.1",
+  "requiredHost": "v1.4.1-cdn.8",
+  "moduleKey": "infernal",
+  "title": "地狱契约主",
+  "summary": "五阶炼狱能力、开放契约、能力特许、灵魂金库与独立宫殿。",
+  "category": "神话道途",
+  "icon": "⚖",
+  "details": "地狱契约主 V3.0，包含独立世界书、神话导师会晤和长休邀请。更新名称及规则说明，修复误置的天界世界书；保留原有玩法与存档。",
+  "worldbook": [],
+  "data": {
+    "officialRuntime": "infernal-v3.0.4-ascension-painterly",
+    "runtimeSha": "289718abc28d5b8979419cd8d4e8f91fb82eae195c547cf56d40c8bab8686e50",
+    "bookSha": "6d9c7811a740329abefc37f586f9b7a4a92777037aa75770c66cbc0f326c5fe2"
+  }
+}

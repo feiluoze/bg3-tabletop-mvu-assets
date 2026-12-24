@@ -3,7 +3,7 @@
   "items": [
     {
       "id": "bg3-angel",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.8",
       "moduleKey": "angel",
@@ -11,14 +11,14 @@
       "summary": "神话道途：救赎与惩戒、天界圣域、七美德圣印、开放圣物鉴定和供奉，以及独立导师会晤。",
       "category": "神话道途",
       "icon": "✦",
-      "details": "安装后自动挂载官方天界飞升者脚本与世界书；停用后保留进度。新版统一天界道途文案与能力说明，原有机制、数值、存档和美术不变。",
-      "package": "mods/bg3-angel/2.0.4/package.json",
-      "sha256": "f262de167b92b6bc59bca08f40ffbf5167f17a3a05df58f842ff4ac285ce10f5",
-      "cover": "mods/bg3-angel/2.0.4/cover-original.png"
+      "details": "新版厚涂主封面与双路线独立立绘，原技能图标、美德圣印、圣域与世界书不变；修复神话阶位晋升与转入凡人传奇的界面校验，停用后保留进度。",
+      "package": "mods/bg3-angel/2.0.5/package.json",
+      "sha256": "0e84a2ff408ce8a3b6cf96bc6c251ccfd980d6a35342ad7ebb26bb62d54513d5",
+      "cover": "mods/bg3-angel/2.0.5/cover-painterly.webp"
     },
     {
       "id": "bg3-infernal",
-      "version": "3.0.3",
+      "version": "3.0.4",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.8",
       "moduleKey": "infernal",
@@ -26,14 +26,14 @@
       "summary": "五阶炼狱能力、开放契约、能力特许、灵魂金库与独立宫殿。",
       "category": "神话道途",
       "icon": "⚖",
-      "details": "地狱契约主 V3.0，包含独立世界书、神话导师会晤和长休邀请。更新名称及规则说明，修复误置的天界世界书；保留原有玩法与存档。",
-      "package": "mods/bg3-infernal/3.0.3/package.json",
-      "sha256": "e2dc3a69171b8c3aafba123079e2a816a99d1eeff8dc65ebbe6938cdbe8e0705",
-      "cover": "mods/bg3-infernal/3.0.3/cover-original.webp"
+      "details": "新版厚涂主封面，原契约、宫殿、技能与世界书不变；修复神话阶位晋升与转入凡人传奇的界面校验，停用后保留进度。",
+      "package": "mods/bg3-infernal/3.0.4/package.json",
+      "sha256": "e105e7daf59b6149e14c360b0f259a28dc9c5643b51d2dd363ef80e95f92852d",
+      "cover": "mods/bg3-infernal/3.0.4/cover-painterly.webp"
     },
     {
       "id": "bg3-trickster",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.8",
       "moduleKey": "trickster",
@@ -42,13 +42,13 @@
       "category": "神话道途",
       "icon": "♦",
       "details": "V3.0 独立道途，包含五阶能力和自由合伙人、神话导师；与其他神话道途按存档互斥。",
-      "package": "mods/bg3-trickster/3.0.1/package.json",
-      "cover": "mods/bg3-trickster/3.0.1/cover-original.jpg",
-      "sha256": "57cd107279aaf56eb82dad232eb0abe2f8fc7064f8e02f1c187fb60c75f2ee94"
+      "package": "mods/bg3-trickster/3.0.2/package.json",
+      "cover": "mods/bg3-trickster/3.0.2/cover-original.webp",
+      "sha256": "f6eb284955f23b9c792999dd375751ce739ca69fb79b75346a07f8bc82cd60f9"
     },
     {
       "id": "bg3-death",
-      "version": "3.0.3",
+      "version": "3.0.4",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.10",
       "moduleKey": "death",
@@ -57,13 +57,13 @@
       "category": "神话道途",
       "icon": "✦",
       "details": "MR Ⅰ–Ⅴ，永久择一分支：引渡亡魂或支配死者。保留旧永生巫妖存档。复杂战斗权能目前由主持裁定。",
-      "package": "mods/bg3-death/3.0.3/package.json",
-      "cover": "mods/bg3-death/3.0.3/cover-original.jpg",
-      "sha256": "216b3c906933f82ea85c763d222f551921b8d4425aa2058b38fc7f761eb7de65"
+      "package": "mods/bg3-death/3.0.4/package.json",
+      "cover": "mods/bg3-death/3.0.4/cover-original.webp",
+      "sha256": "13c2305fedd03e3cd3a8976de3ea8c563dad90aef7f79eaa4457ea1d9696fae7"
     },
     {
       "id": "bg3-dragon",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.14",
       "moduleKey": "dragon",
@@ -71,14 +71,14 @@
       "summary": "白金龙、五色龙、红宝石龙三系；龙形、吐息、传奇权柄与成长宝库。",
       "category": "神话道途",
       "icon": "✦",
-      "details": "MR Ⅰ–Ⅴ，三条永久路线、四阶龙巢、独立导师与七种创作方式。使用作者提交的原版35张塔罗美术。",
-      "package": "mods/bg3-dragon/3.0.0/package.json",
-      "cover": "mods/bg3-dragon/3.0.0/cover-original.webp",
-      "sha256": "700148a55e0e42b7cde9ccd1dc655d3dd86ac9e70ea41987c83dc81f33fab1c5"
+      "details": "MR Ⅰ–Ⅴ，三条永久路线、四阶龙巢、独立导师与七种创作方式。新版厚涂主封面及三路线立绘，其他既有美术保持。",
+      "package": "mods/bg3-dragon/3.0.1/package.json",
+      "cover": "mods/bg3-dragon/3.0.1/cover-original.webp",
+      "sha256": "ed617757f59735c409b0ecda502f2d0fda9bcc41c014d525e34166cf31d6b903"
     },
     {
       "id": "bg3-wilderness",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.16",
       "moduleKey": "wilderness",
@@ -87,9 +87,9 @@
       "category": "神话道途",
       "icon": "✦",
       "details": "五阶神话成长：掌握四季荒野、十项万灵权柄，培养独立伴生伙伴，建设荒野浮庭。双导师会晤、妖精交易及七种额外API设计入口；基础玩法不依赖额外API。",
-      "package": "mods/bg3-wilderness/3.0.0/package.json",
-      "cover": "mods/bg3-wilderness/3.0.0/cover-original.webp",
-      "sha256": "0757df57bc48bf22a502f1bb3189c6293d1be0ddbbe6e86badb77b99be818b3a"
+      "package": "mods/bg3-wilderness/3.0.1/package.json",
+      "cover": "mods/bg3-wilderness/3.0.1/cover-original.webp",
+      "sha256": "b37836f461baa32c674c1dfbe8cc6a84323549d1bd5554ceb3e7a22db7880495"
     },
     {
       "id": "bg3-legendary",
