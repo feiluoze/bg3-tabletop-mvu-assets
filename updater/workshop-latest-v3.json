@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "2870ee34caa3e501dbccafc7fd75eebcd6cbc6db",
-  "catalogSha256": "eff83ac87c56d4cba7759bc78f0c4c8fd855f766a5df09fceb7c8fb6f957203e",
+  "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+  "catalogSha256": "c14f8dcc090835beeb04372d1147ab52dfec12e8caa6ed7d1ff78f8e4df5ec55",
   "records": [
     {
       "key": "angel",
@@ -271,6 +271,114 @@
           "bookSha": "528d6a796f8672555ac5b59da9701e6620fe0ee35fbacf037591f2f2f1f68276"
         },
         "sha256": "5c915589fc3ffe0c996d1be88d5e6bb6fcf572f5dc38bf4d9e4965076b383331"
+      }
+    },
+    {
+      "key": "angel",
+      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "file": "workshop/modules/angel-2.0.5.mjs",
+      "bytes": 2466091,
+      "sha256": "62a6cccba491cb44f0b5032b128ad6506eff57e1af2db02914962d3bfaccc831",
+      "manifest": {
+        "id": "bg3-angel",
+        "version": "2.0.5",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "angel-v2.0.5-ascension-painterly",
+          "runtimeSha": "8273325b0487b2064bce32c707774bba8bd530f0377854c56252c556e4eea095",
+          "bookSha": "f4fdcf26dca1416efed21db71ccff59590ea0abf7b98f975f0747f85ded4b4c9"
+        },
+        "sha256": "0e84a2ff408ce8a3b6cf96bc6c251ccfd980d6a35342ad7ebb26bb62d54513d5"
+      }
+    },
+    {
+      "key": "infernal",
+      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "file": "workshop/modules/infernal-3.0.4.mjs",
+      "bytes": 2381140,
+      "sha256": "2e60fe4f77a9ce90677344a611d69031e9fe62a18aa18834a4a0e4ab04e0a32a",
+      "manifest": {
+        "id": "bg3-infernal",
+        "version": "3.0.4",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "infernal-v3.0.4-ascension-painterly",
+          "runtimeSha": "289718abc28d5b8979419cd8d4e8f91fb82eae195c547cf56d40c8bab8686e50",
+          "bookSha": "6d9c7811a740329abefc37f586f9b7a4a92777037aa75770c66cbc0f326c5fe2"
+        },
+        "sha256": "e105e7daf59b6149e14c360b0f259a28dc9c5643b51d2dd363ef80e95f92852d"
+      }
+    },
+    {
+      "key": "death",
+      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "file": "workshop/modules/death-3.0.4.mjs",
+      "bytes": 2051128,
+      "sha256": "68f8aef4df59b77a480d69bbde6351bf181c8dc090eb6db65677070e4b5681d2",
+      "manifest": {
+        "id": "bg3-death",
+        "version": "3.0.4",
+        "requiredHost": "v1.4.1-cdn.10",
+        "data": {
+          "officialRuntime": "death-v3.0.4-legend-guard",
+          "runtimeSha": "9be40f2ae52f3c1c9488442b015ed2c57d3c0d96a67e968039295db556aa08d0",
+          "bookSha": "eddb8ca6c0dddfc961ccbf425f78cc4e86ccb71b3db81356c87651388aa1badd"
+        },
+        "sha256": "13c2305fedd03e3cd3a8976de3ea8c563dad90aef7f79eaa4457ea1d9696fae7"
+      }
+    },
+    {
+      "key": "trickster",
+      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "file": "workshop/modules/trickster-3.0.2.mjs",
+      "bytes": 1809472,
+      "sha256": "5e5a9574afa4975bf9de392a5958e8d8d0a74f3836249afe23a53a3246edca46",
+      "manifest": {
+        "id": "bg3-trickster",
+        "version": "3.0.2",
+        "requiredHost": "v1.4.1-cdn.8",
+        "data": {
+          "officialRuntime": "trickster-v3.0.2-ascension",
+          "runtimeSha": "9bfcefaaf2c3aaf0331c643d9bcba2275d6a79ce4e6c9fce7e22c4d16acfe83d",
+          "bookSha": "7be9617969771c80c08d78158786013ae4d667e83eaeeb308e7f5c4f76c0ccac"
+        },
+        "sha256": "f6eb284955f23b9c792999dd375751ce739ca69fb79b75346a07f8bc82cd60f9"
+      }
+    },
+    {
+      "key": "dragon",
+      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "file": "workshop/modules/dragon-3.0.1.mjs",
+      "bytes": 1866722,
+      "sha256": "27eb31e45e781c27417ee85da99a0d983a3100dbc341bc8c85a19a0b84296ea2",
+      "manifest": {
+        "id": "bg3-dragon",
+        "version": "3.0.1",
+        "requiredHost": "v1.4.1-cdn.14",
+        "data": {
+          "officialRuntime": "dragon-v3.0.1-ascension",
+          "runtimeSha": "1fbd4c0b7283d767689d77f2fefe607dbbd8d59bb3d8e3893ac5b49f01d04e9d",
+          "bookSha": "002ac26c6a8653c7f3913afcb36fdb601196b4622a15e71b357fdbd940013d97"
+        },
+        "sha256": "ed617757f59735c409b0ecda502f2d0fda9bcc41c014d525e34166cf31d6b903"
+      }
+    },
+    {
+      "key": "wilderness",
+      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "file": "workshop/modules/wilderness-3.0.1.mjs",
+      "bytes": 616785,
+      "sha256": "4255406b64cd3b6c5e0b99293649f49397635e395167c02f3961d04d582d770b",
+      "manifest": {
+        "id": "bg3-wilderness",
+        "version": "3.0.1",
+        "requiredHost": "v1.4.1-cdn.16",
+        "data": {
+          "officialRuntime": "wilderness-v3",
+          "runtimeSha": "da48d26686d1ff2535884744fa9b2d5b5c2916e0453b565c4b7352f60f531932",
+          "bookSha": "7683484d721a2b7598b4540976cbdb553d3c9186c7744cf5871454e0e577f10f"
+        },
+        "sha256": "b37836f461baa32c674c1dfbe8cc6a84323549d1bd5554ceb3e7a22db7880495"
       }
     }
   ]
