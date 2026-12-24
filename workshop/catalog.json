@@ -93,7 +93,7 @@
     },
     {
       "id": "bg3-legendary",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "minHost": "1.4.1",
       "requiredHost": "v1.4.1-cdn.18",
       "moduleKey": "legendary",
@@ -102,9 +102,9 @@
       "category": "神话道途",
       "icon": "✦",
       "details": "MR Ⅰ–Ⅴ；可直接选择或由 MR Ⅲ–Ⅴ 的其他道途转入。保留职业等级及原有职业资源，行为效果尚需主持裁定的部分不宣称自动战棋结算。",
-      "package": "mods/bg3-legendary/3.0.2/package.json",
-      "cover": "mods/bg3-legendary/3.0.2/cover-original.webp",
-      "sha256": "5c915589fc3ffe0c996d1be88d5e6bb6fcf572f5dc38bf4d9e4965076b383331"
+      "package": "mods/bg3-legendary/3.0.3/package.json",
+      "cover": "mods/bg3-legendary/3.0.3/cover-original.webp",
+      "sha256": "0a427ff653446ee76cbe0ef35867deba69b0432f1a0bbb3f3161f846e45a63b9"
     }
   ]
 }

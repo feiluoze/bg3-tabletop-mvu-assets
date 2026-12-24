@@ -106,7 +106,7 @@
     },
     "workshop/catalog.json": {
       "bytes": 5261,
-      "sha256": "c14f8dcc090835beeb04372d1147ab52dfec12e8caa6ed7d1ff78f8e4df5ec55"
+      "sha256": "00796b72b6d0c33b04e5dbcf2de584ca4e92e897f208d96eae8fd97b22c19a59"
     },
     "worldbook/worldbook-bundle.json": {
       "bytes": 3414097,
@@ -1283,7 +1283,19 @@
     "workshop/modules/wilderness-3.0.1.mjs": {
       "bytes": 616785,
       "sha256": "4255406b64cd3b6c5e0b99293649f49397635e395167c02f3961d04d582d770b"
+    },
+    "workshop/modules/legendary-3.0.3.mjs": {
+      "bytes": 2128387,
+      "sha256": "c4fd2adc150593d721581544b9024f0baf80fe03f2281f6ada8c5bd96715e66e"
+    },
+    "workshop/mods/bg3-legendary/3.0.3/package.json": {
+      "bytes": 770,
+      "sha256": "0a427ff653446ee76cbe0ef35867deba69b0432f1a0bbb3f3161f846e45a63b9"
+    },
+    "workshop/mods/bg3-legendary/3.0.3/cover-original.webp": {
+      "bytes": 266982,
+      "sha256": "afdfd3c90ed05db57edd80d2d5201041ff20fff2074ee372fe6302722094b5c6"
     }
   },
-  "sourceBuild": "workshop-painterly-covers-rank-repair-20261224"
+  "sourceBuild": "workshop-painterly-covers-rank-repair-all-seven-20261224"
 }
