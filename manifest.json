@@ -69,8 +69,8 @@
       "sha256": "fc78c1ee14020d3d46c2aff0cbeb06b6c85d639801bccbc5a899b1bd9cfaf97e"
     },
     "runtime/progression-runtime.js": {
-      "bytes": 2085271,
-      "sha256": "ee596540db85fbfb9108f9a2c0a09abad46595b1b930faef7ea6162f32560d6d"
+      "bytes": 2248745,
+      "sha256": "e8bb4bfe19602e1ad88337e959874e86cb9b1fe7313f963b24c77579a0476983"
     },
     "runtime/story-reader.css": {
       "bytes": 86823,
@@ -101,8 +101,8 @@
       "sha256": "a8790012727ab141d27bb7061fb09a50be073d5aa4ec482ba6f0a0c8cbf714d3"
     },
     "ui/status-hud.js": {
-      "bytes": 1305226,
-      "sha256": "af644a55580af1edd39263d30b1ef61058d83c4d47944b212c13262f59055773"
+      "bytes": 1311718,
+      "sha256": "11d15bff0729f681f365233371853b2a8fdd6d6d873a822c8821c3aa5493e23a"
     },
     "workshop/catalog.json": {
       "bytes": 5261,
@@ -1295,7 +1295,183 @@
     "workshop/mods/bg3-legendary/3.0.3/cover-original.webp": {
       "bytes": 266982,
       "sha256": "afdfd3c90ed05db57edd80d2d5201041ff20fff2074ee372fe6302722094b5c6"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/balor.webp": {
+      "bytes": 161542,
+      "sha256": "7d493a215ead4c4116adcf85180639a44476cbd93781a117323ecc387520fef6"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/baphomet.webp": {
+      "bytes": 144464,
+      "sha256": "d21a4ba65f2e25a31eb623045dde6082def1a4c94e66ca6fbd6bd8adf79e842d"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/chasme.webp": {
+      "bytes": 184460,
+      "sha256": "927cdf1a41116d76fc845dbc24561653824c332373a98582658046645d26df62"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/demogorgon.webp": {
+      "bytes": 220554,
+      "sha256": "e0b91af2b396e71ece95d04e9b761f1a2e4bb423b1f4fafbd059df746c69bf49"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/fraz_urbluu.webp": {
+      "bytes": 127132,
+      "sha256": "1d4f9ef85f7a59aec4d3ed15c81fbadc9f03ad5affbf3e4da69d5c6ab1fe2c94"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/glabrezu.webp": {
+      "bytes": 117342,
+      "sha256": "746a00e3b01715a7a3a873b24e2162f17739bb2af83602604f998a33f029961b"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/grazzt.webp": {
+      "bytes": 148736,
+      "sha256": "71261c0cdf07c90dbaedb87bbb191ab6578a832a338e55167851c5297a78bef7"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/hezrou.webp": {
+      "bytes": 202984,
+      "sha256": "4593e78bc292ba339c7aec04bfe031596666f7f61971e4545a87518ca6906f3a"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/juiblex.webp": {
+      "bytes": 168002,
+      "sha256": "bddb8e5300b8de4afcc7a86def6d68d2bd625f9c4394c20fcb04bd2b430e5d49"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/kostchtchie.webp": {
+      "bytes": 173604,
+      "sha256": "e350dbaf93d9913dbad8fdf3fa1030ebcd279e5d17f63d85eb0f5688cb6f8bb7"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/lolth.webp": {
+      "bytes": 122578,
+      "sha256": "2fa0a8baed49800fce0b3e15ac10a0864fd9d720e929cce61dec6c02130ecbf1"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/marilith.webp": {
+      "bytes": 147164,
+      "sha256": "e7a35a3564679f7ae1d54f191edc8676f83194b42e3bc8333443055ae727fdc5"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/nalfeshnee.webp": {
+      "bytes": 187208,
+      "sha256": "f87c18253beb061f813eab462d5ab7a2acb95ebf17ebee0fc530ce8f612ec3d9"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/orcus.webp": {
+      "bytes": 129120,
+      "sha256": "bbc5cf35197338c4c24cee78f9b35132b24862ccec0d56e3acc3fb90a2195576"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/pazuzu.webp": {
+      "bytes": 166882,
+      "sha256": "b52ef544bb7bf28796112551cf7ecb1c79d1efe89b2f900d9e5ea05d2f0b2e2d"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/shadow_demon.webp": {
+      "bytes": 170722,
+      "sha256": "f76ff9da6977d1b68d7fedc518b628cbb91a2cae439785c28eb8caa1188f7f43"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/vrock.webp": {
+      "bytes": 159882,
+      "sha256": "0f29114b522e09d53bc5e4394ea359397a810b7944bafbcac3c84ddcfd40fd25"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/yeenoghu.webp": {
+      "bytes": 150214,
+      "sha256": "f4e8ae0e0f8a6fd8d36fb6a6fa40c6658d0ddb80e05b77bb35262c66f703a4f2"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/aspects/zuggtmoy.webp": {
+      "bytes": 171742,
+      "sha256": "ccd9d0252a6f5a28f6ec3622d1ba8899a1ab78b5c47eea2f14de2e1f9c997710"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/cover.webp": {
+      "bytes": 325646,
+      "sha256": "1b8e3f4b7b163101da8de4cfbec1d257ffa43c0f350d0ab9f36a2ed714cb09cd"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/domain/domain.webp": {
+      "bytes": 151718,
+      "sha256": "68975125f04264ef5f17562f2fe5309ce501f881b5ca13ddb7e7143c49558ed3"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/domain/fortress.webp": {
+      "bytes": 154842,
+      "sha256": "78429d0b22419df7b3777f075dbd321dc7075a0062c6495410eeb67d2a5e5f99"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/domain/independent_layer.webp": {
+      "bytes": 124836,
+      "sha256": "86cfd4295c29b6a1bab7f673114d8cc628dd569e77d236114758b5aba18cb3ce"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/domain/outpost.webp": {
+      "bytes": 158218,
+      "sha256": "644f6606dabe0ab80f425f9899ea053b6d971e8b84754d638452c91095b1a401"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/domain/rift.webp": {
+      "bytes": 81304,
+      "sha256": "3ad25f89ee0412b2e4be5328f97da11b94f4fe0bd21cdda5e855ecca29f9574f"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/amulet.webp": {
+      "bytes": 60652,
+      "sha256": "2a872fbc5b0d9c161088ebe8480f07d0e97c6a40957f10dfb519425e027d55d9"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/anchor.webp": {
+      "bytes": 62410,
+      "sha256": "e17ee684a522c9dc3b9ca9ee7fdca6e6419bc30dcb3f19a883646a8096e2c81c"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/apex.webp": {
+      "bytes": 62254,
+      "sha256": "b4d152f9247004db1a689a4d4c0c377e348a157e4c1a18eb2d2038e8eb7522b9"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/assault.webp": {
+      "bytes": 58776,
+      "sha256": "3486994e0e76457511d4a2a4542af53340ca7b7941e2ca174ee080fd4829a99a"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/blast.webp": {
+      "bytes": 58778,
+      "sha256": "b311d41e46a70a849b86dd054bb155d3f46bd896242c71aa8ff8140d4fef5406"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/conquest.webp": {
+      "bytes": 70054,
+      "sha256": "47815deb906c17398451a29cd6a0552cc938e748db266cd84166224d74863ce4"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/desire.webp": {
+      "bytes": 58770,
+      "sha256": "015c2b5ed8a2e5da623c6d4bb34aaae03aba4466e796560adc76c59fabdf0c84"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/hunger.webp": {
+      "bytes": 63436,
+      "sha256": "6b8996c6971b176f204a0e4f0a10303ee1bac2fa6cb96cea0b328cfa830c9c8c"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/legendary.webp": {
+      "bytes": 56008,
+      "sha256": "a804a95f7fc0c3a3ea52b9b528c873e8d14c382547bc5b8636e20093ad891c96"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/legion.webp": {
+      "bytes": 73642,
+      "sha256": "538de36e31e18f4b38c901e6d8d201ab62c64d7fbdd8411668383851f171192c"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/miracle.webp": {
+      "bytes": 57146,
+      "sha256": "e73f24f2e15c994397a71d8f41ed284326bca95651cfb22b4904211fa737b58c"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/rage.webp": {
+      "bytes": 60840,
+      "sha256": "bc09966c459f116b72c88688b006ed876cf692e8070981470535d89b5879db75"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/icons/summon.webp": {
+      "bytes": 47232,
+      "sha256": "e7289b1f939beef076b0385f386824d7a9771f92ca76945017ff295d282e0b47"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/mutations/acid_blood.webp": {
+      "bytes": 72806,
+      "sha256": "7ca13dab22e26a92a0756bb6182c42e544294efe3ed534d89cb859b668ec9f12"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/mutations/blood_war_predator.webp": {
+      "bytes": 58688,
+      "sha256": "eb2282cdd934afea7922f437e9bf53777ec72b04f89885753d0de9e5fc7aced2"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/mutations/carapace.webp": {
+      "bytes": 58006,
+      "sha256": "55fa0c846a246e571cb5e66ad3ee3460bf7f4498f39dad7024a2fd1099b9cb76"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/mutations/extra_limbs.webp": {
+      "bytes": 53504,
+      "sha256": "4214b5d2cbb20df964797d3f5f548e837931905d89e9f7f975c07aa29bfd44f0"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/mutations/magic_resistance.webp": {
+      "bytes": 65206,
+      "sha256": "9d22199eb77669778207cbf3da3ee056ab1c11fbf2c6e22f637c033e6fd366fd"
+    },
+    "workshop/mods/bg3-abyss/3.0.2/assets/mutations/wings.webp": {
+      "bytes": 70442,
+      "sha256": "eb0c9676377d78228be46ebf2d1057954eb1c3cb92d67e043cebd07e7428fed8"
     }
   },
-  "sourceBuild": "workshop-painterly-covers-rank-repair-all-seven-20261224"
+  "sourceBuild": "v1.4.1-cdn.19-abyss-art-runtime"
 }

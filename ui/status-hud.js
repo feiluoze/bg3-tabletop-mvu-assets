@@ -481,7 +481,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
   else if(target){put(body,el('p','c8-kicker',target.side==='enemy'?'敌方目标':'当前查看'),put(el('div','c8-target-card'),img(target),put(el('div',''),el('h4','',name(target)),hp(target),el('p','',target.hp+' / '+target.maxHp+' HP · AC '+(E.effectiveAC?.(target)??target.ac)))),distance!=null?el('p','',distance+' 尺 · '+loc(p)+(status(target)?' · '+status(target):'')):null);
    if(!selected&&target.side==='enemy'&&editable&&unit.attack){const w=unit.attack,ac=E.effectiveAC?.(target)??target.ac;body.append(el('p','c8-rule','普攻预览：命中 '+(w.bonus>=0?'+':'')+w.bonus+' · '+w.dice+' · 射程 '+(w.range??5)+'尺 · '+(distance>(w.range??5)?'距离不足':'距离内')+(Number.isFinite(ac)?' · 目标 AC '+ac+' · 基础预计命中 '+Math.min(95,Math.max(5,(21+w.bonus-ac)*5))+'%':'')));const nx=C.approach(useE,mover,target);body.append(btn('预览自动接近',()=>repaint(()=>{m.category='move';m.skill=null;m.manualPath=false;m.aim=nx??null;}),{i:'move',off:!nx||same(nx,unit.cell)}));}}
   else {put(body,el('p','c8-kicker','战场指令'),el('h4','',ability?.label||'选择下一步'),el('p','',selected?'选择高亮目标或区域中心。':'点地移动，点敌人查看目标，点队友预排指令。'));if(!selected&&unit)put(body,put(el('div','c8-target-card'),img(unit),put(el('div'),el('strong','',name(unit)),hp(unit),el('p','',unit.hp+' / '+unit.maxHp+' HP · AC '+(E.effectiveAC?.(unit)??unit.ac)))),el('p','c8-muted',status(unit)||'无已显示异常状态'),unit.concentrating?el('p','c8-rule','专注：'+(unit.concentrating.name||'持续效果')):null);}
-  if(selected&&ability){if(selected?.startsWith('dg_')&&s.dragon){const z=s.dragon;body.append(el('p','c8-rule','真龙化身 · 神话之力 '+z.mp+'/'+z.mp_max+' · 神话DC '+z.dc+(selected==='dg_ultimate'?' · 3MP / 长休1次':'')+' · 自然吐息不可法术反制'));}if(selected==='wild_bounty'&&s.wilderness){const z=s.wilderness,box=el('div','c8-rule');box.append(el('h4','','选择每名队员的恢复资源'));m.wildRecovery??={};for(const a of A.filter(x=>x.side==='party'&&live(x))){const missing=Object.keys(z.caps[a.id]??{}).filter(k=>Number(a.resources[k]??0)<z.caps[a.id][k]&&(/^slot[1-9]$/.test(k)||['action_surge','second_wind','bardic_inspiration','ki','leadership','superiority_dice','channel_divinity','wild_shape','rage','sorcery_points','pact_slot'].includes(k)));const sel=el('select');const opts=[['','自动按合法缺口恢复'],['slots','恢复法术位（优先高环）'],...missing.filter(k=>!k.startsWith('slot')).map(k=>[k,'恢复 '+res(k)])];for(const [k,label] of opts){const opt=el('option','',label);opt.value=k;sel.append(opt);}sel.value=m.wildRecovery[a.id]?.key??(m.wildRecovery[a.id]?.type==='slots'?'slots':'');sel.onchange=()=>repaint(()=>{if(!sel.value)delete m.wildRecovery[a.id];else m.wildRecovery[a.id]=sel.value==='slots'?{type:'slots'}:{type:'resource',key:sel.value};});put(box,el('p','',a.name),sel);}body.append(box);}if(selected&&selected.includes('summer')||selected==='wild_storm'){const sel=el('select');for(const [k,label] of [['lightning','闪电'],['fire','火焰']]){const opt=el('option','',label);opt.value=k;sel.append(opt);}sel.value=m.wildDamageType||'lightning';sel.onchange=()=>repaint(()=>{m.wildDamageType=sel.value;});body.append(put(el('label','c8-rule'),el('span','','伤害类型'),sel));}if(selected?.startsWith('wild_')&&s.wilderness){const z=s.wilderness;body.append(el('p','c8-rule','原初荒野 · MP '+z.mp+'/'+z.mp_max+(selected.includes('_step_')||selected.includes('_both_')?' · '+(z.huntStep?'狂猎奖励步':z.freeStep?'本战首步免费':'消耗1 MP'):'')+' · '+(ability.reason||'确认后在本地结算')));}if(selected==='legendary_surge'&&s.legendary){const z=s.legendary;body.append(el('p','c8-rule','英雄点 '+z.mp+'/'+z.mp_max+' · 长休剩余 '+z.long_rest_locks.legendary_surge+' 次 · 消耗3英雄点，解除受支持的控制状态，获得1额外动作；可选择敌方有传奇抗性的单位直接移除1次。'));}const infernal=E.infernalSkillDetail?.(s,unit,selected);if(infernal){
+  if(selected&&ability){if(selected?.startsWith('ab_')&&s.abyss){const z=s.abyss;body.append(el('p','c8-rule','深渊魔君 · MP '+z.mp+'/'+z.mp_max+' · 怒火 '+z.cb.fury+'/4 · '+(ability.reason||'确认后本地结算')));}if(selected?.startsWith('dg_')&&s.dragon){const z=s.dragon;body.append(el('p','c8-rule','真龙化身 · 神话之力 '+z.mp+'/'+z.mp_max+' · 神话DC '+z.dc+(selected==='dg_ultimate'?' · 3MP / 长休1次':'')+' · 自然吐息不可法术反制'));}if(selected==='wild_bounty'&&s.wilderness){const z=s.wilderness,box=el('div','c8-rule');box.append(el('h4','','选择每名队员的恢复资源'));m.wildRecovery??={};for(const a of A.filter(x=>x.side==='party'&&live(x))){const missing=Object.keys(z.caps[a.id]??{}).filter(k=>Number(a.resources[k]??0)<z.caps[a.id][k]&&(/^slot[1-9]$/.test(k)||['action_surge','second_wind','bardic_inspiration','ki','leadership','superiority_dice','channel_divinity','wild_shape','rage','sorcery_points','pact_slot'].includes(k)));const sel=el('select');const opts=[['','自动按合法缺口恢复'],['slots','恢复法术位（优先高环）'],...missing.filter(k=>!k.startsWith('slot')).map(k=>[k,'恢复 '+res(k)])];for(const [k,label] of opts){const opt=el('option','',label);opt.value=k;sel.append(opt);}sel.value=m.wildRecovery[a.id]?.key??(m.wildRecovery[a.id]?.type==='slots'?'slots':'');sel.onchange=()=>repaint(()=>{if(!sel.value)delete m.wildRecovery[a.id];else m.wildRecovery[a.id]=sel.value==='slots'?{type:'slots'}:{type:'resource',key:sel.value};});put(box,el('p','',a.name),sel);}body.append(box);}if(selected&&selected.includes('summer')||selected==='wild_storm'){const sel=el('select');for(const [k,label] of [['lightning','闪电'],['fire','火焰']]){const opt=el('option','',label);opt.value=k;sel.append(opt);}sel.value=m.wildDamageType||'lightning';sel.onchange=()=>repaint(()=>{m.wildDamageType=sel.value;});body.append(put(el('label','c8-rule'),el('span','','伤害类型'),sel));}if(selected?.startsWith('wild_')&&s.wilderness){const z=s.wilderness;body.append(el('p','c8-rule','原初荒野 · MP '+z.mp+'/'+z.mp_max+(selected.includes('_step_')||selected.includes('_both_')?' · '+(z.huntStep?'狂猎奖励步':z.freeStep?'本战首步免费':'消耗1 MP'):'')+' · '+(ability.reason||'确认后在本地结算')));}if(selected==='legendary_surge'&&s.legendary){const z=s.legendary;body.append(el('p','c8-rule','英雄点 '+z.mp+'/'+z.mp_max+' · 长休剩余 '+z.long_rest_locks.legendary_surge+' 次 · 消耗3英雄点，解除受支持的控制状态，获得1额外动作；可选择敌方有传奇抗性的单位直接移除1次。'));}const infernal=E.infernalSkillDetail?.(s,unit,selected);if(infernal){
     const box=el('div','c8-rule');put(box,el('h4','',infernal.name+' · MR '+infernal.mr),el('p','','消耗 '+infernal.mp+' MP；剩余 '+infernal.mpRemaining+' / 赤字 '+infernal.deficit+' / '+infernal.deficitMax),el('p','','射程 '+infernal.range+'尺；烙印 '+infernal.brandCount+'/'+infernal.brandMax));
     if(infernal.mp>0&&infernal.canOverdraft){const l=el('label','');const c=el('input','');c.type='checkbox';c.checked=m.infOverdraft===true;c.onchange=()=>repaint(()=>{m.infOverdraft=c.checked;});l.append(c,' 使用1点赤字抵扣本次MP');box.append(l);}
     if(selected==='inf_soul_contract'){
@@ -517,9 +517,9 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  scene.append(party,field,inspect);sheet.append(scene);
  if(terminal){node.append(sheet);return sheet;}
  if(hand){const react=el('div','c8-reaction'),src=find(hand.actor),dst=find(hand.target??hand.attacker??hand.source??hand.caster);
-  const dNames={wild_dragon_shockwave:'宝库范围冲击',wild_dragon_wall_a:'光墙起点',wild_dragon_wall_b:'光墙终点',wild_dragon_terrain:'地面变形区域',wild_dragon_resistance:'传奇抗性：失败改成功',wild_dragon_wing_guard:'龙翼庇护',wild_dragon_deflect:'念力偏转',wild_dragon_tail_sweep:'尾扫',wild_dragon_phase:'古龙神话阶段',wild_dragon_revive:'复生（确认自愿与灵魂自由）',wild_dragon_legendary_action:'选择传奇行动',wild_dragon_legendary_target:'传奇行动目标',wild_dragon_legendary_move:'传奇移动落点',wild_dragon_legendary_breath:'传奇吐息朝向',wild_dragon_lair_action:'先攻20 · 巢穴动作',wild_dragon_lair_element:'巢穴元素',wild_dragon_lair_element_target:'元素地带目标',wild_dragon_lair_swap_a:'选择第一个位置交换目标',wild_dragon_lair_swap_b:'选择第二个位置交换目标'};const names=hand.kind.startsWith('wild_dragon_')?[dNames[hand.kind]||'真龙化身',hand.amount!=null?'即将受到 '+hand.amount+' 伤害':'合法触发时机','确认执行','略过不消耗。']:hand.kind.startsWith('wild_')?['原初荒野 · '+(hand.kind==='wild_oath_rescue'?'同心誓言':hand.kind==='wild_oath_transfer'?'转移伤害':hand.kind==='wild_bounce'?'流光弹射':hand.kind==='wild_tailwind'?'顺风':hand.kind==='wild_blossom'?'复生':hand.kind==='wild_law_reaction'?'荒野律令（1MP及反应）':hand.kind==='wild_legendary_freeze'?'冬季荒野·冻结传奇动作':hand.kind.includes('partner')?'伴生伙伴':hand.kind.includes('steal')?'窃名':'权柄触发'),(hand.total!=null?'实际投骰 '+hand.total+'/'+hand.dc:hand.amount!=null?'即将承受 '+hand.amount+' 伤害':'符合原初荒野的触发条件'),'执行','略过不消耗。']:hand.kind==='legendary_hero'?['英雄点','投骰 '+hand.total+'/'+hand.dc,hand.mode==='bonus'?'加入熟练加值':'重投取高','消耗 1 英雄点；略过不消耗。']:hand.kind==='legendary_resistance'?['传奇抗性','豁免 '+hand.total+'/'+hand.dc,'将失败改为成功','消耗 1 次传奇抗性；长休恢复。']:hand.kind==='legendary_parry'?['紧急招架','即将受到 '+hand.amount+' 伤害','将伤害减半','消耗 1 英雄点及 1 次反应；略过正常受伤。']:hand.kind==='legendary_stroke'?['幸运一击','攻击失败 '+hand.total+'/'+hand.dc,'改为命中','消耗 1 次幸运一击；短休或长休恢复。']:hand.kind==='infernal_chip'?['权柄透支','实际检定 '+hand.total+'/'+hand.dc,'确认篡改筹码','消耗1点赤字，实际结果修正 '+hand.delta+'；略过不扣费。']:hand.kind==='infernal_mirror'?['恶咒转嫁',hand.mode==='save'?'原豁免失败':'即将受到 '+hand.amount+' 伤害',hand.mode==='save'?'确认恶咒代偿':'确认伤痛分摊','请选择债务人；消耗1 MP或明确透支。略过不扣费。']:hand.kind==='angel_guardian'?['守护之翼',hand.mode==='damage'?'盟友即将受 '+hand.amount+' 伤害':'盟友豁免失败','使用守护之翼','1 MP与反应；伤害减半或重掷豁免并治疗。略过不扣费。']:hand.kind==='opportunity'?['借机攻击','离开近战威胁时暂停移动','进行借机攻击','本次反应；略过不耗费，可继续移动。']:hand.kind==='counterspell'?['法术反制','敌方施法待结算','施放法术反制','消耗三环法术位与反应；略过继续原施法。']:hand.kind==='missile_shield'?['护盾术','魔法飞弹待结算','施放护盾术','本次反应保护当前目标；略过则照常受击。']:hand.kind==='shield'?['护盾术','命中待结算','施放护盾术','一环法术位与反应；略过则原命中继续结算。']:['至圣斩','命中后可追加伤害','确认至圣斩','消耗见当前能力；略过不会扣除法术位。'];
+  const dNames={wild_dragon_shockwave:'宝库范围冲击',wild_dragon_wall_a:'光墙起点',wild_dragon_wall_b:'光墙终点',wild_dragon_terrain:'地面变形区域',wild_dragon_resistance:'传奇抗性：失败改成功',wild_dragon_wing_guard:'龙翼庇护',wild_dragon_deflect:'念力偏转',wild_dragon_tail_sweep:'尾扫',wild_dragon_phase:'古龙神话阶段',wild_dragon_revive:'复生（确认自愿与灵魂自由）',wild_dragon_legendary_action:'选择传奇行动',wild_dragon_legendary_target:'传奇行动目标',wild_dragon_legendary_move:'传奇移动落点',wild_dragon_legendary_breath:'传奇吐息朝向',wild_dragon_lair_action:'先攻20 · 巢穴动作',wild_dragon_lair_element:'巢穴元素',wild_dragon_lair_element_target:'元素地带目标',wild_dragon_lair_swap_a:'选择第一个位置交换目标',wild_dragon_lair_swap_b:'选择第二个位置交换目标'};const names=hand.kind.startsWith('wild_ab2_')?[({legend:'恶魔领主传奇行动',target:'选择目标',dest:'选择落点',buff:'选择可驱散增益',passenger:'携带相邻盟友',ailment:'选择要解除的状态'})[hand.kind.slice(9)]||'深渊魔君','选择本次行动，或略过。','确认','取消不消耗。']:hand.kind.startsWith('wild_dragon_')?[dNames[hand.kind]||'真龙化身',hand.amount!=null?'即将受到 '+hand.amount+' 伤害':'合法触发时机','确认执行','略过不消耗。']:hand.kind.startsWith('wild_')?['原初荒野 · '+(hand.kind==='wild_oath_rescue'?'同心誓言':hand.kind==='wild_oath_transfer'?'转移伤害':hand.kind==='wild_bounce'?'流光弹射':hand.kind==='wild_tailwind'?'顺风':hand.kind==='wild_blossom'?'复生':hand.kind==='wild_law_reaction'?'荒野律令（1MP及反应）':hand.kind==='wild_legendary_freeze'?'冬季荒野·冻结传奇动作':hand.kind.includes('partner')?'伴生伙伴':hand.kind.includes('steal')?'窃名':'权柄触发'),(hand.total!=null?'实际投骰 '+hand.total+'/'+hand.dc:hand.amount!=null?'即将承受 '+hand.amount+' 伤害':'符合原初荒野的触发条件'),'执行','略过不消耗。']:hand.kind==='legendary_hero'?['英雄点','投骰 '+hand.total+'/'+hand.dc,hand.mode==='bonus'?'加入熟练加值':'重投取高','消耗 1 英雄点；略过不消耗。']:hand.kind==='legendary_resistance'?['传奇抗性','豁免 '+hand.total+'/'+hand.dc,'将失败改为成功','消耗 1 次传奇抗性；长休恢复。']:hand.kind==='legendary_parry'?['紧急招架','即将受到 '+hand.amount+' 伤害','将伤害减半','消耗 1 英雄点及 1 次反应；略过正常受伤。']:hand.kind==='legendary_stroke'?['幸运一击','攻击失败 '+hand.total+'/'+hand.dc,'改为命中','消耗 1 次幸运一击；短休或长休恢复。']:hand.kind==='infernal_chip'?['权柄透支','实际检定 '+hand.total+'/'+hand.dc,'确认篡改筹码','消耗1点赤字，实际结果修正 '+hand.delta+'；略过不扣费。']:hand.kind==='infernal_mirror'?['恶咒转嫁',hand.mode==='save'?'原豁免失败':'即将受到 '+hand.amount+' 伤害',hand.mode==='save'?'确认恶咒代偿':'确认伤痛分摊','请选择债务人；消耗1 MP或明确透支。略过不扣费。']:hand.kind==='angel_guardian'?['守护之翼',hand.mode==='damage'?'盟友即将受 '+hand.amount+' 伤害':'盟友豁免失败','使用守护之翼','1 MP与反应；伤害减半或重掷豁免并治疗。略过不扣费。']:hand.kind==='opportunity'?['借机攻击','离开近战威胁时暂停移动','进行借机攻击','本次反应；略过不耗费，可继续移动。']:hand.kind==='counterspell'?['法术反制','敌方施法待结算','施放法术反制','消耗三环法术位与反应；略过继续原施法。']:hand.kind==='missile_shield'?['护盾术','魔法飞弹待结算','施放护盾术','本次反应保护当前目标；略过则照常受击。']:hand.kind==='shield'?['护盾术','命中待结算','施放护盾术','一环法术位与反应；略过则原命中继续结算。']:['至圣斩','命中后可追加伤害','确认至圣斩','消耗见当前能力；略过不会扣除法术位。'];
   const p=put(el('div','c8-react-faces'),src&&img(src),icon('attack'),dst&&img(dst));
-  if(hand.kind.startsWith('wild_')&&hand.targets?.length){const pick=el('select');for(const id of hand.targets){const opt=el('option','',hand.choiceLabels?.[id]||name(find(id)));opt.value=id;pick.append(opt);}put(react,p,el('h4','',names[0]),el('p','',names[1]),pick,put(el('div','c8-row'),btn('略过',()=>send({type:'pass'},src),{off:locked}),btn(names[2],()=>send({type:'react',choice:true,choiceTarget:pick.value},src),{off:locked,c:'c8-main'})));sheet.append(react);}else if(hand.kind==='infernal_mirror'){
+  if((hand.kind.startsWith('wild_')||['ax_copy','ax_lure','ax_pursue_cell','ax_pursue_target','abyss_redirect'].includes(hand.kind))&&hand.targets?.length){const pick=el('select');for(const id of hand.targets){const opt=el('option','',hand.choiceLabels?.[id]||name(find(id)));opt.value=id;pick.append(opt);}put(react,p,el('h4','',names[0]),el('p','',names[1]),pick,put(el('div','c8-row'),btn('略过',()=>send({type:'pass'},src),{off:locked}),btn(names[2],()=>send({type:'react',choice:true,choiceTarget:pick.value},src),{off:locked,c:'c8-main'})));sheet.append(react);}else if(hand.kind==='infernal_mirror'){
     const pick=el('select',''),label=el('label','');for(const id of hand.targets??[]){const o=el('option','',name(find(id)));o.value=id;pick.append(o);}label.append('转嫁目标 ',pick);
     const credit=el('input','');credit.type='checkbox';credit.disabled=!hand.canOverdraft;const l=el('label','');l.append(credit,' 透支抵扣');
     put(react,p,el('h4','',names[0]),el('p','',names[1]),label,l,put(el('div','c8-row'),btn('略过',()=>send({type:'pass'},src),{off:locked}),btn(names[2],()=>send({type:'react',choice:true,choiceTarget:pick.value,overdraft:credit.checked},src),{off:locked,c:'c8-main'})));
@@ -530,10 +530,10 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  }
  const bottom=el('section','c8-control');
  const economy=unit?.economy||{},info=put(el('div','c8-resource'),unit&&img(unit),put(el('div',''),el('h4','',name(unit)),el('small','',(unit===actual?'当前行动':'正在查看')+' · '+(E.effectiveAC?.(unit)??unit.ac)+' AC')),...[['动作',economy.action],['附赠',economy.bonus],['反应',economy.reaction],['移动',(economy.move??0)+' 尺']].map(([k,v])=>put(el('div','c8-budget'),el('b','',v??0),el('span','',k))));
- if(unit?.id===s.dragon?.owner){const z=s.dragon;info.append(...[['神话之力',z.mp+'/'+z.mp_max],['真龙形态',({original:'原貌',half:'半龙',dragon:'真龙',shifted:'化形'})[z.form]],['传奇抗性',z.resources.resistance_left],['传奇行动',z.cb.legendary_points],['终极吐息',z.resources.ultimate_breath_left],['神话阶段',z.resources.mythic_phase_left]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.wilderness?.owner){const z=s.wilderness,n={spring:'春',summer:'夏',autumn:'秋',winter:'冬'};info.append(...[['神话之力',z.mp+'/'+z.mp_max],['四季',z.active.map(k=>n[k]).join('/')||'未展开'],['丰饶',z.rest.abundance],['誓言',z.rest.oath],['神迹',z.rest.miracle]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.legendary?.owner){const z=s.legendary;info.append(...[['英雄点',z.mp+'/'+z.mp_max],['传奇抗性',z.resistance_left],['传奇行动',z.legendary_points]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}const categoryOf=id=>{if(id?.startsWith('dg_'))return 'dragon';if(id?.startsWith('wild_'))return 'wild';const z=ownedSpec(id)||{};return z.attack?'attack':/^slot\d+$/.test(z.resource||'')||z.spell||Number.isInteger(z.level)||['fireball','burning_hands','lightning_bolt','bless','healing_word'].includes(id)?'spell':id==='potion'||z.item?'item':['dash','disengage'].includes(id)?'move':'class';};
+ if(unit?.id===s.abyss?.owner){const z=s.abyss;if(unit.abAltitude)info.append(el('p','c8-rule','飞行高度：'+unit.abAltitude+' 尺'));if(unit.concentrating||unit.abSecondFocus)info.append(el('p','c8-rule','维持：'+[unit.concentrating,unit.abSecondFocus].filter(Boolean).map(f=>f.name).join('、')));if(z.mr>=4&&z.aspects.includes('demogorgon'))info.append(el('p','c8-rule','双重专注：分别检定；使用技能栏选择优先保留的专注。'));info.append(...[['神话之力',z.mp+'/'+z.mp_max],['狂怒',z.cb.rage_active?'开启':'关闭'],['怒火',z.cb.fury+'/4'],['顶峰',z.cb.apex_ready?'可用':z.cb.apex_used?'已用':'未就绪'],...(z.mr===5?[['传奇行动',z.cb.legendary_points+'/3']]:[]),['神迹',z.locks.miracle]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.dragon?.owner){const z=s.dragon;info.append(...[['神话之力',z.mp+'/'+z.mp_max],['真龙形态',({original:'原貌',half:'半龙',dragon:'真龙',shifted:'化形'})[z.form]],['传奇抗性',z.resources.resistance_left],['传奇行动',z.cb.legendary_points],['终极吐息',z.resources.ultimate_breath_left],['神话阶段',z.resources.mythic_phase_left]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.wilderness?.owner){const z=s.wilderness,n={spring:'春',summer:'夏',autumn:'秋',winter:'冬'};info.append(...[['神话之力',z.mp+'/'+z.mp_max],['四季',z.active.map(k=>n[k]).join('/')||'未展开'],['丰饶',z.rest.abundance],['誓言',z.rest.oath],['神迹',z.rest.miracle]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}if(unit?.id===s.legendary?.owner){const z=s.legendary;info.append(...[['英雄点',z.mp+'/'+z.mp_max],['传奇抗性',z.resistance_left],['传奇行动',z.legendary_points]].map(([k,v])=>put(el('div','c8-budget'),el('b','',v),el('span','',k))));}const categoryOf=id=>{if(id?.startsWith('ab_'))return 'abyss';if(id?.startsWith('dg_'))return 'dragon';if(id?.startsWith('wild_'))return 'wild';const z=ownedSpec(id)||{};return z.attack?'attack':/^slot\d+$/.test(z.resource||'')||z.spell||Number.isInteger(z.level)||['fireball','burning_hands','lightning_bolt','bless','healing_word'].includes(id)?'spell':id==='potion'||z.item?'item':['dash','disengage'].includes(id)?'move':'class';};
  const visible=legal.filter(r=>!['movement','turn','ruling','reaction','passive'].includes(r.kind));
  const modesBar=el('nav','c8-hot-tabs');
- for(const [k,t] of Object.entries({...labels,...(visible.some(x=>x.id.startsWith('wild_'))?{wild:'原初荒野'}:{}),...(visible.some(x=>x.id.startsWith('dg_'))?{dragon:'真龙化身'}:{})}))modesBar.append(btn(t,()=>repaint(()=>{m.category=k;cancel();m.drawer=true;}),{i:k,on:m.category===k,key:'dock-'+k}));
+ for(const [k,t] of Object.entries({...labels,...(visible.some(x=>x.id.startsWith('wild_'))?{wild:'原初荒野'}:{}),...(visible.some(x=>x.id.startsWith('ab_'))?{abyss:'深渊魔君'}:{}),...(visible.some(x=>x.id.startsWith('dg_'))?{dragon:'真龙化身'}:{})}))modesBar.append(btn(t,()=>repaint(()=>{m.category=k;cancel();m.drawer=true;}),{i:k,on:m.category===k,key:'dock-'+k}));
  const tray=el('div','c8-hot-body');if(m.drawer)tray.dataset.open='';
  const levelFor=x=>Number((ownedSpec(x.id)?.resource||'').match(/^slot(\d+)$/)?.[1]||0);
  if(m.category==='spell'){const filter=el('div','c8-levels');for(const k of ['all',...new Set(visible.filter(x=>categoryOf(x.id)==='spell').map(levelFor))])filter.append(btn(k==='all'?'全部环阶':k===0?'戏法':k+' 环',()=>repaint(()=>{m.range=k;}),{on:m.range===k}));tray.append(filter);}
@@ -544,6 +544,7 @@ function mount(node,{host,snapshot:s,engine:E,ui:m={},run,refresh,avatar,legacyR
  for(const x of visible.filter(v=>categoryOf(v.id)===m.category&&wildVisible(v.id)&&dgVisible(v.id)&&(m.category!=='spell'||m.range==='all'||m.range===levelFor(v)))){
   const z=ownedSpec(x.id)||{},cost=[costName[z.cost],z.resource?res(z.resource)+' '+(unit.resources?.[z.resource]||0):'',z.concentration?'专注':''].filter(Boolean).join(' · ');
   const chip=btn(x.label,()=>repaint(()=>{m.skill=x.id;m.slotLevel=null;m.infOverdraft=false;m.infReplace=[];m.infReplaceAttack=false;m.infSoulContract='';m.infConfirmContract=false;m.infSoulVerified=false;m.aim=z.target==='self'?unit.cell:null;m.selected=z.target==='self'?[unit.id]:[];m.notice=x.reason||'';m.route=null;m.tab='target';m.drawer=false;},'dock-'+m.category),{i:iconOf(x.id,z),on:x.id===selected,title:x.reason||cost,c:'c8-skill',key:'skill-'+x.id});
+  if(x.id?.startsWith('ab_')&&s.abyss){const atlas=d.defaultView?.BG3AbyssArt??d.defaultView?.parent?.BG3AbyssArt,uri=atlas?.forSkill?.(x.id,s.abyss.dominion);if(typeof uri==='string'){const img=el('img','');img.dataset.abyssSkill=x.id;img.src=uri;img.alt='';img.style.cssText='display:none;width:29px;height:29px;object-fit:cover;border-radius:3px;grid-row:1/3';img.onload=()=>{chip.querySelector('svg')?.remove();img.style.display='block';};img.onerror=()=>img.remove();chip.prepend(img);}}
   if(x.id?.startsWith('wild_')){const id=x.id,k=id.startsWith('wild_step_')||id.startsWith('wild_both_')?'icon-wild-step.jpg':id.startsWith('wild_field_')?'season-'+id.split('_')[2]+'.jpg':id==='wild_all'||id==='wild_off'?'icon-four-seasons.jpg':id==='wild_bounty'?'icon-abundance.jpg':id.startsWith('wild_law_')?'icon-law.jpg':id.startsWith('wild_miracle_')?(id==='wild_miracle_life'?'miracle-summer':'miracle-winter'):id.startsWith('wild_form_')||id==='wild_mark'?'icon-wildshape.jpg':id==='wild_storm'?'season-summer.jpg':id==='wild_dispel'?'season-autumn.jpg':id==='wild_partner_rejoin'?'icon-reunion.jpg':null;const artMap=d.defaultView?.BG3WildernessArt??d.defaultView?.parent?.BG3WildernessArt,uri=k&&artMap?.[k];if(typeof uri==='string'){const img=el('img','');img.src=uri;img.alt='';img.style.cssText='display:none;width:29px;height:29px;object-fit:cover;border-radius:3px;grid-row:1/3';img.onload=()=>{chip.querySelector('svg')?.remove();img.style.display='block';};img.onerror=()=>img.remove();chip.prepend(img);}}
   if(x.reason)chip.dataset.unavailable='';const inf=E.infernalSkillDetail?.(s,unit,x.id);if(inf)chip.append(el('small','','MP '+inf.mp));if(x.id==='legendary_surge')chip.append(el('small','','3 英雄点 · 长休1次'));
   const angel=E.angelSkillDetail?.(s,unit,x.id);
@@ -959,7 +960,7 @@ function mount(element, host){
      const icon=el('i',marks[v.id]??'✦','bg3c-ability-glyph');icon.setAttribute('aria-hidden','true');
      const copy=el('span',null,'bg3c-ability-copy');
      copy.append(el('strong',title),el('small',v.reason||KIND[v.kind]||'技能'));
-     b.append(icon,copy);tiles.append(b);
+     if(v.id?.startsWith('ab_')){const atlas=doc.defaultView?.BG3AbyssArt??doc.defaultView?.parent?.BG3AbyssArt,uri=atlas?.forSkill?.(v.id,s.abyss?.dominion);if(typeof uri==='string'){const im=el('img',null,'bg3c-ability-glyph');im.dataset.abyssSkill=v.id;im.src=uri;im.alt='';im.style.cssText='width:32px;height:32px;object-fit:cover;border-radius:3px';im.onload=()=>icon.replaceWith(im);im.onerror=()=>im.remove();}}b.append(icon,copy);tiles.append(b);
    }
    const targetList=el('fieldset');targetList.className='bg3c-target-field';
    targetList.append(el('legend',max>1?'选择目标 · '+chosen.size+'/'+max:'选择目标'));
@@ -1511,7 +1512,7 @@ function transactEquipment(actors,action,{catalog,occupiedIds:existingIds}={}) {
 return {BATTLE_SLOTS,APPEARANCE_SLOTS,SLOTS,normalizeActor,resolveItem,allowedSlots,transactEquipment,migrationIssues,collectOccupiedGearIds};
 })();
 export async function mount(ctx, showArchive = false) {
-const { traitData, raceCatalog, portraitPaths, npcAliases, npcPaths, mapTerrain, mapPaths, hudGlyphs, levelCatalog, levelRules, adventureGear, adventureEquipment, carriedGoods, adventureStock, mapCopy } = await ctx.read("data/hud-bundle.json");
+const { traitData, raceCatalog, portraitPaths, npcAliases, npcPaths, mapTerrain, mapPaths, hudGlyphs, levelCatalog, levelRules, adventureGear, adventureEquipment, carriedGoods, adventureStock, mapCopy } = await (async()=>{let last;for(const target of ["https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/eef4180327f968616802adef4ed49f975c4d5990/data/hud-bundle.json","https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@eef4180327f968616802adef4ed49f975c4d5990/data/hud-bundle.json"]){try{const r=await fetch(target,{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error("地图包读取失败 "+r.status);const bytes=await r.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!=="83c3d03b7fae7b349f500384503f8e8572754bb32bf711424477813cc7e65cc6")throw Error("地图包校验失败");return JSON.parse(new TextDecoder().decode(bytes));}catch(error){last=error;}}throw last;})();
 const portraits = Object.fromEntries(Object.entries(portraitPaths).map(([name,path]) => [name,ctx.url(path)]));
 const bg3Portrait = (function makePortraitStyle(window, ctx, atlas = {}) {
   const parent = window.parent || window;
@@ -6176,7 +6177,9 @@ function campaignMap(state) {
   const current = act1PlaceId(scene);
   const stored = state.旅途地图 ?? { 地点:{},路线:{} };
   const previousName = current && stored.地点[current]?.名称;
-  return { current,地点:current ? { ...stored.地点,[current]:{ 状态:'到访',
+  // From the pod the damaged low side exit is visibly a possible route, not proven safe. Do not invent a past visit or unlock it before arrival.
+  const visible=current==='pro_pod'&&!stored.地点.pro_deck?{pro_deck:{状态:'已知',名称:'螺壳舰外舷甲板'}}:{};
+  return { current,地点:current ? { ...stored.地点,...visible,[current]:{ 状态:'到访',
     名称:displayMapLocation(previousName || scene.当前地点) } } : stored.地点,路线:stored.路线 };
 }
 
@@ -6223,11 +6226,11 @@ function disclosedPlaceName(node,reply) {
   }).sort((a,b) => b.length-a.length)[0];
 }
 
-const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏入|进入|站在|站上|脚下就是/u;
+const mapArrival = /抵达|抵至|到达|到了|来到|走到|登上|踏上|踏入|进入|站在|站上|脚下就是|退回|折返至|回到|返回|撤回|走进|走入|跨入|飞抵|降落在|传送至|传送到/u;
 const mapPassage = /可通行|畅通|放行|走得通|能(?:够)?(?:走|通|穿过|过去)|可以(?:沿|走|通|过去|穿过)|(?:阶梯|小路|通道|栈桥|廊道|走廊|坡道|道路|石径).*通(?:向|往)|穿过|越过/u;
 const mapBlocked = /封[锁死闭住]|堵[住死塞]|挡住|阻断|坍塌|坍方|无路可走|过不去|不可通行|不能(?:通过|过去|走)|不让(?:过去|通行)|无法(?:通过|前进|抵达|登上|进入)|未能(?:通过|抵达|走完|进入)|(?:路|前方|前路)有阻/u;
-const mapAnticipated = /尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
-const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索/u;
+const mapAnticipated = /如果|假如|假设|倘若|尚未|还没|仍未|未到|未抵|差点|试(?:图|着)|准备|打算|计划|若|只要|也许|听说|可能|远远|遥望|本可|就能|即将|快要|将要|想要|(?:没有|无法|不能|不会)(?:抵达|到达|走到|登上|踏上|进入|通过)/u;
+const mapMovement = /走|前往|上路|前进|出发|踏|穿|跨|登|爬|进|向|跟上|抵达|移动|攀|探索|折返|退回|回到|返回|返塔|离开|撤离|脱离|绕过|绕开|逃离|逃出|出去|跳下|飞往|传送到/u;
 const mapClauses = text => text.split(/[。！？!?；;\n]+/u).map(line=>line.trim()).filter(Boolean);
 const plainMapEvidence = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu,'');
 
@@ -6249,10 +6252,27 @@ function matchesMapEvidence(line,evidence) {
   return false;
 }
 
+function mapPlayerMovementIntent(message,node) {
+  const input=String(message??"");
+  if (/^【上路：[a-z0-9_]+】/.test(input)) return true;
+  const parts=input.split(/[，,。！？!?；;\n]+/u).map(t=>t.trim()).filter(Boolean);
+  const blocked=/(?:不|别|不要|先不|不想|不打算|拒绝|取消)(?:\s*)(?:上路|前往|前进|出发|走|去|进|踏上|离开|登上|移动|折返|返回|回到)|(?:原地|留在).*(?:等待|不动)/u;
+  const positive=parts.filter(x=>mapMovement.test(x)&&!blocked.test(x)&&!/(?:能否|是否|可以吗|怎么走|怎么去|问路|在哪|哪里|如何前往)/u.test(x));
+  if (!positive.length) return false;
+  return !parts.some(x=>blocked.test(x)&&disclosedPlaceName(node,x)) || positive.some(x=>disclosedPlaceName(node,x));
+}
+function mapSkipOptionalBalcony(message) {
+  const raw=String(message??"");
+  const skip=/(?:不理(?:会)?|无视|忽略|拒绝|不救|不管|不去|绕(?:开|过)|跳过|别去|不登|不上)[^，。；！？\n]{0,18}(?:噬脑怪|高台|「我们」|“我们”|我们|呼救|求救|低语)/u.test(raw);
+  const explicit=raw.split(/[，,。！？!?；;\n]+/u).some(x=>!/(?:不|拒绝|绕开|绕过|无视|忽略|跳过)/u.test(x)&&/(?:登上|走上|前往|走向|去|攀上|回到|返回|踏上|探索|查看)[^，。；！？\n]{0,20}高台/u.test(x));
+  return skip&&!explicit;
+}
+
 function mapArrivalEvidence(node,reply,evidence,message) {
-  if (!mapMovement.test(message ?? '') || /(?:不|别|不要|先不)(?:上路|前往|前进|出发|走|进|踏上)|(?:原地|留在).*(?:等待|不动)/u.test(message)) return false;
+  if (!mapPlayerMovementIntent(message,node)) return false;
   const clauses = mapClauses(reply);
-  if (clauses.some(line=>mapBlocked.test(line))) return false;
+  if (node.layer!=='prologue' && clauses.some(line=>mapBlocked.test(line))) return false;
+  if (node.layer==='prologue' && clauses.some(line=>disclosedPlaceName(node,line)&&mapBlocked.test(line))) return false;
   return clauses.some(line=>disclosedPlaceName(node,line) && mapArrival.test(line) &&
     !mapAnticipated.test(line) && (!evidence || matchesMapEvidence(line,evidence)));
 }
@@ -6512,7 +6532,8 @@ function reconcilePartyAdventure(state,before,message,reply = '',firstOpening = 
       const route = mapTravelChoices(requested ? before : {...before,旅途地图:{
         地点:{...prior.地点,[map.current]:map.地点[map.current]},路线:prior.路线,
       }}).find(item => item.id === routeId);
-      const arrival = route && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
+      const optionalRedirect=prior.current==='pro_pod' && map.current==='pro_balcony' && mapSkipOptionalBalcony(message) && requested!=='pro_pod___pro_balcony';
+      const arrival = route && !optionalRedirect && !before.当前遭遇?.战斗中 && route.availability !== '封锁' && (requested ?
         route.id === requested && route.ready && events.some(event => event.类型 === '确认抵达' && event.地点 === route.to &&
           mapArrivalEvidence(act1MapPlaces[route.to],reply,event.依据,message)) :
         mapArrivalEvidence(act1MapPlaces[route.to],reply,undefined,message));
@@ -9300,10 +9321,9 @@ function rerollAutomaticCheck(original,roll,actor) {
       original.后果摘要.match(/幸运的彼界 \+\d+/)?.[0]].filter(Boolean).join(' · ') };
 }
 const taskPriority = { 高:0, 中:1, 低:2 };
-function orderedTasks(tasks) {
-  const entries = Object.entries(tasks ?? {});
-  return { active:entries.filter(([,item]) => item.状态 === '进行中').sort(([,a],[,b]) =>
-    (taskPriority[a.关注度] ?? 1) - (taskPriority[b.关注度] ?? 1)), archive:entries.filter(([,item]) => item.状态 !== '进行中') };
+function orderedTasks(tasks,free) {
+  const entries = Object.entries(tasks ?? {}),abandoned=new Set(Object.values(free?.lines??{}).filter(l=>l.state==='abandoned').map(l=>l.taskKey)),isArchive=([name,item])=>item.状态!=='进行中'||abandoned.has(name);
+  return {active:entries.filter(x=>!isArchive(x)).sort(([,a],[,b])=>(taskPriority[a.关注度]??1)-(taskPriority[b.关注度]??1)),archive:entries.filter(isArchive).map(([name,item])=>[name,abandoned.has(name)?{...item,状态:'已放弃'}:item])};
 }
 function searchLore(query, lore, catalog, rules) {
   const clean = input => input.toLowerCase().replace(/[\s？?，,。！!]+/g,'');
@@ -12010,6 +12030,10 @@ function renderAct1Map(state) {
     go.disabled = !canWriteLevel(false);
     details.append(levelNode('p',route.crossLayer ? '跨层路线 · '+route.travelTime : route.travelTime),go,draft);
   }
+  if (!route?.ready && route?.id==='pro_pod___pro_deck' && route.availability==='未确认' && !state.当前遭遇?.战斗中) {
+    const draft=levelNode('textarea');draft.readOnly=true;draft.hidden=true;draft.setAttribute('aria-label','可复制的绕行意图');
+    const go=levelAction('探查侧门并前往甲板',()=>fillAct1Action('我不登上高台，沿孵化舱底层的受损侧门与船壳破口绕行，若道路实际可通行便前往外舷甲板。',draft));go.disabled=!canWriteLevel(false);details.append(levelNode('p','先探明底层绕行路线。'),go,draft);
+  }
   places.append(details);
   atlas.append(places);
   box.append(atlas);
@@ -12601,7 +12625,7 @@ function tileList(id, items, fallback, pictureFor = () => '', extraFor) {
     return;
   }
   target.replaceChildren();
-  for (const [title, ...lines] of items) {
+  for (const [itemIndex,[title, ...lines]] of items.entries()) {
     const tile = document.createElement('div');
     const source = pictureFor(title);
     tile.className = source ? 'hud-tile has-portrait' : 'hud-tile';
@@ -12628,7 +12652,7 @@ function tileList(id, items, fallback, pictureFor = () => '', extraFor) {
         tile.append(line);
       }
     }
-    if (extraFor) tile.append(...extraFor(title));
+    if (extraFor) tile.append(...extraFor(title,itemIndex));
     target.append(tile);
   }
   if (!items.length) target.textContent = fallback;
@@ -12722,8 +12746,9 @@ function renderEncounter(encounter, chapter, result, state) {
   set('encounter-title', active || units.length ? `⚔ 当前战局 · 第 ${encounter.回合数} 回合` : result ? '遭遇已结束 · '+result.结果 : '');
   set('encounter-result', !active && result ? result.依据 : '');
   const factionTone = { 敌对:'red', 友军:'green', 中立:'gold' };
-  tileList('encounter-units', [...units].sort((a,b) => b.先攻 - a.先攻).map(unit => [
-    unit.名称, [unit.阵营,factionTone[unit.阵营]], hudHpBadge(unit.生命值), [`AC ${unit.护甲等级}`,'gold'],
+  const sortedUnits=[...units].sort((a,b)=>b.先攻-a.先攻);
+  tileList('encounter-units', sortedUnits.map(unit => [
+    unit.名称, [unit.临时参战?'临时友军':unit.阵营,factionTone[unit.阵营]], hudHpBadge(unit.生命值), [`AC ${unit.护甲等级}`,'gold'],
     [`先攻 ${unit.先攻}`,'blue'],
     unit.状态与专注 && unit.状态与专注 !== '正常' ? [unit.状态与专注,'violet'] : null,
     unit.备注,
@@ -12731,7 +12756,7 @@ function renderEncounter(encounter, chapter, result, state) {
     name => chapter==='第二幕'&&act2NpcView?.index?.nameKey(name)
       ? hudNpcPortrait(name,chapter,true)
       : (state?.同伴档案?.[name] ? hudCompanionPortrait(name,state.同伴档案[name],savedOpeningPortraitDraft(),chapter,state?.任务与剧情标记?.关键抉择) : companionPortrait(name)) || hudNpcPortrait(name, chapter, true),
-    name => [hpMeter(units.find(unit => unit.名称 === name).生命值)]);
+    (_name,index) => [hpMeter(sortedUnits[index].生命值)]);
 }
 
 function render() {
@@ -12793,9 +12818,11 @@ function render() {
   }
   mountHudDock(player,state.当前遭遇,correct,state);
   const members = [['主角',player],...Object.entries(state.同伴档案 ?? {}).filter(([,person]) => person.位置 === '在队')];
-  set('encounter-focus',state.当前遭遇?.战斗中 ? members.flatMap(([name,actor]) => actor?.专注 ? [
-    `${name} · 专注 ${actor.专注.名称}${actor.专注.待豁免DC ? ' · 待体质豁免 DC '+actor.专注.待豁免DC : ''}`,
-  ] : []).join(' / ') : '');
+  set('encounter-focus',state.当前遭遇?.战斗中 ? members.flatMap(([name,actor])=>{
+    const note=actor?.遭遇简记;
+    const parts=[actor?.专注?('专注 '+actor.专注.名称+(actor.专注.待豁免DC?' · 待体质豁免 DC '+actor.专注.待豁免DC:'')):'',note?.先攻!==undefined?'先攻 '+note.先攻:'',note?.状态与专注&&note.状态与专注!=='正常'?note.状态与专注:'',note?.备注].filter(Boolean);
+    return parts.length?[name+' · '+parts.join(' · ')]:[];
+  }).join(' / ') : '');
   const portraitDraft = savedOpeningPortraitDraft();
   set('location', displayMapLocation(scene.当前地点));
   set('scene', [scene.章节,scene.当前区域,sceneDayText(scene),sceneClockText(scene),scene.跑团基调 ?? '平衡跑团'].filter(Boolean).join(' · '));
@@ -12987,7 +13014,7 @@ function render() {
         : companionPortrait(name,state?.同伴档案?.[name],scene.章节,state?.任务与剧情标记?.关键抉择) || hudNpcPortrait(name, scene.章节);
     });
   const quests = state.任务与剧情标记;
-  const taskGroups = orderedTasks(quests?.活跃任务);
+  const taskGroups = orderedTasks(quests?.活跃任务,state.拓展?.剑湾自由冒险);
   tileList('hud-tasks',taskGroups.active.map(([name,item]) =>
     [name,['关注度 '+(item.关注度 ?? '中'), ({高:'red',中:'gold',低:'mint'})[item.关注度] ?? 'gold'],
       [item.类型,'blue'],[item.状态,'gold'],item.当前节点]),'暂无活跃任务');
