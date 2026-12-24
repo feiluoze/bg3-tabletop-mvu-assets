@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "dfbbf2835e9d4ad07f74588896f261cabf6b2a3e",
-  "catalogSha256": "e9cc2427f3db50447d9ca4ce22d46109a1e5810d1839363f01468ad7606a0cf3",
+  "commit": "336d1dd06394026216a7e15a88419625a980c948",
+  "catalogSha256": "d7419494c1eb0f882d135106c70e400ee6d0d99b3c0518ed435f42e17d9dc7fc",
   "records": [
     {
       "key": "angel",
@@ -416,6 +416,42 @@
         "sha256": "3431a99c5fe69e96dd6991149cb4c7fa89284f3e934eb022fa8a56e9d8e45567"
       },
       "commit": "dfbbf2835e9d4ad07f74588896f261cabf6b2a3e"
+    },
+    {
+      "key": "legendary",
+      "file": "workshop/modules/legendary-3.0.4.mjs",
+      "bytes": 2128477,
+      "sha256": "a04afa0f98ec61955935acba220531dd86f52a7233811e84cb01355e64f65e73",
+      "manifest": {
+        "id": "bg3-legendary",
+        "version": "3.0.4",
+        "requiredHost": "v1.4.1-cdn.20",
+        "data": {
+          "officialRuntime": "legendary-v3.0.4-hive-compat",
+          "runtimeSha": "06427761ca7b476201c5aaf9f42b7086a771d41992fa6f29859b1be6329f9703",
+          "bookSha": "528d6a796f8672555ac5b59da9701e6620fe0ee35fbacf037591f2f2f1f68276"
+        },
+        "sha256": "8b99b3334783bea6cd13155c69e185e0d1ac6ff9e209bf48c9ebc28c48ce94fe"
+      },
+      "commit": "336d1dd06394026216a7e15a88419625a980c948"
+    },
+    {
+      "key": "hive",
+      "file": "workshop/modules/hive-3.0.0.mjs",
+      "bytes": 195653,
+      "sha256": "d83976c0d03a23e766756a28975165c61d56069f63a2801b2ed3992b09e09a22",
+      "manifest": {
+        "id": "bg3-hive",
+        "version": "3.0.0",
+        "requiredHost": "v1.4.1-cdn.20",
+        "data": {
+          "officialRuntime": "hive-v3.0.0-full-art",
+          "runtimeSha": "915137cc950f8752f468bafd574d2d406a0ac2450eff4b6cd313be01bfa59235",
+          "bookSha": "2ed1c53b96ebd25f7ff388ba8ef7b2a7852a1fed83ca92505a99df31f00fd574"
+        },
+        "sha256": "0f5aa986a71b9d4c69ffbc31842144b9442d8efdc247496c2a69b194e8e29357"
+      },
+      "commit": "336d1dd06394026216a7e15a88419625a980c948"
     }
   ]
 }

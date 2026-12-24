@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.19",
-  "componentsPath": "updater/releases/v1.4.1-cdn.19/components.json",
-  "componentsSha256": "673fbc2453f284cc2316737dd23a8555f5dd95f514cff3fdff8d387f4fc14274",
+  "release": "v1.4.1-cdn.20",
+  "componentsPath": "updater/releases/v1.4.1-cdn.20/components.json",
+  "componentsSha256": "3feeed2e8a81daab5727e876f3398366e4b008c89e3ef6b06c1845306a2cc4fb",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -148,7 +148,11 @@
     "v1.4.1-cdn.19": {
       "componentsPath": "updater/releases/v1.4.1-cdn.19/components.json",
       "componentsSha256": "673fbc2453f284cc2316737dd23a8555f5dd95f514cff3fdff8d387f4fc14274"
+    },
+    "v1.4.1-cdn.20": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.20/components.json",
+      "componentsSha256": "3feeed2e8a81daab5727e876f3398366e4b008c89e3ef6b06c1845306a2cc4fb"
     }
   },
-  "summary": "深渊魔君 V3.0.2 正式开放，44张配套美术、本地战斗与独立世界书；其余七条神话道途封面和主图标重制，修复晋升入口。"
+  "summary": "万虫母巢 V3 正式开放：三巢、三种身体、独立族人、生命印记与分躯战斗，42张配套美术；凡人传奇兼容母巢转途。"
 }
