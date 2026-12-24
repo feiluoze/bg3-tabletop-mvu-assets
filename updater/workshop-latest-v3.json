@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
-  "catalogSha256": "c14f8dcc090835beeb04372d1147ab52dfec12e8caa6ed7d1ff78f8e4df5ec55",
+  "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
+  "catalogSha256": "00796b72b6d0c33b04e5dbcf2de584ca4e92e897f208d96eae8fd97b22c19a59",
   "records": [
     {
       "key": "angel",
@@ -275,7 +275,7 @@
     },
     {
       "key": "angel",
-      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
       "file": "workshop/modules/angel-2.0.5.mjs",
       "bytes": 2466091,
       "sha256": "62a6cccba491cb44f0b5032b128ad6506eff57e1af2db02914962d3bfaccc831",
@@ -293,7 +293,7 @@
     },
     {
       "key": "infernal",
-      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
       "file": "workshop/modules/infernal-3.0.4.mjs",
       "bytes": 2381140,
       "sha256": "2e60fe4f77a9ce90677344a611d69031e9fe62a18aa18834a4a0e4ab04e0a32a",
@@ -311,7 +311,7 @@
     },
     {
       "key": "death",
-      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
       "file": "workshop/modules/death-3.0.4.mjs",
       "bytes": 2051128,
       "sha256": "68f8aef4df59b77a480d69bbde6351bf181c8dc090eb6db65677070e4b5681d2",
@@ -329,7 +329,7 @@
     },
     {
       "key": "trickster",
-      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
       "file": "workshop/modules/trickster-3.0.2.mjs",
       "bytes": 1809472,
       "sha256": "5e5a9574afa4975bf9de392a5958e8d8d0a74f3836249afe23a53a3246edca46",
@@ -347,7 +347,7 @@
     },
     {
       "key": "dragon",
-      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
       "file": "workshop/modules/dragon-3.0.1.mjs",
       "bytes": 1866722,
       "sha256": "27eb31e45e781c27417ee85da99a0d983a3100dbc341bc8c85a19a0b84296ea2",
@@ -365,7 +365,7 @@
     },
     {
       "key": "wilderness",
-      "commit": "f2ad3d3739b7742803d72b2a37fe215ecd4dbde4",
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5",
       "file": "workshop/modules/wilderness-3.0.1.mjs",
       "bytes": 616785,
       "sha256": "4255406b64cd3b6c5e0b99293649f49397635e395167c02f3961d04d582d770b",
@@ -380,6 +380,24 @@
         },
         "sha256": "b37836f461baa32c674c1dfbe8cc6a84323549d1bd5554ceb3e7a22db7880495"
       }
+    },
+    {
+      "key": "legendary",
+      "file": "workshop/modules/legendary-3.0.3.mjs",
+      "bytes": 2128387,
+      "sha256": "c4fd2adc150593d721581544b9024f0baf80fe03f2281f6ada8c5bd96715e66e",
+      "manifest": {
+        "id": "bg3-legendary",
+        "version": "3.0.3",
+        "requiredHost": "v1.4.1-cdn.18",
+        "data": {
+          "officialRuntime": "legendary-v3-local",
+          "runtimeSha": "680d88ac23084f71ddd76e03cd796c34c7db99b0db0399f9170c293ae0502568",
+          "bookSha": "528d6a796f8672555ac5b59da9701e6620fe0ee35fbacf037591f2f2f1f68276"
+        },
+        "sha256": "0a427ff653446ee76cbe0ef35867deba69b0432f1a0bbb3f3161f846e45a63b9"
+      },
+      "commit": "22ff2c9e97a197398f9f110d4c013c64856cf9c5"
     }
   ]
 }
