@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.3",
-  "componentsPath": "updater/releases/v1.5.0-cdn.3/components.json",
-  "componentsSha256": "f933a13cfd25a24002827518674a47de42f234c07f7dfeb4d74c39bb5a94b4ef",
+  "release": "v1.5.0-cdn.4",
+  "componentsPath": "updater/releases/v1.5.0-cdn.4/components.json",
+  "componentsSha256": "f0a2cc4ec32e6a57de5b2aec03898651f79d382bc1dc8d5eb79f67ca2c8bc725",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -164,7 +164,11 @@
     "v1.5.0-cdn.3": {
       "componentsPath": "updater/releases/v1.5.0-cdn.3/components.json",
       "componentsSha256": "f933a13cfd25a24002827518674a47de42f234c07f7dfeb4d74c39bb5a94b4ef"
+    },
+    "v1.5.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.4/components.json",
+      "componentsSha256": "f0a2cc4ec32e6a57de5b2aec03898651f79d382bc1dc8d5eb79f67ca2c8bc725"
     }
   },
-  "summary": "剑湾手札 v1.5.0-cdn.3：重做第 9 步为全宽直观视觉卡片一键选用资产（置顶展示、分类筛选、选中条即时管理）；移除自由模式落脚点前置买房限制提示；精简第 3 步体型表单为一句话 AI 演绎。"
+  "summary": "剑湾手札 v1.5.0-cdn.4：全面清除建卡向导各步骤的冗余副标题与括号式说教说明，界面更干净直接。"
 }
