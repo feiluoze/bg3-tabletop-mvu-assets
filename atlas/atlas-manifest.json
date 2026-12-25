@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "pointCount": 3269,
+  "files": {
+    "maps/sword-coast.jpg": {
+      "sha256": "9029c3e378e4923772f1d89b09765024eeaa67ec94378f94171887c2020888ad",
+      "bytes": 14322392,
+      "source": "校订版原件"
+    },
+    "maps/faerun.jpg": {
+      "sha256": "d7eb3603f76016624fa5ac6f986e89d2ec7dc32832998fb0bf087549579233b8",
+      "bytes": 22538617,
+      "source": "校订版原件"
+    },
+    "maps/waterdeep.jpg": {
+      "sha256": "04f4a459f313bf240c6c08628e173505a7e9288744e3cfafa22eb6b1625e6f4b",
+      "bytes": 13834554,
+      "source": "校订版原件"
+    },
+    "maps/baldur.jpg": {
+      "sha256": "542925ccc99136fe14c68de4e33ac510036ff0802279a7d0ab8690f57f08c0b8",
+      "bytes": 855367,
+      "source": "校订版原件"
+    },
+    "maps/neverwinter.jpg": {
+      "sha256": "acc65c4206d5179ea5b1f69c7e4c3a9c941370c14307504b471c8a184504acb6",
+      "bytes": 927615,
+      "source": "校订版原件"
+    },
+    "maps/icewind-dale.jpg": {
+      "sha256": "d991d9d896ca60e3aea4e356a1925eb2db7f8b11dcc0fa815ed20be82ca4dd08",
+      "bytes": 13180174,
+      "source": "校订版原件"
+    },
+    "maps/chult.jpg": {
+      "sha256": "8899b587ee0a19823bb8391e3eb5e6f0a6d0de02870cb097d5991f4f0b65c873",
+      "bytes": 9754343,
+      "source": "校订版原件"
+    },
+    "maps/menzoberranzan.jpg": {
+      "sha256": "0aff9ffacbbda301db091047f7492c9d180d051fdcbe151ba23b063b9693e792",
+      "bytes": 3865161,
+      "source": "校订版原件"
+    },
+    "maps/kara-tur.jpg": {
+      "sha256": "f179b4a394335cda4532bfa5c29b1693a0b189cc35dceaa16bdab3c319efb7f2",
+      "bytes": 2058885,
+      "source": "校订版原件"
+    },
+    "data-cn.js": {
+      "sha256": "d661c3c33d88697c843ee6fe3f2d4311ded1873c48b7680a3b87e98fd244abcb",
+      "bytes": 538352,
+      "source": "校订版原件"
+    },
+    "leaflet.js": {
+      "sha256": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
+      "bytes": 147552,
+      "source": "校订版原件"
+    },
+    "leaflet.css": {
+      "sha256": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
+      "bytes": 14806,
+      "source": "校订版原件"
+    },
+    "LICENSE": {
+      "sha256": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
+      "bytes": 1395,
+      "source": "校订版原件"
+    },
+    "来源.md": {
+      "sha256": "b568bb1f5395bd5f8843898da1e33621ea4375bd71545b753040d3bdfc299970",
+      "bytes": 1524,
+      "source": "校订版原件"
+    },
+    "汉化说明.md": {
+      "sha256": "1e15c862a62867b5aee71812777cf74bee2178abd6d59aac155c65de673c8d5d",
+      "bytes": 2389,
+      "source": "校订版原件"
+    },
+    "使用与接入.md": {
+      "sha256": "84211b17a1e80661a38180c5df17077d4a77a79aabd3f9256d4b45c075e3aaa7",
+      "bytes": 2035,
+      "source": "校订版原件"
+    },
+    "places.jsonl": {
+      "sha256": "aacfedf62e3a534c9e7e8228a31d9b5ec322161f784f294a2d8fdde01c5083d4",
+      "bytes": 536580,
+      "source": "校订版原件"
+    },
+    "index.html": {
+      "sha256": "d07a6f60fb30cb03837e0de1df212826451f32932a73e70781debf641d2db629",
+      "bytes": 3399,
+      "source": "P5-A local increment"
+    },
+    "atlas.css": {
+      "sha256": "d5783e4903cabb1af6a8a2bd1264aeaa68459a62968b7bb41926395755a7bbd0",
+      "bytes": 2979,
+      "source": "Unified R1"
+    },
+    "viewer.js": {
+      "sha256": "4acfa5f9a731ecedff389c88c21e475663468712338cd0bff689a19193c86f0a",
+      "bytes": 12190,
+      "source": "Unified R1"
+    },
+    "core.js": {
+      "sha256": "70e0858d1d35bf3b739fcdcd4301174bfba9baf9fb92614ee24bcc96a1c91cc6",
+      "bytes": 7713,
+      "source": "Unified R1"
+    },
+    "governance-map.js": {
+      "sha256": "8996f9143ab650990eeec6dfca5fc1f7803a36ad0f3c22567a60dcfd4c3a665e",
+      "bytes": 31266,
+      "source": "P5-A local increment"
+    },
+    "p5-atlas.css": {
+      "sha256": "837b408dff5e412f4889fbddf8b8bddc8f4294bf19bf90f62bae0226af9f1d04",
+      "bytes": 7600,
+      "source": "P5-A local increment"
+    },
+    "ward-p5a.png": {
+      "sha256": "509944e2211f3609c48757c27729a88a81c67b662a6b60946bad513a65979490",
+      "bytes": 8339,
+      "source": "P5-A local increment"
+    },
+    "governance-ui.js": {
+      "sha256": "3d3ab09501d4c799632132872322e4eccec2ecaffcbeb60b4ae926935d933aa1",
+      "bytes": 50334,
+      "source": "P5-A local increment"
+    },
+    "governance.css": {
+      "sha256": "4b940020d7bfc035c87fdfd8857ba0d1638da84c4c324d9820b12694132d6c3e",
+      "bytes": 6863,
+      "source": "P5-A local increment"
+    }
+  },
+  "p5a": {
+    "version": 1,
+    "wardPatches": [
+      [
+        1680,
+        3380,
+        1990,
+        3510
+      ],
+      [
+        2050,
+        2035,
+        2360,
+        2165
+      ]
+    ],
+    "source": "Atlas-Reviewed original local pipeline; no public redistribution authorization"
+  }
+}

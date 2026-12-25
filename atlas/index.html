@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>费伦图志 · 剑湾手札</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="p5-atlas.css"><link rel="stylesheet" href="governance.css"></head>
+<body class="wd4-atlas-body">
+<header class="wd4-map-topbar" role="banner">
+  <div class="wd4-brand"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><polygon points="3 6.2 9 3.5 15 6.2 21 3.5 21 17.8 15 20.5 9 17.8 3 20.5" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><line x1="9" y1="3.5" x2="9" y2="17.8" stroke="currentColor" stroke-width="1.6"/><line x1="15" y1="6.2" x2="15" y2="20.5" stroke="currentColor" stroke-width="1.6"/></svg><span>费伦图志</span></div>
+  <select id="sel" class="wd4-top-select" aria-label="地图图层"></select>
+  <div class="wd4-top-search-wrap"><input id="q" placeholder="搜索地点、城区、熟人或别名…" autocomplete="off" aria-label="搜索地点"></div>
+  <div class="wd4-top-actions">
+    <button id="fit" type="button" class="wd4-top-btn" title="查看全图"><span class="wd4-btn-txt">全图</span></button>
+    <button id="pins" type="button" class="wd4-top-btn wd4-keep-txt" aria-pressed="false"><span class="wd4-btn-txt">地标</span></button>
+    <button id="mine" type="button" class="wd4-top-btn" aria-pressed="false"><span class="wd4-btn-txt">收藏与自建</span></button>
+  </div>
+</header>
+<nav class="wd41-atlas-dock" aria-label="地图工具导航">
+  <button type="button" data-wd41-pane="places" aria-pressed="true" title="地区与地点"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.8"/><polygon points="16 8 14 14 8 16 10 10" fill="currentColor"/></svg><span>地区</span></button>
+  <button type="button" data-wd41-pane="filter" aria-pressed="false" title="筛选分类"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M4 6h16l-6 7.2V19l-4 1.8v-7.6L4 6z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>筛选</span></button>
+  <button type="button" data-wd41-pane="route" aria-pressed="false" title="行程与草稿"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M5 18c3-7 11-7 14-12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="5" cy="18" r="2.3" fill="currentColor"/><circle cx="19" cy="6" r="2.3" fill="currentColor"/></svg><span>行程</span></button>
+  <button type="button" data-wd41-pane="mine" aria-pressed="false" title="我的地点与标记"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M3 11l9-7 9 7v9H3v-9z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>我的</span></button>
+</nav>
+<aside class="wd4-atlas-rail">
+  <div class="wd4-mobile-sheet-bar">
+    <strong style="font-family:'Noto Serif SC','Songti SC',serif;color:#f4da9c;font-size:15px;">图册导览</strong>
+    <div style="display:flex;gap:6px;">
+      <button id="wd4-sheet-min" type="button" class="wd4-top-btn" style="height:30px;min-height:30px!important;padding:0 9px!important;font-size:13px;">收起</button>
+      <button id="wd4-sheet-half" type="button" class="wd4-top-btn" style="height:30px;min-height:30px!important;padding:0 9px!important;font-size:13px;">半展</button>
+      <button id="wd4-sheet-full" type="button" class="wd4-top-btn" style="height:30px;min-height:30px!important;padding:0 9px!important;font-size:13px;">展开</button>
+    </div>
+  </div>
+  <div class="wd41-mobile-tabs" aria-label="手机图册分类">
+    <button type="button" data-wd41-pane="places" aria-pressed="true">地区</button>
+    <button type="button" data-wd41-pane="filter" aria-pressed="false">筛选</button>
+    <button type="button" data-wd41-pane="route" aria-pressed="false">行程</button>
+    <button type="button" data-wd41-pane="mine" aria-pressed="false">我的</button>
+  </div>
+  <div id="wd41-pane-places" class="wd41-pane">
+    <div class="wd41-pane-head"><h2>地区与地标</h2><small id="count"></small></div>
+    <div id="wd41-ward-host"></div>
+    <div id="list" class="list"></div>
+  </div>
+  <div id="wd41-pane-filter" class="wd41-pane" hidden>
+    <div class="wd41-pane-head"><h2>筛选与传闻</h2></div>
+    <div id="wd41-cat-host"></div>
+    <label class="check"><input id="research" type="checkbox"> 显示全部传闻与隐秘地名</label>
+  </div>
+  <div id="wd41-pane-route" class="wd41-pane" hidden>
+    <div class="wd41-pane-head"><h2>行程与行动草稿</h2></div>
+    <div id="route" class="list" style="max-height:150px;"></div>
+    <div class="row"><button id="undo" type="button">撤回一站</button><button id="clear" type="button">清空行程</button></div>
+    <textarea id="draft" rows="3" placeholder="选中地点后可在此查看或润色你的行程话语" style="width:100%;margin-top:8px;"></textarea>
+    <button id="fillDraft" type="button" style="width:100%;margin-top:7px;">写入对话</button>
+  </div>
+  <div id="wd41-pane-mine" class="wd41-pane" hidden>
+    <div class="wd41-pane-head"><h2>当前与我的地点</h2></div>
+    <div id="facts" class="list facts" style="max-height:145px;"></div>
+    <div style="margin-top:10px;"><strong style="font-size:14px;color:#f2d79a;">在图上新增标记</strong>
+      <div class="row"><input id="markName" maxlength="120" placeholder="输入自定义地点名"><button id="add" type="button">图上标记</button></div>
+      <p id="markHint" class="hint">点击后在地图上轻触落点。</p>
+    </div>
+    <details style="margin-top:10px;"><summary style="font-size:13px;color:#cbbba0;cursor:pointer;">导入与导出手札</summary>
+      <div class="row" style="margin-top:6px;"><button id="exp" type="button">导出</button><button id="imp" type="button">导入</button><input hidden type="file" accept=".json,application/json" id="file"></div>
+      <div id="importPreview" hidden><p id="importText"></p><div class="row"><button id="confirmImport" type="button">确认替换</button><button id="cancelImport" type="button">取消</button></div></div>
+    </details>
+  </div>
+  <footer><p id="status" role="status">正在读取当前旅程…</p><small id="source"></small></footer>
+</aside>
+<main id="map" aria-label="可缩放地图"></main>
+<aside id="wd4-place-drawer" class="wd4-place-drawer" hidden aria-label="地点详情"></aside>
+<script src="leaflet.js"></script><script src="data-cn.js"></script><script src="core.js"></script><script src="viewer.js"></script><script src="governance-ui.js"></script><script src="governance-map.js"></script>
+</body></html>

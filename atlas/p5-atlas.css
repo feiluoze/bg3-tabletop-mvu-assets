@@ -1,0 +1,1077 @@
+
+/* P5-A map view, all selectors scoped inside the R1 atlas document. */
+body.p5-active{grid-template-columns:minmax(0,1fr) minmax(300px,350px);grid-template-rows:52px minmax(0,1fr);background:#101b25;color:#f2e5cb}
+#p5-topbar{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:5px 10px;grid-column:1/-1;background:#162631;border-bottom:1px solid #8d7145;z-index:5;min-width:0;overflow:hidden}
+#p5-topbar .p5-brand{min-width:0;font:700 17px SimSun,serif;color:#e9c88b;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#p5-topbar .p5-top-actions{display:flex;align-items:center;gap:4px;flex:none}
+#p5-topbar button{font-size:13px;padding:5px 9px;min-height:44px}
+body:not(.p5-active) #p5-topbar{display:none}
+body.p5-active>aside:not(#p5-panel){display:none!important}
+body.p5-active>#map{grid-column:1;grid-row:2;min-height:0;position:relative}
+#p5-panel{display:none}
+body.p5-active #p5-panel{grid-column:2;grid-row:2;border-left:1px solid #a18a58;background:linear-gradient(155deg,#20343f 0%,#14212d 55%,#101b25 100%);display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0;position:relative}
+.p5-panel-toolbar{display:flex;align-items:center;gap:5px;padding:8px 10px;border-bottom:1px solid #6c6248;background:#172834;min-height:50px;flex:none}
+.p5-panel-toolbar button{font-size:12px;padding:6px 9px;min-height:44px}
+.p5-panel-toolbar .p5-caption{flex:1;font-weight:700;color:#e6c895;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p5-panel-content{padding:14px 15px;overflow:auto;min-height:0;flex:1;scrollbar-color:#8f7449 #182936}
+#p5-panel-content h1{font-size:24px;color:#f0d19a;line-height:1.25;margin:4px 0 10px}
+#p5-panel-content h2{font-size:17px;border-bottom:1px solid #4f6065;padding-bottom:6px;margin:12px 0 8px}
+#p5-panel-content .hint{font-size:13px;color:#c0bca8;line-height:1.45}
+.p5-mode-launch{display:flex;justify-content:stretch;gap:5px}
+.p5-primary{background:#ddb978!important;border:1px solid #e0bb7b!important;color:#17212a!important;font-weight:700;min-height:44px;width:100%;margin:4px 0}
+.p5-action{width:100%;min-height:44px;margin:3px 0}
+.p5-action-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:5px 0}
+.p5-tag{display:inline-flex;border:1px solid #9a8458;color:#e5c58a;background:#242f34;border-radius:4px;padding:1px 7px;margin-right:4px;font-size:12px;align-items:center}
+.p5-cash{color:#a2d6bd;font-weight:700;font-size:16px}
+.p5-muted{color:#bdb9a8;font-size:13px}
+#p5-state{margin:0;padding:8px 12px;background:#182b37;color:#c7e2d4;border-top:1px solid #655437;font-size:13px;min-height:28px;flex:none;max-height:75px;overflow:auto}
+#p5-confirm{background:#182d37;border:1px solid #9f8350;padding:10px;margin:7px 0;border-radius:5px}
+#p5-confirm[hidden]{display:none}
+.p5-confirm-title{font-weight:bold;color:#f0d19a}
+.p5-list{display:grid;gap:6px;margin-top:10px}
+.p5-item{padding:9px 11px;text-align:left;background:#202e36;border:1px solid #665b45;border-radius:5px;display:block;width:100%;min-height:44px}
+.p5-item strong{display:block;color:#f0d6ac;font-size:15px}
+.p5-item small{display:block;color:#bbceca;font-size:12px}
+.p5-item.selected{border:1px solid #d4aa6f;background:#4a3e2f}
+.p5-row-label{display:grid;gap:4px;margin:8px 0;color:#d9c599}
+.p5-row-label input,.p5-row-label select,.p5-row-label textarea{min-height:42px;background:#101d25}
+.p5-row-label textarea{min-height:65px}
+.p5-place-form{margin-top:10px;padding-top:8px;border-top:1px solid #5c5c50}
+.p5-place-form summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:bold;color:#e9c789}
+.p5-drawbar{position:absolute;left:46px;right:8px;top:7px;z-index:800;display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#12232de8;border:1px solid #957746;border-radius:6px;padding:5px}
+.p5-drawbar[hidden]{display:none!important}
+.p5-drawbar button{font-size:12px;min-height:44px;flex:none}
+.p5-drawbar b{flex:1;min-width:115px;color:#eed5a3;font-size:12px}
+body.p5-active .leaflet-popup-pane{display:none}
+.p5-pin{background:transparent;border:0;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.p5-pin .p5-pinshape{display:grid;place-items:center;width:34px;height:36px;min-width:34px;filter:drop-shadow(0 2px 2px #070a0c);position:relative}
+.p5-pin .p5-pinshape svg{width:34px;height:36px;overflow:visible}
+.p5-pin .p5-pintext{background:#111f2de8;color:#fce4b7;border:1px solid #886d43;border-radius:3px;padding:2px 6px;font-size:12px;line-height:1.2;text-shadow:none;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.p5-pin.is-selected .p5-pinshape{filter:drop-shadow(0 0 4px #fee2a0)}
+.p5-pin.is-selected .p5-pintext{border-color:#f0c37b;background:#5b412d}
+.p5-layer-tools{display:flex;gap:4px;align-items:center;margin:6px 0}
+.p5-layer-tools select{flex:1;min-width:0}
+.p5-layer-tools button{font-size:12px;min-height:44px}
+.p5-links{display:grid;gap:5px;margin:7px 0}
+.p5-links button{width:100%;text-align:left;min-height:44px}
+.p5-check{display:flex;gap:8px;align-items:center;min-height:44px;line-height:1.3}
+.p5-check input{width:20px;height:20px}
+#p5-panel button:disabled{opacity:.55}
+.p5-page-footer{position:sticky;bottom:0;padding:5px 0;background:#14242e;z-index:2}
+@media(max-width:700px){
+ body.p5-active{grid-template-columns:100%;grid-template-rows:50px minmax(210px,1fr) 160px}
+ body.p5-active[data-p5-drawer=half]{grid-template-rows:50px minmax(185px,1fr) minmax(235px,42dvh)}
+ body.p5-active[data-p5-drawer=detail]{grid-template-rows:50px minmax(145px,1fr) minmax(310px,59dvh)}
+ body.p5-active>#map{grid-column:1;grid-row:2}
+ body.p5-active>#p5-panel{grid-column:1;grid-row:3;border:0;border-top:2px solid #b59558;border-radius:10px 10px 0 0;padding-bottom:env(safe-area-inset-bottom,0);min-height:0}
+ #p5-topbar{padding:3px 7px}.p5-brand{font-size:15px!important}#p5-topbar button{padding:4px 6px;font-size:12px}
+ .p5-panel-toolbar{padding:4px 8px;gap:4px;min-height:47px}
+ #p5-panel-content{padding:10px 12px}
+ #p5-panel-content h1{font-size:21px;margin:0 0 5px}
+ #p5-panel-content h2{font-size:16px}
+ #p5-state{font-size:12px;padding:4px 8px;min-height:23px;max-height:42px}
+ .p5-drawbar{left:38px;right:4px;top:4px;gap:3px;padding:4px}
+ .p5-drawbar b{flex-basis:100%}
+ .p5-drawbar button{flex:1;padding:4px 6px;min-width:38px}
+ .p5-pin .p5-pintext{display:none}
+ .p5-pin.is-selected .p5-pintext{display:inline-block}
+}
+
+/* Selected territory: use one compact shared heading and all seven native detail tabs. */
+#p5-panel-content #p5-details.p5-shared-details{margin:0;padding:0;border:0;}
+#p5-panel-content:has(> .p5-shared-details){padding:8px 8px 12px;}
+#p5-panel-content .p5-territory-select{min-height:44px;margin:0 0 6px;}
+#p5-panel-content .p5-shared-details .p5g-heading{padding:9px 10px 8px;}
+#p5-panel-content .p5-shared-details .p5g-heading h2{font-size:21px;margin:3px 0 4px;border:0;padding:0;}
+#p5-panel-content .p5-shared-details .p5g-location{margin:2px 0 5px;}
+#p5-panel-content .p5-shared-details .p5g-body{padding:7px 8px 14px;}
+#p5-panel-content .p5-shared-details .p5g-tabs{grid-auto-flow:row;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-columns:unset;gap:0;overflow-x:visible;margin:-1px -8px 8px;padding:0 0 2px;}
+#p5-panel-content .p5-shared-details .p5g-tabs button{width:100%;min-width:0;min-height:44px;padding:3px 0;font-size:12px;white-space:nowrap;}
+@media(max-width:700px){#p5-panel-content:has(> .p5-shared-details){padding:6px 8px 12px;}#p5-panel-content .p5-shared-details .p5g-heading{padding:7px 9px 6px;}#p5-panel-content .p5-shared-details .p5g-heading h2{font-size:20px;}}
+
+/* 《剑湾手札》文字冒险体验重构 · 视觉与响应统一美化层
+ * 延续西幻、古典、深色羊皮卷、旧金细线与火漆印风格；桌面侧栏/手机底抽屉 390px 零横向溢出。
+ */
+:root {
+  --ta-bg-deep: #151210;
+  --ta-bg-folio: #1d1815;
+  --ta-bg-card: rgba(31, 25, 21, 0.92);
+  --ta-border-gold: rgba(201, 169, 106, 0.34);
+  --ta-border-gold-strong: rgba(218, 184, 118, 0.62);
+  --ta-gold: #dfc083;
+  --ta-gold-dim: #b59862;
+  --ta-ink: #efe6d5;
+  --ta-ink-muted: #b7aa96;
+  --ta-seal: #8f342c;
+  --ta-jade: #4a7c59;
+  --ta-radius: 10px;
+  --ta-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* 首屏「剑湾手札 · 速览」卡片 */
+.bg3-ta-brief {
+  margin: 10px 0 12px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(35, 29, 24, 0.96), rgba(23, 19, 16, 0.96));
+  border: 1px solid var(--ta-border-gold);
+  border-radius: var(--ta-radius);
+  box-shadow: var(--ta-shadow), inset 0 1px 0 rgba(255, 236, 195, 0.08);
+  color: var(--ta-ink);
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  line-height: 1.65;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.bg3-ta-brief-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(201, 169, 106, 0.22);
+}
+
+.bg3-ta-brief-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ta-gold);
+}
+
+.bg3-ta-brief-meta {
+  font-size: 12.5px;
+  color: var(--ta-ink-muted);
+}
+
+.bg3-ta-decision {
+  background: rgba(143, 52, 44, 0.14);
+  border: 1px solid rgba(196, 94, 82, 0.36);
+  border-left: 3px solid #c45e52;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.bg3-ta-decision-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f3d2b0;
+  margin: 0 0 4px;
+}
+
+.bg3-ta-decision-body {
+  font-size: 13px;
+  color: var(--ta-ink);
+  margin: 0 0 8px;
+}
+
+.bg3-ta-done-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.bg3-ta-done-item {
+  background: rgba(255, 245, 224, 0.04);
+  border: 1px solid rgba(201, 169, 106, 0.18);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.bg3-ta-done-item summary {
+  cursor: pointer;
+  color: var(--ta-ink);
+  list-style: none;
+}
+
+.bg3-ta-done-item summary::-webkit-details-marker { display: none; }
+
+.bg3-ta-formula {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(201, 169, 106, 0.24);
+  font-size: 12.5px;
+  color: var(--ta-gold-dim);
+}
+
+.bg3-ta-actions,
+.bg3-ta-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.bg3-ta-nav {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(201, 169, 106, 0.18);
+}
+
+.bg3-ta-btn {
+  appearance: none;
+  background: linear-gradient(180deg, rgba(49, 40, 32, 0.95), rgba(34, 27, 22, 0.95));
+  color: var(--ta-ink);
+  border: 1px solid var(--ta-border-gold);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.1s ease;
+}
+
+.bg3-ta-btn:hover {
+  border-color: var(--ta-border-gold-strong);
+  background: linear-gradient(180deg, rgba(64, 51, 40, 0.98), rgba(42, 34, 27, 0.98));
+}
+
+.bg3-ta-btn:active { transform: translateY(1px); }
+
+.bg3-ta-btn-primary {
+  background: linear-gradient(180deg, rgba(143, 52, 44, 0.92), rgba(108, 36, 30, 0.96));
+  border-color: rgba(223, 192, 131, 0.56);
+  color: #fdf6ea;
+}
+
+.bg3-ta-btn-link {
+  background: transparent;
+  border-color: rgba(201, 169, 106, 0.24);
+  color: var(--ta-gold);
+  padding: 4px 10px;
+}
+
+/* 独立领地名册抽屉（底图未加载时仍可用 T43） */
+.bg3-ta-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  background: rgba(8, 6, 5, 0.62);
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+.bg3-ta-drawer {
+  width: min(520px, 94vw);
+  background: var(--ta-bg-folio);
+  border-left: 1px solid var(--ta-border-gold-strong);
+  color: var(--ta-ink);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.55);
+}
+
+.bg3-ta-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ta-border-gold);
+  color: var(--ta-gold);
+}
+
+.bg3-ta-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+
+.bg3-ta-close {
+  background: transparent;
+  color: var(--ta-ink-muted);
+  border: 1px solid var(--ta-border-gold);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+/* 开局家底自然语言输入块与中文身体特性选择器 (T01, T05) */
+.ta-opening-nl,
+.bg3-body-nl-box {
+  background: rgba(201, 169, 106, 0.06);
+  border: 1px solid var(--ta-border-gold);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ta-nl-summary {
+  font-size: 12.5px;
+  color: var(--ta-gold);
+  margin: 0;
+}
+
+/* 领地治理面板古典质感统一 */
+.p5g-root {
+  font-family: "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  line-height: 1.6;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.p5g-card {
+  border-color: var(--ta-border-gold) !important;
+  border-radius: var(--ta-radius) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.p5g-card-title {
+  color: var(--ta-gold) !important;
+  letter-spacing: 0.03em;
+}
+
+/* 390px 移动端底部抽屉与零横向溢出适配 */
+@media (max-width: 640px) {
+  .bg3-ta-brief {
+    padding: 12px;
+    margin: 8px 0;
+  }
+  .bg3-ta-btn {
+    min-height: 36px;
+    padding: 7px 11px;
+    font-size: 13px;
+  }
+  .bg3-ta-drawer-backdrop {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+  .bg3-ta-drawer {
+    width: 100vw;
+    max-height: 82vh;
+    border-left: none;
+    border-top: 1px solid var(--ta-border-gold-strong);
+    border-radius: 14px 14px 0 0;
+  }
+  .p5g-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg3-ta-btn { transition: none; }
+}
+/* === 《剑湾手札》WD4 全局奇幻手札设计规范（Dark Slate · Burnished Brass · Aged Gold · Parchment） === */
+:root {
+  --wd4-bg-deep: #0e1116;
+  --wd4-bg-slate: #161b22;
+  --wd4-bg-panel: #1c222b;
+  --wd4-bg-elev: #232a35;
+  --wd4-ink: #f1e6d2;
+  --wd4-ink-soft: #cbbba0;
+  --wd4-ink-muted: #9d8f78;
+  --wd4-gold: #d6b16a;
+  --wd4-gold-bright: #f0d394;
+  --wd4-brass: #9b7a44;
+  --wd4-crimson: #a83c48;
+  --wd4-emerald: #4b8f6a;
+  --wd4-rule: rgba(214, 177, 106, 0.24);
+  --wd4-rule-strong: rgba(214, 177, 106, 0.48);
+  --wd4-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --wd4-sans: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --wd4-shadow: 0 12px 32px rgba(4, 6, 10, 0.56);
+  --wd4-radius: 8px;
+}
+
+/* 9 Mythic Paths Signature Visual Themes */
+[data-mythic-path="celestial_ascendant"] { --wd4-path-accent: #f3d284; --wd4-path-edge: #d8b058; --wd4-path-bg: linear-gradient(155deg, #2b2416, #161513); }
+[data-mythic-path="primal_wilds"] { --wd4-path-accent: #7bd298; --wd4-path-edge: #4fa36b; --wd4-path-bg: linear-gradient(155deg, #16281e, #121714); }
+[data-mythic-path="infernal_pactlord"] { --wd4-path-accent: #e67862; --wd4-path-edge: #b53f2f; --wd4-path-bg: linear-gradient(155deg, #2e1715, #181112); }
+[data-mythic-path="trickster"] { --wd4-path-accent: #c99ef3; --wd4-path-edge: #8b5ec4; --wd4-path-bg: linear-gradient(155deg, #241831, #14121b); }
+[data-mythic-path="lord_of_the_abyss"] { --wd4-path-accent: #ee6f82; --wd4-path-edge: #a6263c; --wd4-path-bg: linear-gradient(155deg, #2b1219, #151013); }
+[data-mythic-path="endless_hive"] { --wd4-path-accent: #a8d166; --wd4-path-edge: #6f9634; --wd4-path-bg: linear-gradient(155deg, #1d2714, #131610); }
+[data-mythic-path="true_dragon_incarnation"] { --wd4-path-accent: #e7a960; --wd4-path-edge: #b86e28; --wd4-path-bg: linear-gradient(155deg, #2b1c11, #171310); }
+[data-mythic-path="master_of_death"] { --wd4-path-accent: #8fc5cc; --wd4-path-edge: #4f8690; --wd4-path-bg: linear-gradient(155deg, #132227, #101518); }
+[data-mythic-path="mortal_legend"] { --wd4-path-accent: #9bbbe8; --wd4-path-edge: #5a7fb8; --wd4-path-bg: linear-gradient(155deg, #17202e, #12151c); }
+
+/* Refined Typography & Restraint — Eliminates Tiny Grey Text & Cluttered Nested Boxes */
+body, .bg3-hud, .bg3-wizard {
+  font-family: var(--wd4-sans);
+  line-height: 1.58;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, .bg3-ta-brief-title, .p5g-head h2 {
+  font-family: var(--wd4-serif);
+  letter-spacing: 0.03em;
+}
+
+/* Engraved Journal Divider & Section Header */
+.wd4-ornament-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--wd4-rule-strong) 20%, var(--wd4-gold) 50%, var(--wd4-rule-strong) 80%, transparent);
+  margin: 12px 0;
+  border: 0;
+}
+
+/* First-Screen Adventure Journal Brief — Clean Folio Without Box-in-Box Noise */
+.bg3-ta-brief {
+  background: linear-gradient(168deg, rgba(28, 33, 41, 0.96), rgba(18, 21, 27, 0.98)) !important;
+  border: 1px solid var(--wd4-rule-strong) !important;
+  border-radius: var(--wd4-radius) !important;
+  box-shadow: inset 0 1px 0 rgba(240, 211, 148, 0.14), 0 8px 24px rgba(0, 0, 0, 0.36) !important;
+  padding: 14px 16px !important;
+}
+.bg3-ta-brief-title {
+  color: var(--wd4-gold-bright) !important;
+  font-size: 16.5px !important;
+  font-weight: 600 !important;
+}
+.bg3-ta-brief-meta {
+  color: var(--wd4-ink-soft) !important;
+  font-size: 13px !important;
+}
+.bg3-ta-decision {
+  background: rgba(15, 19, 25, 0.72) !important;
+  border: 1px solid var(--wd4-rule) !important;
+  border-left: 3px solid var(--wd4-gold) !important;
+  border-radius: 6px !important;
+  padding: 11px 13px !important;
+}
+.bg3-ta-btn {
+  border-radius: 6px !important;
+  border: 1px solid rgba(214, 177, 106, 0.42) !important;
+  background: linear-gradient(180deg, #2a313c, #1d232c) !important;
+  color: var(--wd4-ink) !important;
+  font-size: 13.5px !important;
+  min-height: 36px;
+  transition: background 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+.bg3-ta-btn:hover {
+  background: linear-gradient(180deg, #4b3d28, #33291b) !important;
+  border-color: var(--wd4-gold-bright) !important;
+}
+.bg3-ta-btn:active { transform: translateY(1px); }
+
+/* Governance Ledger Folio Refinement */
+.p5g-shell, .p5g-card, .p5g-panel {
+  border-color: var(--wd4-rule) !important;
+}
+.p5g-tabs button[aria-selected="true"], .p5g-tabs button.is-active {
+  border-bottom: 2px solid var(--wd4-gold-bright) !important;
+  color: var(--wd4-gold-bright) !important;
+}
+
+/* Estate & Mythic Banner Fallback (Never Leave Flat Black Void When No Custom Art Present) */
+.wd4-banner-fallback {
+  position: relative;
+  min-height: 112px;
+  border-radius: 8px;
+  border: 1px solid var(--wd4-rule-strong);
+  background: radial-gradient(circle at 80% 20%, rgba(214, 177, 106, 0.18), transparent 55%), linear-gradient(145deg, #212832, #13171e);
+  overflow: hidden;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* Mythic Path Theme Card */
+.wd4-mythic-card {
+  background: var(--wd4-path-bg, linear-gradient(155deg, #232833, #14181f));
+  border: 1px solid var(--wd4-path-edge, var(--wd4-rule-strong));
+  border-radius: 8px;
+  padding: 14px 16px;
+  color: var(--wd4-ink);
+}
+.wd4-mythic-card h3 {
+  color: var(--wd4-path-accent, var(--wd4-gold-bright));
+  margin: 0 0 6px;
+}
+
+/* Custom Subtle Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #10141a; }
+::-webkit-scrollbar-thumb { background: #4a3d29; border-radius: 4px; border: 1px solid #10141a; }
+::-webkit-scrollbar-thumb:hover { background: #7b643f; }
+
+/* Responsive Touch Standards (360px / 390px / 430px) */
+@media (max-width: 480px) {
+  body, .bg3-hud, .bg3-wizard { font-size: 14px; }
+  button, select, input, textarea { min-height: 40px; font-size: 14px; }
+  .bg3-ta-brief { padding: 12px !important; }
+}
+/* ==========================================================================
+   《剑湾手札》WD4.1 Official UI Visual & Ergonomics Overhaul
+   Applied directly to real Opening Wizard, Status HUD, Hub, Domain P1/P2, P3/P4 & Governance
+   ========================================================================== */
+:root {
+  --wd41-bg: #0c1017;
+  --wd41-panel: #151c26;
+  --wd41-panel-deep: #10151d;
+  --wd41-panel-elev: #1c2533;
+  --wd41-ink: #f3ead9;
+  --wd41-ink-soft: #ded3be;
+  --wd41-muted: #b8ad98;
+  --wd41-gold: #d9b56c;
+  --wd41-gold-hi: #f4da9c;
+  --wd41-line: rgba(217, 181, 108, 0.30);
+  --wd41-line-strong: rgba(244, 218, 156, 0.58);
+  --wd41-crimson: #d95260;
+  --wd41-emerald: #56c997;
+  --wd41-emerald-ink: #b8f5da;
+  --wd41-arcane: #69a9f5;
+  --wd41-arcane-ink: #cbe3ff;
+  --wd41-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --wd41-sans: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+/* ── Global Readability & Typography Scale ── */
+body {
+  font-family: var(--wd41-sans);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--wd41-ink);
+}
+h1 { font-family: var(--wd41-serif); font-size: clamp(24px, 2.4vw, 30px); line-height: 1.25; color: var(--wd41-gold-hi); }
+h2 { font-family: var(--wd41-serif); font-size: clamp(18px, 1.8vw, 22px); line-height: 1.32; color: var(--wd41-gold-hi); }
+h3 { font-family: var(--wd41-serif); font-size: clamp(16px, 1.4vw, 18px); line-height: 1.35; color: #edd39a; }
+p, li, td, dd { font-size: 15px; color: var(--wd41-ink); }
+small, .hint, .muted { font-size: 13.5px; color: var(--wd41-muted); }
+
+/* ── Opening Wizard (opening-wizard.js) CRPG Overhaul ── */
+#faerun-mode-gate.bg3-faerun-mode-gate {
+  border: 1px solid var(--wd41-line-strong);
+  border-radius: 12px;
+  padding: 18px 20px;
+  background: linear-gradient(165deg, #18202c, #10151e);
+  margin: 14px 0 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+#faerun-mode-gate > h3 {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+#faerun-mode-gate > p {
+  font-size: 14.5px;
+  color: var(--wd41-muted);
+  margin-bottom: 14px;
+}
+#faerun-mode-gate .bg3-faerun-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+#faerun-mode-gate button[data-faerun-mode] {
+  position: relative;
+  isolation: isolate;
+  min-height: 228px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  gap: 7px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(217, 181, 108, 0.42);
+  overflow: hidden;
+  background-color: #141b25;
+  background-size: cover;
+  color: #fff6e6;
+  font-family: var(--wd41-serif);
+  font-size: 21px;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+#faerun-mode-gate button[data-faerun-mode]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(10, 14, 20, 0.08) 0%, rgba(10, 14, 20, 0.45) 48%, rgba(10, 14, 20, 0.92) 100%);
+}
+#faerun-mode-gate button[data-faerun-mode="bg3_main"] {
+  background-position: 58% 36%;
+}
+#faerun-mode-gate button[data-faerun-mode="faerun_free"] {
+  background-position: 55% 42%;
+}
+#faerun-mode-gate button[data-faerun-mode]:hover {
+  transform: translateY(-2px);
+  border-color: var(--wd41-gold-hi);
+}
+#faerun-mode-gate button[data-faerun-mode][aria-pressed="true"] {
+  border: 2px solid #f6dc9b;
+  box-shadow: 0 0 0 3px rgba(244, 218, 156, 0.22), 0 14px 32px rgba(0, 0, 0, 0.6);
+}
+#faerun-mode-gate button[data-faerun-mode] small {
+  font-family: var(--wd41-sans);
+  font-size: 14px;
+  font-weight: 400;
+  color: #e6dac3;
+  line-height: 1.5;
+}
+.wd41-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-family: var(--wd41-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  background: rgba(15, 20, 28, 0.78);
+  border: 1px solid rgba(244, 218, 156, 0.46);
+  color: #f4da9c;
+  margin-bottom: auto;
+}
+/* Opening Wizard CRPG Widescreen Layout: Step Workspace + Sticky Live Character Dossier */
+@media (min-width: 1020px) {
+  main.wizard-shell, body main {
+    max-width: 1280px;
+  }
+  .wd41-ow-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) 330px;
+    gap: 20px;
+    align-items: start;
+  }
+  .wd41-ow-workspace #overview {
+    position: sticky;
+    top: 14px;
+    border: 1px solid var(--wd41-line);
+    border-radius: 10px;
+    padding: 16px;
+    background: linear-gradient(170deg, #18202c, #11161f);
+  }
+}
+/* Natural-Language AI Creator Highlight */
+.ta-opening-nl {
+  border: 1px solid rgba(244, 218, 156, 0.48) !important;
+  border-radius: 10px !important;
+  padding: 14px 16px !important;
+  background: radial-gradient(circle at 92% 14%, rgba(217, 181, 108, 0.14), transparent 52%), linear-gradient(160deg, #1a2330, #121822) !important;
+  margin-bottom: 14px;
+}
+.ta-opening-nl strong {
+  display: block;
+  font-family: var(--wd41-serif);
+  font-size: 17px;
+  color: var(--wd41-gold-hi);
+  margin-bottom: 8px;
+}
+.wd41-diag-fold {
+  margin-top: 10px;
+  border: 1px solid rgba(217, 181, 108, 0.22);
+  border-radius: 7px;
+  padding: 7px 11px;
+  background: rgba(12, 16, 22, 0.55);
+  font-size: 13px;
+  color: var(--wd41-muted);
+}
+.wd41-diag-fold summary {
+  cursor: pointer;
+  color: #d6be8e;
+  min-height: 30px !important;
+  font-size: 13px;
+}
+
+/* ── Status HUD & Combat Readability (status-hud.css) ── */
+.hud-shell, .bg3-hud, .sheet-card, .actor-card {
+  font-size: 15px;
+  color: var(--wd41-ink);
+}
+.bg3-ta-brief {
+  border: 1px solid var(--wd41-line-strong);
+  border-radius: 10px;
+  padding: 15px 18px;
+  background: linear-gradient(165deg, #18202b, #11161f);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+}
+.bg3-ta-brief-title {
+  font-family: var(--wd41-serif);
+  font-size: 18px;
+  color: var(--wd41-gold-hi);
+  margin: 0;
+}
+
+/* ── Real Estate, Castle & Mythic Demiplane Stage (.bg3dp-shell in hub-local.js) ── */
+.bg3dp-shell {
+  font-family: var(--wd41-sans) !important;
+  font-size: 15.5px !important;
+  line-height: 1.62 !important;
+  border: 1px solid rgba(217, 181, 108, 0.52) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(170deg, #141b25, #0e131b) !important;
+  color: var(--wd41-ink) !important;
+}
+.bg3dp-shell .bg3dp-header {
+  padding: 11px 18px !important;
+  background: linear-gradient(95deg, #1b2432, #121822) !important;
+  border-bottom: 1px solid rgba(217, 181, 108, 0.34) !important;
+}
+.bg3dp-shell .bg3dp-header h1 {
+  font-size: 20px !important;
+  color: var(--wd41-gold-hi) !important;
+}
+.bg3dp-shell .bg3dp-toolbar {
+  padding: 10px 18px !important;
+  background: #121822 !important;
+  gap: 10px !important;
+}
+.bg3dp-shell .bg3dp-resource .bg3dp-chip {
+  font-size: 13.5px !important;
+  padding: 4px 11px !important;
+  border-color: rgba(217, 181, 108, 0.42) !important;
+  background: rgba(20, 27, 38, 0.9) !important;
+  color: var(--wd41-gold-hi) !important;
+  font-weight: 600;
+}
+/* HUGE 36%-40% Full-Atmosphere Artwork Stage (NO narrow dark strip!) */
+.bg3dp-shell .bg3dp-banner {
+  height: clamp(255px, 38dvh, 380px) !important;
+  min-height: 255px !important;
+  padding: 22px 26px !important;
+  border-bottom: 1.5px solid rgba(217, 181, 108, 0.54) !important;
+  background-color: #121923 !important;
+  background-size: cover !important;
+}
+.bg3dp-shell .bg3dp-banner.p4-detail-banner {
+  height: clamp(148px, 21dvh, 196px) !important;
+  min-height: 148px !important;
+}
+/* Light bottom-only scrim: upper 60%+ of artwork shines completely bright and crisp! */
+.bg3dp-shell .bg3dp-banner::before {
+  background: linear-gradient(0deg, rgba(9, 13, 19, 0.92) 0%, rgba(9, 13, 19, 0.42) 40%, rgba(9, 13, 19, 0.04) 76%, transparent 100%) !important;
+}
+.bg3dp-shell .bg3dp-banner-title h1 {
+  font-family: var(--wd41-serif) !important;
+  font-size: clamp(26px, 2.8vw, 34px) !important;
+  color: #fff6e0 !important;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.92) !important;
+}
+.bg3dp-shell .bg3dp-banner-sub {
+  font-size: 15px !important;
+  color: #efe4ce !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.bg3dp-shell .bg3dp-banner-verse {
+  font-size: 13.5px !important;
+  color: #dfd1b4 !important;
+  margin-top: 4px;
+}
+.bg3dp-shell .bg3dp-banner-sum {
+  background: rgba(14, 19, 27, 0.84) !important;
+  border: 1px solid rgba(217, 181, 108, 0.52) !important;
+  border-radius: 8px !important;
+  padding: 11px 15px !important;
+  backdrop-filter: blur(6px);
+}
+.bg3dp-shell .bg3dp-banner-sum strong {
+  font-size: 20px !important;
+  color: var(--wd41-emerald-ink) !important;
+}
+.bg3dp-shell .bg3dp-banner-actions {
+  top: 14px !important;
+  right: 16px !important;
+}
+.bg3dp-shell .bg3dp-banner-actions button {
+  background: rgba(13, 18, 26, 0.82) !important;
+  border: 1px solid rgba(244, 218, 156, 0.52) !important;
+  color: #fff3d6 !important;
+  font-size: 13.5px !important;
+  min-height: 36px !important;
+  padding: 5px 12px !important;
+  backdrop-filter: blur(4px);
+}
+.bg3dp-shell .bg3dp-tabs {
+  padding: 0 18px !important;
+  gap: 6px !important;
+  background: #131a25 !important;
+}
+.bg3dp-shell .bg3dp-tabs button {
+  font-size: 15px !important;
+  padding: 12px 16px !important;
+  color: #c5bba7 !important;
+}
+.bg3dp-shell .bg3dp-tabs button[aria-pressed="true"] {
+  color: #fff6e0 !important;
+  border-bottom: 3px solid var(--mp-accent, #efd291) !important;
+  background: linear-gradient(0deg, rgba(217, 181, 108, 0.16), transparent) !important;
+}
+.bg3dp-shell .bg3dp-content {
+  padding: 18px 22px 22px !important;
+  gap: 20px !important;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr) !important;
+}
+.bg3dp-shell .bg3dp-card {
+  background: linear-gradient(165deg, #192330, #131b25) !important;
+  border: 1px solid rgba(217, 181, 108, 0.28) !important;
+  border-radius: 10px !important;
+  padding: 16px 18px !important;
+}
+.bg3dp-shell .bg3dp-card h3 {
+  font-size: 18px !important;
+  color: var(--mp-accent, #f2d79a) !important;
+}
+.bg3dp-shell .bg3dp-facility {
+  border-radius: 9px !important;
+  padding: 12px 13px !important;
+  background: linear-gradient(165deg, #1b2634, #141c27) !important;
+  border: 1px solid rgba(217, 181, 108, 0.30) !important;
+  min-height: 112px !important;
+}
+.bg3dp-shell .bg3dp-facility:hover {
+  border-color: var(--mp-accent, #f2d79a) !important;
+  background: linear-gradient(165deg, #243040, #19222f) !important;
+}
+.bg3dp-shell .bg3dp-facility-icon {
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px !important;
+  border-radius: 8px !important;
+  background: radial-gradient(circle at 30% 25%, rgba(217, 181, 108, 0.26), #121822) !important;
+  border: 1px solid rgba(217, 181, 108, 0.48) !important;
+  color: var(--mp-accent, #f3d79b) !important;
+}
+.bg3dp-shell .bg3dp-facility-icon svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+.bg3dp-shell .bg3dp-metric strong {
+  font-size: 19px !important;
+  color: var(--wd41-emerald-ink) !important;
+}
+
+/* ── 9 Distinct Mythic Path Visual Identities (applied to .bg3dp-shell & Mythic Cards) ── */
+.bg3dp-shell[data-mythic-path="celestial_ascendant"], [data-mythic-path="celestial_ascendant"] {
+  --mp-accent: #f9e6b3;
+  --mp-border: rgba(249, 230, 179, 0.65);
+  --mp-glow: rgba(249, 230, 179, 0.20);
+}
+.bg3dp-shell[data-mythic-path="celestial_ascendant"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(249, 230, 179, 0.14), transparent 55%), linear-gradient(175deg, #1b2230, #121722) !important;
+  border-color: rgba(249, 230, 179, 0.65) !important;
+}
+.bg3dp-shell[data-mythic-path="primal_wilds"], [data-mythic-path="primal_wilds"] {
+  --mp-accent: #94e8aa;
+  --mp-border: rgba(132, 224, 156, 0.58);
+  --mp-glow: rgba(132, 224, 156, 0.20);
+}
+.bg3dp-shell[data-mythic-path="primal_wilds"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(114, 209, 138, 0.16), transparent 55%), linear-gradient(175deg, #13211b, #0d1612) !important;
+  border-color: rgba(132, 224, 156, 0.58) !important;
+}
+.bg3dp-shell[data-mythic-path="infernal_pactlord"], [data-mythic-path="infernal_pactlord"] {
+  --mp-accent: #ff8e78;
+  --mp-border: rgba(235, 102, 78, 0.62);
+  --mp-glow: rgba(235, 102, 78, 0.22);
+}
+.bg3dp-shell[data-mythic-path="infernal_pactlord"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(214, 68, 48, 0.18), transparent 55%), linear-gradient(175deg, #241416, #140c0d) !important;
+  border-color: rgba(235, 102, 78, 0.62) !important;
+}
+.bg3dp-shell[data-mythic-path="true_dragon_incarnation"], [data-mythic-path="true_dragon_incarnation"] {
+  --mp-accent: #f5ce80;
+  --mp-border: rgba(240, 194, 104, 0.64);
+  --mp-glow: rgba(240, 194, 104, 0.22);
+}
+.bg3dp-shell[data-mythic-path="true_dragon_incarnation"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(214, 166, 78, 0.16), transparent 55%), linear-gradient(175deg, #1c1d28, #12131b) !important;
+  border-color: rgba(240, 194, 104, 0.64) !important;
+}
+.bg3dp-shell[data-mythic-path="immortal_lich"], .bg3dp-shell[data-mythic-path="master_of_death"], [data-mythic-path="immortal_lich"], [data-mythic-path="master_of_death"] {
+  --mp-accent: #95e6f2;
+  --mp-border: rgba(134, 218, 232, 0.56);
+  --mp-glow: rgba(134, 218, 232, 0.20);
+}
+.bg3dp-shell[data-mythic-path="immortal_lich"], .bg3dp-shell[data-mythic-path="master_of_death"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(96, 188, 206, 0.15), transparent 55%), linear-gradient(175deg, #111c24, #0a1117) !important;
+  border-color: rgba(134, 218, 232, 0.56) !important;
+}
+.bg3dp-shell[data-mythic-path="trickster"], [data-mythic-path="trickster"] {
+  --mp-accent: #dbb6ff;
+  --mp-border: rgba(196, 148, 245, 0.58);
+  --mp-glow: rgba(196, 148, 245, 0.22);
+}
+.bg3dp-shell[data-mythic-path="trickster"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(164, 110, 224, 0.16), transparent 55%), linear-gradient(175deg, #1d1729, #120e1a) !important;
+  border-color: rgba(196, 148, 245, 0.58) !important;
+}
+.bg3dp-shell[data-mythic-path="lord_of_the_abyss"], .bg3dp-shell[data-mythic-path="abyssal_lord"], [data-mythic-path="lord_of_the_abyss"], [data-mythic-path="abyssal_lord"] {
+  --mp-accent: #ff7a8d;
+  --mp-border: rgba(242, 88, 108, 0.64);
+  --mp-glow: rgba(242, 88, 108, 0.24);
+}
+.bg3dp-shell[data-mythic-path="lord_of_the_abyss"], .bg3dp-shell[data-mythic-path="abyssal_lord"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(212, 46, 68, 0.18), transparent 55%), linear-gradient(175deg, #211015, #12080b) !important;
+  border-color: rgba(242, 88, 108, 0.64) !important;
+}
+.bg3dp-shell[data-mythic-path="legendary_mortal"], .bg3dp-shell[data-mythic-path="mortal_legend"], [data-mythic-path="legendary_mortal"], [data-mythic-path="mortal_legend"] {
+  --mp-accent: #a6ceff;
+  --mp-border: rgba(146, 190, 245, 0.56);
+  --mp-glow: rgba(146, 190, 245, 0.20);
+}
+.bg3dp-shell[data-mythic-path="legendary_mortal"], .bg3dp-shell[data-mythic-path="mortal_legend"] {
+  background: radial-gradient(ellipse at 50% 0%, rgba(102, 152, 222, 0.15), transparent 55%), linear-gradient(175deg, #151e2e, #0e1420) !important;
+  border-color: rgba(146, 190, 245, 0.56) !important;
+}
+
+.wd41-mythic-crest-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(12, 16, 24, 0.80);
+  border: 1px solid var(--mp-border, rgba(244, 218, 156, 0.55));
+  color: var(--mp-accent, #f4da9c);
+  font-family: var(--wd41-serif);
+  font-size: 14px;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+
+/* ── Organization & Troops Window (#bg3-p3-win) ── */
+#bg3-p3-win {
+  border-radius: 12px !important;
+  border: 1px solid rgba(217, 181, 108, 0.52) !important;
+  background: #101721 !important;
+}
+#bg3-p3-win .p3-banner {
+  min-height: 215px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(217, 181, 108, 0.45) !important;
+}
+#bg3-p3-win section {
+  border-radius: 9px !important;
+  border: 1px solid rgba(217, 181, 108, 0.24) !important;
+  background: linear-gradient(168deg, #182331, #131c27) !important;
+}
+
+/* Hide empty disclaimer/status paragraphs cleanly so deleted dev text leaves zero gap */
+.bg3dp-shell .bg3dp-status:empty,
+.bg3dp-shell .bg3dp-muted:empty,
+.bg3dp-shell .bg3dp-card > p:empty,
+.bg3dp-shell .bg3dp-col:empty,
+#bg3-p3-win footer:empty,
+.bg3-hub-body p:empty {
+  display: none !important;
+}
+/* Collapse 2-col layout to 1-col automatically when right column is empty (e.g. Mythic Demiplane view) */
+.bg3dp-shell .bg3dp-content:has(> .bg3dp-col:empty) {
+  grid-template-columns: 1fr !important;
+}
+
+/* ── Mobile Responsive Overrides (360px / 390px / 430px) ── */
+@media (max-width: 780px) {
+  #faerun-mode-gate .bg3-faerun-mode-grid {
+    grid-template-columns: 1fr;
+  }
+  #faerun-mode-gate button[data-faerun-mode] {
+    min-height: 168px;
+    font-size: 19px;
+  }
+  /* Clean uncluttered mobile header: hide desktop-only minimize/fullscreen buttons */
+  .bg3dp-shell .bg3dp-header {
+    padding: 9px 12px !important;
+  }
+  .bg3dp-shell .bg3dp-window-buttons button[data-action="minimize"],
+  .bg3dp-shell .bg3dp-window-buttons button[data-action="fullscreen"] {
+    display: none !important;
+  }
+  .bg3dp-shell .bg3dp-window-buttons button[data-action="close"] {
+    min-height: 36px !important;
+    padding: 4px 14px !important;
+  }
+  /* Full-width site selector so residence name NEVER truncates; balanced 2-col action buttons below */
+  .bg3dp-shell .bg3dp-toolbar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+  .bg3dp-shell .bg3dp-site-select {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 42px !important;
+    font-size: 15px !important;
+  }
+  .bg3dp-shell .bg3dp-toolbar > button {
+    flex: 1 1 calc(50% - 6px) !important;
+    min-height: 40px !important;
+    padding: 6px 8px !important;
+    font-size: 13.5px !important;
+    justify-content: center !important;
+  }
+  .bg3dp-shell .bg3dp-resource {
+    flex: 1 1 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    justify-content: flex-start !important;
+  }
+  .bg3dp-shell .bg3dp-banner {
+    height: clamp(195px, 30dvh, 250px) !important;
+    min-height: 195px !important;
+    padding: 14px 14px !important;
+  }
+  /* Full readable residence title on mobile — zero clipping or ellipsis! */
+  .bg3dp-shell .bg3dp-banner-title h1 {
+    font-size: 21px !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+  }
+  .bg3dp-shell .bg3dp-banner-actions {
+    top: 10px !important;
+    right: 10px !important;
+    gap: 6px !important;
+  }
+  .bg3dp-shell .bg3dp-banner-actions button {
+    min-height: 32px !important;
+    padding: 4px 10px !important;
+    font-size: 12.5px !important;
+  }
+  /* 4-column wrapping mobile tab grid: ALL 8 tabs visible at once, zero hidden horizontal scroll! */
+  .bg3dp-shell .bg3dp-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 8px 10px !important;
+    overflow: visible !important;
+  }
+  .bg3dp-shell .bg3dp-tabs button {
+    min-height: 38px !important;
+    padding: 6px 4px !important;
+    font-size: 13px !important;
+    text-align: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    border-radius: 7px !important;
+    border: 1px solid rgba(217, 181, 108, 0.24) !important;
+    background: rgba(18, 25, 35, 0.85) !important;
+  }
+  .bg3dp-shell .bg3dp-tabs button[aria-pressed="true"] {
+    border-color: var(--mp-accent, #efd291) !important;
+    border-bottom: 2px solid var(--mp-accent, #efd291) !important;
+    background: rgba(217, 181, 108, 0.20) !important;
+  }
+  .bg3dp-shell .bg3dp-content {
+    grid-template-columns: 1fr !important;
+    padding: 12px !important;
+    gap: 12px !important;
+  }
+  .bg3dp-shell button, #bg3-p3-win button {
+    min-height: 40px !important;
+    font-size: 14px !important;
+  }
+}

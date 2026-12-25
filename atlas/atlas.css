@@ -1,0 +1,300 @@
+/* ==========================================================================
+   《剑湾手札》WD4.1 Faerûn & Waterdeep Atlas — Progressive Disclosure Map UI
+   Map dominates 80%-96% of viewport; left dock opens only the active panel;
+   right RPG Location Dossier appears on demand and closes cleanly with ESC.
+   ========================================================================== */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #090e14; color: #f2e8d5; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; font-size: 15px; }
+
+body.wd4-atlas-body {
+  display: grid;
+  grid-template-columns: 58px 286px minmax(0, 1fr);
+  grid-template-rows: 54px minmax(0, 1fr);
+  height: 100dvh;
+  width: 100vw;
+}
+body.wd4-atlas-body.wd4-rail-collapsed {
+  grid-template-columns: 58px 0px minmax(0, 1fr);
+}
+
+/* ── Slim Floating Top Bar ── */
+.wd4-map-topbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #171f2a, #10161e);
+  border-bottom: 1px solid rgba(217, 181, 108, 0.40);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.wd4-brand {
+  display: flex; align-items: center; gap: 7px;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 18px; font-weight: 700; color: #f4da9c;
+  white-space: nowrap; flex: none;
+}
+.wd4-top-select {
+  height: 38px; padding: 0 12px;
+  background: #141c26; border: 1px solid rgba(217, 181, 108, 0.44); border-radius: 7px;
+  color: #f6ead4; font-size: 14.5px; max-width: 190px; cursor: pointer;
+}
+.wd4-top-search-wrap {
+  flex: 1 1 240px; max-width: 440px; position: relative; min-width: 120px;
+}
+.wd4-top-search-wrap input {
+  width: 100%; height: 38px; padding: 0 13px;
+  background: #0d131a; border: 1px solid rgba(217, 181, 108, 0.40); border-radius: 7px;
+  color: #f6ead4; font-size: 14.5px;
+}
+.wd4-top-search-wrap input:focus { outline: none; border-color: #f4da9c; }
+.wd4-top-actions { display: flex; align-items: center; gap: 7px; margin-left: auto; flex: none; }
+.wd4-top-btn {
+  height: 38px; padding: 0 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: #18212d; border: 1px solid rgba(217, 181, 108, 0.38); border-radius: 7px;
+  color: #efe2c8; font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.wd4-top-btn:hover, .wd4-top-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #5d4727, #3e2f19);
+  border-color: #f0d394; color: #fff7e2;
+}
+
+/* ── Left Compact 4-Icon Progressive Dock ── */
+nav.wd41-atlas-dock {
+  grid-column: 1; grid-row: 2;
+  z-index: 560;
+  background: #0e141c;
+  border-right: 1px solid rgba(217, 181, 108, 0.28);
+  display: flex; flex-direction: column; align-items: center;
+  padding: 10px 5px; gap: 8px;
+}
+nav.wd41-atlas-dock button {
+  width: 46px; min-height: 52px; padding: 6px 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border-radius: 8px; border: 1px solid transparent;
+  background: transparent; color: #bfb39c; cursor: pointer;
+  font-size: 11px; line-height: 1.1;
+}
+nav.wd41-atlas-dock button:hover {
+  background: rgba(217, 181, 108, 0.12); color: #f4da9c;
+}
+nav.wd41-atlas-dock button[aria-pressed="true"] {
+  background: linear-gradient(180deg, rgba(217, 181, 108, 0.24), rgba(217, 181, 108, 0.08));
+  border-color: rgba(244, 218, 156, 0.56);
+  color: #fff6e0; font-weight: 600;
+}
+
+/* ── Progressive Left Drawer (Only Shows Active Tab Panel!) ── */
+aside.wd4-atlas-rail {
+  grid-column: 2; grid-row: 2;
+  z-index: 550;
+  background: linear-gradient(180deg, #141c26, #0f151d);
+  border-right: 1px solid rgba(217, 181, 108, 0.34);
+  overflow-y: auto; overflow-x: hidden;
+  padding: 13px 13px 18px;
+  scrollbar-color: rgba(217, 181, 108, 0.42) transparent;
+}
+body.wd4-rail-collapsed aside.wd4-atlas-rail {
+  padding: 0; border-right: 0; visibility: hidden; pointer-events: none;
+}
+.wd41-pane[hidden] { display: none !important; }
+.wd41-pane-head {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  margin-bottom: 10px; padding-bottom: 7px;
+  border-bottom: 1px solid rgba(217, 181, 108, 0.24);
+}
+.wd41-pane-head h2 {
+  margin: 0; font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 17px; color: #f4da9c;
+}
+
+/* ── Main Map Stage (Dominates Viewport!) ── */
+main#map {
+  grid-column: 3; grid-row: 2;
+  background: #080f15; min-width: 0; min-height: 0;
+  position: relative;
+}
+
+/* ── On-Demand Right Fantasy Location Dossier ── */
+.wd4-place-drawer {
+  position: fixed;
+  top: 66px; right: 16px;
+  width: min(358px, calc(100vw - 32px));
+  max-height: calc(100dvh - 86px);
+  overflow-y: auto;
+  z-index: 650;
+  background: linear-gradient(170deg, #19222d, #10161e);
+  border: 1.5px solid rgba(217, 181, 108, 0.56);
+  border-radius: 12px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
+  padding: 18px 19px;
+  color: #f3ead9;
+}
+.wd4-place-drawer[hidden] { display: none !important; }
+.wd4-drawer-head {
+  display: flex; align-items: flex-start; gap: 11px;
+  padding-bottom: 11px; border-bottom: 1px solid rgba(217, 181, 108, 0.26);
+}
+.wd41-place-emblem {
+  width: 42px; height: 42px; flex: 0 0 42px;
+  border-radius: 9px;
+  background: radial-gradient(circle at 30% 25%, rgba(217, 181, 108, 0.26), #121822);
+  border: 1px solid rgba(244, 218, 156, 0.50);
+  color: #f4da9c;
+  display: grid; place-items: center;
+}
+.wd4-drawer-title {
+  margin: 0; font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 21px; color: #f6de9f; line-height: 1.25;
+}
+.wd4-drawer-sub { font-size: 13px; color: #bfb39c; margin-top: 3px; }
+.wd4-drawer-close {
+  margin-left: auto; width: 32px; height: 32px; min-height: 32px !important; padding: 0 !important;
+  border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(217, 181, 108, 0.34);
+  color: #ece0c7; cursor: pointer; flex: none;
+}
+.wd4-drawer-close:hover { background: #4f3c23; border-color: #f4da9c; }
+.wd4-drawer-badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 11px 0 8px; }
+.wd4-badge {
+  font-size: 12.5px; padding: 3px 9px; border-radius: 5px;
+  background: rgba(217, 181, 108, 0.14); border: 1px solid rgba(217, 181, 108, 0.36); color: #f2d89d;
+}
+.wd4-drawer-desc { margin: 9px 0 12px; font-size: 15px; line-height: 1.66; color: #f2e8d5; }
+.wd4-drawer-meta { font-size: 14px; color: #d8cbb2; margin: 7px 0; line-height: 1.5; }
+.wd4-drawer-meta strong { color: #efd291; font-weight: 600; }
+.wd4-drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(217, 181, 108, 0.22); }
+.wd4-drawer-actions button {
+  flex: 1 1 94px; min-height: 40px; border-radius: 7px; font-size: 14px;
+  background: #1c2633; border: 1px solid rgba(217, 181, 108, 0.40); color: #f4e8d2; cursor: pointer; font-weight: 600;
+}
+.wd4-drawer-actions button.is-primary {
+  background: linear-gradient(180deg, #735730, #4d391e); border-color: #f0cf88; color: #fff8e6;
+}
+.wd4-drawer-actions button:hover { background: #544026; border-color: #f4da9c; }
+
+/* ── Compact Ward & Category Chips ── */
+.wd-chip-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.wd-chip {
+  min-height: 36px; padding: 5px 8px; font-size: 13.5px;
+  background: #141d27; border: 1px solid rgba(217, 181, 108, 0.30); color: #e4d6ba; border-radius: 6px; cursor: pointer;
+}
+.wd-chip.is-active { background: #5a4427; border-color: #f0d394; color: #fff6e0; font-weight: 600; }
+.wd-ward-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.wd-ward-btn {
+  min-height: 35px; padding: 5px 8px; font-size: 13.5px; border-radius: 6px;
+  background: #131c25; border: 1px solid rgba(217, 181, 108, 0.26); color: #dfd0b4;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; text-align: left;
+}
+.wd-ward-btn.is-active { background: #574226; border-color: #f0cf88; color: #fff6e0; font-weight: 600; }
+
+/* ── Place Search List ── */
+.list { max-height: 340px; overflow-y: auto; border: 1px solid rgba(217, 181, 108, 0.20); border-radius: 7px; background: rgba(10, 15, 21, 0.62); }
+.list button {
+  display: block; text-align: left; width: 100%;
+  background: transparent; border: 0; border-bottom: 1px solid rgba(217, 181, 108, 0.14);
+  color: #f4e8d2; padding: 9px 11px; line-height: 1.4; cursor: pointer; font-size: 14.5px;
+}
+.list button:last-child { border-bottom: 0; }
+.list button:hover { background: rgba(217, 181, 108, 0.16); color: #ffecb9; }
+.list small { display: block; margin-top: 2px; font-size: 12.5px; color: #b9ac94; }
+
+/* ── Custom SVG Pin Markers on Leaflet ── */
+.wd4-svg-pin {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: #16202b; border: 1.8px solid #ebd08c; color: #f8e1a6;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.65);
+  transition: transform 120ms ease;
+}
+.wd4-svg-pin:hover { transform: scale(1.16); background: #534025; }
+.wd4-svg-pin.pin-home { background: #183a34; border-color: #7ee8cc; color: #c4faec; }
+.wd4-svg-pin.pin-custom { background: #22304a; border-color: #8cc2f8; color: #d8ecff; }
+
+/* ── Dark-Fantasy Leaflet Controls ── */
+.leaflet-control-zoom {
+  border: 1px solid rgba(217, 181, 108, 0.48) !important;
+  border-radius: 8px !important; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55) !important;
+}
+.leaflet-control-zoom a {
+  background: #161f2a !important; color: #f4da9c !important;
+  border-bottom: 1px solid rgba(217, 181, 108, 0.28) !important;
+  width: 34px !important; height: 34px !important; line-height: 32px !important;
+}
+.leaflet-control-zoom a:hover { background: #4f3d24 !important; color: #fff7e2 !important; }
+.leaflet-control-zoom a:last-child { border-bottom: 0 !important; }
+.leaflet-control-attribution {
+  background: rgba(12, 17, 24, 0.85) !important; color: #afa28a !important;
+  border-top-left-radius: 6px;
+}
+.leaflet-control-attribution a { color: #d9b56c !important; }
+
+/* ── Secondary Form Controls ── */
+button, select, input, textarea {
+  min-width: 0; color: #f3ead9; background: #182330;
+  border: 1px solid rgba(217, 181, 108, 0.36); border-radius: 7px; padding: 7px 10px; font: inherit;
+}
+.row { display: flex; gap: 7px; align-items: center; margin: 7px 0; flex-wrap: wrap; }
+.row input { flex: 1; min-width: 110px; }
+.row button { flex: 1; min-width: 76px; min-height: 38px; cursor: pointer; font-size: 13.5px; }
+.check { display: flex; gap: 7px; align-items: center; font-size: 13.5px; color: #d1c2a5; margin: 8px 0; }
+.check input { width: auto; }
+#status { color: #9de2c8; font-size: 13px; margin: 8px 0 4px; }
+footer { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(217, 181, 108, 0.22); }
+.hint, small { font-size: 13px; color: #bdb097; line-height: 1.5; }
+
+/* ── Mobile Responsive Layout (360px / 390px / 430px) ── */
+.wd4-mobile-sheet-bar { display: none; }
+@media (max-width: 780px) {
+  body.wd4-atlas-body, body.wd4-atlas-body.wd4-rail-collapsed {
+    grid-template-columns: 100%;
+    grid-template-rows: 50px 1fr auto;
+  }
+  .wd4-map-topbar { padding: 0 8px; gap: 6px; }
+  .wd4-brand span, #fit, #mine { display: none !important; }
+  .wd4-top-select { max-width: 102px; padding: 0 7px; font-size: 13.5px; height: 36px; }
+  .wd4-top-search-wrap input { height: 36px; font-size: 14px; }
+  .wd4-top-btn { height: 36px; padding: 0 10px; font-size: 13.5px; }
+  nav.wd41-atlas-dock { display: none; }
+  main#map { grid-column: 1; grid-row: 2; min-height: 54dvh; }
+  aside.wd4-atlas-rail {
+    grid-column: 1; grid-row: 3;
+    border-right: 0; border-top: 2px solid #c5a15e;
+    border-radius: 14px 14px 0 0;
+    padding: 8px 12px 14px;
+    max-height: 42dvh;
+    visibility: visible !important; pointer-events: auto !important;
+    transition: max-height 180ms ease;
+    overscroll-behavior: contain;
+  }
+  body.wd4-sheet-collapsed aside.wd4-atlas-rail { max-height: 48px; overflow: hidden; }
+  body.wd4-sheet-full aside.wd4-atlas-rail { max-height: 76dvh; }
+  .wd4-mobile-sheet-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding-bottom: 7px; margin-bottom: 7px; border-bottom: 1px solid rgba(217, 181, 108, 0.22);
+  }
+  .wd41-mobile-tabs {
+    display: flex; gap: 5px; margin-bottom: 8px;
+  }
+  .wd41-mobile-tabs button {
+    flex: 1; min-height: 36px; padding: 4px 6px; font-size: 13px; border-radius: 6px;
+    background: #141d27; border: 1px solid rgba(217, 181, 108, 0.28); color: #ded0b4;
+  }
+  .wd41-mobile-tabs button[aria-pressed="true"] {
+    background: #594326; border-color: #f0cf88; color: #fff6e0; font-weight: 600;
+  }
+  .wd4-place-drawer {
+    top: auto; bottom: 0; left: 0; right: 0; width: 100%;
+    max-height: 64dvh; border-radius: 14px 14px 0 0; border-bottom: 0;
+    background: linear-gradient(175deg, #19222d, #10161e);
+    padding: 15px 15px 20px; overscroll-behavior: contain;
+    box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.82);
+  }
+}
+@media (min-width: 781px) {
+  .wd41-mobile-tabs { display: none; }
+}
