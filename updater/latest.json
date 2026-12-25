@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.1",
-  "componentsPath": "updater/releases/v1.5.0-cdn.1/components.json",
-  "componentsSha256": "cfcb1fe62292dfff26c3459fc2f145e9ed0657ba0d504b894722dc981f9dbc98",
+  "release": "v1.5.0-cdn.2",
+  "componentsPath": "updater/releases/v1.5.0-cdn.2/components.json",
+  "componentsSha256": "07ab2e827787011354688bbd8c7fe86fdf51e069762c9abce8f6ad2d414573c5",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -156,7 +156,11 @@
     "v1.5.0-cdn.1": {
       "componentsPath": "updater/releases/v1.5.0-cdn.1/components.json",
       "componentsSha256": "cfcb1fe62292dfff26c3459fc2f145e9ed0657ba0d504b894722dc981f9dbc98"
+    },
+    "v1.5.0-cdn.2": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.2/components.json",
+      "componentsSha256": "07ab2e827787011354688bbd8c7fe86fdf51e069762c9abce8f6ad2d414573c5"
     }
   },
-  "summary": "剑湾手札 1.5.0：费伦自由冒险、高等级开局、据点与领地经营、深水城、九张中文版地图，以及九条神话道途兼容。"
+  "summary": "剑湾手札 v1.5.0-cdn.2：全面精简建卡第 7 步自定义装备（一句话定制）、第 9 步开局资产与门路（默认折叠选填、移除开发术语），并移除第 10 步「远方家人」限制（支持同住身旁或身处他城）。"
 }
