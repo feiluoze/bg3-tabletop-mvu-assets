@@ -13608,14 +13608,88 @@ function bg3Gear13Messages(draft, form) {
   ];
 }
 function renderBg3Gear13Ai(target,draft,edit,owner='主角') {
-  const defaults=()=>({idea:'',power:'balanced',background:false,name:'',slot:'',equipmentType:'',rarity:'common',summary:'',definitionText:'{}',cost:0,index:null,openingWear:false,manualFields:new Set(),lockAll:false});
+  const defaults=()=>({idea:'',power:'balanced',background:false,name:'',slot:'',equipmentType:'',rarity:'common',summary:'',definitionText:'{}',cost:0,index:null,openingWear:true,manualFields:new Set(),lockAll:false,showManual:false});
   const form=bg3Gear13Forms.get(owner)??defaults();
   bg3Gear13Forms.set(owner,form);
-  const block=make('fieldset'); block.className='custom-form';
-  block.append(make('legend','AI 定制装备'),make('p','可只写一句灵感。生成只得到草稿，确认采用后才进入开局装备，正式启程时登记至当前角色背包。'));
+  const rarityLabels={common:'普通',uncommon:'精良',rare:'稀有',very_rare:'非常稀有',legendary:'传说',artifact:'神器',quest:'剧情特殊'};
   const set=k=>value=>{form[k]=value;if(bg3B12GearFields.includes(k))form.manualFields.add(k);};
   const choices=(values,labels={})=>values.map(id=>({id,label:labels[id]||id}));
   const field=(label,k,multiline=false)=>fieldInput(label,'gear13-'+k,{value:form[k],change:set(k),multiline});
+
+  // Top 1-Step Inspiration & Instant Action Card
+  const box=make('section'); box.className='rc1-gear-box';
+  box.append(make('h3',form.index===null?'一句话定制装备':'正在编辑：'+(form.name||'装备')));
+  const ideaWrap=field('描述你想要的装备','idea',true);
+  const ideaTa=ideaWrap.querySelector('textarea');
+  if(ideaTa){ideaTa.rows=2;ideaTa.placeholder='例：一把带微光的月银长剑，剑柄缠着深蓝丝带，挥击时附带微弱光耀伤害';}
+  box.append(ideaWrap);
+
+  // Compact single-row inline options (no stacked walls of checkboxes!)
+  const optsRow=make('div'); optsRow.className='rc1-gear-inline';
+  const powerSel=document.createElement('select');
+  powerSel.setAttribute('aria-label','强度模式');
+  for(const [id,lbl] of [['balanced','战役平衡'],['free','自由强度']]){
+    const o=document.createElement('option');o.value=id;o.textContent=lbl;powerSel.append(o);
+  }
+  powerSel.value=form.power;
+  powerSel.onchange=()=>set('power')(powerSel.value);
+  optsRow.append(powerSel, checkbox('参考出身',form.background,set('background')), checkbox('开局穿戴',form.openingWear,set('openingWear')));
+  box.append(optsRow);
+
+  const status=make('p',form.statusMessage||''); status.setAttribute('role','status');
+  const acceptItem=()=>{
+    let definition;try{definition=JSON.parse(form.definitionText||'{}');}catch{status.textContent='高级属性格式有误，请检查。';return;}
+    if(!definition||typeof definition!=='object'||Array.isArray(definition)){status.textContent='高级属性须为对象格式。';return;}
+    const row=bg3Gear13Draft({...form,definition},form.power);
+    if(!row){status.textContent='请填写装备名称与部位。';form.showManual=true;render();return;}
+    const list=[...draft.customGear];
+    if(form.index===null)list.push(row);
+    else if(list[form.index]?.name===form.originalName)list[form.index]=row;
+    else{status.textContent='原装备已变化，请重新选择。';return;}
+    bg3Gear13Forms.delete(owner);edit({customGear:list});
+  };
+
+  // Primary Action Bar immediately visible under description!
+  const actRow=make('div'); actRow.className='rc1-gear-actions';
+  const genBtn=button(form.name?'✦ 重新生成':'✦ AI 生成装备',async()=>{
+    if(aiBridge.isBusy?.()) {status.textContent='正在生成中，请稍候…';return;}
+    const sent={...form};
+    await aiBridge.ask?.('gear13_draft',{gearDraft:draft,gearForm:sent,onGear(result){
+      if(bg3Gear13Forms.get(owner)!==form)return;
+      if(Object.keys(sent).filter(k=>!['statusMessage','showManual'].includes(k)).some(k=>sent[k]!==form[k])){
+        form.statusMessage='你刚才修改了内容，已保留你的修改。';status.textContent=form.statusMessage;return;
+      }
+      Object.assign(form,bg3B12MergeGear(form,result),{statusMessage:''});
+      render();
+    },gearStatus(message){form.statusMessage=message;status.textContent=message;}});
+  });
+  genBtn.className='rc1-btn-primary';
+  const manualToggle=button(form.showManual?'收起手填面板':'＋ 直接手填',()=>{form.showManual=!form.showManual;render();});
+  actRow.append(genBtn, manualToggle);
+  if(aiBridge.isBusy?.()) actRow.append(button('取消',()=>aiBridge.cancel?.()));
+  box.append(actRow);
+
+  // Instant Preview Card whenever a draft has a name (1-click add to loadout!)
+  if(form.name){
+    const prev=make('div'); prev.className='rc1-gear-preview';
+    const hd=make('div'); hd.className='rc1-gear-preview-head';
+    hd.append(make('strong',form.name), make('span',[rarityLabels[form.rarity]||form.rarity,form.slot,form.openingWear?'开局穿戴':'放入背包',form.cost?'消耗 '+form.cost+' 点':''].filter(Boolean).join(' · ')));
+    hd.lastChild.className='rc1-gear-preview-meta';
+    prev.append(hd);
+    if(form.summary) prev.append(make('p',form.summary));
+    const pAct=make('div'); pAct.className='rc1-gear-actions';
+    const okBtn=button(form.index===null?'✓ 加入开局装备':'✓ 保存修改',acceptItem);
+    okBtn.className='rc1-btn-primary';
+    pAct.append(okBtn, button(form.showManual?'收起微调':'微调细节',()=>{form.showManual=!form.showManual;render();}), button('舍弃',()=>{bg3Gear13Forms.delete(owner);render();}));
+    prev.append(pAct);
+    box.append(prev);
+  }
+
+  // Collapsible 2-Column Manual Fine-Tuning Drawer (hidden until needed!)
+  const manualFold=make('details'); manualFold.className='rc1-fold';
+  manualFold.open=Boolean(form.showManual||form.index!==null);
+  manualFold.addEventListener('toggle',()=>{form.showManual=manualFold.open;});
+  manualFold.append(make('summary','手填或微调装备细节'));
   let typeField,slotField;
   const typeInput=()=>typeField.querySelector('select'), slotInput=()=>slotField.querySelector('select');
   typeField=fieldSelect('装备类型','gear13-type',[
@@ -13630,55 +13704,35 @@ function renderBg3Gear13Ai(target,draft,edit,owner='主角') {
     if(value)set('equipmentType')(bg3Gear13SlotKind(value,form.equipmentType,bg3Gear13ParseDefinition(form.definitionText,form.power)));
     typeInput().value=bg3Gear13VisibleType(form);
   });
-  block.append(field('自然语言需求（外观、能力、来历等）','idea',true),
-    fieldSelect('强度模式','gear13-mode',choices(['balanced','free'],{balanced:'战役平衡（默认）',free:'自由定制'}),form.power,set('power')),
-    checkbox('参考当前角色出身与经历',form.background,set('background')),
-    checkbox('开局穿戴（槽位冲突时留在背包）',form.openingWear,set('openingWear')),
-    checkbox('锁定现有草稿内容，不让 AI 覆盖',form.lockAll,set('lockAll')),
-    make('p','你手填的字段会自动保留。自由定制可以登记高强度词条，开局不会自动把它们改为平衡版。'),
+  const grid=make('div'); grid.className='rc1-gear-grid';
+  const descField=field('装备描述','summary',true); descField.className=(descField.className?descField.className+' ':'')+'rc1-span-2';
+  grid.append(
     field('装备名称','name'),
+    fieldSelect('品质','gear13-rarity',choices(bg3Gear13Tiers,rarityLabels),form.rarity,set('rarity')),
     typeField, slotField,
-    fieldSelect('品质','gear13-rarity',choices(bg3Gear13Tiers,{common:'普通',uncommon:'精良',rare:'稀有',very_rare:'非常稀有',legendary:'传说',artifact:'神器',quest:'剧情特殊'}),form.rarity,set('rarity')),
-    field('装备描述','summary',true),
-    numberField('预算消耗','gear13-cost',form.cost,set('cost'),0));
-  const advanced=make('details'); advanced.append(make('summary','结构化属性与 DM 裁定'));
-  advanced.append(field('装备属性 JSON（effects.manual 由 DM 裁定；requiresAttunement:true 需同调）','definitionText',true));
-  const currentValues=bg3Gear13ParseDefinition(form.definitionText,form.power), autoFx=Object.keys(currentValues.effects??{}).filter(k=>k!=='manual');
-  advanced.append(make('p',autoFx.length?'已登记自动规则字段：'+autoFx.join('、')+'。是否生效取决于穿戴与实际规则。':'没有登记额外自动属性。'),
-    make('p',(currentValues.effects?.manual??[]).join('；')||'没有单列需 DM 裁定的效果。'));
-  block.append(advanced);
-  const status=make('p',form.statusMessage||'');status.setAttribute('role','status');
-  const generate=button(form.name?'重新生成／完善当前草稿':'生成装备草稿',async()=>{
-    if(aiBridge.isBusy?.()) {status.textContent='已有生成正在进行。';return;}
-    const sent={...form};
-    await aiBridge.ask?.('gear13_draft',{gearDraft:draft,gearForm:sent,onGear(result){
-      if(bg3Gear13Forms.get(owner)!==form)return;
-      if(Object.keys(sent).filter(k=>k!=='statusMessage').some(k=>sent[k]!==form[k])){
-        form.statusMessage='生成期间已修改草稿，保留你的修改。';status.textContent=form.statusMessage;return;
-      }
-      Object.assign(form,bg3B12MergeGear(form,result),{statusMessage:'已生成。已保留手填与锁定字段，确认采用后进入开局清单。'});
-      render();
-    },gearStatus(message){form.statusMessage=message;status.textContent=message;}});
-  });
-  const accept=button(form.index===null?'确认采用装备':'保存此装备修改',()=>{
-    let definition;try{definition=JSON.parse(form.definitionText);}catch{status.textContent='属性 JSON 格式有误。';return;}
-    if(!definition||typeof definition!=='object'||Array.isArray(definition)){status.textContent='属性 JSON 须为对象。';return;}
-    const row=bg3Gear13Draft({...form,definition},form.power);
-    if(!row){status.textContent='确认前需要装备名称和部位。';return;}
-    const list=[...draft.customGear];
-    if(form.index===null)list.push(row);
-    else if(list[form.index]?.name===form.originalName)list[form.index]=row;
-    else{status.textContent='原装备已变化，请重新选择。';return;}
-    bg3Gear13Forms.delete(owner);edit({customGear:list});
-  });
-  block.append(generate,button('取消生成',()=>aiBridge.cancel?.()),accept,
-    button('清空草稿',()=>{bg3Gear13Forms.delete(owner);render();}),status);
-  target.append(block);
+    numberField('预算消耗','gear13-cost',form.cost,set('cost'),0),
+    checkbox('锁定手填项（不被 AI 覆盖）',form.lockAll,set('lockAll')),
+    descField
+  );
+  manualFold.append(grid);
+  const adv=make('details'); adv.className='rc1-fold';
+  adv.append(make('summary','高级属性（可选）'), field('自定义属性对象','definitionText',true));
+  manualFold.append(adv);
+  const mAct=make('div'); mAct.className='rc1-gear-actions';
+  const mOk=button(form.index===null?'✓ 加入开局装备':'✓ 保存修改',acceptItem);
+  mOk.className='rc1-btn-primary';
+  mAct.append(mOk, button('清空',()=>{bg3Gear13Forms.delete(owner);render();}));
+  manualFold.append(mAct);
+  box.append(manualFold);
+  if(form.statusMessage) box.append(status);
+  target.append(box);
+
+  // Already added custom gear cards
   for(const [index,item] of draft.customGear.entries()){
     if(item.kind==='asset')continue;
-    const row=entryCard(target,{title:item.name,detail:[item.slot,item.openingWear?'开局穿戴（若可装）':'放入背包',item.rarity,item.summary].filter(Boolean)});
-    row.append(button('编辑／完善',()=>{
-      bg3Gear13Forms.set(owner,{...defaults(),...item,index,originalName:item.name,manualFields:new Set(bg3B12GearFields)});render();
+    const row=entryCard(target,{title:item.name,detail:[item.slot,item.openingWear?'开局穿戴':'放入背包',rarityLabels[item.rarity]||item.rarity,item.summary].filter(Boolean)});
+    row.append(button('编辑',()=>{
+      bg3Gear13Forms.set(owner,{...defaults(),...item,index,originalName:item.name,showManual:true,manualFields:new Set(bg3B12GearFields)});render();
     }),button('移除',()=>{
       bg3Gear13Forms.delete(owner);edit({customGear:draft.customGear.filter((_,i)=>i!==index)});
     }));
@@ -14810,7 +14864,7 @@ function bg3FaerunRenderModeGate(target,d,c){const box=make('section');box.id='f
     ]){
       const b=button('',()=>{const r=bg3FaerunSwitchMode(session.draft,id);update(r.patch);setText('feedback',r.notice);});
       b.dataset.faerunMode=id;b.setAttribute('aria-pressed',String(d.faerunModeChosen&&d.faerunMode===id));
-      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.1-assets2/'+art+'")';
+      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.2-assets/'+art+'")';
       const pill=make('span',badge);pill.className='wd41-mode-badge';
       const ttl=make('span',title);
       b.append(pill,ttl,make('small',desc));row.append(b);
@@ -14849,13 +14903,13 @@ function p5OpenPlan(f,d,c){
 }
 function p5OpenSummary(d){const rows=P5Open.normalize(d.governanceOpening).rows;return rows.length?rows.map(x=>`${x.name} · ${x.location} · ${x.mode==='request'?'待答复（未授权）':x.mode==='owned'?'已有资产关联':x.mode==='delegated'?'已发生委任':'自由起始设定'} · 无新增收益`).join('\n'):'暂不登记领地治理';}
 const P5G1_START={"START5-01":{"title":"跳过此步","desc":"跳过此步不创建 P5-A 治理档案，原资产和其他系统照常。","short":"独居闯荡，直接跳过。"},"START5-02":{"title":"已有领地","desc":"登记开局便归你名下的庄园、城镇、封地或王国；直接引用前头填好的城堡与金库，绝不重算点数。","short":"引用已有地契，同笔资产只记一次。"},"START5-03":{"title":"已有委任","desc":"填写已有明确委任；真正生效须确认草稿和启程。待答复请求不授权。","short":"写明权责期限，确认再生效。"},"START5-04":{"title":"自由设定","desc":"自由预算可填写王国、自治团体、浮空聚落等设定；只登记已确认的权利，不凭空发金币、设施或人口。","short":"王国浮城任由自定。"},"START5-05":{"title":"认领旧注","desc":"手动核对旧备注和原资产后登记，原文原样留存；不自动抽取或认领未确认权利。","short":"手动核对旧注，原文不丢。"},"START5-06":{"title":"模板重绑","desc":"模板仅带通用设置；重新绑定本档实际资产及权利，确认后生效。","short":"只带习惯设置，重绑本档人账。"}};
-function renderP5Open(target,d,c){const doc=target.ownerDocument,p=P5Open.normalize(d.governanceOpening),locked=p.locked||(d.locks??[]).includes('governanceOpening');const box=doc.createElement('details');box.className='p15-card p5-open';box.dataset.p5Opening='true';box.open=!!p.rows.length;target.append(box);const el=(tag,t='')=>{const n=doc.createElement(tag);n.textContent=t;return n};const bt=(label,fn,disabled=false,id='')=>{const n=el('button',label);n.type='button';n.disabled=disabled;if(id)n.dataset.p5Action=id;n.onclick=ev=>{ev.preventDefault();fn()};return n};const readDraft=()=>P5Open.normalize(session.draft.governanceOpening);const save=(next)=>update({governanceOpening:next});const updateRow=(i,x,redraw=false)=>update({governanceOpening:{...p,rows:p.rows.map((r,j)=>j===i?P5Open.row({...r,...x}):r)}},redraw);box.append(el('summary','领地治理 · '+(p.rows.length?p.rows.length+' 项':'可跳过')),el('p',P5G1_START['START5-02'].short+' '+P5G1_START['START5-01'].desc));const lock=el('label','锁定领地草稿 '),ck=el('input');ck.type='checkbox';ck.checked=p.locked;ck.onchange=()=>save({...readDraft(),locked:ck.checked});lock.append(ck);if(p.templates.length){box.append(el('p','跨档模板待重绑：仅设置，不带财产、授权、人名、地点、秘密或余额。'));for(const [ti,t] of p.templates.entries()){box.append(bt('重绑模板 '+(ti+1)+' · '+t.policy,()=>{const now=readDraft();save({...now,templates:now.templates.filter((_,k)=>k!==ti),rows:[...now.rows,P5Open.importTemplate(t)]})},locked,'rebind-template'));}}const nlWrap=el('div');nlWrap.className='p15-card ta-opening-nl';
+function renderP5Open(target,d,c){const doc=target.ownerDocument,p=P5Open.normalize(d.governanceOpening),locked=p.locked||(d.locks??[]).includes('governanceOpening');const box=doc.createElement('details');box.className='p15-card p5-open';box.dataset.p5Opening='true';box.open=!!p.rows.length;target.append(box);const el=(tag,t='')=>{const n=doc.createElement(tag);n.textContent=t;return n};const bt=(label,fn,disabled=false,id='')=>{const n=el('button',label);n.type='button';n.disabled=disabled;if(id)n.dataset.p5Action=id;n.onclick=ev=>{ev.preventDefault();fn()};return n};const readDraft=()=>P5Open.normalize(session.draft.governanceOpening);const save=(next)=>update({governanceOpening:next});const updateRow=(i,x,redraw=false)=>update({governanceOpening:{...p,rows:p.rows.map((r,j)=>j===i?P5Open.row({...r,...x}):r)}},redraw);box.append(el('summary','领地与委任 · '+(p.rows.length?p.rows.length+' 项':'选填')));const lock=el('label','锁定已填项 ');if(!p.rows.length)lock.style.display='none';const ck=el('input');ck.type='checkbox';ck.checked=p.locked;ck.onchange=()=>save({...readDraft(),locked:ck.checked});lock.append(ck);if(p.templates.length){box.append(el('p','跨档模板待重绑：仅设置，不带财产、授权、人名、地点、秘密或余额。'));for(const [ti,t] of p.templates.entries()){box.append(bt('重绑模板 '+(ti+1)+' · '+t.policy,()=>{const now=readDraft();save({...now,templates:now.templates.filter((_,k)=>k!==ti),rows:[...now.rows,P5Open.importTemplate(t)]})},locked,'rebind-template'));}}const nlWrap=el('div');nlWrap.className='p15-card ta-opening-nl';
      const nlPrompt=el('textarea');nlPrompt.placeholder='用一句自然语言描述你的开局家底或委任（例如：我继承北宅和五名守卫，三把长矛，受领主委任代修渡桥三个月）';nlPrompt.rows=2;nlPrompt.disabled=locked;
      const nlOut=el('p');nlOut.className='ta-nl-summary';
      const nlApply=bt('一键整理家底与委任清单',()=>{const R=globalThis.BG3OpeningRefactor;if(!R||!nlPrompt.value.trim())return;const parsed=(globalThis.BG3AdventureBridgeG2?.parseOpeningBackgroundV2??R.parseOpeningBackground)(nlPrompt.value,{budgetMode:d.budgetMode});nlOut.textContent=parsed.summary+(parsed.ambiguous.length?' ｜ 待确认：'+parsed.ambiguous.map(a=>a.question).join('；'):'');if(parsed.governance.length){const now=readDraft();const added=parsed.governance.map(g=>P5Open.row({mode:g.mode,name:g.name,location:g.location,authority:g.authority,evidence:g.evidence,scope:g.scope,permissions:g.permissions,duration:g.duration,notes:parsed.summary}));save({...now,rows:[...now.rows,...added]});}},locked,'ta-parse-bg');
      nlWrap.append(el('strong','一句话整理开局家底与委任（可逐项删改、锁定或跳过）'),nlPrompt,nlApply,nlOut);
      box.append(nlWrap,lock,bt(P5G1_START['START5-01'].title+' / 清空配置',()=>save({rows:[],locked:false,templates:[]}),locked||(!p.rows.length&&!p.templates.length),'skip'),bt('添加领地 / 委任草稿',()=>{const now=readDraft();save({...now,rows:[...now.rows,P5Open.blank()]})},locked,'add'));const sources=p5OpenSources(d,c);for(const [i,x] of p.rows.entries()){const card=el('section');card.className='p15-card';card.dataset.p5Row=String(i);const current=()=>P5Open.normalize(session.draft.governanceOpening).rows[i];const upd=(v,redraw=false)=>{const now=P5Open.normalize(session.draft.governanceOpening);update({governanceOpening:{...now,rows:now.rows.map((r,j)=>j===i?P5Open.row({...r,...v}):r)}},redraw);};function field(k,label,opts=null,multi=false){const lab=el('label',label),n=el(opts?'select':multi?'textarea':'input');n.dataset.p5Field=k;n.disabled=locked;if(opts){for(const [v,t] of opts){const o=el('option',t);o.value=v;n.append(o)}}n.value=x[k];n.onchange=()=>upd({[k]:k==='duration'?Number(n.value):n.value,...(k==='mode'&&n.value==='owned'?{permissions:current().permissions.filter(y=>!['collect','control','passage','station'].includes(y))}:{})},k==='mode');lab.append(n);card.append(lab);return n;}
-field('mode','起始登记方式',[['owned',P5G1_START['START5-02'].title+' / 原资产'],['delegated',P5G1_START['START5-03'].title+'（已发生）'],['request','申请委任（待答复）'],['custom',P5G1_START['START5-04'].title+'（自由预算）']]);card.append(el('p',P5G1_START[x.mode==='owned'?'START5-02':x.mode==='delegated'?'START5-03':x.mode==='custom'?'START5-04':'START5-03'].desc));if(x.mode==='owned'){const n=field('sourceKey','关联已确认原资产',[['','选择原资产'],...sources.filter(y=>y.eligible).map(y=>[y.sourceKey,y.row.名称+' · '+y.row.所在地+(y.choice?'':'（草稿直接引用）')])]);n.onchange=()=>{const s=sources.find(y=>y.sourceKey===n.value);upd(s?{sourceKey:s.sourceKey,sourceSnapshot:s.snapshot,name:s.row.名称,location:s.row.所在地,notes:s.row.备注??''}:{sourceKey:'',sourceSnapshot:''},true)};n.disabled=locked;}field('name','领地名称');field('location','地点');if(x.mode!=='owned'){field('authority','委任方 / 权利来源');field('evidence','已发生依据（申请时可留空）',null,true);}if(x.mode!=='owned'){field('scope','管理范围');field('manager','负责人（仅文字设定，不生成新人物）');field('duration','权限期限（天；0=未设期限）');}field('policy','方针',[['settle','安居'],['trade','通商'],['build','兴建'],['guard','戒备'],['custom','自定']]);field('notes','原文备注 / 自定义描述',null,true);const rights=el('div');rights.className='p5-open-rights';for(const k of P5Open.permissions){const lab=el('label',({maintain:'维护',collect:'收费',spend:'支出',settle:'结算',appoint:'任用',work:'工程',control:'实控',passage:'通行',station:'驻守',transfer:'转授'})[k]),n=el('input');n.type='checkbox';n.checked=x.permissions.includes(k);n.disabled=locked||(x.mode==='owned'&&['collect','control','passage','station'].includes(k));n.onchange=()=>upd({permissions:n.checked?[...current().permissions,k]:current().permissions.filter(y=>y!==k)});lab.prepend(n);rights.append(lab)}card.append(rights);const msg=el('p');const preview=bt('预览本项 · 不扣费',()=>{const v=P5Open.issue({...session.draft,governanceOpening:{rows:[current()]}},p5OpenSources(session.draft,c));msg.textContent=v||p5OpenSummary({governanceOpening:{rows:[current()]}})},false,'preview');const imp=el('textarea');imp.placeholder='粘贴脱敏模板 JSON，导入后重新选择原资产/授权依据';imp.disabled=locked;card.append(preview,msg);const adv=el('details');adv.className='p5-open-advanced';adv.append(el('summary','进阶 · 脱敏模板与 AI 描述'));adv.append(bt('导出脱敏模板',()=>{imp.value=JSON.stringify(P5Open.template(current()),null,2)},false,'export'),imp,bt('预览重绑模板',()=>{try{const t=P5Open.importTemplate(JSON.parse(imp.value));msg.textContent='仅导入方针、期限及待确认请求范围；请重新填写权利和资产。';upd({policy:t.policy,permissions:t.permissions,duration:t.duration},true)}catch(e){msg.textContent=e.message}},locked,'import'));adv.append(el('p',P5G1_START['START5-05'].desc),el('p',P5G1_START['START5-06'].desc));const idea=el('textarea');idea.placeholder='AI 描述要求（不传账本、身份或权利）';adv.append(idea);let proposal=null;const accept=bt('采纳描述建议',()=>{if(proposal&&!P5Open.normalize(session.draft.governanceOpening).locked){upd({notes:proposal.notes},true)}},true,'ai-accept');for(const [m,label] of [['generate','AI建议'],['fill','补全空白'],['polish','定向润色']])adv.append(bt(label,async()=>{const snapshot=current(),id=snapshot.id;try{await aiBridge.ask('domain_p5a',{mode:m,idea:idea.value,editor:snapshot,onDomainPreview:r=>{if(current()?.id!==id||JSON.stringify(current())!==JSON.stringify(snapshot))return;proposal=r;msg.textContent='建议：'+r.notes;accept.disabled=false;},onDomainStatus:t=>{if(!proposal)msg.textContent=String(t)}})}catch(e){msg.textContent=e.message}},locked,'ai-'+m));adv.append(accept);card.append(adv,bt('移除本项',()=>save({...P5Open.normalize(session.draft.governanceOpening),rows:P5Open.normalize(session.draft.governanceOpening).rows.filter(r=>r.id!==x.id)}),locked,'remove'));box.append(card);} }
+field('mode','起始登记方式',[['owned',P5G1_START['START5-02'].title+' / 原资产'],['delegated',P5G1_START['START5-03'].title+'（已发生）'],['request','申请委任（待答复）'],['custom',P5G1_START['START5-04'].title+'（自由预算）']]);card.append(el('p',P5G1_START[x.mode==='owned'?'START5-02':x.mode==='delegated'?'START5-03':x.mode==='custom'?'START5-04':'START5-03'].desc));if(x.mode==='owned'){const n=field('sourceKey','关联已确认原资产',[['','选择原资产'],...sources.filter(y=>y.eligible).map(y=>[y.sourceKey,y.row.名称+' · '+y.row.所在地+(y.choice?'':'（草稿直接引用）')])]);n.onchange=()=>{const s=sources.find(y=>y.sourceKey===n.value);upd(s?{sourceKey:s.sourceKey,sourceSnapshot:s.snapshot,name:s.row.名称,location:s.row.所在地,notes:s.row.备注??''}:{sourceKey:'',sourceSnapshot:''},true)};n.disabled=locked;}field('name','领地名称');field('location','地点');if(x.mode!=='owned'){field('authority','委任方 / 权利来源');field('evidence','已发生依据（申请时可留空）',null,true);}if(x.mode!=='owned'){field('scope','管理范围');field('manager','负责人（仅文字设定，不生成新人物）');field('duration','权限期限（天；0=未设期限）');}field('policy','方针',[['settle','安居'],['trade','通商'],['build','兴建'],['guard','戒备'],['custom','自定']]);field('notes','原文备注 / 自定义描述',null,true);const rights=el('div');rights.className='p5-open-rights';for(const k of P5Open.permissions){const lab=el('label',({maintain:'维护',collect:'收费',spend:'支出',settle:'结算',appoint:'任用',work:'工程',control:'实控',passage:'通行',station:'驻守',transfer:'转授'})[k]),n=el('input');n.type='checkbox';n.checked=x.permissions.includes(k);n.disabled=locked||(x.mode==='owned'&&['collect','control','passage','station'].includes(k));n.onchange=()=>upd({permissions:n.checked?[...current().permissions,k]:current().permissions.filter(y=>y!==k)});lab.prepend(n);rights.append(lab)}card.append(rights);const msg=el('p');const preview=bt('预览',()=>{const v=P5Open.issue({...session.draft,governanceOpening:{rows:[current()]}},p5OpenSources(session.draft,c));msg.textContent=v||p5OpenSummary({governanceOpening:{rows:[current()]}})},false,'preview');const imp=el('textarea');imp.placeholder='粘贴脱敏模板 JSON，导入后重新选择原资产/授权依据';imp.disabled=locked;card.append(preview,msg);const adv=el('details');adv.className='p5-open-advanced';adv.append(el('summary','进阶 · 脱敏模板与 AI 描述'));adv.append(bt('导出脱敏模板',()=>{imp.value=JSON.stringify(P5Open.template(current()),null,2)},false,'export'),imp,bt('预览重绑模板',()=>{try{const t=P5Open.importTemplate(JSON.parse(imp.value));msg.textContent='仅导入方针、期限及待确认请求范围；请重新填写权利和资产。';upd({policy:t.policy,permissions:t.permissions,duration:t.duration},true)}catch(e){msg.textContent=e.message}},locked,'import'));adv.append(el('p',P5G1_START['START5-05'].desc),el('p',P5G1_START['START5-06'].desc));const idea=el('textarea');idea.placeholder='AI 描述要求（不传账本、身份或权利）';adv.append(idea);let proposal=null;const accept=bt('采纳描述建议',()=>{if(proposal&&!P5Open.normalize(session.draft.governanceOpening).locked){upd({notes:proposal.notes},true)}},true,'ai-accept');for(const [m,label] of [['generate','AI建议'],['fill','补全空白'],['polish','定向润色']])adv.append(bt(label,async()=>{const snapshot=current(),id=snapshot.id;try{await aiBridge.ask('domain_p5a',{mode:m,idea:idea.value,editor:snapshot,onDomainPreview:r=>{if(current()?.id!==id||JSON.stringify(current())!==JSON.stringify(snapshot))return;proposal=r;msg.textContent='建议：'+r.notes;accept.disabled=false;},onDomainStatus:t=>{if(!proposal)msg.textContent=String(t)}})}catch(e){msg.textContent=e.message}},locked,'ai-'+m));adv.append(accept);card.append(adv,bt('移除本项',()=>save({...P5Open.normalize(session.draft.governanceOpening),rows:P5Open.normalize(session.draft.governanceOpening).rows.filter(r=>r.id!==x.id)}),locked,'remove'));box.append(card);} }
 
 const bg3UnifiedOpeningDurable=d=>p5OpenHas(d)||d.faerunModeChosen===true||bg3FaerunOpeningHas(d)||bg3P4OrOrgOpeningHas(d)||bg3P2OpeningHas(d)||!!d.domainSelections?.length||bg14WealthAssetsConfigured(d);
 function bg3UnifiedOpeningSnapshot(f){const ext=f?.拓展??{},a=f?.主角??{};return {world:f?.世界与场景,assets:a.资产??[],gold:a.金币,wealth:a.存放财富??[],inventory:a.关键物品??[],wear:a.穿戴??{},domain:ext.个人据点??null,governance:ext.领地治理??null,org:ext.个人势力??null,faerun:ext.费伦自由纪??null,quest:f?.任务与剧情标记,companions:f?.同伴档案,identity:ext.神话身份自由开局===true};}
@@ -14910,11 +14964,11 @@ function renderP3OpeningPanel(target,d,c){
  if(bg3P3Edit.scope!==scope){bg3P3Edit.scope=scope;bg3P3Edit.plan=null;}
  const box=doc.createElement('details');box.className='p15-card';box.dataset.p3Opening='true';target.append(box);const el=(tag,t='',cl='')=>{const q=doc.createElement(tag);q.textContent=t;if(cl)q.className=cl;return q;};
  const title=el('summary','已有组织 · '+(bg3P3OpeningHas(d)?d.domainOpeningP3.name:'选填'));box.append(title);
- const body=el('div');box.append(body);box.open=!!bg3P3Edit.plan;
+ const body=el('div');box.append(body);box.open=bg3P3OpeningHas(d)||Boolean(bg3P3Edit.plan&&bg3P3Edit.plan.mode!=='skip');
  let p=bg3P3Edit.plan??api.normalize(d.domainOpeningP3);
  const saveDraft=()=>bg3P3Edit.plan=JSON.parse(JSON.stringify(p));
  const paint=()=>{
- body.replaceChildren(el('p',"已有班底可直接配置，支持强势背景，不强迫重招。既有雇员、资产不重复收点；新增普通成员每人 1 点。旧资产备注、背景不会自动授予成员或财物。",'p15-muted'));
+ body.replaceChildren();
  const input=(label,value,fn,choices=null,type='text')=>{const l=el('label',label,'p15-field'),i=el(choices?'select':'input');if(choices){for(const [k,v] of choices){const o=el('option',v);o.value=k;i.append(o)}}else i.type=type;i.value=String(value??'');i.disabled=locked;i.addEventListener(choices?'change':'input',()=>{fn(type==='number'?Number(i.value):i.value);saveDraft();});l.append(i);body.append(l);return i;};
  const bt=(text,fn)=>{const b=el('button',text);b.type='button';b.disabled=locked;b.addEventListener('click',fn);body.append(b);return b;};
  input('开局方式',p.mode,v=>{p.mode=v;if(v==='whitehand')p.people=[];saveDraft();paint();},[['skip','跳过此步'],['whitehand','白手起家'],['crew','已有班底'],['custom','自定义背景']]);
@@ -14934,9 +14988,14 @@ function renderP3OpeningPanel(target,d,c){
  }
  }
  const notice=el('p','','p15-muted');body.append(notice);
- bt('预览组织方案',()=>{const next={...d,domainOpeningP3:p};const issue=bg3P3OpeningIssue(next,c);if(issue){notice.textContent=issue;return;}if(buildBudget(next,c).remaining<0){notice.textContent='配置点不足。';return;}notice.textContent=bg3P3OpeningSummary(next).join('；')+'。';});
- bt('确认组织方案',()=>{const next={...d,domainOpeningP3:p},issue=bg3P3OpeningIssue(next,c);if(issue){notice.textContent=issue;return;}if(buildBudget(next,c).remaining<0){notice.textContent='配置点不足。';return;}bg3P3Edit.plan=null;update({domainOpeningP3:api.validate(p)});});
- bt('恢复已确认方案',()=>{bg3P3Edit.plan=null;p=api.normalize(d.domainOpeningP3);paint();});
+ if(p.mode!=='skip'||bg3P3OpeningHas(d)){
+  const act=el('div','','rc1-gear-actions');
+  const mk=(t,fn,pri=false)=>{const b=el('button',t,pri?'rc1-btn-primary':'');b.type='button';b.disabled=locked;b.addEventListener('click',fn);act.append(b);};
+  mk(p.mode==='skip'?'取消已有组织':'保存组织配置',()=>{const next={...d,domainOpeningP3:p},issue=bg3P3OpeningIssue(next,c);if(issue){notice.textContent=issue;return;}if(buildBudget(next,c).remaining<0){notice.textContent='配置点不足。';return;}bg3P3Edit.plan=null;update({domainOpeningP3:api.validate(p)});},true);
+  if(p.mode!=='skip')mk('预览',()=>{const next={...d,domainOpeningP3:p};const issue=bg3P3OpeningIssue(next,c);if(issue){notice.textContent=issue;return;}if(buildBudget(next,c).remaining<0){notice.textContent='配置点不足。';return;}notice.textContent=bg3P3OpeningSummary(next).join('；')+'。';});
+  mk('重置',()=>{bg3P3Edit.plan=null;p=api.normalize(d.domainOpeningP3);paint();});
+  body.append(act);
+ }
  };
  paint();
 }
@@ -14993,7 +15052,7 @@ function bg3P2OpeningIssue(draft,catalog){
       if(refs.has(id))throw Error('同一原人物不能在两处拥有活动入住安排。');refs.add(id);
       const person=people.find(x=>x.kind===m.kind&&x.ref===m.ref);
       if(m.status==='lodged'&&['family','relation'].includes(m.kind)&&person.status!=='已在据点地点')throw Error('原人物 '+m.name+' 当前位置与此据点不符，请安排为已同意而非已到场。');
-      if(m.status==='lodged'&&m.kind==='player'&&camp!==src?.row?.所在地)throw Error('玩家仍从原开场地点启程，远方住所请登记为已同意。');
+      if(m.status==='lodged'&&m.kind==='player'&&camp!==src?.row?.所在地)throw Error('玩家仍从原开场地点启程，该处住所请登记为已同意。');
     }
     if(m.room_id&&!rooms.some(x=>x.id===m.room_id))throw Error('成员 '+m.name+' 的房间已移除或没有住宿功能。');
     if(m.building_id&&!fs.some(x=>x.id===m.building_id))throw Error('成员 '+m.name+' 的值班设施已移除。');
@@ -15086,7 +15145,7 @@ function bg3P2RenderOpeningPanel(target,ed,draft,catalog,locked,changed){
   }
  }
  function draw(){fac=bg3P2OpeningFacilities(ed.choice);
-  body.replaceChildren();error=el('p','','p15-warn');error.setAttribute('role','status');body.append(sub('只配置已存在或开局已确认的人、物与资金。启程前统一预览，远方家园不会改变序章地点。'));
+  body.replaceChildren();error=el('p','','p15-warn');error.setAttribute('role','status');body.append(sub('只配置已存在或开局已确认的人、物与资金。启程前统一预览，'));
   const h=el('section','','p15-card');h.append(el('h4',bg3P2Copy('start.people')+' · '+bg3P2Copy('start.rooms')),sub(bg3P2Copy('start.people',1)),sub(bg3P2Copy('start.rooms',1)),sub('已知同伴、家人和玩家使用原档引用；不自动改变随队或感情。普通雇员可以群体登记。'));
   h.append(select('新增成员类别','people_pick',pick,[['group','普通雇员群体'],['employee','具名雇员'],['visitor','访客'],['pet','宠物'],['retainer','既有眷属'],...personRows.map((r,i)=>['person:'+i,r.name+' · '+r.status])],v=>{pick=v;}),btn('add_person','添加到人员计划',addMember));
   const buildings=[['','不限岗位地点'],...fac.map(b=>[b.id,b.name])],rooms=[['','未分房'],...fac.filter(b=>b.id==='main'||b.functions.includes('bed')).map(b=>[b.id,b.name+' · '+b.beds+' 床位'])];
@@ -15677,7 +15736,7 @@ const renderDomainP15=(()=>{
 /* BG3 V3 P1.5: unified editor in native asset step. No parallel opening UI or state writer. */
 const bg3P15UIState={session:null,tab:'selected',filter:'all',search:'',editor:null,baseSnapshot:null,mobileDetail:false,editorScroll:0,listScroll:0,preview:null,pending:null,facility:null,addAt:null,bulk:[],aiIdea:'',aiMode:'generate',aiPreview:null,aiSelected:[],aiBusy:false,aiStatus:'',queue:[],notice:''};
 const bg3P15UILabels={
-quick:['快捷配置','选择组合后逐项修改，不会清空已有资产。'],catalog:['资产图鉴','单项选择，编辑确认后加入。'],create:['自由创建','填写你实际带入开局的资产。'],apply_selection:['确认加入','只更新本次确认的资产草稿。'],skip:['白手起家','不添加新的资产，已选内容保留。'],edit_existing:['已选资产','可编辑现有草稿或管理关联。'],location:['所在地','财产所在地不改变序章的实际开场。'],ownership:['归属与实际权属','主题与外观不表示拥有产权。'],source:['财产来源','记录取得方式或背景来源。'],permission:['改造许可','租借或共有地产须明确授权；不自动获得产权。'],theme:['据点主题','仅选择本体已支持的住宅或城堡布局。'],link_site:['开启详细管理','只为确认拥有或明确获准改造的地产建立据点。'],primary:['设主要住所','最多一处，也可不设，不改变开场。'],interior:['初始内部空间','预设主楼只建立一次，其余设施可自由勾选。'],region:['区域','从整体容量中划分区域。'],floor:['楼层','可为独立建筑配置实际楼层。'],room:['房间','房间仍是原独立设施的一条记录。'],add_recipe:['添加设施','图鉴及自造走相同的配置点与空间校验。'],custom_facility:['自造设施','特殊效果只作剧情裁定。'],included:['已含','不重复收费。'],extra_cost:['额外配置点','按实际开局配置点表计算，不换算金币。'],capacity:['空间占用','由实际布局容量确认。'],over_budget:['配置点不足','保留草稿，可调整或取消。'],locked:['锁定来源','原手填或收藏已锁定，不覆盖。'],free_mode:['自由配置','不以点数限制自定义开局。'],source_changed:['资产来源已变化','请重新选择原资产，避免误绑定。'],unlink:['取消据点关联','保留地产本身，只移除本次内部管理草稿。'],draft_only:['仅为创角草稿','确认启程并实际写入后生效。'],background_only:['背景约定','不自动创建人物、资金、军团、库存或定期收益。'],ready_at_start:['开局已落成','启程成功写入后可在原据点管理。'],no_recharge:['不重复收取工程金币','初始设施按配置点确认，不等待工期。'],not_here:['远方地产','当前角色仍从原开场地点启程，抵达后才可执行现场动作。'],no_permission:['暂无改造许可','请根据实际权属填写，不因外观或类型擅自确权。'],preview:['预览配置','核对本次增加的资产、空间及配置点。'],ai_generate:['生成方案','仅在你主动请求时生成可选建议。'],ai_fill:['只补空白','保留已有手填数据。'],ai_rooms:['规划内部空间','只生成当前资产的布局建议。'],ai_polish:['润色描述','只修改明确选择的描述字段。'],accept_selected:['采纳所选','只把勾选结果加入当前编辑草稿；不写正式存档。'],discard_diff:['放弃建议','保留原手填草稿。']};
+quick:['快捷配置','选择组合后逐项修改，不会清空已有资产。'],catalog:['资产图鉴','单项选择，编辑确认后加入。'],create:['自由创建','填写你实际带入开局的资产。'],apply_selection:['确认加入','只更新本次确认的资产草稿。'],skip:['白手起家','不添加新的资产，已选内容保留。'],edit_existing:['已选资产','可编辑现有草稿或管理关联。'],location:['所在地','财产所在地不改变序章的实际开场。'],ownership:['归属与实际权属','主题与外观不表示拥有产权。'],source:['财产来源','记录取得方式或背景来源。'],permission:['改造许可','租借或共有地产须明确授权；不自动获得产权。'],theme:['据点主题','仅选择本体已支持的住宅或城堡布局。'],link_site:['开启详细管理','只为确认拥有或明确获准改造的地产建立据点。'],primary:['设主要住所','最多一处，也可不设，不改变开场。'],interior:['初始内部空间','预设主楼只建立一次，其余设施可自由勾选。'],region:['区域','从整体容量中划分区域。'],floor:['楼层','可为独立建筑配置实际楼层。'],room:['房间','房间仍是原独立设施的一条记录。'],add_recipe:['添加设施','图鉴及自造走相同的配置点与空间校验。'],custom_facility:['自造设施','特殊效果只作剧情裁定。'],included:['已含','不重复收费。'],extra_cost:['额外配置点','按实际开局配置点表计算，不换算金币。'],capacity:['空间占用','由实际布局容量确认。'],over_budget:['配置点不足','保留草稿，可调整或取消。'],locked:['锁定来源','原手填或收藏已锁定，不覆盖。'],free_mode:['自由配置','不以点数限制自定义开局。'],source_changed:['资产来源已变化','请重新选择原资产，避免误绑定。'],unlink:['取消据点关联','保留地产本身，只移除本次内部管理草稿。'],draft_only:['仅为创角草稿','确认启程并实际写入后生效。'],background_only:['背景约定','不自动创建人物、资金、军团、库存或定期收益。'],ready_at_start:['开局已落成','启程成功写入后可在原据点管理。'],no_recharge:['不重复收取工程金币','初始设施按配置点确认，不等待工期。'],not_here:['远方地产','抵达该地点后可执行现场互动。'],no_permission:['暂无改造许可','请根据实际权属填写，不因外观或类型擅自确权。'],preview:['预览配置','核对本次增加的资产、空间及配置点。'],ai_generate:['生成方案','仅在你主动请求时生成可选建议。'],ai_fill:['只补空白','保留已有手填数据。'],ai_rooms:['规划内部空间','只生成当前资产的布局建议。'],ai_polish:['润色描述','只修改明确选择的描述字段。'],accept_selected:['采纳所选','只把勾选结果加入当前编辑草稿；不写正式存档。'],discard_diff:['放弃建议','保留原手填草稿。']};
 function bg3P15UICopy(k,i=0){if(k==='no_recharge'&&i===1)return '开局已建成设施不再扣除冒险金币。仅玩家明确配置的个人资金或库存转入会改变保管地点；原随身财产不重复发放。';const m=globalThis.BG3DomainP15Copy??globalThis.BG3P15Copy??{};const v=(typeof bg3P15OfficialCopy!=='undefined'?bg3P15OfficialCopy.labels?.[k]:undefined)??m.labels?.[k]??m.ui?.[k];return Array.isArray(v)?v[i]??bg3P15UILabels[k]?.[i]??'':typeof v==='object'?(i?v.hint??v.description:v.name??v.title)??bg3P15UILabels[k]?.[i]??'':bg3P15UILabels[k]?.[i]??k;}
 function renderDomainP15(target,draft){
  const st=bg3P15UIState,doc=target.ownerDocument,win=doc.defaultView,C=bg3DomainOpeningCore(),clone=x=>x==null?x:JSON.parse(JSON.stringify(x)),obj=x=>!!x&&typeof x==='object',list=x=>Array.isArray(x)?x:obj(x)?Object.values(x):[],L=bg3P15UICopy;
@@ -15694,7 +15753,7 @@ function renderDomainP15(target,draft){
  const readSources=()=>bg3P15Sources(current(),catalog);
  const srcs=(()=>{try{return readSources()}catch(err){report(err.message,true);return []}})();
  const budget=buildBudget(draft,catalog),choices=draft.domainSelections??[],locked=(draft.locks??[]).includes('assetDrafts');
- const summary=e('div','p15-hero'),head=e('div');head.append(e('h2',null,'剑湾资产 · 家园与家产'),sub('模板、图鉴和原创资产共用同一编辑流程。开局资产不改变原序章地点。'));const chips=e('div','p15-summary');chips.append(badge(Number.isFinite(budget.remaining)?'剩余 '+budget.remaining+' 配置点':L('free_mode')),badge('已选资产 '+srcs.length+' 项'),badge('据点草稿 '+choices.length+' 处'));summary.append(head,chips);root.append(summary);
+ const summary=e('div','p15-hero'),head=e('div');head.append(e('h2',null,'剑湾资产 · 家园与家产'),sub(''));const chips=e('div','p15-summary');chips.append(badge(Number.isFinite(budget.remaining)?'剩余 '+budget.remaining+' 配置点':L('free_mode')),badge('已选资产 '+srcs.length+' 项'),badge('据点草稿 '+choices.length+' 处'));summary.append(head,chips);root.append(summary);
  const tabs=e('nav','p15-tabs');for(const [k,label] of [['selected',L('edit_existing')],['quick',L('quick')],['catalog',L('catalog')],['create',L('create')]])tabs.append(action('tab_'+k,label,()=>{st.tab=k;st.mobileDetail=false;if(k==='create'){if(!st.editor){openBlank();return;}st.mobileDetail=true;}rerender()},{pressed:st.tab===k,disabled:k==='create'&&locked}));root.append(tabs);
  const grid=e('div','p15-layout'),left=e('div','p15-list'),right=e('div','p15-detail');grid.dataset.mobileDetail=String(st.mobileDetail);grid.append(left,right);root.append(grid);
  const scrollTo=()=>{try{(win.requestAnimationFrame??(f=>f()))(()=>{left.scrollTop=st.listScroll;right.scrollTop=st.editorScroll;})}catch{}};scrollTo();
@@ -15709,7 +15768,7 @@ function renderDomainP15(target,draft){
  function sourceCard(row){const c=e('article','p15-asset-card');c.dataset.sourceKey=row.sourceKey;c.dataset.selected=String(st.editor?.sourceKey===row.sourceKey);const name=e('div','p15-asset-head');name.append(e('h4',null,row.row?.名称??row.asset?.name??'资产'),badge(row.choice?'已关联':'未关联'));c.append(name,e('small',null,[row.row?.归属,row.row?.所在地,row.row?.类型].filter(Boolean).join(' · ')),e('small',null,(Number.isFinite(row.cost)?row.cost+' 点 · ':'')+(row.source??'')));
   const b=action('edit_asset','查看与编辑',()=>{if(st.editor?.sourceKey===row.sourceKey){st.mobileDetail=true;rerender();return;}startEditor(bg3P15DraftFromSource(current(),catalog,row.sourceKey))});b.dataset.sourceKey=row.sourceKey;c.append(b);return c}
  function shownRows(){return srcs.filter(x=>st.filter==='all'||x.meta?.category===st.filter).filter(x=>!st.search||JSON.stringify([x.row?.名称,x.row?.所在地,x.row?.类型,x.meta?.actualType]).includes(st.search))}
- function renderSelected(){const sect=card('当前开局资产','同名资产也是独立记录。选中后在详情里确认关联和初始设施。');if(!srcs.length)sect.append(warn('尚无已选资产。可以保持白手起家，也可从模板、图鉴或自由创建开始。'));for(const row of srcs){const c=sourceCard(row);const v=choices.find(x=>x.sourceKey===row.sourceKey);if(v&&v.snapshot!==row.snapshot){c.append(warn(L('source_changed',1)),action('unlink_stale','仅取消失效关联',()=>update(bg3P15Unlink(current(),row.sourceKey)),{disabled:locked}));}sect.append(c)}
+ function renderSelected(){const sect=card('当前开局资产','');if(!srcs.length)sect.append(warn('尚无已选资产。可以保持白手起家，也可从模板、图鉴或自由创建开始。'));for(const row of srcs){const c=sourceCard(row);const v=choices.find(x=>x.sourceKey===row.sourceKey);if(v&&v.snapshot!==row.snapshot){c.append(warn(L('source_changed',1)),action('unlink_stale','仅取消失效关联',()=>update(bg3P15Unlink(current(),row.sourceKey)),{disabled:locked}));}sect.append(c)}
   const known=new Set(srcs.map(x=>x.sourceKey));for(const ch of choices.filter(x=>!known.has(x.sourceKey))){const c=card('失效关联待核对',L('source_changed',1));c.append(action('unlink_orphan','仅取消失效关联',()=>{update(bg3P15Unlink(current(),ch.sourceKey))}));sect.append(c)}
   sect.append(group(action('new_template',L('quick'),()=>setTabView('quick'),{disabled:locked}),action('new_catalog',L('catalog'),()=>setTabView('catalog'),{disabled:locked}),action('new_asset',L('create'),()=>openBlank(),{disabled:locked,primary:true})));left.append(sect)
  }
@@ -16076,7 +16135,7 @@ let bg14AssetTab='owned';let bg14AssetEditor=bg14AssetBlank(),bg14AssetEdit=-1,b
 function renderAssetsV14(target,draft){
  bg14OpeningStyle(target);if(bg3FaerunOpeningHas(draft)&&bg14AssetTab==='trial')bg14AssetTab='owned';
  bg14OpeningTabs(target,[['owned','资产配置'],...(!bg3FaerunOpeningHas(draft)?[['trial','第一幕门路']]:[]),['library','我的收藏']],bg14AssetTab,id=>{bg14AssetTab=id;render();});
- const explanation=bg14OpeningSection(target,'剑湾资产 · 传承与门路',bg3FaerunOpeningHas(draft)?'可选择深水城及周边六处新增资产或所有原有合法地产。':'第一幕随身门路免费任选一项，原有规则在实际地点、剧情与使用次数满足时生效。原创资产遵循所在地及归属，由 DM 裁定特殊行为，不凭空生成金币、援军或物资。');
+ const explanation=bg14OpeningSection(target,'开局资产与门路','按需配置开局房产、产业、随行班底或委任，不填也可直接跳过。');
  const budget=buildBudget(draft,catalog);explanation.append(make('strong',Number.isFinite(budget.remaining)?'当前剩余配置点 '+budget.remaining:'自由配置 · 不限点数'));
  if(!['trial','library'].includes(bg14AssetTab)){renderP3OpeningPanel(target,draft,catalog);renderP4OpeningPanel(target,draft,catalog);renderP5Open(target,draft,catalog);renderDomainP15(target,draft);return;}
  if(bg14AssetTab==='trial'){
@@ -17301,7 +17360,7 @@ function buildAiAssistMessages(draft, idea, action, catalog, options = {}) {
   if (action === 'create_relation') {
     return [{ role: 'system', content: catalog.aiAssist.systemPrompt }, { role: 'user', content: JSON.stringify({
       action,
-      任务要求: '仅生成 1 位远方家人或剑湾人际关系人物，绝不修改主角任何字段。',
+      任务要求: '仅生成 1 位家人与亲友或剑湾人际关系人物，绝不修改主角任何字段。',
       严格禁令: '仅返回下方模板中的 relation 对象，称谓与所在地必填，不输出解释文字。',
       玩家灵感: trimmedIdea || '请结合当前主角出身与背景，构思一位真实可信的剑湾亲友、导师或旧债主。',
       当前主角参考_只读: baseContext,
@@ -18836,7 +18895,7 @@ function renderGearV5(target, draft, edit = update, companion = false, gearOwner
   const rpgTab=companion?companionGearTab:gearTab;
   if(rpgTab!==0)renderGearSummaryBar(target, draft, gear, edit, companion);
   if(!companion){if(rpgTab===0){const training=make('details');training.className='loadout-preview';training.append(make('summary','查看武器、防具熟练来源'));gear13OpeningShowTraining(training,'gear13-opening-training',draft,catalog);target.append(training);}else gear13OpeningShowTraining(target,'gear13-opening-training',draft,catalog);}
-  const tabs = [[0,'装备与商城'],[1,'消耗品与工具'],[3,'传统自定义工坊']];
+  const tabs = [[0,'装备与商城'],[1,'消耗品与工具'],[3,'自定义装备']];
   const activeTab = companion ? companionGearTab : gearTab;
   subTabs(target, tabs, activeTab, tab => {
     if (companion) companionGearTab = tab; else gearTab = tab;
@@ -18857,7 +18916,8 @@ function renderGearV5(target, draft, edit = update, companion = false, gearOwner
     for(const [index,item] of draft.customGear.entries())if(item.kind==='asset'){
       const row=entryCard(target,{title:item.name,detail:[item.type,item.location,item.status,item.summary].filter(Boolean)});row.append(button('移除',()=>edit({customGear:draft.customGear.filter((_,i)=>i!==index)})));
     }
-    staged(target, '普通自定义道具', '添加物件', 'gear',
+    const miscFold=make('details');miscFold.className='rc1-fold';miscFold.append(make('summary','＋ 添加随身小物 / 纪念品'));target.append(miscFold);
+    staged(miscFold, '随身小物', '加入行囊', 'gear',
       { name:'名称', kind:'记录到', type:'资产类型', rarity:'稀有度', cost:'预算消耗', location:'所在地', status:'状态', summary:'备注' },
       value => edit({ customGear:[...draft.customGear, {...value,equipmentType:''}] }),
       { initial: { name:'', kind:'item', equipmentType:'', type:'自定义', rarity:'common', cost:0, location:'', status:'', summary:'' },
@@ -19008,7 +19068,7 @@ function renderRelationsV5(target, draft) {
   subTabs(target, [
     ['companion','原创冒险伙伴'],
     ...(!bg3FaerunOpeningHas(draft)?[['dark_urge', draft.darkUrgeCompanion.enabled ? '官方默认邪念（已启用）' : '官方默认邪念']]:[]),
-    ['relation','远方家人与剑湾人际'],
+    ['relation','家人与人际关系'],
   ], peopleTab, tab => { peopleTab = tab; render(); });
   if (peopleTab === 'dark_urge') {
     renderDarkUrgeCompanionTab(target, draft);
@@ -19023,14 +19083,14 @@ function renderRelationsV5(target, draft) {
   const config = catalog.relationsConfig;
   const field = 'relations';
   const members = draft[field];
-  target.append(make('h3',config.title),make('p',config.subtitle));
+  target.append(make('h3','家人与人际关系'),make('p','记录主角的家人、师长、挚友、恋人、宿敌或熟人；所在地可自由填写，既可同住身旁，也可身处他城。'));
   if (members.length < config.maxCount && editingPerson < 0) {
     renderInlineAi(target, {
       id: 'inline-ai-relation',
-      title: 'AI 捏一位家人 / 剑湾人际',
-      hint: '输入人物身份或羁绊点子，直接生成一位带地点、近况与秘密的剑湾关系人物。',
-      placeholder: '例：在博德之门上城区打点商行的严厉姐姐，暗中替主角隐瞒旧账…',
-      actions: [{ id: 'create_relation', label: '✦ 生成家人 / 剑湾人际' }],
+      title: 'AI 捏一位家人或熟人',
+      hint: '输入一句身份或关系灵感，直接生成带所在地、近况与羁绊的人物档案。',
+      placeholder: '例：同住在深水城北区联排宅的姐姐，在贸易区经营一家香料铺…',
+      actions: [{ id: 'create_relation', label: '✦ 生成人物' }],
     });
   }
   for (const [index, person] of members.entries()) {
@@ -19051,7 +19111,8 @@ function renderRelationsV5(target, draft) {
     status:'当前处境', attitudeTier:'态度阶位', voice:'说话口吻', bond:'过往羁绊', secret:'隐藏秘密', secretHidden:'将秘密标记为主角未知',
     worldbookMode:'世界书写入' };
   const person = peopleDraft(kind,catalog);
-  const form = staged(target, editingPerson < 0 ? '新增档案' : '编辑档案', editingPerson < 0 ? '添加' : '保存修改',
+  const relFold=make('details');relFold.className='rc1-fold';relFold.open=editingPerson>=0;relFold.append(make('summary',editingPerson<0?'＋ 手动填写人物档案':'正在编辑人物档案'));target.append(relFold);
+  const form = staged(relFold, editingPerson < 0 ? '新增档案' : '编辑档案', editingPerson < 0 ? '添加' : '保存修改',
     kind, fields, value => {
       const list = [...members];
       if (editingPerson < 0) list.push(value); else list[editingPerson] = value;
@@ -20919,7 +20980,7 @@ function renderOverview(id = 'overview') {
     ['起始金币', String(draft.gold) + ' GP'],
     ['额外财富',(draft.wealthRows??[]).map(x=>x.type+' · '+x.name+' ×'+x.qty+' '+x.unit+(x.location?' @'+x.location:'')).join('；')],
     ['配置预算', Number.isFinite(remaining) ? '剩余 ' + remaining + ' 点' : '自由无限制'],
-    ['远方家人与剑湾人际', draft.relations],
+    ['家人与人际关系', draft.relations],
     ['起点', [scene?.title, scene?.id === 'custom_start' ? draft.place : ''].filter(Boolean).join(' · ')],
     ['原作同伴', draft.companions.join('、')],
     ['官方默认邪念', draft.darkUrgeCompanion.enabled && draft.mode !== '自建邪念' ? [resolveDarkUrgeCompanion(draft, catalog)] : []],
@@ -20934,11 +20995,11 @@ function renderOverview(id = 'overview') {
         box.append(make('small', key), make('b', String(score)), make('small', signed(abilityModifier(score))));
         data.append(box);
       }
-    } else if (label === '原创同伴' || label === '远方家人与剑湾人际' || label === '官方默认邪念') {
+    } else if (label === '原创同伴' || label === '家人与人际关系' || label === '官方默认邪念') {
       data.className = 'paper-people';
       for (const person of value) {
         const item = make('div');
-        const icon = label === '远方家人与剑湾人际' ? createThemeIcon(person.category) : createClassIcon(person.className);
+        const icon = label === '家人与人际关系' ? createThemeIcon(person.category) : createClassIcon(person.className);
         const source = cleanPortrait(person.avatarDataUrl) || (person.isOfficial ? officialDarkUrgePortrait() : '');
         item.append(portraitFrame(source, icon), make('span', person.name + (person.isDarkUrge ? ' · 邪念' : '')));
         data.append(item);
