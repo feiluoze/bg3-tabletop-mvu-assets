@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.4.1-cdn.20",
-  "componentsPath": "updater/releases/v1.4.1-cdn.20/components.json",
-  "componentsSha256": "3feeed2e8a81daab5727e876f3398366e4b008c89e3ef6b06c1845306a2cc4fb",
+  "release": "v1.5.0-cdn.1",
+  "componentsPath": "updater/releases/v1.5.0-cdn.1/components.json",
+  "componentsSha256": "cfcb1fe62292dfff26c3459fc2f145e9ed0657ba0d504b894722dc981f9dbc98",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -152,7 +152,11 @@
     "v1.4.1-cdn.20": {
       "componentsPath": "updater/releases/v1.4.1-cdn.20/components.json",
       "componentsSha256": "3feeed2e8a81daab5727e876f3398366e4b008c89e3ef6b06c1845306a2cc4fb"
+    },
+    "v1.5.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.1/components.json",
+      "componentsSha256": "cfcb1fe62292dfff26c3459fc2f145e9ed0657ba0d504b894722dc981f9dbc98"
     }
   },
-  "summary": "万虫母巢 V3 正式开放：三巢、三种身体、独立族人、生命印记与分躯战斗，42张配套美术；凡人传奇兼容母巢转途。"
+  "summary": "剑湾手札 1.5.0：费伦自由冒险、高等级开局、据点与领地经营、深水城、九张中文版地图，以及九条神话道途兼容。"
 }

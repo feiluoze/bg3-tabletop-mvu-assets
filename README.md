@@ -1,10 +1,9 @@
-# 博德之门3 · v1.4.1-cdn.20
+# 剑湾手札 · v1.5.0-cdn.1
 
-万虫母巢 V3 正式开放：三巢、三种身体、独立眷属、进化基因、生命印记、分躯虫潮及繁殖巢；42 张美术资源，种源天赋不绑定头像。同时更新凡人传奇的母巢转途兼容。
+博德之门3 MVU 同人角色卡：费伦自由冒险、高等级开局、据点、势力及领地经营、深水城、九幅中文图志、九条神话道途。
 
-- 老玩家：D20 冒险终端 → 热更新 → 备份并更新，刷新后进入拓展工坊，检查更新并安装万虫母巢。
-- 新玩家：直接导入下方 PNG。
+- 旧玩家：备份聊天后，在 D20 冒险终端 → 热更新 → 备份并更新，刷新酒馆。保留角色名、独立世界书、旧档及既有 Mod。
+- 新玩家：[完整 PNG](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.5.0-cdn.1/player/bg3-tabletop-mvu-v1.5.0-cdn.1.png) · [主世界书](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.5.0-cdn.1/updater/releases/v1.5.0-cdn.1/worldbook-bundle.json)。
+- [更新器恢复组件](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.5.0-cdn.1/updater/releases/v1.5.0-cdn.1/BG3-D20-recovery.json) · [更新器源码](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.5.0-cdn.1/updater/releases/v1.5.0-cdn.1/BG3-D20-recovery.js)。
 
-[完整角色卡](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.20/player/bg3-tabletop-mvu-v1.4.1-cdn.20.png) · [备用 CDN](https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.4.1-cdn.20/player/bg3-tabletop-mvu-v1.4.1-cdn.20.png) · [旧版热更新恢复包](https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.4.1-cdn.17/updater/releases/v1.4.1-cdn.17/BG3-cdn.16-updater-recovery.zip)
-
-同人作品，并非 Larian 或 Wizards of the Coast 官方产品。
+非商业同人项目；底图及资料作者署名、来源见 atlas/来源.md，作者确认已经取得转载授权。真实大模型连续游玩仍待玩家验收。
