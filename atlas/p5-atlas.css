@@ -1075,3 +1075,17 @@ small, .hint, .muted { font-size: 13.5px; color: var(--wd41-muted); }
     font-size: 14px !important;
   }
 }
+
+.nw-atlas-panel,.nw-atlas-categories {margin:4px 0 10px;padding:8px;background:linear-gradient(150deg,#20282b,#192126);border:1px solid #8a755344;border-radius:9px}
+.nw-title{font-family:"Noto Serif SC","Songti SC",serif;font-size:14px;color:#f0d79f;margin:0 0 7px}
+.nw-chip-grid{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
+.nw-chip-grid .nw-chip,.nw-return-host .nw-chip{white-space:normal;min-height:34px;padding:5px 8px;font-size:12px;border:1px solid #8a755376;border-radius:6px;color:#e8d8b7;background:#263032}
+.nw-chip.is-active,.nw-chip:hover{background:#4b4533;color:#ffe7aa;border-color:#ccae71}
+.nw-loc-label{display:block;font-size:11px;color:#a6b7bb;margin:6px 0 3px}
+.nw-nav{padding-bottom:5px;border-bottom:1px solid #a28c6344}
+.nw-return-host{margin:4px 0}
+.nw-mood{margin:6px 0}.nw-mood img{display:block;width:100%;max-height:110px;object-fit:cover;border-radius:6px}.nw-mood figcaption{font-size:11px;text-align:right;color:#a9b2af}
+@media(max-width:780px){.nw-atlas-panel,.nw-atlas-categories{padding:6px;margin:3px 0 7px}.nw-chip-grid .nw-chip,.nw-return-host .nw-chip{min-height:38px;font-size:12px;padding:5px 7px}.nw-mood img{max-height:84px}}
+
+/* Keep Leaflet controls/credits behind the open NW detail drawer, not over its text. Credits remain visible on the map when the drawer closes. */
+#wd4-place-drawer:has([data-nw-favorite]){z-index:1100}

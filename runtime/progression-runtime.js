@@ -1,3 +1,352 @@
+(function(root){
+'use strict';
+const catalog={angel:['celestial_ascendant','天界飞升者','保护、责任、审判及慈悲间的张力'],infernal:['infernal_pactlord','地狱契约主','契约、秩序、债务与控制欲'],death:['immortal_lich','终焉之主','生死边界、失落、灵魂秩序与距离感'],trickster:['trickster','诡计大师','好奇心、戏谑、概率与规则漏洞'],dragon:['true_dragon_incarnation','真龙化身','尊严、领地、龙类感官及传承'],wilderness:['primal_wilds','原初荒野','季节、生态、自由、古老礼节与自然本能'],abyss:['lord_of_the_abyss','深渊魔君','欲望、占有、冲突、支配与自由'],legendary:['legendary_mortal','凡人传奇','技艺、意志、凡人坚持与自我超越'],hive:['endless_hive','万虫母巢','群体感知、个体边界、共生与独立意愿']};
+const byPath=Object.fromEntries(Object.entries(catalog).map(([k,v])=>[v[0],k]));
+const kinds={experience:'冒险经历',self:'自身突破',heritage:'血脉传承',relic:'遗物或力量残留',planar:'位面共鸣',grant:'外来授予',custom:'自定来历'};
+const privateMark=new WeakMap();
+function record(state){const raw=state?.拓展?.神话道途;return raw?.v11??raw;}
+function active(state,opts={}){const raw=record(state),m=raw?.mythic,owner=byPath[m?.path_id];if(!owner||m.enabled!==true||!Number.isInteger(m.mr)||m.mr<1||m.mr>5||(m.legend_renounced===true&&owner!=='legendary'))return null;if(opts.installedOwner!==owner)return null;return {raw,m,owner,data:catalog[owner]};}
+function pending(state,opts={}){const a=active(state,opts),o=a?.m?.origin;return !!(a&&!opts.extra&&!opts.localCombat&&!opts.pendingCheck&&o&&o.onset==='now'&&!o.waitForPrism&&!o.pending&&!o.revealedAt);}
+function safe(x,max=480){return typeof x==='string'?x.replace(/[<>{}\[\]\r\n]/g,' ').trim().slice(0,max):'';}
+function signature(o){return JSON.stringify([o?.kind,o?.account,o?.certainty,o?.trigger,o?.sourceRef,o?.onset,o?.revealedAt]);}
+const contexts={angel:/救人|庇护|无辜|誓言|审判|求救/u,infernal:/签约|条款|契约|赎俘|筹码|谈判|债务/u,death:/守灵|亡者|遗骸|魂魄|灵魂|安葬|葬礼/u,trickster:/骗局|假身份|恶作剧|戏弄|打赌|赌博|漏洞/u,dragon:/护住|领地|龙巢|龙翼|火场|财产归属|龙种/u,wilderness:/林地|自然|季节|生态|树木|妖精|动物|森林/u,abyss:/奴役|征服|战败|羞辱|挣脱枷锁|深渊/u,legendary:/苦练|挑战|壮举|钻研|技艺|突破|救人/u,hive:/虫群|共生|眷属|虫巢|分躯|群体|寄生/u}; function relevant(a,input){const q=String(input??'');return q.includes(a.data[1])||/道途|神话|觉醒|共鸣|来历|显形|导师|裂痕|神迹|转途|晋升/u.test(q)||contexts[a.owner]?.test(q);}
+function prompt(state,input,opts={}){const a=active(state,opts);if(!a||opts.extra||opts.localCombat||opts.pendingCheck)return '';const o=a.m.origin,now=pending(state,opts);if(!now&&!relevant(a,input))return '';const rank=a.m.mr===1?'一项与当前行动有关的身体感觉、直觉或微妙变化':a.m.mr<=3?'在真实抉择中偶尔自然呈现逐渐形成的倾向':'让已公开的变化在真实行为、组织、领地和长期关系中体现影响与后果';
+const parts=['【当前道途·叙事边界】'+a.data[1]+' MR'+a.m.mr+'。当情境相关时，可体现'+a.data[2]+'；'+rank+'，不替玩家作行动或阵营选择，不制造永久身体变化、任务、奖励、法术或额外能力；抵抗本能的阻力按原模块裂痕判据和真实关系继续，不擅扣资源。旁人仅按实际所见、可靠转述、实际探查及已建立关系反应，不自动知晓道途、来历或未披露秘密。'];
+if(a.owner==='legendary')parts.push('直接进入可源自凡人的技艺与意志，不要求神性；正式转入者只保留已经发生的原道途历史，不继续演绎旧道途影响。');
+if(o&&kinds[o.kind]&&!o.waitForPrism&&!o.pending){const account=safe(o.account),trigger=safe(o.trigger,180);parts.push('来历类别：'+kinds[o.kind]+'。'+(o.certainty==='confirmed'?(account?'已确认档案：'+account:'无已确认具体经过。'):o.certainty==='claimed'?(account?'玩家自述/尚未证实：'+account:'未证实来历。'):'具体来历未知，勿擅自确定。')+(trigger?'已登记的触发线索：'+trigger+'。':''));}else parts.push('未记录明确来历；不要据当前战役、装备、种族或能力反推过去，更不要补造往事。');
+if(now)parts.push('这是玩家确认后的首次正常叙事呈现。结合当前真实环境和已登记来历，简短表现刚发生的变化，再将行动交还玩家。不要重写此前楼层、回到原作必经剧情、召来指定NPC、建立新事实或改动变量。');
+else parts.push('已有身份只在相关场景延续；不要重演觉醒、补发经历或每轮重复异象。');
+return parts.join('\n');}
+const pairs=[
+['星界海陨落神祇的无主神性，在星界棱镜抵御夺心魔主脑灵能时被唤醒并融入宿主灵魂。无名火花不含预设神职、阵营或意识；不靠棱镜维系，也不因清除蝌蚪消失。玩家确认实际道途选择，未有行动不得代选。','道途来历独立于当下权柄，以玩家已确认的真实档案为准；没有可靠记录则未知。保留既成历史，不把某种来历当作普遍前提。选择、觉醒与晋升由玩家和宿主确认。'],
+['无名火花与天堂山产生联系。','天界道途力量与天堂山产生联系，来历仍以档案为准。'],
+['无名火花使主角在巴托九层地狱既有统治体系之外获得独立力量，并非受某位大魔鬼支配。','地狱契约主的道途权柄独立于巴托九层地狱既有统治体系，不因来历自动成立从属契约。'],
+['苍白之河是无名火花形成的死亡之力，以河流的形象显现。','苍白之河是终焉之主道途的死亡之力，以河流形象显现。'],
+['星界棱镜中的无名神性火花与混沌海纯粹混乱潜能共鸣，使主角逐渐获得','诡计大师道途逐渐与混沌海纯粹混乱潜能共鸣，获得'],
+['星界棱镜的无主火花撕开无主深渊领土。火花属于玩家，格拉兹特无法收回。','深渊魔君具有独立的道途权柄，格拉兹特无法收回；领地以实际解锁与登记状态为准。'],
+['凡人传奇以拒绝无名火花或粉碎火花进入。','凡人传奇可直接由技艺与意志进入，或按既有合法转途规则舍弃旧道途；直接进入不要求神性。'],
+['凡人传奇拒绝或粉碎星界火花提供的未来，决定自己会成为什么。','凡人传奇由凡人的技艺与意志决定自己会成为什么，直接进入不要求曾有超凡力量。'],
+['【粉碎火花】转入凡人传奇前','【合法转途】转入凡人传奇前'],
+['【粉碎火花退出规则】','【合法转途退出规则】'],
+['可选择粉碎火花转入独立道路','可选择舍弃原道途转入独立道路'],
+['粉碎火花转入','舍弃原道途转入'],
+['主角在营地入睡或非战斗静息片刻，星界棱镜发出细微共鸣时。','主角实际接触该已登记事件所需条件且玩家未搁置时。'],
+['当前等级已满足；仅在自然剧情实际共鸣后由 DM 将 /拓展/神话道途/mythic/ascension_ready 置 true，玩家确认才晋升。','等级已满足；真实冒险进度由宿主已有成长系统确认，玩家确认晋升。模型不得写晋升就绪。'],
+['仅当最低普通等级满足且自然剧情中的实际共鸣已发生，可用最小 JSONPatch 把 /拓展/神话道途/mythic/ascension_ready 置 true（玩家在面板确认后才晋升）。','真实冒险可按已有成长系统提交事实候选；模型不得直接写晋升就绪、道途、阶位或来历。宿主核定后由玩家确认晋升。'],
+['真实自然共鸣且等级达下一门槛时，仅可按既有规则提出 ascension_ready；','真实冒险可提出成长事实候选，不得写晋升就绪；'],
+['等级已达下一阶门槛；真实冒险进度满足后按本体置 ascension_ready，玩家确认晋升。','等级已达下一阶门槛；成长系统核定真实冒险进度，玩家确认晋升。'],
+['本体等级门槛 MR Ⅰ/Ⅱ/Ⅲ/Ⅳ/Ⅴ 为3/7/11/15/18。最低等级与自然冒险进度实际成立时，仅可写 /拓展/神话道途/mythic/ascension_ready=true，待玩家确认。','MRⅠ由玩家确认开启；以后等级门槛及真实进度由本体现有成长系统核定，模型不得写晋升就绪。'],
+['等级达到下一阶门槛，按本体真实冒险就绪规则更新 ascension_ready，玩家确认后才晋升。','后续晋升由本体成长系统核定真实冒险进度，玩家确认后才晋升；模型不写晋升就绪。'],
+['真实冒险共鸣后设置晋升就绪，玩家确认才晋升。','真实冒险进度由宿主成长系统核定，玩家确认才晋升。'],
+['等级门槛 3/7/11/15/18，自然共鸣后只置 mythic.ascension_ready=true，由玩家确认晋升。','MRⅠ由玩家确认开启，后续沿用本体成长门槛与实际进度，不由模型直接写入就绪或阶位。'],
+['当前普通等级已满足下一神话阶位；仅当自然冒险条件实际成立后将 /拓展/神话道途/mythic/ascension_ready 置 true，玩家确认后晋升。','当前等级已满足下一阶；真实冒险进度由已有成长系统核定，玩家确认后晋升。'],
+['仅当角色等级与真实冒险进度满足时设置 /拓展/神话道途/mythic/ascension_ready 为 true，玩家确认才晋升。','仅由本体成长系统核定等级与实际冒险进度，玩家确认才晋升。'],
+['MR 0–Ⅳ 按 3/7/11/15/18 级与自然冒险进度将 mythic.ascension_ready 置 true（转入者 legend_renounced 为真仍可在凡人传奇内晋升），仅由玩家确认写阶位。','MRⅠ由玩家确认开启，后续沿用本体成长规则（合法转入者仍可晋升）；模型不写就绪或阶位。'],
+['MR Ⅰ（3级/3 MP）','MR Ⅰ（玩家确认开启/3 MP）'],
+['MR Ⅰ–Ⅴ：Lv.3/7/11/15/18','MRⅠ由玩家确认开启，随后Lv.7/11/15/18'],
+['仅自然剧情已实际共鸣且等级满足时，依通用协议提出晋升就绪','依本体现有成长系统提交真实冒险事实候选'],
+['可用最小 JSONPatch 更新 /拓展/神话道途/mythic/mp_current 与对应道途的休整锁字段。','只描述实际已发生的消耗并提交既有宿主结算事实，模型不得直接写 MP、使用次数或休整锁。'],
+['用最小 JSONPatch 更新 /拓展/神话道途/mythic/mp_current 与 /拓展/神话道途/path_state/immortal_lich（含 soul_registry 排他登记）。','按宿主已有规则提交真实效果及灵魂归属候选，排他登记由现有事务核对；模型不得直接写 MP、资源或未确认的权柄结果。'],
+['可用最小 JSONPatch 更新 /拓展/神话道途/mythic/mp_current、/拓展/神话道途/path_state/trickster 与 /拓展/神话道途/combat_state/trickster。','以既有事务提交真实窃取、来客、关系及交易事实，结算权归宿主；模型不得直接写 MP、战斗资源或未经确认的效果。'],
+['影心关心私密记忆，阿斯代伦可能问共生者能否拒绝命令，卡菈克会追问散热能维持多久，莱埃泽尔会检查通往主脑的通路，盖尔区分借来的形态与掌握的魔法，哈尔辛关心放生对生态的影响，君主可试探或合作，守墓人可追问重塑者与死者的连续性。按实际在场、关系和已知信息选用，不预设态度或好感。','实际在场且确有知情依据的人，可依各自关系关心私密记忆、独立意愿、生态影响或重塑的连续性；不召来未遇人物，不预设态度或好感。']
+];
+function sanitize(content){let c=String(content??'');for(const [a,b] of pairs)c=c.split(a).join(b);return c.replace(/<%[\s\S]*?%>/gu,block=>block.includes('/*bg3-orig-v11*/')?block:block.replace(/\b(?:__bg3ModStat|stat|__infStat|__deathStat|__tkStat|f|__legendStat|s)\?\.拓展\?\.神话道途(?=[.\s;,\)\]\?:]|$)/gu,x=>'(/*bg3-orig-v11*/'+x+'?.v11??'+x+')'));}
+function sceneText(state){const sc=state?.世界与场景??{};return String(sc.当前区域??'')+' '+String(sc.当前地点??'');}
+function present(state,name){const loc=String(state?.世界与场景?.当前地点??''),camp=/营地|庆功宴/u.test(loc);const member=Object.entries(state?.同伴档案??{}).find(([k,v])=>[k,v?.名称,v?.姓名].includes(name))?.[1];if(member&&!/阵亡|死亡|已死/u.test(String(member.状态??''))&&(member.位置==='在队'||(camp&&member.位置==='营地')))return true;if([state?.主角?.名称,state?.主角?.姓名,state?.主角?.起源].includes(name))return false;const y=state?.人际与家人?.[name];if(y&&loc&&y.所在地===loc&&!/死亡|阵亡|离场|失踪|囚禁/u.test(y.当前状态??''))return true;return !!(state?.当前遭遇?.战斗中&&state.当前遭遇.参战单位?.some(u=>u.名称===name&&u.生命值?.当前>0));}
+function sanitizeScene(content,owner,uid,state){let c=sanitize(content);const raw=record(state),scene=sceneText(state);
+if(owner==='death'&&uid===4){let n=0;const rules={'米尔寇':()=>present(state,'凯瑟里克')||present(state,'米尔寇')||/米尔寇的神殿|凯瑟里克的战场/u.test(scene),'巴尔':()=>present(state,'巴尔')||/巴尔神殿|谋杀裁判所/u.test(scene),'班恩':()=>present(state,'班恩')||present(state,'戈塔什'),'阿斯代伦与衍体':()=>present(state,'阿斯代伦')&&/卡扎多尔|衍体囚牢|吸血鬼宫殿/u.test(scene),'卡菈克':()=>present(state,'卡菈克')};for(const [name,test] of Object.entries(rules)){const pattern=new RegExp('^- '+name+'：[^\\n<]*','mu');if(test())n++;else c=c.replace(pattern,'');}if(!n)c=c.replace('【主线条件分支（仅当现场实际出现对应对象时生效，不得提前剧透）】','');}
+if(owner==='wilderness'&&uid===5&&!present(state,'哈尔辛'))c=c.replace('哈尔辛若在场且知情，可质疑强移生态的实际影响；不强插人物。','');
+if(owner==='legendary'){
+const ls=raw?.path_state?.legendary_mortal,old=raw?.mythic?.origin?.previous?.path??(ls?.origin==='shattered'?ls.former_path_id:null);
+const transition={'celestial_ascendant':'已救活者仍活，仅撤销原道途授予的羽翼及相关能力。','infernal_pactlord':'仅失去旧道途执行权，独立有效契约与已成立事实保留。','immortal_lich':'沿实际旧分支退出，已获释亡魂不再受缚；独立人格副官自择去留，仅逆转原道途导致的不死化。','trickster':'失去继续改写规则的能力，已发生的事实和熟人关系保留。','true_dragon_incarnation':'仅撤销原道途授予的龙类能力，既成事实和独立关系保留。','primal_wilds':'依原模块结算退出，独立伙伴、实际事实及关系保留。','lord_of_the_abyss':'依原模块清算旧领地、形态与权能，已发生交易及独立人物保留。','endless_hive':'依原模块退出，同伴独立意愿与既成事实保留。'};
+c=c.replace(/^【合法转途退出规则】[^\n<]*/mu,old&&transition[old]?'【既往合法转途】'+transition[old]:'');
+c=c.split('盖尔可能想复现一个法术，莱埃泽尔可能要求再打一遍，威尔可能先问这种本领能不能教给别人。').join(['盖尔','莱埃泽尔','威尔'].filter(n=>present(state,n)).map(n=>({盖尔:'盖尔可能想复现一个法术。',莱埃泽尔:'莱埃泽尔可能要求再打一遍。',威尔:'威尔可能先问这种本领能不能教给别人。'}[n])).join(''));
+if(!present(state,'守墓人'))c=c.split('守墓人沿用简中语气，自称吾、称玩家汝。').join('');}
+return c;}
+const ownedName=/^BG3工坊_bg3-(angel|infernal|death|trickster|dragon|wilderness|abyss|legendary|hive)_\d{1,5}\.\d{1,5}\.\d{1,5}_[0-9a-f-]{12}$/i;
+function routeLore(lores,book,state,input,opts={}){const raw=record(state),owner=byPath[raw?.mythic?.path_id];const allowed=(Array.isArray(opts.books)?opts.books:[]).find(b=>b.owner===owner&&b.active===true);const o={...opts,installedOwner:allowed?.owner};const a=active(state,o),note=prompt(state,input,o);let used=false;const localCampaign=['序章','第一幕','第二幕','第三幕','终局','尾声'].includes(String(state?.世界与场景?.章节??''));
+for(const key of ['characterLore','globalLore','chatLore','personaLore']){const list=lores?.[key];if(!Array.isArray(list))continue;for(let i=0;i<list.length;i++){const row=list[i];const match=ownedName.exec(String(row?.world??''));if(match){if(!a||row.world!==allowed.name||match[1]!==owner){list[i]={...row,disable:true,constant:false,content:''};continue;}if((opts.extra||opts.localCombat||opts.pendingCheck)&&!/台账|记账|更新协议|唯一记账|当前状态|当前能力|装配|已解锁战斗规则|战斗、十九魔相|裂痕规则/u.test(String(row.comment??row.name??''))){list[i]={...row,disable:true,constant:false,content:''};continue;}
+if(owner==='abyss'&&Number(row.uid)===6&&(!localCampaign||!(/林地|月出之塔|幽影|希望之邸|巴尔神殿/u.test(sceneText(state))||['弗林德','铲子','巴尔','拉斐尔'].some(x=>present(state,x))))){list[i]={...row,disable:true,constant:false,content:''};continue;}
+list[i]={...row,content:sanitizeScene(row.content,owner,Number(row.uid),state)};continue;}
+if(note&&!used&&row?.world===book&&Number(row.uid)===1001&&row.disable!==true&&typeof row.content==='string'){list[i]={...row,content:row.content+'\n'+note};used=true;}
+}}
+if(used&&pending(state,o)&&opts.player&&typeof opts.player==='object'&&opts.chat){privateMark.set(opts.player,{chat:opts.chat,preFloor:opts.preFloor,preSwipe:opts.preSwipe,origin:signature(raw?.mythic?.origin),path:raw?.mythic?.path_id});}return used;}
+function wasRequested(state,{player,chat,preFloor,preSwipe}={}){const mark=player&&privateMark.get(player),m=record(state)?.mythic;return !!(mark&&mark.chat===chat&&mark.preFloor===preFloor&&mark.preSwipe===preSwipe&&mark.origin===signature(m?.origin)&&mark.path===m?.path_id);}
+root.BG3MythicNarrative=Object.freeze({prompt,pending,routeLore,wasRequested,sanitize});
+})(globalThis);
+
+/* P6 mythic-origin: one optional origin record inside existing mythic truth; no new rank or resource. */
+;(function(root){'use strict';
+const own=(v,k)=>Object.hasOwn(v??{},k),obj=v=>v&&typeof v==='object'&&!Array.isArray(v),C=v=>JSON.parse(JSON.stringify(v));
+const KINDS=['experience','self','heritage','relic','planar','grant','custom'],CERT=['unknown','claimed','confirmed'],ONSETS=['now','prior'];
+const OWNER_PATH={angel:'celestial_ascendant',infernal:'infernal_pactlord',trickster:'trickster',death:'immortal_lich',legendary:'legendary_mortal',wilderness:'primal_wilds',dragon:'true_dragon_incarnation',abyss:'lord_of_the_abyss',hive:'endless_hive'};
+const oktext=(s,n)=>typeof s==='string'&&s.length<=n&&!/[<>\u0000-\u001f\u007f]/u.test(s);
+const txt=(s,n)=>{if(s===undefined||s===null)return '';if(typeof s!=='string'||s.length>n||/[<>\u0000-\u001f\u007f]/u.test(s))throw Error('来历文字存在非法字符或过长。');return s.trim();};
+const validReceipt=x=>x===null||typeof x==='string'&&x.length<=160&&x.length>0&&/^[a-zA-Z0-9_.:-]+$/u.test(x);
+const priorOK=p=>obj(p)&&Object.keys(p).length===7&&['path','kind','account','certainty','trigger','sourceRef','summary'].every(k=>own(p,k))&&Object.values(OWNER_PATH).includes(p.path)&&KINDS.includes(p.kind)&&oktext(p.account,600)&&CERT.includes(p.certainty)&&oktext(p.trigger,360)&&oktext(p.sourceRef,180)&&oktext(p.summary,360);
+const choicesOK=p=>obj(p)&&own(OWNER_PATH,p.owner)&&p.rank===1&&Object.keys(p).every(k=>['owner','rank','route','branch','season1','season2'].includes(k))&&Object.entries(p).filter(([k])=>k!=='rank').every(([k,v])=>oktext(v,64))&&((p.owner==='angel'&&['salvation','retribution'].includes(p.route)&&Object.keys(p).length===3)||(p.owner==='dragon'&&['platinum','chromatic','ruby'].includes(p.route)&&Object.keys(p).length===3)||(p.owner==='death'&&['soul_shepherd','skeleton_king'].includes(p.branch)&&Object.keys(p).length===3)||(p.owner==='hive'&&['sanctified','devouring','psionic'].includes(p.branch)&&Object.keys(p).length===3)||(p.owner==='wilderness'&&['spring','summer','autumn','winter'].includes(p.season1)&&['spring','summer','autumn','winter'].includes(p.season2)&&p.season1!==p.season2&&Object.keys(p).length===4)||(['infernal','trickster','legendary','abyss'].includes(p.owner)&&Object.keys(p).length===2));
+function validate(o){
+ return obj(o)&&Object.keys(o).every(k=>['kind','account','certainty','trigger','sourceRef','onset','revealedAt','pending','previous'].includes(k))&&['kind','account','certainty','trigger','sourceRef','onset','revealedAt'].every(k=>own(o,k))&&KINDS.includes(o.kind)&&oktext(o.account,600)&&CERT.includes(o.certainty)&&oktext(o.trigger,360)&&oktext(o.sourceRef,180)&&ONSETS.includes(o.onset)&&validReceipt(o.revealedAt)&&(!own(o,'pending')||choicesOK(o.pending)&&o.kind==='relic'&&o.onset==='now'&&o.revealedAt===null&&o.certainty!=='confirmed')&&(!own(o,'previous')||priorOK(o.previous));
+}
+function rawRecord(s){const raw=s?.拓展?.神话道途,q=raw?.v11??raw,m=q?.mythic??{};return {raw,q,m,path:m.path_id,mr:Number(m.mr??0)};}
+function validateRaw(raw){const r=raw?.v11??raw,m=r?.mythic;if(!own(m,'origin'))return true;const o=m.origin;return validate(o)&&(!o.pending||(!m.path_id&&Number(m.mr??0)===0&&!m.enabled));}
+function rawOrigin(s){const r=rawRecord(s);return validate(r.m.origin)?r.m.origin:null;}
+function campaign(s){return s?.拓展?.费伦自由纪?.mode!=='faerun_free'&&s?.世界与场景?.章节!=='自由冒险';}
+function prismEvidence(s){
+ if(!campaign(s))return false;
+ const flags=s?.任务与剧情标记?.关键抉择??{};
+ return ['星界棱镜过载','星界棱镜·过载','神话起源·星界棱镜过载'].some(k=>['已确认','已发生','confirmed'].includes(flags[k]));
+}
+function legacyOrigin(s){
+ const r=rawRecord(s);if(!r.path||r.mr<1)return null;
+ const proven=prismEvidence(s)&&r.path!==OWNER_PATH.legendary;
+ return {kind:proven?'relic':'experience',account:proven?'旧档已确认星界棱镜过载。':'',certainty:proven?'confirmed':'unknown',trigger:'',sourceRef:'',onset:'prior',revealedAt:null};
+}
+function read(s){return rawOrigin(s)??legacyOrigin(s);}
+function write(s,o){
+ if(o!==null&&!validate(o))throw Error('神话来历结构不合法。');
+ const {raw,q,m}=rawRecord(s);
+ const next={...(obj(q)?q:{path_state:{},combat_state:{}}),mythic:{enabled:false,path_id:null,mr:0,mp_current:0,ascension_ready:false,legend_renounced:false,...m}};
+ if(o===null)delete next.mythic.origin;else next.mythic.origin=C(o);
+ if(o?.pending){if(next.mythic.path_id||next.mythic.mr!==0)throw Error('已选择道途，不能转入等待。');next.mythic.enabled=false;next.mythic.ascension_ready=false;}
+ const out={...s,拓展:{...s.拓展,神话道途:raw?.v11?{...raw,v11:next}:next}};
+ if(!validateRaw(out.拓展.神话道途))throw Error('来历与道途状态冲突。');
+ return out;
+}
+function normalizeInput(input={},state,{edit=false}={}){
+ if(!obj(input)||Object.keys(input).some(k=>!['kind','account','certainty','trigger','sourceRef','onset','waitForPrism','prismConfirmed','revealedAt'].includes(k)))throw Error('来历选项不合法。');
+ const kind=input.kind??'experience',onset=input.onset??'now';
+ if(!KINDS.includes(kind)||!ONSETS.includes(onset)||input.certainty!==undefined&&!CERT.includes(input.certainty))throw Error('来历类别无效。');
+ if(input.waitForPrism!==undefined&&typeof input.waitForPrism!=='boolean'||input.prismConfirmed!==undefined&&typeof input.prismConfirmed!=='boolean'||input.waitForPrism&&input.prismConfirmed)throw Error('棱镜等待与确认不能同时选中。');
+ if(input.waitForPrism&&(kind!=='relic'||onset!=='now'||!campaign(state)||edit))throw Error('仅原战役遗物来历可等待棱镜事件。');
+ if(input.prismConfirmed&&(kind!=='relic'||!campaign(state)||edit))throw Error('仅原战役遗物来历可确认棱镜过载。');
+ const o={kind,account:txt(input.account,600),certainty:input.certainty??'unknown',trigger:txt(input.trigger,360),sourceRef:txt(input.sourceRef,180),onset,revealedAt:null};
+ if(!o.account&&!o.trigger)o.certainty='unknown';
+ if(input.waitForPrism)o.certainty=o.account?'claimed':'unknown';
+ if(input.prismConfirmed){o.certainty='confirmed';if(!o.account)o.account='玩家确认星界棱镜已实际过载。';if(!o.trigger)o.trigger='星界棱镜过载';o.sourceRef='player:prism-confirmed';}
+ if(!validate(o))throw Error('来历格式不合法。');
+ return o;
+}
+function makePending(state,owner,plan,o){
+ if(plan.rank!==1||!campaign(state)||!o||o.kind!=='relic')throw Error('不能等待此觉醒条件。');
+ const pending={owner,rank:1,...Object.fromEntries(Object.entries(plan).filter(([k])=>['route','branch','season1','season2'].includes(k)))};
+ return write(state,{...o,pending});
+}
+function edit(state,input){
+ const before=read(state);if(!before)throw Error('当前尚无可编辑来历。');
+ if(input?.cancelWait===true){if(!before.pending)throw Error('当前没有等待中的觉醒。');return write(state,null);}
+ if(before.pending)throw Error('请先在原确认入口取消等待或选择其他来历。');
+ const patch=normalizeInput({...input,onset:before.onset},state,{edit:true});
+ return write(state,{...patch,onset:before.onset,revealedAt:before.revealedAt,...(before.previous?{previous:before.previous}:null)});
+}
+// Reducers historically normalize mythic object and may drop extensions: carry origin from the trusted pre-transaction state.
+function preserveNative(before,next){
+ const a=rawRecord(before),b=rawRecord(next),o=rawOrigin(before);
+ if(a.path&&a.path!==OWNER_PATH.legendary&&b.path===OWNER_PATH.legendary&&a.mr>=3&&b.mr===a.mr&&b.m.legend_renounced===true){
+  const prev=o??legacyOrigin(before);
+  const previous={path:a.path,kind:prev?.kind??'experience',account:prev?.account??'',certainty:prev?.certainty??'unknown',trigger:prev?.trigger??'',sourceRef:prev?.sourceRef??'',summary:'已按原道途规则舍弃旧力量，既有事实与关系保留。'};
+  return write(next,{kind:'self',account:'选择凡人传奇，旧道途已依法转入。',certainty:'confirmed',trigger:'舍弃旧道途',sourceRef:'',onset:'prior',revealedAt:null,previous});
+ }
+ if(a.path&&!b.path&&!b.mr&&!b.m.legend_renounced)return rawOrigin(next)?write(next,null):next;
+ if(o)return write(next,o);
+ // Absent legacy source stays absent; don't make up lore after a normal transaction.
+ return rawOrigin(next)?write(next,null):next;
+}
+// Prevent narrative writes even on legacy saves; preserve all actual mythic control fields while retaining ordinary authorized path-specific results.
+function restoreOwned(after,before){
+ if(!obj(after)||!obj(before))return after;const a=rawRecord(before),b=rawRecord(after);
+ if(!obj(a.raw)){if(!obj(b.raw))return after;const ext={...after.拓展};delete ext.神话道途;return {...after,拓展:ext};}
+ if(!obj(b.q?.mythic)||!obj(a.q?.mythic)){return {...after,拓展:{...after.拓展,神话道途:C(a.raw)}};}
+ if(a.path!==b.path||a.mr!==b.mr||a.m.enabled!==b.m.enabled||a.m.legend_renounced!==b.m.legend_renounced)return {...after,拓展:{...after.拓展,神话道途:C(a.raw)}};
+ const next={...b.q,mythic:C(a.m)};
+ return {...after,拓展:{...after.拓展,神话道途:a.raw?.v11?{...b.raw,v11:next}:next}};
+}
+function markRevealed(state,receipt){
+ const o=rawOrigin(state),r=rawRecord(state);
+ if(!o||o.pending||o.onset!=='now'||o.revealedAt!==null||!r.path||r.mr<1||!r.m.enabled||!validReceipt(receipt)||receipt===null)return state;
+ return write(state,{...o,revealedAt:receipt});
+}
+root.BG3MythicOrigin=Object.freeze({KINDS,CERT,ONSETS,OWNER_PATH,validate,validateRaw,rawOrigin,read,write,normalizeInput,makePending,edit,preserveNative,restoreOwned,prismEvidence,campaign,markRevealed});
+})(globalThis);
+
+/* BG3 P6-A: scene-dependent lore only, no separate save/settlement. */
+;(function(root){'use strict';
+const data = {"version":1,"places":[{"key":"NW01","placeKey":"NW01","id":"neverwinter-319-501","c":"搁浅的利维坦","t":"Beached Leviathan","a":["搁浅的利维坦","Beached Leviathan"],"secret":false},{"key":"NW02","placeKey":"NW02","id":"neverwinter-655-299","c":"蓝湖","t":"Bluelake","a":["黑湖","Blacklake","蓝湖","Bluelake"],"secret":false},{"key":"NW03","placeKey":"NW03","id":"neverwinter-927-222","c":"裸板酒馆","t":"Board Laid Bare","a":["摊牌酒馆","裸板食肆","The Board Laid Bare","裸板酒馆"],"secret":false},{"key":"NW04","placeKey":"NW04","id":"neverwinter-500-551","c":"无冬堡","t":"Castle Never","a":["无冬堡","Castle Never"],"secret":false},{"key":"NW05","placeKey":"NW05","id":"neverwinter-1118-781","c":"大裂隙","t":"Chasm","a":["大裂隙","The Chasm"],"secret":false},{"key":"NW06","placeKey":"NW06","id":"neverwinter-1392-450","c":"斗篷塔","t":"Cloak Tower","a":["斗篷塔","Cloak Tower"],"secret":false},{"key":"NW07","placeKey":"NW07","id":"neverwinter-377-383","c":"丹纳尔的机械奇迹","t":"Dannar's Mechanical Marvels","a":["丹纳尔的机械奇迹","Dannar's Mechanical Marvels"],"secret":false},{"key":"NW08","placeKey":"NW08","id":"neverwinter-315-640","c":"码头","t":"Docks","a":["码头","The Docks","Neverwinter Docks","Docks District"],"secret":false},{"key":"NW09","placeKey":"NW09","id":"neverwinter-612-566","c":"海豚桥","t":"Dolphin Bridge","a":["海豚桥","Dolphin Bridge"],"secret":false},{"key":"NW10","placeKey":"NW10","id":"neverwinter-386-525","c":"浮木酒馆","t":"Driftwood Tavern","a":["浮木酒馆","Driftwood Tavern"],"secret":false},{"key":"NW11","placeKey":"NW11","id":"neverwinter-1187-296","c":"倒塌之塔","t":"Fallen Tower","a":["倒塌之塔","The Fallen Tower"],"secret":false},{"key":"NW12","placeKey":"NW12","id":"neverwinter-90-1034","c":"渔夫浮筏","t":"Fisher's Float","a":["渔夫浮桥","渔夫浮标","渔夫浮岩","Fisher's Float","渔夫浮筏"],"secret":false},{"key":"NW13","placeKey":"NW13","id":"neverwinter-504-935","c":"吉斯洋基人藏身处","t":"Githyanki hideout","a":[],"secret":true},{"key":"NW14","placeKey":"NW14","id":"neverwinter-777-839","c":"永逝墓园","t":"Neverdeath/Graveyard","a":["无死墓园","不死/墓地","永逝墓园","Neverdeath Graveyard (Main)","Graveyard","Neverdeath Graveyard (Old Crypts)","永逝墓园·主墓区","永逝墓园·旧墓室区"],"secret":false},{"key":"NW15","placeKey":"NW14","id":"neverwinter-687-929","c":"永逝墓园","t":"Neverdeath/Graveyard","a":["无死墓园","不死/墓地","永逝墓园","Neverdeath Graveyard (Main)","Graveyard","Neverdeath Graveyard (Old Crypts)","永逝墓园·主墓区","永逝墓园·旧墓室区"],"secret":false},{"key":"NW16","placeKey":"NW16","id":"neverwinter-379-667","c":"正义之厅","t":"Hall of Justice","a":["正义大厅","司法厅","正义之厅","Hall of Justice"],"secret":false},{"key":"NW17","placeKey":"NW17","id":"neverwinter-659-393","c":"千面屋","t":"House of a Thousand Faces","a":["千面屋","House of a Thousand Faces"],"secret":false},{"key":"NW18","placeKey":"NW18","id":"neverwinter-768-578","c":"知识之殿","t":"House of Knowledge","a":["知识之家","知识之殿","House of Knowledge"],"secret":false},{"key":"NW19","placeKey":"NW19","id":"neverwinter-566-897","c":"铁壶旅馆","t":"Iron Flagon Inn","a":["铁壶旅馆","Iron Flagon Inn"],"secret":false},{"key":"NW20","placeKey":"NW20","id":"neverwinter-349-404","c":"杰索精品店","t":"Jaesor's Fineware","a":["杰索精品店","Jaesor's Fineware"],"secret":false},{"key":"NW21","placeKey":"NW21","id":"neverwinter-298-444","c":"万币钱庄","t":"Manycoins Moneylending","a":["万币钱庄","Manycoins Moneylending"],"secret":false},{"key":"NW22","placeKey":"NW22","id":"neverwinter-648-614","c":"马斯卡多的地图和传说","t":"Maskado's Maps and Legends","a":["马斯卡多的地图和传说","Maskado's Maps & Legends"],"secret":false},{"key":"NW23","placeKey":"NW23","id":"neverwinter-1277-466","c":"商人会馆","t":"Merchant Guild Hall","a":["商人会馆","Merchant Guild Hall"],"secret":false},{"key":"NW24","placeKey":"NW24","id":"neverwinter-187-633","c":"月石面具","t":"Moonstone Mask","a":["月亮石面具","月光石面具","月石面具","The Moonstone Mask"],"secret":false},{"key":"NW25","placeKey":"NW25","id":"neverwinter-401-369","c":"静默鲁特琴酒馆","t":"Mute Lute","a":["无声鲁特琴","弱音鲁特琴","哑琴酒馆","The Mute Lute","静默鲁特琴酒馆"],"secret":false},{"key":"NW26","placeKey":"NW26","id":"neverwinter-1134-561","c":"无冬河","t":"Neverwinter River","a":["无冬河","Neverwinter River"],"secret":false},{"key":"NW27","placeKey":"NW27","id":"neverwinter-698-854","c":"海妖会旧址","t":"Old Kraken Society building","a":["克拉肯结社旧址","老海妖协会大楼"],"secret":true},{"key":"NW28","placeKey":"NW28","id":"neverwinter-113-97","c":"海盗的天空要塞","t":"Pirates' Skyhold","a":[],"secret":true},{"key":"NW29","placeKey":"NW29","id":"neverwinter-1289-291","c":"淑妮圣园","t":"Sacred Park of Sune","a":["苏尼神圣公园","淑妮圣园","Sacred Park of Sune"],"secret":false},{"key":"NW30","placeKey":"NW30","id":"neverwinter-998-274","c":"月之碎片","t":"Shard of the Moon","a":["月之碎片","Shard of the Moon","Shard of Night","暗夜碎片"],"secret":false},{"key":"NW31","placeKey":"NW31","id":"neverwinter-746-755","c":"光辉骑士军械店","t":"Shining Knight Arms and Armor","a":["光辉骑士武器和铠甲","光辉骑士军械店","Shining Knight Arms & Armor"],"secret":false},{"key":"NW32","placeKey":"NW32","id":"neverwinter-1038-685","c":"耀蛇旅店","t":"Shining Serpent Inn","a":["闪亮蛇旅馆","耀蛇旅店","Shining Serpent Inn"],"secret":false},{"key":"NW33","placeKey":"NW33","id":"neverwinter-456-647","c":"睡龙桥","t":"Sleeping Dragon Bridge","a":["睡龙桥","Sleeping Dragon Bridge"],"secret":false},{"key":"NW34","placeKey":"NW34","id":"neverwinter-334-642","c":"塔马伦商行","t":"Tarmalune Trade House","a":["塔玛鲁恩贸易公司","塔马伦商行","Tarmalune Trade House"],"secret":false},{"key":"NW35","placeKey":"NW35","id":"neverwinter-561-474","c":"无冬城沃金神殿","t":"Temple of Waukeen Neverwinter","a":["沃金无冬神庙","无冬城沃金神殿","Temple of Waukeen (Neverwinter)"],"secret":false},{"key":"NW36","placeKey":"NW36","id":"neverwinter-345-755","c":"背叛者之墓","t":"Tomb of the Betrayers","a":[],"secret":true},{"key":"NW37","placeKey":"NW37","id":"neverwinter-657-645","c":"慰藉之塔","t":"Tower of Solace","a":["安慰之塔","慰藉之塔","Tower of Solace"],"secret":false},{"key":"NW38","placeKey":"NW38","id":"neverwinter-477-729","c":"利刃商行","t":"Trade of Blades","a":["刀锋商行","刀片贸易","利刃商行","Trade of Blades"],"secret":false},{"key":"NW39","placeKey":"NW39","id":"neverwinter-524-329","c":"维尔加德庄园","t":"Vellgard Manor","a":["维尔加德庄园","Vellgard Manor"],"secret":false},{"key":"NW40","placeKey":"NW40","id":"neverwinter-814-691","c":"护城者之墙","t":"Wall","a":["裂隙城墙","墙","护城者之墙","The Wall","Wall of the Protector"],"secret":false},{"key":"NW41","placeKey":"NW41","id":"neverwinter-562-636","c":"飞龙桥","t":"Winged Wyvern Bridge","a":["翼龙桥","有翼飞龙桥","Winged Wyvern Bridge","飞龙桥"],"secret":false},{"key":"NW42","placeKey":"NW42","id":"neverwinter-607-697","c":"冬盾卫队总部","t":"Wintershield Watchmen HQ","a":["冬盾守望者总部","冬盾卫队总部","Wintershield Watchmen HQ","无冬城卫队总部","Neverwinter Guard HQ"],"secret":false}],"around":[{"key":"NR-neverwinter-river","secret":false,"points":[{"id":"sword-coast-2576-738","c":"无冬河","t":"Neverwinter River","a":[]}]},{"key":"NR-neverwinter-wood","secret":false,"points":[{"id":"sword-coast-2705-638","c":"无冬森林","t":"Neverwinter Wood","a":[]},{"id":"faerun-2133-620","c":"无冬森林","t":"Neverwinter Wood","a":[]}]},{"key":"NR-mount-hotenow","secret":false,"points":[{"id":"sword-coast-2589-612","c":"霍特诺山","t":"Mount Hotenow","a":[]}]},{"key":"NR-thundertree","secret":false,"points":[{"id":"sword-coast-2622-758","c":"雷鸣之树","t":"Thundertree","a":[]},{"id":"faerun-2064-662","c":"雷鸣之树","t":"Thundertree","a":[]}]},{"key":"NR-falcon-s-hunting-lodge","secret":false,"points":[{"id":"sword-coast-2760-739","c":"猎鹰狩猎木屋","t":"Falcon's Hunting Lodge","a":["猎鹰狩猎旅馆"]}]},{"key":"NR-logger-s-camp","secret":false,"points":[{"id":"sword-coast-2682-717","c":"伐木工营地","t":"Logger's Camp","a":[]}]},{"key":"NR-helm-s-hold","secret":false,"points":[{"id":"sword-coast-2606-790","c":"海姆之握","t":"Helm's Hold","a":[]},{"id":"faerun-2007-683","c":"海姆之握","t":"Helm's Hold","a":[]}]},{"key":"NR-port-llast","secret":false,"points":[{"id":"sword-coast-2487-674","c":"终北港","t":"Port Llast","a":[]},{"id":"faerun-1941-590","c":"终北港","t":"Port Llast","a":[]}]},{"key":"NR-leilon","secret":false,"points":[{"id":"sword-coast-2640-1028","c":"雷隆镇","t":"Leilon","a":[]},{"id":"faerun-2073-917","c":"雷隆镇","t":"Leilon","a":[]}]},{"key":"NR-stormwreck-isle","secret":false,"points":[{"id":"sword-coast-2526-791","c":"风暴沉船岛","t":"Stormwreck Isle","a":[]},{"id":"faerun-1976-706","c":"风暴沉船岛","t":"Stormwreck Isle","a":[]}]},{"key":"NR-phandalin","secret":false,"points":[{"id":"sword-coast-2713-963","c":"凡达林","t":"Phandalin","a":[]},{"id":"faerun-2136-865","c":"凡达林","t":"Phandalin","a":[]}]},{"key":"NR-triboar-trail","secret":false,"points":[{"id":"sword-coast-2777-831","c":"三猪小径","t":"Triboar Trail","a":[]}]},{"key":"NR-cragmaw-castle","secret":true,"points":[{"id":"sword-coast-2696-832","c":"岳颚堡","t":"Cragmaw Castle","a":[]}]},{"key":"NR-cragmaw-hideout","secret":true,"points":[{"id":"sword-coast-2633-904","c":"岳颚藏身处","t":"Cragmaw Hideout","a":["岩喉藏身处"]}]},{"key":"NR-neverwinter","secret":false,"points":[{"id":"sword-coast-2535-752","c":"无冬城","t":"Neverwinter","a":[]},{"id":"faerun-1982-665","c":"无冬城","t":"Neverwinter","a":[]}]},{"key":"NR-waterdeep","secret":false,"points":[{"id":"sword-coast-2892-1468","c":"深水城","t":"Waterdeep","a":[]},{"id":"faerun-2299-1301","c":"深水城","t":"Waterdeep","a":[]}]},{"key":"NR-luskan","secret":false,"points":[{"id":"sword-coast-2456-449","c":"陆斯坎","t":"Luskan","a":[]},{"id":"faerun-1907-404","c":"陆斯坎","t":"Luskan","a":[]}]},{"key":"NR-high-road","secret":false,"points":[{"id":"sword-coast-2768-1339","c":"大公路","t":"High Road","a":[]}]},{"key":"NR-the-high-road","secret":false,"points":[{"id":"faerun-2044-771","c":"大公路","t":"The High Road","a":["大路"]}]},{"key":"NR-triboar","secret":false,"points":[{"id":"sword-coast-2989-823","c":"三猪镇","t":"Triboar","a":[]},{"id":"faerun-2388-743","c":"三猪镇","t":"Triboar","a":[]}]},{"key":"NR-gauntlgrym","secret":false,"points":[{"id":"sword-coast-2614-597","c":"冈特格瑞姆","t":"Gauntlgrym","a":[]},{"id":"faerun-2046-524","c":"冈特格瑞姆","t":"Gauntlgrym","a":[]}]},{"key":"NR-dread-ring","secret":true,"points":[{"id":"sword-coast-2687-766","c":"恐惧之环","t":"Dread Ring","a":["恐惧圣环"]}]},{"key":"NR-new-sharandar","secret":true,"points":[{"id":"sword-coast-2649-638","c":"新夏朗达","t":"New Sharandar","a":["新沙兰达尔"]}]},{"key":"NR-icespire-peak","secret":false,"points":[{"id":"sword-coast-2829-924","c":"冰塔峰","t":"Icespire Peak","a":[]},{"id":"faerun-2231-817","c":"冰塔峰","t":"Icespire Peak","a":[]}]},{"key":"NR-icespire-hold","secret":true,"points":[{"id":"sword-coast-2903-908","c":"冰塔要塞","t":"Icespire Hold","a":[]}]},{"key":"NR-tower-of-storms","secret":false,"points":[{"id":"sword-coast-2575-969","c":"风暴之塔","t":"Tower of Storms","a":[]}]}],"moduleDefs":{"NW-M01":{"code":"NW-M01","title":"走慢的水钟","aliases":["走慢的水钟","黑湖区水钟故障案"],"summary":"城内多家老字号水钟接连停摆，卫队怀疑工匠暗结行会罢工。","region":"无冬城","tier":"adventure","allowXp":true},"NW-M02":{"code":"NW-M02","title":"封土上的双契","aliases":["封土上的双契","东南区新旧地契案"],"summary":"东南重建区新租货栈地块遭持灾前祖契的遗民拦阻。","region":"无冬城","tier":"adventure","allowXp":true},"NW-M03":{"code":"NW-M03","title":"暖河里的冷斑","aliases":["暖河里的冷斑","无冬河晨午冷流案"],"summary":"睡龙桥上游清晨出现刺骨冷流，渔民与运木驳船受到影响。","region":"无冬城","tier":"adventure","allowXp":true}},"entries":[{"key":"nw_meta_overview","kind":"city","refs":["NW05","NW16","NW26","NW40"],"pointRefs":["NW05","NW16","NW26","NW40"],"title":"无冬城总纲（1492 DR）","aliases":["Neverwinter","北方明珠","巧手之城","City of Skilled Hands","Jewel of the North"],"visibility":"public","uid":91600,"sourceId":"WB-NW-nw_meta_overview","publicSummary":"1492 DR（BG3开局时点），无冬城已走出1451 DR霍特诺山喷发后的至暗废墟期：大裂隙约于1485 DR被强大魔法封印，大公路修复通车，不冻港商贸兴盛。达古尔特·尼弗伯爵于1489 DR卸任深水城公开领主后专驻无冬城，以强市政、兴基建、抑行会、防法师结社治城。普通居民知暖河冬港、护国公功过与各区冷暖；权力边界明确，唯护国公及特派重臣可定永久地契、免税与城外调兵。"},{"key":"nw_district_enclave","kind":"district","refs":["NW04","NW08","NW09","NW16","NW18","NW24","NW33","NW34","NW38","NW40","NW41","NW42"],"pointRefs":["NW04","NW08","NW09","NW16","NW18","NW24","NW33","NW34","NW38","NW40","NW41","NW42"],"title":"护城者飞地","aliases":["Protector's Enclave","护国公飞地","原城市核心区"],"visibility":"public","uid":91601,"sourceId":"WB-NW-nw_district_enclave"},{"key":"nw_district_blacklake","kind":"district","refs":["NW01","NW02","NW03","NW07","NW10","NW17","NW20","NW21","NW22","NW25","NW35","NW39"],"pointRefs":["NW01","NW02","NW03","NW07","NW10","NW17","NW20","NW21","NW22","NW25","NW35","NW39"],"title":"黑湖区","aliases":["Blacklake District"],"visibility":"public","uid":91602,"sourceId":"WB-NW-nw_district_blacklake"},{"key":"nw_district_river","kind":"district","refs":["NW06","NW11","NW23","NW29","NW30","NW33","NW37"],"pointRefs":["NW06","NW11","NW23","NW29","NW30","NW33","NW37"],"title":"河区（塔区）","aliases":["River District","Tower District","塔区"],"visibility":"public","uid":91603,"sourceId":"WB-NW-nw_district_river"},{"key":"nw_district_southeast_private","kind":"district","refs":["NW05","NW32","NW40"],"pointRefs":["NW05","NW32","NW40"],"title":"东南重建区（原大裂隙）","aliases":["The Chasm (Sealed)","原乞丐巢穴","Beggar's Nest (Ruined)"],"visibility":"gm","discoveryRef":"NW05","discoveryFact":"nw_secret_sealed_chasm","uid":91604,"sourceId":"WB-NW-nw_district_southeast_private"},{"key":"nw_district_southeast","kind":"district","refs":["NW05","NW32","NW40"],"pointRefs":["NW05","NW32","NW40"],"title":"东南重建区（原大裂隙）","aliases":["The Chasm (Sealed)","原乞丐巢穴","Beggar's Nest (Ruined)"],"visibility":"public","uid":91605,"sourceId":"WB-NW-nw_district_southeast"},{"key":"nw_district_neverdeath","kind":"district","refs":["NW14"],"pointRefs":["NW14","NW15"],"title":"永逝墓园","aliases":["Neverdeath","Neverdeath Graveyard"],"visibility":"public","uid":91606,"sourceId":"WB-NW-nw_district_neverdeath"},{"key":"nw_livelihood_daily","kind":"life","refs":["NW07","NW08","NW20","NW21","NW26","NW35","NW38"],"pointRefs":["NW07","NW08","NW20","NW21","NW26","NW35","NW38"],"title":"日常谋生与城市脉搏","aliases":["无冬城经济","手工业与佣兵"],"visibility":"public","uid":91607,"sourceId":"WB-NW-nw_livelihood_daily"},{"key":"nw_factions_power","kind":"faction","refs":["NW10","NW16","NW17","NW23","NW24","NW35","NW38","NW39","NW42"],"pointRefs":["NW10","NW16","NW17","NW23","NW24","NW35","NW38","NW39","NW42"],"title":"人物、势力与权力边界","aliases":["无冬城势力","达古尔特·尼弗伯爵","权力矩阵"],"visibility":"public","uid":91608,"sourceId":"WB-NW-nw_factions_power"},{"key":"nw_route_east_forest","kind":"route","refs":["NW26","NR-neverwinter-river","NR-neverwinter-wood","NR-mount-hotenow","NR-thundertree","NR-falcon-s-hunting-lodge","NR-logger-s-camp","NR-gauntlgrym"],"pointRefs":["NW26","NR-neverwinter-river","NR-neverwinter-wood","NR-mount-hotenow","NR-thundertree","NR-falcon-s-hunting-lodge","NR-logger-s-camp","NR-gauntlgrym"],"title":"东行路线：无冬河上游、无冬森林与霍特诺山","aliases":["Neverwinter Wood","Mount Hotenow","Gauntlgrym","无冬森林","霍特诺山","冈特格瑞姆"],"visibility":"public","uid":91609,"sourceId":"WB-NW-nw_route_east_forest"},{"key":"nw_route_north_luskan_private","kind":"route","refs":["NW08","NR-port-llast","NR-luskan","NR-high-road","NR-the-high-road"],"pointRefs":["NW08","NR-port-llast","NR-luskan","NR-high-road","NR-the-high-road"],"title":"北行路线：拉斯特港与陆斯坎方向","aliases":["Luskan","Port Llast","Blackdagger Ruins","陆斯坎","拉斯特港","黑匕首废墟"],"visibility":"gm","discoveryRef":"NR-luskan","discoveryFact":"nw_secret_luskan","uid":91610,"sourceId":"WB-NW-nw_route_north_luskan_private"},{"key":"nw_route_north_luskan","kind":"route","refs":["NW08","NR-port-llast","NR-luskan","NR-high-road","NR-the-high-road"],"pointRefs":["NW08","NR-port-llast","NR-luskan","NR-high-road","NR-the-high-road"],"title":"北行路线：拉斯特港与陆斯坎方向","aliases":["Luskan","Port Llast","Blackdagger Ruins","陆斯坎","拉斯特港","黑匕首废墟"],"visibility":"public","uid":91611,"sourceId":"WB-NW-nw_route_north_luskan"},{"key":"nw_route_south_leilon_phandalin","kind":"route","refs":["NW08","NW16","NR-helm-s-hold","NR-leilon","NR-phandalin","NR-triboar-trail","NR-high-road","NR-the-high-road","NR-waterdeep","NR-icespire-peak","NR-triboar"],"pointRefs":["NW08","NW16","NR-helm-s-hold","NR-leilon","NR-phandalin","NR-triboar-trail","NR-high-road","NR-the-high-road","NR-waterdeep","NR-icespire-peak","NR-triboar"],"title":"南行路线：海姆圣堡、莱隆、凡达林与宝剑山脉","aliases":["Helm's Hold","Leilon","Phandalin","Triboar Trail","Sword Mountains","海姆圣堡","莱隆","雷隆镇","凡达林"],"visibility":"public","uid":91612,"sourceId":"WB-NW-nw_route_south_leilon_phandalin"},{"key":"nw_place_NW01","kind":"place","refs":["NW01"],"pointRefs":["NW01"],"title":"搁浅的利维坦","aliases":["Beached Leviathan"],"visibility":"public","status":"active","districtKey":"nw_district_blacklake","uid":91613,"sourceId":"WB-NW-nw_place_NW01"},{"key":"nw_place_NW02","kind":"place","refs":["NW02"],"pointRefs":["NW02"],"title":"黑湖","aliases":["Blacklake","蓝湖","Bluelake"],"visibility":"public","status":"active","districtKey":"nw_district_blacklake","uid":91614,"sourceId":"WB-NW-nw_place_NW02"},{"key":"nw_place_NW03","kind":"place","refs":["NW03"],"pointRefs":["NW03"],"title":"裸板食肆","aliases":["The Board Laid Bare","裸板酒馆"],"visibility":"archive","status":"unverified","districtKey":"nw_district_blacklake","uid":91615,"sourceId":"WB-NW-nw_place_NW03"},{"key":"nw_place_NW04_private","kind":"place","refs":["NW04"],"pointRefs":["NW04"],"title":"无冬堡","aliases":["Castle Never"],"visibility":"gm","districtKey":"nw_district_enclave","discoveryRef":"NW04","discoveryFact":"nw_secret_castle","uid":91616,"sourceId":"WB-NW-nw_place_NW04_private"},{"key":"nw_place_NW04","kind":"place","refs":["NW04"],"pointRefs":["NW04"],"title":"无冬堡","aliases":["Castle Never"],"visibility":"public","status":"ruin","districtKey":"nw_district_enclave","uid":91617,"sourceId":"WB-NW-nw_place_NW04"},{"key":"nw_place_NW05_private","kind":"place","refs":["NW05"],"pointRefs":["NW05"],"title":"大裂隙","aliases":["The Chasm"],"visibility":"gm","districtKey":"nw_district_southeast","discoveryRef":"NW05","discoveryFact":"nw_secret_sealed_chasm","uid":91618,"sourceId":"WB-NW-nw_place_NW05_private"},{"key":"nw_place_NW05","kind":"place","refs":["NW05"],"pointRefs":["NW05"],"title":"大裂隙","aliases":["The Chasm"],"visibility":"public","status":"historical","districtKey":"nw_district_southeast","uid":91619,"sourceId":"WB-NW-nw_place_NW05"},{"key":"nw_place_NW06_private","kind":"place","refs":["NW06"],"pointRefs":["NW06"],"title":"斗篷塔","aliases":["Cloak Tower"],"visibility":"gm","districtKey":"nw_district_river","discoveryRef":"NW06","discoveryFact":"nw_secret_cloak","uid":91620,"sourceId":"WB-NW-nw_place_NW06_private"},{"key":"nw_place_NW06","kind":"place","refs":["NW06"],"pointRefs":["NW06"],"title":"斗篷塔","aliases":["Cloak Tower"],"visibility":"public","status":"ruin","districtKey":"nw_district_river","uid":91621,"sourceId":"WB-NW-nw_place_NW06"},{"key":"nw_place_NW07","kind":"place","refs":["NW07"],"pointRefs":["NW07"],"title":"丹纳尔的机械奇迹","aliases":["Dannar's Mechanical Marvels"],"visibility":"archive","status":"unverified","districtKey":"nw_district_blacklake","uid":91622,"sourceId":"WB-NW-nw_place_NW07"},{"key":"nw_place_NW08","kind":"place","refs":["NW08"],"pointRefs":["NW08"],"title":"码头","aliases":["The Docks","Neverwinter Docks","Docks District"],"visibility":"public","status":"active","districtKey":"码头","uid":91623,"sourceId":"WB-NW-nw_place_NW08"},{"key":"nw_place_NW09","kind":"place","refs":["NW09"],"pointRefs":["NW09"],"title":"海豚桥","aliases":["Dolphin Bridge"],"visibility":"public","status":"active","districtKey":"无冬河西段","uid":91624,"sourceId":"WB-NW-nw_place_NW09"},{"key":"nw_place_NW10_private","kind":"place","refs":["NW10"],"pointRefs":["NW10"],"title":"浮木酒馆","aliases":["Driftwood Tavern"],"visibility":"gm","districtKey":"nw_district_blacklake","discoveryRef":"NW10","discoveryFact":"nw_secret_driftwood","uid":91625,"sourceId":"WB-NW-nw_place_NW10_private"},{"key":"nw_place_NW10","kind":"place","refs":["NW10"],"pointRefs":["NW10"],"title":"浮木酒馆","aliases":["Driftwood Tavern"],"visibility":"public","status":"active","districtKey":"nw_district_blacklake","uid":91626,"sourceId":"WB-NW-nw_place_NW10"},{"key":"nw_place_NW11","kind":"place","refs":["NW11"],"pointRefs":["NW11"],"title":"倒塌之塔","aliases":["The Fallen Tower"],"visibility":"public","status":"unverified","districtKey":"nw_district_river","uid":91627,"sourceId":"WB-NW-nw_place_NW11"},{"key":"nw_place_NW12","kind":"place","refs":["NW12"],"pointRefs":["NW12"],"title":"渔夫浮岩","aliases":["Fisher's Float","渔夫浮筏"],"visibility":"archive","status":"unverified","uid":91628,"sourceId":"WB-NW-nw_place_NW12"},{"key":"nw_place_NW13","kind":"place","refs":["NW13"],"pointRefs":["NW13"],"title":"吉斯洋基人藏身处","aliases":["Githyanki Hideout"],"visibility":"gm","status":"historical","discoveryRef":"NW13","uid":91629,"sourceId":"WB-NW-nw_place_NW13"},{"key":"nw_place_NW15_private","kind":"place","refs":["NW14"],"pointRefs":["NW15"],"title":"永逝墓园·旧墓室区","aliases":["Neverdeath Graveyard (Old Crypts)","永逝墓园","Graveyard"],"visibility":"gm","districtKey":"nw_district_neverdeath","discoveryRef":"NW14","discoveryFact":"nw_secret_evernight","uid":91630,"sourceId":"WB-NW-nw_place_NW15_private"},{"key":"nw_place_NW14","kind":"place","refs":["NW14"],"pointRefs":["NW14","NW15"],"title":"永逝墓园","aliases":["Neverdeath Graveyard (Main)","永逝墓园","Graveyard","Neverdeath Graveyard (Old Crypts)","永逝墓园·主墓区","永逝墓园·旧墓室区"],"visibility":"public","status":"active","districtKey":"nw_district_neverdeath","uid":91631,"sourceId":"WB-NW-nw_place_NW14"},{"key":"nw_place_NW16","kind":"place","refs":["NW16"],"pointRefs":["NW16"],"title":"正义之厅","aliases":["Hall of Justice"],"visibility":"public","status":"active","districtKey":"nw_district_enclave","uid":91632,"sourceId":"WB-NW-nw_place_NW16"},{"key":"nw_place_NW17_private","kind":"place","refs":["NW17"],"pointRefs":["NW17"],"title":"千面屋","aliases":["House of a Thousand Faces"],"visibility":"gm","districtKey":"nw_district_blacklake","discoveryRef":"NW17","discoveryFact":"nw_secret_harpers","uid":91633,"sourceId":"WB-NW-nw_place_NW17_private"},{"key":"nw_place_NW17","kind":"place","refs":["NW17"],"pointRefs":["NW17"],"title":"千面屋","aliases":["House of a Thousand Faces"],"visibility":"public","status":"active","districtKey":"nw_district_blacklake","uid":91634,"sourceId":"WB-NW-nw_place_NW17"},{"key":"nw_place_NW18","kind":"place","refs":["NW18"],"pointRefs":["NW18"],"title":"知识之殿","aliases":["House of Knowledge"],"visibility":"public","status":"active","districtKey":"nw_district_enclave","uid":91635,"sourceId":"WB-NW-nw_place_NW18"},{"key":"nw_place_NW19","kind":"place","refs":["NW19"],"pointRefs":["NW19"],"title":"铁壶旅馆","aliases":["Iron Flagon Inn"],"visibility":"archive","status":"unverified","districtKey":"nw_district_enclave","uid":91636,"sourceId":"WB-NW-nw_place_NW19"},{"key":"nw_place_NW20","kind":"place","refs":["NW20"],"pointRefs":["NW20"],"title":"杰索精品店","aliases":["Jaesor's Fineware"],"visibility":"archive","status":"unverified","districtKey":"nw_district_blacklake","uid":91637,"sourceId":"WB-NW-nw_place_NW20"},{"key":"nw_place_NW21","kind":"place","refs":["NW21"],"pointRefs":["NW21"],"title":"万币钱庄","aliases":["Manycoins Moneylending"],"visibility":"archive","status":"unverified","districtKey":"nw_district_blacklake","uid":91638,"sourceId":"WB-NW-nw_place_NW21"},{"key":"nw_place_NW22","kind":"place","refs":["NW22"],"pointRefs":["NW22"],"title":"马斯卡多的地图和传说","aliases":["Maskado's Maps & Legends"],"visibility":"archive","status":"unverified","districtKey":"nw_district_blacklake","uid":91639,"sourceId":"WB-NW-nw_place_NW22"},{"key":"nw_place_NW23","kind":"place","refs":["NW23"],"pointRefs":["NW23"],"title":"商人会馆","aliases":["Merchant Guild Hall"],"visibility":"public","status":"ruin","districtKey":"nw_district_river","uid":91640,"sourceId":"WB-NW-nw_place_NW23"},{"key":"nw_place_NW24_private","kind":"place","refs":["NW24"],"pointRefs":["NW24"],"title":"月石面具","aliases":["The Moonstone Mask"],"visibility":"gm","districtKey":"nw_district_enclave","discoveryRef":"NW24","discoveryFact":"nw_secret_masks","uid":91641,"sourceId":"WB-NW-nw_place_NW24_private"},{"key":"nw_place_NW24","kind":"place","refs":["NW24"],"pointRefs":["NW24"],"title":"月石面具","aliases":["The Moonstone Mask"],"visibility":"public","status":"active","districtKey":"nw_district_enclave","uid":91642,"sourceId":"WB-NW-nw_place_NW24"},{"key":"nw_place_NW25","kind":"place","refs":["NW25"],"pointRefs":["NW25"],"title":"哑琴酒馆","aliases":["The Mute Lute","静默鲁特琴酒馆"],"visibility":"archive","status":"unverified","districtKey":"nw_district_blacklake","uid":91643,"sourceId":"WB-NW-nw_place_NW25"},{"key":"nw_place_NW26","kind":"place","refs":["NW26"],"pointRefs":["NW26"],"title":"无冬河","aliases":["Neverwinter River"],"visibility":"public","status":"active","districtKey":"无冬河","uid":91644,"sourceId":"WB-NW-nw_place_NW26"},{"key":"nw_place_NW27","kind":"place","refs":["NW27"],"pointRefs":["NW27"],"title":"海怪结社旧址","aliases":["Old Kraken Society Building","海妖会旧址","克拉肯结社旧址"],"visibility":"gm","status":"unverified","discoveryRef":"NW27","uid":91645,"sourceId":"WB-NW-nw_place_NW27"},{"key":"nw_place_NW28","kind":"place","refs":["NW28"],"pointRefs":["NW28"],"title":"海盗天堡","aliases":["Pirates' Skyhold","海盗的天空要塞"],"visibility":"gm","status":"undiscovered","discoveryRef":"NW28","uid":91646,"sourceId":"WB-NW-nw_place_NW28"},{"key":"nw_place_NW29","kind":"place","refs":["NW29"],"pointRefs":["NW29"],"title":"淑妮圣园","aliases":["Sacred Park of Sune"],"visibility":"archive","status":"unverified","districtKey":"nw_district_river","uid":91647,"sourceId":"WB-NW-nw_place_NW29"},{"key":"nw_place_NW30_private","kind":"place","refs":["NW30"],"pointRefs":["NW30"],"title":"月之碎片","aliases":["Shard of the Moon","Shard of Night","暗夜碎片"],"visibility":"gm","status":"unverified","districtKey":"nw_district_river","discoveryRef":"NW30","discoveryFact":"nw_secret_moonshard","uid":91648,"sourceId":"WB-NW-nw_place_NW30_private"},{"key":"nw_place_NW30","kind":"place","refs":["NW30"],"pointRefs":["NW30"],"title":"月之碎片","aliases":["Shard of the Moon","Shard of Night","暗夜碎片"],"visibility":"archive","status":"unverified","districtKey":"nw_district_river","uid":91649,"sourceId":"WB-NW-nw_place_NW30"},{"key":"nw_place_NW31","kind":"place","refs":["NW31"],"pointRefs":["NW31"],"title":"光辉骑士军械店","aliases":["Shining Knight Arms & Armor"],"visibility":"archive","status":"unverified","districtKey":"nw_district_enclave","uid":91650,"sourceId":"WB-NW-nw_place_NW31"},{"key":"nw_place_NW32","kind":"place","refs":["NW32"],"pointRefs":["NW32"],"title":"耀蛇旅店","aliases":["Shining Serpent Inn"],"visibility":"archive","status":"historical","districtKey":"nw_district_southeast","uid":91651,"sourceId":"WB-NW-nw_place_NW32"},{"key":"nw_place_NW33","kind":"place","refs":["NW33"],"pointRefs":["NW33"],"title":"睡龙桥","aliases":["Sleeping Dragon Bridge"],"visibility":"public","status":"active","districtKey":"无冬河东段","uid":91652,"sourceId":"WB-NW-nw_place_NW33"},{"key":"nw_place_NW34","kind":"place","refs":["NW34"],"pointRefs":["NW34"],"title":"塔马伦商行","aliases":["Tarmalune Trade House"],"visibility":"archive","status":"unverified","districtKey":"nw_district_enclave","uid":91653,"sourceId":"WB-NW-nw_place_NW34"},{"key":"nw_place_NW35","kind":"place","refs":["NW35"],"pointRefs":["NW35"],"title":"无冬城沃金神殿","aliases":["Temple of Waukeen (Neverwinter)"],"visibility":"public","status":"active","districtKey":"nw_district_blacklake","uid":91654,"sourceId":"WB-NW-nw_place_NW35"},{"key":"nw_place_NW36","kind":"place","refs":["NW36"],"pointRefs":["NW36"],"title":"背叛者之墓","aliases":["Tomb of the Betrayers"],"visibility":"gm","status":"historical","districtKey":"nw_district_neverdeath","discoveryRef":"NW36","uid":91655,"sourceId":"WB-NW-nw_place_NW36"},{"key":"nw_place_NW37","kind":"place","refs":["NW37"],"pointRefs":["NW37"],"title":"慰藉之塔","aliases":["Tower of Solace"],"visibility":"archive","status":"unverified","uid":91656,"sourceId":"WB-NW-nw_place_NW37"},{"key":"nw_place_NW38","kind":"place","refs":["NW38"],"pointRefs":["NW38"],"title":"利刃商行","aliases":["Trade of Blades"],"visibility":"public","status":"active","districtKey":"nw_district_enclave","uid":91657,"sourceId":"WB-NW-nw_place_NW38"},{"key":"nw_place_NW39_private","kind":"place","refs":["NW39"],"pointRefs":["NW39"],"title":"维尔加德庄园","aliases":["Vellgard Manor"],"visibility":"gm","districtKey":"nw_district_blacklake","discoveryRef":"NW39","discoveryFact":"nw_secret_ashmadai","uid":91658,"sourceId":"WB-NW-nw_place_NW39_private"},{"key":"nw_place_NW39","kind":"place","refs":["NW39"],"pointRefs":["NW39"],"title":"维尔加德庄园","aliases":["Vellgard Manor"],"visibility":"public","status":"unverified","districtKey":"nw_district_blacklake","uid":91659,"sourceId":"WB-NW-nw_place_NW39"},{"key":"nw_place_NW40","kind":"place","refs":["NW40"],"pointRefs":["NW40"],"title":"护城者之墙","aliases":["The Wall","Wall of the Protector"],"visibility":"public","status":"ruin","districtKey":"nw_district_enclave","uid":91660,"sourceId":"WB-NW-nw_place_NW40"},{"key":"nw_place_NW41","kind":"place","refs":["NW41"],"pointRefs":["NW41"],"title":"翼龙桥","aliases":["Winged Wyvern Bridge","飞龙桥"],"visibility":"public","status":"active","districtKey":"无冬河中段","uid":91661,"sourceId":"WB-NW-nw_place_NW41"},{"key":"nw_place_NW42","kind":"place","refs":["NW42"],"pointRefs":["NW42"],"title":"冬盾卫队总部","aliases":["Wintershield Watchmen HQ","无冬城卫队总部","Neverwinter Guard HQ"],"visibility":"public","status":"active","districtKey":"nw_district_enclave","uid":91662,"sourceId":"WB-NW-nw_place_NW42"},{"key":"nw_mod_hook_01","kind":"module","refs":["NW07","NW10","NW17","NW20","NW35"],"pointRefs":["NW07","NW10","NW17","NW20","NW35"],"title":"走慢的水钟","aliases":["黑湖区水钟故障案"],"visibility":"public","moduleKey":"NW-M01","allowXp":true,"moduleNames":["走慢的水钟","黑湖区水钟故障案"],"uid":91663,"sourceId":"WB-NW-nw_mod_hook_01"},{"key":"nw_mod_hook_01_private","kind":"module","refs":["NW07","NW10","NW17","NW20","NW35"],"pointRefs":["NW07","NW10","NW17","NW20","NW35"],"title":"走慢的水钟","aliases":["黑湖区水钟故障案"],"visibility":"gm","moduleKey":"NW-M01","stage":"调查中","allowXp":true,"uid":91664,"sourceId":"WB-NW-nw_mod_hook_01_private"},{"key":"nw_mod_hook_02","kind":"module","refs":["NW05","NW16","NW18","NW32","NW40"],"pointRefs":["NW05","NW16","NW18","NW32","NW40"],"title":"封土上的双契","aliases":["东南区新旧地契案"],"visibility":"public","moduleKey":"NW-M02","allowXp":true,"moduleNames":["封土上的双契","东南区新旧地契案"],"uid":91665,"sourceId":"WB-NW-nw_mod_hook_02"},{"key":"nw_mod_hook_02_private","kind":"module","refs":["NW05","NW16","NW18","NW32","NW40"],"pointRefs":["NW05","NW16","NW18","NW32","NW40"],"title":"封土上的双契","aliases":["东南区新旧地契案"],"visibility":"gm","moduleKey":"NW-M02","stage":"调查中","allowXp":true,"uid":91666,"sourceId":"WB-NW-nw_mod_hook_02_private"},{"key":"nw_mod_hook_03","kind":"module","refs":["NW01","NW08","NW26","NW33"],"pointRefs":["NW01","NW08","NW26","NW33"],"title":"暖河里的冷斑","aliases":["无冬河晨午冷流案"],"visibility":"public","moduleKey":"NW-M03","allowXp":true,"moduleNames":["暖河里的冷斑","无冬河晨午冷流案"],"uid":91667,"sourceId":"WB-NW-nw_mod_hook_03"},{"key":"nw_mod_hook_03_private","kind":"module","refs":["NW01","NW08","NW26","NW33"],"pointRefs":["NW01","NW08","NW26","NW33"],"title":"暖河里的冷斑","aliases":["无冬河晨午冷流案"],"visibility":"gm","moduleKey":"NW-M03","stage":"调查中","allowXp":true,"uid":91668,"sourceId":"WB-NW-nw_mod_hook_03_private"},{"key":"nw_secret_lineage","kind":"actor","refs":["NW16"],"pointRefs":["NW16"],"title":"达古尔特的血脉争议","aliases":["达古尔特·尼弗伯爵","旧王室血脉"],"visibility":"gm","discoveryRef":"NW16","discoveryFact":"nw_secret_lineage","uid":91669,"sourceId":"WB-NW-nw_secret_lineage"},{"key":"nw_secret_embezzlement","kind":"actor","refs":["NW16"],"pointRefs":["NW16"],"title":"达古尔特的深水城旧账","aliases":["达古尔特·尼弗伯爵","深水城旧账"],"visibility":"gm","discoveryRef":"NW16","discoveryFact":"nw_secret_embezzlement","uid":91670,"sourceId":"WB-NW-nw_secret_embezzlement"},{"key":"nw_secret_chasm_aboleth","kind":"place","refs":["NW05"],"pointRefs":["NW05"],"title":"大裂隙深层旧痕","aliases":["大裂隙","深层旧腔室"],"visibility":"gm","discoveryRef":"NW05","discoveryFact":"nw_secret_chasm_aboleth","uid":91671,"sourceId":"WB-NW-nw_secret_chasm_aboleth"},{"key":"nw_secret_resistance","kind":"faction","refs":["NW10"],"pointRefs":["NW10"],"title":"老无冬城遗民的反抗余脉","aliases":["灰袍","阿兰冈达之子","旧反抗余脉"],"visibility":"gm","discoveryRef":"NW10","discoveryFact":"nw_secret_resistance","uid":91672,"sourceId":"WB-NW-nw_secret_resistance"},{"key":"nw_secret_zhentarim","kind":"faction","refs":["NW38"],"pointRefs":["NW38"],"title":"散塔林会在重建商路的暗流","aliases":["散塔林会","商路暗流"],"visibility":"gm","discoveryRef":"NW38","discoveryFact":"nw_secret_zhentarim","uid":91673,"sourceId":"WB-NW-nw_secret_zhentarim"},{"key":"nw_secret_kraken","kind":"faction","refs":["NW27"],"pointRefs":["NW27"],"title":"海怪结社的近海暗流","aliases":["海怪结社","克拉肯结社"],"visibility":"gm","discoveryRef":"NW27","discoveryFact":"nw_secret_kraken","uid":91674,"sourceId":"WB-NW-nw_secret_kraken"},{"key":"nw_secret_luskan_infiltration","kind":"faction","refs":["NW06"],"pointRefs":["NW06"],"title":"陆斯坎的情报暗流","aliases":["陆斯坎暗手","秘法兄弟会"],"visibility":"gm","discoveryRef":"NW06","discoveryFact":"nw_secret_luskan_infiltration","uid":91675,"sourceId":"WB-NW-nw_secret_luskan_infiltration"},{"key":"nw_secret_forest_thunder","kind":"route","refs":["NR-neverwinter-wood"],"pointRefs":["NR-neverwinter-wood"],"title":"无冬森林雷霆之环","aliases":["雷霆之环","Circle of Thunder"],"visibility":"gm","discoveryRef":"NR-neverwinter-wood","discoveryFact":"nw_secret_forest_thunder","uid":91676,"sourceId":"WB-NW-nw_secret_forest_thunder"},{"key":"nw_secret_forest_xinlenal","kind":"route","refs":["NR-neverwinter-wood"],"pointRefs":["NR-neverwinter-wood"],"title":"无冬森林辛莱纳尔遗迹","aliases":["辛莱纳尔","Xinlenal"],"visibility":"gm","discoveryRef":"NR-neverwinter-wood","discoveryFact":"nw_secret_forest_xinlenal","uid":91677,"sourceId":"WB-NW-nw_secret_forest_xinlenal"},{"key":"nw_secret_forest_dreadring","kind":"route","refs":["NR-dread-ring"],"pointRefs":["NR-dread-ring"],"title":"塞尔恐怖之环","aliases":["恐怖之环","Dread Ring"],"visibility":"gm","discoveryRef":"NR-dread-ring","discoveryFact":"nw_secret_forest_dreadring","uid":91678,"sourceId":"WB-NW-nw_secret_forest_dreadring"}]};
+function freeze(v){if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v)}return v;}
+freeze(data);
+const text=x=>String(x??'').normalize('NFKC').trim();
+const norm=x=>text(x).toLocaleLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
+const cw=/深水城|Waterdeep/iu,cnw=/(?:无冬城|無冬城|Neverwinter(?!\s*(?:river|wood|forest)))/iu;
+const nwOutside=/(?:无冬森林|無冬森林|无冬河(?!桥)|無冬河(?!橋)|霍特诺山|Neverwinter\s*(?:River|Wood|Forest)|无冬城(?:周边|郊外|城外|近郊)|無冬城(?:周邊|郊外|城外|近郊))/iu;
+const generic=new Set(['码头','码头区','北区','市场','大市场','神殿','城堡','船期','酒馆','南区','南门','北门','城门','港口','河流','Docks','Wall','Port','Harbor','Market','Castle','Inn','Tavern','Temple'].map(norm));
+const wdUnique=/老索布洛布|老佐布洛布|串龙酒馆|烤串巨龙|第七栈桥|临港旧货栈|百草炼金市集|银鳞钱庄|巨魔颅骨|德尔佐林|科瑞隆之冠|书龙宝库|弯钉木工铺|虎眼侦探|深水堡|皮尔吉伦|黑杖塔|哈欠门|呵欠之门|知识之泉|玉舞者|月之殿|奇迹之殿|巧手之殿|幸运之塔|旧帆沙龙|末移酒馆|死者之城|深水岛|深水灯塔|崖下田庄|地脉山|骷髅港|Undermountain|Skullport/iu;
+const where=s=>({region:text(s?.世界与场景?.当前区域),place:text(s?.世界与场景?.当前地点)});
+function exactAlias(q,names){const v=norm(q);return !!v&&names.some(n=>norm(n)===v)}
+function hasAlias(q,names,{allowGeneric=false}={}){
+ const raw=text(q).toLocaleLowerCase(),v=norm(q);if(!v)return false;
+ return names.some(a=>{const t=norm(a);if(t.length<2||(!allowGeneric&&generic.has(t)))return false;
+   if(/^[a-z0-9 ]+$/iu.test(text(a)))return new RegExp('(?:^|[^a-z0-9])'+text(a).toLocaleLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:$|[^a-z0-9])','iu').test(raw);
+   return v.includes(t);
+ });
+}
+const aliases=p=>[p.c,p.t,...(p.a??[]),p.id,p.key,p.placeKey].filter(Boolean);
+const entryAliases=e=>[e.title,...e.aliases];
+const placeRows=k=>data.places.filter(p=>p.key===k||p.placeKey===k||p.id===k);
+function routeRows(k){return data.around.filter(a=>a.key===k).flatMap(a=>a.points)}
+function cityOf(s){
+ const {region,place}=where(s);
+ if(cnw.test(region)&&!/无冬城(?:周边|郊外|城外|近郊)|無冬城(?:周邊|郊外|城外|近郊)|无冬森林|無冬森林/u.test(region))return 'nw'; // qualified urban river/port are city scenes
+ if(nwOutside.test(region))return 'nw-around';
+ if(cw.test(region))return 'wd';
+ if(/匕首滩|Daggerford/iu.test(region))return 'daggerford';if(/安菲[尔爾]|Amphail/iu.test(region))return 'amphail';
+ // A fully-qualified location outweighs an unqualified region, but a distant city mentioned in a question never does.
+ if(cnw.test(place)&&!/无冬城(?:周边|郊外|城外|近郊)|無冬城(?:周邊|郊外|城外|近郊)|无冬森林|無冬森林/u.test(place))return 'nw';if(nwOutside.test(place))return 'nw-around';if(cw.test(place))return 'wd';
+ // Exact unique local anchor supports older saves. Generic city nouns alone never identify a city.
+ const candidate=[region,place].some(q=>data.places.some(p=>!p.secret&&p.key!=='NW26'&&aliases(p).some(a=>!generic.has(norm(a))&&exactAlias(q,[a]))));
+ if(candidate)return 'nw';if([region,place].some(q=>wdUnique.test(q)))return 'wd';
+ if(data.around.some(a=>!a.secret&&a.key!=='NR-neverwinter'&&a.key!=='NR-waterdeep'&&a.points.some(p=>exactAlias(region,aliases(p))||exactAlias(place,aliases(p)))))return 'nw-around';
+ return '';
+}
+function remoteInquiry(msg,city){
+ const q=text(msg);if(!q)return '';
+ const mentionNW=cnw.test(q)&&!nwOutside.test(q),mentionWD=cw.test(q);
+ if(!mentionNW&&!mentionWD||mentionNW&&mentionWD)return '';
+ const dest=mentionNW?'nw':'wd';if(dest===city)return '';
+ // Queries about departing, passage, shipping or moving remain local travel requests, not a city switch.
+ if(/(?:船期|订票|乘船|航线|怎么去|如何去|从.+到|从.+去|路线|(?:(?:我|我们|队伍).{0,5}(?:去往|前往|出发|赶往|抵达|进入|来到|返回|回到)))/u.test(q))return '';
+ if(/[？?]|(?:询问|请问|问起|打听|想了解|想知道|介绍一下|介绍|有什么|有哪些|怎么样|什么样|听闻)/u.test(q))return dest;
+ return '';
+}
+function free(s){const f=s?.拓展?.费伦自由纪;return f?.mode==='faerun_free'&&f.mode_locked===true;}
+function discovered(s,ref){
+ const rows=[...placeRows(ref),...routeRows(ref)];const all=[ref,...rows.flatMap(p=>[p.key,p.placeKey,p.id]).filter(Boolean)];
+ const reg=s?.拓展?.费伦自由纪?.location_registry??{};
+ if(Object.entries(reg).some(([key,v])=>all.includes(key)&&Number(v?.visited_day)>0))return true;
+ const {region,place}=where(s),city=cityOf(s);
+ if(city==='nw'&&placeRows(ref).some(p=>exactAlias(place,aliases(p))))return true;
+ if(city==='nw-around'&&routeRows(ref).some(p=>exactAlias(place,aliases(p))||exactAlias(region,aliases(p))))return true;
+ // Explicit, existing confirmed discovery flags are considered only when exact ID matches. No natural-language inference from a query.
+ const facts=s?.任务与剧情标记?.关键抉择??{};
+ return all.some(k=>facts['已发现地点:'+k]===true||facts['已发现:'+k]===true||facts['NW发现:'+k]===true);
+}
+function rowPlaceHit(e,q,{exact=false,generic=false}={}){
+ const names=[...entryAliases(e),...e.refs.flatMap(k=>[...placeRows(k),...routeRows(k)].flatMap(aliases))];
+ return exact?exactAlias(q,names):hasAlias(q,names,{allowGeneric:generic});
+}
+function currentRefs(s){
+ const {region,place}=where(s),city=cityOf(s);
+ if(city==='nw')return [...new Set(data.places.filter(p=>(!p.secret||discovered(s,p.key))&&(exactAlias(place,aliases(p))||exactAlias(region,aliases(p)))).map(p=>p.placeKey))];
+ if(city==='nw-around')return data.around.filter(r=>(!r.secret||discovered(s,r.key))&&r.points.some(p=>exactAlias(place,aliases(p))||exactAlias(region,aliases(p)))).map(r=>r.key);
+ return [];
+}
+const isHistoric=q=>/历史|旧闻|遗址的过去|当年|曾经|旧址来历|早年|以前|过去|古时|旧城|histor(?:y|ic)/iu.test(q);
+const meaningful=q=>/哪里|什么|如何|怎么样|介绍|询问|打听|前往|寻找|进入|查找|拜访|探索|调查|准备|买|卖|住宿|食宿|过夜|租房|置业|租住|工作|雇|开店|经商|学|读|祈祷|祷告|礼拜|参观|报案|办事|渡|过桥|船|码头|走|路|城|区|地点|市场|神殿|商会|住|日常|节庆|问候/u.test(q);
+const lifeIntent=q=>/住店|住宿|旅店|过夜|休息|租房|置业|吃饭|晚饭|买|卖|钱|报价|寄存|行李|工作|找活|短工|雇|经商|开店|手艺|求学|学习|读书|洗浴|修理|疗伤|药水|日常/u.test(q);
+function confirmedFact(state,key){
+ if(!key)return false;
+ const flags=state?.任务与剧情标记?.关键抉择??{};
+ if(flags['已确认事实:'+key]===true||flags['已发现:'+key]===true||flags['已发现事实:'+key]===true)return true;
+ const lines=state?.拓展?.剑湾自由冒险?.lines??{};
+ return Object.values(lines).some(l=>Object.hasOwn(l?.facts??{},key)&&!!l?.knowledge?.主角?.[key]&&['亲历','转述'].includes(l.knowledge.主角[key].mode));
+}
+const eligible=(s,e)=>e.visibility==='public'||e.visibility==='archive'||(e.discoveryFact?confirmedFact(s,e.discoveryFact):e.visibility==='gm'?!!(e.discoveryRef&&(placeRows(e.discoveryRef).some(p=>p.secret)||data.around.some(r=>r.key===e.discoveryRef&&r.secret))&&discovered(s,e.discoveryRef)):!!(e.discoveryRef&&discovered(s,e.discoveryRef))||e.visibility==='discovered'&&e.refs.some(k=>discovered(s,k)));
+const moduleReady=code=>Object.hasOwn(data.moduleDefs,code);
+function moduleTitle(code){return data.moduleDefs[code]?.title||'已记录的无冬城冒险'}
+function moduleNames(code){return data.moduleDefs[code]?.aliases??[];}
+function matchesModule(code,q){return moduleReady(code)&&hasAlias(q,moduleNames(code));}
+function activeModule(s,code){const m=s?.拓展?.费伦自由纪?.modules?.[code];return moduleReady(code)&&m&&m.status==='进行中'&&!m.frozen?m:null;}
+function moduleOffer(s){if(!free(s)||cityOf(s)!=='nw'||s?.当前遭遇?.战斗中)return [];return Object.values(data.moduleDefs).filter(m=>!(s?.拓展?.费伦自由纪?.modules?.[m.code]?.status&&s.拓展.费伦自由纪.modules[m.code].status!=='未听闻'));}
+
+function plan(s,msg,{extra=false,localCombat=false,pending=false}={}){
+ if(!free(s)||extra||localCombat||pending||s?.当前遭遇?.战斗中)return [];
+ const q=text(msg).slice(0,6000),city=cityOf(s),remote=remoteInquiry(q,city),w=where(s),area=w.region+' '+w.place;
+ const list=data.entries, selected=[];
+ const add=e=>{if(e&&!selected.includes(e.uid))selected.push(e.uid);};
+ const one=(rows,rank)=>rows.sort((a,b)=>rank(b)-rank(a)||a.uid-b.uid)[0];
+ const pub=e=>e.visibility==='public';
+ // Remote queries get one public summary only, independently of actual location. Never the adventure, private, or local living layer.
+ if(remote==='nw'){add(list.find(e=>e.kind==='city'&&pub(e)));return selected}
+ if(remote==='wd')return selected;
+ if(city!=='nw'&&city!=='nw-around'){
+   const route=one(list.filter(e=>e.kind==='route'&&pub(e)&&hasAlias(q,entryAliases(e))&&/(?:路线|前往|去往|怎么去|打听|询问|请问|旅行|商路|路上|船期)/u.test(q)),e=>3*hasAlias(q,entryAliases(e)));
+   add(route);return selected;
+ }
+ // Idle / generic chatter has no city pack payload. An explicit question about locale or a concrete on-site action can load local facts.
+ const subject=list.some(e=>(pub(e)||e.visibility==='discovered'&&eligible(s,e))&&hasAlias(q,entryAliases(e)));
+ const actualAction=meaningful(q)||subject;
+ if(!actualAction)return selected;
+ const known=currentRefs(s),history=isHistoric(q);
+ const relevant=e=>e.refs.some(k=>known.includes(k))||rowPlaceHit(e,q,{generic:false})||rowPlaceHit(e,w.place,{exact:true});
+ const available=e=>eligible(s,e)&&(e.visibility!=='archive'||history||e.kind==='place'&&rowPlaceHit(e,q,{generic:false})||e.kind==='place'&&rowPlaceHit(e,w.place,{exact:true}));
+ if(city==='nw'){
+   add(list.find(e=>e.kind==='city'&&pub(e)));
+   add(one(list.filter(e=>e.kind==='district'&&available(e)&&(e.refs.some(k=>known.includes(k))||exactAlias(w.region,entryAliases(e))||hasAlias(area,entryAliases(e))||hasAlias(q,entryAliases(e)))),e=>10*e.refs.some(k=>known.includes(k))+8*hasAlias(area,entryAliases(e))+3*hasAlias(q,entryAliases(e))));
+   const route=one(list.filter(e=>e.kind==='route'&&available(e)&&hasAlias(q,entryAliases(e))),e=>3*hasAlias(q,entryAliases(e)));
+   const place=one(list.filter(e=>e.kind==='place'&&available(e)&&relevant(e)),e=>12*rowPlaceHit(e,w.place,{exact:true})+8*rowPlaceHit(e,q)+4*e.refs.some(k=>known.includes(k))+2*(e.visibility==='archive'&&history)+3*(e.visibility==='gm'&&!!e.discoveryFact));
+   if(route&&/(?:路线|前往|去往|怎么去|出发|旅行|商路|路上|船期)/u.test(q))add(route);else add(place||route);
+   if(!place&&!route&&lifeIntent(q))add(one(list.filter(e=>e.kind==='life'&&available(e)&&(e.refs.length===0||relevant(e))),e=>4*hasAlias(q,entryAliases(e),{allowGeneric:true})+2*relevant(e)));
+ }else{
+   add(one(list.filter(e=>e.kind==='route'&&available(e)&&relevant(e)),e=>12*e.refs.some(k=>known.includes(k))+8*rowPlaceHit(e,q)));
+ }
+ const person=one(list.filter(e=>['actor','faction'].includes(e.kind)&&available(e)&&hasAlias(q,entryAliases(e))),e=>5*e.refs.some(k=>known.includes(k))+3*hasAlias(w.place,entryAliases(e)));
+ const localActive=Object.values(data.moduleDefs).filter(m=>activeModule(s,m.code)&&list.some(e=>e.moduleKey===m.code&&e.refs.some(k=>known.includes(k))));
+ const canContinue=e=>localActive.length===1&&localActive[0].code===e.moduleKey&&/继续(?:调查|查证|追查|探查|勘察|委托|这件事|冒险)/u.test(q);
+ const module=one(list.filter(e=>{
+   if(e.kind!=='module'||!moduleReady(e.moduleKey)||e.visibility==='archive')return false;
+   const old=s?.拓展?.费伦自由纪?.modules?.[e.moduleKey];if(old?.frozen||['已完结','已跳过'].includes(old?.status))return false;
+   const topic=matchesModule(e.moduleKey,q)||canContinue(e);if(!topic)return false;
+   if(e.visibility==='public')return true; // specific title lookup only: the teaser has no hidden facts
+   if(/(?:搁置|暂停|暂缓|先不|不查|不接|不参与|跳过|放弃|拒绝|回顾|回忆)/u.test(q)&&!/(?:不过|但是|还是|仍然).{0,12}(?:调查|查证|检查|探查)/u.test(q))return false;
+   if(!canContinue(e)&&!/(?:调查|查证|检查|探查|追查|继续|前往|着手|接下|接受|参与|走访|勘察|查明|寻找|询问)/u.test(q))return false;
+   const a=activeModule(s,e.moduleKey);return !!a&&(e.stage==='调查中'&&(!a.stage||a.stage==='调查中')||e.stage===a.stage)&&(e.visibility==='gm'||eligible(s,e));
+ }),e=>8*(e.visibility==='gm')+2*(e.visibility==='public'));
+ add(module||person);
+ return selected.slice(0,4);
+}
+function routeLore(lores,book,state,message,options){
+ const enabled=new Set(plan(state,message,options)),byId=Object.fromEntries(data.entries.map(e=>[e.uid,e])),remote=remoteInquiry(message,cityOf(state));
+ for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore])if(Array.isArray(list))for(let i=0;i<list.length;i++){
+   const row=list[i],id=Number(row?.uid??row?.id),definition=byId[id],sid=row?.source_id??row?.extensions?.source_id??row?.extra?.source_id??'';
+   if(row?.world!==book||!definition)continue;
+   if(sid?sid!==definition.sourceId:row.comment!=='[无冬城]['+definition.kind+'] '+definition.title)continue;
+   list[i]=!enabled.has(id)||row.disable?{...row,constant:false,disable:true,content:''}:{...row,constant:true,disable:false,...(remote==='nw'&&definition.publicSummary?{content:definition.publicSummary}:null)};
+ }
+}
+// Generic city facts always belong to their confirmed city. No map interactions or prompts write state.
+function permitWaterdeepAction(state,item){
+ return cityOf(state)==='wd'; // actual remote management continues through existing authorized asset / organization / dealings APIs
+}
+function registerLocalCustom(state,item,ctx={}){
+ if(!free(state)||cityOf(state)!=='nw'||state?.当前遭遇?.战斗中)return null;
+ const action=text(item?.动作??item?.操作??item?.action);
+ if(!['自建地点','开店','租房','city_custom_place'].includes(action))return null;
+ const name=text(item?.名称??item?.地点??item?.店铺).slice(0,120),msg=text(ctx.message),reply=text(ctx.reply);
+ const neg=/(?:没有|未能|尚未|还没|假设|如果|设想|只是问|仅询价|准备|拟定|想要|待办|计划)/u;
+ if(!name||!msg.includes(name)||!/(?:我要|我决定|我|我们).{0,45}(?:建|开店|租|设|命名|买|购买)/u.test(msg)||neg.test(msg))return null;
+ const sentence=reply.split(/[。！？；\n]/u).find(x=>x.includes(name)&&/(?:已建|建成|建立了|开设了|创建了|租下了|租住了|命名为|开张|办妥|交付|签订了)/u.test(x)&&!neg.test(x));
+ if(!sentence)return null;
+ const before=state.拓展.费伦自由纪.location_registry;
+ const old=Object.entries(before).find(([,v])=>norm(v.name)===norm(name)&&cnw.test(v.region));
+ if(old)return {state,receipt:{status:'narrative_only',summary:'沿用「'+name+'」已有地点记录，未重复建立。'}};
+ // Only remember the actual place. Property and cash stay in the original asset/gold systems, not this location record.
+ let h=2166136261;for(const ch of norm('无冬城:'+name))h=Math.imul(h^ch.codePointAt(0),16777619);let id='nwcustom:'+String(h>>>0).toString(36),i=1;
+ while(Object.hasOwn(before,id))id='nwcustom:'+String(h>>>0).toString(36)+':'+i++;
+ const next=JSON.parse(JSON.stringify(state));const sc=where(state);
+ const existing=(Array.isArray(state.主角?.资产)?state.主角.资产:[]).find(a=>a?.名称===name&&cnw.test(text(a?.所在地)));
+ next.拓展.费伦自由纪.location_registry[id]={name,region:'无冬城',kind:'custom',owner:existing?text(existing.所有者??state.主角?.姓名).slice(0,120):'',notes:sentence.slice(0,300),visited_day:norm(sc.place)===norm(name)?Math.max(1,Number(state.世界与场景?.经过天数)||1):0};
+ return {state:next,receipt:{status:'executed',summary:'已保留实际确认的地点「'+name+'」。产权、库存与收支沿用原有档案，未重复扣款或发放资产。'}};
+}
+function memoryContext(state,message){
+ if(!free(state)||cityOf(state)!=='nw'||state?.当前遭遇?.战斗中||!meaningful(text(message)))return '';
+ const {place}=where(state),q=text(message),locs=state.拓展.费伦自由纪.location_registry;
+ const rows=Object.values(locs??{}).filter(r=>cnw.test(text(r.region))&&r.kind==='custom'&&(text(place)===r.name||q.includes(r.name))).slice(0,2);
+ return rows.length?'【无冬城既有地点记录】'+rows.map(r=>r.name+'：'+r.notes).join('；').slice(0,320):'';
+}
+const api=Object.freeze({cityOf,where,remoteInquiry,discovered,confirmedFact,currentRefs,plan,routeLore,moduleReady,moduleTitle,moduleNames,matchesModule,activeModule,moduleOffer,moduleDefs:data.moduleDefs,permitWaterdeepAction,registerLocalCustom,memoryContext});
+root.BG3NeverwinterCore=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+
 /* BG3 Unified Text-Adventure Refactor · R5 Combat, Formation, Equipment Slots & Mythic Paths (T16–T19) */
 ;(function (root) {
   'use strict';
@@ -1157,7 +1506,7 @@
 const NS='费伦图志',DIMS=Object.freeze({'sword-coast':[6420,4061],faerun:[7990,5635],waterdeep:[3560,7256],baldur:[1676,1062],neverwinter:[1600,1128],'icewind-dale':[5786,4008],chult:[3982,5232],menzoberranzan:[2773,2000],'kara-tur':[2445,2625]}),o=x=>!!x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x??{},k),exact=(v,keys)=>o(v)&&Object.keys(v).length===keys.length&&keys.every(k=>own(v,k)),clone=x=>JSON.parse(JSON.stringify(x)),str=(v,n=120)=>typeof v==='string'&&v.length<=n&&!!v.trim()&&!/[<>\u0000-\u001f]/u.test(v),validId=v=>typeof v==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$/u.test(v)&&!['constructor','prototype','__proto__'].includes(v);
 const point=(v,custom=false)=>exact(v,['k','id','x','y','t'])&&own(DIMS,v.k)&&validId(v.id)&&str(v.t)&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=0&&v.y>=0&&v.x<=DIMS[v.k][0]&&v.y<=DIMS[v.k][1]&&(!custom||v.id.startsWith('user-'));
 const empty=()=>({version:1,custom:[],plans:{}});
-function validateStore(v){return exact(v,['version','custom','plans'])&&v.version===1&&Array.isArray(v.custom)&&v.custom.length<=500&&v.custom.every(x=>point(x,true))&&new Set(v.custom.map(x=>x.id)).size===v.custom.length&&o(v.plans)&&Object.keys(v.plans).every(k=>own(DIMS,k)&&Array.isArray(v.plans[k])&&v.plans[k].length<=200&&v.plans[k].every(x=>point(x)&&x.k===k));}
+function validateStore(v){return (exact(v,['version','custom','plans'])||exact(v,['version','custom','plans','favorites'])&&Array.isArray(v.favorites)&&v.favorites.length<=500&&v.favorites.every(validId)&&new Set(v.favorites).size===v.favorites.length)&&v.version===1&&Array.isArray(v.custom)&&v.custom.length<=500&&v.custom.every(x=>point(x,true))&&new Set(v.custom.map(x=>x.id)).size===v.custom.length&&o(v.plans)&&Object.keys(v.plans).every(k=>own(DIMS,k)&&Array.isArray(v.plans[k])&&v.plans[k].length<=200&&v.plans[k].every(x=>point(x)&&x.k===k));}
 function get(state){const p=state?.拓展?.[NS];if(p===undefined)return empty();if(!validateStore(p))throw Error('手札资料结构无法读取；请保留原档，勿覆盖。');return clone(p);}
 function set(state,next,expected){if(!validateStore(next))throw Error('手札不合法：图层、坐标或条目超限。');if(expected!==undefined&&JSON.stringify(get(state))!==expected)throw Error('手札已有其他修改，请刷新重试。');return {...state,拓展:{...state.拓展,[NS]:clone(next)}};}
 function strip(state){if(!own(state?.拓展,NS))return state;const ext={...state.拓展};delete ext[NS];return {...state,拓展:ext};}
@@ -1173,13 +1522,90 @@ const correspond=Object.freeze([
 ]);
 const assets=Object.freeze({wd_dock_warehouse:'wd_dock_ward','临港旧货栈':'wd_dock_ward',wd_herbal_apothecary:'wd_trades_ward','百草街角药房':'wd_trades_ward',wd_guild_workshop:'wd_trades_ward','行会工匠铺':'wd_trades_ward',wd_north_townhouse:'wd_north_ward','北区石砌联排宅':'wd_north_ward',wd_daggerford_inn:'daggerford','匕首滩河畔驿栈':'daggerford',wd_amphail_manor:'amphail','安菲尔青草马庄':'amphail'});
 const norm=x=>String(x??'').trim().normalize('NFKC').toLowerCase().replace(/[·・]/gu,'·');
-function locate(value){const x=norm(value);if(!x||/半位面|天堂山|深渊|地狱领域|荒野浮庭|天界圣域|灵魂半位面/u.test(x))return null;const aid=assets[x]??assets[value];const row=correspond.find(r=>r[0]===aid||[r[0],r[1],...r[2]].some(t=>norm(t)===x||norm(t).length>=3&&x.startsWith(norm(t))&&/^[·（(:：\s]/u.test(x.slice(norm(t).length))));return row??null;}
+// P6-A: sidecar only. No coordinate or atlas point ID is rewritten.
+const NW_RECORDS=Object.freeze([{"key":"NW01","placeKey":"NW01","id":"neverwinter-319-501","k":"neverwinter","c":"搁浅的利维坦","t":"Beached Leviathan","x":319,"y":501,"aliases":[],"category":"港口与食宿","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"搁浅的利维坦","summary":"位于黑湖区南缘海岸，由一艘搁浅的三层巨型海船船体改造而成的粗犷酒馆。水手、打捞客、雇佣兵与走私者混杂其间；明面正常卖酒宿客，底层船舱与近水栈桥暗藏灰市消息。5e一手书未单列，沿用4e设定。","status":"active","aliases":["Beached Leviathan"]}},{"key":"NW02","placeKey":"NW02","id":"neverwinter-655-299","k":"neverwinter","c":"蓝湖","t":"Bluelake","x":655,"y":299,"aliases":["黑湖"],"category":"河流与过桥","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"黑湖","summary":"黑湖区中心的深邃内湖，以湖水墨黑得名。1451 DR火山喷发后一度灰浊，至1492 DR渐复澄净。底图AideDD误标为Bluelake（蓝湖），此处以正史黑湖定名并保留蓝湖为兼容别名。","status":"active","aliases":["Blacklake","蓝湖","Bluelake"]}},{"key":"NW03","placeKey":"NW03","id":"neverwinter-927-222","k":"neverwinter","c":"裸板酒馆","t":"Board Laid Bare","x":927,"y":222,"aliases":["摊牌酒馆"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"裸板食肆","summary":"2e时期位于东北城门内（黑湖区缘）的禁酒鲜鱼餐馆，以奶油大份鱼餐与家庭氛围著称，初译“酒馆”有误。4e/5e未证灾后存续，1492 DR若启用应标为后人重开的老字号。","status":"unverified","aliases":["The Board Laid Bare","裸板酒馆"]}},{"key":"NW04","placeKey":"NW04","id":"neverwinter-500-551","k":"neverwinter","c":"无冬堡","t":"Castle Never","x":500,"y":551,"aliases":[],"category":"城政与通行","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"无冬堡","summary":"护城者飞地北缘的旧领主城堡，1451 DR重创半毁。至1492 DR仍处于局部封锁与缓慢修缮状态，护国公实际在正义之厅办公，未迁入此堡。","status":"ruin","aliases":["Castle Never"]}},{"key":"NW05","placeKey":"NW05","id":"neverwinter-1118-781","k":"neverwinter","c":"大裂隙","t":"Chasm","x":1118,"y":781,"aliases":[],"category":"遗址与发现","secret":false,"city":true,"details":{"districtKey":"nw_district_southeast","districtName":"东南重建区（原大裂隙）","title":"大裂隙","summary":"1451 DR霍特诺山喷发时撕裂城东南的法术瘟疫裂谷，4e时期曾不断涌出畸变体。约1485 DR被达古尔特请法师以强大魔法彻底封印，1492 DR地表已成东南重建区工地。","status":"historical","aliases":["The Chasm"]}},{"key":"NW06","placeKey":"NW06","id":"neverwinter-1392-450","k":"neverwinter","c":"斗篷塔","t":"Cloak Tower","x":1392,"y":450,"aliases":[],"category":"遗址与发现","secret":false,"city":true,"details":{"districtKey":"nw_district_river","districtName":"河区（塔区）","title":"斗篷塔","summary":"位于河区，原为繁星斗篷法师结社总部。1451 DR后荒废并受法术异变侵蚀，4e曾遭外敌觊觎。1492 DR因护国公严防法师结社抱团，该塔仍以残破警戒遗迹存在。","status":"ruin","aliases":["Cloak Tower"]}},{"key":"NW07","placeKey":"NW07","id":"neverwinter-377-383","k":"neverwinter","c":"丹纳尔的机械奇迹","t":"Dannar's Mechanical Marvels","x":377,"y":383,"aliases":[],"category":"商铺与谋生","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"丹纳尔的机械奇迹","summary":"2e时期位于黑湖区、获瓦罗五星金币评价的侏儒与矮人发条机械奇物工坊。4e/5e一手设定未证实灾后存续，1492 DR可作灾前老号遗址或后人借牌重开的小作坊（属未证适配）。","status":"unverified","aliases":["Dannar's Mechanical Marvels"]}},{"key":"NW08","placeKey":"NW08","id":"neverwinter-315-640","k":"neverwinter","c":"码头","t":"Docks","x":315,"y":640,"aliases":[],"category":"港口与食宿","secret":false,"city":true,"details":{"districtKey":"码头","districtName":"码头","title":"码头","summary":"无冬河入海口的不冻深水港，灾后南并护城者飞地、北接黑湖区。1492 DR商船云集，是通往深水城、博德之门与南方港口的生命线，税吏与卫队把守甚严，亦暗藏走私与海员线人。","status":"active","aliases":["The Docks","Neverwinter Docks","Docks District"]}},{"key":"NW09","placeKey":"NW09","id":"neverwinter-612-566","k":"neverwinter","c":"海豚桥","t":"Dolphin Bridge","x":612,"y":566,"aliases":[],"category":"河流与过桥","secret":false,"city":true,"details":{"districtKey":"无冬河西段","districtName":"无冬河西段","title":"海豚桥","summary":"跨无冬河最西侧的著名雕像拱桥，桥身雕有海豚与海浪纹样，连接护城者飞地与黑湖区西侧，紧邻港口鱼市，1492 DR完好通车。","status":"active","aliases":["Dolphin Bridge"]}},{"key":"NW10","placeKey":"NW10","id":"neverwinter-386-525","k":"neverwinter","c":"浮木酒馆","t":"Driftwood Tavern","x":386,"y":525,"aliases":[],"category":"港口与食宿","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"浮木酒馆","summary":"位于黑湖区的高价热门酒馆，老城遗民、佣兵、船长与各地旅人常在此聚会。","status":"active","aliases":["Driftwood Tavern"]}},{"key":"NW11","placeKey":"NW11","id":"neverwinter-1187-296","k":"neverwinter","c":"倒塌之塔","t":"Fallen Tower","x":1187,"y":296,"aliases":[],"category":"遗址与发现","secret":false,"city":true,"details":{"districtKey":"nw_district_river","districtName":"河区（塔区）","title":"倒塌之塔","summary":"河区标志性酒馆，建于百年前法师火手洛姆瑙维尔遭秘法兄弟会突袭自爆倾塌的塔基之上，每夜重演火焰坠落幻象。4e曾由独耳兽人经营作中立酒馆；5e兽人撤离后仍可作三教九流混杂的廉价传奇酒馆。 店主及1492 DR实际营业情况未经独立证实，使用旧址时按存档已有事实。","status":"unverified","aliases":["The Fallen Tower"]}},{"key":"NW12","placeKey":"NW12","id":"neverwinter-90-1034","k":"neverwinter","c":"渔夫浮筏","t":"Fisher's Float","x":90,"y":1034,"aliases":["渔夫浮桥","渔夫浮标"],"category":"港口与食宿","secret":false,"city":true,"details":{"title":"渔夫浮岩","summary":"4e时期飘浮于无冬城西南近海空域的法术瘟疫浮空地浮，由渔民行会占据俯瞰鱼群。5e第二次大分裂后多数地浮坠毁，该处存废未证，1492 DR可设为已坠海浅礁或少数幸存低空浮岩。","status":"unverified","aliases":["Fisher's Float","渔夫浮筏"]}},{"key":"NW13","placeKey":"NW13","id":"neverwinter-504-935","k":"neverwinter","c":"吉斯洋基人藏身处","t":"Githyanki hideout","x":504,"y":935,"aliases":[],"category":"遗址与发现","secret":true,"city":true},{"key":"NW14","placeKey":"NW14","id":"neverwinter-777-839","k":"neverwinter","c":"永逝墓园","t":"Neverdeath/Graveyard","x":777,"y":839,"aliases":["无死墓园","不死/墓地"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_neverdeath","districtName":"永逝墓园","title":"永逝墓园","summary":"永逝墓园由现役主墓区与北侧旧墓室区两处地图锚点共用资料。永逝墓园南西侧现役主墓区（承接底本双墓园首点），墓碑多刻提尔与奥格玛徽记，由提尔与凯兰沃神职日常巡守，供城民祭扫安葬。","status":"active","aliases":["Neverdeath Graveyard (Main)","永逝墓园","Graveyard","Neverdeath Graveyard (Old Crypts)","永逝墓园·主墓区","永逝墓园·旧墓室区"]}},{"key":"NW15","placeKey":"NW14","id":"neverwinter-687-929","k":"neverwinter","c":"永逝墓园","t":"Neverdeath/Graveyard","x":687,"y":929,"aliases":["无死墓园","不死/墓地"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_neverdeath","districtName":"永逝墓园","title":"永逝墓园","summary":"永逝墓园由现役主墓区与北侧旧墓室区两处地图锚点共用资料。永逝墓园南西侧现役主墓区（承接底本双墓园首点），墓碑多刻提尔与奥格玛徽记，由提尔与凯兰沃神职日常巡守，供城民祭扫安葬。","status":"active","aliases":["Neverdeath Graveyard (Main)","永逝墓园","Graveyard","Neverdeath Graveyard (Old Crypts)","永逝墓园·主墓区","永逝墓园·旧墓室区"]}},{"key":"NW16","placeKey":"NW16","id":"neverwinter-379-667","k":"neverwinter","c":"正义之厅","t":"Hall of Justice","x":379,"y":667,"aliases":["正义大厅","司法厅"],"category":"城政与通行","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"正义之厅","summary":"位于护城者飞地，原为提尔大神殿；4e改归托姆并兼作护国公府，5e提尔复活后信仰回归。1492 DR此处同时是全城最高司法宗教殿堂与达古尔特·尼弗伯爵的政务办公中枢。","status":"active","aliases":["Hall of Justice"]}},{"key":"NW17","placeKey":"NW17","id":"neverwinter-659-393","k":"neverwinter","c":"千面屋","t":"House of a Thousand Faces","x":659,"y":393,"aliases":[],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"千面屋","summary":"位于黑湖区，由灾前精品成衣店改建的酒馆兼旅店（1金币/夜），厅内遍布镜子与穿旧时服饰的人偶。","status":"active","aliases":["House of a Thousand Faces"]}},{"key":"NW18","placeKey":"NW18","id":"neverwinter-768-578","k":"neverwinter","c":"知识之殿","t":"House of Knowledge","x":768,"y":578,"aliases":["知识之家"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"知识之殿","summary":"护城者飞地的奥格玛神殿与城邦大图书馆。1451 DR火山喷发损毁惨重，4e几近空壳；至1492 DR正持续修复并重开部分馆藏，学者高价征求灾前散佚孤本与城外古迹拓片。","status":"active","aliases":["House of Knowledge"]}},{"key":"NW19","placeKey":"NW19","id":"neverwinter-566-897","k":"neverwinter","c":"铁壶旅馆","t":"Iron Flagon Inn","x":566,"y":897,"aliases":[],"category":"商铺与谋生","secret":false,"city":true,"details":{"title":"铁壶旅馆","summary":"非威世智官方正史地点，源自AideDD地图与第三方社群指南，置于护城者飞地市集附近，作平价热闹的冒险者落脚与私活中转旅馆兼容保留。","status":"unverified","aliases":["Iron Flagon Inn"],"districtKey":"nw_district_enclave","districtName":"护城者飞地"}},{"key":"NW20","placeKey":"NW20","id":"neverwinter-349-404","k":"neverwinter","c":"杰索精品店","t":"Jaesor's Fineware","x":349,"y":404,"aliases":[],"category":"商铺与谋生","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"杰索精品店","summary":"2e时期老城中由林迪尔家族等经营的精致器皿工艺作坊，呼应无冬城巧手传统。4e/5e一手设定未证灾后存续，1492 DR启用须标未证/后人复业。","status":"unverified","aliases":["Jaesor's Fineware"]}},{"key":"NW21","placeKey":"NW21","id":"neverwinter-298-444","k":"neverwinter","c":"万币钱庄","t":"Manycoins Moneylending","x":298,"y":444,"aliases":[],"category":"商铺与谋生","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"万币钱庄","summary":"2e时期黑湖区的知名放贷与货币兑付铺。4e/5e正史未复现；1492 DR城内金融以沃金信徒与税务署为主，该铺仅可作未证重开的老字号。","status":"unverified","aliases":["Manycoins Moneylending"]}},{"key":"NW22","placeKey":"NW22","id":"neverwinter-648-614","k":"neverwinter","c":"马斯卡多的地图和传说","t":"Maskado's Maps and Legends","x":648,"y":614,"aliases":[],"category":"商铺与谋生","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"马斯卡多的地图和传说","summary":"2e时期获瓦罗五星金币的地图与北地秘闻名铺。4e/5e正史未明言灾后存续，1492 DR若启用须标为后人重开的旧图店，勿默认原店主健在。","status":"unverified","aliases":["Maskado's Maps & Legends"]}},{"key":"NW23","placeKey":"NW23","id":"neverwinter-1277-466","k":"neverwinter","c":"商人会馆","t":"Merchant Guild Hall","x":1277,"y":466,"aliases":[],"category":"城政与通行","secret":false,"city":true,"details":{"districtKey":"nw_district_river","districtName":"河区（塔区）","title":"商人会馆","summary":"位于河区商人广场旧址。因5e《剑湾冒险者指南》明确达古尔特严禁新设强力行会，1492 DR该建筑绝非自治行会总部，仅能作旧址残楼、普通商栈或商贾怀旧聚会点。","status":"ruin","aliases":["Merchant Guild Hall"]}},{"key":"NW24","placeKey":"NW24","id":"neverwinter-187-633","k":"neverwinter","c":"月石面具","t":"Moonstone Mask","x":187,"y":633,"aliases":["月亮石面具","月光石面具"],"category":"港口与食宿","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"月石面具","summary":"护城者飞地最奢华神秘的戴面具欢宴厅、酒馆与旅店，4e曾坐落于低空浮岩，5e仍确认其顶级社交与情报地位（高石台/阶桥接入）。来宾多戴面具匿名交际，各地旅客与名流云集。","status":"active","aliases":["The Moonstone Mask"]}},{"key":"NW25","placeKey":"NW25","id":"neverwinter-401-369","k":"neverwinter","c":"静默鲁特琴酒馆","t":"Mute Lute","x":401,"y":369,"aliases":["无声鲁特琴","弱音鲁特琴"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"哑琴酒馆","summary":"2e时期黑湖区以禁乐静饮著称的特色酒馆。4e/5e一手设定未证灾后存续，1492 DR启用须标为未证复业。","status":"unverified","aliases":["The Mute Lute","静默鲁特琴酒馆"]}},{"key":"NW26","placeKey":"NW26","id":"neverwinter-1134-561","k":"neverwinter","c":"无冬河","t":"Neverwinter River","x":1134,"y":561,"aliases":[],"category":"河流与过桥","secret":false,"city":true,"details":{"title":"无冬河","summary":"发源于霍特诺山脚、贯穿无冬森林与无冬城中心注入宝剑海的终年温热河流，使无冬城港口终年不冻且冬季花开不断，是城邦命脉。","status":"active","aliases":["Neverwinter River"],"districtKey":"无冬河","districtName":"无冬河"}},{"key":"NW27","placeKey":"NW27","id":"neverwinter-698-854","k":"neverwinter","c":"海妖会旧址","t":"Old Kraken Society building","x":698,"y":854,"aliases":["克拉肯结社旧址","老海妖协会大楼"],"category":"遗址与发现","secret":true,"city":true},{"key":"NW28","placeKey":"NW28","id":"neverwinter-113-97","k":"neverwinter","c":"海盗的天空要塞","t":"Pirates' Skyhold","x":113,"y":97,"aliases":[],"category":"遗址与发现","secret":true,"city":true},{"key":"NW29","placeKey":"NW29","id":"neverwinter-1289-291","k":"neverwinter","c":"淑妮圣园","t":"Sacred Park of Sune","x":1289,"y":291,"aliases":["苏尼神圣公园"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_river","districtName":"河区（塔区）","title":"淑妮圣园","summary":"位于河区，无冬城素有崇敬淑妮与冬日花市的传统，但“淑妮圣园”专属地标名出自AideDD与第三方社群指南。1492 DR可作灾后荒芜、信徒正试图重耕复花的花园遗址。","status":"unverified","aliases":["Sacred Park of Sune"]}},{"key":"NW30","placeKey":"NW30","id":"neverwinter-998-274","k":"neverwinter","c":"月之碎片","t":"Shard of the Moon","x":998,"y":274,"aliases":[],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_river","districtName":"河区（塔区）","title":"月之碎片","summary":"河区天际传说中的净化白塔；1492 DR去向未证。","status":"unverified","aliases":["Shard of the Moon","Shard of Night","暗夜碎片"]}},{"key":"NW31","placeKey":"NW31","id":"neverwinter-746-755","k":"neverwinter","c":"光辉骑士军械店","t":"Shining Knight Arms and Armor","x":746,"y":755,"aliases":["光辉骑士武器和铠甲"],"category":"商铺与谋生","secret":false,"city":true,"details":{"title":"光辉骑士军械店","summary":"源自3e电子游戏《无冬之夜1》（1372 DR）原城市核心区的著名军械铁匠铺。历经百年与火山灾变，4e/5e正史未记其存续，1492 DR仅可作借旧店名重开的护城者飞地军械铺。","status":"unverified","aliases":["Shining Knight Arms & Armor"],"districtKey":"nw_district_enclave","districtName":"护城者飞地"}},{"key":"NW32","placeKey":"NW32","id":"neverwinter-1038-685","k":"neverwinter","c":"耀蛇旅店","t":"Shining Serpent Inn","x":1038,"y":685,"aliases":["闪亮蛇旅馆"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_southeast","districtName":"东南重建区（原大裂隙）","title":"耀蛇旅店","summary":"昔日位于乞丐巢穴区的四层豪华大旅店，以银蛇绣纹浴袍闻名。正史明确其已毁于1451 DR霍特诺山喷发与大裂隙，1492 DR原址已成东南重建区填平空地，不再营业。","status":"historical","aliases":["Shining Serpent Inn"]}},{"key":"NW33","placeKey":"NW33","id":"neverwinter-456-647","k":"neverwinter","c":"睡龙桥","t":"Sleeping Dragon Bridge","x":456,"y":647,"aliases":[],"category":"河流与过桥","secret":false,"city":true,"details":{"districtKey":"无冬河东段","districtName":"无冬河东段","title":"睡龙桥","summary":"跨无冬河最东侧的雕像拱桥，桥身雕作盘卧沉睡巨龙，连接护城者飞地/永逝区侧与河区。4e曾因河区战乱受损，1492 DR已修复通车，为东出城门要冲。","status":"active","aliases":["Sleeping Dragon Bridge"]}},{"key":"NW34","placeKey":"NW34","id":"neverwinter-334-642","k":"neverwinter","c":"塔马伦商行","t":"Tarmalune Trade House","x":334,"y":642,"aliases":["塔玛鲁恩贸易公司"],"category":"港口与食宿","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"塔马伦商行","summary":"位于护城者飞地/码头南侧，4e原为来自回归艾伯尔城邦塔马伦的海外商栈。5e第二次大分裂后艾伯尔与托瑞尔重新分离，母港断绝，1492 DR仅可作滞留商帮遗留产业或已转手本土商栈。","status":"unverified","aliases":["Tarmalune Trade House"]}},{"key":"NW35","placeKey":"NW35","id":"neverwinter-561-474","k":"neverwinter","c":"无冬城沃金神殿","t":"Temple of Waukeen Neverwinter","x":561,"y":474,"aliases":["沃金无冬神庙"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"无冬城沃金神殿","summary":"位于黑湖区（亦关联河区沃金大道），随着无冬城重建与商路复兴成为重要宗教商贸机构，兼办商契公证与资金托管，与护国公既合作又互相提防。","status":"active","aliases":["Temple of Waukeen (Neverwinter)"]}},{"key":"NW36","placeKey":"NW36","id":"neverwinter-345-755","k":"neverwinter","c":"背叛者之墓","t":"Tomb of the Betrayers","x":345,"y":755,"aliases":[],"category":"遗址与发现","secret":true,"city":true},{"key":"NW37","placeKey":"NW37","id":"neverwinter-657-645","k":"neverwinter","c":"慰藉之塔","t":"Tower of Solace","x":657,"y":645,"aliases":["安慰之塔"],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_river","districtName":"河区（塔区）","title":"慰藉之塔","summary":"收录于FR Wiki无冬城地点索引与AideDD地图，但未查见5e核心规则书中的1492 DR现状细目。保留编号与名称，标记为现状未证，桌面可作荒废旧塔或清修疗愈塔。","status":"unverified","aliases":["Tower of Solace"]}},{"key":"NW38","placeKey":"NW38","id":"neverwinter-477-729","k":"neverwinter","c":"利刃商行","t":"Trade of Blades","x":477,"y":729,"aliases":["刀锋商行","刀片贸易"],"category":"商铺与谋生","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"利刃商行","summary":"位于护城者飞地，表面为武器军械铺，实为全城最活跃的雇佣兵招募、护卫中介与悬赏发布中心，极其契合1492 DR无冬城依赖佣兵与冒险者的社会生态。","status":"active","aliases":["Trade of Blades"]}},{"key":"NW39","placeKey":"NW39","id":"neverwinter-524-329","k":"neverwinter","c":"维尔加德庄园","t":"Vellgard Manor","x":524,"y":329,"aliases":[],"category":"地方生活与信仰","secret":false,"city":true,"details":{"districtKey":"nw_district_blacklake","districtName":"黑湖区","title":"维尔加德庄园","summary":"黑湖区一座带厚重铁门与内墙的坚固大宅。","status":"unverified","aliases":["Vellgard Manor"]}},{"key":"NW40","placeKey":"NW40","id":"neverwinter-814-691","k":"neverwinter","c":"护城者之墙","t":"Wall","x":814,"y":691,"aliases":["裂隙城墙","墙"],"category":"城政与通行","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"护城者之墙","summary":"4e时期为阻挡大裂隙涌出法术瘟疫怪物而在护城者飞地东侧筑起的城内防线。约1485 DR大裂隙封印后防魔职能终结，1492 DR石料多已拆用于东南重建，仅存残段作地界与哨卡。","status":"ruin","aliases":["The Wall","Wall of the Protector"]}},{"key":"NW41","placeKey":"NW41","id":"neverwinter-562-636","k":"neverwinter","c":"飞龙桥","t":"Winged Wyvern Bridge","x":562,"y":636,"aliases":["翼龙桥","有翼飞龙桥"],"category":"河流与过桥","secret":false,"city":true,"details":{"districtKey":"无冬河中段","districtName":"无冬河中段","title":"翼龙桥","summary":"跨无冬河中段的雕像拱桥，雕作展翅双足飞龙，连接护城者飞地主干道与河北岸。全城车马最繁、卫队查验与布告张贴最密的交通咽喉。","status":"active","aliases":["Winged Wyvern Bridge","飞龙桥"]}},{"key":"NW42","placeKey":"NW42","id":"neverwinter-607-697","k":"neverwinter","c":"冬盾卫队总部","t":"Wintershield Watchmen HQ","x":607,"y":697,"aliases":["冬盾守望者总部"],"category":"城政与通行","secret":false,"city":true,"details":{"districtKey":"nw_district_enclave","districtName":"护城者飞地","title":"冬盾卫队总部","summary":"护城者飞地内的城防治安中枢。4e时期称冬盾卫队，5e《剑湾冒险者指南》多统称为无冬城卫队，由明萨恩雇佣兵骨干与本土新兵混编，负责巡街、城门盘查与治安拘捕。","status":"active","aliases":["Wintershield Watchmen HQ","无冬城卫队总部","Neverwinter Guard HQ"]}},{"key":"NR-neverwinter-river","placeKey":"NR-neverwinter-river","id":"sword-coast-2576-738","k":"sword-coast","c":"无冬河","t":"Neverwinter River","x":2576,"y":738,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-neverwinter-wood","placeKey":"NR-neverwinter-wood","id":"sword-coast-2705-638","k":"sword-coast","c":"无冬森林","t":"Neverwinter Wood","x":2705,"y":638,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-neverwinter-wood","placeKey":"NR-neverwinter-wood","id":"faerun-2133-620","k":"faerun","c":"无冬森林","t":"Neverwinter Wood","x":2133,"y":620,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-mount-hotenow","placeKey":"NR-mount-hotenow","id":"sword-coast-2589-612","k":"sword-coast","c":"霍特诺山","t":"Mount Hotenow","x":2589,"y":612,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-thundertree","placeKey":"NR-thundertree","id":"sword-coast-2622-758","k":"sword-coast","c":"雷鸣之树","t":"Thundertree","x":2622,"y":758,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-thundertree","placeKey":"NR-thundertree","id":"faerun-2064-662","k":"faerun","c":"雷鸣之树","t":"Thundertree","x":2064,"y":662,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-falcon-s-hunting-lodge","placeKey":"NR-falcon-s-hunting-lodge","id":"sword-coast-2760-739","k":"sword-coast","c":"猎鹰狩猎木屋","t":"Falcon's Hunting Lodge","x":2760,"y":739,"aliases":["猎鹰狩猎旅馆"],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-logger-s-camp","placeKey":"NR-logger-s-camp","id":"sword-coast-2682-717","k":"sword-coast","c":"伐木工营地","t":"Logger's Camp","x":2682,"y":717,"aliases":[],"category":"河谷与林地","secret":false,"city":false},{"key":"NR-helm-s-hold","placeKey":"NR-helm-s-hold","id":"sword-coast-2606-790","k":"sword-coast","c":"海姆之握","t":"Helm's Hold","x":2606,"y":790,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-helm-s-hold","placeKey":"NR-helm-s-hold","id":"faerun-2007-683","k":"faerun","c":"海姆之握","t":"Helm's Hold","x":2007,"y":683,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-port-llast","placeKey":"NR-port-llast","id":"sword-coast-2487-674","k":"sword-coast","c":"终北港","t":"Port Llast","x":2487,"y":674,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-port-llast","placeKey":"NR-port-llast","id":"faerun-1941-590","k":"faerun","c":"终北港","t":"Port Llast","x":1941,"y":590,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-leilon","placeKey":"NR-leilon","id":"sword-coast-2640-1028","k":"sword-coast","c":"雷隆镇","t":"Leilon","x":2640,"y":1028,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-leilon","placeKey":"NR-leilon","id":"faerun-2073-917","k":"faerun","c":"雷隆镇","t":"Leilon","x":2073,"y":917,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-stormwreck-isle","placeKey":"NR-stormwreck-isle","id":"sword-coast-2526-791","k":"sword-coast","c":"风暴沉船岛","t":"Stormwreck Isle","x":2526,"y":791,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-stormwreck-isle","placeKey":"NR-stormwreck-isle","id":"faerun-1976-706","k":"faerun","c":"风暴沉船岛","t":"Stormwreck Isle","x":1976,"y":706,"aliases":[],"category":"近郊与海岸","secret":false,"city":false},{"key":"NR-phandalin","placeKey":"NR-phandalin","id":"sword-coast-2713-963","k":"sword-coast","c":"凡达林","t":"Phandalin","x":2713,"y":963,"aliases":[],"category":"内陆支路","secret":false,"city":false},{"key":"NR-phandalin","placeKey":"NR-phandalin","id":"faerun-2136-865","k":"faerun","c":"凡达林","t":"Phandalin","x":2136,"y":865,"aliases":[],"category":"内陆支路","secret":false,"city":false},{"key":"NR-triboar-trail","placeKey":"NR-triboar-trail","id":"sword-coast-2777-831","k":"sword-coast","c":"三猪小径","t":"Triboar Trail","x":2777,"y":831,"aliases":[],"category":"内陆支路","secret":false,"city":false},{"key":"NR-cragmaw-castle","placeKey":"NR-cragmaw-castle","id":"sword-coast-2696-832","k":"sword-coast","c":"岳颚堡","t":"Cragmaw Castle","x":2696,"y":832,"aliases":[],"category":"内陆支路","secret":true,"city":false},{"key":"NR-cragmaw-hideout","placeKey":"NR-cragmaw-hideout","id":"sword-coast-2633-904","k":"sword-coast","c":"岳颚藏身处","t":"Cragmaw Hideout","x":2633,"y":904,"aliases":["岩喉藏身处"],"category":"内陆支路","secret":true,"city":false},{"key":"NR-neverwinter","placeKey":"NR-neverwinter","id":"sword-coast-2535-752","k":"sword-coast","c":"无冬城","t":"Neverwinter","x":2535,"y":752,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-neverwinter","placeKey":"NR-neverwinter","id":"faerun-1982-665","k":"faerun","c":"无冬城","t":"Neverwinter","x":1982,"y":665,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-waterdeep","placeKey":"NR-waterdeep","id":"sword-coast-2892-1468","k":"sword-coast","c":"深水城","t":"Waterdeep","x":2892,"y":1468,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-waterdeep","placeKey":"NR-waterdeep","id":"faerun-2299-1301","k":"faerun","c":"深水城","t":"Waterdeep","x":2299,"y":1301,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-luskan","placeKey":"NR-luskan","id":"sword-coast-2456-449","k":"sword-coast","c":"陆斯坎","t":"Luskan","x":2456,"y":449,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-luskan","placeKey":"NR-luskan","id":"faerun-1907-404","k":"faerun","c":"陆斯坎","t":"Luskan","x":1907,"y":404,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-high-road","placeKey":"NR-high-road","id":"sword-coast-2768-1339","k":"sword-coast","c":"大公路","t":"High Road","x":2768,"y":1339,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-the-high-road","placeKey":"NR-the-high-road","id":"faerun-2044-771","k":"faerun","c":"大公路","t":"The High Road","x":2044,"y":771,"aliases":["大路"],"category":"地图接驳","secret":false,"city":false},{"key":"NR-triboar","placeKey":"NR-triboar","id":"sword-coast-2989-823","k":"sword-coast","c":"三猪镇","t":"Triboar","x":2989,"y":823,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-triboar","placeKey":"NR-triboar","id":"faerun-2388-743","k":"faerun","c":"三猪镇","t":"Triboar","x":2388,"y":743,"aliases":[],"category":"地图接驳","secret":false,"city":false},{"key":"NR-gauntlgrym","placeKey":"NR-gauntlgrym","id":"sword-coast-2614-597","k":"sword-coast","c":"冈特格瑞姆","t":"Gauntlgrym","x":2614,"y":597,"aliases":[],"category":"远景保留","secret":false,"city":false},{"key":"NR-gauntlgrym","placeKey":"NR-gauntlgrym","id":"faerun-2046-524","k":"faerun","c":"冈特格瑞姆","t":"Gauntlgrym","x":2046,"y":524,"aliases":[],"category":"远景保留","secret":false,"city":false},{"key":"NR-dread-ring","placeKey":"NR-dread-ring","id":"sword-coast-2687-766","k":"sword-coast","c":"恐惧之环","t":"Dread Ring","x":2687,"y":766,"aliases":["恐惧圣环"],"category":"远景保留","secret":true,"city":false},{"key":"NR-new-sharandar","placeKey":"NR-new-sharandar","id":"sword-coast-2649-638","k":"sword-coast","c":"新夏朗达","t":"New Sharandar","x":2649,"y":638,"aliases":["新沙兰达尔"],"category":"远景保留","secret":true,"city":false},{"key":"NR-icespire-peak","placeKey":"NR-icespire-peak","id":"sword-coast-2829-924","k":"sword-coast","c":"冰塔峰","t":"Icespire Peak","x":2829,"y":924,"aliases":[],"category":"远景保留","secret":false,"city":false},{"key":"NR-icespire-peak","placeKey":"NR-icespire-peak","id":"faerun-2231-817","k":"faerun","c":"冰塔峰","t":"Icespire Peak","x":2231,"y":817,"aliases":[],"category":"远景保留","secret":false,"city":false},{"key":"NR-icespire-hold","placeKey":"NR-icespire-hold","id":"sword-coast-2903-908","k":"sword-coast","c":"冰塔要塞","t":"Icespire Hold","x":2903,"y":908,"aliases":[],"category":"远景保留","secret":true,"city":false},{"key":"NR-tower-of-storms","placeKey":"NR-tower-of-storms","id":"sword-coast-2575-969","k":"sword-coast","c":"风暴之塔","t":"Tower of Storms","x":2575,"y":969,"aliases":[],"category":"远景保留","secret":false,"city":false}]);
+const nwNorm=x=>String(x??'').normalize('NFKC').trim().toLowerCase().replace(/[・･]/g,'·');
+const nwBreak=/^[·（(:：/／\s-]+/u;
+function nwCityContext(value){
+ const v=nwNorm(value); if(/^(?:neverwinter\s+(?:river|wood)|无冬河|无冬森林)/u.test(v))return false;
+ return v==='无冬城'||v==='neverwinter'||v==='never winter'||/(?:^|[·（(:：/／\s])(?:无冬城|neverwinter)(?=$|[·（(:：/／\s])/u.test(v);
+}
+function nwPlaceNames(row){
+ return [row.key,row.placeKey,row.id,row.c,row.t,...row.aliases,row.details?.title,...(row.details?.aliases||[])].filter(Boolean).map(nwNorm);
+}
+function nwExact(value,row){
+ let x=nwNorm(value);
+ if(nwPlaceNames(row).includes(x))return true;
+ // A city-qualified public map location may carry a short explanatory parenthesis.
+ if(row.city){
+  x=x.replace(/^(?:无冬城|neverwinter)[·（(:：/／\s]+/u,'').replace(/[）)]$/u,'');
+  return nwPlaceNames(row).some(n=>x===n);
+ }
+ return false;
+}
+function nwExactCityLocation(loc,region,row){
+ if(!row.city||!nwCityContext(region)&&!nwCityContext(loc))return false;
+ const val=nwNorm(loc).replace(/^(?:无冬城|neverwinter)[·（(:：/／\s]+/u,'').replace(/[）)]$/u,'');
+ return nwPlaceNames(row).includes(val)||nwPlaceNames(row).includes(nwNorm(loc));
+}
+function nwDiscovered(state){
+ const reg=state?.拓展?.费伦自由纪?.location_registry??{};
+ const sc=state?.世界与场景??{};
+ const found=[];
+ for(const row of NW_RECORDS){
+  if(!row.secret)continue;
+  // Trust only a confirmed visit in existing state, or a current exact actual scene. Generic mention/route draft/favourite is not a discovery.
+  const visited=Object.entries(reg).some(([key,r])=>{
+   if(!r||!(Number(r.visited_day)>0))return false;
+   // Explicit stable key, not a title substring or named location in a different city.
+   if([row.key,row.placeKey,row.id].includes(key))return true;
+   return row.city?nwExactCityLocation(r.name,r.region,row):nwExact(r.name,row);
+  });
+  const here=row.city?nwExactCityLocation(sc.当前地点,sc.当前区域,row):nwExact(sc.当前地点,row)&&(!nwCityContext(sc.当前区域)||nwExact(sc.当前区域,row));
+  if(visited||here)found.push(row.id);
+ }
+ return found;
+}
+function nwMakeRow(r,rows=[r]){
+ return [r.id,r.city?'无冬城·'+r.c:r.c,[r.t,r.c,...r.aliases],rows.map(x=>[x.k,x.x,x.y])];
+}
+function nwResolve(value,region='',state=null){
+ const x=nwNorm(value),scoped=nwCityContext(region)||nwCityContext(value);
+ if(!x)return null;
+ // Non-city geography first (Neverwinter River/Wood and High Road retain separate physical anchors).
+ const exactId=NW_RECORDS.find(r=>r.id===value||r.key===value);
+ const discovered=state?new Set(nwDiscovered(state)):new Set;
+ if(exactId)return exactId.secret&&!discovered.has(exactId.id)?null:nwMakeRow(exactId);
+ // Physical city location must be city-scoped; city-level records retain the actual cross-layer coordinates.
+ if(scoped){
+  const cityRows=NW_RECORDS.filter(r=>r.city&&nwExactCityLocation(value,region,r)&&(!r.secret||discovered.has(r.id)));
+  if(cityRows.length===1)return nwMakeRow(cityRows[0]);
+  // Two cemetery map pins describe one place. Do not guess a precise position when no distinct point ID is available.
+  if(cityRows.length>1&&cityRows.every(y=>y.placeKey===cityRows[0].placeKey))return ['nw_named_'+cityRows[0].placeKey,'无冬城·'+cityRows[0].c,[],[]];
+ }
+ // No ordinary unqualified city names like Docks or Bridge are interpreted as a Neverwinter district.
+ const localAlias=NW_RECORDS.find(r=>r.city&&r.c.startsWith('无冬城')&&nwPlaceNames(r).includes(x));
+ if(localAlias&&!localAlias.secret)return nwMakeRow(localAlias);
+ const rr=NW_RECORDS.filter(r=>!r.city&&r.key!=='NR-neverwinter'&&nwPlaceNames(r).includes(x)&&(!r.secret||discovered.has(r.id)));
+ if(rr.length&&!scoped){
+  const same=rr.filter(y=>y.placeKey===rr[0].placeKey);
+  return nwMakeRow(same[0],same);
+ }
+ if(nwCityContext(value)){
+  // Unknown or custom address: broad city references only, never invent a precise city pin.
+  const p=NW_RECORDS.filter(r=>r.key==='NR-neverwinter');
+  return ['neverwinter','无冬城',['Neverwinter'],p.map(r=>[r.k,r.x,r.y])];
+ }
+ return null;
+}
+
+function locate(value,region='',state=null){const nw=nwResolve(value,region,state);if(nw)return nw;if(nwCityContext(value)||nwCityContext(region))return null;const x=norm(value);if(!x||/半位面|天堂山|深渊|地狱领域|荒野浮庭|天界圣域|灵魂半位面/u.test(x))return null;const aid=assets[x]??assets[value];const row=correspond.find(r=>r[0]===aid||[r[0],r[1],...r[2]].some(t=>norm(t)===x||norm(t).length>=3&&x.startsWith(norm(t))&&/^[·（(:：\s]/u.test(x.slice(norm(t).length))));return row??null;}
 function projections(state){
- const out=[],sites=state?.拓展?.个人据点?.sites??{},orgs=state?.拓展?.个人势力??{},jobs=orgs?.dispatch?.jobs??orgs?.jobs?.jobs??{},add=(kind,label,loc,ref)=>{
-  const row=locate(loc)||locate(ref);if(!row||!str(label,120))return;for(const [k,x,y]of row[3])out.push({kind,label,k,x,y,id:k+'-'+x+'-'+y,area:row[1]});
+ const out=[],sites=state?.拓展?.个人据点?.sites??{},orgs=state?.拓展?.个人势力??{},jobs=orgs?.dispatch?.jobs??orgs?.jobs?.jobs??{},add=(kind,label,loc,ref,actualRow)=>{
+  const row=actualRow||locate(loc,'',state)||locate(ref,'',state);if(!row||!str(label,120))return;for(const [k,x,y]of row[3])out.push({kind,label,k,x,y,id:k+'-'+x+'-'+y,area:row[1]});
  };
  const sc=state?.世界与场景??{};
- const orgCore=root.BG3P3Org??root.window?.parent?.BG3P3Org; const actual=locate(sc.当前地点)||locate(sc.当前区域);if(actual)add('current','当前位置',actual[0],null);
+ const orgCore=root.BG3P3Org??root.window?.parent?.BG3P3Org; const actual=locate(sc.当前地点,sc.当前区域,state)||locate(sc.当前区域,'',state);if(actual)add('current','当前位置',actual[0],null,actual);
  for(const site of Object.values(sites)){if(!site||!['owned','mapped'].includes(site.status)||!site.location||['celestial','mythic','demiplane'].includes(site.theme)||/半位面|天界圣域|荒野浮庭|云中圣域|地狱府邸/u.test(site.name??''))continue;add('site',site.name,site.location,null);}
  for(const org of Object.values(orgs?.org?.orgs??{})){if(!org||org.status==='archived')continue;const sid=typeof org.station==='string'?org.station:org.station?.site_id;const site=sites[sid];if(site&&['owned','mapped'].includes(site.status)&&site.location&&!/半位面|天界圣域|荒野浮庭/u.test(site.name??'')&&!['celestial','mythic','demiplane'].includes(site.theme))add('org',org.name+' · 驻地',site.location,null);else if(!site&&orgCore?.stationLookup){const verified=orgCore.stationLookup(state,org,sid);if(verified?.available&&verified.status==='borrowed')add('org',org.name+' · 借用驻地',verified.location,null);}}
  for(const post of Object.values(orgs?.military?.posts??{})){const site=sites[post?.site_id];if(site&&['active','paused','vacant'].includes(post.status)&&['owned','mapped'].includes(site.status)&&!['celestial','mythic','demiplane'].includes(site.theme))add('guard',post.name+' · 驻防',site.location,null);}
@@ -1187,7 +1613,7 @@ function projections(state){
  for(const [sid,p2]of Object.entries(state?.拓展?.个人据点?.p2?.sites??{}))for(const tr of Object.values(p2?.stock?.transports??{})){if(!tr||!['transit','returning','blocked'].includes(tr.status))continue;const target=sites[tr.returning?sid:tr.to];if(target&&['owned','mapped'].includes(target.status)&&!['celestial','mythic','demiplane'].includes(target.theme))add('task','运输目的地（'+(tr.returning?'返程':tr.status==='blocked'?'受阻':'在途')+'）',target.location,null);} return out.slice(0,250);
 }
 function filterCommands(commands,prior={}){for(let i=commands.length-1;i>=0;i--){const c=commands[i];let patch;try{if(c?.reason==='json_patch')patch=JSON.parse(c.full_match);}catch{}const path=String(patch?.path??c?.args?.[0]??''),from=String(patch?.from??'');const protectedPath=x=>/(?:^|[\/\["'.])费伦图志(?:$|[\/\]"'.])/u.test(x);if(protectedPath(path)||protectedPath(from)){commands.splice(i,1);continue;}if(!patch?.value||!o(patch.value))continue;let touched=false;if(path==='/拓展'){if(own(patch.value,NS)){delete patch.value[NS];touched=true;}if(own(prior.拓展,NS)){patch.value[NS]=clone(prior.拓展[NS]);touched=true;}}else if(path===''||path==='/'){if(o(patch.value.拓展)){delete patch.value.拓展[NS];if(own(prior.拓展,NS))patch.value.拓展[NS]=clone(prior.拓展[NS]);touched=true;}}if(touched){c.full_match=JSON.stringify(patch);if(c.args?.length>=2)c.args[1]=JSON.stringify(patch.value);}}}
-const api=Object.freeze({NS,DIMS,empty,get,set,strip,point,validateStore,correspond,assets,locate,projections,filterCommands});root.BG3AtlasCore=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api=Object.freeze({NS,DIMS,empty,get,set,strip,point,validateStore,correspond,assets,locate,projections,filterCommands,NW_RECORDS,nwDiscovered,nwCityContext,nwResolve});root.BG3AtlasCore=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);
 
 
@@ -1202,6 +1628,7 @@ const CHAPTER_FREE = '自由冒险';
 
 const MODULE_STATUSES = Object.freeze(['未听闻', '已听闻', '进行中', '已完结', '已跳过']);
 const V1_MODULES = Object.freeze({
+  ...(root.BG3NeverwinterCore?.moduleDefs??{}),
   M01: Object.freeze({ code: 'M01', title: '龙金暗战与巨魔颅骨巷', tier: 'adventure', danger: '1–5 级', region: '深水城·北区', allowXp: true }),
   M04: Object.freeze({ code: 'M04', title: '展馆暗沼石', tier: 'adventure', danger: '1 级潜行', region: '深水城·北区', allowXp: true }),
   M05: Object.freeze({ code: 'M05', title: '匕首滩商道暗流', tier: 'adventure', danger: '2–4 级', region: '匕首滩', allowXp: true }),
@@ -1216,6 +1643,8 @@ const START_LOCATIONS = Object.freeze([
   Object.freeze({ id: 'wd_north_ward', region: '深水城·北区', location: '巨魔颅骨巷口与青藤茶廊', desc: '体面石屋与书斋聚落，邻近科瑞隆之冠草药铺与书龙宝库。' }),
   Object.freeze({ id: 'wd_sea_ward', region: '深水城·海港区（海区）', location: '神殿大道与旧帆沙龙街口', desc: '贵族宅邸、四大神殿与艺文客厅所在，适合学者、艺者、富豪与上层社交访客。' }),
   Object.freeze({ id: 'wd_field_ward', region: '深水城·野地区', location: '末移酒馆与巷口烤炉', desc: '内外北墙之间的平民手工业与外来聚落，房租平实、邻里互助、可自由开小店。' }),
+  Object.freeze({ id: 'nw_docks', region: '无冬城', location: '码头', desc: '由无冬城码头启程。', mapId: 'neverwinter-315-640' }),
+  Object.freeze({ id: 'nw_dolphin_bridge', region: '无冬城', location: '海豚桥', desc: '由无冬城海豚桥附近启程。', mapId: 'neverwinter-612-566' }),
   Object.freeze({ id: 'daggerford', region: '匕首滩', location: '德林比尔河渡口市集', desc: '深水城以南的河港小镇，感知南方动向与南北差价跑商的前哨。' }),
   Object.freeze({ id: 'amphail', region: '安菲尔', location: '黑石战马像广场', desc: '深水城以北两三日马程的领主联盟马镇，适合庄园日常与牧场生活。' })
 ]);
@@ -1446,7 +1875,7 @@ function validateStore(store) {
  if(store.version!==VERSION||store.mode!==MODE_FREE||store.mode_locked!==true||store.start_origin_mode!=='pure_custom'||!key(store.start_location_id))return false;
  const c=store.calendar;
  if(!exact(c,'start_dr,start_month,start_day')||!Number.isSafeInteger(c.start_dr)||c.start_dr<1||c.start_dr>9999||!yearSegments(c.start_dr).some(x=>x.id===c.start_month&&Number.isSafeInteger(c.start_day)&&c.start_day>=1&&c.start_day<=x.days))return false;
- if(!isObj(store.modules)||Object.keys(store.modules).some(k=>!Object.hasOwn(V1_MODULES,k))||Object.keys(V1_MODULES).some(k=>!Object.hasOwn(store.modules,k)))return false;
+ if(!isObj(store.modules)||Object.keys(store.modules).some(k=>!Object.hasOwn(V1_MODULES,k)&&!/^NW-M\d{2,3}$/u.test(k))||['M01','M04','M05','M07'].some(k=>!Object.hasOwn(store.modules,k)))return false;
  for(const v of Object.values(store.modules))if(!exact(v,'status,stage,notes,frozen')||!MODULE_STATUSES.includes(v.status)||!text(v.stage,120)||!text(v.notes,300)||typeof v.frozen!=='boolean'||(['已完结','已跳过'].includes(v.status)&&!v.frozen))return false;
  if(!Array.isArray(store.personal_goals)||store.personal_goals.length>30)return false;
  const ids=new Set();
@@ -1485,15 +1914,15 @@ function campaignFlag(k){return /^(?:第一[幕章]|第二[幕章]|第三[幕章
 
 function setModuleState(state,code,patch={}) {
  if(!isFreeMode(state))throw Error('当前存档并非费伦自由冒险模式。');
- if(!Object.hasOwn(V1_MODULES,code))throw Error('当前只接入四套 V1 模组。');
- const next=clone(state),store=next.拓展[STORE],prev=store.modules[code];
+ if(!Object.hasOwn(V1_MODULES,code))throw Error('该冒险内容当前未启用，原有记录仍保留。');
+ const next=clone(state),store=next.拓展[STORE],prev=store.modules[code]??{ status: '未听闻', stage: '', notes: '', frozen: false };
  if(prev.frozen||['已完结','已跳过'].includes(prev.status))throw Error('该冒险已经收束或跳过。');
  const status=patch.status??prev.status;
  const legal={'未听闻':['未听闻','已听闻'],'已听闻':['已听闻','进行中','已跳过'],'进行中':['进行中','已完结','已跳过']};
  if(!legal[prev.status]?.includes(status))throw Error('先确认实际听闻/参与，再按已发生事实推进。');
  const frozen=['已完结','已跳过'].includes(status);
  if(patch.frozen&&!frozen)throw Error('未收束的事件不得强行冻结。');
- store.modules[code]={status,stage:patch.stage!==undefined?str(patch.stage,120):prev.stage,notes:patch.notes!==undefined?str(patch.notes,300):prev.notes,frozen};
+ store.modules[code]={status,stage:/^NW-M\d{2,3}$/u.test(code)&&status==='进行中'&&prev.status!=='进行中'?'调查中':patch.stage!==undefined?str(patch.stage,120):prev.stage,notes:patch.notes!==undefined?str(patch.notes,300):prev.notes,frozen};
  return next;
 }
 
@@ -1532,6 +1961,7 @@ function syncGaleLevel(state,rules) {
 function isLifeOnlyXpBlocked(state,eventOrSource) {
  if(!isFreeMode(state))return false;
  const source=typeof eventOrSource==='string'?eventOrSource.trim():eventOrSource?.来源??eventOrSource?.source??eventOrSource?.module;
+ if(/^NW-M\d{2,3}$/u.test(source??''))return root.BG3NeverwinterCore?.moduleDefs?.[source]?.allowXp!==true;
  return ['M07','P2','P3','P4','个人据点','个人势力','P2经营','P3派遣','P4军事','生活经营','开店','炼药生产','托管收益','简单净额','行会验货','南北货路','life_0','经营','生活'].includes(source);
 }
 
@@ -1568,7 +1998,7 @@ function authorizeHost(before,next){
 const issued=new WeakMap();
 function issue(before,next){issued.set(next,{before:JSON.stringify(before),after:JSON.stringify(next)});return next;}
 function goalTransaction(before,goal){return issue(before,upsertGoal(before,goal));}
-function moduleTransaction(before,code,patch){if(before?.拓展?.[STORE]?.modules?.[code]?.status==='未听闻')throw Error('未获悉的模组只能由真实剧情确认听闻。');return issue(before,setModuleState(before,code,patch));}
+function moduleTransaction(before,code,patch){const old=before?.拓展?.[STORE]?.modules?.[code];if(!old||old.status==='未听闻'){if(!(patch?.begin===true&&patch.status==='已听闻'&&root.BG3NeverwinterCore?.moduleOffer(before).some(m=>m.code===code)))throw Error('未获悉的冒险须由玩家明确了解或在实际剧情中听闻。');}return issue(before,setModuleState(before,code,patch));}
 
 // Structured reports can only record an already occurred, visible narrative fact. The
 // model never writes the private store directly. Main and extra model share this receiver.
@@ -1579,6 +2009,7 @@ function proof(reply,e){
  return q;
 }
 function exactKnownModule(code,q){
+ if(/^NW-M\d{2,3}$/u.test(code))return root.BG3NeverwinterCore?.matchesModule?.(code,q)===true;
  if(!Object.hasOwn(V1_MODULES,code))return false;
  return ({M01:/龙金|巨魔颅骨|雷纳尔|金币失窃|失窃金币|石头窃案/u,M04:/展馆|暗沼石|暗沼|龙卵/u,M05:/匕首滩|商道|商队|德林比尔|劫匪/u,M07:/行会|验货|药水|货路|供货/u})[code].test(q);
 }
@@ -1591,10 +2022,12 @@ function applyEvents(state,before,events,{message='',reply='',failed=false,allow
   try{
    if(e.操作==='模组'){
     if(!exactKnownModule(e.模组,q)||!MODULE_STATUSES.includes(e.状态)||e.状态==='未听闻')continue;
-    const old=next.拓展[STORE].modules[e.模组];if(old.frozen)continue;
+    const old=next.拓展[STORE].modules[e.模组]??{ status: '未听闻', stage: '', notes: '', frozen: false };if(old.frozen)continue;
+    if(/^NW-M\d{2,3}$/u.test(e.模组)&&(!root.BG3NeverwinterCore?.moduleReady(e.模组)||!['nw','nw-around'].includes(root.BG3NeverwinterCore.cityOf(state))||old.status==='未听闻'&&!root.BG3NeverwinterCore.matchesModule(e.模组,message)))continue;
     if(e.状态==='已听闻'&&!heard(q))continue;
     if(e.状态==='进行中'&&(!actualActor(q,state)||unproven.test(q)||!/(?:接受|答应|接下|同意|着手|开始调查|开始查探|检查|查验|护送|前往调查)/u.test(q)))continue;
-    if(e.状态==='已跳过'&&(!actualActor(q,state)||!/(?:拒绝|放弃|回绝|决定不(?:接|参与)|搁置)/u.test(q)||!/(?:拒绝|放弃|不接|不参与|搁置)/u.test(message)))continue;
+    if(e.状态==='已跳过'&&(/^NW-M\d{2,3}$/u.test(e.模组)&&!/(?:明确跳过|永久跳过|不再参与|放弃|不接此|不参与此|拒绝参与)/u.test(message)))continue;
+    if(e.状态==='已跳过'&&(!actualActor(q,state)||!/(?:拒绝|放弃|回绝|决定不(?:接|参与)|搁置|跳过)/u.test(q)||!/(?:拒绝|放弃|不接|不参与|搁置|跳过)/u.test(message)))continue;
     if(e.状态==='已完结'&&(!actualActor(q,state)||unproven.test(q)||!/(?:完成|结清|交付|交还|归还|查明|破获|解决|击败|成功|收束|救出|送达)/u.test(q)))continue;
     if(old.status==='未听闻'&&e.状态==='进行中'&&heard(q))next=setModuleState(next,e.模组,{status:'已听闻'});
     next=setModuleState(next,e.模组,{status:e.状态,stage:typeof e.阶段==='string'&&q.includes(e.阶段)?e.阶段:undefined,notes:q});
@@ -1617,13 +2050,98 @@ function applyEvents(state,before,events,{message='',reply='',failed=false,allow
  return next;
 }
 
+// Existing free-adventure ledger only. The atlas is read-only for movement.
+const nwPointIndex=Object.freeze([{"key":"NW01","placeKey":"NW01","id":"neverwinter-319-501","names":["搁浅的利维坦","Beached Leviathan"]},{"key":"NW02","placeKey":"NW02","id":"neverwinter-655-299","names":["蓝湖","Bluelake","黑湖","Blacklake"]},{"key":"NW03","placeKey":"NW03","id":"neverwinter-927-222","names":["裸板酒馆","Board Laid Bare","摊牌酒馆","裸板食肆","The Board Laid Bare"]},{"key":"NW04","placeKey":"NW04","id":"neverwinter-500-551","names":["无冬堡","Castle Never"]},{"key":"NW05","placeKey":"NW05","id":"neverwinter-1118-781","names":["大裂隙","Chasm","The Chasm"]},{"key":"NW06","placeKey":"NW06","id":"neverwinter-1392-450","names":["斗篷塔","Cloak Tower"]},{"key":"NW07","placeKey":"NW07","id":"neverwinter-377-383","names":["丹纳尔的机械奇迹","Dannar's Mechanical Marvels"]},{"key":"NW08","placeKey":"NW08","id":"neverwinter-315-640","names":["码头","Docks","The Docks","Neverwinter Docks"]},{"key":"NW09","placeKey":"NW09","id":"neverwinter-612-566","names":["海豚桥","Dolphin Bridge"]},{"key":"NW10","placeKey":"NW10","id":"neverwinter-386-525","names":["浮木酒馆","Driftwood Tavern"]},{"key":"NW11","placeKey":"NW11","id":"neverwinter-1187-296","names":["倒塌之塔","Fallen Tower","The Fallen Tower"]},{"key":"NW12","placeKey":"NW12","id":"neverwinter-90-1034","names":["渔夫浮筏","Fisher's Float","渔夫浮桥","渔夫浮标","渔夫浮岩"]},{"key":"NW13","placeKey":"NW13","id":"neverwinter-504-935","names":["吉斯洋基人藏身处","Githyanki hideout","Githyanki Hideout"]},{"key":"NW14","placeKey":"NW14","id":"neverwinter-777-839","names":["永逝墓园","Neverdeath/Graveyard","无死墓园","不死/墓地","永逝墓园·主墓区","Neverdeath Graveyard - Main"]},{"key":"NW15","placeKey":"NW14","id":"neverwinter-687-929","names":["永逝墓园","Neverdeath/Graveyard","无死墓园","不死/墓地","永逝墓园·旧墓室区","Neverdeath Graveyard - Old Crypts"]},{"key":"NW16","placeKey":"NW16","id":"neverwinter-379-667","names":["正义之厅","Hall of Justice","正义大厅","司法厅"]},{"key":"NW17","placeKey":"NW17","id":"neverwinter-659-393","names":["千面屋","House of a Thousand Faces"]},{"key":"NW18","placeKey":"NW18","id":"neverwinter-768-578","names":["知识之殿","House of Knowledge","知识之家"]},{"key":"NW19","placeKey":"NW19","id":"neverwinter-566-897","names":["铁壶旅馆","Iron Flagon Inn"]},{"key":"NW20","placeKey":"NW20","id":"neverwinter-349-404","names":["杰索精品店","Jaesor's Fineware"]},{"key":"NW21","placeKey":"NW21","id":"neverwinter-298-444","names":["万币钱庄","Manycoins Moneylending"]},{"key":"NW22","placeKey":"NW22","id":"neverwinter-648-614","names":["马斯卡多的地图和传说","Maskado's Maps and Legends","Maskado's Maps & Legends"]},{"key":"NW23","placeKey":"NW23","id":"neverwinter-1277-466","names":["商人会馆","Merchant Guild Hall"]},{"key":"NW24","placeKey":"NW24","id":"neverwinter-187-633","names":["月石面具","Moonstone Mask","月亮石面具","月光石面具","The Moonstone Mask"]},{"key":"NW25","placeKey":"NW25","id":"neverwinter-401-369","names":["静默鲁特琴酒馆","Mute Lute","无声鲁特琴","弱音鲁特琴","哑琴酒馆","The Mute Lute"]},{"key":"NW26","placeKey":"NW26","id":"neverwinter-1134-561","names":["无冬河","Neverwinter River"]},{"key":"NW27","placeKey":"NW27","id":"neverwinter-698-854","names":["海妖会旧址","Old Kraken Society building","克拉肯结社旧址","老海妖协会大楼","海怪结社旧址","Old Kraken Society Building"]},{"key":"NW28","placeKey":"NW28","id":"neverwinter-113-97","names":["海盗的天空要塞","Pirates' Skyhold","海盗天堡"]},{"key":"NW29","placeKey":"NW29","id":"neverwinter-1289-291","names":["淑妮圣园","Sacred Park of Sune","苏尼神圣公园"]},{"key":"NW30","placeKey":"NW30","id":"neverwinter-998-274","names":["月之碎片","Shard of the Moon","Shard of Night"]},{"key":"NW31","placeKey":"NW31","id":"neverwinter-746-755","names":["光辉骑士军械店","Shining Knight Arms and Armor","光辉骑士武器和铠甲","Shining Knight Arms & Armor"]},{"key":"NW32","placeKey":"NW32","id":"neverwinter-1038-685","names":["耀蛇旅店","Shining Serpent Inn","闪亮蛇旅馆"]},{"key":"NW33","placeKey":"NW33","id":"neverwinter-456-647","names":["睡龙桥","Sleeping Dragon Bridge"]},{"key":"NW34","placeKey":"NW34","id":"neverwinter-334-642","names":["塔马伦商行","Tarmalune Trade House","塔玛鲁恩贸易公司"]},{"key":"NW35","placeKey":"NW35","id":"neverwinter-561-474","names":["无冬城沃金神殿","Temple of Waukeen Neverwinter","沃金无冬神庙","Temple of Waukeen"]},{"key":"NW36","placeKey":"NW36","id":"neverwinter-345-755","names":["背叛者之墓","Tomb of the Betrayers"]},{"key":"NW37","placeKey":"NW37","id":"neverwinter-657-645","names":["慰藉之塔","Tower of Solace","安慰之塔"]},{"key":"NW38","placeKey":"NW38","id":"neverwinter-477-729","names":["利刃商行","Trade of Blades","刀锋商行","刀片贸易"]},{"key":"NW39","placeKey":"NW39","id":"neverwinter-524-329","names":["维尔加德庄园","Vellgard Manor"]},{"key":"NW40","placeKey":"NW40","id":"neverwinter-814-691","names":["护城者之墙","Wall","裂隙城墙","墙","The Wall"]},{"key":"NW41","placeKey":"NW41","id":"neverwinter-562-636","names":["飞龙桥","Winged Wyvern Bridge","翼龙桥","有翼飞龙桥"]},{"key":"NW42","placeKey":"NW42","id":"neverwinter-607-697","names":["冬盾卫队总部","Wintershield Watchmen HQ","冬盾守望者总部"]}]);
+const nwName=x=>String(x??'').normalize('NFKC').trim().toLocaleLowerCase();
+function nwCityText(v){
+ const x=nwName(v);
+ if(/^(?:neverwinter\s+(?:wood|woods|forest|river)|[无無]冬城(?:外|郊外)|[无無]冬森林|[无無]冬河)/iu.test(x))return false;
+ return /^(?:无冬城|無冬城|neverwinter)(?:$|[·・（(:：\s])/iu.test(x);
+}
+function nwCityScene(sc){
+ const region=nwName(sc?.当前区域),place=nwName(sc?.当前地点);
+ if(nwCityText(region))return true;
+ // An explicit other city overrides a remote reference in its own street name.
+ if(/^(?:深水城|waterdeep|博德之门|baldur|匕首滩|daggerford|安菲尔|amphail)/iu.test(region))return false;
+ return nwCityText(place);
+}
+function nwInquiryOnly(message){
+ const clauses=String(message??'').split(/[。！？!?；;，,\n]/u).map(q=>q.trim()).filter(Boolean);
+ const query=/(?:在哪里|哪儿|哪里|哪条|怎样|怎么|如何|多久|多远|多少钱|什么|有无|有没有|是否|能否|能不能|可否|查询|查问|打听|询问|问一下|问问|想了解|了解一下|介绍一下|能介绍|查看(?:地图|路线|船期|行程|目的地|资料)|查(?:地图|路线|船期|行程|目的地)|选择(?:目的地|路线)|选中|定位|浏览地图|规划行程|是么|吗$|么$)/u;
+ const command=/^(?:【上路[:：]|(?:我(?:们)?|咱们|主角|带我)?\s*(?:现在|立刻|直接|然后|随后|先|继续|决定|这就|就|便|也|再)?\s*(?:出发|启程|上路|动身|前往|去往|走向|回到|返回|登船|乘船|骑马|传送|进入|走进|踏上|靠岸|赶路|飞往|去|买|购买|支付|付款|交付|接下|接受|修补|检查|查看实物|翻看|探索))/u;
+ return clauses.some(q=>query.test(q))&&!clauses.some(q=>!query.test(q)&&command.test(q)&&!unproven.test(q));
+}
+function nwArrivalEvidence(reply,scene,state,requirePlace=false){
+ const place=String(scene?.当前地点??'').trim(),region=String(scene?.当前区域??'').trim();
+ const names=(requirePlace?[place]:[place,region]).map(nwName).filter(Boolean);if(!names.length)return false;
+ const matchesDest=q=>names.some(t=>nwName(q).includes(t)||t.includes('·')&&t.split('·').every(s=>nwName(q).includes(s)));
+ const move=/(?:抵达|到达|走到|走进|来到|踏入|踏上|进入|回到|返回|登上|站在|搬至|飞抵|传送至|传送到|走入|靠岸|穿过|泊进|下船)/u;
+ const movementPrelude=/(?:乘船|航行|骑马|赶路|穿行|跋涉|沿着|出发|启程|动身|步行|走|飞行|传送)/u;
+ const speech=/(?:谈及|询问|问起|问道|得知|听说|听闻|听到|听见|听完|转述|告诉|讲述|介绍|地图上|计划|听他|听她|他说|她说|据他|据她|远处看见)/u;
+ let lastArrival=false;
+ for(const sentence of String(reply??'').split(/[。！？!?；;\n]/u)){
+  if(!sentence)continue;let actorContinues=false,arrived=false;
+  for(const q of sentence.split(/[，,]/u)){
+   if(unproven.test(q)||speech.test(q)){actorContinues=false;arrived=false;lastArrival=false;continue;}
+   if((arrived||lastArrival)&&/^\s*(?:眼前|面前|这里|此处|脚下|你们?(?:正)?在)/u.test(q)&&matchesDest(q))return true;
+   lastArrival=false;
+   const m=q.match(move),a=q.search(/(?:你们?|玩家|主角|队伍|全队|小队|一行人)/u),n=String(state?.主角?.姓名??''),named=n.length>0?q.indexOf(n):-1,
+    actorAt=a<0?named:named<0?a:Math.min(a,named),ownActor=actorAt>=0&&(!m||actorAt<m.index);
+   if(m&&(ownActor||actorContinues&&/^\s*(?:终于|最终|随即|平安|顺利|直接|便|已|已经)?\s*(?:抵达|到达|走到|走进|来到|踏入|踏上|进入|回到|返回|登上|站在|搬至|飞抵|传送至|传送到|走入|靠岸|穿过|泊进|下船)/u.test(q))){arrived=true;if(matchesDest(q))return true;}
+   actorContinues=ownActor&&movementPrelude.test(q);
+  }
+  lastArrival=arrived;
+ }
+ return false;
+}
+function nwRegistryName(v){return nwName(v).replace(/^(?:无冬城|無冬城|neverwinter)[·・（(:：\s]+/iu,'').replace(/[）)]$/u,'');}
+function nwRegisterVisit(store,scene){
+ const region=String(scene?.当前区域??'').trim(),name=String(scene?.当前地点??'').trim();
+ if(!region||!name||region.length>160||name.length>160||!Number.isSafeInteger(scene?.经过天数)||scene.经过天数<1)return;
+ const reg=store.location_registry;
+ const keyName=nwRegistryName(name);
+ // Two equal textual cemetery labels do not identify one of their two points.
+ // Preserve coordinate-specific IDs only if the exact marker ID is supplied.
+ const byId=nwPointIndex.find(x=>nwName(x.id)===keyName);
+ const matches=byId?[byId]:nwPointIndex.filter(x=>x.names.some(n=>nwRegistryName(n)===keyName));
+ const shared=new Set(matches.map(x=>x.placeKey));
+ const duplicate=Object.entries(reg).filter(([,v])=>nwCityScene({当前区域:v.region,当前地点:v.name})&&nwRegistryName(v.name)===keyName);
+ if(duplicate.length===1&&!(matches.length>1&&matches.some(x=>x.id===duplicate[0][0]))){duplicate[0][1].visited_day=scene.经过天数;return;}
+ let id=matches.length===1?matches[0].id:matches.length>1&&shared.size===1?matches[0].placeKey:'';
+ if(!id){let h=2166136261;for(const c of region+'\u0000'+name){h=Math.imul(h^c.codePointAt(0),16777619)>>>0;}id='nw_place_'+h.toString(36);}
+ if(Object.hasOwn(reg,id)){
+  if(matches.length===1||matches.length>1&&shared.size===1||reg[id].region===region&&reg[id].name===name){reg[id].visited_day=scene.经过天数;return;}
+  const base=id;let n=2;while(Object.hasOwn(reg,id)){if(reg[id].region===region&&reg[id].name===name){reg[id].visited_day=scene.经过天数;return;}id=base+'_'+n++;}
+ }
+ reg[id]={name:byId?byId.names[0]:name,region,kind:'explored',owner:'',notes:'',visited_day:scene.经过天数};
+}
+
 function preserveSceneFacts(after,before,{message='',reply=''}={}){
  if(!isFreeMode(before))return after;const next=preserveLocked(after,before),store=next.拓展[STORE];
  const priorScene=before.世界与场景,scene=next.世界与场景;
  if(scene.当前区域!==priorScene.当前区域||scene.当前地点!==priorScene.当前地点){
   const place=String(scene.当前地点??''),region=String(scene.当前区域??'');
   const line=String(reply).split(/[。！？；\n]/u).find(q=>!unproven.test(q)&&/(?:抵达|到达|走到|走进|来到|踏入|进入|回到|返回|登上|站在|搬至|飞抵|传送至|传送到|走入|靠岸|离开|穿过)/u.test(q)&&(place&&q.includes(place)||region&&q.includes(region)));
-  if(!line||before.当前遭遇?.战斗中){scene.当前区域=priorScene.当前区域;scene.当前地点=priorScene.当前地点;}
+  const explicitNW=nwCityText(scene.当前地点), nwTransition=nwCityScene(priorScene)||nwCityScene(scene)||explicitNW||/(?:无冬城|無冬城|Neverwinter(?!\s+(?:Wood|Woods|Forest|River)))/iu.test(message), inquiry=nwInquiryOnly(message);
+  const sameRegion=nwName(priorScene.当前区域)===nwName(scene.当前区域), localProof=nwArrivalEvidence(reply,scene,next,true);
+  const accepted=nwTransition?(!inquiry&&(localProof||!sameRegion&&nwArrivalEvidence(reply,scene,next))):!!line;
+  if(!accepted||before.当前遭遇?.战斗中){
+   scene.当前区域=priorScene.当前区域;scene.当前地点=priorScene.当前地点;
+   // Pure information requests cannot settle a fictional NW journey. This is
+   // intentionally limited to rejected NW scene changes; independent actions
+   // continue to use the existing reconciliation/clock/asset rules.
+   if(nwTransition&&inquiry&&!before.当前遭遇?.战斗中){
+    for(const k of ['经过天数','时间段','具体时间'])if(Object.hasOwn(priorScene,k))scene[k]=clone(priorScene[k]);
+    store.milestones.gale_unlocked=Number(scene.经过天数)>=125;
+    if(next.主角&&Object.hasOwn(before.主角??{},'金币'))next.主角.金币=before.主角.金币;
+    if(before.任务与剧情标记)next.任务与剧情标记=clone(before.任务与剧情标记);
+   }
+  }else if(nwTransition){
+   if(explicitNW&&!nwCityText(scene.当前区域)&&localProof)scene.当前区域='无冬城';
+   // Confirmed city arrival is not proof of a precise interior landmark.
+   if(!localProof&&nwCityText(scene.当前区域))scene.当前地点=scene.当前区域;
+   if(nwCityText(scene.当前区域)&&sameRegion&&/^(?:深水城|Waterdeep|博德之门|Baldur's Gate|匕首滩|Daggerford|安菲尔|Amphail)(?:$|[·（(:：\s])/iu.test(String(scene.当前地点??''))){const city=String(scene.当前地点).match(/^(深水城|Waterdeep|博德之门|Baldur's Gate|匕首滩|Daggerford|安菲尔|Amphail)/iu)?.[1];if(city)scene.当前区域=city;}
+  }
  }
  // Explicit user-created characters with matching name are unaffected.
  const originNames=['影心','阿斯代伦','盖尔','莱埃泽尔','威尔','卡菈克','哈尔辛','明萨拉','贾希拉','明斯克'];
@@ -1644,6 +2162,7 @@ function preserveSceneFacts(after,before,{message='',reply=''}={}){
  if(scene.当前区域!==priorScene.当前区域||scene.当前地点!==priorScene.当前地点){
   const matches=Object.values(store.location_registry).filter(x=>x.region===scene.当前区域&&x.name===scene.当前地点);
   if(matches.length===1)matches[0].visited_day=scene.经过天数;
+   else if(nwCityScene(scene)&&matches.length===0)nwRegisterVisit(store,scene);
  }
  return next;
 }
@@ -1655,13 +2174,15 @@ function publicSummary(s){
  if(f.milestones.gale_met)out.盖尔已会晤=true;
  return out;
 }
-function progressionPrompt(s,{extra=false}={}){
- if(!isFreeMode(s))return '';return '【费伦自由纪结构化记账】禁止直接改写拓展.费伦自由纪、模式、历法基准、已冻结模组。仅本轮正文确有事实才向冒险事件数组追加：{类型:"费伦记录",操作:"模组",模组:"M01/M04/M05/M07",状态:"已听闻/进行中/已完结/已跳过",依据:"本轮连续肯定原句"}；只在已实际听闻、主动介入、完成、拒绝时按先后登记；已收束不可重写。已实际获悉南方消息可写{类型:"费伦记录",操作:"南方海讯",依据:"原句"}；第125天后真实会见盖尔时可写{类型:"费伦记录",操作:"盖尔会晤",依据:"原句"}；确认目标时写{类型:"费伦记录",操作:"目标",ID:"goal_稳定键",标题:"玩家实际目标名",状态:"active/done/archived",依据:"原句"}。没有明确事实就不写。'+(extra?'额外模型仅由正文摘录，不产生新剧情。':'')+'\n【双轨经验】只在真实高危探索或已完成冒险成果后提交{类型:"费伦冒险经验",来源:"M01/M04/M05/独立冒险",目标:"稳定目标名",档位:250/500/1000/1500,依据:"含目标和已完成动作的正文原句"}。M07、P2/P3/P4经营派遣、日常与已经获得的战斗奖励均不得重复申报，不写XP字段。';
+function progressionPrompt(s,{extra=false,message='',pending=false}={}){
+ if(!isFreeMode(s))return '';let prompt='【费伦自由纪结构化记账】禁止直接改写拓展.费伦自由纪、模式、历法基准、已冻结模组。仅本轮正文确有事实才向冒险事件数组追加：{类型:"费伦记录",操作:"模组",模组:"M01/M04/M05/M07",状态:"已听闻/进行中/已完结/已跳过",依据:"本轮连续肯定原句"}；只在已实际听闻、主动介入、完成、拒绝时按先后登记；已收束不可重写。已实际获悉南方消息可写{类型:"费伦记录",操作:"南方海讯",依据:"原句"}；第125天后真实会见盖尔时可写{类型:"费伦记录",操作:"盖尔会晤",依据:"原句"}；确认目标时写{类型:"费伦记录",操作:"目标",ID:"goal_稳定键",标题:"玩家实际目标名",状态:"active/done/archived",依据:"原句"}。没有明确事实就不写。'+(extra?'额外模型仅由正文摘录，不产生新剧情。':'')+'\n【双轨经验】只在真实高危探索或已完成冒险成果后提交{类型:"费伦冒险经验",来源:"M01/M04/M05/独立冒险",目标:"稳定目标名",档位:250/500/1000/1500,依据:"含目标和已完成动作的正文原句"}。M07、P2/P3/P4经营派遣、日常与已经获得的战斗奖励均不得重复申报，不写XP字段。';
+ if(!pending&&!s?.当前遭遇?.战斗中&&['nw','nw-around'].includes(root.BG3NeverwinterCore?.cityOf(s))){const known=Object.values(root.BG3NeverwinterCore.moduleDefs).filter(m=>root.BG3NeverwinterCore.matchesModule(m.code,message)&&s.拓展[STORE].modules[m.code]?.status!=='已完结'&&s.拓展[STORE].modules[m.code]?.status!=='已跳过');if(known.length){const keys=known.map(m=>m.code).join('/');prompt=prompt.replace('M01/M04/M05/M07','M01/M04/M05/M07/'+keys);const xp=known.filter(m=>m.allowXp).map(m=>m.code).join('/');if(xp)prompt=prompt.replace('M01/M04/M05/独立冒险','M01/M04/M05/'+xp+'/独立冒险');prompt+='\n无冬城模组只在玩家明确询问该专属冒险、实际已知或主动参加时确认对应状态。普通地名、人物名、日常不视作开启；搁置保持当前状态，不推送剧情。';}}
+ return prompt;
 }
 function settleXp(state,before,events,reply,receipts,{failed=false,assistantFloor=false}={}){
  if(failed||!assistantFloor||!isFreeMode(state)||!isFreeMode(before)||state?.当前遭遇?.战斗中||before?.当前遭遇?.战斗中)return [];
  const awarded=[],proofs=new Set();for(const e of (Array.isArray(events)?events:[]).filter(e=>e?.类型==='费伦冒险经验').slice(0,8)){
-  if(!['M01','M04','M05','独立冒险'].includes(e.来源)||isLifeOnlyXpBlocked(state,e)||![250,500,1000,1500].includes(e.档位))continue;
+  if(!(['M01','M04','M05','独立冒险'].includes(e.来源)||root.BG3NeverwinterCore?.moduleDefs?.[e.来源]?.allowXp===true)||isLifeOnlyXpBlocked(state,e)||![250,500,1000,1500].includes(e.档位))continue;
   const q=proof(reply,e),target=str(e.目标,56),norm=normalize(target),id='FAERUN-XP:'+norm;
   if(norm.length<2||norm.length>56||Object.hasOwn(receipts,id)||!q||proofs.has(normalize(q))||unproven.test(q)||!actualActor(q,state)||!normalize(q).includes(norm))continue;
   if(!/(?:完成|解决|击败|击退|救下|救出|护送|查明|破获|拆除|解除|夺回|驱离|化解|逃离|查清|说服|归还)/u.test(q)||!/(?:危机|危险|威胁|伏击|劫匪|盗贼|怪物|敌人|敌军|陷阱|遭遇|袭击|阴谋|失窃|绑架|人质|诅咒|高危|凶手|杀手|遗迹|洞窟|追兵|窃案|走私|毒|劫案|恶徒)/u.test(q))continue;
@@ -1792,7 +2313,7 @@ const requireData=s=>{const l=data(s);assert(validate(l),'神话成长账本结�
 const scene=s=>({site:txt(s?.世界与场景?.当前地点,100),day:int(s?.世界与场景?.经过天数,0,1000000)?s.世界与场景.经过天数:0});
 function aligned(s,l){const r=record(s);return l.path===r.path&&l.rank===r.mr;}
 function need(l){return l.rank>=1&&l.rank<5?l.requirements[l.rank-1]:0;}
-function eligible(s,l){const r=record(s);return aligned(s,l)&&!!r.path&&r.enabled&&(!r.renounced||r.path==='legendary_mortal')&&r.mr<5&&level(s)>=LEVELS[r.mr]&&!blocked(s);}
+function eligible(s,l){const r=record(s);return aligned(s,l)&&!!r.path&&r.enabled&&(!r.renounced||r.path==='legendary_mortal')&&r.mr<5&&level(s)>0&&(r.mr===0||level(s)>=LEVELS[r.mr])&&!blocked(s);}
 function refresh(s){const l=data(s);return validate(l)?mirror(s,l):s;} function ready(s,l){return eligible(s,l)&&(l.rank===0||l.migrationCredit||(l.progress>=need(l)&&l.restReady?.rank===l.rank));}
 function mirror(s,l){return setMythic(s,{ascension_ready:ready(s,l)});}
 function enableGrowth(s,{migrate=false,speed='standard',requirements=null}={}){
@@ -1800,7 +2321,7 @@ function enableGrowth(s,{migrate=false,speed='standard',requirements=null}={}){
  const l=fresh(r.path,r.mr);if(migrate&&r.mr>0&&r.mr<5&&r.m.ascension_ready===true)l.migrationCredit=true;
  configure(l,speed,requirements);return mirror(put(s,l),l);
 }
-function initializeExistingIdentity(before,after,owner){const a=record(before),b=record(after);assert(!a.path&&!a.renounced&&!data(before)&&b.path===owner&&b.mr>=1&&b.mr<=5&&level(before)>=LEVELS[b.mr-1]&&!blocked(before),'既有神话身份只允许首次激活、已完成真实逐阶初始化的等级许可结果。');assert(level(before)===level(after),'既有神话身份不得修改普通等级。');return enableGrowth(after);}
+function initializeExistingIdentity(before,after,owner){const a=record(before),b=record(after),old=data(before);assert((!a.path||a.path===owner)&&a.mr===0&&!a.renounced&&b.path===owner&&b.mr>=1&&b.mr<=5&&level(before)>0&&(b.mr===1||!a.path&&level(before)>=LEVELS[b.mr-1])&&!blocked(before),'初次授予只能进入本道途 MRⅠ，既有高阶须满足原等级许可。');assert(level(before)===level(after),'神话身份不得修改普通等级。');if(old){assert(validate(old)&&aligned(before,old)&&old.rank===0,'旧成长账本与实际道途冲突。');const l=clone(old);l.path=b.path;l.rank=b.mr;l.progress=0;l.pending={};l.restReady=null;l.migrationCredit=false;return mirror(put(after,l),l);}return enableGrowth(after);}
 function configure(l,speed,custom){assert(['quick','standard','slow','custom'].includes(speed),'未知神话成长速度。');const r=speed==='custom'?custom:SPEED[speed];assert(Array.isArray(r)&&r.length===4&&r.every(x=>int(x,1,40)),'自定义四阶段需求应为1–40整数。');l.speed=speed;l.requirements=[...r];l.progress=Math.min(l.progress,need(l));if(l.progress<need(l)&&!l.migrationCredit)l.restReady=null;return l;}
 function changeSpeed(s,speed,custom){const l=requireData(s);assert(aligned(s,l)&&record(s).enabled&&!blocked(s),'当前道途不可修改成长设置。');configure(l,speed,custom);return mirror(put(s,l),l);}
 function active(s,l){const r=record(s);return aligned(s,l)&&!!r.path&&r.enabled&&r.mr>=1&&r.mr<5&&(!r.renounced||r.path==='legendary_mortal');}
@@ -1832,6 +2353,7 @@ function resolve(s,id,{action='confirm',link=null,category=null}={}){
 }
 function rest(s,receipt){const l=data(s);if(!validate(l)||!active(s,l)||!idOK(receipt)||!eligible(s,l)||l.progress<need(l)||l.restReady||l.promotions.some(x=>x.receipt===receipt))return s;const x=clone(l);x.restReady={receipt,rank:x.rank};return mirror(put(s,x),x);}
 function transaction(before,next,owner){
+ next=root.BG3MythicOrigin.preserveNative(before,next);
  const a=record(before),b=record(next),l0=data(before);
  if(!l0){
    if(!a.path&&b.path===owner){assert(b.mr<=1&&level(before)>=LEVELS[0]&&!blocked(before),'角色等级未到觉醒门槛，或当前仍处战斗。');return enableGrowth(next);}
@@ -1859,7 +2381,7 @@ function transaction(before,next,owner){
  return domainOutcome(before,next);
 }
 function restoreOwned(after,before){
- if(!obj(after)||!obj(before))return after;const l=data(before),a=record(before),b=record(after);
+ if(!obj(after)||!obj(before))return after;after=root.BG3MythicOrigin.restoreOwned(after,before);const l=data(before),a=record(before),b=record(after);
  if(!l){
    after=strip(after);
    // A narrative cannot create a new chosen path; legacy already selected remains unchanged by this guard.
@@ -11939,6 +12461,8 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
   // 5. Real-Engine City Life, Custom Places & Undercity Semantic Executors
   // =========================================================================
   function executeCityAction(state, store, item, ctx) {
+    if(root.BG3NeverwinterCore?.cityOf(state)==='nw'){return root.BG3NeverwinterCore.registerLocalCustom(state,item,ctx);}
+    if(root.BG3NeverwinterCore&&!root.BG3NeverwinterCore.permitWaterdeepAction(state,item))return null;
     const B = root.BG3AdventureBridge;
     const now = B ? B.clockOf(state) : ((Math.max(1, Number(state?.世界与场景?.经过天数) || 1) - 1) * 24);
     const day = Math.max(1, Number(state?.世界与场景?.经过天数) || 1);
@@ -12142,6 +12666,8 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
   // 6. Compact Live City Memory Context for AI (<= 480 chars slice inside G2's 1600-char cap!)
   // =========================================================================
   function buildCityMemoryContext(state, playerMessage = '') {
+    if(root.BG3NeverwinterCore?.cityOf(state)==='nw')return root.BG3NeverwinterCore.memoryContext(state,playerMessage);
+    if(root.BG3NeverwinterCore&&root.BG3NeverwinterCore.cityOf(state)!=='wd')return '';
     if (!state) return '';
     const fr = state?.拓展?.费伦自由纪;
     if (!(fr?.mode === 'faerun_free' && fr?.mode_locked === true)) return '';
@@ -12322,6 +12848,8 @@ function timelineNow(text,day){
  const FC=globalThis.BG3FaerunCore, WD=globalThis.BG3WaterdeepCore;
  const txt=String(message??'').slice(0,6000),scene=state?.世界与场景??{},area=String(scene.当前区域??'')+' '+String(scene.当前地点??''),query=area+' '+txt;
  const day=Math.max(1,Number(scene.经过天数)||1),mods=fr?.modules??{};
+ const NW=globalThis.BG3NeverwinterCore,actualCity=NW?.cityOf(state)??'',remoteCity=NW?.remoteInquiry(txt,actualCity)??'',wdHere=actualCity==='wd';
+ NW?.routeLore(lores,book,state,message,{extra,localCombat,pending});
  const sid=row=>row?.source_id??row?.extensions?.source_id??row?.extra?.source_id??'';
  const matches=(row,definition)=>definition&&(sid(row)?sid(row)===definition.s:row.comment===definition.c);
  const extraWd={
@@ -12378,7 +12906,7 @@ function timelineNow(text,day){
 
  const dagger=/匕首滩|匕首灘|Daggerford|德林比尔|莫温|公爵堡|河畔驿栈/iu.test(query);
  const amphail=/安菲尔|安菲爾|Amphail|黑石战马|鹿角酒杯|伊尔齐默|青草马庄/iu.test(query);
- const inWaterdeep=inDock||inTrade||inNorth||inCastle||inSouth||inSea||inField||inDead||inHarbor||inUndercity||/深水城|Waterdeep/iu.test(area);
+ const inWaterdeep=wdHere;
  const travel=/出发|上路|赶路|前往|乘船|商队|马车|骑马|渡口|去往|航线|旅行|远行|传送|行程|怎么去|走哪条路/u.test(txt);
  const wantsLife=/住店|旅店|过夜|租房|吃饭|晚饭|买|卖|多少钱|报价|寄存|行李|脚夫|车夫|马车|小艇|洗浴|修理|抄录|疗伤|雇|工钱|找活|短工|订制|订书|家具|武器|药水|花店|烘焙/u.test(txt);
  const wantsNews=/南方|博德之门|海讯|号外|战报|难民|商路|传闻|打听|报刊/u.test(txt);
@@ -12405,6 +12933,12 @@ function timelineNow(text,day){
  };
  const allow=id=>{
    if(extra||localCombat||pending||state?.当前遭遇?.战斗中)return id===91001||id===91002||id===91003;
+   if(remoteCity==='nw'&&id!==91001&&id!==91002&&id!==91003&&id!==91004&&id!==91107)return false;
+   if(remoteCity==='wd'&&id!==91001&&id!==91002&&id!==91003&&id!==91004)return id===91101;
+   const wdRow=[91101,91102,91103,91104,91201,91202,91203,91204,91206,91501,91511,91512,91513,91514,91515,91516,91521,91522,91523,91524,91525,91526,91527,91528,91529,91531,91532,91533,91534,91535,91541,91542,91543,91544].includes(id);
+   if(wdRow&&!wdHere)return false;
+   if(id===91401&&!['wd','daggerford','amphail'].includes(actualCity))return false;
+   if(id===91107&&(actualCity==='nw'||actualCity==='nw-around')&&!remoteCity&&!travel)return false;
    switch(id){
     case 91001:case 91002:case 91003:return true;
     case 91004:return travel;
@@ -12422,7 +12956,7 @@ function timelineNow(text,day){
     case 91516:return inHarbor||(inWaterdeep&&qHarbor&&travel);
     case 91105:return dagger;
     case 91106:return amphail;
-    case 91107:return !inWaterdeep&&!dagger&&!amphail&&(!!area.trim()||/无冬城|银月城|博德之门|冰风谷|费伦/u.test(txt));
+    case 91107:return !inWaterdeep&&!dagger&&!amphail&&(!!area.trim()||/无冬城|银月城|博德之门|冰风谷|费伦/u.test(txt))&&!(actualCity==='nw'||actualCity==='nw-around')||remoteCity==='nw'&&!NW?.plan(state,message,{extra,localCombat,pending}).length;
     // Layer 3: Place Groups (on-demand for current or explicitly queried places — max 1-2 per turn!)
     case 91521:return qNorth||/巨魔颅|弯钉|弯曲的钉子|蒸汽与钢铁|科瑞隆|书龙|虎眼|德尔佐林|青藤|联排宅/u.test(area);
     case 91522:return qDock||/索布洛布|佐布洛布|串龙|烤串巨龙|第七栈桥|临港旧货栈/u.test(area);
@@ -23449,7 +23983,7 @@ function gear13PromptState(state, input, catalog) {
   if(globalThis.BG3Body?.strip)state=globalThis.BG3Body.strip(state);else if(Object.hasOwn(state?.拓展??{},"身体档案")){const ext={...state.拓展};delete ext.身体档案;state={...state,拓展:ext};}
   state=globalThis.BG3MythicGrowth.strip(bg3SwordcoastScenes.strip(bg3FreeAdventure.strip(state)));if(state?.拓展?.神话身份自由开局){const ext={...state.拓展};delete ext.神话身份自由开局;state={...state,拓展:ext};}
   if(state?.拓展&&Object.hasOwn(state.拓展,"个人势力")){const ext={...state.拓展};delete ext.个人势力;state={...state,拓展:ext};}
-  if(state?.拓展){const ext={...state.拓展};for(const k of ['个人据点','费伦自由纪','费伦图志','领地治理','手札交互'])delete ext[k];state={...state,拓展:ext};}
+  if(state?.拓展){const ext={...state.拓展};for(const k of ['个人据点','费伦自由纪','费伦图志','领地治理','手札交互','神话道途'])delete ext[k];state={...state,拓展:ext};}
   const text=typeof input==='string'?input.slice(0,5000).normalize('NFKC').toLowerCase():'';
   const cut=(x,n)=>typeof x==='string'?x.slice(0,n):'';
   const protectedFields=new Set(['关键物品','穿戴','装备次数','启用武器组','身体资料','巨武双持']);
@@ -28297,9 +28831,9 @@ function protectProgressionCommands(commands, state, firstOpening = false, openi
     if(faerunPath(effective)||faerunPath(destination)||campaignOnly(effective)||campaignOnly(destination))continue;
     if(root==='世界与场景'&&name==='章节'&&!lockedFaerun&&String(args.at(-1)).includes('自由冒险'))continue;
 
-    const mythicGrowthPath=p=>p?.[0]==='拓展'&&['神话成长','神话身份自由开局'].includes(p[1]);
+    const mythicGrowthPath=p=>p?.[0]==='拓展'&&(['神话成长','神话身份自由开局'].includes(p[1])||p[1]==='神话道途'&&(!p[2]||p[2]==='mythic'||p[2]==='v11'&&(!p[3]||p[3]==='mythic')));
     if(mythicGrowthPath(effective)||mythicGrowthPath(destination))continue;
-    if(root==='拓展'&&!name&&['set','insert'].includes(type)){try{const payload=JSON.parse(args.at(-1));if(payload&&typeof payload==='object'&&!Array.isArray(payload)){delete payload.个人据点;if(Object.hasOwn(state.拓展??{},'个人据点'))payload.个人据点=state.拓展.个人据点;delete payload.个人势力;if(Object.hasOwn(state.拓展??{},'个人势力'))payload.个人势力=state.拓展.个人势力;delete payload.领地治理;if(Object.hasOwn(state.拓展??{},'领地治理'))payload.领地治理=state.拓展.领地治理;delete payload.手札交互;if(Object.hasOwn(state.拓展??{},'手札交互'))payload.手札交互=state.拓展.手札交互;delete payload.费伦图志;if(Object.hasOwn(state.拓展??{},'费伦图志'))payload.费伦图志=state.拓展.费伦图志;delete payload.费伦自由纪;if(Object.hasOwn(state.拓展??{},'费伦自由纪'))payload.费伦自由纪=state.拓展.费伦自由纪;delete payload.神话成长;if(Object.hasOwn(state.拓展??{},'神话成长'))payload.神话成长=state.拓展.神话成长;delete payload.神话身份自由开局;if(Object.hasOwn(state.拓展??{},'神话身份自由开局'))payload.神话身份自由开局=state.拓展.神话身份自由开局;args[args.length-1]=JSON.stringify(payload);}}catch{}}
+    if(root==='拓展'&&!name&&['set','insert'].includes(type)){try{const payload=JSON.parse(args.at(-1));if(payload&&typeof payload==='object'&&!Array.isArray(payload)){delete payload.个人据点;if(Object.hasOwn(state.拓展??{},'个人据点'))payload.个人据点=state.拓展.个人据点;delete payload.个人势力;if(Object.hasOwn(state.拓展??{},'个人势力'))payload.个人势力=state.拓展.个人势力;delete payload.领地治理;if(Object.hasOwn(state.拓展??{},'领地治理'))payload.领地治理=state.拓展.领地治理;delete payload.手札交互;if(Object.hasOwn(state.拓展??{},'手札交互'))payload.手札交互=state.拓展.手札交互;delete payload.费伦图志;if(Object.hasOwn(state.拓展??{},'费伦图志'))payload.费伦图志=state.拓展.费伦图志;delete payload.费伦自由纪;if(Object.hasOwn(state.拓展??{},'费伦自由纪'))payload.费伦自由纪=state.拓展.费伦自由纪;delete payload.神话道途;if(Object.hasOwn(state.拓展??{},'神话道途'))payload.神话道途=state.拓展.神话道途;delete payload.神话成长;if(Object.hasOwn(state.拓展??{},'神话成长'))payload.神话成长=state.拓展.神话成长;delete payload.神话身份自由开局;if(Object.hasOwn(state.拓展??{},'神话身份自由开局'))payload.神话身份自由开局=state.拓展.神话身份自由开局;args[args.length-1]=JSON.stringify(payload);}}catch{}}
     if(root==='主角'&&(!name||name==='资产')&&['set','insert','add'].includes(type)){try{const index=args.length-1,v=JSON.parse(args[index]);const clean=x=>{if(Array.isArray(x))return x.map(clean);if(x&&typeof x==='object'){const q={...x};delete q.资产实例ID;return q;}return x;};if(!name&&v?.资产)v.资产=clean(v.资产);if(name==='资产')args[index]=JSON.stringify(clean(v));else args[index]=JSON.stringify(v);}catch{}}
 
     if(root==='拓展'&&!name&&['set','insert'].includes(type)){try{const payload=JSON.parse(args.at(-1));if(payload&&typeof payload==='object'&&!Array.isArray(payload)){delete payload[bg3SwordcoastScenes.NS];if(Object.hasOwn(state.拓展??{},bg3SwordcoastScenes.NS))payload[bg3SwordcoastScenes.NS]=state.拓展[bg3SwordcoastScenes.NS];args[args.length-1]=JSON.stringify(payload);}}catch{}}
@@ -28448,7 +28982,7 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
       });
       const shamanGuide=bg3Shaman13.prompt(state,extra);
       if(shamanGuide)additions.push(shamanGuide);
-      const xpGuide=globalThis.BG3FaerunCore.isFreeMode(state)?globalThis.BG3FaerunCore.progressionPrompt(state,{extra}):bg3CampaignXP.prompt(state);
+      const xpGuide=globalThis.BG3FaerunCore.isFreeMode(state)?globalThis.BG3FaerunCore.progressionPrompt(state,{extra,message:playerMessage,pending:pendingCheck}):bg3CampaignXP.prompt(state);
       if(xpGuide)additions.push(xpGuide);
       const freeA3Guide=bg3Endgame.locked(state)?'':bg3A4Experience.prompt(state);
       if(freeA3Guide)additions.push(freeA3Guide);
@@ -28836,6 +29370,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
           variables.stat_data=globalThis.BG3FaerunCore.syncGaleLevel(variables.stat_data,rules);
         }
         if(before?.stat_data){variables.stat_data=(!localCombat&&narrative?.trim())?globalThis.BG3MythicGrowth.structured(before.stat_data,variables.stat_data,withAllies.冒险事件??[],narrative):globalThis.BG3MythicGrowth.restoreOwned(variables.stat_data,before.stat_data);}
+        if(before?.stat_data&&!localCombat&&!failedAct2&&!before.stat_data.当前遭遇?.战斗中&&narrative?.trim()&&reply?.trim()){const priorFloor=chat?.slice(0,userIndex).findLastIndex(x=>x&&!x.is_user&&!x.is_system)??-1;const replyFloor=chat?.findLastIndex(x=>x&&!x.is_user&&!x.is_system)??-1;if(priorFloor>=0&&replyFloor>userIndex&&globalThis.BG3MythicNarrative?.wasRequested?.(before.stat_data,{player:chat[userIndex],chat,preFloor:priorFloor,preSwipe:chat[priorFloor]?.swipe_id??0}))variables.stat_data=globalThis.BG3MythicOrigin.markRevealed(variables.stat_data,'floor:'+replyFloor+':'+(chat[replyFloor]?.swipe_id??0));}
         variables.bg3_turn_delta = localCombat ? [] : combatTurnDelta(variables.stat_data,before?.stat_data);
         if (!localCombat && before?.stat_data && !before.stat_data.当前遭遇?.战斗中 && !variables.stat_data.当前遭遇?.战斗中 && narrative?.trim()) {
           const prevScene=before.stat_data.世界与场景, nextScene=variables.stat_data.世界与场景;
@@ -33931,6 +34466,8 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
     bg3P5AGovernanceLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pending:scenePending});
     bg3NarrativeBridgeLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pending:scenePending});
     routeBg3MvuEntries(lores,book,await progressionChannel(book));
+    globalThis.BG3MythicNarrative.routeLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pendingCheck:scenePending,books:(()=>{try{return (window.top??window.parent)?.BG3WorkshopProjection?.mythicLoreBooks?.()??[];}catch{return [];}})(),player,chat,preFloor:ai0,preSwipe:chat?.[ai0]?.swipe_id??0});
+
   }));
 }
 if (typeof registerFirst === 'function' && globalThis.tavern_events?.MESSAGE_RECEIVED) {

@@ -3,12 +3,12 @@
 const $=id=>document.getElementById(id),core=globalThis.BG3AtlasCore,name=p=>p.c||p.t,xy=p=>[-p.y,p.x],n=(tag,t,cls)=>{let e=document.createElement(tag);if(t!==undefined)e.textContent=t;if(cls)e.className=cls;return e;},nonce=document.documentElement.dataset.bg3AtlasNonce||decodeURIComponent(location.hash.slice(1)),post=(type,v={})=>parent.postMessage({bg3atlas:true,nonce,type,...v},'*'),norm=x=>String(x??'').normalize('NFKC').toLowerCase();
 if(maps.length!==9||pts.length!==3269)throw Error('图册数据未通过完整性检查');
 const map=L.map('map',{crs:L.CRS.Simple,minZoom:-6,maxZoom:3,zoomSnap:.25,preferCanvas:true,attributionControl:true}),markers=L.layerGroup().addTo(map),geo=L.layerGroup().addTo(map),lines=L.layerGroup().addTo(map);
-let m,img,bounds,db=core.empty(),expected=JSON.stringify(db),actual=[],known=[],writable=false,showPins=false,onlyMine=false,adding=false,waiting=false,pendingImport=null,target=null,connected=false,scene='',isFree=false,initialized=false;
+let m,img,bounds,db=core.empty(),expected=JSON.stringify(db),actual=[],known=[],writable=false,showPins=false,onlyMine=false,adding=false,waiting=false,pendingImport=null,target=null,connected=false,scene='',sceneRegion='',nwDiscoveredIds=[],isFree=false,initialized=false;
 const aliases=new Map();
 for(const row of core.correspond){for(const [k,x,y] of row[3])aliases.set(k+'-'+x+'-'+y,[row[0],row[1],...row[2]]);}
 function clean(p){return {k:p.k,id:p.id,x:p.x,y:p.y,t:name(p).slice(0,120)};}
 function privateName(p){return /(?:\b(?:lair|secret|hidden|hideout|hideaway|den|crypt|tomb|dungeon)\b|密室|密道|密窟|秘密|隐蔽|巢穴|地穴|墓穴|藏身处|地牢)/iu.test(p.t+' '+(p.c||''));}
-function eligible(p){return p.user||p.kind||$('research').checked||!privateName(p)||[p.t,p.c].includes(scene);}
+function eligible(p){if(p.user)return true;const nw=core.NW_RECORDS?.find(r=>r.id===p.id);if(nw)return !nw.secret||nwDiscoveredIds.includes(nw.id);return p.kind||$('research').checked||!privateName(p)||[p.t,p.c].includes(scene);}
 function all(){return [...db.custom.map(x=>({...x,user:true})),...pts];}
 function searchKey(p){return norm([name(p),p.t,...(p.a??[]),...(aliases.get(p.id)??[])].join(' '));}
 function status(s){$('status').textContent=s;}
@@ -17,7 +17,7 @@ function load(k){const next=maps.find(a=>a.k===k);if(!next)return;m=next;$('sel'
  if(img)img.remove();img=L.imageOverlay('maps/'+k+'.jpg',bounds,{alt:m.n+' 中文底图',attribution:'AideDD Atlas · '+m.artist}).addTo(map);img.on('error',()=>status('图层加载失败，请确认本地候选资源完整。'));img.on('load',()=>{if(!waiting&&connected)status(writable?'图册已就绪':'图册已就绪（回顾模式）');});map.closePopup();map.fitBounds(bounds,{animate:false});draw();search();plan();}
 function marker(p,type=markers){const color=p.user?'#51d8cc':p.kind==='current'?'#fff1a3':p.kind==='site'?'#7fe5cc':p.kind==='org'?'#a4bfe8':p.kind==='guard'?'#aab0e6':p.kind==='task'?'#ddad78':p.c?'#ffcd71':'#d17c46';const label=p.kind?p.label:name(p);
  return L.circleMarker(xy(p),{radius:p.kind?8:p.user?7:p.c?4:3,color:'#24201a',weight:1.5,fillColor:color,fillOpacity:.93}).addTo(type).bindTooltip(n('span',label)).on('click',()=>p.kind?openFact(p):openPoint(p));}
-function draw(){if(!m)return;markers.clearLayers();geo.clearLayers();const b=map.getBounds(),z=map.getZoom();for(const p of all())if(p.k===m.k&&b.contains(xy(p))&&eligible(p)&&(p.user||showPins&&(aliases.has(p.id)||z>-2.7&&p.c||z>-1.6)))marker(p);for(const p of actual)if(p.k===m.k&&b.contains(xy(p)))marker(p,geo);}
+function draw(){if(!m)return;markers.clearLayers();geo.clearLayers();const b=map.getBounds(),z=map.getZoom();for(const p of all())if(p.k===m.k&&b.contains(xy(p))&&eligible(p)&&(p.user||showPins&&(aliases.has(p.id)||z>-2.7&&p.c||z>-1.6)))marker(p);for(const p of actual)if(p.k===m.k&&b.contains(xy(p))&&eligible(p))marker(p,geo);}
 function pointBtn(box,label,fn,disabled=false){let b=n('button',label);b.type='button';b.disabled=disabled;b.onclick=fn;box.append(b);}
 function openPoint(p){if(!eligible(p))return;const box=n('div');box.append(n('strong',name(p)));if(p.t&&p.c&&p.t!==p.c)box.append(n('small',p.t));const alt=[...(p.a??[]),...(aliases.get(p.id)??[])].filter(x=>x!==name(p)&&x!==p.t&&!core.correspond.some(row=>row[0]===x));if(alt.length)box.append(n('small','别名：'+[...new Set(alt)].join(' / ')));box.append(n('small',p.g==='城区示意'?'城区估算中心，不是门牌':p.user?'玩家自建标记 · 未确认抵达':'地图地名 · 不表示已探索'));
  pointBtn(box,'加入行程',()=>mutate(s=>{const a=s.plans[p.k]??(s.plans[p.k]=[]);if(a.length>=200)throw Error('本图最多登记200站');a.push(clean(p));}),!writable||waiting);
@@ -26,12 +26,12 @@ function openPoint(p){if(!eligible(p))return;const box=n('div');box.append(n('st
  if(p.user)pointBtn(box,'删除标记',()=>mutate(s=>{s.custom=s.custom.filter(x=>x.id!==p.id);}),!writable||waiting);
  L.popup().setLatLng(xy(p)).setContent(box).openOn(map);}
 function openFact(p){const box=n('div');box.append(n('strong',p.label),n('small',p.area+' · 地区示意；不是精确门牌或在途所在点。'));pointBtn(box,'查看地理地点',()=>{const x=pts.find(x=>x.k===p.k&&x.id===p.id);if(x)openPoint(x);});pointBtn(box,'规划前往地区',()=>draftTo(p.area));L.popup().setLatLng(xy(p)).setContent(box).openOn(map);}
-function go(p){if(m.k!==p.k)load(p.k);map.setView(xy(p),0,{animate:false});p.kind?openFact(p):openPoint(p);}
+function go(p){if(!eligible(p))return;if(m.k!==p.k)load(p.k);map.setView(xy(p),0,{animate:false});p.kind?openFact(p):openPoint(p);}
 function search(){if(!m)return;const q=norm($('q').value.trim()),rows=all().filter(p=>(!onlyMine||p.user)&&eligible(p)&&(q?searchKey(p).includes(q):p.k===m.k));rows.sort((a,b)=>Number(!!b.user)-Number(!!a.user)||Number(!!b.c)-Number(!!a.c));$('count').textContent=(onlyMine?'个人标记 · ':'')+rows.length+' 处'+(rows.length>120?'（前120处；输入更多字符缩小范围）':'');$('list').replaceChildren();
  for(const p of rows.slice(0,120)){const b=n('button',name(p));b.type='button';b.dataset.placeId=p.id;b.dataset.layer=p.k;if(q)b.append(n('small',(maps.find(t=>t.k===p.k)?.n??p.k)+(p.t&&p.t!==name(p)?' / '+p.t:'')));b.onclick=()=>go(p);$('list').append(b);}
- $('facts').replaceChildren();const unique=new Set;for(const p of actual){const key=p.kind+'|'+p.label+'|'+p.area;if(unique.has(key))continue;unique.add(key);const preferred=actual.find(x=>x.label===p.label&&x.kind===p.kind&&x.k===m.k)??p;const b=n('button',p.label);b.dataset.factKind=p.kind;b.append(n('small',p.area));b.onclick=()=>go(preferred);$('facts').append(b);}if(!actual.length)$('facts').append(n('small','尚无有据可查的地图定位。'));}
-function plan(){if(!m)return;const a=db.plans[m.k]??[];lines.clearLayers();if(a.length>1)L.polyline(a.map(xy),{color:'#df9f68',weight:3,dashArray:'7 7'}).addTo(lines);for(let i=0;i<a.length;i++)L.circleMarker(xy(a[i]),{radius:5,fillColor:'#e9a76b',color:'#211a12',weight:1,fillOpacity:1}).addTo(lines).bindTooltip(n('span',(i+1)+' · '+a[i].t));
- $('route').replaceChildren();if(!a.length)$('route').append(n('small','选中地点后加入行程。'));for(let i=0;i<a.length;i++){let row=n('div',undefined,'route-row'),t=n('span',(i+1)+' · '+a[i].t),b=n('button','移除');b.type='button';b.disabled=!writable||waiting;b.onclick=()=>mutate(s=>s.plans[m.k].splice(i,1));row.append(t,b);$('route').append(row);}}
+ $('facts').replaceChildren();const unique=new Set;for(const p of actual){if(!eligible(p))continue;const key=p.kind+'|'+p.label+'|'+p.area;if(unique.has(key))continue;unique.add(key);const preferred=actual.find(x=>x.label===p.label&&x.kind===p.kind&&x.k===m.k)??p;const b=n('button',p.label);b.dataset.factKind=p.kind;b.append(n('small',p.area));b.onclick=()=>go(preferred);$('facts').append(b);}if(!actual.length)$('facts').append(n('small','尚无有据可查的地图定位。'));}
+function plan(){if(!m)return;const allPlan=db.plans[m.k]??[];const indices=allPlan.map((p,i)=>({p,i})).filter(x=>eligible(x.p)).map(x=>x.i);const a=indices.map(i=>allPlan[i]);lines.clearLayers();if(a.length>1&&a.length===allPlan.length)L.polyline(a.map(xy),{color:'#df9f68',weight:3,dashArray:'7 7'}).addTo(lines);for(let i=0;i<a.length;i++)L.circleMarker(xy(a[i]),{radius:5,fillColor:'#e9a76b',color:'#211a12',weight:1,fillOpacity:1}).addTo(lines).bindTooltip(n('span',(i+1)+' · '+a[i].t));
+ $('route').replaceChildren();if(!a.length)$('route').append(n('small','选中地点后加入行程。'));for(let i=0;i<a.length;i++){let row=n('div',undefined,'route-row'),t=n('span',(i+1)+' · '+a[i].t),b=n('button','移除');b.type='button';b.disabled=!writable||waiting;b.onclick=()=>mutate(s=>s.plans[m.k].splice(indices[i],1));row.append(t,b);$('route').append(row);}}
 function mutate(fn){if(!writable||waiting){status('正在保存或处于回顾状态。');return;}try{const s=JSON.parse(JSON.stringify(db));fn(s);if(!core.validateStore(s))throw Error('手札数据非法或超限。');waiting=true;controls();status('正在保存手札…');post('save',{expected,store:s});}catch(e){status(e.message);}}
 function draftTo(dest){target=dest;$('draft').value='我计划前往'+dest+'。请先确认可行路线、交通、实际时间与限制；没有确认前不移动、不扣费或结算。';controls();status('行程草稿已备好。');}
 function convertImport(v){if(core.validateStore(v))return v;if(!v||typeof v!=='object'||!Array.isArray(v.custom)||!v.plans||typeof v.plans!=='object')throw Error('不是受支持的旅人手札格式。');const out=core.empty();let dropped=0;const normal=(p,i,isCustom)=>{if(!p||!Object.hasOwn(core.DIMS,p.k)){dropped++;return null;}const id=typeof p.id==='string'&&/^[a-z0-9_.:-]+$/i.test(p.id)?p.id:'user-import-'+i;const row={k:p.k,id:isCustom&&!id.startsWith('user-')?'user-'+id:id,x:p.x,y:p.y,t:String(p.c??p.t??'').slice(0,120)};if(!core.point(row,isCustom)){dropped++;return null;}return row;};out.custom=v.custom.map((p,i)=>normal(p,i,true)).filter(Boolean);for(const [k,a]of Object.entries(v.plans)){if(!Object.hasOwn(core.DIMS,k)||!Array.isArray(a)){dropped+=Array.isArray(a)?a.length:1;continue;}out.plans[k]=a.map((p,i)=>normal(p,i,false)).filter(Boolean);}if(!core.validateStore(out))throw Error('导入无效或条目超出限制；原手札未改变。');return {out,dropped};}
@@ -42,7 +42,7 @@ map.on('moveend',draw);$('exp').onclick=()=>{const a=n('a');a.href=URL.createObj
 $('imp').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024)throw Error('手札文件超过2MB');let v=convertImport(JSON.parse(await file.text())),d=v.dropped??0;pendingImport=v.out??v;$('importText').textContent='准备替换当前手札：'+pendingImport.custom.length+'个标记，'+Object.values(pendingImport.plans).reduce((n,a)=>n+a.length,0)+'站。'+(d?'已排除'+d+'条不匹配九图的旧记录。':'')+' 不会写角色位置、产权或时间。';$('importPreview').hidden=false;}catch(e){status(e.message);}finally{e.target.value='';}};
 $('cancelImport').onclick=()=>{pendingImport=null;$('importPreview').hidden=true;};$('confirmImport').onclick=()=>{if(pendingImport){const x=pendingImport;mutate(s=>Object.assign(s,x));pendingImport=null;$('importPreview').hidden=true;}};
 $('fillDraft').onclick=()=>{if(target)post('draft',{destination:target,text:draft.value.slice(0,2000)});};
-window.addEventListener('message',e=>{const d=e.data;if(e.source!==parent||!d||d.bg3atlas!==true||d.nonce!==nonce)return;if(d.type==='state'){window.__bg3LegionAtlas=(d.legion&&typeof d.legion==='object')?d.legion:{orders:Array.isArray(d.legion)?d.legion:[],garrisons:[]};window.__bg3FactionPerms=Array.isArray(d.permissions)?d.permissions:[];if(!core.validateStore(d.store)){status('宿主手札无法验证。');return;}connected=true;db=d.store;expected=d.expected;actual=Array.isArray(d.markers)?d.markers:[];known=d.known??[];writable=!!d.writable;scene=d.scene??'';isFree=!!d.free;waiting=false;if(!initialized){initialized=true;const current=actual.find(x=>x.kind==='current'&&x.k==='waterdeep')??actual.find(x=>x.kind==='current'&&x.k==='sword-coast')??actual.find(x=>x.kind==='current');load(current?.k??(isFree?'waterdeep':'sword-coast'));if(current)map.setView(xy(current),-1,{animate:false});}else{draw();search();plan();}controls();}else if(d.type==='ok'||d.type==='error'){waiting=false;status(d.message??'');controls();}else if(d.type==='draft'){$('draft').value=d.text??$('draft').value;status(d.message);}});
+window.addEventListener('message',e=>{const d=e.data;if(e.source!==parent||!d||d.bg3atlas!==true||d.nonce!==nonce)return;if(d.type==='state'){window.__bg3LegionAtlas=(d.legion&&typeof d.legion==='object')?d.legion:{orders:Array.isArray(d.legion)?d.legion:[],garrisons:[]};window.__bg3FactionPerms=Array.isArray(d.permissions)?d.permissions:[];if(!core.validateStore(d.store)){status('宿主手札无法验证。');return;}connected=true;db=d.store;expected=d.expected;actual=Array.isArray(d.markers)?d.markers:[];known=d.known??[];writable=!!d.writable;scene=d.scene??'';sceneRegion=d.sceneRegion??'';nwDiscoveredIds=Array.isArray(d.nwDiscovered)?d.nwDiscovered:[];isFree=!!d.free;waiting=false;if(!initialized){initialized=true;const nwHere=core.nwCityContext(sceneRegion)||core.nwCityContext(scene);const current=actual.find(x=>x.kind==='current'&&x.k==='neverwinter')??actual.find(x=>x.kind==='current'&&x.k==='waterdeep')??actual.find(x=>x.kind==='current'&&x.k==='sword-coast')??actual.find(x=>x.kind==='current');load(nwHere?'neverwinter':current?.k??(isFree?'waterdeep':'sword-coast'));if(current&&current.k===m.k)map.setView(xy(current),-1,{animate:false});}else{draw();search();plan();}controls();}else if(d.type==='ok'||d.type==='error'){waiting=false;status(d.message??'');controls();}else if(d.type==='draft'){$('draft').value=d.text??$('draft').value;status(d.message);}});
 controls();post('ready');setTimeout(()=>{if(!connected){status('离线浏览模式');load('sword-coast');}},1200);
 
 /* === WD3 Waterdeep Atlas Experience Layer (preserves 3269-point integrity, zero auto-move/auto-spend) === */
@@ -320,7 +320,7 @@ controls();post('ready');setTimeout(()=>{if(!connected){status('离线浏览模�
     closeBtn.onclick = closeDrawer;
     head.append(titleBox, closeBtn);
     drawer.append(head);
-const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
+const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.9-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
   const matches = [
     [/哈欠门|打呵欠.*门|Yawning Portal/i, 'B10'],
     [/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i, 'A10'],
@@ -586,3 +586,214 @@ const landscape=scArt5[scPick5(titleText+' '+(wardObj?.displayName||''),!!wardOb
   };
 })();
 
+
+/* P6-A Neverwinter Atlas: append to the live WD4.1 viewer. Existing maps, route store and host protocol are reused. */
+;(function(){
+ const rows=core.NW_RECORDS;if(!Array.isArray(rows)||!rows.length)return;
+ const byId=new Map(rows.map(r=>[r.id,r]));
+ const cityRows=rows.filter(x=>x.city);
+ const regionRows=rows.filter(x=>!x.city);
+ const cityMap='neverwinter';
+ const stateFav=()=>Array.isArray(db.favorites)?db.favorites:[];
+ const hereCity=()=>core.nwCityContext(sceneRegion)||core.nwCityContext(scene);
+ const getRow=p=>!p.user?byId.get(p.id):null;
+ const baseSearch=search,baseOpen=openPoint,baseLoad=load,baseMarker=marker,baseSearchKey=searchKey;
+ let view='local',selectedCat='',selectedDistrict='',history=[],selectedId=null;
+ const allowedRow=r=>r&&!r.secret||r&&nwDiscoveredIds.includes(r.id);
+ const safeDetails=r=>allowedRow(r)?r?.details:null;
+ const label=p=>{
+  const r=getRow(p);
+  if(!r)return name(p);
+  const alias=safeDetails(r)?.title||r.c;
+  return r.placeKey==='NW14'?alias+(r.key==='NW14'?'（东北图点）':'（西南图点）'):alias;
+ };
+ const fullLabel=p=>p.k===cityMap?'无冬城·'+label(p):label(p);
+ const regionName=p=>maps.find(x=>x.k===p.k)?.n||p.k;
+ const stateWord=r=>{
+  const status=safeDetails(r)?.status;
+  if(['open','operating','正常营业'].includes(status))return '正常营业';
+  if(['active','开放','在用'].includes(status))return '现存地标';
+  if(['historical','history','archive','ruin','历史遗址','历史','遗址'].includes(status))return '历史遗址';
+  if(['restricted','closed','sealed','封闭','受限','封存'].includes(status))return '通行受限';
+  if(['disputed','uncertain','高争议','争议'].includes(status))return '史况不明';
+  if(['present','existing','landmark','现存','地标'].includes(status))return '现存地标';
+  if(r?.secret)return '已发现';
+  return '现况待查';
+ };
+ // These shortcuts are geographic parts of the existing map, not asserted political boundaries.
+ const quick=[['港湾',315,640],['北岸',655,299],['南岸',379,667],['东部',1118,781]];
+ const host=$('wd41-ward-host'),catHost=$('wd41-cat-host');
+ const pane=n('section',undefined,'nw-atlas-panel');pane.id='nw-atlas-panel';pane.hidden=true;
+ pane.append(n('h3','无冬城','nw-title'));
+ const links=n('div',undefined,'nw-chip-grid');
+ let mapNav=n('div',undefined,'nw-chip-grid nw-nav');
+ const btn=(box,t,fn,cls='nw-chip')=>{const b=n('button',t,cls);b.type='button';b.onclick=fn;box.append(b);return b;};
+ let back=btn(mapNav,'返回上图',()=>{
+  const h=history.pop();if(!h)return;
+  load(h.k);map.setView(h.center,h.zoom,{animate:false});$('q').value=h.q;view=h.view;selectedCat=h.selectedCat;selectedDistrict=h.selectedDistrict||'';search();
+ });back.id='nw-nav-back';back.hidden=true;
+ function jump(k,dest){
+  if(!m)return;
+  if(m.k!==k){history.push({k:m.k,center:map.getCenter(),zoom:map.getZoom(),q:$('q').value,view,selectedCat});if(history.length>12)history.shift();}
+  closeDetails();$('q').value='';selectedCat='';selectedDistrict='';view='local';
+  load(k);
+  if(dest){map.setView(xy(dest),k===cityMap?-0.5:-1,{animate:false});}
+  search();
+ }
+ function crossCity(k){const dest=regionRows.find(r=>r.k===k&&r.key==='NR-neverwinter');jump(k,dest);}
+ btn(mapNav,'剑湾地图',()=>crossCity('sword-coast'));
+ btn(mapNav,'费伦地图',()=>crossCity('faerun'));
+ pane.append(mapNav);
+ const modeRow=n('div',undefined,'nw-chip-grid');
+ const modeBtns=[['local','城内地点'],['region','周边地标'],['mine','收藏与自建']].map(([k,t])=>{
+  const b=btn(modeRow,t,()=>{view=k;selectedCat='';selectedDistrict='';onlyMine=false;$('mine').setAttribute('aria-pressed','false');$('q').value='';search();});b.dataset.nwView=k;return b;
+ });pane.append(modeRow);
+ const locTitle=n('small','图面定位（非行政边界）','nw-loc-label');
+ pane.append(locTitle,links);
+ const districtGroup=r=>{const d=safeDetails(r)?.districtName||'';return d.startsWith('无冬河')?'无冬河':d;};
+ const districtGroups=new Map();for(const r of cityRows){const d=districtGroup(r);if(!d||!allowedRow(r))continue;const a=districtGroups.get(d)||[];a.push(r);districtGroups.set(d,a);}
+ if(districtGroups.size)locTitle.textContent='城区定位';
+ const quickRows=districtGroups.size?[...districtGroups.entries()].map(([district,a])=>{const q=a[0];return [district,q.x,q.y]}):quick;
+ for(const [label,x,y]of quickRows){const b=btn(links,label,()=>{map.setView([-y,x],0,{animate:false});if(districtGroups.size){selectedDistrict=selectedDistrict===label?'':label;view='local';selectedCat='';q.value='';search();}});b.dataset.nwDistrict=label;}
+ const cats=n('section',undefined,'nw-atlas-categories');cats.id='nw-atlas-categories';cats.hidden=true;
+ cats.append(n('h3','无冬城 · 场所分类','nw-title'));
+ const catRows=n('div',undefined,'nw-chip-grid');cats.append(catRows);
+ host?.append(pane);catHost?.append(cats);
+ // A back action remains visible on regional maps. Doesn't change actual character location.
+ const returnHost=n('div',undefined,'nw-return-host');returnHost.hidden=true;host?.prepend(returnHost);
+ const regionalBack=btn(returnHost,'返回上图',()=>{if(history.length)back.click();else jump(cityMap);});regionalBack.id='nw-regional-back';
+ function refreshChips(){
+  pane.hidden=m?.k!==cityMap;cats.hidden=pane.hidden;
+  for(const e of document.querySelectorAll('#wd41-ward-host .wd-ward-grid,#wd41-cat-host .wd-chip-row')){e.hidden=m?.k!=='waterdeep';e.style.display=m?.k==='waterdeep'?'':'none';}
+  returnHost.hidden=m?.k===cityMap||history.length===0;
+  back.hidden=history.length===0;
+  for(const b of modeBtns)b.classList.toggle('is-active',b.dataset.nwView===view);
+  locTitle.hidden=links.hidden=view!=='local';for(const b of links.querySelectorAll('[data-nw-district]'))b.classList.toggle('is-active',b.dataset.nwDistrict===selectedDistrict);
+  catRows.replaceChildren();const values=[...new Set((view==='region'?regionRows:cityRows).filter(allowedRow).map(r=>r.category))];
+  for(const c of ['全部',...values]){
+   const b=btn(catRows,c,()=>{selectedCat=c==='全部'?'':c;search();});
+   b.classList.toggle('is-active',(selectedCat||'全部')===c);
+  }
+ }
+ // Add aliases only to the search path for eligible rows. Raw identifiers/GM keys never appear in UI labels.
+ searchKey=function(p){
+  const r=getRow(p);if(!r||!allowedRow(r))return baseSearchKey(p);
+  return norm([baseSearchKey(p),r.c,r.t,...r.aliases,safeDetails(r)?.title,...(safeDetails(r)?.aliases||[]),r.city?'无冬城':'',r.category].filter(Boolean).join(' '));
+ };
+ function matches(p,q){
+  if(!q)return true;
+  const sk=searchKey(p);
+  if(sk.includes(q))return true;
+  // spaces/hyphens/Chinese punctuation don't prevent matching an established alias.
+  const flat=x=>x.replace(/[\s·・'’\-_/／（）():：]/gu,'');
+  return !!flat(q)&&flat(sk).includes(flat(q));
+ }
+ function refreshFacts(){
+  $('facts').replaceChildren();const seen=new Set();
+  for(const p of actual){if(!eligible(p))continue;const k=p.kind+'|'+p.label+'|'+p.area;if(seen.has(k))continue;seen.add(k);
+   const pref=actual.find(x=>x.k===m.k&&x.kind===p.kind&&x.label===p.label&&eligible(x))||p;
+   const b=n('button',p.label);b.dataset.factKind=p.kind;b.append(n('small',p.area));b.onclick=()=>go(pref);$('facts').append(b);
+  }
+  if(!seen.size)$('facts').append(n('small','尚无有据可查的地图定位。'));
+ }
+ search=function(){
+  if(!m)return;
+  refreshChips();
+  // All other map search stays native. An explicitly searched Neverwinter alias still works outside the city.
+  if(m.k!==cityMap){baseSearch();return;}
+  const q=norm($('q').value.trim());
+  let pool=all().filter(p=>eligible(p));
+  if(view==='mine'||onlyMine)pool=pool.filter(p=>(p.k===cityMap||byId.has(p.id))&&(p.user||stateFav().includes(p.id)));
+  else if(view==='region')pool=pool.filter(p=>!p.user&&getRow(p)&&!getRow(p).city);
+  else if(q)pool=pool.filter(p=>p.k===cityMap||getRow(p));
+  else pool=pool.filter(p=>p.k===cityMap);
+  if(selectedCat)pool=pool.filter(p=>getRow(p)?.category===selectedCat);if(selectedDistrict&&!q)pool=pool.filter(p=>districtGroup(getRow(p))===selectedDistrict);
+  pool=pool.filter(p=>matches(p,q)).sort((a,b)=>Number(!!b.user)-Number(!!a.user)||Number(b.k===cityMap)-Number(a.k===cityMap));
+  $('list').replaceChildren();$('count').textContent='无冬城 · '+pool.length+' 处';
+  for(const p of pool.slice(0,120)){
+   const r=getRow(p),b=n('button',label(p));
+   b.type='button';b.dataset.placeId=p.id;b.dataset.layer=p.k;
+   b.append(n('small',[p.k===cityMap?(p.t&&p.t!==label(p)?p.t:''):regionName(p),p.user?'玩家自建':(r&&stateWord(r)==='现况待查'?'现况待查':safeDetails(r)?.districtName||r?.category),stateFav().includes(p.id)?'★':''].filter(Boolean).join(' · ')));
+   b.onclick=()=>{if(p.k!==m.k)jump(p.k,p);else map.setView(xy(p),0,{animate:false});openPoint(p);};$('list').append(b);
+  }
+  refreshFacts();
+  if(selectedId){const selected=all().find(p=>p.id===selectedId);if(!selected||!eligible(selected))closeDetails();else{const b=$('wd4-place-drawer')?.querySelector('[data-nw-favorite]');if(b){b.textContent=stateFav().includes(selectedId)?'已收藏':'收藏';b.disabled=!writable||waiting;}}}
+ };
+ // Stable geographic IDs for all controls. Don't project any simulated location into state.
+ const drawer=$('wd4-place-drawer');
+ function closeDetails(){if(drawer){drawer.hidden=true;drawer.replaceChildren();}map.closePopup();selectedId=null;}
+ function draft(p,ask){
+  const t=fullLabel(p);target=t;
+  $('draft').value=ask?'我想先向人打听'+t+'的现况与可行路线，不立即移动、订票或花钱。':actual.some(x=>x.kind==='current'&&x.id===p.id&&x.k===p.k)?'我在'+t+'环顾四周，了解眼下可交谈或办理的事情。':'我计划前往'+t+'。请按实际当前位置确认路线、通行条件、交通、费用与时间；未经确认不移动、不扣费、不结算。';
+  controls();status('已备好行动草稿，尚未启程。');
+  const tab=document.querySelector(innerWidth<=780?'.wd41-mobile-tabs [data-wd41-pane="route"]':'nav.wd41-atlas-dock [data-wd41-pane="route"]');
+  if(tab?.getAttribute('aria-pressed')!=='true')tab?.click();if(innerWidth<=780)closeDetails();
+ }
+ function districtLinks(p,r,actions){
+  if(r?.key==='NR-neverwinter')btn(actions,'进入无冬城详图',()=>jump(cityMap),'is-primary');
+  else if(!r?.city&&r){
+   const sub=maps.find(x=>x.k!==p.k&&(x.n===p.c||x.n===r.c));if(sub)btn(actions,'进入详图',()=>jump(sub.k),'is-primary');
+   for(const alt of regionRows.filter(x=>x.placeKey===r.placeKey&&x.k!==r.k&&!x.secret))btn(actions,'在'+regionName(alt)+'查看',()=>{jump(alt.k,alt);const p2=pts.find(x=>x.id===alt.id);if(p2)openPoint(p2);});
+  }
+ }
+ openPoint=function(p){
+  if(!eligible(p))return;
+  const r=getRow(p);if(!r&&p.k!==cityMap){selectedId=null;return baseOpen(p);}
+  if(!drawer)return baseOpen(p);
+  selectedId=p.id;drawer.replaceChildren();
+  const h=n('div',undefined,'wd4-drawer-head'),title=n('div');
+  title.append(n('h3',label(p),'wd4-drawer-title'));
+  title.append(n('div',p.k===cityMap?'无冬城'+(r?.t?' · '+r.t:''):regionName(p)+(r?.t?' · '+r.t:''),'wd4-drawer-sub'));
+  const cls=btn(h,'✕',closeDetails,'wd4-drawer-close');cls.title='关闭详情';h.prepend(title);drawer.append(h);
+  const badges=n('div',undefined,'wd4-drawer-badge-row');
+  if(r){
+   badges.append(n('span',safeDetails(r)?.districtName||r.category,'wd4-badge'),n('span',stateWord(r),'wd4-badge'));
+  }else if(p.user)badges.append(n('span','个人标记','wd4-badge'));
+  const cur=actual.some(x=>x.kind==='current'&&x.id===p.id&&x.k===p.k);
+  if(cur)badges.append(n('span','你当前在此','wd4-badge'));
+  drawer.append(badges);
+  const d=safeDetails(r);
+  if(d?.summary)drawer.append(n('p',d.summary,'wd4-drawer-desc'));
+  else if(p.user)drawer.append(n('p','你在旅途中记下的私人地点。','wd4-drawer-desc'));
+  else drawer.append(n('p',r?.placeKey==='NW14'?'同一墓园在原图中有两处标记；实际通行以现场为准。':'图志收录的地名，可打听眼下情况。图面记录不表示已探访或仍正常营业。','wd4-drawer-desc'));
+  // Historical art may be used only as generic mood, never as a reconstruction of a particular Neverwinter landmark.
+  const art = r?.category==='河谷与林地'?'D02-faerun-forest.webp':r?.category==='近郊与海岸'?'D01-sword-coast-road.webp':r?.city&&r.category==='港口与食宿'?'A04-harborside-warehouse.webp':r?.city&&r.category==='商铺与谋生'?'D12-faerun-town-street.webp':'';
+  if(art){
+   const fig=n('figure',undefined,'nw-mood');const pic=n('img');pic.alt='环境示意';pic.src='../art/scenes/'+art;pic.onerror=()=>fig.remove();fig.append(pic,n('figcaption','环境示意'));drawer.append(fig);
+  }
+  if(r){const alt=[...new Set([...r.aliases,...(d?.aliases||[])])].filter(x=>x!==r.t&&x!==label(p));if(alt.length)drawer.append(n('div','别名：'+alt.join(' / '),'wd4-drawer-meta'));}
+  const actions=n('div',undefined,'wd4-drawer-actions');
+  btn(actions,cur?'就地互动':'前往草稿',()=>draft(p,false),'is-primary').disabled=!writable||waiting;
+  btn(actions,'打听见闻',()=>draft(p,true)).disabled=!writable||waiting;
+  const fv=btn(actions,stateFav().includes(p.id)?'已收藏':'收藏',()=>mutate(s=>{const a=s.favorites??(s.favorites=[]),i=a.indexOf(p.id);if(i>=0)a.splice(i,1);else{if(a.length>=500)throw Error('收藏已满，请先整理。');a.push(p.id);}}));fv.dataset.nwFavorite='true';fv.disabled=!writable||waiting;
+  btn(actions,'加入行程',()=>mutate(s=>{const a=s.plans[p.k]??(s.plans[p.k]=[]);if(a.length>=200)throw Error('单张地图最多规划 200 站');a.push({k:p.k,id:p.id,x:p.x,y:p.y,t:fullLabel(p).slice(0,120)});})).disabled=!writable||waiting;
+  districtLinks(p,r,actions);
+  // Reuse existing map operations. Destination name is city-qualified so generic "码头" cannot misidentify Waterdeep.
+  const dispatch=btn(actions,'派人到此',()=>post('legion-dispatch',{target:fullLabel(p),mapKey:p.k,nodeId:p.id}));dispatch.disabled=!writable||waiting;dispatch.dataset.atlasAction='legion-dispatch';
+  const scopedNames=[fullLabel(p),r?.city?'无冬城·'+r.c:label(p)];
+  const perms=(window.__bg3FactionPerms||[]).filter(x=>x.place&&scopedNames.includes(x.place));
+  if(perms.length){
+   drawer.append(n('div','已有约定：'+perms.map(x=>[x.party,x.allow||x.deny||x.relation,x.until].filter(Boolean).join(' · ')).join('；'),'wd4-drawer-meta'));
+   const b=btn(actions,'查看往来',()=>post('dealings-inspect',{target:fullLabel(p)}));b.dataset.atlasAction='dealings-inspect';
+  }
+  const orders=(window.__bg3LegionAtlas?.orders||[]).filter(o=>[o.dest,o.lastKnown,o.origin].some(x=>x&&(x.id===p.id||scopedNames.includes(x.name))));
+  if(orders.length){drawer.append(n('div','相关军情：'+orders.map(o=>o.title+' · '+(o.statusLabel||o.lastKnown?.name||'待确认')).join('；'),'wd4-drawer-meta'));btn(actions,'相关军情',()=>post('legion-inspect',{orderId:orders[0].id}));}
+  if(p.user)btn(actions,'删除标记',()=>{mutate(s=>{s.custom=s.custom.filter(x=>x.id!==p.id);if(s.favorites)s.favorites=s.favorites.filter(x=>x!==p.id);});closeDetails();}).disabled=!writable||waiting;
+  drawer.append(actions);drawer.hidden=false;
+ };
+ marker=function(p,type=markers){const r=getRow(p);if(!r||p.user||p.kind)return baseMarker(p,type);
+  const color=r.secret?'#c2a7e7':'#e9b86e';
+  return L.circleMarker(xy(p),{radius:5,color:'#17171a',weight:1.8,fillColor:color,fillOpacity:.93}).addTo(type).bindTooltip(n('span',label(p))).on('click',()=>openPoint(p));
+ };
+ load=function(k){closeDetails();selectedCat='';selectedDistrict='';view='local';return baseLoad(k);};
+ // At full city scale show the pins deliberately, independent of the other large maps' density threshold.
+ const oldDraw=draw;draw=function(){oldDraw();if(m?.k!==cityMap||!showPins)return;let b=map.getBounds();for(const p of all())if(p.k===cityMap&&!p.user&&eligible(p)&&b.contains(xy(p))&&map.getZoom()<=-1.6&&!aliases.has(p.id))marker(p);};
+ // Preserve old WD filters. The search input and favorite toggle need to re-read the current wrapper.
+ $('q').addEventListener('input',()=>search());
+ $('research').addEventListener('change',()=>{if(selectedId&&!eligible(all().find(p=>p.id===selectedId)||{}))closeDetails();draw();search();});
+ $('mine').addEventListener('click',()=>{if(m?.k===cityMap){view=onlyMine?'mine':'local';selectedCat='';selectedDistrict='';search();}});
+ // Stable aliases are also considered by map marker rendering; no need to insert points or mutate official geometry.
+ for(const r of rows)if(!r.secret)aliases.set(r.id,[...new Set([...(aliases.get(r.id)||[]),r.c,r.t,...r.aliases])]);
+ // The base map's load event might run before this script in offline mode.
+ if(m)search();
+})();

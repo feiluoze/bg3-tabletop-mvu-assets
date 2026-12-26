@@ -2603,3 +2603,44 @@ small, .hint, .muted { font-size: 13.5px; color: var(--wd41-muted); }
   .p15-filter-bar .p15-search-in { max-width: none; margin-left: 0; }
 }
 
+
+
+/* Generic Mythic choice, reuses opening palette and responsive field controls. */
+.bg3-mythic-opening{margin:.65rem 0 1rem;min-width:0;box-sizing:border-box}
+.bg3-mythic-opening>summary,.bg3-mythic-opening-origin>summary{cursor:pointer;color:#eace91;font-weight:650;overflow-wrap:anywhere;min-height:38px;line-height:1.5;padding:.45rem .35rem}
+.bg3-mythic-opening-modes,.bg3-mythic-opening-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.5rem 0;align-items:start}
+.bg3-mythic-opening-modes button{white-space:normal;min-height:44px;min-width:0;padding:.55rem .45rem;line-height:1.2;overflow-wrap:anywhere}
+.bg3-mythic-opening-modes button[aria-pressed=true]{border-color:#d5a75c;color:#fff1c7;background:rgba(151,112,52,.24);box-shadow:inset 0 0 0 1px rgba(236,200,137,.14)}
+.bg3-mythic-opening .field,.bg3-mythic-opening select,.bg3-mythic-opening input:not([type=checkbox]){min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+.bg3-mythic-opening .field{margin:.45rem 0}.bg3-mythic-opening select,.bg3-mythic-opening input:not([type=checkbox]){min-height:44px}
+.bg3-mythic-opening p,.bg3-mythic-launch-preview p{margin:.35rem 0;line-height:1.5;overflow-wrap:anywhere}
+.bg3-mythic-opening-origin{border:1px solid rgba(177,145,96,.35);border-radius:.5rem;padding:.45rem .65rem;margin:.75rem 0}
+.bg3-mythic-launch-preview{border:1px solid rgba(177,145,96,.55);background:rgba(33,33,44,.6);padding:.65rem .8rem;border-radius:.5rem;min-width:0;margin:.6rem 0;box-sizing:border-box}
+.bg3-mythic-launch-preview>h3{color:#eace91;margin:.2rem 0 .4rem;font-size:1.05rem}
+@media(max-width:480px){.bg3-mythic-opening-grid{grid-template-columns:minmax(0,1fr)}.bg3-mythic-opening-modes{gap:.35rem}.bg3-mythic-opening-origin{padding:.35rem .45rem}}
+
+/* Illustrated choice sheet instead of a secondary character form. */
+.bg3-mythic-opening{border:1px solid #75603e;border-radius:5px;background:linear-gradient(135deg,#251f1b,#151923 70%);padding:0!important;overflow:hidden}
+.bg3-mythic-opening>summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:#eace91;min-height:42px;padding:.65rem .9rem!important;background:linear-gradient(90deg,#b1894129,transparent);border-bottom:1px solid transparent;list-style:none}
+.bg3-mythic-opening>summary::-webkit-details-marker{display:none}.bg3-mythic-opening[open]>summary{border-bottom-color:#6d563b}.bg3-mythic-opening>summary small{font-weight:400;color:#d4c4a9;font-size:.78rem;text-align:right}
+.bg3-mythic-opening-body{padding:.7rem;min-width:0}.bg3-mythic-opening .bg3-mythic-muted{color:#b9b1a2;font-size:.83rem;margin:.5rem 0;line-height:1.5}
+.bg3-mythic-opening-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:#11151e;border:1px solid #4b4337;border-radius:4px;padding:3px;margin:0 0 .75rem}
+.bg3-mythic-opening-modes button{min-height:40px;padding:.25rem .18rem;border:1px solid transparent;border-radius:2px;background:transparent;color:#c0b9aa;font-size:.86rem;box-shadow:none}
+.bg3-mythic-opening-modes button[aria-pressed=true]{border-color:#ad864b;color:#fff1c7;background:linear-gradient(180deg,#59432a,#33291f);box-shadow:inset 0 0 0 1px #ecc88919}
+.bg3-mythic-section-title{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#e6c78d;margin:.55rem 0 .4rem;font-size:.93rem}.bg3-mythic-section-title small{font-weight:400;color:#c2b6a0;font-size:.76rem}.bg3-mythic-section-title .bg3-mythic-refresh{background:transparent;color:#bfa983;border:0;min-height:32px;padding:.25rem .4rem;font-weight:400;font-size:.78rem;box-shadow:none}
+.bg3-mythic-path-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0}
+.bg3-mythic-opening .bg3-mythic-path-card{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:7px;min-height:76px;min-width:0;width:100%;padding:4px;text-align:left;color:#d9ccb4;border:1px solid #67583e;border-radius:3px;box-shadow:none;background:linear-gradient(110deg,#2c2828,#1b202b);white-space:normal;overflow:hidden;position:relative;transition:border-color .15s,background .15s}
+.bg3-mythic-opening .bg3-mythic-path-card:not(:disabled):hover{border-color:#c9a46b;background:linear-gradient(110deg,#41362a,#232836)}
+.bg3-mythic-opening .bg3-mythic-path-card[aria-pressed=true]{border-color:#e1bb72;background:linear-gradient(110deg,#534129,#282b36);box-shadow:inset 0 0 0 1px #967248,0 0 7px #9d6c2c35;color:#fff1d0}
+.bg3-mythic-opening .bg3-mythic-path-card[aria-pressed=true]::after{content:'◆';position:absolute;right:4px;top:3px;color:#f4d49a;font-size:.65rem}.bg3-mythic-opening .bg3-mythic-path-card:disabled{opacity:.48;filter:saturate(.62)}
+.bg3-mythic-path-art{display:grid;place-items:center;position:relative;width:54px;height:64px;background:radial-gradient(ellipse,#4b3a26,#1d2130);border:1px solid #99805b;border-radius:2px;overflow:hidden;color:#e7c17b;font-size:1.6rem}.bg3-mythic-path-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%;pointer-events:none}
+.bg3-mythic-path-title{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;line-height:1.2;padding-right:2px}.bg3-mythic-path-title strong{font-size:.91rem;font-weight:650}.bg3-mythic-path-title small{font-size:.7rem;font-weight:400;color:#b9b0a2}.bg3-mythic-path-card[aria-pressed=true] small{color:#ddcaa4}
+.bg3-mythic-selected{background:linear-gradient(110deg,#2e2826,#1a202a);margin:.65rem 0;padding:.6rem .65rem;border:1px solid #7f6640;border-radius:3px}.bg3-mythic-selected-title{display:flex;align-items:center;gap:.55rem;color:#ead29d;line-height:1.3}.bg3-mythic-selected-title>span{font-size:1.3rem;color:#e2ba73}.bg3-mythic-selected-title small{margin-left:auto;border:1px solid #8f7148;background:#382e20;padding:.15rem .4rem;color:#f0d99e;font-size:.78rem}
+.bg3-mythic-selected.has-art{position:relative;padding-right:104px;min-height:122px;box-sizing:border-box}.bg3-mythic-selected-art{position:absolute;right:7px;top:7px;width:86px;height:calc(100% - 14px);max-height:138px;border:1px solid #a98b55;border-radius:2px;object-fit:cover;object-position:center 22%;box-sizing:border-box}
+.bg3-mythic-opening-grid{gap:.35rem .55rem;margin:.4rem 0 0}.bg3-mythic-opening .field{margin:.2rem 0}.bg3-mythic-opening select:not([hidden]),.bg3-mythic-opening textarea{min-height:42px;width:100%;max-width:100%;box-sizing:border-box;background:#111720;border-color:#62553e;color:#eee2ca}.bg3-mythic-opening select[hidden]{display:none!important}
+.bg3-mythic-opening-origin{margin:.8rem 0 0;border:0;border-top:1px solid #6c573e;padding:.35rem 0 0;border-radius:0;min-width:0}.bg3-mythic-origin-chips{display:flex;flex-wrap:wrap;gap:5px;margin:.3rem 0 .5rem}.bg3-mythic-origin-chips button{min-height:38px;padding:.3rem .6rem;font-size:.82rem;border-radius:3px;background:#1a2028;color:#d1c3ab;border:1px solid #584d3d;box-shadow:none;white-space:nowrap}.bg3-mythic-origin-chips button[aria-pressed=true]{color:#fff0c1;background:#4c3823;border-color:#c29c5e}
+.bg3-mythic-opening textarea{display:block;resize:vertical;padding:.55rem .6rem;line-height:1.5;font-size:.87rem;border-radius:3px}.bg3-mythic-opening textarea::placeholder{color:#ada395;opacity:1}
+.bg3-mythic-origin-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .55rem;margin:.35rem 0}.bg3-mythic-origin-actions button{min-height:38px;padding:.3rem .6rem;background:#2b322c;border:1px solid #82754c;color:#e8d3a0;box-shadow:none;font-size:.8rem}.bg3-mythic-origin-note{font-size:.75rem;color:#b6ac9f;line-height:1.35;overflow-wrap:anywhere;flex:1}.bg3-mythic-opening .bg3-mythic-status{font-size:.82rem;color:#e2b67c;border-left:2px solid #b78d51;padding-left:.55rem;margin:.5rem 0 0;line-height:1.4}
+.bg3-mythic-launch-preview{background:linear-gradient(110deg,#332b22,#1d2330);border-radius:3px}.bg3-mythic-launch-preview p{margin:.3rem 0;line-height:1.4;font-size:.86rem}
+@media(max-width:600px){.bg3-mythic-path-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.bg3-mythic-path-title strong{font-size:.87rem}.bg3-mythic-opening-body{padding:.5rem}.bg3-mythic-opening .bg3-mythic-path-card{grid-template-columns:43px minmax(0,1fr);gap:5px;min-height:64px}.bg3-mythic-path-art{width:43px;height:52px}.bg3-mythic-origin-chips button{min-height:42px;padding:.3rem .5rem}.bg3-mythic-opening-modes button{font-size:.8rem;min-height:44px}.bg3-mythic-opening-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bg3-mythic-selected.has-art{padding-right:80px;min-height:108px}.bg3-mythic-selected-art{width:65px;max-height:100px}.bg3-mythic-selected-title{gap:.3rem}}
