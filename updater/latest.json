@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.7",
-  "componentsPath": "updater/releases/v1.5.0-cdn.7/components.json",
-  "componentsSha256": "3b21b5f92a0e0aed6f4f2a0dcc5c70489c39d5ad862575b69aa78cf58f971b2a",
+  "release": "v1.5.0-cdn.8",
+  "componentsPath": "updater/releases/v1.5.0-cdn.8/components.json",
+  "componentsSha256": "d9086a9f2eae82d20bdb2866db2a35b1a6d420833ea99660561c089cc2d73139",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -180,7 +180,11 @@
     "v1.5.0-cdn.7": {
       "componentsPath": "updater/releases/v1.5.0-cdn.7/components.json",
       "componentsSha256": "3b21b5f92a0e0aed6f4f2a0dcc5c70489c39d5ad862575b69aa78cf58f971b2a"
+    },
+    "v1.5.0-cdn.8": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.8/components.json",
+      "componentsSha256": "d9086a9f2eae82d20bdb2866db2a35b1a6d420833ea99660561c089cc2d73139"
     }
   },
-  "summary": "剑湾手札 v1.5.0-cdn.7 · 军团战争上线。可从地图派兵、远程改令、亲赴战场，战后接续军报与人员交接。新增18张军事原画，保留工坊兼容修复。"
+  "summary": "剑湾手札 v1.5.0-cdn.8 · 往来手札新增势力关系与长期约定。地图可查通行许可，供货可按期委托、留存自用或随时暂停。多份约定不明时先问再办，旧约默认不自动发货。"
 }

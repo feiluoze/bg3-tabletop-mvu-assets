@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "project": "bg3-tabletop-mvu-card-1.1",
+  "release": "v1.5.0-cdn.8",
+  "componentsPath": "updater/releases/v1.5.0-cdn.8/components.json",
+  "componentsSha256": "d9086a9f2eae82d20bdb2866db2a35b1a6d420833ea99660561c089cc2d73139",
+  "releases": {
+    "v1.1.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
+      "componentsSha256": "dc99745afb62e7234cb2b6b442f23fdbd36b2d3dfb841d7606123a9bc52514fa"
+    },
+    "v1.1.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.1.1-cdn.1/components.json",
+      "componentsSha256": "a3f154acd39c91d7c960d6529cf7249c5109ee4faff7af8c54faa95532ee93e2"
+    },
+    "v1.2.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.0-cdn.1/components.json",
+      "componentsSha256": "5870a8312d6742567e7dc14e87997fdf5bd87a209278d2c90d4f98c2c0ae7029"
+    },
+    "v1.2.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.1-cdn.1/components.json",
+      "componentsSha256": "f309e79271600596f708671fda36db4f34377bdd9acf475d8b9517bad808990f"
+    },
+    "v1.2.2-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.2-cdn.1/components.json",
+      "componentsSha256": "82b1b7174f85718e7c9548922eda9f69ce696f4488ccfabd928cc3322270bf27"
+    },
+    "v1.2.3-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.3-cdn.1/components.json",
+      "componentsSha256": "e643e5fee8861d67aa50bdbe8733fcf8f02bb92916dffaffc0eb889cff7a0b2b"
+    },
+    "v1.2.4-cdn.1": {
+      "componentsPath": "updater/releases/v1.2.4-cdn.1/components.json",
+      "componentsSha256": "ebb89eefd8587c6d36411686205423c4bd787b4c9409265f9e9b4ce6212b530e"
+    },
+    "v1.3.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.1/components.json",
+      "componentsSha256": "7169c6710e856587c9f18e59ff93379b1efb45349f3b353f175ba5f71cb38740"
+    },
+    "v1.2.4-cdn.2": {
+      "componentsPath": "updater/releases/v1.2.4-cdn.2/components.json",
+      "componentsSha256": "65cb0e3adf1ba7efc400bc5ae06c2376b9c011a663117bcdcecaf6781c789b98"
+    },
+    "v1.3.0-cdn.2": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.2/components.json",
+      "componentsSha256": "e26e375c1994ea9f38dce6e8974962a086f4873a39ba02e6e95c2c94689b4c6f"
+    },
+    "v1.3.0-cdn.3": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.3/components.json",
+      "componentsSha256": "be19b6feaf4f489d955dc2106195eb51495343623d0e5243d39df4a2a43550c8"
+    },
+    "v1.3.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.4/components.json",
+      "componentsSha256": "34a1265d361d55485af4a11763f9da162c04300d8e279769340eae1867c1016f"
+    },
+    "v1.3.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.5/components.json",
+      "componentsSha256": "76349ad07a7223901979b39f4512e35937c5647de45091b967a539793e2c3d19"
+    },
+    "v1.3.0-cdn.6": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.6/components.json",
+      "componentsSha256": "af9a53e817c82d4d61d6448f0366a9b145c259f1a894065d04a348d1767e354d"
+    },
+    "v1.3.0-cdn.7": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.7/components.json",
+      "componentsSha256": "2fe37bb412320dd899ada2cb71260faa7fe7787387b6945df05ef36531f2c2f3"
+    },
+    "v1.3.0-cdn.8": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.8/components.json",
+      "componentsSha256": "895da5859178fe19a2531a0ab84d9868d29e76ee0993940da180c5c671fbd6b6"
+    },
+    "v1.3.0-cdn.9": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.9/components.json",
+      "componentsSha256": "47fbc76cd8cd73c185cd336c4e44968e8084c539a3cbdbc6981b2cc418dacd1e"
+    },
+    "v1.3.0-cdn.10": {
+      "componentsPath": "updater/releases/v1.3.0-cdn.10/components.json",
+      "componentsSha256": "560bc731b0d1059f9aca7ad2d95599ac7796fd9f29b55788515faa0a0eb9f7b9"
+    },
+    "v1.4.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.4.0-cdn.1/components.json",
+      "componentsSha256": "143f0cee736afb195449055479d9e85fa044011a312f9b7fdd7c096a941344eb"
+    },
+    "v1.4.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.1/components.json",
+      "componentsSha256": "403537f866a90425812df151070c9ade9e45d0d8da28268906e627d7b5780f04"
+    },
+    "v1.4.1-cdn.2": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.2/components.json",
+      "componentsSha256": "474f4c5b05c9e79c2b44ca4d5dc72c36b9cd28e2a38aeecb8b9e1b2e769b6d02"
+    },
+    "v1.4.1-cdn.3": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.3/components.json",
+      "componentsSha256": "4099e263a89bf7ec47bceb50b745739ca8eef1fc05ef94d3c05e496dff5aba64"
+    },
+    "v1.4.1-cdn.4": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.4/components.json",
+      "componentsSha256": "151434a4144f8959f724037ecef64874ed17f5204f607353cd597e9c2f4b6168"
+    },
+    "v1.4.1-cdn.5": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.5/components.json",
+      "componentsSha256": "e772a2a2f273f1a911b9557baf1ad01200bab2ba0b7c591a8deaa2aa58d67c7b"
+    },
+    "v1.4.1-cdn.6": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.6/components.json",
+      "componentsSha256": "1a111f967f1d988ed6a563b56c34a94f8181f521a6e053fb0a72f518fcc84cca"
+    },
+    "v1.4.1-cdn.7": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.7/components.json",
+      "componentsSha256": "7455dce7c61f747b29968a595faa777eeadbbfbe987f430a3b7b2d4b0c0a0562"
+    },
+    "v1.4.1-cdn.8": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.8/components.json",
+      "componentsSha256": "c803c38d9f123f1cb147788898b294479351af2e6ed4f5520e5436840f09842d"
+    },
+    "v1.4.1-cdn.9": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.9/components.json",
+      "componentsSha256": "da13249e0bf01fe34d7b39cf742433305837add08c6a62cfeaabd225d739058d"
+    },
+    "v1.4.1-cdn.10": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.10/components.json",
+      "componentsSha256": "26b3ceaba553def4e8c348724dd7b47c6d733f6d191b3df2d5fbbb9663e6b1fa"
+    },
+    "v1.4.1-cdn.11": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.11/components.json",
+      "componentsSha256": "43a44ce9b30e13fb7f549a551bed0ead4f6b84579d47716ed4ee7a033b58f852"
+    },
+    "v1.4.1-cdn.14": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.14/components.json",
+      "componentsSha256": "df7c67aa2106808e56f42e8e1eeb1afdee0a02f6a50b512171e9e86f1e591921"
+    },
+    "v1.4.1-cdn.15": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.15/components.json",
+      "componentsSha256": "0d181b0658535fffaab817b89e03feae93591308979424e3468e2905368f3301"
+    },
+    "v1.4.1-cdn.16": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.16/components.json",
+      "componentsSha256": "20d33879be46cedb5fe923deb9f2fd448c70a9d726d86c0619a16bf0eef1610e"
+    },
+    "v1.4.1-cdn.17": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.17/components.json",
+      "componentsSha256": "5052a7a21e0af38dcb9b6315bbee4104cdaa07cfb46ef0cb6b9e86ac1cecc148"
+    },
+    "v1.4.1-cdn.18": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.18/components.json",
+      "componentsSha256": "75af1bf1e0797b6ee9eaec1fb6cb8d0fc98013bd2573c6c35b97676b6815b2ba"
+    },
+    "v1.4.1-cdn.19": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.19/components.json",
+      "componentsSha256": "673fbc2453f284cc2316737dd23a8555f5dd95f514cff3fdff8d387f4fc14274"
+    },
+    "v1.4.1-cdn.20": {
+      "componentsPath": "updater/releases/v1.4.1-cdn.20/components.json",
+      "componentsSha256": "3feeed2e8a81daab5727e876f3398366e4b008c89e3ef6b06c1845306a2cc4fb"
+    },
+    "v1.5.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.1/components.json",
+      "componentsSha256": "cfcb1fe62292dfff26c3459fc2f145e9ed0657ba0d504b894722dc981f9dbc98"
+    },
+    "v1.5.0-cdn.2": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.2/components.json",
+      "componentsSha256": "07ab2e827787011354688bbd8c7fe86fdf51e069762c9abce8f6ad2d414573c5"
+    },
+    "v1.5.0-cdn.3": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.3/components.json",
+      "componentsSha256": "f933a13cfd25a24002827518674a47de42f234c07f7dfeb4d74c39bb5a94b4ef"
+    },
+    "v1.5.0-cdn.4": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.4/components.json",
+      "componentsSha256": "f0a2cc4ec32e6a57de5b2aec03898651f79d382bc1dc8d5eb79f67ca2c8bc725"
+    },
+    "v1.5.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.5/components.json",
+      "componentsSha256": "aee05f70d1ec08fc13c13c27a76d457141adf24585a0567d0b56eb5b56e883c3"
+    },
+    "v1.5.0-cdn.6": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.6/components.json",
+      "componentsSha256": "0ea9c8d2cddea428498ca9f2aa9856914a36de292a6bc08ca33ad0839df40a6f"
+    },
+    "v1.5.0-cdn.7": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.7/components.json",
+      "componentsSha256": "3b21b5f92a0e0aed6f4f2a0dcc5c70489c39d5ad862575b69aa78cf58f971b2a"
+    },
+    "v1.5.0-cdn.8": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.8/components.json",
+      "componentsSha256": "d9086a9f2eae82d20bdb2866db2a35b1a6d420833ea99660561c089cc2d73139"
+    }
+  },
+  "summary": "剑湾手札 v1.5.0-cdn.8 · 往来手札新增势力关系与长期约定。地图可查通行许可，供货可按期委托、留存自用或随时暂停。多份约定不明时先问再办，旧约默认不自动发货。"
+}
