@@ -1092,7 +1092,7 @@ function settleStore(store,f){let changed=false;for(const s of Object.values(sto
  for(const p of Object.values(s.space_projects??{})){if(!due(p,f))continue;const b=s.buildings[p.building_id];if(p.kind==='expand_site')s.capacity+=p.amount;else if(p.kind==='expand_building'){b.footprint+=p.amount;b.scale=p.target_scale??'custom';b.investment+=p.cost;}else if(p.kind==='add_floor'){b.floors[p.floor_id].status='complete';b.investment+=p.cost;}else if(p.kind==='expand_floor'){b.floors[p.floor_id].capacity+=p.amount;b.investment+=p.cost;}delete s.space_projects[p.id];changed=true;}}
  return reconcileAssets(store,f)||changed;}
 function normalize(f){const old=hasStore(f)?currentStore(f):empty();req(validateStore(old),'据点档案异常，已保留原档。');const s=old.version===1?migrateV1(old):clone(old);if(settleStore(s,f))s.revision++;req(validateStore(s),'个人据点迁移或时间推进结果无效。');return s;}
-function settleTime(f){if(!hasStore(f))return f;const before=currentStore(f),s=normalize(f);if(canon(before)===canon(s))return f;return {...f,拓展:{...f.拓展,[STORE]:s}};}
+function settleTime(f){let out=f;if(hasStore(out)){const before=currentStore(out),s=normalize(out);if(canon(before)!==canon(s))out={...out,拓展:{...out.拓展,[STORE]:s}};}if(root.BG3LegionCore?.hasStore?.(out)){try{out=root.BG3LegionCore.tick(out).state;}catch{}}return out;}
 function angelActive(f){const r=f?.拓展?.神话道途,q=r?.v11??r,m=q?.mythic,p=q?.path_state?.celestial_ascendant;return m?.enabled===true&&!m.legend_renounced&&m.path_id==='celestial_ascendant'&&num(m.mr,1,5)&&OBJECT(p?.sanctuary);}
 function assertScope(e){req(typeof e.scope==='string'&&e.scope.length>0&&e.scope.length<=300&&!/[\x00-\x1f\x7f]/.test(e.scope),'缺少当前聊天/楼层事务范围。');req(token(e.id),'缺少可信的唯一事务 ID。');}
 function requireOwned(s,f,e){req(s&&['owned','mapped'].includes(s.status),'该据点尚未取得或已失去产权，不能建设。');if(s.status==='mapped')req(angelActive(f)&&e.celestial_access===true,'未获得原天界圣域的实际访问权限。');return s;}
@@ -2415,7 +2415,7 @@ function available(ctx,pid){
  if(a?.状态&&/失踪|俘虏|昏迷/.test(a.状态)){res.reason='原人物目前无法执行派遣。';return res;}}
  if(p.source==='household'&&(!row||row.member.status!=='lodged'||!siteOpen(ctx.f,row.site))){res.reason='原据点人员未到岗或驻地不可用。';return res;}
  if(row?.member?.kind==='group')total=row.member.count;
- const occupied=Math.max(0,root.BG3P3Jobs?.occupied?.(ctx,pid)??0)+Math.max(0,root.BG3P4Military?.occupied?.(ctx,pid)??0);
+ const occupied=Math.max(0,root.BG3P3Jobs?.occupied?.(ctx,pid)??0)+Math.max(0,root.BG3P4Military?.occupied?.(ctx,pid)??0)+Math.max(0,root.BG3LegionCore?.occupiedExtra?.(ctx.f,pid)??0);
  res.total=total;res.occupied=occupied;res.available=Math.max(0,total-occupied);if(!res.available)res.reason='当前全部人手已在其他派遣。';return res;
 }
 function p2Occupied(f,sid,m,store=p3raw(f)){if(!store?.org||!m||!root.BG3P3Jobs?.occupied)return 0;
@@ -2849,7 +2849,7 @@ function source(ctx,pid,oid=null,exclude=null){
  if(actor&&(['在队','随队','随行','玩家扮演','未招募','阵亡'].includes(actor.位置)||/死亡|阵亡|永久离队|失踪|俘虏|昏迷/.test(String(actor.状态??actor.当前状态??''))))reason='此原人物正在随队或目前不可用。';
  if(ref&&!actor)reason='原人物已不在可用档案。';
  if(reason)total=0;
- const occ=(J()?.occupied?.(ctx,pid)??0)+occupied(ctx,pid,exclude);
+ const occ=(J()?.occupied?.(ctx,pid)??0)+occupied(ctx,pid,exclude)+(root.BG3LegionCore?.occupiedExtra?.(ctx.f,pid)??0);
  return {person_id:pid,name:person?.name??pid,total,available:Math.max(0,total-occ),occupied:occ,location:located,working,kind:person?.kind??'group',org_id:oid,site_id:raw?(base?.p2?.site_id??hk?.site_id??null):null,reason:reason||(!Math.max(0,total-occ)?'当前人手已全部占用。':''),ref:ref??null,raw,actor};
 }
 const membersInTeams=(ctx,pid,except=[])=>V(D(ctx).teams).filter(t=>!t.archived&&!except.includes(t.id)).reduce((n,t)=>n+qof(t.people,pid),0);
@@ -5244,6 +5244,12 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     const now = B.clockOf(state);
     const action = clean(item.动作 || item.操作 || item.action || '', 48);
     const evidence = clean(item.依据 || item.原话 || ctx.reply || ctx.message || '', 360);
+    if (['军务安排', '军情回报', '军务', '派兵', '调兵', '军报', 'legion'].includes(action)) {
+      const LG = root.BG3LegionCore;
+      if (LG?.executeMilitaryAction) {
+        return LG.executeMilitaryAction(state, item, ctx);
+      }
+    }
     if (['往来事项', '往来', '交易约定', '托问', '收款', '延后', '按约供货', '互换进展', '撤回换人', '查往来', 'dealings'].includes(action)) {
       const DL = root.BG3DealingsCore;
       if (DL?.executeDealingAction) {
@@ -5945,6 +5951,10 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     // 4.5) Live Waterdeep City Memory (orders due, deposits, custom shops/rentals, acquaintances, undercity, festivals)
     const wdMem = root.BG3WaterdeepCore?.buildCityMemoryContext?.(state, playerMessage);
     if (wdMem) lines.push(wdMem);
+
+    // 4.4) P5-C.1 Selective Military Context (ZERO chars on chitchat / idle!)
+    const lgCtx = root.BG3LegionCore?.buildLegionContext?.(state, playerMessage);
+    if (lgCtx) lines.push(lgCtx);
 
     // 4.5) P5-B Selective Dealings Context (ZERO cost on chitchat, strict private note isolation!)
     const dlCtx = root.BG3DealingsCore?.buildDealingsContext?.(state, playerMessage, options);
@@ -7272,6 +7282,2608 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
   root.BG3DealingsCore = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);
+/* 《剑湾手札》P5-C.1「军团战争深度补完」核心引擎 (BG3LegionCore v2)
+ * 核心原则：
+ * 1. C1-01 距离与到场校验：严格区分同地/同城/异城/跨区/半位面/合法传送/不可达，绝不凭空把远方主角标为在场或瞬间移动。
+ * 2. C1-02 原生战斗真正接通：通过 BG3LocalCombatHost 启动 1-6 人关键遭遇战，战斗结束/撤退/失败原子回交同一战事，绝不重扣人/血/物/时。
+ * 3. C1-03 撤回与返程分离：撤回仅进入返程并按路线耗时归队；补录已发生剧情收纳至次级「补记结果」，支持 11 类战后流向与互斥核算。
+ * 4. C1-04 时钟护栏：交战、围城、谈判、亲自介入、等待决定、封港/断路/失联/半位面关闭期间绝不自动结案或瞬移归队；长跳时合并汇报。
+ * 5. C1-05~C1-16：多战场协同、13 类战争、7 级控制权与 P5-A 联动、九道途真实眷属联动、自由建军团、游戏化军报、闲聊 0 字零打扰。
+ */
+;(function (root) {
+  'use strict';
+
+  const NS = '军务详情';
+  const MAX_ORDERS = 160;
+  const MAX_CORPS = 80;
+  const MAX_PROCESSED = 500;
+
+  const VALID_STATUS = new Set(['draft', 'executing', 'awaiting', 'returning', 'stationed', 'closed', 'cancelled']);
+  const LIVE_STATUS = new Set(['executing', 'awaiting', 'returning', 'stationed']);
+  const VALID_KIND = new Set([
+    'escort', 'patrol', 'scout', 'skirmish', 'field_battle', 'defense',
+    'siege', 'assault', 'relief', 'naval', 'blockade', 'underdark',
+    'arcane', 'planar', 'raid', 'rescue', 'retreat', 'parley', 'garrison', 'custom'
+  ]);
+  const KIND_LABELS = Object.freeze({
+    escort: '护送', patrol: '巡防', scout: '侦察', skirmish: '遭遇战',
+    field_battle: '野战', defense: '守城战', siege: '围城战', assault: '攻城战',
+    relief: '解围', naval: '海战护航', blockade: '封锁', underdark: '地下战事',
+    arcane: '魔法战事', planar: '跨位面行动', raid: '袭扰', rescue: '救援',
+    retreat: '撤离', parley: '和谈', garrison: '临时驻守', custom: '军务'
+  });
+  const STATUS_LABELS = Object.freeze({
+    draft: '待发令', executing: '行动中', awaiting: '等待回信',
+    returning: '返程途中', stationed: '留驻当地', closed: '已结案', cancelled: '已取消'
+  });
+
+  // 7-level control hierarchy (C1-08: strictly separates temporary presence from P5-A deed/tax rights)
+  const CONTROL_LEVELS = Object.freeze({
+    military_garrison: { label: '军事驻扎', grantsDeed: false, grantsTax: false },
+    temp_control: { label: '临时控制', grantsDeed: false, grantsTax: false },
+    entrusted_defense: { label: '受托防卫', grantsDeed: false, grantsTax: false },
+    de_facto_occupation: { label: '实际占领', grantsDeed: false, grantsTax: false },
+    formal_rule: { label: '正式统治', grantsDeed: false, grantsTax: true },
+    legal_deed: { label: '合法产权', grantsDeed: true, grantsTax: false },
+    tax_rights: { label: '征税权益', grantsDeed: false, grantsTax: true }
+  });
+
+  // 9 Key Encounter Templates for Native Combat Handoff (C1-02: 1-6 decisive foes, never dumps 300 soldiers!)
+  const ENCOUNTER_TEMPLATES = Object.freeze({
+    gate_breach: {
+      label: '城门争夺战',
+      impactWin: '城门已夺回并敞开，友军获得切入机会（外围其余战线照实推进）',
+      impactRetreat: '你率部有序脱离城门争夺，保留了核心战力',
+      impactDefeat: '城门争夺失利，敌军加固了门楼防线',
+      enemies: [
+        { id: 'enc_gate_cpt', name: '敌军城门百夫长', hp: 52, ac: 16, attackBonus: 6, damageDice: '1d8+4', damageType: 'slashing', xp: 450, quantity: 1 },
+        { id: 'enc_gate_breacher', name: '重甲破门手', hp: 32, ac: 15, attackBonus: 5, damageDice: '1d10+3', damageType: 'bludgeoning', xp: 200, quantity: 2 }
+      ]
+    },
+    commander_duel: {
+      label: '敌军指挥官决斗',
+      impactWin: '敌方主将受挫，敌军指挥秩序明显动摇',
+      impactRetreat: '你撤出阵前单挑，双方重回对峙',
+      impactDefeat: '阵前交锋失利，敌军士气高涨',
+      enemies: [
+        { id: 'enc_cmd_boss', name: '敌军前线指挥官', hp: 68, ac: 17, attackBonus: 7, damageDice: '2d6+4', damageType: 'slashing', xp: 700, quantity: 1 },
+        { id: 'enc_cmd_guard', name: '亲卫护旗手', hp: 34, ac: 15, attackBonus: 5, damageDice: '1d8+3', damageType: 'piercing', xp: 200, quantity: 2 }
+      ]
+    },
+    siege_engine: {
+      label: '突袭攻城器械',
+      impactWin: '关键攻城器械已被焚毁，守城压力大幅减轻',
+      impactRetreat: '你中止突袭安全后撤，攻城器械尚存',
+      impactDefeat: '突袭攻城阵地受挫，器械护卫加固了警戒',
+      enemies: [
+        { id: 'enc_siege_eng', name: '攻城器械督造官', hp: 44, ac: 14, attackBonus: 5, damageDice: '1d8+3', damageType: 'bludgeoning', xp: 300, quantity: 1 },
+        { id: 'enc_siege_xbow', name: '攻城阵地弩手', hp: 24, ac: 13, attackBonus: 5, damageDice: '1d8+2', damageType: 'piercing', xp: 150, quantity: 3 }
+      ]
+    },
+    rescue_general: {
+      label: '营救被围将领',
+      impactWin: '被围将领成功脱险，该路部队恢复有序指挥',
+      impactRetreat: '未能撕开包围圈，被迫先行撤离以保存人手',
+      impactDefeat: '救援行动受挫，被围守军处境更加危急',
+      enemies: [
+        { id: 'enc_res_cap', name: '围困督战队队长', hp: 48, ac: 16, attackBonus: 6, damageDice: '1d8+3', damageType: 'slashing', xp: 350, quantity: 1 },
+        { id: 'enc_res_pike', name: '长戟围兵', hp: 26, ac: 14, attackBonus: 4, damageDice: '1d10+2', damageType: 'piercing', xp: 150, quantity: 3 }
+      ]
+    },
+    flagship_boarding: {
+      label: '旗舰登船作战',
+      impactWin: '敌方旗舰甲板失守，海上封锁出现缺口',
+      impactRetreat: '你率水手退回己方船只，船体与幸存船员得以保全',
+      impactDefeat: '登船突击被击退，敌舰重新压制航道',
+      enemies: [
+        { id: 'enc_nav_cap', name: '敌舰船长', hp: 54, ac: 15, attackBonus: 6, damageDice: '1d8+4', damageType: 'slashing', xp: 450, quantity: 1 },
+        { id: 'enc_nav_mar', name: '武装跳帮水手', hp: 26, ac: 13, attackBonus: 4, damageDice: '1d6+2', damageType: 'piercing', xp: 150, quantity: 3 }
+      ]
+    },
+    escort_breakout: {
+      label: '护送突围遭遇',
+      impactWin: '截击伏兵已被击退，受护队伍与物资顺利通过险段',
+      impactRetreat: '你掩护队伍放弃部分路线转道撤离，人手得以保全',
+      impactDefeat: '突围受阻，商队与护卫陷入被动',
+      enemies: [
+        { id: 'enc_esc_lead', name: '劫道头目', hp: 46, ac: 15, attackBonus: 6, damageDice: '1d8+3', damageType: 'slashing', xp: 350, quantity: 1 },
+        { id: 'enc_esc_raider', name: '伏击掠夺者', hp: 24, ac: 13, attackBonus: 4, damageDice: '1d6+2', damageType: 'piercing', xp: 125, quantity: 3 }
+      ]
+    },
+    wall_breach: {
+      label: '防守城墙缺口',
+      impactWin: '城墙缺口已被稳住，敌军强攻势头受挫',
+      impactRetreat: '被迫退守内墙第二道防线，保留守军有生力量',
+      impactDefeat: '外墙缺口失守，战事转入街巷争夺',
+      enemies: [
+        { id: 'enc_wall_van', name: '登城先锋官', hp: 50, ac: 16, attackBonus: 6, damageDice: '1d10+3', damageType: 'slashing', xp: 400, quantity: 1 },
+        { id: 'enc_wall_sap', name: '攻城突击兵', hp: 28, ac: 14, attackBonus: 5, damageDice: '1d8+2', damageType: 'slashing', xp: 175, quantity: 3 }
+      ]
+    },
+    ritual_sabotage: {
+      label: '潜入破坏战阵仪式',
+      impactWin: '敌营施法仪式被中途打断，战场魔法压制解除',
+      impactRetreat: '行迹暴露后及时抽身撤离，未能彻底摧毁法阵',
+      impactDefeat: '破坏受阻，敌军仪式得以继续维持',
+      enemies: [
+        { id: 'enc_rit_mage', name: '敌军战阵施法者', hp: 42, ac: 13, attackBonus: 6, damageDice: '2d6+3', damageType: 'fire', xp: 450, quantity: 1 },
+        { id: 'enc_rit_guard', name: '法阵护卫', hp: 30, ac: 15, attackBonus: 5, damageDice: '1d8+2', damageType: 'slashing', xp: 175, quantity: 2 }
+      ]
+    },
+    monster_clash: {
+      label: '迎击敌军战争巨兽',
+      impactWin: '敌军驱动的战争巨兽倒下，前线阵脚恢复稳固',
+      impactRetreat: '暂时引开巨兽后撤整顿，避免正面硬撼惨重伤亡',
+      impactDefeat: '未能压制巨兽冲阵，局部防线被迫后缩',
+      enemies: [
+        { id: 'enc_mon_beast', name: '披甲攻城巨兽', hp: 96, ac: 16, attackBonus: 7, damageDice: '2d8+5', damageType: 'bludgeoning', xp: 900, quantity: 1 },
+        { id: 'enc_mon_handler', name: '驭兽督军', hp: 32, ac: 14, attackBonus: 5, damageDice: '1d6+2', damageType: 'piercing', xp: 200, quantity: 1 }
+      ]
+    }
+  });
+
+  // Nine Mythic Paths real registry (C1-11: reads real path_state, never gifts free armies!)
+  const MYTHIC_PATHS = Object.freeze({
+    celestial_ascendant: { name: '天界飞升', realm: '天界圣域', unitLabel: '天界圣域护卫与使徒', portalHint: '圣域光门', artCode: 'art/celestial.webp' },
+    infernal_pactlord: { name: '炼狱魔契君主', realm: '炼狱领地', unitLabel: '契约魔鬼与炼狱卫士', portalHint: '炼狱契门', artCode: 'art/infernal.webp' },
+    immortal_lich: { name: '不朽巫妖', realm: '苍白冥河', unitLabel: '亡灵卫队与骸骨军势', portalHint: '冥河裂隙', artCode: 'art/lich.webp' },
+    true_dragon_incarnation: { name: '真龙化身', realm: '龙巢半位面', unitLabel: '龙裔侍卫与龙巢眷属', portalHint: '龙巢秘门', artCode: 'art/dragon.webp' },
+    lord_of_the_abyss: { name: '深渊魔君', realm: '深渊领地', unitLabel: '深渊眷属战团', portalHint: '深渊裂口', artCode: 'art/abyss.webp' },
+    primal_wilds: { name: '原初荒野', realm: '原初荒野半位面', unitLabel: '林地守卫与荒野灵兽', portalHint: '古树林门', artCode: 'art/wilds.webp' },
+    endless_hive: { name: '万虫母巢', realm: '母巢半位面', unitLabel: '母巢工蜂与兵虫群', portalHint: '母巢通道', artCode: 'art/hive.webp' },
+    trickster: { name: '诡术大师', realm: '世界尽头的酒馆', unitLabel: '酒馆奇客与幻戏帮手', portalHint: '酒馆暗门', artCode: 'art/trickster.webp' },
+    legendary_mortal: { name: '传奇凡人', realm: '传奇营帐', unitLabel: '慕名追随的传奇战友', portalHint: '直通凡世', artCode: 'art/legendary.webp' }
+  });
+
+  const HALFPLANE_NAMES = /天界圣域|云海圣域|原初荒野|荒野浮庭|炼狱宫殿|炼狱领地|龙巢|苍白冥河|世界尽头的酒馆|深渊领地|万虫母巢|母巢半位面|四季王庭/;
+
+  // Official 9-map cross-map anchor registry (C1-09)
+  const MAP_ANCHORS = Object.freeze({
+    深水城: { map: 'sword-coast', id: 'sword-coast-2892-1468', alt: [{ map: 'faerun', id: 'faerun-2299-1301' }, { map: 'waterdeep', id: 'waterdeep-city' }], region: '剑湾', port: true },
+    安菲尔: { map: 'sword-coast', id: 'sword-coast-2904-1316', alt: [{ map: 'faerun', id: 'faerun-2299-1301' }], region: '剑湾', port: false },
+    匕首滩: { map: 'sword-coast', id: 'sword-coast-3106-1613', alt: [{ map: 'faerun', id: 'faerun-2299-1301' }], region: '剑湾', port: true },
+    无冬城: { map: 'sword-coast', id: 'sword-coast-2535-752', alt: [{ map: 'faerun', id: 'faerun-1982-665' }, { map: 'neverwinter', id: 'neverwinter-city' }], region: '剑湾', port: true },
+    博德之门: { map: 'sword-coast', id: 'sword-coast-3350-2450', alt: [{ map: 'faerun', id: 'faerun-2520-1690' }, { map: 'baldurs-gate', id: 'baldurs-gate-city' }], region: '剑湾', port: true },
+    魔索布莱城: { map: 'menzoberranzan', id: 'menzoberranzan-city', alt: [{ map: 'faerun', id: 'faerun-2390-1080' }], region: '幽暗地域', underdark: true },
+    冰风谷: { map: 'icewind-dale', id: 'icewind-dale-ten-towns', alt: [{ map: 'faerun', id: 'faerun-1760-360' }], region: '冰风谷' },
+    楚尔特: { map: 'chult', id: 'chult-port-nyanzaru', alt: [{ map: 'faerun', id: 'faerun-2100-2980' }], region: '楚尔特', port: true },
+    卡拉图: { map: 'kara-tur', id: 'kara-tur-shou', alt: [{ map: 'faerun', id: 'faerun-4100-1700' }], region: '卡拉图' }
+  });
+
+  const KNOWN_LEGS = Object.freeze({
+    '深水城->安菲尔': { hours: 36, mode: 'land', route: '北大道（深水城→安菲尔）' },
+    '安菲尔->深水城': { hours: 36, mode: 'land', route: '北大道（安菲尔→深水城）' },
+    '深水城->匕首滩': { hours: 48, mode: 'land', route: '商路南行（深水城→匕首滩）' },
+    '匕首滩->深水城': { hours: 48, mode: 'land', route: '商路北行（匕首滩→深水城）' },
+    '深水城->无冬城': { hours: 168, seaHours: 96, mode: 'land', route: '剑湾北行大道（深水城→无冬城）', seaRoute: '剑湾海路（深水城港→无冬港）' },
+    '无冬城->深水城': { hours: 168, seaHours: 96, mode: 'land', route: '剑湾南行大道（无冬城→深水城）', seaRoute: '剑湾海路（无冬港→深水城港）' },
+    '深水城->博德之门': { hours: 240, seaHours: 144, mode: 'land', route: '商路南下（深水城→博德之门）', seaRoute: '剑湾南行海路（深水城港→博德之门港）' },
+    '无冬城->冰风谷': { hours: 240, mode: 'land', route: '北行商道（无冬城→十镇）' },
+    '深水城->楚尔特': { hours: 480, seaHours: 336, mode: 'sea', route: '远洋海路（深水城港→尼安扎鲁港）', seaRoute: '远洋海路（深水城港→尼安扎鲁港）' }
+  });
+
+  const O = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const A = x => Array.isArray(x) ? x : Object.values(x ?? {});
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const clean = (x, n = 360) => typeof x === 'string' ? x.replace(/[<>\u0000-\u001f]/gu, ' ').trim().slice(0, n) : '';
+  const nonNeg = x => Number.isSafeInteger(x) && x >= 0 ? x : 0;
+
+  function hashStr(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str ?? '');
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36);
+  }
+  function makeId(prefix, seed) {
+    return (prefix + '-' + hashStr(seed || (Date.now() + ':' + Math.random()))).slice(0, 88);
+  }
+
+  function currentClock(state) {
+    const sc = state?.世界与场景 ?? {};
+    const day = Number.isSafeInteger(sc.经过天数) && sc.经过天数 >= 1 ? sc.经过天数 : 1;
+    const segMap = { 拂晓: 5, 清晨: 7, 上午: 9, 日间: 12, 正午: 12, 午后: 14, 下午: 15, 黄昏: 18, 傍晚: 19, 夜晚: 21, 深夜: 23, 午夜: 0 };
+    const hourOfDay = Number.isSafeInteger(sc.当前小时) && sc.当前小时 >= 0 && sc.当前小时 <= 23
+      ? sc.当前小时
+      : (segMap[sc.时间段] ?? 9);
+    return { day, hourOfDay, totalHours: (day - 1) * 24 + hourOfDay };
+  }
+
+  // =========================================================================
+  // Store Helpers & Validation (ZERO footprint until first military action!)
+  // =========================================================================
+  function emptyStore() {
+    return { version: 1, corps: {}, orders: {}, campaigns: {}, memories: [], processed: {} };
+  }
+  function hasStore(state) {
+    return O(state?.拓展?.[NS]);
+  }
+  function getStore(state) {
+    const raw = state?.拓展?.[NS];
+    if (!O(raw)) return emptyStore();
+    return {
+      version: 1,
+      corps: O(raw.corps) ? clone(raw.corps) : {},
+      orders: O(raw.orders) ? clone(raw.orders) : {},
+      campaigns: O(raw.campaigns) ? clone(raw.campaigns) : {},
+      memories: Array.isArray(raw.memories) ? clone(raw.memories) : [],
+      processed: O(raw.processed) ? clone(raw.processed) : {}
+    };
+  }
+  function saveStore(state, store) {
+    const next = clone(state);
+    if (!O(next.拓展)) next.拓展 = {};
+    const pKeys = Object.keys(store.processed ?? {});
+    if (pKeys.length > MAX_PROCESSED) {
+      pKeys.sort((a, b) => (store.processed[a] || 0) - (store.processed[b] || 0));
+      for (const k of pKeys.slice(0, pKeys.length - MAX_PROCESSED)) delete store.processed[k];
+    }
+    const oKeys = Object.keys(store.orders ?? {});
+    if (oKeys.length > MAX_ORDERS) {
+      const done = oKeys.filter(k => !LIVE_STATUS.has(store.orders[k]?.status))
+        .sort((a, b) => (store.orders[a]?.updatedHour || 0) - (store.orders[b]?.updatedHour || 0));
+      for (const k of done.slice(0, Math.max(0, oKeys.length - MAX_ORDERS))) delete store.orders[k];
+    }
+    if (Array.isArray(store.memories) && store.memories.length > 60) {
+      store.memories = store.memories.slice(-60);
+    }
+    next.拓展[NS] = store;
+    return next;
+  }
+
+  function validateOrder(o, k) {
+    if (!O(o) || o.id !== k || typeof k !== 'string' || k.length > 96) return false;
+    if (!VALID_STATUS.has(o.status) || !VALID_KIND.has(o.kind)) return false;
+    if (typeof o.title !== 'string' || !o.title.trim() || o.title.length > 160) return false;
+    if (!Array.isArray(o.units) || o.units.length > 40) return false;
+    for (const u of o.units) {
+      if (!O(u) || typeof u.name !== 'string' || !Number.isSafeInteger(u.total) || u.total < 0) return false;
+      const sum = nonNeg(u.active) + nonNeg(u.returning) + nonNeg(u.wounded) + nonNeg(u.caring) + nonNeg(u.missing) + nonNeg(u.captured) + nonNeg(u.dead) + nonNeg(u.returned);
+      if (sum !== u.total) return false;
+    }
+    if (!O(o.budget) || !Number.isSafeInteger(o.budget.limit) || o.budget.limit < 0 || !Number.isSafeInteger(o.budget.spent) || o.budget.spent < 0) return false;
+    return true;
+  }
+
+  function validateStore(raw) {
+    if (raw === undefined) return true;
+    if (!O(raw) || raw.version !== 1) return false;
+    if (!O(raw.corps) || !O(raw.orders) || !O(raw.processed)) return false;
+    if (raw.campaigns !== undefined && !O(raw.campaigns)) return false;
+    if (raw.memories !== undefined && !Array.isArray(raw.memories)) return false;
+    if (Object.keys(raw.corps).length > MAX_CORPS || Object.keys(raw.orders).length > MAX_ORDERS) return false;
+    for (const [k, o] of Object.entries(raw.orders)) {
+      if (!validateOrder(o, k)) return false;
+    }
+    return true;
+  }
+
+  // Strict host-write allowlist for SillyTavern domainWrite
+  function authorizeHost(before, next) {
+    try {
+      if (!O(before) || !O(next)) return false;
+      const nextStore = next.拓展?.[NS];
+      if (nextStore !== undefined && !validateStore(nextStore)) return false;
+      const strip = s => {
+        const x = clone(s);
+        if (x.主角) delete x.主角.金币;
+        if (x.拓展) {
+          delete x.拓展[NS];
+          delete x.拓展.个人据点;
+          delete x.拓展.往来手札;
+          if (x.拓展.个人势力?.military) delete x.拓展.个人势力.military.posts;
+          if (!Object.keys(x.拓展).length) delete x.拓展;
+        }
+        return x;
+      };
+      const b = strip(before), n = strip(next);
+      if (JSON.stringify(b) === JSON.stringify(n)) return true;
+      return Boolean(
+        root.BG3P2Core?.authorizeHost?.(b, n) ||
+        root.BG3P3Core?.authorizeHost?.(b, n) ||
+        root.BG3DealingsCore?.authorizeHost?.(b, n) ||
+        root.BG3AdventureBridge?.authorizeHost?.(b, n)
+      );
+    } catch { return false; }
+  }
+
+  // =========================================================================
+  // 9-Map & Custom Landmark Resolution (Never Moves Protagonist!)
+  // =========================================================================
+  function normalizeCityName(s) {
+    const t = clean(s, 120);
+    for (const k of Object.keys(MAP_ANCHORS)) {
+      if (t === k || t.includes(k)) return k;
+    }
+    return '';
+  }
+
+  function splitPlaceParts(raw) {
+    const t = clean(raw, 160);
+    if (!t) return { raw: '', city: '', sub: '', isPlanar: false };
+    const isPlanar = HALFPLANE_NAMES.test(t);
+    const city = normalizeCityName(t);
+    const segs = t.split(/[·・/\-—\s]+/).filter(Boolean);
+    let sub = '';
+    if (segs.length >= 2) {
+      sub = segs.slice(1).join('·');
+    } else if (city && t !== city) {
+      sub = t.replace(city, '').replace(/^[·・/\-—\s]+/, '');
+    } else if (!city) {
+      sub = t;
+    }
+    return { raw: t, city, sub, isPlanar };
+  }
+
+  function resolvePlace(state, placeHint, mapHint = '') {
+    const q = clean(placeHint, 160);
+    if (!q) return null;
+
+    // 1. Player custom atlas markers & Waterdeep custom places first
+    const customMarkers = state?.拓展?.图志?.custom ?? [];
+    for (const c of customMarkers) {
+      if (!O(c)) continue;
+      const nm = clean(c.c || c.t || c.name || '', 120);
+      if (nm && (nm === q || nm.includes(q) || q.includes(nm))) {
+        return {
+          map: c.k || mapHint || 'sword-coast',
+          id: c.id || makeId('custom', nm),
+          name: nm,
+          x: c.x ?? null,
+          y: c.y ?? null,
+          custom: true,
+          relativeTo: clean(c.relativeTo || c.note || '', 120),
+          anchorCity: normalizeCityName(c.anchorCity || c.note || nm)
+        };
+      }
+    }
+    const wdCustom = state?.拓展?.深水城手札?.customPlaces ?? [];
+    for (const c of wdCustom) {
+      if (c?.name && (c.name === q || q.includes(c.name))) {
+        return { map: 'waterdeep', id: c.id || makeId('wdc', c.name), name: c.name, custom: true, anchorCity: '深水城', relativeTo: c.near || c.ward || '' };
+      }
+    }
+
+    // 2. Player owned sites (P1/P2)
+    for (const s of A(state?.拓展?.个人据点?.sites)) {
+      if (!O(s) || s.status === 'destroyed' || s.status === 'archived') continue;
+      if (s.id === q || s.name === q || (s.name && q.includes(s.name))) {
+        const city = normalizeCityName(s.location || s.name);
+        const anc = MAP_ANCHORS[city];
+        return {
+          map: anc?.map || (s.theme === 'celestial' ? 'planar' : 'sword-coast'),
+          id: anc?.id || s.id,
+          name: s.name,
+          siteId: s.id,
+          isPlanar: s.theme === 'celestial' || s.status === 'mapped' || HALFPLANE_NAMES.test(s.location || s.name),
+          anchorCity: city
+        };
+      }
+    }
+
+    // 3. Official 9-map anchors
+    for (const [k, meta] of Object.entries(MAP_ANCHORS)) {
+      if (q === k || q.includes(k)) {
+        return {
+          map: mapHint || meta.map,
+          id: meta.id,
+          name: q,
+          anchorCity: k,
+          region: meta.region,
+          port: !!meta.port,
+          underdark: !!meta.underdark,
+          alt: meta.alt || []
+        };
+      }
+    }
+
+    return {
+      map: mapHint || (HALFPLANE_NAMES.test(q) ? 'planar' : 'sword-coast'),
+      id: makeId('loc', q),
+      name: q,
+      custom: true,
+      isPlanar: HALFPLANE_NAMES.test(q),
+      relativeTo: clean(q, 120),
+      anchorCity: normalizeCityName(q)
+    };
+  }
+
+  function estimateRoute(state, originNode, destNode, preferredMode = '') {
+    const oCity = normalizeCityName(originNode?.anchorCity || originNode?.name || '');
+    const dCity = normalizeCityName(destNode?.anchorCity || destNode?.name || '');
+    const key = `${oCity}->${dCity}`;
+    const leg = KNOWN_LEGS[key];
+    const mode = preferredMode || (leg?.mode ?? 'land');
+
+    const portClosed = Boolean(
+      state?.世界与场景?.封港 ||
+      state?.拓展?.深水城手札?.portClosed ||
+      state?.拓展?.费伦自由纪?.portClosed
+    );
+
+    if (mode === 'sea') {
+      if (portClosed) {
+        return { ok: false, blocked: 'port_closed', reason: '当前港口处于封港状态，海路暂不通航；可改走陆路或等开港。' };
+      }
+      const hasShip = checkShipAvailable(state);
+      if (!hasShip && !preferredMode) {
+        return { ok: true, mode: 'land', hours: leg?.hours ?? null, etaKnown: !!leg?.hours, route: leg?.route || `${originNode?.name || '出发地'}→${destNode?.name || '目的地'}`, note: '暂无现成船位，按陆路安排。' };
+      }
+      if (!hasShip && preferredMode === 'sea') {
+        return { ok: false, blocked: 'no_ship', reason: '目前没有现成船位或雇船协议；可先谈雇船，或改走陆路。' };
+      }
+      return {
+        ok: true,
+        mode: 'sea',
+        hours: leg?.seaHours ?? null,
+        etaKnown: Boolean(leg?.seaHours),
+        route: leg?.seaRoute || `海路（${originNode?.name || '出发港'}→${destNode?.name || '目的港'}）`
+      };
+    }
+
+    if (oCity && dCity && oCity === dCity) {
+      return { ok: true, mode: 'land', hours: 3, etaKnown: true, route: `${originNode?.name || oCity}→${destNode?.name || dCity}` };
+    }
+    if (leg) {
+      return { ok: true, mode: 'land', hours: leg.hours, etaKnown: true, route: leg.route };
+    }
+    return {
+      ok: true,
+      mode: mode || 'land',
+      hours: null,
+      etaKnown: false,
+      route: `${originNode?.name || '当前驻地'}→${destNode?.name || '目标地点'}`
+    };
+  }
+
+  function checkShipAvailable(state) {
+    const assets = state?.主角?.资产 ?? [];
+    if (assets.some(a => a?.状态 === '持有' && /船|舰|帆船|商船|驳船|战舰/.test(String(a?.类型 || a?.名称 || '')))) return true;
+    const deals = root.BG3DealingsCore?.getStore?.(state)?.entries ?? {};
+    if (Object.values(deals).some(d => d.status !== 'cancelled' && d.status !== 'archived' && /船位|包船|商船|渡船|舰队/.test(String(d.summary || '') + String(d.terms?.exchange || '')))) return true;
+    return false;
+  }
+
+  function countActualMounts(state, mountHint = '') {
+    let total = 0;
+    const assets = state?.主角?.资产 ?? [];
+    for (const a of assets) {
+      if (!O(a) || a.状态 !== '持有') continue;
+      const desc = `${a.名称 || ''} ${a.类型 || ''} ${a.备注 || ''}`;
+      if (mountHint ? desc.includes(mountHint) : /坐骑|战马|狮鹫|马匹|飞马|角鹰兽|巨龙/.test(desc)) {
+        total += Number.isSafeInteger(a.数量) && a.数量 > 0 ? a.数量 : 1;
+      }
+    }
+    for (const s of A(state?.拓展?.个人据点?.p2?.sites)) {
+      for (const row of A(s?.stock?.items)) {
+        if (!row?.item || row.reserved) continue;
+        const nm = String(row.item.名称 || '');
+        if (mountHint ? nm.includes(mountHint) : /坐骑|战马|狮鹫|飞马/.test(nm)) {
+          total += Number.isSafeInteger(row.item.数量) ? row.item.数量 : 1;
+        }
+      }
+    }
+    return total;
+  }
+
+  // =========================================================================
+  // C1-01: Strict Player Position & Legal Travel / Teleport / Planar Assessment!
+  // NEVER assumes alreadyOnSite on empty/fuzzy/parent-city strings!
+  // =========================================================================
+  function detectTeleportCapabilities(state) {
+    const hero = state?.主角 ?? {};
+    const spells = Array.isArray(hero.已掌握法术与特性) ? hero.已掌握法术与特性 : [];
+    const items = Array.isArray(hero.关键物品) ? hero.关键物品 : [];
+    const slots = O(hero.法术位) ? hero.法术位 : {};
+    const zhRing = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    const hasHighSlot = minRing => Object.entries(slots).some(([k, v]) => {
+      const mNum = /(\d+)/.exec(k);
+      const mZh = /([一二三四五六七八九])/.exec(k);
+      const ring = mNum ? Number(mNum[1]) : (mZh ? zhRing[mZh[1]] : 0);
+      const rem = Number(v?.剩余 ?? v?.当前 ?? 0);
+      return ring >= minRing && rem > 0;
+    });
+
+    const methods = [];
+    if (spells.some(s => /传送术|Teleport\b/i.test(String(s))) && hasHighSlot(7)) {
+      methods.push({ id: 'spell_teleport', label: '施放传送术（消耗七环法术位）', hours: 0, ring: 7, kind: 'teleport' });
+    }
+    if (spells.some(s => /传送法阵|Teleportation Circle/i.test(String(s))) && hasHighSlot(5)) {
+      methods.push({ id: 'spell_circle', label: '启用传送法阵（须目标处有法阵，消耗五环）', hours: 0, ring: 5, kind: 'teleport' });
+    }
+    if (spells.some(s => /位面转移|Plane Shift/i.test(String(s))) && hasHighSlot(7)) {
+      methods.push({ id: 'spell_plane_shift', label: '施放位面转移（消耗七环法术位）', hours: 0, ring: 7, kind: 'planar_teleport' });
+    }
+    if (items.some(i => i?.数量 > 0 && /传送卷轴|传送法阵卷轴|归途之石|位面罗盘/.test(String(i?.名称 || '')))) {
+      methods.push({ id: 'item_scroll', label: '动用随身传送卷轴/奇物', hours: 0, kind: 'teleport' });
+    }
+    if (countActualMounts(state, '巨龙') > 0 || (state?.拓展?.神话道途?.v11?.mythic?.path_id === 'true_dragon_incarnation' && state?.拓展?.神话道途?.v11?.mythic?.enabled)) {
+      methods.push({ id: 'dragon_flight', label: '乘龙或化龙飞赴前线', hours: 6, kind: 'flight' });
+    }
+    if (countActualMounts(state, '狮鹫') > 0 || countActualMounts(state, '飞马') > 0) {
+      methods.push({ id: 'air_mount', label: '乘飞行坐骑疾驰前往', hours: 12, kind: 'flight' });
+    }
+    if (spells.some(s => /传讯术|Sending/i.test(String(s))) && hasHighSlot(3)) {
+      methods.push({ id: 'sending_spell', label: '以传讯术远程指挥（原地不动）', hours: 0, kind: 'remote_comms' });
+    }
+    return methods;
+  }
+
+  function assessPlayerTravel(state, destNode, opts = {}) {
+    const hereRaw = clean(state?.世界与场景?.当前地点 || '', 160);
+    const zoneRaw = clean(state?.世界与场景?.当前区域 || '', 160);
+    const destRaw = clean(destNode?.name || '', 160);
+
+    // Reject empty or vague destinations from ever being treated as same_spot!
+    if (!hereRaw || !destRaw || /^(?:前线|附近|那里|当地|战场)$/u.test(destRaw)) {
+      return {
+        tier: 'unknown',
+        onSite: false,
+        canInterveneNow: false,
+        reason: '当前地点或前线具体位置尚不明确，无法直接判定已在场；可先核实位置或远程指挥。',
+        teleportMethods: detectTeleportCapabilities(state)
+      };
+    }
+
+    const hp = splitPlaceParts(hereRaw);
+    const hz = splitPlaceParts(zoneRaw);
+    const dp = splitPlaceParts(destRaw);
+    const hereCity = hp.city || hz.city;
+    const destCity = dp.city || normalizeCityName(destNode?.anchorCity || '');
+    const teleports = detectTeleportCapabilities(state);
+    const wantMode = clean(opts.前往方式 || opts.travelMode || '', 32);
+
+    // 1. From Mythic Half-Plane -> check real portal status first!
+    if (hp.isPlanar || hz.isPlanar) {
+      const mInfo = inspectMythicState(state);
+      const portalOpen = mInfo.portalOpen;
+      if (!dp.isPlanar) {
+        if (wantMode && /传送|位面转移/.test(wantMode)) {
+          const hit = teleports.find(t => t.kind === 'planar_teleport' || t.kind === 'teleport');
+          if (hit) {
+            return { tier: 'teleport_available', onSite: false, canInterveneNow: true, fastMethod: hit, hours: 0, route: hit.label, teleportMethods: teleports, reason: `可通过「${hit.label}」跨界抵达「${destRaw}」。` };
+          }
+          return { tier: 'unreachable', onSite: false, canInterveneNow: false, teleportMethods: teleports, reason: '角色当前未掌握可用的跨界传送能力或缺少高环法术位。' };
+        }
+        if (!portalOpen) {
+          return { tier: 'unreachable', onSite: false, canInterveneNow: false, teleportMethods: teleports, reason: '当前身处半位面且出口暂未开放，无法直接赶赴凡世战场；仍可尝试远程传讯。' };
+        }
+        return { tier: 'from_halfplane', onSite: false, canInterveneNow: false, hours: 4, route: `${mInfo.portalHint || '半位面出口'} → ${destRaw}`, teleportMethods: teleports, reason: `你目前身在「${hereRaw}」，需经${mInfo.portalHint || '半位面出口'}返回凡世再赶往「${destRaw}」。` };
+      }
+    }
+
+    // 2. Strict Same-Spot Check (exact match OR same city + exact same sub-building/landmark, NEVER parent city == sub-building!)
+    const exactSame = hereRaw === destRaw || (destNode?.siteId && state?.拓展?.个人据点?.sites?.[destNode.siteId]?.location === hereRaw && !dp.sub);
+    const sameCityAndSub = Boolean(hereCity && destCity && hereCity === destCity && hp.sub && dp.sub && hp.sub === dp.sub);
+    if (exactSame || sameCityAndSub) {
+      return {
+        tier: 'same_spot',
+        onSite: true,
+        canInterveneNow: true,
+        hours: 0,
+        route: hereRaw,
+        teleportMethods: teleports,
+        reason: `你已身在「${destRaw}」现场，可直接介入处理。`
+      };
+    }
+
+    // 3. Explicit Legal Teleport / Flight Request (Scenario 04!)
+    if (wantMode && /传送|法阵|飞|巨龙|狮鹫/.test(wantMode)) {
+      const hit = teleports.find(t =>
+        (/法阵/.test(wantMode) && t.id === 'spell_circle') ||
+        (/传送/.test(wantMode) && (t.kind === 'teleport' || t.kind === 'planar_teleport')) ||
+        (/巨龙|飞|狮鹫/.test(wantMode) && t.kind === 'flight')
+      );
+      if (hit) {
+        return {
+          tier: 'teleport_available',
+          onSite: hit.hours === 0,
+          canInterveneNow: hit.hours === 0,
+          fastMethod: hit,
+          hours: hit.hours,
+          route: `${hereRaw} —(${hit.label})→ ${destRaw}`,
+          teleportMethods: teleports,
+          reason: hit.hours === 0
+            ? `已核验具备「${hit.label}」，可直接快速抵达「${destRaw}」。`
+            : `已核验具备「${hit.label}」，预计需约 ${hit.hours} 游戏小时抵达「${destRaw}」。`
+        };
+      }
+      return {
+        tier: 'unreachable',
+        onSite: false,
+        canInterveneNow: false,
+        teleportMethods: teleports,
+        reason: `角色当前不具备「${wantMode}」所需的法术、法术位或真实坐骑，无法凭空瞬移；请改走常规旅行或远程指挥。`
+      };
+    }
+
+    // 4. Same City, Different District / Building (e.g. 深水城·北区 -> 深水城·水门)
+    if (hereCity && destCity && hereCity === destCity) {
+      return {
+        tier: 'same_city',
+        onSite: false,
+        canInterveneNow: false,
+        hours: 2,
+        route: `${hereRaw} → ${destRaw}（城内赶赴）`,
+        teleportMethods: teleports,
+        reason: `你目前在「${hereRaw}」，距「${destRaw}」尚在同城异处，需先赶往现场（约 2 小时）。`
+      };
+    }
+
+    // 5. Different City / Different Region -> Real Travel Plan (NEVER moves protagonist immediately!)
+    const originNode = resolvePlace(state, hereRaw);
+    const rInfo = estimateRoute(state, originNode, destNode, opts.路线方式 || '');
+    const hereReg = MAP_ANCHORS[hereCity]?.region || '';
+    const destReg = MAP_ANCHORS[destCity]?.region || destNode?.region || '';
+    const isOtherRegion = Boolean(hereReg && destReg && hereReg !== destReg);
+
+    if (!rInfo.ok) {
+      return {
+        tier: 'unreachable',
+        onSite: false,
+        canInterveneNow: false,
+        teleportMethods: teleports,
+        reason: rInfo.reason
+      };
+    }
+
+    return {
+      tier: isOtherRegion ? 'other_region' : 'other_city',
+      onSite: false,
+      canInterveneNow: false,
+      hours: rInfo.hours,
+      etaKnown: rInfo.etaKnown,
+      route: rInfo.route,
+      teleportMethods: teleports,
+      reason: `你目前身在「${hereRaw}」，距离「${destRaw}」尚远${rInfo.hours ? `（预计行程约 ${rInfo.hours} 小时）` : '（需按沿途路线赶赴）'}；已为你规划前往，途中战局仍按真实时间演变。`
+    };
+  }
+
+  // =========================================================================
+  // C1-11: Real Nine-Mythic-Path Inspector (Reads Real State, NEVER Gifts Armies!)
+  // =========================================================================
+  function inspectMythicState(state) {
+    const raw = state?.拓展?.神话道途;
+    const m = raw?.v11?.mythic ?? raw?.mythic ?? null;
+    if (!O(m) || m.enabled !== true || m.legend_renounced === true) {
+      return { enabled: false, pathId: '', pathName: '', realm: '', mr: 0, portalOpen: false, retinues: [] };
+    }
+    const pathId = String(m.path_id || '');
+    const meta = MYTHIC_PATHS[pathId] || { name: pathId, realm: '神话半位面', unitLabel: '道途眷属', portalHint: '位面入口' };
+    const pState = raw?.v11?.path_state?.[pathId] ?? raw?.path_state?.[pathId] ?? {};
+    const portalOpen = !m.frozen && (pathId !== 'celestial_ascendant' || isPlanarPortalOpen(state, 'bg3-domain-celestial'));
+
+    // Read real named/summoned retinues WITHOUT flattening them into plain numbers or creating free soldiers!
+    const retinues = [];
+    const seen = new Set();
+    for (const [k, comp] of Object.entries(state?.同伴档案 ?? {})) {
+      if (!O(comp)) continue;
+      const src = `${comp.来源 || ''} ${comp.种族 || ''} ${comp.背景与特长 || ''}`;
+      if (/母巢|天界|炼狱|亡灵|深渊|龙裔|荒野|圣域|眷属/.test(src) && !['阵亡'].includes(comp.位置)) {
+        seen.add(k);
+        retinues.push({ id: 'mythic_comp:' + k, name: comp.姓名 || k, named: true, count: 1, location: comp.所在地 || meta.realm, status: comp.状态 || '健康', isMythic: true });
+      }
+    }
+    // Check real path_state retinues/units across all 9 mythic paths (NEVER invents free troops!)
+    for (const arr of [pState?.sanctuary?.retinues, pState?.retinues, pState?.units]) {
+      if (!Array.isArray(arr)) continue;
+      for (const u of arr) {
+        if (!O(u) || !u.name) continue;
+        const rk = `mythic_path:${pathId}:${u.id || hashStr(u.name)}`;
+        if (seen.has(rk)) continue;
+        seen.add(rk);
+        retinues.push({ id: rk, name: clean(u.name, 80), named: u.named === true, count: Number.isSafeInteger(u.count) && u.count > 0 ? u.count : 1, siteId: pathId === 'celestial_ascendant' ? 'bg3-domain-celestial' : null, location: clean(u.location || meta.realm, 120), isMythic: true });
+      }
+    }
+    // Check real half-plane site household/garrison members if any
+    const sites = state?.拓展?.个人据点?.sites ?? {};
+    const p2Sites = state?.拓展?.个人据点?.p2?.sites ?? {};
+    for (const s of Object.values(sites)) {
+      if (!O(s) || !(s.theme === 'celestial' || s.status === 'mapped' || HALFPLANE_NAMES.test(s.name || ''))) continue;
+      for (const [mid, mem] of Object.entries(p2Sites[s.id]?.home?.members ?? {})) {
+        if (!mem?.employed || mem.status !== 'lodged') continue;
+        const rk = `mythic_site:${s.id}:${mid}`;
+        if (seen.has(rk)) continue;
+        retinues.push({ id: rk, name: mem.name || meta.unitLabel, named: mem.kind !== 'group', count: mem.count || 1, siteId: s.id, location: s.name, isMythic: true });
+      }
+    }
+
+    return {
+      enabled: true,
+      pathId,
+      pathName: meta.name,
+      realm: meta.realm,
+      portalHint: meta.portalHint,
+      artCode: meta.artCode,
+      mr: Number(m.mr || 1),
+      portalOpen,
+      pathState: pState,
+      retinues
+    };
+  }
+
+  function isPlanarPortalOpen(state, siteId) {
+    if (!siteId) return true;
+    const site = state?.拓展?.个人据点?.sites?.[siteId];
+    if (!site) {
+      const m = state?.拓展?.神话道途?.v11?.mythic ?? state?.拓展?.神话道途?.mythic;
+      return Boolean(m?.enabled === true && !m.legend_renounced && !m.frozen);
+    }
+    if (site.status === 'mapped' || site.theme === 'celestial') {
+      const m = state?.拓展?.神话道途?.v11?.mythic ?? state?.拓展?.神话道途?.mythic;
+      if (m?.enabled === true && !m.legend_renounced && !m.frozen) {
+        if (root.BG3DomainP1Core?.angelActive) return root.BG3DomainP1Core.angelActive(state) === true;
+        return true;
+      }
+      const angel = root.BG3DomainP1Angel;
+      if (angel?.read) return angel.read(state, root.window?.parent ?? root)?.active === true;
+      return false;
+    }
+    return site.status === 'owned';
+  }
+
+  // =========================================================================
+  // Single-Source Troop Occupancy & Mutual-Exclusion Accounting
+  // =========================================================================
+  function occupiedExtra(state, personId) {
+    if (!hasStore(state) || !personId) return 0;
+    const store = getStore(state);
+    const p3Jobs = state?.拓展?.个人势力?.jobs?.jobs ?? {};
+    let total = 0;
+    for (const o of Object.values(store.orders)) {
+      if (o.status === 'cancelled' || o.status === 'draft') continue;
+      const linkedJob = o.jobId ? p3Jobs[o.jobId] : null;
+      const p3AlreadyCounts = Boolean(linkedJob && ['executing', 'awaiting', 'returning', 'stationed'].includes(linkedJob.status));
+      for (const u of o.units) {
+        if (u.personId !== personId) continue;
+        if (LIVE_STATUS.has(o.status)) {
+          const unavailable = nonNeg(u.active) + nonNeg(u.returning) + nonNeg(u.wounded) + nonNeg(u.caring) + nonNeg(u.missing) + nonNeg(u.captured) + nonNeg(u.dead);
+          if (p3AlreadyCounts) {
+            const p3Count = linkedJob.people?.find(p => p.person_id === personId)?.count ?? 0;
+            total += Math.max(0, unavailable - p3Count);
+          } else {
+            total += unavailable;
+          }
+        } else if (o.status === 'closed') {
+          total += nonNeg(u.wounded) + nonNeg(u.caring) + nonNeg(u.missing) + nonNeg(u.captured) + nonNeg(u.dead);
+        }
+      }
+    }
+    return total;
+  }
+
+  function reservedFunds(state, source) {
+    if (!hasStore(state)) return 0;
+    const store = getStore(state);
+    const p3Jobs = state?.拓展?.个人势力?.jobs?.jobs ?? {};
+    let sum = 0;
+    for (const o of Object.values(store.orders)) {
+      if (!LIVE_STATUS.has(o.status)) continue;
+      if (!sameSource(o.budget?.source, source)) continue;
+      const linkedJob = o.jobId ? p3Jobs[o.jobId] : null;
+      if (linkedJob && ['executing', 'awaiting', 'returning', 'stationed'].includes(linkedJob.status)) continue;
+      sum += Math.max(0, nonNeg(o.budget.limit) - nonNeg(o.budget.spent));
+    }
+    return sum;
+  }
+
+  function sameSource(a, b) {
+    if (!O(a) || !O(b)) return false;
+    return a.kind === b.kind && (a.kind === 'personal' || a.site_id === b.site_id);
+  }
+
+  function resolveHouseholdName(state, pid) {
+    const m = /^household:([^:]+):(.+)$/.exec(String(pid || ''));
+    if (!m) return '';
+    return state?.拓展?.个人据点?.p2?.sites?.[m[1]]?.home?.members?.[m[2]]?.name || '';
+  }
+
+  function inspectForces(state, hint = '') {
+    const f = state ?? {};
+    const p3 = f.拓展?.个人势力 ?? {};
+    const mil = p3.military ?? {};
+    const orgs = p3.org?.orgs ?? {};
+    const orgPeople = p3.org?.people ?? {};
+    const p3Jobs = p3.jobs?.jobs ?? {};
+    const p2Sites = f.拓展?.个人据点?.p2?.sites ?? {};
+    const sites = f.拓展?.个人据点?.sites ?? {};
+
+    const p3JobOcc = pid => Object.values(p3Jobs)
+      .filter(j => ['executing', 'awaiting', 'returning', 'stationed'].includes(j.status))
+      .reduce((n, j) => n + (j.people?.find(x => x.person_id === pid)?.count ?? 0), 0);
+
+    const p4PostOcc = pid => Object.values(mil.posts ?? {})
+      .filter(p => ['active', 'paused'].includes(p.status))
+      .reduce((n, p) => n + (p.current?.find(x => x.person_id === pid)?.count ?? 0), 0);
+
+    const p4DrillOcc = pid => Object.values(mil.drills ?? {})
+      .filter(d => ['training', 'paused'].includes(d.status))
+      .reduce((n, d) => n + (d.people?.find(x => x.person_id === pid)?.count ?? 0), 0);
+
+    const list = [];
+    const seenPersonIds = new Set();
+
+    // 1. P4 Teams (org OR org-less!)
+    for (const t of Object.values(mil.teams ?? {})) {
+      if (!O(t) || t.archived) continue;
+      let total = 0, onDuty = 0, drilling = 0, awayJob = 0, awayLegion = 0;
+      const members = [];
+      for (const p of t.people ?? []) {
+        const pid = p.person_id;
+        seenPersonIds.add(pid);
+        const cap = p.count || 0;
+        const duty = Math.min(cap, p4PostOcc(pid));
+        const drl = Math.min(cap, p4DrillOcc(pid));
+        const job = Math.min(cap, p3JobOcc(pid));
+        const leg = Math.min(cap, occupiedExtra(f, pid));
+        const avail = Math.max(0, cap - duty - drl - job - leg);
+        total += cap; onDuty += duty; drilling += drl; awayJob += job; awayLegion += leg;
+        const pInfo = orgPeople[pid];
+        const mName = pInfo?.name || resolveHouseholdName(f, pid) || pid;
+        members.push({ personId: pid, name: mName, total: cap, onDuty: duty, drilling: drl, away: job + leg, available: avail });
+      }
+      const site = t.site_id ? sites[t.site_id] : null;
+      const org = t.org_id ? orgs[t.org_id] : null;
+      list.push({
+        kind: 'team', id: t.id, name: t.name,
+        orgId: t.org_id ?? null, orgName: org?.name || '',
+        siteId: t.site_id ?? null, siteName: site?.name || '',
+        location: site?.location || (t.people?.[0] ? orgPeople[t.people[0].person_id]?.location : '') || f.世界与场景?.当前地点 || '',
+        total, onDuty, drilling, away: awayJob + awayLegion,
+        available: Math.max(0, total - onDuty - drilling - awayJob - awayLegion),
+        members,
+        activePosts: Object.values(mil.posts ?? {}).filter(p => p.team_id === t.id && ['active', 'paused'].includes(p.status))
+      });
+    }
+
+    // 2. P3 Organization Members not already in a P4 team
+    for (const o of Object.values(orgs)) {
+      if (!O(o) || o.status !== 'active') continue;
+      for (const [pid, m] of Object.entries(o.members ?? {})) {
+        if (m.status !== 'active' || seenPersonIds.has(pid)) continue;
+        const pInfo = orgPeople[pid];
+        if (!pInfo || pInfo.kind === 'player' || pInfo.kind === 'pet') continue;
+        seenPersonIds.add(pid);
+        const cap = pInfo.count || 1;
+        const duty = p4PostOcc(pid), drl = p4DrillOcc(pid), job = p3JobOcc(pid), leg = occupiedExtra(f, pid);
+        const avail = Math.max(0, cap - duty - drl - job - leg);
+        const stId = typeof o.station === 'string' ? o.station : o.station?.site_id ?? null;
+        list.push({
+          kind: 'org_member', id: pid, name: pInfo.name || pid,
+          orgId: o.id, orgName: o.name, siteId: pInfo.site_id ?? stId,
+          siteName: (pInfo.site_id ? sites[pInfo.site_id]?.name : sites[stId]?.name) || '',
+          location: pInfo.location || sites[stId]?.location || f.世界与场景?.当前地点 || '',
+          total: cap, onDuty: duty, drilling: drl, away: job + leg, available: avail,
+          members: [{ personId: pid, name: pInfo.name || pid, total: cap, onDuty: duty, drilling: drl, away: job + leg, available: avail }],
+          activePosts: []
+        });
+      }
+    }
+
+    // 3. Org-less Residential Guards (ordinary owned sites only; mythic half-planes stay independent in step 4!)
+    for (const [sid, p2s] of Object.entries(p2Sites)) {
+      const site = sites[sid];
+      if (!site || site.status !== 'owned' || site.theme === 'celestial' || HALFPLANE_NAMES.test(site.name || '')) continue;
+      for (const [mid, m] of Object.entries(p2s?.home?.members ?? {})) {
+        if (!m?.employed || !m?.consent || m.status !== 'lodged') continue;
+        const pid = `household:${sid}:${mid}`;
+        if (seenPersonIds.has(pid)) continue;
+        seenPersonIds.add(pid);
+        const cap = Number.isSafeInteger(m.count) && m.count > 0 ? m.count : 1;
+        const duty = p4PostOcc(pid), drl = p4DrillOcc(pid), job = p3JobOcc(pid), leg = occupiedExtra(f, pid);
+        const avail = Math.max(0, cap - duty - drl - job - leg);
+        list.push({
+          kind: 'household', id: pid, name: m.name || '宅邸守卫',
+          orgId: null, orgName: '', siteId: sid, siteName: site.name,
+          location: site.location || f.世界与场景?.当前地点 || '',
+          total: cap, onDuty: duty, drilling: drl, away: job + leg, available: avail,
+          workingRole: m.role || '',
+          members: [{ personId: pid, name: m.name || '宅邸守卫', total: cap, onDuty: duty, drilling: drl, away: job + leg, available: avail }],
+          activePosts: Object.values(mil.posts ?? {}).filter(p => p.site_id === sid && ['active', 'paused'].includes(p.status) && p.current?.some(x => x.person_id === pid))
+        });
+      }
+    }
+
+    // 4. Mythic Retinues (C1-11: Preserves independent mythic identity & portal requirements!)
+    const mythic = inspectMythicState(f);
+    if (mythic.enabled && mythic.retinues.length) {
+      for (const r of mythic.retinues) {
+        if (seenPersonIds.has(r.id)) continue;
+        seenPersonIds.add(r.id);
+        const leg = occupiedExtra(f, r.id);
+        const avail = Math.max(0, r.count - leg);
+        list.push({
+          kind: 'mythic', id: r.id, name: r.name,
+          orgId: null, orgName: `${mythic.pathName} · ${mythic.realm}`,
+          siteId: r.siteId || 'bg3-domain-celestial', siteName: mythic.realm,
+          location: r.location || mythic.realm,
+          isMythic: true, mythicPath: mythic.pathId, portalOpen: mythic.portalOpen, named: r.named,
+          total: r.count, onDuty: 0, drilling: 0, away: leg, available: avail,
+          members: [{ personId: r.id, name: r.name, total: r.count, onDuty: 0, drilling: 0, away: leg, available: avail, isMythic: true, named: r.named }],
+          activePosts: []
+        });
+      }
+    }
+
+    // 5. Saved Custom Corps Presets (C1-12: resolves dynamically, NEVER duplicates or fabricates!)
+    if (hasStore(f)) {
+      const store = getStore(f);
+      for (const c of Object.values(store.corps)) {
+        if (!O(c)) continue;
+        const resolved = [];
+        const usedPids = new Set();
+        for (const ref of c.memberRefs ?? []) {
+          const hit = list.find(x => x.id === ref.id || x.name === ref.label);
+          if (!hit) continue;
+          for (const m of hit.members) {
+            if (usedPids.has(m.personId)) continue;
+            usedPids.add(m.personId);
+            resolved.push(m);
+          }
+        }
+        // Confirmed free-opening custom legion roster (Scenario 23: thousands of soldiers as 1 grouped roster!)
+        if (!resolved.length && c.confirmedOpening === true && Number.isSafeInteger(c.confirmedCount) && c.confirmedCount > 0) {
+          const pid = 'corps_roster:' + c.id;
+          const leg = occupiedExtra(f, pid);
+          const avail = Math.max(0, c.confirmedCount - leg);
+          resolved.push({ personId: pid, name: c.name, total: c.confirmedCount, onDuty: 0, drilling: 0, away: leg, available: avail });
+        }
+        const total = resolved.reduce((n, m) => n + m.total, 0);
+        const available = resolved.reduce((n, m) => n + m.available, 0);
+        const onDuty = resolved.reduce((n, m) => n + m.onDuty, 0);
+        const away = resolved.reduce((n, m) => n + m.away, 0);
+        list.push({
+          kind: 'corps', id: c.id, name: c.name,
+          orgId: null, orgName: c.motto || (c.status === 'planned' ? '筹建中军团' : '自建军团'),
+          siteId: null, siteName: '',
+          location: c.location || f.世界与场景?.当前地点 || '',
+          total, onDuty, drilling: 0, away, available,
+          members: resolved, activePosts: [], corpsMeta: c
+        });
+      }
+    }
+
+    if (!hint) return list;
+    const q = clean(hint, 120);
+    const exact = list.filter(x => x.id === q || x.name === q);
+    if (exact.length) return exact;
+    return list.filter(x => x.name.includes(q) || q.includes(x.name) || (x.siteName && q.includes(x.siteName)) || (x.orgName && q.includes(x.orgName)));
+  }
+
+  // =========================================================================
+  // Real Treasury & Single-Entry Debit (Exact Native P2 stock.gold + stock.ledger!)
+  // =========================================================================
+  function siteVaultBalance(p2s) {
+    if (Number.isFinite(p2s?.stock?.gold)) return p2s.stock.gold;
+    return Number(p2s?.stock?.treasury ?? 0);
+  }
+
+  function resolveFundSource(state, sourceHint, preferredSiteId = null) {
+    if (O(sourceHint) && (sourceHint.kind === 'personal' || (sourceHint.kind === 'p2' && sourceHint.site_id))) {
+      return sourceHint;
+    }
+    const sites = state?.拓展?.个人据点?.sites ?? {};
+    const p2Sites = state?.拓展?.个人据点?.p2?.sites ?? {};
+    if (typeof sourceHint === 'string' && sourceHint.trim()) {
+      const q = sourceHint.trim();
+      if (/个人|随身|自己|钱包/.test(q)) return { kind: 'personal' };
+      const hit = Object.values(sites).find(s => s.id === q || s.name === q || (s.name && q.includes(s.name)));
+      if (hit && p2Sites[hit.id]) return { kind: 'p2', site_id: hit.id };
+    }
+    if (preferredSiteId && p2Sites[preferredSiteId]) {
+      const p2s = p2Sites[preferredSiteId];
+      if (siteVaultBalance(p2s) > 0 || p2s?.trade?.steward?.permissions?.includes('dispatch')) {
+        return { kind: 'p2', site_id: preferredSiteId };
+      }
+    }
+    return { kind: 'personal' };
+  }
+
+  function availableBalance(state, source) {
+    const res = reservedFunds(state, source);
+    if (source?.kind === 'p2' && source.site_id) {
+      const p2s = state?.拓展?.个人据点?.p2?.sites?.[source.site_id];
+      const raw = siteVaultBalance(p2s);
+      return { raw, reserved: res, available: Math.max(0, raw - res), label: (state?.拓展?.个人据点?.sites?.[source.site_id]?.name || '据点') + '金库' };
+    }
+    const raw = Number(state?.主角?.金币 ?? 0);
+    return { raw, reserved: res, available: Math.max(0, raw - res), label: '个人钱包' };
+  }
+
+  function debitRealFunds(state, source, amount, reason, receiptId) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) return { ok: true, state };
+    const next = clone(state);
+    if (source?.kind === 'p2' && source.site_id) {
+      const p2s = next.拓展?.个人据点?.p2?.sites?.[source.site_id];
+      if (!p2s?.stock) return { ok: false, reason: '指定据点金库暂不可用。' };
+      const usesGold = Number.isFinite(p2s.stock.gold);
+      const cur = usesGold ? p2s.stock.gold : Number(p2s.stock.treasury ?? 0);
+      if (cur < amount) return { ok: false, reason: `金库余额仅剩 ${cur} 金，不足支付 ${amount} 金。` };
+      if (usesGold) {
+        p2s.stock.gold = cur - amount;
+        if (Array.isArray(p2s.stock.ledger)) {
+          const clk = currentClock(next);
+          p2s.stock.ledger.push({ day: clk.day, hour: clk.hourOfDay, kind: 'expense', amount, reason: clean(reason, 480) || '军务开支' });
+        }
+      } else {
+        p2s.stock.treasury = cur - amount;
+        if (p2s.trade) {
+          if (!Array.isArray(p2s.trade.ledger)) p2s.trade.ledger = [];
+          const lk = 'legion:' + receiptId;
+          if (!p2s.trade.ledger.some(x => x.id === lk)) {
+            const clk = currentClock(next);
+            p2s.trade.ledger.push({ id: lk, kind: 'cost', amount: -amount, day: clk.day, reason: clean(reason, 120) });
+          }
+        }
+      }
+      return { ok: true, state: next };
+    }
+    const cur = Number(next.主角?.金币 ?? 0);
+    if (cur < amount) return { ok: false, reason: `随身金币仅剩 ${cur} 金，不足支付 ${amount} 金。` };
+    next.主角.金币 = cur - amount;
+    return { ok: true, state: next };
+  }
+
+  // =========================================================================
+  // C1-15: Gamified In-World Letter Composer (ZERO Developer / Log Jargon!)
+  // =========================================================================
+  function captainSignOf(order) {
+    const u0 = order.units?.[0];
+    if (!u0) return '前线手记';
+    if (u0.isMythic) return `${u0.name}使者`;
+    return `${u0.name}领队`;
+  }
+
+  function formatLetter(order, title, body, opts = {}) {
+    return {
+      headline: clean(title, 100),
+      sender: clean(opts.sender || captainSignOf(order), 60),
+      location: clean(opts.location || order.lastKnownNode?.name || order.destNode?.name || '', 80),
+      summary: clean(body, 420),
+      costNote: clean(opts.costNote || (order.budget.limit > 0 ? `经费已用 ${order.budget.spent} 金（上限 ${order.budget.limit} 金）` : ''), 120),
+      pendingQuestion: clean(opts.pendingQuestion || '', 160),
+      options: Array.isArray(opts.options) ? opts.options.slice(0, 3) : [],
+      time: opts.time ?? order.updatedHour
+    };
+  }
+
+  function frontTargetNode(order) {
+    if (!O(order)) return null;
+    const hasFrontUpdate = Boolean(order.lastKnownNode && order.originNode && order.lastKnownNode.name !== order.originNode.name);
+    return (hasFrontUpdate ? order.lastKnownNode : order.destNode) || order.destNode || order.lastKnownNode || null;
+  }
+
+  function syncPersonalPosition(state, order, clk) {
+    const pi = order?.personalIntervention;
+    if (!O(pi) || !pi.active || pi.resolved) return false;
+    if (pi.combatSnapshotId && state?.当前遭遇?.战斗中) return false;
+    const target = frontTargetNode(order);
+    const tNow = assessPlayerTravel(state, target);
+    if (pi.mode === 'traveling' && tNow.onSite === true) {
+      pi.mode = 'in_combat';
+      pi.travelTier = 'same_spot';
+      pi.travelHours = 0;
+      pi.arriveHour = null;
+      pi.frontSnapshot = target?.name || '';
+      order.updatedHour = clk.totalHours;
+      const m = `你已实际抵达「${target?.name || '前线'}」，可即刻亲自接手「${pi.encounterLabel}」。`;
+      order.report = formatLetter(order, `${order.title} · 已抵前线`, m, { time: clk.totalHours });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: m });
+      return true;
+    }
+    if (pi.mode === 'in_combat' && !pi.combatSnapshotId && !state?.当前遭遇?.战斗中 && tNow.onSite !== true) {
+      pi.mode = 'traveling';
+      pi.travelTier = tNow.tier;
+      pi.travelRoute = tNow.route || '';
+      pi.travelHours = tNow.hours ?? null;
+      pi.arriveHour = tNow.hours ? clk.totalHours + tNow.hours : null;
+      pi.frontSnapshot = target?.name || '';
+      order.inBattle = false;
+      order.updatedHour = clk.totalHours;
+      const m = `前线或主角位置已变动：你当前身在「${state?.世界与场景?.当前地点 || '别处'}」，尚未抵达最新前线「${target?.name || '前线'}」，需重新赶赴（不可隔空参战）。`;
+      order.report = formatLetter(order, `${order.title} · 需重赴前线`, m, { time: clk.totalHours });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: m });
+      return true;
+    }
+    return false;
+  }
+
+  // =========================================================================
+  // C1-02 / P5-C.2: Native Combat Handoff, Strict 1-to-1 Binding & Explicit Outcome Consumer!
+  // =========================================================================
+  function pickEncounterTemplate(order, hint = '') {
+    const hay = `${hint} ${order.title} ${order.objective} ${order.kind}`;
+    if (/城门|水门|门楼/.test(hay)) return { key: 'gate_breach', ...ENCOUNTER_TEMPLATES.gate_breach };
+    if (/指挥官|主将|单挑|决斗/.test(hay)) return { key: 'commander_duel', ...ENCOUNTER_TEMPLATES.commander_duel };
+    if (/投石|攻城器械|云梯|冲车/.test(hay)) return { key: 'siege_engine', ...ENCOUNTER_TEMPLATES.siege_engine };
+    if (/营救|解救|将领|被围/.test(hay)) return { key: 'rescue_general', ...ENCOUNTER_TEMPLATES.rescue_general };
+    if (/旗舰|登船|海战|战船|船队/.test(hay) || order.kind === 'naval') return { key: 'flagship_boarding', ...ENCOUNTER_TEMPLATES.flagship_boarding };
+    if (/缺口|城墙|守城/.test(hay) || order.kind === 'defense') return { key: 'wall_breach', ...ENCOUNTER_TEMPLATES.wall_breach };
+    if (/仪式|法阵|法师|施法/.test(hay) || order.kind === 'arcane') return { key: 'ritual_sabotage', ...ENCOUNTER_TEMPLATES.ritual_sabotage };
+    if (/巨兽|魔像|怪物|巨龙/.test(hay)) return { key: 'monster_clash', ...ENCOUNTER_TEMPLATES.monster_clash };
+    return { key: 'escort_breakout', ...ENCOUNTER_TEMPLATES.escort_breakout };
+  }
+
+  function buildKeyEncounterPayload(state, order, opts = {}) {
+    const tpl = pickEncounterTemplate(order, opts.encounterHint || order.personalIntervention?.encounterLabel || '');
+    const front = frontTargetNode(order);
+    const envName = `${front?.name || state?.世界与场景?.当前地点 || '前线'} · ${tpl.label}`;
+    return {
+      encounterKey: tpl.key,
+      label: tpl.label,
+      environment: envName,
+      mode: opts.mode || 'manual',
+      narration: opts.narration || 'end',
+      enemies: Array.isArray(opts.enemies) && opts.enemies.length ? opts.enemies : clone(tpl.enemies)
+    };
+  }
+
+  // Called atomically inside progression-runtime.js commit(at, env, { initial: true })
+  // Strictly binds (orderId, lockId) <-> native combat snapshot.id at battle birth!
+  function bindCombatSnapshot(state, binding, snapshotId) {
+    if (!O(state) || !O(binding) || !hasStore(state)) return state;
+    const orderId = clean(binding.orderId || '', 96);
+    const lockId = clean(binding.lockId || '', 96);
+    const snapId = clean(snapshotId || '', 120);
+    if (!orderId || !lockId || !snapId) return state;
+
+    const store = getStore(state);
+    const order = store.orders[orderId];
+    if (!order || !O(order.personalIntervention) || !order.personalIntervention.active || order.personalIntervention.resolved) {
+      return state;
+    }
+    if (order.personalIntervention.lockId !== lockId) return state;
+    if (order.personalIntervention.combatSnapshotId && order.personalIntervention.combatSnapshotId !== snapId) {
+      return state;
+    }
+    const liveTravel = assessPlayerTravel(state, frontTargetNode(order));
+    if (!liveTravel.onSite) return state;
+
+    const clk = currentClock(state);
+    order.personalIntervention.combatSnapshotId = snapId;
+    order.personalIntervention.mode = 'in_combat';
+    order.personalIntervention.pendingSettlement = false;
+    order.personalIntervention.frontSnapshot = frontTargetNode(order)?.name || '';
+    order.inBattle = true;
+    order.updatedHour = clk.totalHours;
+    return saveStore(state, store);
+  }
+
+  // Called atomically inside progression-runtime.js commit() when BG3LocalCombatHost finishes a battle!
+  // STRICT 1-to-1 triple binding (orderId + lockId + combatSnapshotId) ONLY!
+  // NEVER matches unbound orders, ordinary road battles, failed starts, or other theaters!
+  // NEVER defaults missing/unknown outcome to 'victory'!
+  function consumeCombatOutcome(state, snapshot, binding = null) {
+    if (!O(state) || !O(snapshot) || snapshot.status !== 'finished' || !hasStore(state)) return state;
+    const snapId = clean(snapshot.id || snapshot.encounterId || '', 120);
+    if (!snapId) return state;
+
+    const store = getStore(state);
+    const cKey = 'combat:' + snapId;
+    if (store.processed[cKey]) return state;
+
+    const bind = O(binding) ? binding : (O(snapshot.legionBinding) ? snapshot.legionBinding : null);
+    let order = null;
+    if (bind && typeof bind.orderId === 'string' && typeof bind.lockId === 'string') {
+      const cand = store.orders[bind.orderId];
+      if (
+        cand &&
+        cand.personalIntervention?.active === true &&
+        !cand.personalIntervention.resolved &&
+        cand.personalIntervention.lockId === bind.lockId &&
+        cand.personalIntervention.combatSnapshotId === snapId
+      ) {
+        order = cand;
+      }
+    } else {
+      // Without external binding metadata, ONLY match an order EXPLICITLY bound to this exact non-empty snapId!
+      const matches = Object.values(store.orders).filter(o =>
+        o.personalIntervention?.active === true &&
+        !o.personalIntervention.resolved &&
+        typeof o.personalIntervention.combatSnapshotId === 'string' &&
+        o.personalIntervention.combatSnapshotId.length > 0 &&
+        o.personalIntervention.combatSnapshotId === snapId
+      );
+      if (matches.length === 1) order = matches[0];
+    }
+    if (!order) return state;
+
+    const clk = currentClock(state);
+    const tpl = ENCOUNTER_TEMPLATES[order.personalIntervention.encounterKey] || ENCOUNTER_TEMPLATES.escort_breakout;
+    const rawOutcome = clean(snapshot.outcome ?? snapshot.result ?? '', 40).toLowerCase();
+    let classified = '';
+    if (/^(?:win|victory|胜利|告捷)$/.test(rawOutcome)) classified = 'victory';
+    else if (/^(?:retreat|flee|escape|truce|interrupt|撤退|撤离|逃离|脱险)$/.test(rawOutcome)) classified = 'retreat';
+    else if (/^(?:defeat|loss|lose|fail|failed|失败|战败|溃败)$/.test(rawOutcome)) classified = 'defeat';
+
+    if (!classified) {
+      // Missing or unknown outcome: leave pending! NEVER write victory/defeat/rewards or mark consumed!
+      order.inBattle = false;
+      order.personalIntervention.pendingSettlement = true;
+      order.personalIntervention.lastRawOutcome = rawOutcome;
+      order.updatedHour = clk.totalHours;
+      const pendingMsg = `「${tpl.label}」本地战斗已结束，但未回报明确的胜负结果；本战事保持待核实状态，未写入胜负或奖励，待确认后再作结算。`;
+      order.report = formatLetter(order, `${order.title} · 战果待核实`, pendingMsg, { time: clk.totalHours });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: pendingMsg });
+      return saveStore(state, store);
+    }
+
+    const isWin = classified === 'victory';
+    const isRetreat = classified === 'retreat';
+    const impactText = isWin ? tpl.impactWin : (isRetreat ? tpl.impactRetreat : tpl.impactDefeat);
+
+    order.personalIntervention.resolved = true;
+    order.personalIntervention.active = false;
+    order.personalIntervention.pendingSettlement = false;
+    order.personalIntervention.combatOutcome = classified;
+    order.personalIntervention.rawCombatOutcome = rawOutcome;
+    order.personalIntervention.combatSnapshotId = snapId;
+    order.personalIntervention.resolvedHour = clk.totalHours;
+    order.inBattle = false;
+
+    if (isWin) {
+      order.battleImpact = { type: order.personalIntervention.encounterKey, outcome: 'victory', note: impactText };
+      if (order.kind === 'escort' && !order.cargoDelivered) order.cargoDelivered = true;
+    } else if (isRetreat) {
+      order.battleImpact = { type: order.personalIntervention.encounterKey, outcome: 'retreat', note: impactText };
+    } else {
+      order.battleImpact = { type: order.personalIntervention.encounterKey, outcome: 'defeat', note: impactText };
+      order.status = 'awaiting';
+    }
+
+    order.updatedHour = clk.totalHours;
+    order.report = formatLetter(
+      order,
+      `${order.title} · ${isWin ? '阵前告捷' : isRetreat ? '已撤出险境' : '遭遇受挫'}`,
+      `${impactText}。本次遭遇的血量、法术位、装备与耗时已由原战斗结算完毕，不另重复扣除。`,
+      { time: clk.totalHours }
+    );
+    order.timeline.push({ time: clk.totalHours, day: clk.day, text: `亲自参战回交（${tpl.label}）：${impactText}` });
+    store.processed[cKey] = clk.totalHours;
+    return saveStore(state, store);
+  }
+
+  // =========================================================================
+  // Find Matching Order Helper (Multi-Theater Disambiguation)
+  // =========================================================================
+  function findOrder(store, hint = '', campaignHint = '') {
+    const orders = Object.values(store.orders);
+    if (!orders.length) return null;
+    const q = clean(hint, 160);
+    if (q && store.orders[q]) return store.orders[q];
+    const live = orders.filter(o => LIVE_STATUS.has(o.status) || o.status === 'draft');
+    const pool = live.length ? live : orders;
+    if (!q && !campaignHint) {
+      return pool.length === 1 ? pool[0] : pool.sort((a, b) => (b.updatedHour || 0) - (a.updatedHour || 0))[0];
+    }
+    const scored = pool.map(o => {
+      let sc = 0;
+      const hay = `${o.title} ${o.campaign || ''} ${o.destNode?.name || ''} ${o.originNode?.name || ''} ${o.units.map(u => u.name).join(' ')}`;
+      if (q && o.title === q) sc += 100;
+      if (q && hay.includes(q)) sc += 60;
+      if (q && o.destNode?.name && q.includes(o.destNode.name)) sc += 50;
+      if (q && o.units.some(u => q.includes(u.name) || u.name.includes(q))) sc += 45;
+      if (campaignHint && o.campaign && o.campaign.includes(campaignHint)) sc += 40;
+      if (LIVE_STATUS.has(o.status)) sc += 10;
+      return { o, sc };
+    }).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc || (b.o.updatedHour || 0) - (a.o.updatedHour || 0));
+    return scored[0]?.o ?? null;
+  }
+
+  // =========================================================================
+  // Core Unified Executor: Handles BOTH Chat Semantic Actions & Manual UI!
+  // =========================================================================
+  function executeMilitaryAction(state, item = {}, ctx = {}) {
+    if (!O(state) || !O(item)) return { state, receipt: { status: 'ignored', summary: '无有效军务内容。' } };
+    const clk = currentClock(state);
+    const floorKey = clean(ctx.floorKey || ctx.turnId || `${clk.day}:${clk.hourOfDay}`, 96);
+    const actionType = clean(item.动作 || item.action || '军务安排', 32);
+    const intent = clean(item.意图 || item.操作 || item.intent || (actionType === '军情回报' ? '回报' : '下令'), 32);
+    const rawText = clean(item.原话 || item.依据 || item.事实 || item.变更 || ctx.message || '', 360);
+
+    const store = getStore(state);
+
+    // 0. Deduplication across Main + Extra model double-writes
+    const dedupeKey = clean(item.去重键 || item.收据编号 || '', 80) || makeId('mk', `${floorKey}:${actionType}:${intent}:${item.目标 || item.目的地 || ''}:${item.人选 || ''}:${item.金额 || item.实付 || ''}:${clean(item.事实 || item.变更 || '', 48)}`);
+    if (store.processed[dedupeKey]) {
+      return { state, receipt: { status: 'deduped', summary: '同笔军务事项已处理，未重复执行或重复入账。', skippedDuplicate: true } };
+    }
+    const markProcessed = st => { st.processed[dedupeKey] = clk.totalHours; };
+
+    // 1. Strict Non-Execution Guard: Inquiry / Estimate / Rumor / Deferral
+    if (
+      ['询问', '估量', '查人数', '试探', '设想', '暂缓', '传闻', 'inquiry', 'estimate', 'hold'].includes(intent) ||
+      item.先别派 === true || item.仅询问 === true
+    ) {
+      const forces = inspectForces(state, item.人选 || item.部队 || '');
+      if (!forces.length) {
+        return { state, receipt: { status: 'inquiry', summary: '当前名下暂无可调遣的小队或受雇守卫（仍可交涉求援、雇佣或亲自前往）。', forces: [] } };
+      }
+      const lines = forces.map(u => {
+        const parts = [`共 ${u.total} 人`];
+        if (u.onDuty > 0) parts.push(`${u.onDuty} 人当班`);
+        if (u.drilling > 0) parts.push(`${u.drilling} 人操练中`);
+        if (u.away > 0) parts.push(`${u.away} 人在外/未归`);
+        parts.push(`现可调 ${u.available} 人`);
+        return `${u.name}（${parts.join('，')}）`;
+      });
+      return {
+        state,
+        receipt: {
+          status: 'inquiry',
+          summary: `当前兵力情况：${lines.join('；')}。本次仅作核查，未派人、未预留经费。`,
+          forces: forces.map(u => ({ id: u.id, name: u.name, total: u.total, onDuty: u.onDuty, away: u.away, available: u.available }))
+        }
+      };
+    }
+
+    // 2. Custom Legion Creation / Formation Preset (C1-12 & Scenario 18/23!)
+    if (['编组', '建军团', '筹备军团', '自建军团', 'corps'].includes(intent)) {
+      const corpsName = clean(item.军团名 || item.名称 || item.人选 || '', 80);
+      if (!corpsName) return { state, receipt: { status: 'need_clarification', summary: '请说明想为这支军团起的名字。' } };
+      const refs = [];
+      const wanted = Array.isArray(item.成员队伍) ? item.成员队伍 : (item.来源 ? [item.来源] : []);
+      const allForces = inspectForces(state);
+      for (const w of wanted) {
+        const hit = allForces.find(f => f.id === w || f.name === w || f.name.includes(String(w)));
+        if (hit) refs.push({ kind: hit.kind, id: hit.id, orgId: hit.orgId, siteId: hit.siteId, label: hit.name });
+      }
+      const confirmedOpening = item.已确认拥有 === true || item.开局既有 === true;
+      const confirmedCount = confirmedOpening && Number.isSafeInteger(item.人数 ?? item.拟建人数) && (item.人数 ?? item.拟建人数) > 0
+        ? (item.人数 ?? item.拟建人数)
+        : null;
+      const cid = makeId('corps', corpsName);
+      store.corps[cid] = {
+        id: cid,
+        name: corpsName,
+        status: (refs.length || confirmedOpening) ? 'active' : 'planned',
+        confirmedOpening,
+        confirmedCount,
+        identity: clean(item.身份背景 || item.构成 || '', 180),
+        motto: clean(item.旗号 || item.风格 || item.口号 || '', 80),
+        mountsReq: clean(item.坐骑要求 || '', 120),
+        gearReq: clean(item.装备要求 || '', 160),
+        tactics: clean(item.战法 || item.特殊能力 || item.说明 || '', 240),
+        retreatRule: clean(item.撤退条件 || '', 160),
+        commander: clean(item.指挥官 || '', 60),
+        location: clean(item.驻地 || state.世界与场景?.当前地点 || '', 120),
+        memberRefs: refs,
+        plannedSize: Number.isSafeInteger(item.拟建人数) ? item.拟建人数 : null,
+        notes: clean(item.备注 || rawText, 240),
+        updatedHour: clk.totalHours
+      };
+      markProcessed(store);
+      const next = saveStore(state, store);
+      if (!refs.length && !confirmedOpening) {
+        return {
+          state: next,
+          receipt: {
+            status: 'need_clarification',
+            corpsId: cid,
+            summary: `已为「${corpsName}」立下筹建方案（保留你的编制、坐骑与战法设想，未凭空生成士兵）。由哪几支现有队伍组成，还是随后在故事中招募？`
+          }
+        };
+      }
+      return {
+        state: next,
+        receipt: {
+          status: 'executed',
+          corpsId: cid,
+          summary: confirmedOpening
+            ? `已承接开局既有军团「${corpsName}」（${confirmedCount} 人整编名册，不拆建单人档案）。`
+            : `已建立常用军团「${corpsName}」（引用 ${refs.map(r => r.label).join('、')}，不锁人手、不重复建人）。`
+        }
+      };
+    }
+
+    // 3. Campaign / Multi-Theater Policy Command (C1-05: delegate theater, pause offensive, shift defense)
+    if (['战区委任', '全线防御', '暂停进攻', 'campaign_policy'].includes(intent)) {
+      const campName = clean(item.战事 || item.战区 || item.方向 || '', 80);
+      const delegate = clean(item.负责人 || item.副官 || item.将领 || '', 60);
+      const targets = Object.values(store.orders).filter(o =>
+        LIVE_STATUS.has(o.status) && (!campName || (o.campaign && o.campaign.includes(campName)) || o.title.includes(campName) || (o.destNode?.name && o.destNode.name.includes(campName)))
+      );
+      for (const o of targets) {
+        if (delegate) o.commander = delegate;
+        if (intent === '全线防御' || intent === '暂停进攻' || item.转入防御 === true) {
+          o.stance = 'defensive';
+          if (o.kind === 'assault' || o.kind === 'siege') o.kind = 'defense';
+        }
+        o.updatedHour = clk.totalHours;
+        o.timeline.push({ time: clk.totalHours, day: clk.day, text: delegate ? `战区事务交由「${delegate}」在授权内统筹。` : '全线暂停进攻，转入防御稳守。' });
+      }
+      if (campName) {
+        store.campaigns[campName] = { ...(store.campaigns[campName] || { name: campName }), commander: delegate || store.campaigns[campName]?.commander || '', stance: (intent === '全线防御' || intent === '暂停进攻') ? 'defensive' : (store.campaigns[campName]?.stance || 'normal'), updatedHour: clk.totalHours };
+      }
+      markProcessed(store);
+      return {
+        state: saveStore(state, store),
+        receipt: {
+          status: 'executed',
+          affectedOrders: targets.length,
+          summary: delegate
+            ? `已将${campName || '相关战线'}（${targets.length} 项军务）交由「${delegate}」在既有授权内统筹，其余战线照旧。`
+            : `已令${campName || '相关战线'}（${targets.length} 项军务）暂停进攻，转入稳守防御。`
+        }
+      };
+    }
+
+    // 4. Dispatch New Military Order (Supports ALL 13 Warfare Types + Mythic + Custom Legions!)
+    if ([
+      '下令', '派人', '出征', '护送', '巡防', '侦察', '遭遇战', '野战',
+      '守城', '守城战', '围城', '围城战', '攻城', '攻城战', '解围',
+      '海战', '封锁', '地下战事', '魔法战事', '跨位面', '救援', '驻守', 'dispatch'
+    ].includes(intent)) {
+      const unitHint = clean(item.人选 || item.部队 || item.小队 || item.军团 || '', 120);
+      const destHint = clean(item.目的地 || item.地点 || '', 140);
+      const objective = clean(item.目标 || item.任务 || rawText || '执行军务', 360);
+      const leaveGuards = Number.isSafeInteger(item.留守) && item.留守 >= 0 ? item.留守 : 0;
+      const reqCount = Number.isSafeInteger(item.人数) && item.人数 > 0 ? item.人数 : null;
+      const maxBudget = Number.isSafeInteger(item.预算上限) && item.预算上限 >= 0
+        ? item.预算上限
+        : (Number.isSafeInteger(item.预算) && item.预算 >= 0 ? item.预算 : 0);
+
+      const candidates = inspectForces(state, unitHint);
+      if (!candidates.length) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            summary: unitHint
+              ? `当前名下未找到名为「${unitHint}」的现成队伍（未凭空生成人手）。要从现有队伍抽调，还是先招募/向当地盟友求援？`
+              : '目前没有现成可派的队伍或受雇守卫；可改由你亲自前往，或向当地盟友求援。'
+          }
+        };
+      }
+      const chosen = candidates[0];
+
+      // Planned-only custom corps cannot deploy phantom troops!
+      if (chosen.kind === 'corps' && chosen.total === 0) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            summary: `「${chosen.name}」目前尚在筹建计划中，名下实有人数为 0。请先指定由哪些现役队伍组成，或完成招募。`
+          }
+        };
+      }
+
+      // Mythic unit cross-planar portal check (C1-11 & Scenario 19/20!)
+      if (chosen.isMythic && chosen.portalOpen === false) {
+        return {
+          state,
+          receipt: {
+            status: 'blocked_portal',
+            summary: `「${chosen.name}」所属的半位面通道目前尚未开放，无法跨界调出；可先在原道途重开通道，或改为半位面内驻防。`
+          }
+        };
+      }
+
+      // Mount / air capacity check (Scenario 18!)
+      const mountHint = clean(item.坐骑 || (/狮鹫|飞马|角鹰兽|战马|巨龙/.exec(objective + ' ' + rawText)?.[0] || ''), 40);
+      let mountCap = null;
+      if (mountHint) {
+        mountCap = countActualMounts(state, mountHint);
+        if (mountCap <= 0) {
+          return {
+            state,
+            receipt: {
+              status: 'blocked_capacity',
+              summary: `目前名下没有可用的「${mountHint}」（不会因军团名自动生成坐骑）。改走陆路，还是先筹备坐骑？`
+            }
+          };
+        }
+      }
+
+      let nextState = clone(state);
+      let postHandoff = null;
+      let usable = chosen.available;
+      if (usable <= 0 && chosen.onDuty > 0) {
+        if (item.交班改派 === true || item.允许离岗 === true) {
+          const posts = nextState.拓展?.个人势力?.military?.posts ?? {};
+          const handed = [];
+          for (const p of chosen.activePosts ?? []) {
+            if (posts[p.id] && posts[p.id].status === 'active') {
+              posts[p.id].status = 'left';
+              posts[p.id].current = [];
+              posts[p.id].reason = `交班改派执行「${destHint || objective.slice(0, 24)}」`;
+              handed.push(p.id);
+            }
+          }
+          postHandoff = handed;
+          usable = chosen.onDuty;
+        } else {
+          return {
+            state,
+            receipt: {
+              status: 'need_clarification',
+              needHandoff: true,
+              summary: `「${chosen.name}」目前 ${chosen.onDuty} 人正在当班守岗，空闲 0 人。要把他们交班改派出去，还是留在原岗？`,
+              options: [
+                { id: 'handoff', label: '交班改派出发' },
+                { id: 'keep', label: '继续留守原岗' }
+              ]
+            }
+          };
+        }
+      }
+
+      const extraLeaveNeeded = Math.max(0, leaveGuards - chosen.onDuty);
+      const maxDeploy = Math.max(0, usable - extraLeaveNeeded);
+      if (maxDeploy <= 0) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            summary: `「${chosen.name}」扣除当班与留守 ${leaveGuards} 人后，当前无人可再派出。要减少留守人数，还是等换班后再走？`
+          }
+        };
+      }
+      if (reqCount !== null && reqCount > maxDeploy) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            summary: `你要求派 ${reqCount} 人，但「${chosen.name}」目前最多可调 ${maxDeploy} 人（${chosen.onDuty} 人当班）。先让 ${maxDeploy} 人出发，还是等换班？`,
+            options: [
+              { id: 'send_available', label: `先派 ${maxDeploy} 人出发` },
+              { id: 'wait_shift', label: '等换班再走' }
+            ]
+          }
+        };
+      }
+
+      let deployCount = reqCount !== null ? reqCount : maxDeploy;
+      if (mountCap !== null && deployCount > mountCap) deployCount = mountCap;
+
+      const originNode = resolvePlace(nextState, chosen.location || chosen.siteName || nextState.世界与场景?.当前地点 || '深水城');
+      const destNode = resolvePlace(nextState, destHint || objective, item.地图 || '');
+      const prefMode = clean(item.路线方式 || (mountHint ? 'air' : (/海路|乘船|水路|护航|舰队/.test(objective + ' ' + rawText) ? 'sea' : '')), 16);
+      const routeInfo = estimateRoute(nextState, originNode, destNode, prefMode);
+      if (!routeInfo.ok) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            blocked: routeInfo.blocked,
+            summary: routeInfo.reason,
+            options: [{ id: 'land', label: '改走陆路' }, { id: 'wait', label: '暂缓等开港/雇船' }]
+          }
+        };
+      }
+
+      const fundSource = resolveFundSource(nextState, item.经费来源 || item.账源, chosen.siteId);
+      const bal = availableBalance(nextState, fundSource);
+      if (maxBudget > 0 && bal.available < maxBudget) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            summary: `${bal.label}当前可再承诺额度仅 ${bal.available} 金（账面 ${bal.raw} 金，已预留 ${bal.reserved} 金），不足预留上限 ${maxBudget} 金。要降低预算上限，还是换个账源？`
+          }
+        };
+      }
+
+      let transportRef = null;
+      if (chosen.siteId) {
+        const p2Tr = nextState.拓展?.个人据点?.p2?.sites?.[chosen.siteId]?.stock?.transports ?? {};
+        const hitTr = Object.values(p2Tr).find(t => ['transit', 'blocked'].includes(t.status) && (!destHint || String(t.route || t.to || '').includes(destHint)));
+        if (hitTr) transportRef = { siteId: chosen.siteId, transportId: hitTr.id };
+      }
+
+      const units = [];
+      let rem = deployCount;
+      for (const m of chosen.members) {
+        if (rem <= 0) break;
+        const canTake = postHandoff ? (m.available + m.onDuty) : m.available;
+        const take = Math.min(rem, Math.max(0, canTake));
+        if (take <= 0) continue;
+        units.push({
+          unitKey: `${chosen.id}:${m.personId}`,
+          teamId: chosen.kind === 'team' ? chosen.id : null,
+          orgId: chosen.orgId,
+          siteId: chosen.siteId,
+          personId: m.personId,
+          name: chosen.kind === 'team' ? chosen.name : m.name,
+          isMythic: Boolean(chosen.isMythic || m.isMythic),
+          named: Boolean(m.named),
+          total: take, active: take, returning: 0, wounded: 0, caring: 0, missing: 0, captured: 0, dead: 0, returned: 0
+        });
+        rem -= take;
+      }
+
+      const kindMap = {
+        护送: 'escort', 巡防: 'patrol', 巡逻: 'patrol', 侦察: 'scout', 遭遇战: 'skirmish',
+        野战: 'field_battle', 守城: 'defense', 守城战: 'defense', 围城: 'siege', 围城战: 'siege',
+        攻城: 'assault', 攻城战: 'assault', 解围: 'relief', 支援: 'relief', 海战: 'naval',
+        护航: 'naval', 封锁: 'blockade', 地下战事: 'underdark', 魔法战事: 'arcane',
+        跨位面: 'planar', 袭扰: 'raid', 救援: 'rescue', 撤离: 'retreat', 和谈: 'parley', 驻守: 'garrison'
+      };
+      let kind = kindMap[intent] || 'custom';
+      if (kind === 'custom') {
+        for (const [zh, en] of Object.entries(kindMap)) {
+          if (objective.includes(zh)) { kind = en; break; }
+        }
+      }
+      if (chosen.isMythic && kind === 'custom') kind = 'planar';
+
+      const orderId = makeId('leg', `${floorKey}:${chosen.id}:${destNode?.name || objective}:${clk.totalHours}`);
+      const title = clean(item.标题 || item.代号 || `${destNode?.name ? destNode.name + '·' : ''}${KIND_LABELS[kind]}`, 120);
+      const campaign = clean(item.战事 || item.战线 || '', 80);
+      const hours = Number.isSafeInteger(item.耗时) && item.耗时 > 0 ? item.耗时 : routeInfo.hours;
+      const etaKnown = Boolean(hours);
+      const dueHour = etaKnown ? clk.totalHours + hours : null;
+      const portalSiteId = chosen.isMythic ? (chosen.siteId || 'bg3-domain-celestial') : (originNode?.isPlanar ? originNode.siteId : (destNode?.isPlanar ? destNode.siteId : null));
+
+      const restrictions = Array.isArray(item.限制) ? item.限制.map(x => clean(x, 80)).filter(Boolean) : [];
+      const noChase = item.不追击 === true || restrictions.some(x => /不追|别追/.test(x)) || /不追|别追/.test(objective + ' ' + rawText);
+      const avoidMain = item.避战主力 === true || restrictions.some(x => /避战|避免决战/.test(x)) || /避战|避免决战/.test(objective + ' ' + rawText);
+
+      const order = {
+        id: orderId, campaign, title, kind, status: 'executing',
+        jobId: null, orgId: chosen.orgId, siteId: chosen.siteId,
+        commander: clean(item.指挥官 || item.副官 || '', 60),
+        stance: avoidMain ? 'cautious' : 'normal',
+        inBattle: ['skirmish', 'field_battle', 'assault'].includes(kind),
+        roadBlocked: false,
+        waitingReinforcements: Boolean(item.等待援军),
+        units, postHandoff: postHandoff || [], transportRef, dealingRef: null,
+        originNode, destNode,
+        waypoints: Array.isArray(item.途经) ? item.途经.map(w => resolvePlace(nextState, w)).filter(Boolean) : [],
+        lastKnownNode: originNode, lastKnownTime: clk.totalHours,
+        routeMode: routeInfo.mode, routeText: clean(item.路线 || routeInfo.route, 240),
+        portalSiteId, startHour: clk.totalHours, hours: hours ?? null, dueHour, returnHours: hours ?? null, etaKnown,
+        commsState: 'open', pendingRecall: null,
+        hardRules: {
+          leaveGuards, noChase, avoidMain,
+          noMagic: restrictions.some(x => /禁法|不用法术/.test(x)),
+          secret: restrictions.some(x => /保密|暗中|别惊动/.test(x)),
+          rescueFirst: restrictions.some(x => /先救人|救人为先|难民/.test(x)),
+          retreatRule: clean(item.撤退条件 || (/打不过就撤/.test(objective + ' ' + rawText) ? '遇敌强压有序撤离' : ''), 160),
+          customRules: restrictions
+        },
+        objective,
+        budget: { source: fundSource, limit: maxBudget, spent: 0, pendingAsk: null, receipts: [] },
+        personalIntervention: null, allies: [],
+        tempControl: null,
+        siegeState: ['siege', 'blockade', 'defense'].includes(kind) ? { active: true, note: objective } : null,
+        supply: clean(item.给养 || '', 120) ? { coveredBy: clean(item.给养, 120), status: 'ok', nextRiskPoint: '' } : null,
+        gearLoans: [], lootPending: [],
+        report: null,
+        lockedByPlayer: ctx.manual === true,
+        createdHour: clk.totalHours, updatedHour: clk.totalHours,
+        timeline: [{
+          time: clk.totalHours, day: clk.day,
+          text: `${chosen.name}领命出发（${deployCount} 人 → ${destNode?.name || objective}）` + (maxBudget > 0 ? `，预留上限 ${maxBudget} 金` : '')
+        }]
+      };
+
+      const bodyTxt = `${chosen.name}已点齐 ${deployCount} 人动身前往${destNode?.name || '目标地点'}` +
+        (leaveGuards > 0 ? `，留下 ${Math.max(leaveGuards, chosen.onDuty)} 人看守原处` : '') +
+        (maxBudget > 0 ? `，沿途开支上限 ${maxBudget} 金（尚未动用）` : '') +
+        (mountHint ? `（按现有 ${mountCap} 头${mountHint}运力出动）` : '') + '。';
+      order.report = formatLetter(order, `${title} · 已经动身`, bodyTxt, { time: clk.totalHours });
+
+      const stNext = getStore(nextState);
+      stNext.orders[orderId] = order;
+      if (campaign && !stNext.campaigns[campaign]) {
+        stNext.campaigns[campaign] = { name: campaign, commander: order.commander || '', stance: order.stance, createdDay: clk.day };
+      }
+      markProcessed(stNext);
+      nextState = saveStore(nextState, stNext);
+
+      return {
+        state: nextState,
+        receipt: {
+          status: 'executed', orderId, deployCount,
+          leftOnDuty: Math.max(leaveGuards, chosen.onDuty),
+          budgetReserved: maxBudget,
+          mountCapped: mountCap !== null && reqCount !== null && deployCount < reqCount,
+          summary: bodyTxt
+        }
+      };
+    }
+
+    // 5. Modify Order / Approve or Reject Ask
+    if (['改令', '批费', '拒费', '修改', '解除围城', 'modify', 'approve', 'reject'].includes(intent)) {
+      const targetHint = clean(item.目标 || item.战线 || item.对象 || item.人选 || '', 140);
+      const order = findOrder(store, targetHint, clean(item.战事 || '', 80));
+      if (!order) {
+        return { state, receipt: { status: 'need_clarification', summary: '未找到对应的进行中军务；请说明要改动哪一路差事。' } };
+      }
+
+      if (order.commsState === 'blocked' && item.已送达 !== true && ctx.manual !== true) {
+        order.pendingChange = { requestedHour: clk.totalHours, text: clean(item.变更 || rawText, 240) };
+        order.updatedHour = clk.totalHours;
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: `联络暂阻，改令待送达：${order.pendingChange.text}` });
+        markProcessed(store);
+        return {
+          state: saveStore(state, store),
+          receipt: { status: 'awaiting_comms', orderId: order.id, summary: `「${order.title}」当前联络受阻，已记下待送达改令；送达前部队仍按旧底线行事。` }
+        };
+      }
+
+      const changeNotes = [];
+      const newLimit = Number.isSafeInteger(item.预算上限) ? item.预算上限 : (Number.isSafeInteger(item.新上限) ? item.新上限 : null);
+      const addBudget = Number.isSafeInteger(item.追加金额) && item.追加金额 > 0 ? item.追加金额 : null;
+
+      if (intent === '解除围城' || item.解除围城 === true) {
+        if (order.siegeState) order.siegeState.active = false;
+        order.status = 'returning';
+        for (const u of order.units) { u.returning += u.active; u.active = 0; }
+        order.dueHour = order.returnHours ? clk.totalHours + order.returnHours : null;
+        order.etaKnown = Boolean(order.returnHours);
+        changeNotes.push('已下令解除围城并收拢队伍返程');
+      } else if (intent === '拒费' || intent === 'reject' || item.拒绝追加 === true) {
+        if (order.budget.pendingAsk) {
+          const declined = order.budget.pendingAsk;
+          order.budget.pendingAsk = null;
+          changeNotes.push(`未批准追加 ${declined.difference} 金`);
+        }
+      } else if (intent === '批费' || intent === 'approve' || newLimit !== null || addBudget !== null) {
+        const targetLim = newLimit !== null
+          ? newLimit
+          : (addBudget !== null ? order.budget.limit + addBudget : (order.budget.pendingAsk ? order.budget.pendingAsk.amount : order.budget.limit));
+        const delta = Math.max(0, targetLim - order.budget.limit);
+        const bal = availableBalance(state, order.budget.source);
+        if (delta > 0 && bal.available < delta) {
+          return { state, receipt: { status: 'blocked_funds', summary: `${bal.label}可再承诺额度仅 ${bal.available} 金，不足追加 ${delta} 金。` } };
+        }
+        order.budget.limit = targetLim;
+        order.budget.pendingAsk = null;
+        order.status = order.status === 'awaiting' ? 'executing' : order.status;
+        changeNotes.push(`经费上限放宽至 ${targetLim} 金（待实付收条送回再扣账）`);
+      }
+
+      if (item.目的地 || item.新目标) {
+        const newDest = resolvePlace(state, item.目的地 || item.新目标);
+        if (newDest) {
+          order.destNode = newDest;
+          changeNotes.push(`改往「${newDest.name}」`);
+          syncPersonalPosition(state, order, clk);
+        }
+      }
+      if (item.新类型 || item.改类型) {
+        const km = { 护送: 'escort', 守备: 'garrison', 守路口: 'garrison', 巡防: 'patrol', 侦察: 'scout', 围城: 'siege', 解围: 'relief', 撤离: 'retreat', 守城: 'defense' };
+        const nk = km[item.新类型 || item.改类型] || item.新类型;
+        if (VALID_KIND.has(nk)) {
+          order.kind = nk;
+          if (nk !== 'siege' && order.siegeState) order.siegeState.active = false;
+          changeNotes.push(`改作${KIND_LABELS[nk]}`);
+        }
+      }
+      if (item.路线方式 || /水路|陆路|绕路/.test(String(item.变更 || ''))) {
+        const wantSea = item.路线方式 === 'sea' || /水路|海路/.test(String(item.变更 || ''));
+        const wantDetour = /绕路|陆路/.test(String(item.变更 || ''));
+        if (wantSea) {
+          const rChk = estimateRoute(state, order.lastKnownNode || order.originNode, order.destNode, 'sea');
+          if (!rChk.ok) return { state, receipt: { status: 'need_clarification', summary: rChk.reason } };
+          order.routeMode = 'sea'; order.routeText = rChk.route; changeNotes.push('改走水路');
+        } else if (wantDetour) {
+          order.routeMode = 'land';
+          if (order.dueHour !== null) order.dueHour += 24;
+          order.budget.pendingAsk = null;
+          order.status = 'executing';
+          changeNotes.push('改走陆路绕行（预计晚到约一日）');
+        }
+      }
+      if (item.变更 && !changeNotes.length) {
+        changeNotes.push(clean(item.变更, 200));
+        order.objective = clean(item.变更, 360);
+      }
+      if (item.锁定 === true || ctx.manual === true) order.lockedByPlayer = true;
+      order.updatedHour = clk.totalHours;
+      order.report = formatLetter(order, `${order.title} · 已按新令调整`, changeNotes.join('；') || '前线已收到新的安排。', { time: clk.totalHours });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: `新令生效：${changeNotes.join('；') || order.objective}` });
+      markProcessed(store);
+      return {
+        state: saveStore(state, store),
+        receipt: { status: 'executed', orderId: order.id, budgetLimit: order.budget.limit, summary: order.report.summary }
+      };
+    }
+
+    // 6. Recall / Retreat Order (C1-03: NEVER teleports home — enters `returning` with real route/time!)
+    if (['撤回', '收兵', '召回', '撤离', 'recall', 'retreat'].includes(intent)) {
+      const targetHint = clean(item.目标 || item.战线 || item.对象 || item.人选 || '', 140);
+      const order = findOrder(store, targetHint, clean(item.战事 || '', 80));
+      if (!order) {
+        return { state, receipt: { status: 'need_clarification', summary: '未找到需要撤回的自有队伍（剧情盟军由对方自行指挥，不会误撤）。' } };
+      }
+
+      if (order.commsState === 'blocked' || item.无法送达 === true || item.失联 === true) {
+        order.commsState = 'blocked';
+        order.pendingRecall = { requestedHour: clk.totalHours, note: clean(item.依据 || rawText || '信使受阻，撤回命令待送达', 200) };
+        order.updatedHour = clk.totalHours;
+        order.report = formatLetter(order, `${order.title} · 撤令尚未送达`, '信使暂难穿过封锁，撤回命令已留存待送；队伍仍按旧底线行事，未瞬移返回，亦未确认伤亡。', { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: '联络受阻，撤回命令暂待送达。' });
+        markProcessed(store);
+        return {
+          state: saveStore(state, store),
+          receipt: { status: 'pending_comms', orderId: order.id, pendingRecall: true, summary: order.report.summary }
+        };
+      }
+
+      if (order.status === 'draft') {
+        order.status = 'cancelled';
+        order.updatedHour = clk.totalHours;
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: '尚未动身的安排已取消。' });
+        markProcessed(store);
+        return { state: saveStore(state, store), receipt: { status: 'executed', orderId: order.id, summary: `「${order.title}」尚未动身，已直接取消。` } };
+      }
+
+      // Compute realistic return hours (never 0 unless already on origin spot!)
+      const retH = Number.isSafeInteger(item.返程小时) && item.返程小时 > 0
+        ? item.返程小时
+        : (order.returnHours ?? (order.hours ? Math.max(4, Math.min(order.hours, Math.max(4, clk.totalHours - order.startHour))) : null));
+
+      order.status = 'returning';
+      order.inBattle = false;
+      order.dueHour = retH !== null ? clk.totalHours + retH : null;
+      order.etaKnown = retH !== null;
+      order.budget.pendingAsk = null;
+      if (order.siegeState) order.siegeState.active = false;
+      for (const u of order.units) {
+        u.returning += u.active;
+        u.active = 0;
+      }
+      const retreatAchieved = item.目标已达成 === true || /平民过桥|安全渡过|救出/.test(rawText);
+      const outcomeMsg = retreatAchieved
+        ? `既定目标已达成，队伍放弃原阵地踏上归途，预计返回${order.originNode?.name || '驻地'}${retH !== null ? `（约 ${retH} 游戏小时，归队后才可重派）` : '（尚无确切归期）'}。`
+        : `已收到撤回命令，队伍正脱离前线返回${order.originNode?.name || '驻地'}${retH !== null ? `（预计约 ${retH} 游戏小时，抵家交接后才释放人手）` : '（尚无确切归期）'}。`;
+      order.updatedHour = clk.totalHours;
+      order.report = formatLetter(order, `${order.title} · 正在返程`, outcomeMsg, { time: clk.totalHours });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: outcomeMsg });
+      markProcessed(store);
+      return {
+        state: saveStore(state, store),
+        receipt: { status: 'executed', orderId: order.id, achieved: retreatAchieved, returning: true, returnHours: retH, summary: outcomeMsg }
+      };
+    }
+
+    // 7. C1-01 + C1-02: Personal Intervention (Strict Distance Assessment + Real Native Combat Ready!)
+    if (['亲自处理', '亲自上阵', '亲自参战', '亲自交涉', '亲自前往', 'personal'].includes(intent)) {
+      const targetHint = clean(item.目标 || item.战线 || item.地点 || '', 140);
+      let order = findOrder(store, targetHint, clean(item.战事 || '', 80));
+      if (!order) {
+        const dest = resolvePlace(state, item.目的地 || item.地点 || targetHint || state.世界与场景?.当前地点);
+        const oid = makeId('leg', `solo:${floorKey}:${dest?.name || 'self'}`);
+        order = {
+          id: oid, campaign: clean(item.战事 || '', 80), title: clean(item.标题 || `${dest?.name || '前线'}·亲自处理`, 120),
+          kind: 'relief', status: 'executing', jobId: null, orgId: null, siteId: null, commander: '', stance: 'normal',
+          inBattle: false, roadBlocked: false, waitingReinforcements: false,
+          units: [], postHandoff: [], transportRef: null, dealingRef: null,
+          originNode: resolvePlace(state, state.世界与场景?.当前地点 || '深水城'), destNode: dest,
+          waypoints: [], lastKnownNode: dest, lastKnownTime: clk.totalHours, routeMode: 'land', routeText: '',
+          portalSiteId: null, startHour: clk.totalHours, hours: null, dueHour: null, returnHours: null, etaKnown: false,
+          commsState: 'open', pendingRecall: null,
+          hardRules: { leaveGuards: 0, noChase: false, avoidMain: false, noMagic: false, secret: false, rescueFirst: false, retreatRule: '', customRules: [] },
+          objective: clean(item.目标 || rawText || '亲自处理前线关键场面', 300),
+          budget: { source: { kind: 'personal' }, limit: 0, spent: 0, pendingAsk: null, receipts: [] },
+          personalIntervention: null, allies: [], tempControl: null,
+          siegeState: item.被围 === true ? { active: true, note: '外围封锁仍在' } : null,
+          supply: null, gearLoans: [], lootPending: [], report: null, lockedByPlayer: false,
+          createdHour: clk.totalHours, updatedHour: clk.totalHours, timeline: []
+        };
+        store.orders[oid] = order;
+      }
+
+      // Remote-comms explicit choice ("我暂时不去，通过传讯术指挥他们")
+      if (/传讯术|远程指挥|暂时不去/.test(String(item.前往方式 || rawText))) {
+        const hasSending = detectTeleportCapabilities(state).some(t => t.id === 'sending_spell');
+        const msg = hasSending
+          ? `你留在「${state.世界与场景?.当前地点 || '原地'}」，通过传讯术向「${order.title}」传达远程指令（主角未移动）。`
+          : `你留在原地改为远程指挥「${order.title}」（未掌握传讯术时由信使传递）。`;
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: msg });
+        order.updatedHour = clk.totalHours;
+        markProcessed(store);
+        return { state: saveStore(state, store), receipt: { status: 'executed', orderId: order.id, mode: 'remote_command', movedPlayer: false, summary: msg } };
+      }
+
+      const destTarget = frontTargetNode(order);
+      const travel = assessPlayerTravel(state, destTarget, { 前往方式: item.前往方式 || item.路线方式 || '', 路线方式: item.路线方式 || '' });
+
+      if (travel.tier === 'unreachable') {
+        return {
+          state,
+          receipt: {
+            status: 'blocked_travel',
+            orderId: order.id,
+            travel,
+            summary: travel.reason
+          }
+        };
+      }
+
+      const encTpl = pickEncounterTemplate(order, item.遭遇 || item.入口 || order.objective);
+      const lockId = makeId('pi', `${order.id}:${clk.totalHours}`);
+      const isHereNow = travel.onSite === true;
+      const piMode = isHereNow ? (item.交涉 === true ? 'negotiating' : 'in_combat') : 'traveling';
+
+      order.personalIntervention = {
+        active: true,
+        mode: piMode,
+        lockId,
+        encounterKey: encTpl.key,
+        encounterLabel: clean(item.遭遇 || encTpl.label, 100),
+        travelTier: travel.tier,
+        travelRoute: travel.route || '',
+        travelHours: travel.hours ?? null,
+        travelMethod: travel.fastMethod?.label || '常规行程',
+        arriveHour: (!isHereNow && travel.hours) ? clk.totalHours + travel.hours : null,
+        frontSnapshot: destTarget?.name || '',
+        snapshotHour: clk.totalHours,
+        combatSnapshotId: null,
+        pendingSettlement: false,
+        resolved: false
+      };
+      if (isHereNow && piMode === 'in_combat') order.inBattle = true;
+      order.updatedHour = clk.totalHours;
+
+      const msg = isHereNow
+        ? `你已身在「${destTarget?.name || '现场'}」，接手「${order.personalIntervention.encounterLabel}」关键遭遇；可展开交涉、潜入、施法，或直接启动本地战斗交锋。`
+        : `${travel.reason}（主角当前仍在「${state.世界与场景?.当前地点 || '原地'}」，待实际抵达后再介入现场。）`;
+
+      order.report = formatLetter(order, `${order.title} · ${isHereNow ? '已抵现场待战' : '动身赶赴前线'}`, msg, {
+        time: clk.totalHours,
+        options: isHereNow
+          ? [{ id: 'start_combat', label: '启动关键遭遇战斗', action: 'start_combat' }, { id: 'parley', label: '阵前交涉', action: 'parley' }]
+          : [{ id: 'remote_cmd', label: '改为远程指挥', action: 'remote' }]
+      });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: msg });
+      markProcessed(store);
+      return {
+        state: saveStore(state, store),
+        receipt: {
+          status: 'executed',
+          orderId: order.id,
+          lockId,
+          mode: piMode,
+          onSite: isHereNow,
+          movedPlayer: false, // NEVER teleports 世界与场景.当前地点 out of thin air!
+          travel,
+          encounterPayload: isHereNow ? buildKeyEncounterPayload(state, order, { encounterHint: item.遭遇 }) : null,
+          summary: msg
+        }
+      };
+    }
+
+    // 8. Request Ally Support (Scenario 14: Harpers intel / Lords' Alliance troops — separate contacts!)
+    if (['求援', '联络盟友', 'ally_request'].includes(intent)) {
+      const requests = Array.isArray(item.联络列表) ? item.联络列表 : [{ 势力: item.势力 || item.对象, 请求: item.请求 || item.目标 || rawText, 联系人: item.联系人 || '' }];
+      const order = findOrder(store, clean(item.目标 || item.战线 || '', 120)) || ensureSummaryOrder(state, store, clk, clean(item.战线 || '外部联络与求援', 100), 'custom');
+      const added = [];
+      for (const req of requests) {
+        const fac = clean(req.势力 || req.对象 || '', 60);
+        if (!fac) continue;
+        order.allies.push({
+          id: makeId('ally', `${order.id}:${fac}:${req.请求 || ''}`),
+          faction: fac, contact: clean(req.联系人 || '', 60), request: clean(req.请求 || '', 180),
+          status: 'inquired', reliability: 'unverified',
+          note: '已发出联络，待对方依立场与交情答复；回信不等于援军已到。'
+        });
+        added.push(fac);
+      }
+      order.updatedHour = clk.totalHours;
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: `分别联络 ${added.join('、')}（各自独立，不视作己方兵力）。` });
+      markProcessed(store);
+      return {
+        state: saveStore(state, store),
+        receipt: { status: 'executed', orderId: order.id, allies: added, summary: `已分别向 ${added.join('、')} 递话；各方回信与情报真伪独立核实，未到场前不计入己方兵力。` }
+      };
+    }
+
+    // 9. Parley / Ransom / Reparation Linked to P5-B Dealings (Scenario 15!)
+    if (['和谈', '交涉', '停战', '赎回', '赔偿', 'parley'].includes(intent)) {
+      const party = clean(item.对象 || item.敌方 || item.对方 || '对方代表', 80);
+      const condition = clean(item.条件 || item.条款 || rawText, 240);
+      const ransom = Number.isSafeInteger(item.赎金 ?? item.金额) && (item.赎金 ?? item.金额) > 0 ? (item.赎金 ?? item.金额) : null;
+      const order = findOrder(store, clean(item.目标 || item.战线 || party, 120)) || ensureSummaryOrder(state, store, clk, `${party}·和谈`, 'parley');
+      let nextState = clone(state);
+
+      if (root.BG3DealingsCore?.executeDealingAction) {
+        const dlRes = root.BG3DealingsCore.executeDealingAction(nextState, {
+          操作: item.对方已答应 === true ? '答应' : '附条件',
+          对象: party, location: order.destNode?.name || '',
+          类别: 'barter', 互换条款: condition + (ransom ? `（赎金/赔偿 ${ransom} 金）` : ''),
+          条款: condition, 原话: rawText, 依据: rawText || `战事和谈：${condition}`
+        }, { floorKey: floorKey + ':parley' });
+        nextState = dlRes.state;
+        if (dlRes.receipt?.entryId) order.dealingRef = dlRes.receipt.entryId;
+      }
+
+      order.parley = {
+        party, condition, ransom,
+        requireFirst: clean(item.先决条件 || '对方先履约', 120),
+        agreed: item.对方已答应 === true,
+        theirPartDone: item.对方已履约 === true,
+        myPartDone: item.己方已履约 === true
+      };
+      order.status = 'awaiting';
+      order.updatedHour = clk.totalHours;
+      order.report = formatLetter(
+        order,
+        `${order.title} · 正在谈条件`,
+        `与「${party}」商定：${condition}${ransom ? `（涉款 ${ransom} 金，已记入往来手札）` : ''}。${order.parley.theirPartDone ? '对方已履约，可办理交割。' : '对方尚未履约，未提前放货或付款。'}`,
+        { time: clk.totalHours, pendingQuestion: order.parley.theirPartDone ? '是否办理我方交割？' : `等待${party}先履约` }
+      );
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: order.report.summary });
+      const stNext = getStore(nextState); stNext.orders[order.id] = order; markProcessed(stNext);
+      return {
+        state: saveStore(nextState, stNext),
+        receipt: { status: 'executed', orderId: order.id, dealingId: order.dealingRef, cargoDelivered: false, summary: order.report.summary }
+      };
+    }
+
+    // 10. Governance Control Status Update (C1-08: 7-level control hierarchy, NEVER auto-grants deeds!)
+    if (['控制权更新', '受封领地', '交还控制', 'control_update'].includes(intent)) {
+      const targetHint = clean(item.目标 || item.战线 || '', 140);
+      const order = findOrder(store, targetHint, clean(item.战事 || '', 80));
+      const level = CONTROL_LEVELS[item.层级] ? item.层级 : 'temp_control';
+      const place = clean(item.地点 || order?.destNode?.name || '', 100);
+      if (order) {
+        order.tempControl = intent === '交还控制'
+          ? { active: false, level: 'released', place, basis: clean(item.依据 || '战后已交还当地控制权', 160) }
+          : { active: true, level, label: CONTROL_LEVELS[level].label, place, basis: clean(item.依据 || rawText || CONTROL_LEVELS[level].label, 160), grantsDeed: CONTROL_LEVELS[level].grantsDeed, grantsTax: CONTROL_LEVELS[level].grantsTax };
+        order.updatedHour = clk.totalHours;
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: intent === '交还控制' ? `已将「${place}」控制权交还当地。` : `「${place}」当前状态：${CONTROL_LEVELS[level].label}（${CONTROL_LEVELS[level].grantsDeed ? '含正式产权' : '不含地契产权'}）。` });
+        markProcessed(store);
+        return {
+          state: saveStore(state, store),
+          receipt: { status: 'executed', orderId: order.id, controlLevel: level, grantsDeed: CONTROL_LEVELS[level].grantsDeed, grantsTax: CONTROL_LEVELS[level].grantsTax, summary: order.timeline.at(-1).text }
+        };
+      }
+      return { state, receipt: { status: 'need_clarification', summary: '请说明要更新哪一处战事的控制状态。' } };
+    }
+
+    // 11. Military Reports, Payment Receipts, Casualties, Post-War Handover & Retroactive Logging
+    if (actionType === '军情回报' || ['回报', '受阻', '超支请示', '付讫', '交货', '战报', '伤病', '失联', '疗愈归队', '亲自战果', '盟军回信', '跨界受阻', '入口重开', '补记结果', '交接', '结案', 'report', 'close'].includes(intent)) {
+      const targetHint = clean(item.目标 || item.战线 || item.对象 || '', 140);
+      const order = findOrder(store, targetHint, clean(item.战事 || '', 80));
+      if (!order) {
+        return { state, receipt: { status: 'narrative_only', summary: '未找到对应军务记录，已仅作剧情叙事处理，未改动账目与编制。' } };
+      }
+      let nextState = clone(state);
+      const sub = clean(item.子类型 || item.阶段 || intent, 32);
+
+      if (item.位置 || item.来报地点) {
+        order.lastKnownNode = resolvePlace(nextState, item.位置 || item.来报地点);
+        order.lastKnownTime = clk.totalHours;
+        syncPersonalPosition(nextState, order, clk);
+      }
+
+      // 11a. Over-budget Ask
+      if (sub === '超支请示' || (Number.isSafeInteger(item.请求金额) && item.请求金额 > (order.budget.limit - order.budget.spent))) {
+        const reqAmt = Number.isSafeInteger(item.请求金额) ? item.请求金额 : Number(item.金额 || 0);
+        const remLimit = Math.max(0, order.budget.limit - order.budget.spent);
+        const diff = Math.max(1, reqAmt - remLimit);
+        const askId = makeId('ask', `${order.id}:${reqAmt}:${clk.totalHours}`);
+        order.budget.pendingAsk = {
+          id: askId, amount: reqAmt, difference: diff,
+          reason: clean(item.事实 || item.原因 || rawText || `前线需要额外支出 ${reqAmt} 金`, 200),
+          requestedHour: clk.totalHours
+        };
+        order.status = 'awaiting';
+        order.updatedHour = clk.totalHours;
+        order.report = formatLetter(
+          order,
+          `${order.title} · 前线急信`,
+          `${order.budget.pendingAsk.reason} 这笔开支比原定限额多出 ${diff} 金，尚未付款，请示您的决定。`,
+          {
+            time: clk.totalHours,
+            pendingQuestion: `是否准许追加 ${diff} 金？`,
+            options: [
+              { id: 'approve_diff', label: `准加 ${diff} 金`, action: 'approve' },
+              { id: 'detour', label: '改走陆路', action: 'detour' }
+            ]
+          }
+        );
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: `前线来信请示：需 ${reqAmt} 金（多出 ${diff} 金），未扣款候批。` });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'awaiting_approval', orderId: order.id, askId, difference: diff, summary: order.report.summary } };
+      }
+
+      // 11b. Actual Payment with Receipt (Deduped!)
+      if (sub === '付讫' || sub === '实付' || (Number.isSafeInteger(item.实付) && item.实付 > 0)) {
+        const payAmt = Number.isSafeInteger(item.实付) ? item.实付 : Number(item.金额 || 0);
+        const rcptText = clean(item.收据 || item.依据 || item.事实 || rawText || `${payAmt}金开支`, 120);
+        const rcptId = clean(item.收据编号 || '', 64) || makeId('rcpt', `${order.id}:${payAmt}:${rcptText}`);
+        if (order.budget.receipts.some(r => r.id === rcptId || (r.amount === payAmt && r.note === rcptText))) {
+          return { state, receipt: { status: 'deduped', orderId: order.id, skippedDuplicate: true, summary: '这张收条已入过账，复述不再重扣。' } };
+        }
+        if (order.budget.spent + payAmt > order.budget.limit) {
+          const diff = (order.budget.spent + payAmt) - order.budget.limit;
+          return { state, receipt: { status: 'blocked_auth', orderId: order.id, summary: `实付 ${payAmt} 金超出当前授权上限 ${order.budget.limit} 金（差 ${diff} 金），未扣款；请先批准追加。` } };
+        }
+        const dr = debitRealFunds(nextState, order.budget.source, payAmt, `${order.title}：${rcptText}`, rcptId);
+        if (!dr.ok) return { state, receipt: { status: 'blocked_funds', summary: dr.reason } };
+        nextState = dr.state;
+        order.budget.spent += payAmt;
+        order.budget.receipts.push({ id: rcptId, amount: payAmt, day: clk.day, note: rcptText });
+        order.budget.pendingAsk = null;
+        order.updatedHour = clk.totalHours;
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: `凭收条记账 ${payAmt} 金（${rcptText}；已支 ${order.budget.spent}/${order.budget.limit} 金）。` });
+        if (sub === '付讫' || sub === '实付') {
+          const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+          return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, paid: payAmt, totalSpent: order.budget.spent, summary: `已凭收条记入开支 ${payAmt} 金。` } };
+        }
+      }
+
+      // 11c. Cargo Delivery / Parley Handover
+      if (sub === '交货' || sub === '交割' || item.已交货 === true) {
+        if (order.cargoDelivered === true) {
+          return { state, receipt: { status: 'deduped', orderId: order.id, skippedDuplicate: true, summary: '原货单已交割一次，未重复扣货。' } };
+        }
+        if (order.parley && !order.parley.theirPartDone && item.对方已履约 !== true && item.强制交付 !== true) {
+          return { state, receipt: { status: 'blocked_condition', orderId: order.id, summary: `对方尚未先履行「${order.parley.requireFirst}」，暂未交货。` } };
+        }
+        order.cargoDelivered = true;
+        if (order.parley) {
+          order.parley.myPartDone = true;
+          if (item.对方已履约 === true) order.parley.theirPartDone = true;
+        }
+        if (Number.isSafeInteger(item.应收未付) && item.应收未付 > 0 && root.BG3DealingsCore?.upsertManual) {
+          const dl = root.BG3DealingsCore.upsertManual(nextState, {
+            party: clean(item.买方 || item.商队 || order.destNode?.name || '委托方', 80),
+            location: order.destNode?.name || '',
+            status: 'partial',
+            summary: `${order.title}已交货，尚欠酬金/货款 ${item.应收未付} 金`,
+            nextWait: `待收 ${item.应收未付} 金`
+          });
+          nextState = dl.state;
+          order.dealingRef = dl.entry?.id || order.dealingRef;
+        }
+        if (item.原地留驻 === true) {
+          order.status = 'stationed'; order.dueHour = null;
+        } else if (order.units.some(u => u.active > 0)) {
+          order.status = 'returning';
+          for (const u of order.units) { u.returning += u.active; u.active = 0; }
+          order.dueHour = order.returnHours ? clk.totalHours + order.returnHours : null;
+          order.etaKnown = Boolean(order.returnHours);
+        }
+        order.updatedHour = clk.totalHours;
+        order.report = formatLetter(order, `${order.title} · 货已交妥`, clean(item.事实 || '货物已如数交付，队伍现正启程返回驻地，抵家后再释放人手。', 260), { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: order.report.summary });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, cargoDelivered: true, statusAfter: order.status, summary: order.report.summary } };
+      }
+
+      // 11d. Narrative Personal Encounter Result (when not using BG3LocalCombatHost directly)
+      if (sub === '亲自战果' || item.亲自结果) {
+        if (!order.personalIntervention || order.personalIntervention.resolved) {
+          return { state, receipt: { status: 'deduped', orderId: order.id, skippedDuplicate: true, summary: '本次亲自介入结果已回交原战事，未重复结算。' } };
+        }
+        order.personalIntervention.resolved = true;
+        order.personalIntervention.active = false;
+        order.inBattle = false;
+        if ((item.已送达 === true || item.已交货 === true) && !order.cargoDelivered) order.cargoDelivered = true;
+        if (item.解围完成 === true && order.siegeState) order.siegeState.active = false;
+        order.updatedHour = clk.totalHours;
+        order.report = formatLetter(order, `${order.title} · 阵前遇敌已结`, clean(item.事实 || item.亲自结果 || '亲自接手的关键遭遇已有定论，战果已回交同一战事。', 260), { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: order.report.summary });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, siegeStillActive: Boolean(order.siegeState?.active), summary: order.report.summary } };
+      }
+
+      // 11e. Casualties / Wounded / Caretaker / Missing / Captured (Mutually Exclusive!)
+      if (sub === '伤病' || sub === '伤亡' || sub === '失联' || item.伤员人数 !== undefined || item.返程人数 !== undefined) {
+        const u = order.units[0];
+        if (!u) return { state, receipt: { status: 'narrative_only', summary: '此条无己方普通兵力编制。' } };
+        const w = nonNeg(item.伤员人数), c = nonNeg(item.陪护人数 ?? item.照护人数), m = nonNeg(item.失联人数), cap = nonNeg(item.被俘人数), d = nonNeg(item.阵亡人数);
+        const ret = Number.isSafeInteger(item.返程人数) ? nonNeg(item.返程人数) : Math.max(0, u.total - w - c - m - cap - d - u.returned);
+        if (w + c + m + cap + d + ret + u.returned !== u.total) {
+          return { state, receipt: { status: 'blocked_math', summary: `人员分类合计与总人数 ${u.total} 不符，未写入（各去向必须互斥）。` } };
+        }
+        u.active = 0; u.returning = ret; u.wounded = w; u.caring = c; u.missing = m; u.captured = cap; u.dead = d;
+        order.inBattle = false;
+        order.status = ret > 0 ? 'returning' : (w + c + m + cap > 0 ? 'awaiting' : 'closed');
+        order.dueHour = ret > 0 ? (clk.totalHours + (Number.isSafeInteger(item.返程小时) ? item.返程小时 : 12)) : null;
+        order.etaKnown = ret > 0;
+        order.updatedHour = clk.totalHours;
+        const parts = [];
+        if (ret > 0) parts.push(`${ret} 人正在返程`);
+        if (w > 0) parts.push(`${w} 人负伤疗养`);
+        if (c > 0) parts.push(`${c} 人留守照护`);
+        if (m > 0) parts.push(`${m} 人失联待查`);
+        if (cap > 0) parts.push(`${cap} 人被俘`);
+        if (d > 0) parts.push(`${d} 人阵亡`);
+        const body = `${clean(item.事实 || '前线送回人员清点来信', 180)}。全队 ${u.total} 人中：${parts.join('，')}。`;
+        order.report = formatLetter(order, `${order.title} · 人员清点急信`, body, { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: body });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, breakdown: { total: u.total, returning: ret, wounded: w, caring: c, missing: m, captured: cap, dead: d }, summary: body } };
+      }
+
+      // 11f. Healed / Relieved / Rescued (Modifies original record, NEVER creates a duplicate member!)
+      if (sub === '疗愈归队' || sub === '归队' || sub === '生还归队') {
+        const u = order.units[0];
+        if (!u) return { state, receipt: { status: 'narrative_only', summary: '无对应编制。' } };
+        const healW = Math.min(u.wounded, Number.isSafeInteger(item.康复人数) ? item.康复人数 : u.wounded);
+        const relC = Math.min(u.caring, Number.isSafeInteger(item.换班人数) ? item.换班人数 : u.caring);
+        const foundM = Math.min(u.missing, Number.isSafeInteger(item.找回人数) ? item.找回人数 : 0);
+        const freedCap = Math.min(u.captured, Number.isSafeInteger(item.获释人数) ? item.获释人数 : 0);
+        u.wounded -= healW; u.caring -= relC; u.missing -= foundM; u.captured -= freedCap;
+        u.returned += (healW + relC + foundM + freedCap);
+        const stillOut = u.active + u.returning + u.wounded + u.caring + u.missing + u.captured;
+        if (stillOut === 0) order.status = 'closed';
+        order.updatedHour = clk.totalHours;
+        const msg = `${healW + relC + foundM + freedCap} 人已康复/归队，重返可调名册（累计已归 ${u.returned}/${u.total}）。`;
+        order.report = formatLetter(order, `${order.title} · 人员归队`, msg, { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: msg });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, restored: healW + relC + foundM + freedCap, summary: msg } };
+      }
+
+      // 11g. Half-Plane Portal Closed / Reopened
+      if (sub === '跨界受阻' || sub === '入口关闭' || sub === '入口重开') {
+        const isClosed = sub !== '入口重开';
+        if (isClosed) {
+          const crossed = nonNeg(item.已通过人数);
+          const u = order.units[0];
+          if (u) {
+            order.planarSplit = {
+              paused: true,
+              crossedCount: Math.min(u.total, crossed),
+              unCrossedCount: Math.max(0, u.total - Math.min(u.total, crossed)),
+              note: clean(item.事实 || '半位面入口暂闭，两处人员与装备各自保留，不瞬移不复制。', 200)
+            };
+          }
+          order.status = 'awaiting';
+        } else if (order.planarSplit) {
+          order.planarSplit.paused = false;
+          order.status = 'executing';
+        }
+        order.updatedHour = clk.totalHours;
+        const msg = isClosed
+          ? `半位面入口骤然关闭：已穿过的 ${order.planarSplit?.crossedCount ?? 0} 人与未穿过的 ${order.planarSplit?.unCrossedCount ?? 0} 人各自留守原处，装备完整保留。`
+          : '半位面入口重新打通，两边队伍已恢复联系并按现状接续。';
+        order.report = formatLetter(order, `${order.title} · ${isClosed ? '跨界通道暂闭' : '跨界通道重开'}`, msg, { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: msg });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, planarSplit: order.planarSplit, summary: msg } };
+      }
+
+      // 11h. Ally Reply
+      if (sub === '盟军回信') {
+        const fac = clean(item.势力 || item.对象 || '', 60);
+        const ally = order.allies.find(a => a.faction === fac || a.faction.includes(fac));
+        if (ally) {
+          ally.status = item.已到场 === true ? 'arrived' : (item.拒绝 === true ? 'declined' : (item.附条件 === true ? 'conditional' : 'promised'));
+          ally.reliability = clean(item.可信度 || 'reported', 32);
+          ally.note = clean(item.事实 || rawText || '对方已回信', 200);
+        }
+        order.updatedHour = clk.totalHours;
+        const msg = `${fac || '盟方'}送来回信：${ally?.note || rawText}${ally?.status === 'promised' ? '（仅表明答应，人马尚未抵达）' : ''}。`;
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: msg });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, allyStatus: ally?.status || 'promised', summary: msg } };
+      }
+
+      // 11i. C1-03: Retroactive Result Log / Arrival Handover (NEVER teleports distant executing troops unless explicit 补记已归!)
+      if (sub === '补记结果' || sub === '结案' || sub === '交接' || sub === 'close' || item.全部返回 === true) {
+        const isRetroactive = sub === '补记结果' || item.补记已归 === true || item.全部返回 === true;
+        // Guard: if troops are still far away `executing` and caller didn't explicitly mark retroactive story arrival, recall them into `returning` instead of teleporting!
+        if (order.status === 'executing' && !isRetroactive) {
+          return executeMilitaryAction(state, { ...item, 动作: '军务安排', 意图: '撤回', 目标: order.id }, ctx);
+        }
+
+        const outcomeType = clean(item.流向 || 'return_all', 32);
+        if (outcomeType === 'stay' || item.留驻当地 === true) {
+          order.status = 'stationed';
+          order.dueHour = null;
+          order.tempControl = { active: true, level: 'military_garrison', label: '军事驻扎', place: order.destNode?.name || '', basis: clean(item.事实 || '留驻当地执勤', 160), grantsDeed: false, grantsTax: false };
+        } else {
+          for (const u of order.units) {
+            u.returned += (u.active + u.returning);
+            u.active = 0; u.returning = 0;
+          }
+          const stillHeld = order.units.reduce((n, u) => n + u.wounded + u.caring + u.missing + u.captured, 0);
+          order.status = stillHeld > 0 ? 'awaiting' : 'closed';
+          order.dueHour = null;
+        }
+        order.inBattle = false;
+        order.budget.pendingAsk = null;
+        if (order.siegeState && item.解围完成 === true) order.siegeState.active = false;
+        if (item.临时驻守地点) {
+          order.tempControl = { active: true, level: 'temp_control', label: '临时控制', place: clean(item.临时驻守地点, 100), basis: clean(item.事实 || '临时驻守，不含地契与税权', 160), grantsDeed: false, grantsTax: false };
+        }
+        // Optional post-war memory (grounded in real story — ZERO reputation meter!)
+        if (item.后续影响 || item.人物记忆) {
+          const stM = getStore(nextState);
+          stM.memories.push({ day: clk.day, place: order.destNode?.name || '', note: clean(item.后续影响 || item.人物记忆, 200) });
+          nextState = saveStore(nextState, stM);
+        }
+
+        order.updatedHour = clk.totalHours;
+        const unused = Math.max(0, order.budget.limit - order.budget.spent);
+        const body = clean(item.事实 || (order.status === 'stationed'
+          ? `队伍已在${order.destNode?.name || '当地'}扎营留驻（人手仍在岗）。`
+          : `队伍已完成返程交接；本次实支 ${order.budget.spent} 金，未用预留 ${unused} 金已自动释放。`), 260);
+        order.report = formatLetter(order, `${order.title} · ${order.status === 'closed' ? '已经结案' : order.status === 'stationed' ? '留驻当地' : '部分归队'}`, body, { time: clk.totalHours });
+        order.timeline.push({ time: clk.totalHours, day: clk.day, text: body });
+        const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+        return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, statusAfter: order.status, unusedReleased: unused, summary: body } };
+      }
+
+      // Generic field letter
+      order.updatedHour = clk.totalHours;
+      order.report = formatLetter(order, `${order.title} · 前线来信`, clean(item.事实 || rawText || '前线送回最新简报。', 280), {
+        time: clk.totalHours, pendingQuestion: clean(item.待决问题 || '', 140)
+      });
+      order.timeline.push({ time: clk.totalHours, day: clk.day, text: order.report.summary });
+      const stN = getStore(nextState); stN.orders[order.id] = order; markProcessed(stN);
+      return { state: saveStore(nextState, stN), receipt: { status: 'executed', orderId: order.id, summary: order.report.summary } };
+    }
+
+    return { state, receipt: { status: 'ignored', summary: '未识别的军务指令，原状保留。' } };
+  }
+
+  function ensureSummaryOrder(state, store, clk, title, kind) {
+    const id = makeId('leg', `${title}:${clk.totalHours}`);
+    const order = {
+      id, campaign: '', title, kind, status: 'awaiting', jobId: null, orgId: null, siteId: null,
+      commander: '', stance: 'normal', inBattle: false, roadBlocked: false, waitingReinforcements: false,
+      units: [], postHandoff: [], transportRef: null, dealingRef: null,
+      originNode: resolvePlace(state, state.世界与场景?.当前地点 || '深水城'), destNode: null,
+      waypoints: [], lastKnownNode: null, lastKnownTime: clk.totalHours, routeMode: 'land', routeText: '',
+      portalSiteId: null, startHour: clk.totalHours, hours: null, dueHour: null, returnHours: null, etaKnown: false,
+      commsState: 'open', pendingRecall: null,
+      hardRules: { leaveGuards: 0, noChase: false, avoidMain: false, noMagic: false, secret: false, rescueFirst: false, retreatRule: '', customRules: [] },
+      objective: title, budget: { source: { kind: 'personal' }, limit: 0, spent: 0, pendingAsk: null, receipts: [] },
+      personalIntervention: null, allies: [], tempControl: null, siegeState: null, supply: null,
+      gearLoans: [], lootPending: [], report: null, lockedByPlayer: false,
+      createdHour: clk.totalHours, updatedHour: clk.totalHours, timeline: []
+    };
+    store.orders[id] = order;
+    return order;
+  }
+
+  // =========================================================================
+  // C1-04: Battle-Safe Unified Clock Tick (NEVER Skips Active Battles/Sieges/Blocked Ops!)
+  // =========================================================================
+  function isHeldByCriticalEvent(o, state) {
+    if (state?.当前遭遇?.战斗中) return 'battle_active';
+    if (o.inBattle) return 'in_battle';
+    if (o.siegeState?.active) return 'siege_active';
+    if (o.personalIntervention?.active && !o.personalIntervention.resolved) return 'personal_intervention';
+    if (o.budget?.pendingAsk) return 'pending_decision';
+    if (o.parley && !o.parley.theirPartDone) return 'parley_active';
+    if (o.waitingReinforcements) return 'waiting_reinforcements';
+    if (o.roadBlocked) return 'road_blocked';
+    if (o.commsState === 'blocked' || o.pendingRecall) return 'comms_blocked';
+    if (o.planarSplit?.paused) return 'planar_paused';
+    if (o.routeMode === 'sea' && (state?.世界与场景?.封港 || state?.拓展?.深水城手札?.portClosed)) return 'port_closed';
+    return '';
+  }
+
+  function tick(state) {
+    if (!hasStore(state)) return { state, events: [], held: [] };
+    // Never advance military auto-resolution while native combat is live!
+    if (state?.当前遭遇?.战斗中) return { state, events: [], held: [{ reason: 'battle_active' }] };
+
+    const clk = currentClock(state);
+    const store = getStore(state);
+    let changed = false;
+    const events = [];
+    const held = [];
+
+    for (const o of Object.values(store.orders)) {
+      if (!LIVE_STATUS.has(o.status)) continue;
+
+      // Dynamic planar portal check (Scenario 20!)
+      if (o.portalSiteId && !isPlanarPortalOpen(state, o.portalSiteId)) {
+        if (!o.planarSplit?.paused) {
+          o.planarSplit = o.planarSplit || { paused: true, crossedCount: 0, unCrossedCount: o.units.reduce((n, u) => n + u.active, 0), note: '半位面入口暂闭，两边人员与装备各自保留。' };
+          o.planarSplit.paused = true;
+          o.status = 'awaiting';
+          o.updatedHour = clk.totalHours;
+          events.push(`${o.title}：半位面入口暂闭，跨界行动已暂停。`);
+          changed = true;
+        }
+        held.push({ orderId: o.id, reason: 'planar_paused' });
+        continue;
+      }
+
+      // P5-C.2 Real-Position Arrival Sync (NEVER lets ETA replace real arrival; downgrades if detoured/front shifted!)
+      if (o.personalIntervention?.active && !o.personalIntervention.resolved) {
+        if (syncPersonalPosition(state, o, clk)) {
+          changed = true;
+          events.push(o.report?.summary || `${o.title}：主角行程状态已按真实位置同步。`);
+        }
+        held.push({ orderId: o.id, reason: o.personalIntervention.mode === 'in_combat' ? 'personal_arrived' : 'personal_traveling' });
+        continue;
+      }
+
+      // Critical Event Guard: NEVER auto-finish or auto-return during battle/siege/parley/block/wait!
+      const holdReason = isHeldByCriticalEvent(o, state);
+      if (holdReason) {
+        held.push({ orderId: o.id, reason: holdReason });
+        continue;
+      }
+
+      if (o.dueHour === null || clk.totalHours < o.dueHour) continue;
+
+      if (o.status === 'executing') {
+        o.lastKnownNode = o.destNode || o.lastKnownNode;
+        o.lastKnownTime = o.dueHour;
+        if (o.kind === 'patrol' || o.kind === 'escort') {
+          for (const u of o.units) { u.returning += u.active; u.active = 0; }
+          o.status = 'returning';
+          o.dueHour = o.returnHours ? o.dueHour + o.returnHours : null;
+          o.etaKnown = Boolean(o.returnHours);
+          o.updatedHour = clk.totalHours;
+          const m = `${o.title}：一路平安抵达${o.destNode?.name || '目的地'}，现已动身返程。`;
+          o.timeline.push({ time: clk.totalHours, day: clk.day, text: m });
+          o.report = formatLetter(o, `${o.title} · 平安返程`, m, { time: clk.totalHours });
+          events.push(m);
+          changed = true;
+        } else if (o.kind === 'garrison') {
+          o.status = 'stationed'; o.dueHour = null; o.updatedHour = clk.totalHours;
+          const m = `${o.title}：已抵达${o.destNode?.name || '指定地点'}扎营值守。`;
+          o.timeline.push({ time: clk.totalHours, day: clk.day, text: m });
+          events.push(m);
+          changed = true;
+        } else {
+          o.status = 'awaiting'; o.dueHour = null; o.updatedHour = clk.totalHours;
+          const m = `${o.title}：已抵达${o.destNode?.name || '目标区域'}，静候您的下一步指示。`;
+          o.timeline.push({ time: clk.totalHours, day: clk.day, text: m });
+          o.report = formatLetter(o, `${o.title} · 抵境请示`, m, { time: clk.totalHours });
+          events.push(m);
+          changed = true;
+        }
+      }
+
+      if (o.status === 'returning' && o.dueHour !== null && clk.totalHours >= o.dueHour) {
+        let retTotal = 0;
+        for (const u of o.units) { retTotal += u.returning; u.returned += u.returning; u.returning = 0; }
+        const stillOut = o.units.reduce((n, u) => n + u.active + u.wounded + u.caring + u.missing + u.captured, 0);
+        o.lastKnownNode = o.originNode || o.lastKnownNode;
+        o.lastKnownTime = o.dueHour;
+        o.status = stillOut > 0 ? 'awaiting' : 'closed';
+        o.dueHour = null;
+        o.updatedHour = clk.totalHours;
+        const unused = Math.max(0, o.budget.limit - o.budget.spent);
+        const m = stillOut > 0
+          ? `${o.title}：${retTotal} 人已安全返抵驻地，尚有 ${stillOut} 人在疗伤、照护或待查。`
+          : `${o.title}：${retTotal} 人已平安返营交接完毕（实支 ${o.budget.spent} 金，未用预留 ${unused} 金已释放）。`;
+        o.timeline.push({ time: clk.totalHours, day: clk.day, text: m });
+        o.report = formatLetter(o, `${o.title} · ${o.status === 'closed' ? '平安归营' : '部分归队'}`, m, { time: clk.totalHours });
+        events.push(m);
+        changed = true;
+      }
+    }
+
+    if (!changed) return { state, events: [], held };
+    return { state: saveStore(state, store), events, held };
+  }
+
+  function orderRef(o) { return o; }
+
+  // =========================================================================
+  // C1-16: Selective On-Demand Context Projector (0 chars on chitchat / idle!)
+  // =========================================================================
+  function buildLegionContext(state, playerMessage = '') {
+    const msg = String(playerMessage || '');
+    const hasMilitary = hasStore(state);
+    const store = hasMilitary ? getStore(state) : null;
+    const liveOrders = store ? Object.values(store.orders).filter(o => LIVE_STATUS.has(o.status) || o.budget?.pendingAsk || o.personalIntervention?.active) : [];
+    const milKeywords = /军团|骑士团|出兵|派人|护送|守仓|守桥|绕路|撤回|收兵|军报|战事|围城|解围|封锁|和谈|求援|伤员|照旧|亲自去|亲自处理|渡船|收条|兵力|能抽多少人|副官|北境|防线|难民|援军/u;
+    const mentioned = milKeywords.test(msg) || liveOrders.some(o => msg.includes(o.title) || (o.campaign && msg.includes(o.campaign)) || (o.destNode?.name && msg.includes(o.destNode.name)) || o.units.some(u => msg.includes(u.name)));
+
+    if (!mentioned && !liveOrders.some(o => o.budget?.pendingAsk || o.personalIntervention?.active)) {
+      return '';
+    }
+
+    const lines = [];
+    if (liveOrders.length) {
+      lines.push('【当前军务实况（以程序实数为准，严禁凭空改账、瞬移主角或跳过未决战事）】');
+      for (const o of liveOrders.slice(0, 5)) {
+        const uSum = o.units.map(u => {
+          const st = [];
+          if (u.active) st.push(`在途${u.active}`);
+          if (u.returning) st.push(`返程${u.returning}`);
+          if (u.wounded) st.push(`疗伤${u.wounded}`);
+          if (u.caring) st.push(`照护${u.caring}`);
+          if (u.missing) st.push(`失联${u.missing}`);
+          if (u.captured) st.push(`被俘${u.captured}`);
+          return `${u.name}(${st.join('/') || '已归' + u.returned})`;
+        }).join('、') || '主角亲自处理';
+        const locTxt = o.commsState === 'blocked'
+          ? `联络受阻·上次来报在${o.lastKnownNode?.name || '途中'}`
+          : (o.lastKnownNode?.name || o.originNode?.name || '');
+        const piTxt = o.personalIntervention?.active
+          ? (o.personalIntervention.mode === 'traveling' ? `｜主角赶赴中(${o.personalIntervention.travelRoute})` : `｜主角在场待战(${o.personalIntervention.encounterLabel})`)
+          : '';
+        const askTxt = o.budget?.pendingAsk ? `｜待批追加${o.budget.pendingAsk.difference}金` : '';
+        const rules = [
+          o.commander ? `统领:${o.commander}` : '',
+          o.hardRules?.noChase ? '不追击' : '',
+          o.hardRules?.avoidMain ? '避战主力' : '',
+          o.hardRules?.leaveGuards ? `留守${o.hardRules.leaveGuards}` : '',
+          o.lockedByPlayer ? '玩家已手改锁定' : ''
+        ].filter(Boolean).join('·');
+        lines.push(`- ${o.campaign ? `[${o.campaign}]` : ''}${o.title}[${STATUS_LABELS[o.status] || o.status}]：${uSum} → ${o.destNode?.name || o.objective}｜位置:${locTxt}｜经费${o.budget.spent}/${o.budget.limit}金${askTxt}${piTxt}${rules ? '｜' + rules : ''}`);
+      }
+    }
+
+    if (milKeywords.test(msg)) {
+      const forces = inspectForces(state);
+      if (forces.length) {
+        const fSummary = forces.slice(0, 5).map(u => `${u.name}(共${u.total}/当班${u.onDuty}/在外${u.away}/可调${u.available})`).join('；');
+        lines.push(`【现役可调兵力】${fSummary}`);
+      }
+    }
+
+    return lines.join('\n').slice(0, 760);
+  }
+
+  // =========================================================================
+  // C1-09: 9-Map Atlas Projection (Known Info ONLY — ZERO Enemy Omniscience!)
+  // =========================================================================
+  function atlasSummary(state) {
+    const orders = hasStore(state) ? Object.values(getStore(state).orders).filter(o => LIVE_STATUS.has(o.status) || o.budget?.pendingAsk) : [];
+    const garrisons = [];
+    const posts = state?.拓展?.个人势力?.military?.posts ?? {};
+    const sites = state?.拓展?.个人据点?.sites ?? {};
+    for (const p of Object.values(posts)) {
+      if (!O(p) || p.status !== 'active') continue;
+      const s = sites[p.site_id];
+      const cnt = (p.current ?? []).reduce((n, x) => n + (x.count || 0), 0);
+      if (s && cnt > 0) garrisons.push({ siteId: s.id, siteName: s.name, location: s.location, postName: p.name, count: cnt });
+    }
+    return {
+      orders: orders.map(o => ({
+        id: o.id, campaign: o.campaign || '', title: o.title, status: o.status,
+        statusLabel: o.budget?.pendingAsk ? '等待回信' : (STATUS_LABELS[o.status] || o.status),
+        origin: o.originNode ? { map: o.originNode.map, id: o.originNode.id, name: o.originNode.name, x: o.originNode.x ?? null, y: o.originNode.y ?? null } : null,
+        dest: o.destNode ? { map: o.destNode.map, id: o.destNode.id, name: o.destNode.name, x: o.destNode.x ?? null, y: o.destNode.y ?? null } : null,
+        waypoints: (o.waypoints || []).map(w => ({ map: w.map, id: w.id, name: w.name })),
+        lastKnown: o.lastKnownNode ? { map: o.lastKnownNode.map, id: o.lastKnownNode.id, name: o.lastKnownNode.name, x: o.lastKnownNode.x ?? null, y: o.lastKnownNode.y ?? null } : null,
+        commsBlocked: o.commsState === 'blocked',
+        hasRouteBasis: Boolean(o.routeText && o.originNode && o.destNode && o.commsState !== 'blocked'),
+        routeText: o.routeText || '',
+        unitSummary: o.units.map(u => `${u.name}×${u.total}`).join('、') || '亲自处理',
+        allies: (o.allies || []).map(a => ({ faction: a.faction, status: a.status })),
+        summary: o.report?.summary || o.objective
+      })),
+      garrisons
+    };
+  }
+
+  const api = Object.freeze({
+    NS,
+    KIND_LABELS,
+    STATUS_LABELS,
+    CONTROL_LEVELS,
+    ENCOUNTER_TEMPLATES,
+    MYTHIC_PATHS,
+    MAP_ANCHORS,
+    emptyStore,
+    hasStore,
+    getStore,
+    saveStore,
+    validateStore,
+    authorizeHost,
+    resolvePlace,
+    frontTargetNode,
+    estimateRoute,
+    detectTeleportCapabilities,
+    assessPlayerTravel,
+    inspectMythicState,
+    inspectForces,
+    occupiedExtra,
+    reservedFunds,
+    buildKeyEncounterPayload,
+    bindCombatSnapshot,
+    consumeCombatOutcome,
+    executeMilitaryAction,
+    tick,
+    buildLegionContext,
+    atlasSummary
+  });
+
+  root.BG3LegionCore = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(globalThis);
+
 
 /* 《剑湾手札》深水城精细化共享核心 (BG3WaterdeepCore) — WD0/WD1/WD2/WD3
  * 统一地名别名词典、45处重点场所索引、776条地图点位分级与冲突消歧、城市熟人/订购/寄存/自建地点记忆、
@@ -16199,7 +18811,7 @@ function bg3FaerunRenderModeGate(target,d,c){const box=make('section');box.id='f
     ]){
       const b=button('',()=>{const r=bg3FaerunSwitchMode(session.draft,id);update(r.patch);setText('feedback',r.notice);});
       b.dataset.faerunMode=id;b.setAttribute('aria-pressed',String(d.faerunModeChosen&&d.faerunMode===id));
-      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/'+art+'")';
+      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/'+art+'")';
       const pill=make('span',badge);pill.className='wd41-mode-badge';
       const ttl=make('span',title);
       b.append(pill,ttl,make('small',desc));row.append(b);
@@ -17108,18 +19720,58 @@ function renderDomainP15(target,draft){
   const known=new Set(srcs.map(x=>x.sourceKey));for(const ch of choices.filter(x=>!known.has(x.sourceKey))){const c=card('失效关联待核对',L('source_changed',1));c.append(action('unlink_orphan','仅取消失效关联',()=>{update(bg3P15Unlink(current(),ch.sourceKey))}));sect.append(c)}
   sect.append(group(action('new_template',L('quick'),()=>setTabView('quick'),{disabled:locked}),action('new_catalog',L('catalog'),()=>setTabView('catalog'),{disabled:locked}),action('new_asset',L('create'),()=>openBlank(),{disabled:locked,primary:true})));left.append(sect)
  }
- const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/';
- const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scene(s,wd=false){
- const matches=[
- [/哈欠门|打呵欠.*门|Yawning Portal/i,'B10'],[/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i,'A10'],[/巨魔颅.*巷|Trollskull Alley/i,'B11'],[/黑杖塔|黑棒塔/,'B12'],[/深水堡|深水城堡/,'B13'],[/大市场|集市广场/,'B14'],[/下水道/,'B15'],[/地脉迷城|山下迷宫|地下城入口|Undermountain/i,'B16'],
- [/旧货栈|港口货栈/,'A04'],[/药房|药铺/,'A05'],[/工匠铺|铁匠铺/,'A06'],[/联排宅|联排住宅/,'A07'],[/驿栈|驿站/,'A08'],[/马庄|马场/,'A09'],[/庄园/,'A11'],[/法师塔|巫师塔/,'A12'],
- [/冒险者?公会|冒险团/,'C01'],[/商会/,'C02'],[/骑士团/,'C03'],[/秘密组织|地下组织|盗贼公会/,'C04'],[/神殿|教团/,'C05'],[/议事厅|领主大厅/,'C06'],[/军营|训练场/,'C07'],[/军械库|武库/,'C08'],[/会客厅/,'C09'],[/商队|商路/,'C10'],[/船队|商船/,'C11'],
- [/营地|宿营/,'A03'],[/螺壳舰|鹦鹉螺舰/,'A01'],[/幽暗地域/,'D06'],[/冰川|雪原|冰风谷/,'D05'],[/荒漠|沙漠/,'D07'],[/丛林|楚尔特/,'D08'],[/航行|海上|甲板|海域/,'D09'],[/遗迹|废墟/,'D10'],[/洞穴|地牢|洞窟/,'D11'],[/海岸|沿海|海崖/,'D01'],[/森林|树林|林地/,'D02'],[/山脉|山道|隘口|山地/,'D03'],[/河谷|村庄|乡村|农场/,'D04']];
- for(const [re,id] of matches)if(re.test(s))return id;
- if(wd||s.includes('深水城')){
- for(const [i,re] of [/城堡区/,/海港区|海区|海滨区/,/北区/,/贸易区|商业区/,/码头区/,/南区/,/野地区|野外区|田野区/,/死者之城|亡者之城/].entries())if(re.test(s))return 'B0'+(i+2);
- return 'B01'}
- if(/街道|城镇|市集|小镇/.test(s))return 'D12';
+ const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/';
+ const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
+  const matches = [
+    [/哈欠门|打呵欠.*门|Yawning Portal/i, 'B10'],
+    [/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i, 'A10'],
+    [/巨魔颅.*巷|Trollskull Alley/i, 'B11'],
+    [/黑杖塔|黑棒塔/, 'B12'],
+    [/深水堡|深水城堡/, 'B13'],
+    [/大市场|集市广场/, 'B14'],
+    [/下水道/, 'B15'],
+    [/地脉迷城|山下迷宫|地下城入口|Undermountain/i, 'B16'],
+    [/旧货栈|港口货栈/, 'A04'],
+    [/药房|药铺/, 'A05'],
+    [/工匠铺|铁匠铺/, 'A06'],
+    [/联排宅|联排住宅/, 'A07'],
+    [/驿栈|驿站/, 'A08'],
+    [/马庄|马场/, 'A09'],
+    [/庄园/, 'A11'],
+    [/法师塔|巫师塔/, 'A12'],
+    [/冒险者?公会|冒险团/, 'C01'],
+    [/商会/, 'C02'],
+    [/骑士团/, 'C03'],
+    [/秘密组织|地下组织|盗贼公会/, 'C04'],
+    [/神殿|教团/, 'C05'],
+    [/议事厅|领主大厅/, 'C06'],
+    [/军营|训练场/, 'C07'],
+    [/军械库|武库/, 'C08'],
+    [/会客厅/, 'C09'],
+    [/商队|商路/, 'C10'],
+    [/船队|商船/, 'C11'],
+    [/营地|宿营/, 'A03'],
+    [/螺壳舰|鹦鹉螺舰/, 'A01'],
+    [/幽暗地域/, 'D06'],
+    [/冰川|雪原|冰风谷/, 'D05'],
+    [/荒漠|沙漠/, 'D07'],
+    [/丛林|楚尔特/, 'D08'],
+    [/航行|海上|甲板|海域/, 'D09'],
+    [/遗迹|废墟/, 'D10'],
+    [/洞穴|地牢|洞窟/, 'D11'],
+    [/海岸|沿海|海崖/, 'D01'],
+    [/森林|树林|林地/, 'D02'],
+    [/山脉|山道|隘口|山地/, 'D03'],
+    [/河谷|村庄|乡村|农场/, 'D04']
+  ];
+  for (const [re, id] of matches) if (re.test(s)) return id;
+  if (wd || s.includes('深水城')) {
+    for (const [i, re] of [/城堡区/, /海港区|海区|海滨区/, /北区/, /贸易区|商业区/, /码头区/, /南区/, /野地区|野外区|田野区/, /死者之城|亡者之城/].entries()) {
+      if (re.test(s)) return 'B0' + (i + 2);
+    }
+    return 'B01';
+  }
+  if (/街道|城镇|市集|小镇/.test(s)) return 'D12';
 });
 const thumbFor=x=>scArt5[scPick5(x?.name||x?.title||x?.名称||"")]||(x?.theme==='castle'||x?.category==='territory'?artBaseUrl+'art/p3/castle.webp':x?.theme==='residence'||x?.category==='estate'?artBaseUrl+'art/p2/residence.webp':'');
  const shortDesc=t=>String(t??'').replace(/\s*权属约定：.*$/,'').trim();

@@ -14,7 +14,7 @@ function searchKey(p){return norm([name(p),p.t,...(p.a??[]),...(aliases.get(p.id
 function status(s){$('status').textContent=s;}
 function controls(){for(const k of ['add','undo','clear','imp','confirmImport'])$(k).disabled=!writable||waiting; $('fillDraft').disabled=!writable||!target;$('exp').disabled=false;}
 function load(k){const next=maps.find(a=>a.k===k);if(!next)return;m=next;$('sel').value=k;$('source').textContent=m.n+' · '+(m.artist??'来源页')+' · '+m.url;bounds=L.latLngBounds([[-m.h,0],[0,m.w]]);
- if(img)img.remove();img=L.imageOverlay(k==='faerun'?"https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.5.0-cdn.1-assets2/atlas/maps/faerun.jpg":'maps/'+k+'.jpg',bounds,{alt:m.n+' 中文底图',attribution:'AideDD Atlas · '+m.artist}).addTo(map);img.on('error',()=>status('图层加载失败，请检查网络后重试。'));img.on('load',()=>{if(!waiting&&connected)status(writable?'图册已就绪':'图册已就绪（回顾模式）');});map.closePopup();map.fitBounds(bounds,{animate:false});draw();search();plan();}
+ if(img)img.remove();img=L.imageOverlay('maps/'+k+'.jpg',bounds,{alt:m.n+' 中文底图',attribution:'AideDD Atlas · '+m.artist}).addTo(map);img.on('error',()=>status('图层加载失败，请确认本地候选资源完整。'));img.on('load',()=>{if(!waiting&&connected)status(writable?'图册已就绪':'图册已就绪（回顾模式）');});map.closePopup();map.fitBounds(bounds,{animate:false});draw();search();plan();}
 function marker(p,type=markers){const color=p.user?'#51d8cc':p.kind==='current'?'#fff1a3':p.kind==='site'?'#7fe5cc':p.kind==='org'?'#a4bfe8':p.kind==='guard'?'#aab0e6':p.kind==='task'?'#ddad78':p.c?'#ffcd71':'#d17c46';const label=p.kind?p.label:name(p);
  return L.circleMarker(xy(p),{radius:p.kind?8:p.user?7:p.c?4:3,color:'#24201a',weight:1.5,fillColor:color,fillOpacity:.93}).addTo(type).bindTooltip(n('span',label)).on('click',()=>p.kind?openFact(p):openPoint(p));}
 function draw(){if(!m)return;markers.clearLayers();geo.clearLayers();const b=map.getBounds(),z=map.getZoom();for(const p of all())if(p.k===m.k&&b.contains(xy(p))&&eligible(p)&&(p.user||showPins&&(aliases.has(p.id)||z>-2.7&&p.c||z>-1.6)))marker(p);for(const p of actual)if(p.k===m.k&&b.contains(xy(p)))marker(p,geo);}
@@ -42,7 +42,7 @@ map.on('moveend',draw);$('exp').onclick=()=>{const a=n('a');a.href=URL.createObj
 $('imp').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024)throw Error('手札文件超过2MB');let v=convertImport(JSON.parse(await file.text())),d=v.dropped??0;pendingImport=v.out??v;$('importText').textContent='准备替换当前手札：'+pendingImport.custom.length+'个标记，'+Object.values(pendingImport.plans).reduce((n,a)=>n+a.length,0)+'站。'+(d?'已排除'+d+'条不匹配九图的旧记录。':'')+' 不会写角色位置、产权或时间。';$('importPreview').hidden=false;}catch(e){status(e.message);}finally{e.target.value='';}};
 $('cancelImport').onclick=()=>{pendingImport=null;$('importPreview').hidden=true;};$('confirmImport').onclick=()=>{if(pendingImport){const x=pendingImport;mutate(s=>Object.assign(s,x));pendingImport=null;$('importPreview').hidden=true;}};
 $('fillDraft').onclick=()=>{if(target)post('draft',{destination:target,text:draft.value.slice(0,2000)});};
-window.addEventListener('message',e=>{const d=e.data;if(e.source!==parent||!d||d.bg3atlas!==true||d.nonce!==nonce)return;if(d.type==='state'){if(!core.validateStore(d.store)){status('宿主手札无法验证。');return;}connected=true;db=d.store;expected=d.expected;actual=Array.isArray(d.markers)?d.markers:[];known=d.known??[];writable=!!d.writable;scene=d.scene??'';isFree=!!d.free;waiting=false;if(!initialized){initialized=true;const current=actual.find(x=>x.kind==='current'&&x.k==='waterdeep')??actual.find(x=>x.kind==='current'&&x.k==='sword-coast')??actual.find(x=>x.kind==='current');load(current?.k??(isFree?'waterdeep':'sword-coast'));if(current)map.setView(xy(current),-1,{animate:false});}else{draw();search();plan();}controls();}else if(d.type==='ok'||d.type==='error'){waiting=false;status(d.message??'');controls();}else if(d.type==='draft'){$('draft').value=d.text??$('draft').value;status(d.message);}});
+window.addEventListener('message',e=>{const d=e.data;if(e.source!==parent||!d||d.bg3atlas!==true||d.nonce!==nonce)return;if(d.type==='state'){window.__bg3LegionAtlas=(d.legion&&typeof d.legion==='object')?d.legion:{orders:Array.isArray(d.legion)?d.legion:[],garrisons:[]};if(!core.validateStore(d.store)){status('宿主手札无法验证。');return;}connected=true;db=d.store;expected=d.expected;actual=Array.isArray(d.markers)?d.markers:[];known=d.known??[];writable=!!d.writable;scene=d.scene??'';isFree=!!d.free;waiting=false;if(!initialized){initialized=true;const current=actual.find(x=>x.kind==='current'&&x.k==='waterdeep')??actual.find(x=>x.kind==='current'&&x.k==='sword-coast')??actual.find(x=>x.kind==='current');load(current?.k??(isFree?'waterdeep':'sword-coast'));if(current)map.setView(xy(current),-1,{animate:false});}else{draw();search();plan();}controls();}else if(d.type==='ok'||d.type==='error'){waiting=false;status(d.message??'');controls();}else if(d.type==='draft'){$('draft').value=d.text??$('draft').value;status(d.message);}});
 controls();post('ready');setTimeout(()=>{if(!connected){status('离线浏览模式');load('sword-coast');}},1200);
 
 /* === WD3 Waterdeep Atlas Experience Layer (preserves 3269-point integrity, zero auto-move/auto-spend) === */
@@ -320,17 +320,57 @@ controls();post('ready');setTimeout(()=>{if(!connected){status('离线浏览模�
     closeBtn.onclick = closeDrawer;
     head.append(titleBox, closeBtn);
     drawer.append(head);
-const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.5-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scene(s,wd=false){
- const matches=[
- [/哈欠门|打呵欠.*门|Yawning Portal/i,'B10'],[/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i,'A10'],[/巨魔颅.*巷|Trollskull Alley/i,'B11'],[/黑杖塔|黑棒塔/,'B12'],[/深水堡|深水城堡/,'B13'],[/大市场|集市广场/,'B14'],[/下水道/,'B15'],[/地脉迷城|山下迷宫|地下城入口|Undermountain/i,'B16'],
- [/旧货栈|港口货栈/,'A04'],[/药房|药铺/,'A05'],[/工匠铺|铁匠铺/,'A06'],[/联排宅|联排住宅/,'A07'],[/驿栈|驿站/,'A08'],[/马庄|马场/,'A09'],[/庄园/,'A11'],[/法师塔|巫师塔/,'A12'],
- [/冒险者?公会|冒险团/,'C01'],[/商会/,'C02'],[/骑士团/,'C03'],[/秘密组织|地下组织|盗贼公会/,'C04'],[/神殿|教团/,'C05'],[/议事厅|领主大厅/,'C06'],[/军营|训练场/,'C07'],[/军械库|武库/,'C08'],[/会客厅/,'C09'],[/商队|商路/,'C10'],[/船队|商船/,'C11'],
- [/营地|宿营/,'A03'],[/螺壳舰|鹦鹉螺舰/,'A01'],[/幽暗地域/,'D06'],[/冰川|雪原|冰风谷/,'D05'],[/荒漠|沙漠/,'D07'],[/丛林|楚尔特/,'D08'],[/航行|海上|甲板|海域/,'D09'],[/遗迹|废墟/,'D10'],[/洞穴|地牢|洞窟/,'D11'],[/海岸|沿海|海崖/,'D01'],[/森林|树林|林地/,'D02'],[/山脉|山道|隘口|山地/,'D03'],[/河谷|村庄|乡村|农场/,'D04']];
- for(const [re,id] of matches)if(re.test(s))return id;
- if(wd||s.includes('深水城')){
- for(const [i,re] of [/城堡区/,/海港区|海区|海滨区/,/北区/,/贸易区|商业区/,/码头区/,/南区/,/野地区|野外区|田野区/,/死者之城|亡者之城/].entries())if(re.test(s))return 'B0'+(i+2);
- return 'B01'}
- if(/街道|城镇|市集|小镇/.test(s))return 'D12';
+const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
+  const matches = [
+    [/哈欠门|打呵欠.*门|Yawning Portal/i, 'B10'],
+    [/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i, 'A10'],
+    [/巨魔颅.*巷|Trollskull Alley/i, 'B11'],
+    [/黑杖塔|黑棒塔/, 'B12'],
+    [/深水堡|深水城堡/, 'B13'],
+    [/大市场|集市广场/, 'B14'],
+    [/下水道/, 'B15'],
+    [/地脉迷城|山下迷宫|地下城入口|Undermountain/i, 'B16'],
+    [/旧货栈|港口货栈/, 'A04'],
+    [/药房|药铺/, 'A05'],
+    [/工匠铺|铁匠铺/, 'A06'],
+    [/联排宅|联排住宅/, 'A07'],
+    [/驿栈|驿站/, 'A08'],
+    [/马庄|马场/, 'A09'],
+    [/庄园/, 'A11'],
+    [/法师塔|巫师塔/, 'A12'],
+    [/冒险者?公会|冒险团/, 'C01'],
+    [/商会/, 'C02'],
+    [/骑士团/, 'C03'],
+    [/秘密组织|地下组织|盗贼公会/, 'C04'],
+    [/神殿|教团/, 'C05'],
+    [/议事厅|领主大厅/, 'C06'],
+    [/军营|训练场/, 'C07'],
+    [/军械库|武库/, 'C08'],
+    [/会客厅/, 'C09'],
+    [/商队|商路/, 'C10'],
+    [/船队|商船/, 'C11'],
+    [/营地|宿营/, 'A03'],
+    [/螺壳舰|鹦鹉螺舰/, 'A01'],
+    [/幽暗地域/, 'D06'],
+    [/冰川|雪原|冰风谷/, 'D05'],
+    [/荒漠|沙漠/, 'D07'],
+    [/丛林|楚尔特/, 'D08'],
+    [/航行|海上|甲板|海域/, 'D09'],
+    [/遗迹|废墟/, 'D10'],
+    [/洞穴|地牢|洞窟/, 'D11'],
+    [/海岸|沿海|海崖/, 'D01'],
+    [/森林|树林|林地/, 'D02'],
+    [/山脉|山道|隘口|山地/, 'D03'],
+    [/河谷|村庄|乡村|农场/, 'D04']
+  ];
+  for (const [re, id] of matches) if (re.test(s)) return id;
+  if (wd || s.includes('深水城')) {
+    for (const [i, re] of [/城堡区/, /海港区|海区|海滨区/, /北区/, /贸易区|商业区/, /码头区/, /南区/, /野地区|野外区|田野区/, /死者之城|亡者之城/].entries()) {
+      if (re.test(s)) return 'B0' + (i + 2);
+    }
+    return 'B01';
+  }
+  if (/街道|城镇|市集|小镇/.test(s)) return 'D12';
 });
 const landscape=scArt5[scPick5(titleText+' '+(wardObj?.displayName||''),!!wardObj||!!p45||p.k==='waterdeep')];if(landscape){const pic=n('img');pic.alt=titleText;pic.style.cssText='display:block;width:100%;height:clamp(72px,13vh,140px);object-fit:cover;border-radius:6px;margin:6px 0';pic.onerror=()=>pic.remove();pic.src=landscape;drawer.append(pic)}
 
@@ -407,7 +447,45 @@ const landscape=scArt5[scPick5(titleText+' '+(wardObj?.displayName||''),!!wardOb
       if (a.length >= 200) throw Error('单张地图最多规划 200 站');
       a.push({ k: p.k, id: pid, x: p.x, y: p.y, t: titleText.slice(0, 120) });
     });
-    actions.append(primaryBtn, askBtn, favBtn, routeBtn);
+    const dispatchHereBtn = n('button', '派人到此');
+    dispatchHereBtn.type = 'button';
+    dispatchHereBtn.dataset.atlasAction = 'legion-dispatch';
+    dispatchHereBtn.title = '派出部队或守卫前往此地，不移动主角位置';
+    dispatchHereBtn.onclick = () => {
+      parent.postMessage({ bg3atlas: true, nonce, type: 'legion-dispatch', target: titleText, mapKey: p.k, nodeId: pid }, '*');
+      status('已打开「' + titleText + '」派兵界面（主角仍在原地）。');
+    };
+    actions.append(primaryBtn, dispatchHereBtn, askBtn, favBtn, routeBtn);
+    const lgData = window.__bg3LegionAtlas || { orders: [], garrisons: [] };
+    const lgOrders = Array.isArray(lgData) ? lgData : (lgData.orders || []);
+    const lgGarrisons = Array.isArray(lgData.garrisons) ? lgData.garrisons : [];
+    const relOrders = lgOrders.filter(o =>
+      (o.dest && (o.dest.name === titleText || o.dest.name?.includes(titleText) || titleText.includes(o.dest.name || ''))) ||
+      (o.lastKnown && (o.lastKnown.name === titleText || titleText.includes(o.lastKnown.name || ''))) ||
+      (o.origin && o.origin.name === titleText)
+    );
+    const relGarr = lgGarrisons.filter(g => g.location && (g.location.includes(titleText) || titleText.includes(g.location) || g.siteName === titleText));
+    if (relOrders.length) {
+      const lgBox = n('div', undefined, 'wd4-drawer-meta');
+      lgBox.innerHTML = '<strong>相关军情：</strong>' + relOrders.map(o => (o.campaign ? '[' + o.campaign + ']' : '') + o.title + '（' + (o.commsBlocked ? '上次来报在' + (o.lastKnown?.name || '途中') : o.statusLabel) + ' · ' + o.unitSummary + '）').join('；');
+      drawer.append(lgBox);
+      const inspectBtn = n('button', '相关军情');
+      inspectBtn.type = 'button';
+      inspectBtn.dataset.atlasAction = 'legion-inspect';
+      inspectBtn.onclick = () => parent.postMessage({ bg3atlas: true, nonce, type: 'legion-inspect', orderId: relOrders[0].id }, '*');
+      actions.append(inspectBtn);
+    }
+    if (relGarr.length) {
+      const gBox = n('div', undefined, 'wd4-drawer-meta');
+      gBox.innerHTML = '<strong>本地驻军：</strong>' + relGarr.map(g => g.siteName + '·' + g.postName + '（' + g.count + '人当班）').join('；');
+      drawer.append(gBox);
+    }
+    const relAllies = relOrders.flatMap(o => o.allies || []);
+    if (relAllies.length) {
+      const aBox = n('div', undefined, 'wd4-drawer-meta');
+      aBox.innerHTML = '<strong>相关势力：</strong>' + relAllies.map(a => a.faction).join('、');
+      drawer.append(aBox);
+    }
     const sub = maps.find(a => a.k !== p.k && (a.n === p.c || a.n === titleText));
     if (sub) {
       const enterBtn = n('button', '进入详图', 'is-primary');
