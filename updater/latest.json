@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.4",
-  "componentsPath": "updater/releases/v1.5.0-cdn.4/components.json",
-  "componentsSha256": "f0a2cc4ec32e6a57de5b2aec03898651f79d382bc1dc8d5eb79f67ca2c8bc725",
+  "release": "v1.5.0-cdn.5",
+  "componentsPath": "updater/releases/v1.5.0-cdn.5/components.json",
+  "componentsSha256": "aee05f70d1ec08fc13c13c27a76d457141adf24585a0567d0b56eb5b56e883c3",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -168,7 +168,11 @@
     "v1.5.0-cdn.4": {
       "componentsPath": "updater/releases/v1.5.0-cdn.4/components.json",
       "componentsSha256": "f0a2cc4ec32e6a57de5b2aec03898651f79d382bc1dc8d5eb79f67ca2c8bc725"
+    },
+    "v1.5.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.5/components.json",
+      "componentsSha256": "aee05f70d1ec08fc13c13c27a76d457141adf24585a0567d0b56eb5b56e883c3"
     }
   },
-  "summary": "剑湾手札 v1.5.0-cdn.4：全面清除建卡向导各步骤的冗余副标题与括号式说教说明，界面更干净直接。"
+  "summary": "剑湾手札 v1.5.0-cdn.5 · 新增往来手札，可记录约定、分笔收款与跟进人情。补充52张场景原画，开局、家园、势力与深水城图志随场景换景，支持自选家园横幅。"
 }
