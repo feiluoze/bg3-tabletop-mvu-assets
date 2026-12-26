@@ -3096,13 +3096,13 @@ function transition(f,e){
 }
 function restoreOwnedNative(after,before){if(!data(before))return B.restoreOwned(strip(after),strip(before));
  req(validateStore(data(before)),'原组织存档结构不合法。');const result=B.restoreOwned(strip(after),strip(before),{deferTime:true});return settleTimeNative(put(result,clone(data(before))),before);}
-function restoreOwned(after,before){const G=root.BG3GovernanceCore;if(!G)return restoreOwnedNative(after,before);const n=restoreOwnedNative(G.strip(after),G.strip(before));return G.restoreOwned(n,before);}
+function restoreOwned(after,before){const G=root.BG3GovernanceCore;if(!G)return restoreOwnedNative(after,before);const n=restoreOwnedNative(G.strip(after),G.strip(before));const restored=G.restoreOwned(n,before);return root.BG3FactionMemory?.settleDeliveries(restored)??restored;}
 function initial(f,plan,scope,militaryPlan){if(!plan&&!militaryPlan)return f;req(typeof scope==='string'&&scope.startsWith('opening:'),'开局组织只能由真实首次创角通道登记。');req(!data(f),'初始组织已登记，不能重复发放。');const next=clone(f),store=empty(next),ctx=makeContext(next,store,{type:'org.initial',id:'p3-opening-'+hash([scope,plan,militaryPlan??null]),scope},clock(next),true);
  req(root.BG3P3StartPlan?.apply,'P3 初始配置组件未加载。');using(store,()=>{if(plan)root.BG3P3StartPlan.apply(ctx,plan);if(militaryPlan){store.military=M().defaults();M().opening(ctx,militaryPlan);}});if(!Object.keys(store.org.orgs).length&&!own(store,'military'))return f;store.revision++;req(validateStore(store),'初始组织记录无效。');return issue(f,put(next,store));}
 function view(f,org_id=null){const store=data(f)?clone(data(f)):empty(f);req(validateStore(store),'个人势力档案不合法。');const ctx=makeContext(clone(f),store,{type:'view',org_id},clock(f)??store.clock);return using(store,()=>{const org=O().view(ctx),dispatch=J().view(ctx);return {...org,...dispatch,org,dispatch,military:M().view(ctx),buildings:P4B().view(ctx),clock:store.clock,revision:store.revision};});}
 const api=Object.freeze({KEY,validateStore,view,quote,transition,settleTime,restoreOwned,initial,authorizeHost,reservedForSource,p2Occupied,clock});
 root.BG3P3Core=api;root.BG3DomainP1Core=Object.freeze({...B,quote,transition,settleTime,restoreOwned});
-root.BG3UnifiedGameTime=Object.freeze({settle:settleTime,clock});
+root.BG3UnifiedGameTime=Object.freeze({settle:(f,h)=>{const n=settleTime(f,h);return root.BG3FactionMemory?.settleDeliveries(n)??n;},clock});
 })(globalThis);
 (function(root){'use strict';
 const KEY='领地治理',clone=x=>JSON.parse(JSON.stringify(x)),O=x=>!!x&&typeof x==='object'&&!Array.isArray(x),V=x=>Object.values(x??{}),own=(o,k)=>Object.hasOwn(o??{},k),req=(x,m)=>{if(!x)throw Error(m)},id=x=>typeof x==='string'&&/^[\p{L}\p{N}_.:-]{1,96}$/u.test(x)&&!['__proto__','prototype','constructor'].includes(x),str=(x,n=800)=>typeof x==='string'&&x.length<=n,non=(x,n)=>str(x,n)&&x.trim().length>0,int=(x,a=0,b=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=a&&x<=b,en=(x,l)=>l.includes(x),arr=(x,m)=>Array.isArray(x)&&x.length<=m,uniq=x=>new Set(x).size===x.length,exact=(x,keys)=>O(x)&&Object.keys(x).sort().join(',')===keys.slice().sort().join(','),map=(x,fn)=>O(x)&&Object.entries(x).every(([k,v])=>id(k)&&v.id===k&&fn(v)),sort=x=>O(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sort(x[k])])):Array.isArray(x)?x.map(sort):x,canon=x=>JSON.stringify(sort(x)),eq=(a,b)=>canon(a)===canon(b),hash=x=>{let n=2166136261;for(const c of canon(x))n=Math.imul(n^c.charCodeAt(0),16777619);return (n>>>0).toString(36)};
@@ -5244,6 +5244,13 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     const now = B.clockOf(state);
     const action = clean(item.动作 || item.操作 || item.action || '', 48);
     const evidence = clean(item.依据 || item.原话 || ctx.reply || ctx.message || '', 360);
+    if (['势力关系', '长期约定', '过境许可', '同盟', '同盟通报', '附庸', '照旧办', '单次例外', '暂停供货', '恢复供货', '请求援军', '停战', '撤军', 'faction'].includes(action)) {
+      const FM = root.BG3FactionMemory;
+      if (FM?.executeFactionAction) {
+        const subItem = ['势力关系', '长期约定', 'faction'].includes(action) ? item : { ...item, 操作: item.操作 || action };
+        return FM.executeFactionAction(state, subItem, ctx);
+      }
+    }
     if (['军务安排', '军情回报', '军务', '派兵', '调兵', '军报', 'legion'].includes(action)) {
       const LG = root.BG3LegionCore;
       if (LG?.executeMilitaryAction) {
@@ -5995,7 +6002,7 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     'inquired', 'conditional', 'agreed', 'active', 'waiting',
     'partial', 'done', 'cancelled', 'archived', 'rumor', 'memo'
   ]);
-  const VALID_SCOPE = new Set(['personal', 'group', 'mixed']);
+  const VALID_SCOPE = new Set(['personal', 'branch', 'group', 'mixed']);
   const VALID_KIND = new Set(['favor', 'intro', 'letter', 'trade', 'supply', 'barter', 'custom']);
 
   const O = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -6094,19 +6101,48 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     const id = clean(raw?.id || '', 88) || makeId('dl', `${raw?.party || 'p'}:${raw?.summary || ''}:${hour}:${Math.random()}`);
     const entry = {
       id,
+      category: raw?.category === 'faction' ? 'faction' : 'dealing',
       party: clean(raw?.party || '未命名联系人', 96) || '未命名联系人',
       partyKind: raw?.partyKind === 'group' ? 'group' : 'person',
+      relation: clean(raw?.relation || '', 80),
       scope,
-      scopeNote: clean(raw?.scopeNote || '', 220),
+      scopeNote: clean(raw?.scopeNote || raw?.authorityScope || '', 220),
+      authorityScope: clean(raw?.authorityScope || raw?.scopeNote || '', 220),
       location: clean(raw?.location || '', 120),
       disambiguator: clean(raw?.disambiguator || '', 120),
       acquaintance: clean(raw?.acquaintance || '', 260),
       summary: clean(raw?.summary || '', 420),
+      recentUpdate: clean(raw?.recentUpdate || '', 240),
+      permissions: Array.isArray(raw?.permissions) ? raw.permissions.slice(0, 8).map(p => ({
+        place: clean(p?.place || '', 120),
+        allow: clean(p?.allow || '', 180),
+        deny: clean(p?.deny || '', 180),
+        until: clean(p?.until || '', 80),
+        note: clean(p?.note || '', 180)
+      })).filter(p => p.place || p.allow || p.deny) : [],
+      allianceRules: O(raw?.allianceRules) ? {
+        notifyOnly: raw.allianceRules.notifyOnly === true,
+        defenseOnly: raw.allianceRules.defenseOnly === true,
+        noForcedTroops: raw.allianceRules.noForcedTroops !== false
+      } : null,
+      multiParty: raw?.multiParty === true,
+      oneTimeException: O(raw?.oneTimeException) ? {
+        note: clean(raw.oneTimeException.note || '', 220),
+        limit: Number.isSafeInteger(raw.oneTimeException.limit) ? raw.oneTimeException.limit : null,
+        qty: Number.isSafeInteger(raw.oneTimeException.qty) ? raw.oneTimeException.qty : null,
+        unitPrice: Number.isSafeInteger(raw.oneTimeException.unitPrice) ? raw.oneTimeException.unitPrice : null,
+        used: raw.oneTimeException.used === true,
+        day: Number.isSafeInteger(raw.oneTimeException.day) ? raw.oneTimeException.day : day
+      } : null,
+      expireDay: Number.isSafeInteger(raw?.expireDay) && raw.expireDay > 0 ? raw.expireDay : null,
+      delivery: O(raw?.delivery) ? clone(raw.delivery) : null,
+      expireNote: clean(raw?.expireNote || '', 100),
       terms: {
         kind: VALID_KIND.has(termsIn.kind) ? termsIn.kind : 'custom',
         item: clean(termsIn.item || '', 80),
         qty: Number.isSafeInteger(termsIn.qty) && termsIn.qty > 0 ? termsIn.qty : null,
         unitPrice: Number.isSafeInteger(termsIn.unitPrice) && termsIn.unitPrice >= 0 ? termsIn.unitPrice : null,
+        budgetCap: Number.isSafeInteger(termsIn.budgetCap) && termsIn.budgetCap >= 0 ? termsIn.budgetCap : null,
         retention: Number.isSafeInteger(termsIn.retention) && termsIn.retention >= 0 ? termsIn.retention : null,
         allowPartial: typeof termsIn.allowPartial === 'boolean' ? termsIn.allowPartial : null,
         exchange: clean(termsIn.exchange || '', 200),
@@ -6374,6 +6410,16 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
           lastManualHour: hour
         };
     const entry = normalizeEntry(merged, state);
+    if (rawInput.autoDays !== undefined) {
+      const days = Number(rawInput.autoDays);
+      if (days && (!entry.terms.item || !entry.terms.qty || !(entry.terms.unitPrice > 0) || entry.terms.retention == null || !entry.refs.siteId || !['agreed','active','partial'].includes(entry.status))) {
+        return {state,receipt:{status:'pending_decision',summary:'请选定已谈妥的约定，填好货品、数量、单价、留存和发货据点。'}};
+      }
+      if (!days) entry.delivery = null;
+      else if (existing?.delivery?.days !== days || existing?.refs?.siteId !== entry.refs.siteId || existing?.terms?.item !== entry.terms.item)
+        entry.delivery = {days,next:day+days};
+    }
+    if (entry.delivery && existing?.paused && !entry.paused) entry.delivery.next = day + entry.delivery.days;
     if (!rawInput?.statusLabel) entry.statusLabel = statusLabelOf(entry.status, { paused: entry.paused });
     if (options.note) {
       entry.evidenceLog = [...entry.evidenceLog, { key: makeId('m', `${entry.id}:${hour}`), day, hour, text: clean(options.note, 200) }].slice(-10);
@@ -6397,6 +6443,7 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     if (typeof patch.locked === 'boolean') nextEntry.locked = patch.locked;
     if (typeof patch.pinned === 'boolean') nextEntry.pinned = patch.pinned;
     if (typeof patch.paused === 'boolean') {
+      if(nextEntry.paused && !patch.paused && nextEntry.delivery) nextEntry.delivery.next = day + nextEntry.delivery.days;
       nextEntry.paused = patch.paused;
       nextEntry.statusLabel = statusLabelOf(nextEntry.status, { paused: nextEntry.paused });
     }
@@ -6443,6 +6490,8 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     const rawText = clean(item.原话 || item.依据 || ctx.message || '', 360);
     const floorKey = clean(ctx.floorKey || `${day}:${hour}`, 80);
 
+    if (!ctx.resolvedSupply && ['按约供货','照上次办','follow_previous','照旧办','暂停供货','恢复供货'].includes(op) && root.BG3FactionMemory)
+      return root.BG3FactionMemory.executeFactionAction(state,{...item,对象:party,操作:['暂停供货','恢复供货'].includes(op)?op:'照旧办'},ctx);
     // 1) Deduplication across Main Model + Extra Model on the same floor (Scenario 11)
     const store = getStore(state);
     const dedupeSig = hashStr(JSON.stringify([
@@ -6466,8 +6515,8 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     }
 
     // 3) Same-name disambiguation check (Scenario 6)
-    let matched = null;
-    if (party) {
+    let matched = ctx.resolvedSupply ? store.entries[ctx.resolvedSupply] : null;
+    if (!matched && party) {
       const res = resolvePartyMatches(state, party, clue);
       if (res.ambiguous) {
         return { state, receipt: { status: 'pending_decision', summary: res.question, ambiguous: true, candidates: res.candidates } };
@@ -6921,6 +6970,11 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
       const retention = Number.isSafeInteger(entry.terms.retention) ? entry.terms.retention : 0;
       const allowPartial = typeof item.可少送 === 'boolean' ? item.可少送 : entry.terms.allowPartial;
       const catalogId = siteId ? resolveCatalogId(state, itemName, siteId) : '';
+      if(entry.delivery){
+        const stock=state.拓展?.个人据点?.p2?.sites?.[siteId]?.stock?.items||{};
+        const exact=Object.values(stock).some(row=>!row?.reserved && row?.item?.目录ID===catalogId && [row.item.名称,catalogId].includes(itemName));
+        if(!exact || !listSites(state).some(s=>s.id===siteId)) return {state,receipt:{status:'pending_decision',summary:'原据点没有找到约定的货品，未改用别处或相似货品。'}};
+      }
       const curStock = (siteId && catalogId) ? getSiteCatalogStock(state, siteId, catalogId) : 0;
       const movable = Math.max(0, curStock - retention);
 
@@ -6937,7 +6991,7 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
       }
 
       if (movable <= 0 || (movable < wantQty && allowPartial !== true)) {
-        const msg = `按当前留存底线 ${retention}（总库存 ${curStock}），最多可动用 ${movable} 份「${itemName}」，不足约定的 ${wantQty} 份；因对方未同意少送，本次暂留货等你拍板。`;
+        const msg = movable<=0 ? `留足自用后，没有可发的「${itemName}」。` : `按当前留存底线 ${retention}（总库存 ${curStock}），最多可动用 ${movable} 份「${itemName}」，不足约定的 ${wantQty} 份；因对方未同意少送，本次暂留货等你拍板。`;
         return {
           state,
           receipt: {
@@ -6953,8 +7007,9 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
       }
 
       const sendQty = Math.min(wantQty, movable);
-      const unitPrice = entry.terms.unitPrice || item.单价 || 8;
-      const saleId = makeId('sale', `${siteId}:${entry.party}:${catalogId}:${sendQty}:${floorKey}`);
+      const unitPrice = item.单价 ?? entry.terms.unitPrice;
+      if (!(unitPrice > 0)) return {state,receipt:{status:'pending_decision',summary:'这批货按什么价钱交付？'}};
+      const saleId = makeId('sale', `${entry.id}:${siteId}:${entry.party}:${catalogId}:${sendQty}:${floorKey}`);
       const sr = runP1(state, {
         id: saleId,
         type: 'trade.sell',
@@ -6970,6 +7025,11 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
       const stockAfter = getSiteCatalogStock(nextState, siteId, catalogId);
       entry.refs.siteId = siteId;
       entry.refs.saleId = saleId;
+      if(entry.delivery) {
+        entry.delivery.last = day;
+        entry.delivery.next = day + entry.delivery.days;
+        entry.delivery.note = '第'+day+'日发出'+sendQty+'份'+itemName;
+      }
       entry.status = 'partial';
       entry.statusLabel = `余款 ${sendQty * unitPrice} 金`;
       entry.nextWait = `已按留存底线发出 ${sendQty} 份（原账应收 ${sendQty * unitPrice} 金）`;
@@ -7176,16 +7236,22 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     const msg = clean(playerMessage, 400);
     const curLoc = clean(state?.世界与场景?.当前地点 || '', 80);
     const curArea = clean(state?.世界与场景?.当前区域 || '', 80);
-    const askOverview = /(?:往来|人情|谁答应|回信|欠款|尾款|上次|刚才|照旧|照上次|照刚才|后来怎样|约定)/u.test(msg);
+    const askOverview = /(?:往来|人情|谁答应|回信|欠款|尾款|上次|刚才|照旧|照上次|照刚才|后来怎样|约定|势力|同盟|附庸|过境|借道|停战|援军|供货|暂停|例外)/u.test(msg);
 
+    const follow = /照旧|照上次|老规矩|照原来|照办|照常|停供|别.{0,6}送|先停|恢复供|继续送|按原约|破例|例外|发货|供药|送药/.test(msg);
+    const direct = all.some(e=>[e.party,e.terms?.item,e.location,e.disambiguator].some(v=>v&&msg.includes(v)));
+    if(!direct && !askOverview && !follow && !/通行|通报|放行|能过|能走|援助|出兵|撤军|运货/.test(msg)) return '';
     const scored = all.map(e => {
       let score = 0;
-      if (e.party && msg.includes(e.party)) score += 10;
+      if (e.party && msg.includes(e.party)) score += 40;
       if (e.location && (msg.includes(e.location) || (curLoc && curLoc.includes(e.location)) || (curArea && curArea.includes(e.location)))) score += 5;
+      if (Array.isArray(e.permissions) && e.permissions.some(p => p.place && (msg.includes(p.place) || (curLoc && curLoc.includes(p.place))))) score += 6;
       if (e.terms?.item && msg.includes(e.terms.item)) score += 4;
-      if (e.lastManualHour > 0 && (askOverview || e.lastManualHour >= gameTime(state).hour - 2)) score += 6;
+      if(e.disambiguator && msg.includes(e.disambiguator)) score += 12;
+      if(follow && (e.terms?.item || e.paused || e.delivery)) score += 7;
+      if(score && e.lastManualHour > 0) score += 2;
       if (askOverview && ['inquired', 'conditional', 'agreed', 'active', 'partial', 'waiting'].includes(e.status)) score += 3;
-      if (e.pinned) score += 2;
+      if (score && e.pinned) score += 2;
       return { e, score };
     }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
 
@@ -7196,30 +7262,43 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     for (const { e } of scored) {
       const p = liveProjection(state, e);
       if (!e.isPrivateOnly) {
+        const permStr = Array.isArray(e.permissions) && e.permissions.length
+          ? '许可：' + e.permissions.map(x => `${x.place || ''}${x.allow ? `准${x.allow}` : ''}${x.deny ? `/禁${x.deny}` : ''}${x.until ? `(${x.until})` : ''}`).join('；')
+          : '';
+        const allyStr = e.allianceRules?.notifyOnly ? '同盟边界：仅通报不强制出兵' : (e.allianceRules?.defenseOnly ? '同盟边界：仅守土互助，不自动参战进攻' : '');
+        const exStr = e.oneTimeException && !e.oneTimeException.used ? `单次例外：${e.oneTimeException.note}` : '';
         const parts = [
-          `${e.party}${e.location ? `（${e.location}）` : ''}`,
-          `[${p.badge}]`,
-          e.scope === 'mixed' ? `范围：${e.scopeNote || '仅个人答应，组织未定'}` : (e.scopeNote ? `范围：${e.scopeNote}` : ''),
+          `${e.category === 'faction' ? '[势力]' : ''}${e.party}${e.location ? `（${e.location}）` : ''}`,
+          `[${e.relation || p.badge}]`,
+          e.paused ? '【已由玩家手动暂停后续履行，严禁自动发运或执行】' : '',
+          e.locked ? '【玩家已锁定原话，严禁改写】' : '',
+          e.disambiguator || '',
+          e.terms?.item ? [e.terms.item,e.terms.qty && e.terms.qty+'份',e.terms.unitPrice!=null ? '单价'+e.terms.unitPrice : '',e.terms.retention!=null?'留存'+e.terms.retention:''].filter(Boolean).join(' ') : '',
+          e.delivery ? [e.delivery.note,!e.paused?'下次第'+e.delivery.next+'日由时钟办理，不另发货':''].filter(Boolean).join('，') : '',
+          e.authorityScope ? `权限：${e.authorityScope}` : (e.scope === 'mixed' ? `范围：${e.scopeNote || '仅个人答应，组织未定'}` : (e.scopeNote ? `范围：${e.scopeNote}` : '')),
           e.acquaintance ? `缘由：${e.acquaintance}` : '',
           e.summary ? `约定：${e.summary}` : '',
+          permStr,
+          allyStr,
+          exStr,
+          e.recentUpdate ? `近况：${e.recentUpdate}` : '',
           e.terms.retention !== null ? `留存底线：${e.terms.retention}` : '',
           e.terms.allowPartial === true ? '允许少送' : e.terms.allowPartial === false ? '须足额' : '',
           p.detailLine || '',
           e.nextWait ? `下一步：${e.nextWait}` : '',
-          e.paused ? '【已暂停后续履行】' : '',
-          e.locked ? '【玩家已锁定原话，严禁改写】' : ''
         ].filter(Boolean);
-        publicLines.push('- ' + parts.join(' · '));
+        publicLines.push('- ' + parts.join(' · ').slice(0,scored.length>1?170:680));
       }
-      if (e.privateNote) {
+      if (e.privateNote && options.playerOnly === true) {
         privateLines.push(`- 关于${e.party}：${e.privateNote}`);
       }
     }
 
     const out = [];
-    if (publicLines.length) out.push('【当前相关往来与约定（以原账实数为准）】\n' + publicLines.join('\n'));
+    if(follow && publicLines.length>1) out.push('对象不明只问一句，不以排列顺序代替玩家选择。');
+    if (publicLines.length) out.push('【当前相关往来、势力关系与长期约定（以原账实数为准）】\n' + publicLines.join('\n'));
     if (privateLines.length) out.push('【玩家私人备忘（仅作玩家提醒，严禁让未在场NPC知晓或提及）】\n' + privateLines.join('\n'));
-    return out.join('\n').slice(0, 620);
+    return out.join('\n').slice(0, 760);
   }
 
   // =========================================================================
@@ -8905,6 +8984,10 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
         }
       }
       if (chosen.isMythic && kind === 'custom') kind = 'planar';
+      const transitChk = root.BG3FactionMemory?.checkTransitPermission?.(nextState, destNode, kind, objective + ' ' + rawText, { forceBreach: item.强行闯关 === true || item.破约借道 === true });
+      if (transitChk?.checked && transitChk.allowed === false) {
+        return { state, receipt: { status: 'blocked_transit', entryId: transitChk.entryId, party: transitChk.party, summary: transitChk.reason } };
+      }
 
       const orderId = makeId('leg', `${floorKey}:${chosen.id}:${destNode?.name || objective}:${clk.totalHours}`);
       const title = clean(item.标题 || item.代号 || `${destNode?.name ? destNode.name + '·' : ''}${KIND_LABELS[kind]}`, 120);
@@ -9883,6 +9966,685 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
   root.BG3LegionCore = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);
+/* 《剑湾手札》P5-D 精简版「势力关系与长期记忆」核心模块 (BG3FactionMemory)
+ * 只做三件事，全部复用既有系统，绝不造第二套账本、绝不加好感数值或政治事件模拟器：
+ * 1. 势力关系记忆：复用 拓展.往来手札，仅增加 category='faction'（「势力关系」分类），
+ *    如实记录对方、关系、缘由、约定、近况与个人/分会/组织/代表权限；按需注入上下文，严格隔离私密。
+ * 2. 长期约定：区分问价/传闻/单方提议与双方同意；支持自由文本条款、“照旧办”“只这次例外”“暂停供货”；
+ *    玩家手改与锁定永远优先；缺关键条件只问一个问题。
+ * 3. 复用已有系统做实际联动：
+ *    - 地点许可 → 九图地点详情按需显示，且军务派兵核对「药车获准过境但军队不能借道」
+ *    - 长期供货 → 原 P2 库存留存底线、订单、账本与统一时钟
+ *    - 同盟通报/求援/停战/撤军 → 原 BG3LegionCore（只通报不强制出兵、答应≠已到、不误结个人战斗）
+ *    - 结盟/附庸/驻军 → 绝不自动授予金钱、兵力、地契或税权；跨界遵守真实道途通道条件。
+ */
+;(function (root) {
+  'use strict';
+
+  const O = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const clean = (x, n = 360) => typeof x === 'string' ? x.replace(/[<>\u0000-\u001f]/gu, ' ').trim().slice(0, n) : '';
+
+  function hashStr(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str ?? '');
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36);
+  }
+
+  function gameClock(state) {
+    const w = state?.世界与场景 ?? {};
+    const day = Math.max(1, Number(w.经过天数) || 1);
+    const hour = root.BG3UnifiedGameTime?.clock?.(state)
+      ?? root.BG3AdventureBridge?.clockOf?.(state)
+      ?? ((day - 1) * 24 + 9);
+    return { day, hour };
+  }
+
+  function DL() { return root.BG3DealingsCore; }
+  function LG() { return root.BG3LegionCore; }
+
+  function normPermissions(rawPerms, item = {}) {
+    const out = [];
+    const pushOne = p => {
+      if (!O(p)) return;
+      const place = clean(p.place || p.地点 || '', 120);
+      const allow = clean(p.allow || p.准许 || p.许可 || '', 180);
+      const deny = clean(p.deny || p.禁止 || p.限制 || '', 180);
+      const until = clean(p.until || p.期限 || '', 80);
+      const note = clean(p.note || p.说明 || '', 180);
+      if (!place && !allow && !deny) return;
+      out.push({ place, allow, deny, until, note });
+    };
+    if (Array.isArray(rawPerms)) rawPerms.forEach(pushOne);
+    if (item.许可地点 || item.准许 || item.禁止) {
+      pushOne({
+        place: item.许可地点 || item.地点 || '',
+        allow: item.准许 || item.许可 || '',
+        deny: item.禁止 || item.限制 || '',
+        until: item.期限 || '',
+        note: item.许可说明 || ''
+      });
+    }
+    return out.slice(0, 8);
+  }
+
+  function entryExpired(entry, state) {
+    const { day } = gameClock(state);
+    if (Number.isSafeInteger(entry.expireDay) && entry.expireDay > 0 && day > entry.expireDay) {
+      return `已超过约定截止日（第 ${entry.expireDay} 日）`;
+    }
+    if (entry.expireNote && /已到期|已过入冬/.test(entry.expireNote)) {
+      return entry.expireNote;
+    }
+    return '';
+  }
+
+  // =========================================================================
+  // 1. Place-Linked Permissions for 9-Map Atlas (Public Only — ZERO Private Leak!)
+  // =========================================================================
+  function atlasPermissions(state) {
+    const dl = DL();
+    if (!dl?.hasStore?.(state)) return [];
+    const store = dl.getStore(state);
+    const list = [];
+    for (const e of Object.values(store.entries)) {
+      if (!O(e) || e.isPrivateOnly || ['archived', 'cancelled', 'rumor', 'memo'].includes(e.status)) continue;
+      if (e.paused) continue;
+      const perms = Array.isArray(e.permissions) ? e.permissions : [];
+      for (const p of perms) {
+        const place = clean(p.place || e.location || '', 120);
+        if (!place) continue;
+        list.push({
+          entryId: e.id,
+          party: e.party,
+          relation: e.relation || '',
+          authorityScope: e.authorityScope || e.scopeNote || '',
+          place,
+          allow: p.allow || '',
+          deny: p.deny || '',
+          until: p.until || e.expireNote || '',
+          note: p.note || ''
+        });
+      }
+      // Also surface active agreed faction relation bound to a concrete place even if permissions[] wasn't explicitly split
+      if (!perms.length && e.category === 'faction' && e.location && ['agreed', 'active', 'partial'].includes(e.status)) {
+        list.push({
+          entryId: e.id,
+          party: e.party,
+          relation: e.relation || '势力往来',
+          authorityScope: e.authorityScope || e.scopeNote || '',
+          place: e.location,
+          allow: e.summary || '',
+          deny: '',
+          until: e.expireNote || '',
+          note: e.recentUpdate || ''
+        });
+      }
+    }
+    return list;
+  }
+
+  // =========================================================================
+  // 2. Transit Permission Check Called by BG3LegionCore on Dispatch!
+  //    Distinguishes: "药车获准过境，但军队不能借道"
+  // =========================================================================
+  function checkTransitPermission(state, destNode, kind = 'escort', rawText = '', opts = {}) {
+    const dl = DL();
+    if (!dl?.hasStore?.(state) || !destNode) return { checked: false, allowed: true };
+    const targetName = clean(destNode.name || destNode.anchorCity || '', 120);
+    if (!targetName) return { checked: false, allowed: true };
+
+    const perms = atlasPermissions(state).filter(p =>
+      p.place && (p.place === targetName || p.place.includes(targetName) || targetName.includes(p.place) || (destNode.anchorCity && p.place.includes(destNode.anchorCity)))
+    );
+    if (!perms.length) return { checked: false, allowed: true };
+
+    const txt = String(rawText || '');
+    const isCommercialCart = (kind === 'escort' || /药车|商队|货车|商旅|物资车|运货/u.test(txt)) && !/攻城|围城|突袭|主力|军团|骑兵冲阵|兵力借道|武装进军/u.test(txt);
+    const isArmedForce = !isCommercialCart && (['siege', 'assault', 'relief', 'defense', 'raid', 'field_battle', 'garrison'].includes(kind) || /军队|骑士团|部队|士兵|骑兵|借道|进军/u.test(txt));
+
+    for (const p of perms) {
+      const forbidArmy = /军队|部队|武装|骑兵|士兵|不得借道|禁军|不接待骑兵/u.test(p.deny || '');
+      const allowCart = /药车|商队|货车|商旅|过境|通行|换马/u.test(p.allow || '');
+      if (forbidArmy && isArmedForce && opts.forceBreach !== true) {
+        return {
+          checked: true,
+          allowed: false,
+          entryId: p.entryId,
+          party: p.party,
+          reason: `按与「${p.party}」的约定（${p.place}）：${p.allow ? `仅准${p.allow}，` : ''}${p.deny || '武装部队不得借道'}。请改道、缩减为商队护送，或明确说明另行交涉／强行破约。`
+        };
+      }
+      if (allowCart && isCommercialCart) {
+        return {
+          checked: true,
+          allowed: true,
+          entryId: p.entryId,
+          party: p.party,
+          note: `已核对「${p.party}」在${p.place}的过境许可（${p.allow}${p.deny ? `；注意：${p.deny}` : ''}）。`
+        };
+      }
+    }
+    return { checked: true, allowed: true };
+  }
+
+  // =========================================================================
+  // 3. Unified Natural-Language & Manual Executor for P5-D Faction Memory & Long-Term Pacts
+  // =========================================================================
+  function executeFactionAction(state, item = {}, ctx = {}) {
+    const dl = DL();
+    if (!O(state) || !O(item) || !dl) return { state, receipt: { status: 'ignored', summary: '势力关系模块未就绪。' } };
+
+    const { day, hour } = gameClock(state);
+    const op = clean(item.操作 || item.意图 || item.op || item.动作 || '记录关系', 40);
+    const party = clean(item.对象 || item.势力 || item.对方 || item.人物 || '', 96);
+    const clue = clean(item.区分线索 || item.分会 || item.线索 || '', 120);
+    const rawText = clean(item.原话 || item.依据 || item.条款 || item.摘要 || ctx.message || '', 360);
+    const floorKey = clean(ctx.floorKey || `${day}:${hour}`, 80);
+
+    const store = dl.getStore(state);
+    const dedupeSig = 'p5d:' + hashStr(JSON.stringify([
+      floorKey, op, party, clue, ctx.dueEntry, item.周期, item.自动履行,
+      clean(item.关系 || '', 40),
+      clean(item.物品 || '', 40),
+      item.数量 ?? '', item.单价 ?? '', item.金额 ?? '',
+      clean(item.近况 || item.事实 || rawText.slice(0, 80), 80)
+    ]));
+    if (store.processedKeys[dedupeSig]) {
+      return { state, receipt: { status: 'deduped', skippedDuplicate: true, summary: '同笔势力往来或长期约定已在本轮处理，未重复执行。' } };
+    }
+    const markDone = st => { st.processedKeys[dedupeSig] = { day, hour, op: 'p5d:' + op }; };
+
+    // Resolve matching entry (supports branch/same-name disambiguation — asks ONLY ONE question if ambiguous!)
+    let matched = null;
+    const follow = ['照旧办','照旧','照约执行','按约供货','follow_standing','单次例外','临时例外','exception','暂停供货','暂停约定','恢复供货','恢复约定','暂停','恢复','pause','resume'].includes(op) || item.单次例外 === true;
+    if (follow) {
+      let pool = Object.values(store.entries).filter(e => ['active','agreed','partial','waiting'].includes(e.status));
+      if (ctx.dueEntry) pool = pool.filter(e=>e.id===ctx.dueEntry);
+      else {
+        if (party) {
+          const exact = pool.filter(e=>e.party===party);
+          pool = exact.length ? exact : pool.filter(e=>e.party.includes(party));
+        } else {
+          const named = pool.filter(e=>rawText.includes(e.party));
+          if(named.length) pool=named;
+          else pool=pool.filter(e=>e.terms?.item || e.terms?.kind==='barter' || e.category==='faction' || e.terms?.budgetCap!=null);
+        }
+        if(clue) pool=pool.filter(e=>[e.disambiguator,e.location,e.authorityScope,e.scopeNote,e.summary].some(x=>x&&x.includes(clue)));
+        if(item.物品) pool=pool.filter(e=>e.terms?.item===item.物品);
+        else {
+          const goods = pool.filter(e=>e.terms?.item && rawText.includes(e.terms.item));
+          if(goods.length) pool=goods;
+          else if(/供货|供药|发货|送货/.test(op+rawText)) pool=pool.filter(e=>e.terms?.item);
+        }
+      }
+      if(pool.length!==1){
+        const labels=pool.filter(e=>!e.isPrivateOnly).slice(0,3).map(e=>[e.party,e.disambiguator||e.location,e.terms?.item].filter(Boolean).join('·'));
+        return {state,receipt:{status:'pending_decision',ambiguous:pool.length>1,summary:labels.length>1?'你指哪一笔？'+labels.join('、'):'你指的是哪家、哪笔已经谈好的约定？'}};
+      }
+      matched=pool[0];
+    } else if (party) {
+      const m=dl.resolvePartyMatches(state,party,clue);
+      if(m.ambiguous) return {state,receipt:{status:'pending_decision',ambiguous:true,summary:m.question}};
+      matched=m.exact;
+    }
+
+    const ensureEntry = (defaults = {}) => {
+      if (matched) return clone(matched);
+      return dl.normalizeEntry({
+        category: 'faction',
+        party: party || defaults.party || '相关势力',
+        partyKind: item.对象类型 === 'person' ? 'person' : 'group',
+        scope: ['personal', 'branch', 'group', 'mixed'].includes(item.代表范围) ? item.代表范围 : 'group',
+        location: clean(item.地点 || item.许可地点 || '', 120),
+        disambiguator: clue,
+        ...defaults
+      }, state);
+    };
+
+    const appendEv = (entry, text) => {
+      entry.evidenceLog = Array.isArray(entry.evidenceLog) ? entry.evidenceLog.slice(-9) : [];
+      entry.evidenceLog.push({ day, hour, text: clean(text, 240) });
+      entry.updatedDay = day;
+      entry.updatedHour = hour;
+      if (ctx.manual === true) entry.lastManualHour = hour;
+    };
+
+    // -----------------------------------------------------------------------
+    // A. Non-Binding Inquiry / Rumor / Unilateral Proposal (NEVER counts as agreed!)
+    // -----------------------------------------------------------------------
+    if (['问价', '探口风', '试探', '传闻', '单方提议', '停战提议'].includes(op) || item.单方提议 === true || item.未获回应 === true) {
+      const isRumor = op === '传闻' || item.传闻 === true;
+      const entry = ensureEntry({ category: 'faction', status: isRumor ? 'rumor' : 'inquired' });
+      entry.category = 'faction';
+      if (!matched) {
+        entry.status = isRumor ? 'rumor' : (op === '单方提议' || op === '停战提议' ? 'conditional' : 'inquired');
+        entry.statusLabel = isRumor ? '传闻未核' : (op === '单方提议' || op === '停战提议' ? '单方提议·未定' : '试探问询');
+      }
+      if (item.关系 && !entry.locked) entry.relation = clean(item.关系, 80);
+      if (item.代表权限 || item.范围说明) entry.authorityScope = clean(item.代表权限 || item.范围说明, 200);
+      if (!entry.locked && rawText) entry.recentUpdate = clean(rawText, 240);
+      if (isRumor) entry.isPrivateOnly = true;
+      entry.pendingFrom = 'npc';
+      entry.nextWait = clean(item.下一步 || (isRumor ? '传闻尚待核实，未作定论' : '已提出试探或提议，对方尚未同意，不生效、不改动原战事或原账'), 180);
+      appendEv(entry, rawText || `${op}（未成立，无实质执行）`);
+      store.entries[entry.id] = entry;
+      markDone(store);
+      return {
+        state: dl.saveStore(state, store),
+        receipt: {
+          status: isRumor ? 'rumor_recorded' : 'waiting_npc',
+          agreed: false,
+          entryId: entry.id,
+          summary: isRumor
+            ? `已记下关于「${entry.party}」的传闻（未核实，不自动生效，也不向无关人物透露）。`
+            : `已记下向「${entry.party}」的${op}：对方尚未正式答应，未生成许可、订单、出兵或停战结果。`
+        }
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // B. Pause / Resume Long-Term Agreement ("暂停供货" / "恢复供货")
+    //    Preserves existing debts, delivered goods & original ledgers untouched!
+    // -----------------------------------------------------------------------
+    if (['暂停供货', '暂停约定', '暂停', 'pause'].includes(op) || ['恢复供货', '恢复约定', '恢复', 'resume'].includes(op)) {
+      const wantPause = ['暂停供货', '暂停约定', '暂停', 'pause'].includes(op);
+      if (!matched) {
+        return { state, receipt: { status: 'need_clarification', summary: `没有找到要${wantPause ? '暂停' : '恢复'}的对应长期约定，请指明对方名称。` } };
+      }
+      const entry = clone(matched);
+      if(entry.paused && !wantPause && entry.delivery) entry.delivery.next=day+entry.delivery.days;
+      entry.paused = wantPause;
+      entry.statusLabel = wantPause ? '已暂停' : (entry.status === 'agreed' ? '已约好' : '往来中');
+      entry.recentUpdate = clean(rawText || (wantPause ? '已暂停后续履行（旧欠与已交付原账完整保留）' : '已恢复长期约定履行'), 220);
+      appendEv(entry, entry.recentUpdate);
+      store.entries[entry.id] = entry;
+      markDone(store);
+      return {
+        state: dl.saveStore(state, store),
+        receipt: {
+          status: 'executed',
+          entryId: entry.id,
+          paused: wantPause,
+          summary: wantPause
+            ? `已暂停与「${entry.party}」的后续履行（已交付货品与既有欠款原账保持不动；AI 下轮将遵守暂停状态）。`
+            : `已恢复与「${entry.party}」的长期约定。`
+        }
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // C. One-Time Exception ("只这次例外" / "仅这次四十，往后还是三十")
+    //    NEVER overwrites standing long-term rule/limit!
+    // -----------------------------------------------------------------------
+    if (['单次例外', '临时例外', 'exception'].includes(op) || item.单次例外 === true) {
+      const entry = ensureEntry({ category: 'faction', status: 'active' });
+      const exLimit = Number.isSafeInteger(item.本次上限 ?? item.本次金额) ? (item.本次上限 ?? item.本次金额) : null;
+      const exQty = Number.isSafeInteger(item.本次数量) ? item.本次数量 : null;
+      const exPrice = Number.isSafeInteger(item.本次单价) ? item.本次单价 : null;
+      entry.oneTimeException = {
+        note: clean(item.例外说明 || rawText || '仅本次破例一次，后续仍照原约', 220),
+        limit: exLimit,
+        qty: exQty,
+        unitPrice: exPrice,
+        used: false,
+        day
+      };
+      entry.recentUpdate = `本次破例：${entry.oneTimeException.note}（原长期条款保留不动）`;
+      appendEv(entry, entry.recentUpdate);
+      store.entries[entry.id] = entry;
+      markDone(store);
+      return {
+        state: dl.saveStore(state, store),
+        receipt: {
+          status: 'executed',
+          entryId: entry.id,
+          oneTimeException: entry.oneTimeException,
+          summary: `已为「${entry.party}」登记单次例外（${entry.oneTimeException.note}），原有长期约定与底线保持不变。`
+        }
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // D. Follow Standing Agreement ("照旧办" / "按约供货" / "照约执行")
+    //    Respects: manual pause, expiry, branch scope, retention floor, one-time exception, half-plane portal!
+    // -----------------------------------------------------------------------
+    if (['照旧办', '照旧', '照约执行', '按约供货', 'follow_standing'].includes(op)) {
+      if (!matched) {
+        return { state, receipt: { status: 'need_clarification', summary: '手札里还没有找到对应的长期约定，请说明要照哪一家或哪一件事来办？' } };
+      }
+      const entry = clone(matched);
+      if (entry.paused === true) {
+        return {
+          state,
+          receipt: {
+            status: 'paused',
+            entryId: entry.id,
+            summary: `与「${entry.party}」的长期约定当前已由你暂停，本次未自动执行；若要恢复，请明确说明「恢复供货/恢复约定」。`
+          }
+        };
+      }
+      if(entry.delivery && !ctx.dueEntry && entry.delivery.last===day && item.额外一批!==true)
+        return {state,receipt:{status:'deduped',summary:'今天这笔已发出，未重复出货。'}};
+      const expReason = entryExpired(entry, state);
+      if (expReason) {
+        return {
+          state,
+          receipt: {
+            status: 'expired',
+            entryId: entry.id,
+            summary: `与「${entry.party}」的旧约定${expReason}，未直接照旧执行；你打算续约还是改用其他办法？`
+          }
+        };
+      }
+      // Branch/scope mismatch guard (e.g. North Branch agreement does not auto-cover South Branch!)
+      const reqBranch = clean(item.分会 || item.地点 || '', 80);
+      if (entry.scope === 'branch' && reqBranch && entry.authorityScope && !entry.authorityScope.includes(reqBranch) && entry.location && !entry.location.includes(reqBranch)) {
+        return {
+          state,
+          receipt: {
+            status: 'need_clarification',
+            entryId: entry.id,
+            summary: `手札记录这份约定仅适用于「${entry.authorityScope || entry.location}」，不自动涵盖「${reqBranch}」；这次是另行商谈，还是改由原处办理？`
+          }
+        };
+      }
+      // Check standing price/budget cap against new quote when player says "照旧办"
+      const quotedAmt = Number.isSafeInteger(item.对方报价 ?? item.金额) ? (item.对方报价 ?? item.金额) : null;
+      const standingCap = Number.isSafeInteger(entry.terms?.unitPrice) && !entry.terms?.item ? entry.terms.unitPrice : (Number.isSafeInteger(entry.terms?.budgetCap) ? entry.terms.budgetCap : null);
+      const activeEx = entry.oneTimeException && !entry.oneTimeException.used ? entry.oneTimeException : null;
+      const effectiveCap = activeEx?.limit ?? standingCap;
+      if (quotedAmt !== null && effectiveCap !== null && quotedAmt > effectiveCap) {
+        return {
+          state,
+          receipt: {
+            status: 'pending_decision',
+            entryId: entry.id,
+            quotedAmt,
+            effectiveCap,
+            diff: quotedAmt - effectiveCap,
+            summary: `对方当前开价 ${quotedAmt} 金，超出你手定上限 ${effectiveCap} 金（多出 ${quotedAmt - effectiveCap} 金），未直接成交；要按 ${effectiveCap} 金还价，还是仅这一次破例？`
+          }
+        };
+      }
+
+      // Cross-planar portal guard if bound to a mythic half-plane site!
+      const siteId = entry.refs?.siteId || '';
+      if (siteId && LG()?.isPlanarPortalOpen && !LG().isPlanarPortalOpen(state, siteId)) {
+        return {
+          state,
+          receipt: {
+            status: 'blocked_portal',
+            entryId: entry.id,
+            summary: `对应半位面通道目前未开放，人员与货物留在原处，约定保持有效，恢复后再交付（不虚发、不重扣）。`
+          }
+        };
+      }
+
+      // If this standing agreement has a concrete supply item -> delegate directly to native P2 inventory/sale via BG3DealingsCore!
+      const itemName = clean(item.物品 || entry.terms?.item || '', 80);
+      if (itemName) {
+        const useQty = activeEx?.qty ?? item.数量 ?? entry.terms?.qty ?? undefined;
+        const usePrice = activeEx?.unitPrice ?? item.单价 ?? entry.terms?.unitPrice ?? undefined;
+        const supRes = dl.executeDealingAction(state, {
+          操作: '按约供货',
+          对象: entry.party,
+          区分线索: entry.disambiguator || clue,
+          物品: itemName,
+          数量: useQty,
+          单价: usePrice,
+          留存数量: item.留存数量,
+          可少送: item.可少送,
+          据点: item.据点 || entry.refs?.siteId || undefined,
+          原话: rawText || `照旧按约向${entry.party}供货`
+        }, { floorKey: floorKey + ':supply', resolvedSupply:entry.id });
+        let outState = supRes.state;
+        if (supRes.receipt?.status === 'executed' && activeEx) {
+          const stEx = dl.getStore(outState);
+          if (stEx.entries[entry.id]?.oneTimeException) {
+            stEx.entries[entry.id].oneTimeException.used = true;
+            outState = dl.saveStore(outState, stEx);
+          }
+        }
+        return { state: outState, receipt: supRes.receipt };
+      }
+
+      // Narrative / service standing agreement (e.g. horse-swap, courier relay, passage): record usage cleanly without fabricating items!
+      if (activeEx) entry.oneTimeException.used = true;
+      entry.recentUpdate = clean(rawText || `已照现有约定「${entry.summary}」接续办理`, 220);
+      appendEv(entry, entry.recentUpdate);
+      store.entries[entry.id] = entry;
+      markDone(store);
+      return {
+        state: dl.saveStore(state, store),
+        receipt: {
+          status: 'executed',
+          entryId: entry.id,
+          usedException: Boolean(activeEx),
+          summary: `已沿用与「${entry.party}」的长期约定办理${activeEx ? `（已消费本次单次例外：${activeEx.note}，下次自动恢复原约）` : ''}；无原生实物库存的项目仅记录服务与归还义务，不虚增物品。`
+        }
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // E. Alliance Notification / Reinforcements / Ceasefire / Withdrawal (Reuses BG3LegionCore!)
+    //    NEVER auto-declares war, NEVER auto-sends player troops, NEVER fakes combat settlement!
+    // -----------------------------------------------------------------------
+    if (['同盟通报', '预警', '报信', 'alliance_notify'].includes(op)) {
+      const entry = ensureEntry({ category: 'faction', status: 'active' });
+      entry.category = 'faction';
+      const isRumor = item.待核实 === true || /传闻|可疑|疑似/u.test(rawText);
+      entry.recentUpdate = clean(rawText || `${entry.party}传来预警消息${isRumor ? '（待核实）' : ''}`, 240);
+      entry.nextWait = '由你自行决定是否侦察或派兵（同盟通报不自动宣战、不强制出兵）';
+      appendEv(entry, `同盟通报：${entry.recentUpdate}`);
+      store.entries[entry.id] = entry;
+      markDone(store);
+      return {
+        state: dl.saveStore(state, store),
+        receipt: {
+          status: 'executed',
+          entryId: entry.id,
+          autoDeclaredWar: false,
+          autoDeployedTroops: false,
+          summary: `已记下「${entry.party}」传来的通报：${entry.recentUpdate}。未自动宣战或擅自派兵，下一步由你决定。`
+        }
+      };
+    }
+
+    if (['请求援军', '求援', '停战', '撤军'].includes(op)) {
+      const lg = LG();
+      if (!lg?.executeMilitaryAction) {
+        return { state, receipt: { status: 'narrative_only', summary: '军务模块未就绪，本次仅按剧情记事。' } };
+      }
+      // Unilateral ceasefire without counterpart agreement -> NEVER stops active war!
+      if (op === '停战' && item.双方已答应 !== true && item.对方已答应 !== true) {
+        const entry = ensureEntry({ category: 'faction', status: 'conditional' });
+        entry.recentUpdate = clean(rawText || '已向对方提出停战提议，尚未获答复（原战事照常进行）', 220);
+        entry.pendingFrom = 'npc';
+        appendEv(entry, entry.recentUpdate);
+        store.entries[entry.id] = entry;
+        markDone(store);
+        return {
+          state: dl.saveStore(state, store),
+          receipt: {
+            status: 'waiting_npc',
+            ceasefireActive: false,
+            entryId: entry.id,
+            summary: `已记下向「${entry.party}」提出的停战提议；在双方正式谈妥并送达前线前，原战事与战斗继续，不会擅自结束。`
+          }
+        };
+      }
+      if (op === '请求援军' || op === '求援') {
+        const entry = matched ? clone(matched) : null;
+        if (entry?.allianceRules?.notifyOnly === true && item.自愿另谈 !== true) {
+          return {
+            state,
+            receipt: {
+              status: 'pending_decision',
+              entryId: entry.id,
+              summary: `与「${entry.party}」的同盟约定为「只通报不强制出兵」，对方没有自动出兵义务；要另行致信请他们自愿援手吗？`
+            }
+          };
+        }
+        return lg.executeMilitaryAction(state, {
+          动作: '军务安排', 意图: '求援',
+          对象: party, 势力: party, 目标: clean(item.战线 || item.目标 || '', 120),
+          请求: rawText || `向${party}请求援军`, 联系人: clean(item.联系人 || '', 60)
+        }, ctx);
+      }
+      if (op === '撤军') {
+        return lg.executeMilitaryAction(state, {
+          动作: '军务安排', 意图: '撤回',
+          目标: clean(item.战线 || item.目标 || party, 120),
+          原话: rawText
+        }, ctx);
+      }
+      // Mutual ceasefire (双方已答应) -> delegate to BG3LegionCore parley (respects commsState==='blocked'!)
+      return lg.executeMilitaryAction(state, {
+        动作: '军务安排', 意图: '和谈',
+        对象: party, 目标: clean(item.战线 || item.目标 || '', 120),
+        条件: rawText || '双方停战', 对方已答应: true
+      }, ctx);
+    }
+
+    // -----------------------------------------------------------------------
+    // F. Record / Update Faction Relation, Transit Permit, Alliance, Vassalage, Multi-Party Meeting
+    //    STRICT GUARD: Alliance / Vassalage / Garrison NEVER auto-grants gold, troops, deeds or tax rights!
+    // -----------------------------------------------------------------------
+    const entry = ensureEntry({ category: 'faction', status: item.状态 || 'active' });
+    entry.category = 'faction';
+    const isLocked = entry.locked === true && ctx.manual !== true;
+
+    if (item.对象类型 === 'person' || item.对象类型 === 'group') entry.partyKind = item.对象类型;
+    if (['personal', 'branch', 'group', 'mixed'].includes(item.代表范围)) entry.scope = item.代表范围;
+    if (item.代表权限 || item.范围说明) {
+      entry.authorityScope = clean(item.代表权限 || item.范围说明, 220);
+      entry.scopeNote = entry.authorityScope;
+    }
+    if (!isLocked) {
+      if (item.关系) entry.relation = clean(item.关系, 80);
+      if (item.缘由 || item.交情来源) entry.acquaintance = clean(item.缘由 || item.交情来源, 260);
+      if (item.约定 || item.条款 || item.摘要) entry.summary = clean(item.约定 || item.条款 || item.摘要, 420);
+      else if (!entry.summary && rawText) entry.summary = rawText;
+    }
+    if (item.近况 || item.事实) entry.recentUpdate = clean(item.近况 || item.事实, 240);
+    if (item.地点) entry.location = clean(item.地点, 120);
+    if (item.下一步) entry.nextWait = clean(item.下一步, 200);
+    if (item.私人备注) entry.privateNote = clean(item.私人备注, 360);
+    if (item.仅私密 === true || item.密约 === true) entry.isPrivateOnly = true;
+    if (item.多方会议 === true) entry.multiParty = true;
+    if (Number.isSafeInteger(item.到期日) && item.到期日 > 0) entry.expireDay = item.到期日;
+    if (item.期限 || item.到期说明) entry.expireNote = clean(item.期限 || item.到期说明, 100);
+
+    if(!isLocked && (!entry.delivery || item.双方已答应===true && item.自动履行===true || ctx.manual)) {
+    // Terms (supply item / retention / budgetCap / allowPartial / cadence)
+    if (item.物品) { entry.terms.kind = 'supply'; entry.terms.item = clean(item.物品, 80); }
+    if (Number.isSafeInteger(item.数量) && item.数量 > 0) entry.terms.qty = item.数量;
+    if (Number.isSafeInteger(item.单价) && item.单价 >= 0) entry.terms.unitPrice = item.单价;
+    if (Number.isSafeInteger(item.预算上限) && item.预算上限 >= 0) entry.terms.budgetCap = item.预算上限;
+    if (Number.isSafeInteger(item.留存数量) && item.留存数量 >= 0) entry.terms.retention = item.留存数量;
+    if (typeof item.可少送 === 'boolean') entry.terms.allowPartial = item.可少送;
+    if (item.周期) entry.terms.cadence = clean(item.周期, 60);
+
+    if(item.据点) {
+      const sites=(state.拓展?.个人据点?.sites||[]).filter(s=>s.id===item.据点 || s.name===item.据点);
+      if(sites.length===1) entry.refs.siteId=sites[0].id;
+      else entry.refs.siteId='';
+    }
+    }
+    // Permissions (place-linked transit / access / deny)
+    const newPerms = normPermissions(item.许可列表 || item.permissions, item);
+    if (newPerms.length) {
+      const existing = Array.isArray(entry.permissions) ? entry.permissions : [];
+      for (const np of newPerms) {
+        const idx = existing.findIndex(x => x.place === np.place);
+        if (idx >= 0) existing[idx] = np; else existing.push(np);
+      }
+      entry.permissions = existing.slice(0, 8);
+    }
+
+    // Alliance boundaries (notify-only / defense-only / no forced troops)
+    if (item.只通报不强制出兵 === true || item.守土互助 === true || item.不强制出兵 === true || /只通报|不承诺出兵|不强制出兵/u.test(rawText + (item.约定 || ''))) {
+      entry.allianceRules = {
+        notifyOnly: item.只通报不强制出兵 === true || /只通报|不承诺出兵/u.test(rawText + (item.约定 || '')),
+        defenseOnly: item.守土互助 === true || /守土互助|防卫/u.test(rawText + (item.约定 || '')),
+        noForcedTroops: true
+      };
+    }
+
+    if (item.锁定 === true || ctx.manual === true) entry.locked = true;
+    entry.status = ['agreed', 'active', 'partial', 'waiting', 'conditional', 'inquired', 'done', 'cancelled', 'archived', 'rumor', 'memo'].includes(item.状态)
+      ? item.状态
+      : (entry.isPrivateOnly ? 'memo' : 'active');
+    entry.statusLabel = clean(item.状态标签 || '', 40) || (entry.paused ? '已暂停' : (entry.relation ? entry.relation.slice(0, 16) : '势力关系'));
+
+    if (!isLocked && item.自动履行===false) entry.delivery=null;
+    if (!isLocked && item.自动履行===true && item.双方已答应===true && !entry.paused) {
+      const t=entry.terms, days=({'每天':1,'每日':1,'每周':7,'每旬':10,'每月':30})[t.cadence] || Number(/^每([1-9][0-9]{0,2})天$/.exec(t.cadence)?.[1]);
+      const sites=(state.拓展?.个人据点?.sites||[]).filter(s=>!['archived','destroyed'].includes(s.status));
+      if(!entry.refs.siteId && !item.据点 && sites.length===1) entry.refs.siteId=sites[0].id;
+      if(!days || !entry.refs.siteId || !t.item || !t.qty || !(t.unitPrice>0) || t.retention==null || !['active','agreed','partial'].includes(entry.status)){
+        const missing=!days?'隔几天供一次货':!entry.refs.siteId?'从哪个据点发货':!t.item?'供什么货':!t.qty?'每次发几份':!(t.unitPrice>0)?'每份收多少金':t.retention==null?'自用留几份':'这份约定已经谈妥了吗';
+        return {state,receipt:{status:'pending_decision',summary:missing+'？'}};
+      }
+      if(entry.delivery?.days!==days || matched?.refs?.siteId!==entry.refs.siteId || matched?.terms?.item!==t.item)
+        entry.delivery={days,next:day+days};
+    }
+    appendEv(entry, rawText || `${entry.party}：${entry.relation || '更新势力关系与长期约定'}`);
+    store.entries[entry.id] = entry;
+    markDone(store);
+
+    const noGrantNote = /结盟|同盟|附庸|封臣|驻军|代管/.test(op + (entry.relation || '') + (entry.summary || ''))
+      ? '（结盟、附庸或代管均不自动授予金钱、兵力、地契或税权；涉及真实领地权属须走原治理授权。）'
+      : '';
+
+    return {
+      state: dl.saveStore(state, store),
+      receipt: {
+        status: 'executed',
+        entryId: entry.id,
+        category: 'faction',
+        grantsGold: false,
+        grantsTroops: false,
+        grantsDeed: false,
+        grantsTax: false,
+        summary: `已记下与「${entry.party}」的势力关系与约定${entry.authorityScope ? `（权限：${entry.authorityScope}）` : ''}。${noGrantNote}`
+      }
+    };
+  }
+
+  // Settle once after the unified clock advances. A long skip never back-sells old stock.
+  function settleDeliveries(state) {
+    const dl=DL();
+    if(!dl?.hasStore(state) || state.当前遭遇?.战斗中) return state;
+    const {day}=gameClock(state);
+    for(const e of Object.values(dl.getStore(state).entries)){
+      const plan=e.delivery;
+      if(!plan || plan.next>day || e.paused || !['active','agreed','partial'].includes(e.status) || entryExpired(e,state)) continue;
+      if(e.delivery.next>e.expireDay && e.expireDay>0) continue;
+      const res=executeFactionAction(state,{操作:'照旧办',对象:e.party},{dueEntry:e.id,floorKey:'auto:'+plan.next+':'+e.id});
+      state=res.state;
+      if(res.receipt.status!=='executed'){
+        const store=dl.getStore(state), current=store.entries[e.id];
+        current.delivery.note='第'+day+'日未发货，'+res.receipt.summary;
+        current.delivery.next=day+plan.days;
+        state=dl.saveStore(state,store);
+      }
+    }
+    return state;
+  }
+  const api = Object.freeze({
+    settleDeliveries,
+    atlasPermissions,
+    checkTransitPermission,
+    executeFactionAction
+  });
+
+  root.BG3FactionMemory = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(globalThis);
+
 
 
 /* 《剑湾手札》深水城精细化共享核心 (BG3WaterdeepCore) — WD0/WD1/WD2/WD3
@@ -18811,7 +19573,7 @@ function bg3FaerunRenderModeGate(target,d,c){const box=make('section');box.id='f
     ]){
       const b=button('',()=>{const r=bg3FaerunSwitchMode(session.draft,id);update(r.patch);setText('feedback',r.notice);});
       b.dataset.faerunMode=id;b.setAttribute('aria-pressed',String(d.faerunModeChosen&&d.faerunMode===id));
-      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/'+art+'")';
+      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/'+art+'")';
       const pill=make('span',badge);pill.className='wd41-mode-badge';
       const ttl=make('span',title);
       b.append(pill,ttl,make('small',desc));row.append(b);
@@ -19720,8 +20482,8 @@ function renderDomainP15(target,draft){
   const known=new Set(srcs.map(x=>x.sourceKey));for(const ch of choices.filter(x=>!known.has(x.sourceKey))){const c=card('失效关联待核对',L('source_changed',1));c.append(action('unlink_orphan','仅取消失效关联',()=>{update(bg3P15Unlink(current(),ch.sourceKey))}));sect.append(c)}
   sect.append(group(action('new_template',L('quick'),()=>setTabView('quick'),{disabled:locked}),action('new_catalog',L('catalog'),()=>setTabView('catalog'),{disabled:locked}),action('new_asset',L('create'),()=>openBlank(),{disabled:locked,primary:true})));left.append(sect)
  }
- const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/';
- const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.7-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
+ const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/';
+ const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.5.0-cdn.8-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
   const matches = [
     [/哈欠门|打呵欠.*门|Yawning Portal/i, 'B10'],
     [/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i, 'A10'],
