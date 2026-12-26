@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.9",
-  "componentsPath": "updater/releases/v1.5.0-cdn.9/components.json",
-  "componentsSha256": "237b2159338bfd1b0dfe91ed468c40d2200e229b30527a5a0d730cbd45a31c0f",
+  "release": "v1.5.0-cdn.10",
+  "componentsPath": "updater/releases/v1.5.0-cdn.10/components.json",
+  "componentsSha256": "d0584be60d6bece87f0cc82a0ebf1f4ccc1321c82adeb76d79f44a4331acc467",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -188,7 +188,11 @@
     "v1.5.0-cdn.9": {
       "componentsPath": "updater/releases/v1.5.0-cdn.9/components.json",
       "componentsSha256": "237b2159338bfd1b0dfe91ed468c40d2200e229b30527a5a0d730cbd45a31c0f"
+    },
+    "v1.5.0-cdn.10": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.10/components.json",
+      "componentsSha256": "d0584be60d6bece87f0cc82a0ebf1f4ccc1321c82adeb76d79f44a4331acc467"
     }
   },
-  "summary": "剑湾手札 · 无冬城开放探索；九条神话道途可在创角或冒险中觉醒，来历自由填写或由 AI 起草。"
+  "summary": "无冬城、神话道途自由接入；修复公网打包的冒险终端浮窗脚本。"
 }
