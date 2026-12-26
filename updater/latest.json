@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.5",
-  "componentsPath": "updater/releases/v1.5.0-cdn.5/components.json",
-  "componentsSha256": "aee05f70d1ec08fc13c13c27a76d457141adf24585a0567d0b56eb5b56e883c3",
+  "release": "v1.5.0-cdn.6",
+  "componentsPath": "updater/releases/v1.5.0-cdn.6/components.json",
+  "componentsSha256": "0ea9c8d2cddea428498ca9f2aa9856914a36de292a6bc08ca33ad0839df40a6f",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -172,7 +172,11 @@
     "v1.5.0-cdn.5": {
       "componentsPath": "updater/releases/v1.5.0-cdn.5/components.json",
       "componentsSha256": "aee05f70d1ec08fc13c13c27a76d457141adf24585a0567d0b56eb5b56e883c3"
+    },
+    "v1.5.0-cdn.6": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.6/components.json",
+      "componentsSha256": "0ea9c8d2cddea428498ca9f2aa9856914a36de292a6bc08ca33ad0839df40a6f"
     }
   },
-  "summary": "剑湾手札 v1.5.0-cdn.5 · 新增往来手札，可记录约定、分笔收款与跟进人情。补充52张场景原画，开局、家园、势力与深水城图志随场景换景，支持自选家园横幅。"
+  "summary": "剑湾手札 v1.5.0-cdn.6 · 修复拓展工坊跨版本兼容判断，九条神话道途恢复正常安装与启用。保留往来手札及52张场景原画。"
 }
