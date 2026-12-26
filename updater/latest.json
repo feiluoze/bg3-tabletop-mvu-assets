@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.6",
-  "componentsPath": "updater/releases/v1.5.0-cdn.6/components.json",
-  "componentsSha256": "0ea9c8d2cddea428498ca9f2aa9856914a36de292a6bc08ca33ad0839df40a6f",
+  "release": "v1.5.0-cdn.7",
+  "componentsPath": "updater/releases/v1.5.0-cdn.7/components.json",
+  "componentsSha256": "3b21b5f92a0e0aed6f4f2a0dcc5c70489c39d5ad862575b69aa78cf58f971b2a",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -176,7 +176,11 @@
     "v1.5.0-cdn.6": {
       "componentsPath": "updater/releases/v1.5.0-cdn.6/components.json",
       "componentsSha256": "0ea9c8d2cddea428498ca9f2aa9856914a36de292a6bc08ca33ad0839df40a6f"
+    },
+    "v1.5.0-cdn.7": {
+      "componentsPath": "updater/releases/v1.5.0-cdn.7/components.json",
+      "componentsSha256": "3b21b5f92a0e0aed6f4f2a0dcc5c70489c39d5ad862575b69aa78cf58f971b2a"
     }
   },
-  "summary": "剑湾手札 v1.5.0-cdn.6 · 修复拓展工坊跨版本兼容判断，九条神话道途恢复正常安装与启用。保留往来手札及52张场景原画。"
+  "summary": "剑湾手札 v1.5.0-cdn.7 · 军团战争上线。可从地图派兵、远程改令、亲赴战场，战后接续军报与人员交接。新增18张军事原画，保留工坊兼容修复。"
 }
