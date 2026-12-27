@@ -8,7 +8,7 @@
   const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.7.0-cdn.2-assets';
   const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.7.0-cdn.2-assets';
   const HUB_PATH = 'runtime/hub-bootstrap.js';
-  const HUB_SHA256 = '99d10ea3ccdbceba698d44c6383f0f5f6e7f6618733238501c6c35df9b96bd55';
+  const HUB_SHA256 = 'ecc27d582f455ca9a3afb20d5088387a4c8906d1628365cd19effcf86a67f143';
   const LATEST_URLS = [
     'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@release-1.3/updater/latest.json',
     'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/release-1.3/updater/latest.json',
