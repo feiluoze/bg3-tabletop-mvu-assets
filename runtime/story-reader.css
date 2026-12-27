@@ -1425,3 +1425,14 @@
 .bg3-journal[data-segment="continuation"] {margin-block:8px 12px;border-start-start-radius:4px;border-start-end-radius:4px}
 .bg3-journal[data-segment="continuation"] .bj-flow {padding-block-start:14px}
 .bg3-journal .bj-image-placeholder {margin:12px auto;padding:8px 12px;border:1px dashed currentColor;border-radius:5px;text-align:center;font-size:.9em;opacity:.78}
+
+
+/* P7-READER-WIDTH-v1: reader's width follows the native message content box, never the viewport. */
+#chat .mes_text .bg3-story-mount{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+#chat .mes_text .bg3-story-mount>.bg3-journal{width:100%;min-width:0;max-width:860px;max-inline-size:860px;margin-inline:auto;box-sizing:border-box}
+html[data-bg3-story-width="wide"] #chat .mes_text .bg3-story-mount>.bg3-journal{max-width:1120px;max-inline-size:1120px}
+html[data-bg3-story-width="follow"] #chat .mes_text .bg3-story-mount>.bg3-journal{max-width:none;max-inline-size:none}
+
+
+/* P7-READER-TEXT-WIDTH-v2: expand the actual readable text column, not just the border. */
+html:is([data-bg3-story-width="wide"],[data-bg3-story-width="follow"]) #chat .mes_text .bg3-story-mount>.bg3-journal> :is(.bj-flow,.bj-raw){width:100%;max-width:none;max-inline-size:none;min-width:0;box-sizing:border-box}
