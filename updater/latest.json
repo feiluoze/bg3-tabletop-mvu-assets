@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.6.0-cdn.1",
-  "componentsPath": "updater/releases/v1.6.0-cdn.1/components.json",
-  "componentsSha256": "0ef37369855bdf38b2b233260047ddaf63bb1cba57091f0a99f0d6b01351f9da",
+  "release": "v1.6.1-cdn.1",
+  "componentsPath": "updater/releases/v1.6.1-cdn.1/components.json",
+  "componentsSha256": "17975eba0b832390ecbf8f42c487230119bdb3f647ea72e0459199c965ea904b",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -196,7 +196,11 @@
     "v1.6.0-cdn.1": {
       "componentsPath": "updater/releases/v1.6.0-cdn.1/components.json",
       "componentsSha256": "0ef37369855bdf38b2b233260047ddaf63bb1cba57091f0a99f0d6b01351f9da"
+    },
+    "v1.6.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.6.1-cdn.1/components.json",
+      "componentsSha256": "17975eba0b832390ecbf8f42c487230119bdb3f647ea72e0459199c965ea904b"
     }
   },
-  "summary": "《剑湾手札》v1.6.0「剑湾三城」：深水城、无冬城与博德之门三城自由畅游；新增36张双城原画（共106张）、扩充两城地点、补齐无冬城独立生活细账，保留原版主线与九条神话道途。"
+  "summary": "《剑湾手札》v1.6.1「双语叙事」新增英中、日中双语及英文、日文原文模式。支持点开原文、双语对照与历史语言选择，默认中文。"
 }
