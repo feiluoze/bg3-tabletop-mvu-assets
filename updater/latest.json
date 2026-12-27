@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.6.1-cdn.1",
-  "componentsPath": "updater/releases/v1.6.1-cdn.1/components.json",
-  "componentsSha256": "17975eba0b832390ecbf8f42c487230119bdb3f647ea72e0459199c965ea904b",
+  "release": "v1.7.0-cdn.1",
+  "componentsPath": "updater/releases/v1.7.0-cdn.1/components.json",
+  "componentsSha256": "cb3fe95f07fdfabe041f80b6ee03bad0a699ae946d37c73231ff0772c4852d79",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -200,7 +200,11 @@
     "v1.6.1-cdn.1": {
       "componentsPath": "updater/releases/v1.6.1-cdn.1/components.json",
       "componentsSha256": "17975eba0b832390ecbf8f42c487230119bdb3f647ea72e0459199c965ea904b"
+    },
+    "v1.7.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.7.0-cdn.1/components.json",
+      "componentsSha256": "cb3fe95f07fdfabe041f80b6ee03bad0a699ae946d37c73231ff0772c4852d79"
     }
   },
-  "summary": "《剑湾手札》v1.6.1「双语叙事」新增英中、日中双语及英文、日文原文模式。支持点开原文、双语对照与历史语言选择，默认中文。"
+  "summary": "《剑湾手札》v1.7.0「幽暗地域与费伦武库」新增魔索布莱城与《逃离深渊》战役、歌利亚六种巨人血脉、鼠人兽化、费伦武库和自由锻造。新增33幅原画，翻新22处剑湾地标。"
 }
