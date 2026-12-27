@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.5.0-cdn.10",
-  "componentsPath": "updater/releases/v1.5.0-cdn.10/components.json",
-  "componentsSha256": "d0584be60d6bece87f0cc82a0ebf1f4ccc1321c82adeb76d79f44a4331acc467",
+  "release": "v1.6.0-cdn.1",
+  "componentsPath": "updater/releases/v1.6.0-cdn.1/components.json",
+  "componentsSha256": "0ef37369855bdf38b2b233260047ddaf63bb1cba57091f0a99f0d6b01351f9da",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -192,7 +192,11 @@
     "v1.5.0-cdn.10": {
       "componentsPath": "updater/releases/v1.5.0-cdn.10/components.json",
       "componentsSha256": "d0584be60d6bece87f0cc82a0ebf1f4ccc1321c82adeb76d79f44a4331acc467"
+    },
+    "v1.6.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.6.0-cdn.1/components.json",
+      "componentsSha256": "0ef37369855bdf38b2b233260047ddaf63bb1cba57091f0a99f0d6b01351f9da"
     }
   },
-  "summary": "无冬城、神话道途自由接入；修复公网打包的冒险终端浮窗脚本。"
+  "summary": "《剑湾手札》v1.6.0「剑湾三城」：深水城、无冬城与博德之门三城自由畅游；新增36张双城原画（共106张）、扩充两城地点、补齐无冬城独立生活细账，保留原版主线与九条神话道途。"
 }
