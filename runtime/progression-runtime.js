@@ -1,7 +1,750 @@
+/* BG3 v1.6.1 Native Bilingual Narrative Core (single source of truth) */
+/* Strictly presentation & outbound-copy helper. Never mutates raw chat messages, swipes, MVU state, or worldbooks. */
+(function (root) {
+  'use strict';
+
+  const META_KEY = 'bg3.bilingual.v1';
+  const PROMPT_ID = 'bg3-bilingual-narrative-protocol';
+  const MODES = Object.freeze(['zh', 'en-zh', 'ja-zh', 'en', 'ja']);
+  const DISPLAYS = Object.freeze(['zh', 'fold', 'both']);
+  const HISTORIES = Object.freeze(['zh', 'orig', 'both']);
+  const MODE_LABELS = Object.freeze({
+    zh: '中文创作（默认）',
+    'en-zh': '英文创作·中文阅读',
+    'ja-zh': '日文创作·中文阅读',
+    en: '英文原文',
+    ja: '日文原文',
+  });
+  const DISPLAY_LABELS = Object.freeze({
+    zh: '只看中文',
+    fold: '点开原文',
+    both: '双语对照',
+  });
+  const HISTORY_LABELS = Object.freeze({
+    zh: '只送中文（默认）',
+    orig: '只送原文',
+    both: '完整双语',
+  });
+  const DEFAULT_PREFS = Object.freeze({ mode: 'zh', display: 'fold', history: 'zh' });
+
+  // Exclusive-line prefixes — distinct from MieMie ☆‹…› and <bg3-translation>
+  const ORIG_RE = /^[ \t]*〔(EN|JP)〕[ \t]?(.*)$/;
+  const ZH_RE = /^[ \t]*〔中〕[ \t]?(.*)$/;
+  const PARTIAL_PREFIX_RE = /^[ \t]*〔(?:E|EN|J|JP|中)?$/;
+  const STORY_OPEN_RE = /^[ \t]*<bg3-story>[ \t]*$/i;
+  const STORY_CLOSE_RE = /^[ \t]*<\/bg3-story>[ \t]*$/i;
+  const PROTECTED_OPEN_RE = /<(letter|wanted|gazette|bg3_choices|BG3CheckRequest|UpdateVariable|details|pre|code|script|style|bg3-action|bg3-item|bg3-trade|bg3-status|bg3-scene|bg3-time|bg3-quest|bg3-letter|bg3-notice|bg3-env|bg3-tone|bg3-translation)\b/i;
+  const PROTECTED_SELF_RE = /<(?:StatusPlaceHolderImpl|BG3OpeningWizard|bg3-check-display)\s*\/?>/i;
+  const FENCE_RE = /^[ \t]*(`{3,}|~{3,})/;
+  const MIEMIE_RE = /☆‹([^‹›\r\n]+)›\r?\n(.+)/;
+
+  function normalizePrefs(raw) {
+    const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return {
+      mode: MODES.includes(o.mode) ? o.mode : 'zh',
+      display: DISPLAYS.includes(o.display) ? o.display : 'fold',
+      history: HISTORIES.includes(o.history) ? o.history : 'zh',
+    };
+  }
+
+  function isBilingualMode(mode) {
+    return mode === 'en-zh' || mode === 'ja-zh';
+  }
+
+  function isForeignOnlyMode(mode) {
+    return mode === 'en' || mode === 'ja';
+  }
+
+  function chatScopeId(ctx) {
+    if (!ctx) return 'none';
+    const meta = ctx.chatMetadata;
+    const file = ctx.chatId || meta?.chat_id || meta?.tainted || '';
+    const ch = ctx.groupId ?? ctx.characters?.[ctx.characterId]?.avatar ?? 'bg3';
+    return String(ch) + '::' + String(file || (ctx.chat?.length ? 'len0-' + (ctx.chat[0]?.send_date || '') : 'new'));
+  }
+
+  // Fallback in-memory map per chat when host metadata isn't yet initialized
+  const memFallback = new Map();
+
+  function readPrefs(ctx) {
+    if (ctx?.chatMetadata && typeof ctx.chatMetadata === 'object') {
+      if (ctx.chatMetadata[META_KEY]) return normalizePrefs(ctx.chatMetadata[META_KEY]);
+    }
+    const key = chatScopeId(ctx);
+    return memFallback.has(key) ? normalizePrefs(memFallback.get(key)) : { ...DEFAULT_PREFS };
+  }
+
+  function writePrefs(ctx, patch) {
+    const cur = readPrefs(ctx);
+    const next = normalizePrefs({ ...cur, ...(patch && typeof patch === 'object' ? patch : {}) });
+    const key = chatScopeId(ctx);
+    memFallback.set(key, next);
+    if (ctx?.chatMetadata && typeof ctx.chatMetadata === 'object') {
+      ctx.chatMetadata[META_KEY] = next;
+      try {
+        if (typeof ctx.saveMetadataDebounced === 'function') ctx.saveMetadataDebounced();
+        else if (typeof ctx.saveMetadata === 'function') void ctx.saveMetadata();
+      } catch {}
+    }
+    return next;
+  }
+
+  function hasBilingualMarkers(text) {
+    if (typeof text !== 'string' || !text.includes('〔')) return false;
+    return /^[ \t]*〔(?:EN|JP|中)〕/m.test(text);
+  }
+
+  function hasExternalMieMieMarkers(text) {
+    return typeof text === 'string' && text.includes('☆‹') && MIEMIE_RE.test(text);
+  }
+
+  function detectExternalBilingual(ctx, chat) {
+    const reasons = [];
+    const list = Array.isArray(chat) ? chat : (Array.isArray(ctx?.chat) ? ctx.chat : []);
+    for (let i = list.length - 1; i >= Math.max(0, list.length - 8); i--) {
+      const m = list[i];
+      if (m && !m.is_user && !m.is_system && hasExternalMieMieMarkers(m.mes)) {
+        reasons.push('检测到近期消息含有外部双语标记（☆‹…›）。');
+        break;
+      }
+    }
+    try {
+      const om = ctx?.extensionPrompts || ctx?.openai || null;
+      const presetPrompts = ctx?.chatCompletionSettings?.prompts || om?.prompts || null;
+      if (Array.isArray(presetPrompts)) {
+        const active = presetPrompts.filter(p => p && p.enabled === true && /双语|bilingual|语言-中英|语言-中日|语言-单英|语言-单日/i.test(String(p.name || '')));
+        if (active.length) {
+          reasons.push('检测到当前预设已开启语言项：' + active.slice(0, 2).map(p => p.name).join('、') + '。');
+        }
+      }
+    } catch {}
+    return { conflict: reasons.length > 0, reasons };
+  }
+
+  // Detect protected XML/code regions line-by-line so user literals, code blocks, letters, choices, check requests,
+  // update blocks, and MieMie markers are NEVER rewritten or swallowed.
+  function scanLineProtection(lines) {
+    const flags = new Array(lines.length).fill(false);
+    let fence = null;
+    const tagStack = [];
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      // Code fences
+      const fm = FENCE_RE.exec(ln);
+      if (fence) {
+        flags[i] = true;
+        if (fm && fm[1][0] === fence[0] && fm[1].length >= fence.length && /^[ \t]*$/.test(ln.slice(fm[0].length))) fence = null;
+        continue;
+      }
+      if (fm && !tagStack.length) {
+        flags[i] = true;
+        fence = fm[1];
+        continue;
+      }
+      // Track open/close protected tags (ignore <bg3-story> itself!)
+      if (tagStack.length) {
+        flags[i] = true;
+        const top = tagStack[tagStack.length - 1];
+        const closeRe = new RegExp('</\\s*' + top + '\\s*>', 'i');
+        if (closeRe.test(ln)) tagStack.pop();
+        continue;
+      }
+      if (PROTECTED_SELF_RE.test(ln) || STORY_OPEN_RE.test(ln) || STORY_CLOSE_RE.test(ln)) {
+        flags[i] = true;
+        continue;
+      }
+      const om = PROTECTED_OPEN_RE.exec(ln);
+      if (om) {
+        const tag = om[1].toLowerCase();
+        // Self-closing or closed on same line?
+        const closeRe = new RegExp('</\\s*' + tag + '\\s*>', 'i');
+        const selfClose = /\/>/.test(ln.slice(om.index)) && !ln.slice(om.index).includes('</');
+        flags[i] = true;
+        if (!selfClose && !closeRe.test(ln.slice(om.index + om[0].length))) {
+          tagStack.push(tag);
+        }
+        continue;
+      }
+      // Markdown blockquote lines & MieMie markers stay untouched
+      if (/^[ \t]*>/.test(ln) || ln.includes('☆‹') || (i > 0 && /☆‹[^‹›\r\n]+›[ \t]*$/.test(lines[i - 1]))) {
+        flags[i] = true;
+        continue;
+      }
+    }
+    return flags;
+  }
+
+  /**
+   * Parse an assistant message string into structured segments while preserving exact original text outside markers.
+   * Each returned segment is one of:
+   *  - { kind: 'raw', text }
+   *  - { kind: 'pair', lang: 'en'|'ja', orig, zh, rawOrig, rawZh, rawText, complete: true, index }
+   *  - { kind: 'orphan', lang: 'en'|'ja', orig, rawText, streaming: boolean, index }
+   *  - { kind: 'orphan-zh', zh, rawText, index }
+   */
+  function parseMessage(rawText, options = {}) {
+    const src = typeof rawText === 'string' ? rawText : '';
+    const isStreaming = Boolean(options.streaming);
+    if (!src.includes('〔')) {
+      return { hasBilingual: false, hasForeign: false, segments: [{ kind: 'raw', text: src }], pairs: [], orphans: [] };
+    }
+    // Preserve exact line endings per line via regex split
+    const tokens = src.match(/[^\r\n]*(?:\r\n|\n|\r|$)/g) || [];
+    if (tokens.length && tokens[tokens.length - 1] === '') tokens.pop();
+    const lines = tokens.map(t => t.replace(/\r?\n$|\r$/, ''));
+    const eols = tokens.map(t => (t.match(/\r\n|\n|\r$/) || [''])[0]);
+    const protectedFlags = scanLineProtection(lines);
+
+    const segments = [];
+    const pairs = [];
+    const orphans = [];
+    let rawBuf = '';
+    let pairIdx = 0;
+
+    const flushRaw = () => {
+      if (rawBuf) { segments.push({ kind: 'raw', text: rawBuf }); rawBuf = ''; }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      if (protectedFlags[i]) {
+        rawBuf += tokens[i];
+        continue;
+      }
+      const line = lines[i];
+      const om = ORIG_RE.exec(line);
+      if (om) {
+        flushRaw();
+        const lang = om[1] === 'JP' ? 'ja' : 'en';
+        const origText = om[2];
+        // Look ahead past AT MOST ONE blank line for a matching 〔中〕 line (strictly non-greedy!)
+        let look = i + 1;
+        let gapRaw = '';
+        if (look < lines.length && !protectedFlags[look] && /^[ \t]*$/.test(lines[look])) {
+          gapRaw = tokens[look];
+          look++;
+        }
+        if (look < lines.length && !protectedFlags[look]) {
+          const zm = ZH_RE.exec(lines[look]);
+          if (zm) {
+            const zhText = zm[1];
+            const isLastStreaming = isStreaming && look === lines.length - 1 && !eols[look];
+            if (isLastStreaming) {
+              // Translation still streaming — keep original visible & mark incomplete so we never hide original prematurely!
+              const seg = {
+                kind: 'pair', lang, orig: origText, zh: zhText,
+                rawOrig: line, rawZh: lines[look],
+                rawText: tokens[i] + gapRaw + tokens[look],
+                complete: false, streaming: true, index: pairIdx++,
+                eol: eols[look],
+              };
+              segments.push(seg);
+              pairs.push(seg);
+            } else {
+              const seg = {
+                kind: 'pair', lang, orig: origText, zh: zhText,
+                rawOrig: line, rawZh: lines[look],
+                rawText: tokens[i] + gapRaw + tokens[look],
+                complete: Boolean(zhText.trim()), streaming: false, index: pairIdx++,
+                eol: eols[look],
+              };
+              segments.push(seg);
+              pairs.push(seg);
+            }
+            i = look;
+            continue;
+          }
+          // Check if the next line is a partial streaming prefix `〔` / `〔中` while streaming
+          if (isStreaming && look === lines.length - 1 && PARTIAL_PREFIX_RE.test(lines[look]) && lines[look].trim().length > 0 && !ORIG_RE.test(lines[look])) {
+            const seg = {
+              kind: 'orphan', lang, orig: origText,
+              rawText: tokens[i] + gapRaw + tokens[look],
+              streaming: true, index: pairIdx++, eol: eols[look],
+            };
+            segments.push(seg);
+            orphans.push(seg);
+            i = look;
+            continue;
+          }
+        }
+        // Unpaired 〔EN〕 / 〔JP〕 — ALWAYS stay visible; NEVER steal next pair's 〔中〕!
+        const seg = {
+          kind: 'orphan', lang, orig: origText,
+          rawText: tokens[i],
+          streaming: isStreaming && i === lines.length - 1,
+          index: pairIdx++, eol: eols[i],
+        };
+        segments.push(seg);
+        orphans.push(seg);
+        continue;
+      }
+      const zm = ZH_RE.exec(line);
+      if (zm) {
+        flushRaw();
+        const seg = {
+          kind: 'orphan-zh', zh: zm[1],
+          rawText: tokens[i],
+          index: pairIdx++, eol: eols[i],
+        };
+        segments.push(seg);
+        orphans.push(seg);
+        continue;
+      }
+      // Partial prefix `〔E` / `〔EN` / `〔` while streaming at tail — keep raw readable
+      rawBuf += tokens[i];
+    }
+    flushRaw();
+
+    const hasBilingual = pairs.length > 0 || orphans.length > 0;
+    return { hasBilingual, hasForeign: pairs.length > 0 || orphans.some(o => o.kind === 'orphan'), segments, pairs, orphans };
+  }
+
+  /**
+   * Transform ONLY paired assistant narrative blocks for outbound model history copies.
+   * Never mutates the original message object or user/system/code/letter/choice/check/MVU blocks.
+   */
+  function rewriteHistoryText(rawText, strategy = 'zh', options = {}) {
+    if (typeof rawText !== 'string' || !rawText.includes('〔')) return rawText;
+    const strat = HISTORIES.includes(strategy) ? strategy : 'zh';
+    if (strat === 'both') return rawText;
+    const parsed = parseMessage(rawText, { streaming: false });
+    if (!parsed.hasBilingual) return rawText;
+    const preserveTrailingOrphan = Boolean(options.isLastContinue);
+    let out = '';
+    for (let i = 0; i < parsed.segments.length; i++) {
+      const seg = parsed.segments[i];
+      if (seg.kind === 'raw') {
+        out += seg.text;
+      } else if (seg.kind === 'pair') {
+        const eol = seg.eol ?? '';
+        if (strat === 'zh') {
+          out += (seg.complete && seg.zh.trim() ? seg.zh : seg.orig) + eol;
+        } else {
+          out += (seg.orig.trim() ? seg.orig : seg.zh) + eol;
+        }
+      } else if (seg.kind === 'orphan') {
+        // Keep orphan visible in all strategies (especially trailing line on continue!)
+        if (preserveTrailingOrphan || i === parsed.segments.length - 1 || strat === 'orig' || strat === 'zh') {
+          out += seg.rawText;
+        }
+      } else if (seg.kind === 'orphan-zh') {
+        out += seg.kind === 'orphan-zh' && strat === 'zh' ? seg.zh + (seg.eol ?? '') : seg.rawText;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Single Chinese copy extraction for memory, extra-model analysis, auto-location, and inferEventsFromTurn.
+   * Falls back to original text if translation is missing. Preserves all structured blocks verbatim.
+   */
+  function extractChineseForLogic(rawText) {
+    return rewriteHistoryText(rawText, 'zh', { isLastContinue: false });
+  }
+
+  /**
+   * Extract a tiny relevant glossary (<= 8 entries) from current scene/hero/companions only.
+   * Never dumps the whole map or worldbook, and never invents transliterations for custom names.
+   */
+  function collectRelevantGlossary(state) {
+    if (!state || typeof state !== 'object') return [];
+    const out = [];
+    const KNOWN = Object.freeze({
+      '深水城': 'Waterdeep / ウォーターディープ',
+      '无冬城': 'Neverwinter / ネヴァーウィンター',
+      '博德之门': "Baldur's Gate / バルダーズ・ゲート",
+      '哈欠门酒馆': 'The Yawning Portal / あくび門亭',
+      '浮木酒馆': 'Driftwood Tavern',
+      '精灵之歌酒馆': 'Elfsong Tavern / エルフソング亭',
+      '飞龙关': "Wyrm's Crossing",
+      '利文顿': 'Rivington',
+      '影心': 'Shadowheart / シャドウハート',
+      '盖尔': 'Gale / ゲイル',
+      '阿斯代伦': 'Astarion / アスタリオン',
+      '莱埃泽尔': "Lae'zel / レイゼル",
+      '威尔': 'Wyll / ウィル',
+      '卡菈克': 'Karlach / カーラック',
+      '明萨拉': 'Minthara / ミンサラ',
+      '哈尔辛': 'Halsin / ハルシン',
+    });
+    const hay = [
+      state?.世界与场景?.当前区域,
+      state?.世界与场景?.当前地点,
+      ...Object.keys(state?.同伴档案 ?? {}),
+      ...Object.values(state?.同伴档案 ?? {}).map(c => c?.姓名),
+    ].filter(Boolean).join(' ');
+    for (const [cn, tr] of Object.entries(KNOWN)) {
+      if (hay.includes(cn) && out.length < 8) out.push(`${cn}（${tr}）`);
+    }
+    return out;
+  }
+
+  /**
+   * Detect the active language & trailing incomplete prefix of a floor being continued.
+   */
+  function inspectContinueFloor(lastFloorText) {
+    const src = typeof lastFloorText === 'string' ? lastFloorText : '';
+    const parsed = parseMessage(src, { streaming: false });
+    const tail = parsed.segments.at(-1);
+    const hasOpenStory = /<bg3-story>\s*$/i.test(src) || (src.includes('<bg3-story>') && !src.includes('</bg3-story>'));
+    if (tail && tail.kind === 'orphan') {
+      return { lang: tail.lang, needsZhFor: tail.orig, hasOpenStory, hasBilingual: true };
+    }
+    if (parsed.pairs.length) {
+      const lastPair = parsed.pairs.at(-1);
+      return { lang: lastPair.lang, needsZhFor: null, hasOpenStory, hasBilingual: true };
+    }
+    return { lang: null, needsZhFor: null, hasOpenStory, hasBilingual: false };
+  }
+
+  function buildTurnPrompt(cfg, state, type, lastFloorText, journalOn) {
+    const prefs = normalizePrefs(cfg);
+    if (prefs.mode === 'zh' && type !== 'continue') return null;
+
+    if (type === 'continue') {
+      const cont = inspectContinueFloor(lastFloorText);
+      const effectiveMode = cont.hasBilingual
+        ? (cont.lang === 'ja' ? 'ja-zh' : 'en-zh')
+        : prefs.mode;
+      if (effectiveMode === 'zh') return null;
+      const prefix = effectiveMode === 'ja-zh' ? '〔JP〕' : '〔EN〕';
+      const langName = effectiveMode === 'ja-zh' ? '日文' : '英文';
+      if (isBilingualMode(effectiveMode)) {
+        const lines = [
+          `【续写语言协议】本条续写沿用当前楼层的 ${langName}＋简体中文 双语格式，请勿重复输出 <bg3-story> 开始标记。`,
+          cont.needsZhFor
+            ? `上一行 ${prefix} 尚未配对译文：请先独占一行输出对应的「〔中〕…」忠实简体中文译文，然后再继续按「${prefix}原文」与下一行「〔中〕译文」成对续写。`
+            : `请继续按独占行「${prefix}原文」紧跟下一行「〔中〕简体中文」成对输出。`,
+          '检定、选项、变量更新与信笺等非正文协议仍沿用原中文格式，只输出一次。',
+        ];
+        return { id: PROMPT_ID, role: 'system', position: 'in_chat', depth: 0, should_scan: false, content: lines.join('\n') };
+      }
+      return {
+        id: PROMPT_ID, role: 'system', position: 'in_chat', depth: 0, should_scan: false,
+        content: `【续写语言协议】请继续使用${effectiveMode === 'ja' ? '日文' : '英文'}写作故事正文，不添加语言前缀；检定、行动选择、变量更新等非正文内容继续保持中文。`,
+      };
+    }
+
+    const terms = collectRelevantGlossary(state);
+    const termLine = terms.length ? `本轮相关常用名对照（未列出的自定义姓名请保持原名，不要自行音译）：${terms.join('；')}。` : '未确认对应外文名的自定义角色与地名请保持原名，不要自行音译。';
+
+    if (prefs.mode === 'en-zh') {
+      return {
+        id: PROMPT_ID, role: 'system', position: 'in_chat', depth: 0, should_scan: false,
+        content: [
+          '【本轮叙事语言 · 英文创作＋中文阅读】',
+          '本轮只为剧情正文（旁白、对白、内心独白）使用英文创作。按完整自然段输出，先写一行〔EN〕英文，紧接着下一行写〔中〕简体中文，段间空一行。',
+          journalOn
+            ? '请置于唯一的 <bg3-story> 与 </bg3-story> 之间；不要再使用 <bg3-translation> 标签。'
+            : '正文使用独占行前缀〔EN〕与〔中〕（可置于 <bg3-story> 与 </bg3-story> 之间，不要输出折叠 HTML）。',
+          '示例：\n〔EN〕“Four silver for the bed. The leak’s free.”\n〔中〕“床位四银币。漏雨算白送的。”',
+          '要求：保留相同视角、时态关系、语气和信息量。中文自然顺口，笑话可换表达，但绝不扩写、加评价、加心理描写、堆砌成语或补写原文没有的比喻与称谓。说话人、否定、数额、单位、条件、承诺与行动结果必须完全一致。',
+          '一对文字只描述一次事件，不替玩家做决定。控制段落长度，优先为现有检定、行动选择和状态更新留足输出空间。所有非正文内容（bg3_choices、BG3CheckRequest、UpdateVariable、letter、wanted、gazette、技能、物品与货币）沿用原中文协议，只输出一次。',
+          termLine,
+        ].join('\n'),
+      };
+    }
+    if (prefs.mode === 'ja-zh') {
+      return {
+        id: PROMPT_ID, role: 'system', position: 'in_chat', depth: 0, should_scan: false,
+        content: [
+          '【本轮叙事语言 · 日文创作＋中文阅读】',
+          '本轮只为剧情正文（旁白、对白、内心独白）使用日文创作。按完整自然段输出，先写一行〔JP〕日文，紧接着下一行写〔中〕简体中文，段间空一行。',
+          journalOn
+            ? '请置于唯一的 <bg3-story> 与 </bg3-story> 之间；不要再使用 <bg3-translation> 标签。'
+            : '正文使用独占行前缀〔JP〕与〔中〕（可置于 <bg3-story> 与 </bg3-story> 之间，不要输出折叠 HTML）。',
+          '示例：\n〔JP〕「まだ出港してないよ。霧が晴れるまで、ここで待つんだって」\n〔中〕“还没开船呢。听说要在这儿等雾散。”',
+          '要求：保留相同视角、时态关系、语气和信息量。日语省略主语时，中文译文不得擅自补加敬称、身份称谓或性别。绝不扩写、加评价、堆砌成语或增添原文没有的心理描写。说话人、否定、数额、单位、条件、承诺与行动结果必须完全一致。',
+          '一对文字只描述一次事件，不替玩家做决定。控制段落长度，优先为现有检定、行动选择和状态更新留足输出空间。所有非正文内容（bg3_choices、BG3CheckRequest、UpdateVariable、letter、wanted、gazette、技能、物品与货币）沿用原中文协议，只输出一次。',
+          termLine,
+        ].join('\n'),
+      };
+    }
+    if (prefs.mode === 'en') {
+      return {
+        id: PROMPT_ID, role: 'system', position: 'in_chat', depth: 0, should_scan: false,
+        content: [
+          '【本轮叙事语言 · 英文原文】',
+          '本轮仅剧情正文（旁白、对白、内心独白）使用英文自然创作，不添加〔EN〕/〔中〕前缀，也不输出中文译文。',
+          '不替玩家做决定。所有非正文结构（bg3_choices 行动选项、BG3CheckRequest、UpdateVariable、letter、wanted、gazette、状态与数值键）仍沿用现有中文协议，只输出一次。',
+          termLine,
+        ].join('\n'),
+      };
+    }
+    if (prefs.mode === 'ja') {
+      return {
+        id: PROMPT_ID, role: 'system', position: 'in_chat', depth: 0, should_scan: false,
+        content: [
+          '【本轮叙事语言 · 日文原文】',
+          '本轮仅剧情正文（旁白、对白、内心独白）使用日文自然创作（对话用「」），不添加〔JP〕/〔中〕前缀，也不输出中文译文。',
+          '不替玩家做决定。所有非正文结构（bg3_choices 行动选项、BG3CheckRequest、UpdateVariable、letter、wanted、gazette、状态与数值键）仍沿用现有中文协议，只输出一次。',
+          termLine,
+        ].join('\n'),
+      };
+    }
+    return null;
+  }
+
+  /**
+   * Neutralize the conflicting <bg3-translation> instruction inside the injected readerPromptId copy
+   * when our card's native bilingual mode is active (never mutates the base constant).
+   */
+  function adaptJournalPrompt(baseContent, mode) {
+    if (!isBilingualMode(mode) || typeof baseContent !== 'string') return baseContent;
+    const prefix = mode === 'ja-zh' ? '〔JP〕' : '〔EN〕';
+    return baseContent.replace(
+      '仅在玩家要求双语时，于该对白后附 <bg3-translation lang="en">译文</bg3-translation>（en/ja/ko/de）。',
+      `本轮已开启本卡原生双语：请按独占行「${prefix}原文」紧跟下一行「〔中〕简体中文」配对输出，不要使用 <bg3-translation> 标签。`
+    );
+  }
+
+  /**
+   * Safely append text with lightweight *italic* / **bold** inline rendering (ZERO innerHTML!).
+   */
+  function appendSafeInlineText(parent, text) {
+    const doc = parent.ownerDocument;
+    const s = String(text ?? '');
+    const re = /(\*\*[^*\r\n]+\*\*|\*[^*\r\n]+\*)/g;
+    let last = 0, m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > last) parent.append(doc.createTextNode(s.slice(last, m.index)));
+      const tok = m[0];
+      if (tok.startsWith('**')) {
+        const el = doc.createElement('strong');
+        el.textContent = tok.slice(2, -2);
+        parent.append(el);
+      } else {
+        const el = doc.createElement('em');
+        el.textContent = tok.slice(1, -1);
+        parent.append(el);
+      }
+      last = m.index + tok.length;
+    }
+    if (last < s.length) parent.append(doc.createTextNode(s.slice(last)));
+  }
+
+  function buildEntryElement(doc, seg, display, expanded, onToggle) {
+    const wrap = doc.createElement('div');
+    wrap.className = 'bg3-bi-entry';
+    wrap.dataset.biKind = seg.kind;
+    wrap.dataset.biIndex = String(seg.index ?? 0);
+    wrap.dataset.biLang = seg.lang || '';
+    wrap.dataset.biDisplay = display;
+    wrap.dataset.biComplete = seg.complete ? 'true' : 'false';
+
+    if (seg.kind === 'orphan') {
+      wrap.classList.add('bg3-bi-orphan');
+      const orig = doc.createElement('div');
+      orig.className = 'bg3-bi-orig';
+      orig.lang = seg.lang || '';
+      appendSafeInlineText(orig, seg.orig);
+      if (seg.streaming) {
+        const tip = doc.createElement('span');
+        tip.className = 'bg3-bi-pending';
+        tip.textContent = '（译文生成中…）';
+        orig.append(doc.createTextNode(' '), tip);
+      }
+      wrap.append(orig);
+      return wrap;
+    }
+
+    if (seg.kind === 'orphan-zh') {
+      wrap.classList.add('bg3-bi-orphan-zh');
+      const zh = doc.createElement('div');
+      zh.className = 'bg3-bi-zh';
+      appendSafeInlineText(zh, seg.zh);
+      wrap.append(zh);
+      return wrap;
+    }
+
+    // Paired segment: Chinese on top, original below (when visible or expanded!)
+    const canHideOrig = Boolean(seg.complete && seg.zh && seg.zh.trim());
+    const zhRow = doc.createElement('div');
+    zhRow.className = 'bg3-bi-zh-row';
+    const zhEl = doc.createElement('div');
+    zhEl.className = 'bg3-bi-zh';
+    if (canHideOrig) {
+      appendSafeInlineText(zhEl, seg.zh);
+    } else if (seg.zh && seg.zh.trim()) {
+      appendSafeInlineText(zhEl, seg.zh);
+    }
+    zhRow.append(zhEl);
+
+    const origEl = doc.createElement('div');
+    origEl.className = 'bg3-bi-orig';
+    origEl.lang = seg.lang || '';
+    appendSafeInlineText(origEl, seg.orig);
+
+    if (canHideOrig) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bg3-bi-toggle';
+      btn.setAttribute('aria-label', seg.lang === 'ja' ? '展开或收起日文原文' : '展开或收起英文原文');
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      const arrow = doc.createElement('span');
+      arrow.className = 'bg3-bi-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = expanded ? '▾' : '▸';
+      btn.append(arrow);
+      btn.addEventListener('click', ev => {
+        // Long-press / text selection must NEVER accidentally toggle!
+        const sel = doc.defaultView?.getSelection?.();
+        if (sel && String(sel).trim().length > 0) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const nextOpen = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        arrow.textContent = nextOpen ? '▾' : '▸';
+        origEl.hidden = !nextOpen;
+        wrap.dataset.biExpanded = nextOpen ? 'true' : 'false';
+        if (typeof onToggle === 'function') onToggle(nextOpen);
+      });
+      // Prevent toggle button visibility when not in fold mode via CSS (data-bi-display)
+      zhRow.append(btn);
+      const showOrig = display === 'both' || (display === 'fold' && expanded);
+      origEl.hidden = !showOrig;
+      wrap.dataset.biExpanded = expanded ? 'true' : 'false';
+      wrap.append(zhRow, origEl);
+    } else {
+      // Incomplete / streaming pair: ALWAYS keep original visible!
+      wrap.dataset.biExpanded = 'true';
+      wrap.append(origEl);
+      if (seg.zh && seg.zh.trim()) wrap.append(zhRow);
+    }
+    return wrap;
+  }
+
+  function applyDisplayModeToRoot(rootEl, display, expandedCheck) {
+    if (!rootEl?.querySelectorAll) return;
+    const d = DISPLAYS.includes(display) ? display : 'fold';
+    for (const el of rootEl.querySelectorAll('.bg3-bi-entry[data-bi-kind="pair"]')) {
+      el.dataset.biDisplay = d;
+      const complete = el.dataset.biComplete === 'true';
+      const orig = el.querySelector('.bg3-bi-orig');
+      const btn = el.querySelector('.bg3-bi-toggle');
+      const idx = Number(el.dataset.biIndex || 0);
+      if (!complete) {
+        if (orig) orig.hidden = false;
+        continue;
+      }
+      const isExp = typeof expandedCheck === 'function' ? Boolean(expandedCheck(el, idx)) : el.dataset.biExpanded === 'true';
+      if (d === 'zh') {
+        if (orig) orig.hidden = true;
+      } else if (d === 'both') {
+        if (orig) orig.hidden = false;
+      } else {
+        if (orig) orig.hidden = !isExp;
+        if (btn) {
+          btn.setAttribute('aria-expanded', isExp ? 'true' : 'false');
+          const arr = btn.querySelector('.bg3-bi-arrow');
+          if (arr) arr.textContent = isExp ? '▾' : '▸';
+        }
+      }
+    }
+  }
+
+  /**
+   * Rewrite outbound Chat Completion message array copy in place (never mutates ctx.chat!).
+   * Returns { changedCount, skippedReasons }.
+   */
+  function rewriteOutboundMessages(messages, strategy, opts = {}) {
+    const out = { changedCount: 0, skipped: 0, strategy: HISTORIES.includes(strategy) ? strategy : 'zh' };
+    if (!Array.isArray(messages)) return out;
+    const isContinue = Boolean(opts.isContinue);
+    let lastAsstIdx = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i]?.role === 'assistant') { lastAsstIdx = i; break; }
+    }
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (!m || m.role !== 'assistant' || m.name === 'example_assistant') { out.skipped++; continue; }
+      const isLast = isContinue && i === lastAsstIdx;
+      if (typeof m.content === 'string') {
+        if (!m.content.includes('〔')) { out.skipped++; continue; }
+        const next = rewriteHistoryText(m.content, out.strategy, { isLastContinue: isLast });
+        if (next !== m.content) { m.content = next; out.changedCount++; }
+      } else if (Array.isArray(m.content)) {
+        let touched = false;
+        for (const part of m.content) {
+          if (part && part.type === 'text' && typeof part.text === 'string' && part.text.includes('〔')) {
+            const next = rewriteHistoryText(part.text, out.strategy, { isLastContinue: isLast });
+            if (next !== part.text) { part.text = next; touched = true; }
+          }
+        }
+        if (touched) out.changedCount++;
+      } else {
+        out.skipped++;
+      }
+    }
+    return out;
+  }
+
+  const BILINGUAL_CSS = `
+/* BG3 v1.6.1 Native Bilingual Narrative — scoped strictly to .bg3-bi-* */
+.bg3-bi-group{display:grid;gap:.65rem;margin:.35rem 0}
+.bg3-bi-entry{position:relative;display:grid;gap:.24rem;line-height:1.68;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+.bg3-bi-zh-row{display:flex;align-items:flex-start;gap:.45rem}
+.bg3-bi-zh{flex:1;min-width:0}
+.bg3-bi-orig{font-size:.88em;line-height:1.58;opacity:.84;padding:.24rem .58rem;border-inline-start:2px solid rgba(201,159,89,.52);color:inherit;user-select:text;-webkit-user-select:text}
+.bg3-bi-entry[data-bi-display="both"] .bg3-bi-orig{opacity:.88;margin-top:.12rem}
+.bg3-bi-entry[data-bi-display="zh"] .bg3-bi-toggle,
+.bg3-bi-entry[data-bi-display="both"] .bg3-bi-toggle{display:none!important}
+.bg3-bi-toggle{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:30px;padding:0 .35rem;border:1px solid rgba(201,159,89,.36);border-radius:.38rem;background:transparent;color:inherit;opacity:.76;cursor:pointer;font-size:.9em;line-height:1;transition:opacity .15s,border-color .15s,background .15s}
+.bg3-bi-toggle:hover,.bg3-bi-toggle:focus-visible{opacity:1;border-color:rgba(218,179,112,.82);background:rgba(201,159,89,.12);outline:2px solid rgba(218,179,112,.55);outline-offset:1px}
+.bg3-bi-pending{font-size:.82em;opacity:.72;font-style:italic}
+.bg3-bi-orphan .bg3-bi-orig{border-inline-start-color:rgba(166,132,76,.75);opacity:.95}
+.bg3-bi-conflict{margin-top:.35rem;padding:.42rem .58rem;border-radius:.38rem;border:1px solid rgba(218,140,86,.45);background:rgba(130,68,26,.16);font-size:.84rem;line-height:1.5}
+.bg3-bi-more{margin-top:.38rem;border:1px solid rgba(201,159,89,.24);border-radius:.4rem;padding:.38rem .58rem}
+.bg3-bi-more summary{cursor:pointer;font-size:.88rem;opacity:.9}
+.bg3-bi-more[open] summary{margin-bottom:.38rem}
+.bg3-journal .bg3-bi-orig{border-inline-start-color:rgba(148,115,67,.58);color:#52655e}
+.bg3-journal[data-theme="obsidian"] .bg3-bi-orig{color:#9dbab6}
+@media(max-width:680px){
+  .bg3-bi-toggle{min-width:40px;min-height:40px;font-size:1.05em}
+  .bg3-bi-zh-row{gap:.35rem}
+  .bg3-bi-orig{font-size:.86em;padding:.24rem .48rem}
+}
+`;
+
+  const api = Object.freeze({
+    META_KEY,
+    PROMPT_ID,
+    MODES,
+    DISPLAYS,
+    HISTORIES,
+    MODE_LABELS,
+    DISPLAY_LABELS,
+    HISTORY_LABELS,
+    DEFAULT_PREFS,
+    BILINGUAL_CSS,
+    normalizePrefs,
+    isBilingualMode,
+    isForeignOnlyMode,
+    chatScopeId,
+    readPrefs,
+    writePrefs,
+    hasBilingualMarkers,
+    hasExternalMieMieMarkers,
+    detectExternalBilingual,
+    parseMessage,
+    rewriteHistoryText,
+    extractChineseForLogic,
+    collectRelevantGlossary,
+    inspectContinueFloor,
+    buildTurnPrompt,
+    adaptJournalPrompt,
+    buildEntryElement,
+    applyDisplayModeToRoot,
+    rewriteOutboundMessages,
+  });
+
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.BG3Bilingual = api;
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+
 
 /* BG3 v1.6.0 Unified 106-Scene Art Resolver & Lightbox (70 legacy + 36 V3 dual-city) */
 ;(function(root){'use strict';
-  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.6.0-cdn.1-assets/";
+  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.6.1-cdn.1-assets/";
   const FILES = Object.freeze({"A01":"A01-bg3-campaign.webp","A02":"A02-faerun-free-adventure.webp","A03":"A03-adventurer-camp.webp","A04":"A04-harborside-warehouse.webp","A05":"A05-corner-apothecary.webp","A06":"A06-guild-workshop.webp","A07":"A07-north-ward-townhouse.webp","A08":"A08-daggerford-riverside-inn.webp","A09":"A09-amphail-horse-ranch.webp","A10":"A10-trollskull-manor.webp","A11":"A11-noble-estate.webp","A12":"A12-wizard-tower.webp","B01":"B01-waterdeep-panorama.webp","B02":"B02-waterdeep-castle-ward.webp","B03":"B03-waterdeep-sea-ward.webp","B04":"B04-waterdeep-north-ward.webp","B05":"B05-waterdeep-trades-ward.webp","B06":"B06-waterdeep-dock-ward.webp","B07":"B07-waterdeep-south-ward.webp","B08":"B08-waterdeep-field-ward.webp","B09":"B09-waterdeep-city-of-the-dead.webp","B10":"B10-yawning-portal.webp","B11":"B11-trollskull-alley.webp","B12":"B12-blackstaff-tower.webp","B13":"B13-castle-waterdeep.webp","B14":"B14-waterdeep-market.webp","B15":"B15-waterdeep-sewers.webp","B16":"B16-undermountain-entrance.webp","C01":"C01-adventurers-guild.webp","C02":"C02-merchant-guildhall.webp","C03":"C03-knightly-order-hall.webp","C04":"C04-secret-society-hideout.webp","C05":"C05-temple-congregation-hall.webp","C06":"C06-lord-council-chamber.webp","C07":"C07-barracks-training-yard.webp","C08":"C08-castle-armory.webp","C09":"C09-noble-reception-room.webp","C10":"C10-overland-trade-caravan.webp","C11":"C11-maritime-trade-fleet.webp","C12":"C12-correspondence-journal.webp","D01":"D01-sword-coast-road.webp","D02":"D02-faerun-forest.webp","D03":"D03-mountain-pass.webp","D04":"D04-river-valley-village.webp","D05":"D05-northern-glaciers.webp","D06":"D06-underdark.webp","D07":"D07-desert-ruins.webp","D08":"D08-tropical-jungle.webp","D09":"D09-ocean-voyage.webp","D10":"D10-ancient-ruins.webp","D11":"D11-cave-dungeon.webp","D12":"D12-faerun-town-street.webp","E01":"E01-legion-muster.webp","E02":"E02-legion-march.webp","E03":"E03-command-pavilion.webp","E04":"E04-frontline-messenger.webp","E05":"E05-field-infirmary.webp","E06":"E06-triumphant-return.webp","E07":"E07-pitched-battle.webp","E08":"E08-wall-defense.webp","E09":"E09-siege-camp.webp","E10":"E10-forest-ambush.webp","E11":"E11-mountain-pass-defense.webp","E12":"E12-naval-battle.webp","E13":"E13-underdark-war.webp","E14":"E14-arcane-battlefield.webp","E15":"E15-battlefield-parley.webp","E16":"E16-castle-surrender.webp","E17":"E17-postwar-reconstruction.webp","E18":"E18-war-council.webp","NWV01":"NWV01-neverwinter-panorama.webp","NWV02":"NWV02-neverwinter-dockside.webp","NWV03":"NWV03-neverwinter-river-bridge.webp","NWV04":"NWV04-castle-never.webp","NWV05":"NWV05-protectors-wall.webp","NWV06":"NWV06-blacklake.webp","NWV07":"NWV07-beached-leviathan.webp","NWV08":"NWV08-driftwood-tavern.webp","NWV09":"NWV09-moonstone-mask.webp","NWV10":"NWV10-dannars-mechanical-marvels.webp","NWV11":"NWV11-hall-of-justice.webp","NWV12":"NWV12-neverdeath-graveyard.webp","NWV13":"NWV13-house-of-knowledge.webp","NWV14":"NWV14-neverwinter-wood.webp","NWV15":"NWV15-mount-hotenow.webp","NWV16":"NWV16-thundertree.webp","NWV17":"NWV17-helms-hold.webp","NWV18":"NWV18-phandalin.webp","BGV01":"BGV01-baldurs-gate-panorama.webp","BGV02":"BGV02-rivington.webp","BGV03":"BGV03-wyrms-crossing.webp","BGV04":"BGV04-wyrms-rock.webp","BGV05":"BGV05-basilisk-gate.webp","BGV06":"BGV06-gray-harbor.webp","BGV07":"BGV07-elfsong-tavern.webp","BGV08":"BGV08-the-wide.webp","BGV09":"BGV09-lower-city-steeps.webp","BGV10":"BGV10-sorcerous-sundries.webp","BGV11":"BGV11-ramaziths-tower.webp","BGV12":"BGV12-water-queens-house.webp","BGV13":"BGV13-seatower-of-balduran.webp","BGV14":"BGV14-baldurs-mouth.webp","BGV15":"BGV15-manorborn.webp","BGV16":"BGV16-low-lantern.webp","BGV17":"BGV17-cliffside-cemetery.webp","BGV18":"BGV18-lower-city-sewers.webp"});
   const NAMES = Object.freeze({"A01":"《博德之门 3》原战役","A02":"费伦自由冒险","A03":"冒险者营地","A04":"临港旧货栈","A05":"百草街角药房","A06":"行会工匠铺","A07":"北区石砌联排宅","A08":"匕首滩河畔驿栈","A09":"安菲尔青草马庄","A10":"巨魔颅骨庄园","A11":"贵族庄园","A12":"法师高塔","B01":"深水城全景","B02":"深水城·城堡区","B03":"深水城·海港区","B04":"深水城·北区","B05":"深水城·贸易区","B06":"深水城·码头区","B07":"深水城·南区","B08":"深水城·野地区","B09":"死者之城","B10":"哈欠门酒馆","B11":"巨魔颅骨巷","B12":"黑杖塔","B13":"深水堡","B14":"大市场","B15":"深水城下水道","B16":"地脉迷城入口","C01":"冒险者公会","C02":"商会大厅","C03":"骑士团厅堂","C04":"地下组织暗堂","C05":"神殿礼拜堂","C06":"领主议事厅","C07":"兵营与校场","C08":"城堡军械库","C09":"贵族会客厅","C10":"陆路商队","C11":"海上商船队","C12":"往来手札","D01":"剑湾海岸大道","D02":"费伦古林","D03":"险峻山口","D04":"河谷村落","D05":"北境冰川","D06":"幽暗地域","D07":"荒漠遗迹","D08":"热带丛林","D09":"远海航行","D10":"古代遗迹","D11":"洞穴与地牢","D12":"普通城镇街道","E01":"军团集结","E02":"军团行军","E03":"前线帅帐","E04":"前线信使","E05":"战地医护","E06":"凯旋归城","E07":"野战交锋","E08":"城墙守御","E09":"围城营地","E10":"林间伏击","E11":"隘口拒敌","E12":"海上接战","E13":"地底战事","E14":"奥术战场","E15":"战前交涉","E16":"城池受降","E17":"战后重建","E18":"军事会议","NWV01":"无冬城全景","NWV02":"无冬城·港口栈桥","NWV03":"无冬河桥景","NWV04":"无冬堡","NWV05":"护城者之墙","NWV06":"蓝湖（黑湖区）","NWV07":"搁浅的利维坦","NWV08":"浮木酒馆","NWV09":"月石面具","NWV10":"丹纳尔的机械奇迹","NWV11":"正义之厅","NWV12":"永逝墓园","NWV13":"知识之殿","NWV14":"无冬森林","NWV15":"霍特诺山","NWV16":"雷鸣之树","NWV17":"海姆之握","NWV18":"凡达林","BGV01":"博德之门全景","BGV02":"利文顿","BGV03":"飞龙关桥市","BGV04":"飞龙岩","BGV05":"石化蜥蜴门","BGV06":"灰港","BGV07":"精灵之歌酒馆","BGV08":"宽阔广场","BGV09":"下城街巷（陡坡区）","BGV10":"巫术杂货店","BGV11":"拉玛吉斯高塔","BGV12":"水之女王之家","BGV13":"巴尔德兰海塔","BGV14":"博德之口","BGV15":"上城庄园街","BGV16":"低悬灯笼","BGV17":"悬崖边公墓","BGV18":"下城地下水道"});
   const FOCALS = Object.freeze({"A01":"50% 42%","A02":"50% 45%","A03":"50% 52%","A04":"50% 50%","A05":"50% 46%","A06":"50% 48%","A07":"50% 44%","A08":"50% 48%","A09":"50% 50%","A10":"50% 42%","A11":"50% 42%","A12":"50% 35%","B01":"50% 45%","B02":"50% 44%","B03":"50% 45%","B04":"50% 44%","B05":"50% 48%","B06":"50% 48%","B07":"50% 48%","B08":"50% 50%","B09":"50% 48%","B10":"50% 45%","B11":"50% 48%","B12":"50% 35%","B13":"50% 38%","B14":"50% 48%","B15":"50% 52%","B16":"50% 48%","C01":"50% 45%","C02":"50% 45%","C03":"50% 42%","C04":"50% 48%","C05":"50% 40%","C06":"50% 42%","C07":"50% 48%","C08":"50% 48%","C09":"50% 45%","C10":"50% 48%","C11":"50% 48%","C12":"50% 50%","D01":"50% 48%","D02":"50% 48%","D03":"50% 45%","D04":"50% 48%","D05":"50% 45%","D06":"50% 48%","D07":"50% 48%","D08":"50% 48%","D09":"50% 48%","D10":"50% 45%","D11":"50% 50%","D12":"50% 48%","E01":"50% 45%","E02":"50% 48%","E03":"50% 45%","E04":"50% 45%","E05":"50% 48%","E06":"50% 44%","E07":"50% 48%","E08":"50% 42%","E09":"50% 48%","E10":"50% 48%","E11":"50% 45%","E12":"50% 48%","E13":"50% 48%","E14":"50% 45%","E15":"50% 45%","E16":"50% 42%","E17":"50% 46%","E18":"50% 44%","NWV01":"50% 44%","NWV02":"52% 48%","NWV03":"50% 46%","NWV04":"50% 40%","NWV05":"50% 45%","NWV06":"50% 46%","NWV07":"52% 44%","NWV08":"50% 45%","NWV09":"50% 44%","NWV10":"52% 48%","NWV11":"50% 42%","NWV12":"50% 48%","NWV13":"50% 42%","NWV14":"50% 48%","NWV15":"50% 40%","NWV16":"50% 44%","NWV17":"50% 44%","NWV18":"50% 48%","BGV01":"50% 45%","BGV02":"52% 48%","BGV03":"50% 45%","BGV04":"50% 42%","BGV05":"50% 45%","BGV06":"50% 46%","BGV07":"50% 45%","BGV08":"50% 46%","BGV09":"50% 48%","BGV10":"50% 46%","BGV11":"50% 36%","BGV12":"50% 44%","BGV13":"50% 42%","BGV14":"50% 46%","BGV15":"50% 44%","BGV16":"52% 48%","BGV17":"50% 46%","BGV18":"50% 50%"});
@@ -7128,7 +7871,7 @@ const api=Object.freeze({KEY,get,validateStore,preview,transact,initial,settleTi
     const inCombatTurn = !!(options.localCombat || state?.当前遭遇?.战斗中);
 
     const message = clean(options.message || '', 2000);
-    const reply = clean(options.reply || '', 4000);
+    const reply = clean(globalThis.BG3Bilingual ? globalThis.BG3Bilingual.extractChineseForLogic(options.reply || '') : (options.reply || ''), 4000);
     const floorKey = clean(options.floorKey || `f:${clockOf(state)}:${hashStr(message + '|' + reply.slice(0, 120))}`, 96);
 
     // Extract structured 手札事项 events from /冒险事件 (from main model OR extra model!)
@@ -30795,7 +31538,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         checkWrites.delete(variables);
       }
     }),
-    ...(events?.CHAT_CHANGED && choiceInput ? [on(events.CHAT_CHANGED,()=>clearChoiceDraft(choiceInput()))] : []),
+    ...(events?.CHAT_CHANGED ? [on(events.CHAT_CHANGED,()=>{try{helper.uninjectPrompts?.([globalThis.BG3Bilingual.PROMPT_ID]);}catch{}if(choiceInput)clearChoiceDraft(choiceInput());})] : []),
     ...(events?.MESSAGE_SENT ? [on(events.MESSAGE_SENT, id => {
       const chat = host()?.chat;
       if (diceTurn?.chat === chat && !diceTurn.player && chat?.[id]?.is_user) diceTurn.player = chat[id];
@@ -30958,30 +31701,46 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       // USER_INPUT regex. Capture only an unedited current choice, not its die.
       const draft = type==='normal' && !options?.automatic_trigger ? takeChoiceDraft(choiceInput?.(),chat) : undefined;
       const readerPromptId = 'bg3-story-reader-protocol';
+      const biPromptId = globalThis.BG3Bilingual.PROMPT_ID;
       const readerInitiallyEnabled = type !== 'continue' && journalEnabled(journalHost);
       if (!readerInitiallyEnabled) helper.uninjectPrompts?.([readerPromptId]);
+      const biCfgInit = globalThis.BG3Bilingual.readPrefs(journalHost);
+      if (biCfgInit.mode === 'zh' && type !== 'continue') helper.uninjectPrompts?.([biPromptId]);
       const replacing = ['regenerate','swipe'].includes(type);
       d20Turn = undefined;
       diceTurn = undefined;
       const extraUpdate = readChannel && await readChannel() === '额外模型解析';
       if (host()?.chat !== chat || options?.signal?.aborted) return;
-      const readerEnabled = type !== 'continue' && journalEnabled(host());
+      const liveHost = host();
+      const readerEnabled = type !== 'continue' && journalEnabled(liveHost);
       if (readerInitiallyEnabled && !readerEnabled) helper.uninjectPrompts?.([readerPromptId]);
+      const biCfg = globalThis.BG3Bilingual.readPrefs(liveHost);
+      const biLastRow = type === 'continue'
+        ? (chat?.at(-1) && !chat.at(-1).is_user && !chat.at(-1).is_system ? chat.at(-1).mes : chat?.findLast(item => !item.is_system && !item.is_user)?.mes)
+        : '';
       const player = chat?.findLast(item => !item.is_system && item.is_user);
       const playerReady = replacing || chat?.at(-1)?.is_user ? player : null;
       const playerIndex = playerReady ? chat.lastIndexOf(playerReady) : chat?.length ?? 0;
       const index = chat?.findLastIndex((row,i) => i < playerIndex && !row.is_user && !row.is_system) ?? -1;
       const state = mvu()?.getMvuData({type:'message',message_id:index < 0 ? 'latest' : index})?.stat_data;
       const localCombat = bg3LocalProjectionContext({phase:'generate',host:journalHost,chat,state,type,options,player:playerReady??player,index});
+      const biPrompt = globalThis.BG3Bilingual.buildTurnPrompt(biCfg, state, type, biLastRow, readerEnabled);
+      if (!biPrompt) helper.uninjectPrompts?.([biPromptId]);
       if (localCombat) {
-        const reader = readerEnabled ? {id:readerPromptId,role:'system',position:'in_chat',depth:0,should_scan:false,content:BG3_STORY_READER_PROMPT}:null;
+        const readerContent = readerEnabled ? globalThis.BG3Bilingual.adaptJournalPrompt(BG3_STORY_READER_PROMPT, biCfg.mode) : '';
+        const reader = readerEnabled ? {id:readerPromptId,role:'system',position:'in_chat',depth:0,should_scan:false,content:readerContent}:null;
         const compact = bg3LocalProjectionApi().generationPrompts(state,localCombat,extraUpdate,reader);
         if(prose)compact.push(prose);
+        if(biPrompt)compact.push(biPrompt);
         turnPrompts?.uninject(); gatePrompt?.uninject(); gatePrompt = undefined;
         turnPrompts = helper.injectPrompts(compact,{once:true});
         return;
       }
-      if (!state?.主角 || !state?.世界与场景) { if(prose){turnPrompts?.uninject();turnPrompts=helper.injectPrompts([prose],{once:true});}return; }
+      if (!state?.主角 || !state?.世界与场景) {
+        const baseList = [prose, biPrompt].filter(Boolean);
+        if(baseList.length){turnPrompts?.uninject();turnPrompts=helper.injectPrompts(baseList,{once:true});}
+        return;
+      }
       // Never narrate actions from the very reply being replaced. An already
       // appended player message still belongs to the preceding assistant floor.
       const branch = replacing ? null : hudNoteBranch(chat,index);
@@ -31040,7 +31799,8 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
       if (host()?.chat !== chat || options?.signal?.aborted) return;
       if(alphaEnemyPrompt)prompts.push({id:'bg3-alpha-enemy-projection',role:'system',position:'in_chat',depth:0,should_scan:false,content:alphaEnemyPrompt});
       if (readerEnabled) prompts.push({id:readerPromptId,role:'system',position:'in_chat',depth:0,
-        should_scan:false,content:BG3_STORY_READER_PROMPT});
+        should_scan:false,content:globalThis.BG3Bilingual.adaptJournalPrompt(BG3_STORY_READER_PROMPT, biCfg.mode)});
+      if (biPrompt) prompts.push(biPrompt);
       const d20Prompt = content => ({id:'bg3-d20-adjudication',role:'system',position:'in_chat',depth:0,should_scan:false,content});
       gatePrompt?.uninject();
       gatePrompt = undefined;
@@ -32731,7 +33491,7 @@ function bindStoryReader({win,host,mvu,listen,events,parse,render,mountFx,css,av
         for (const child of children) native.append(child);
         const last=segment===spans.length-1,showCheck=checkAt<0?last:segment===checkAt;
         part.ui=render(root,{...parsed,blocks,body:segment?'':parsed.body,env:{...parsed.env,place:displayMapLocation(parsed.env.place)}},
-          {...options,segment,headless:segment>0,last,dropProgress,images,
+          {...options,floorId:id,swipeId:swipe,segment,headless:segment>0,last,dropProgress,images,
             ...(showCheck?{check,checkDetail,pending:pendingMode,pendingError}:{}),thoughts:segment?[]:parsed.thoughts??[],
             confirmed:(_block,index)=>ok[from+index]===true});
       });
@@ -34041,7 +34801,41 @@ function renderStoryReader(root, parsed, options = {}) {
       if (cardEl) frag.append(cardEl);
     }
     if (!parsed.ok) { flow.replaceChildren(el('pre', 'bj-raw', parsed.body || '')); return; }
-    parsed.blocks.forEach((b, i) => {
+    const biApi = globalThis.BG3Bilingual;
+    const renderBlocks = [];
+    if (biApi) {
+      for (let biI = 0; biI < parsed.blocks.length; biI++) {
+        const curB = parsed.blocks[biI];
+        if (curB.type === 'prose' && !curB.style && !curB.literal) {
+          const run = [curB];
+          while (biI + 1 < parsed.blocks.length && parsed.blocks[biI + 1].type === 'prose' && !parsed.blocks[biI + 1].style && !parsed.blocks[biI + 1].literal) {
+            run.push(parsed.blocks[++biI]);
+          }
+          const combined = run.map(x => String(x.text || '')).join('\n\n');
+          if (biApi.hasBilingualMarkers(combined)) {
+            const pRes = biApi.parseMessage(combined, { streaming: waiting });
+            if (pRes.hasBilingual) {
+              for (const seg of pRes.segments) {
+                if (seg.kind === 'raw') {
+                  const t = seg.text.trim();
+                  if (t) renderBlocks.push({ type: 'prose', text: t, inline: [{ type: 'text', text: t }] });
+                } else {
+                  renderBlocks.push({ type: 'bilingual', seg });
+                }
+              }
+              continue;
+            }
+          }
+          for (const x of run) renderBlocks.push(x);
+        } else {
+          renderBlocks.push(curB);
+        }
+      }
+    } else {
+      renderBlocks.push(...parsed.blocks);
+    }
+    let biPairCursor = 0;
+    renderBlocks.forEach((b, i) => {
       if (b.type === 'dialogue') {
         if (speaker !== b.name || !words) {
           speaker = b.name;
@@ -34068,6 +34862,20 @@ function renderStoryReader(root, parsed, options = {}) {
       }
       switch (b.type) {
         case 'separator': frag.append(el('div', 'bj-separator', b.text || '✧')); break;
+        case 'bilingual': {
+          const biIdx = biPairCursor++;
+          const ctxNow = win?.SillyTavern?.getContext?.();
+          const biDisplay = globalThis.BG3Bilingual.readPrefs(ctxNow).display;
+          const segWithIdx = { ...b.seg, index: biIdx };
+          const expState = win?.BG3BilingualExpandState;
+          const node = globalThis.BG3Bilingual.buildEntryElement(
+            d, segWithIdx, biDisplay,
+            expState ? expState.get(ctxNow, options.floorId ?? -1, options.swipeId ?? 0, biIdx) : false,
+            open => expState?.set?.(ctxNow, options.floorId ?? -1, options.swipeId ?? 0, biIdx, open)
+          );
+          frag.append(node);
+          break;
+        }
         case 'prose': {
           const n = el('div', 'bj-prose'); n.dataset.style = b.style || '';
           if (initial && !b.style && !b.literal && b.text.length >= 26) { n.dataset.initial = 'yes'; initial = false; if(drop)drop.used=true; }
@@ -35913,6 +36721,405 @@ const bg3ReaderRuntime = (() => {
     });
   } catch (error) { console.warn('[剑湾旅记] 保留原文',error?.message); }
 })();
+
+/* BG3 v1.6.1 Normal-Chat Bilingual Decorator & Outbound History Hook (independent of Sword Coast Journal!) */
+const BG3BilingualHost = (() => {
+  const expandedMap = new Map();
+  const decoratedBoxes = new WeakMap();
+  const lastGenType = { value: 'normal' };
+  const activeGen = { value: false };
+  let alive = true, raf = null, observer = null;
+  const pendingIds = new Set();
+  let scanAll = false;
+  let win = null, hostFn = null, mvuFn = null, listenFn = null, eventsRef = null;
+  const subs = [];
+
+  const hashStr = s => {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36);
+  };
+
+  const ensureStyle = doc => {
+    if (!doc?.head || doc.getElementById('bg3-bilingual-style')) return;
+    const st = doc.createElement('style');
+    st.id = 'bg3-bilingual-style';
+    st.textContent = globalThis.BG3Bilingual.BILINGUAL_CSS;
+    doc.head.append(st);
+  };
+
+  const isBg3Chat = ctx => {
+    try {
+      if (!ctx) return false;
+      const ch = ctx.characters?.[ctx.characterId];
+      const name = String(ch?.name || ctx.name2 || '');
+      const hasBg3Meta = Boolean(ctx.chat?.[0]?.variables?.[0]?.stat_data?.主角 || ctx.chat?.[0]?.variables?.[0]?.stat_data?.世界与场景 || /博德之门|剑湾手札/.test(name));
+      if (hasBg3Meta) return true;
+      const sc = ctx.chat?.some(m => !m.is_user && !m.is_system && typeof m.mes === 'string' && (m.mes.includes('<bg3-story>') || m.mes.includes('<bg3_choices>') || m.mes.includes('BG3CheckRequest')));
+      return Boolean(sc);
+    } catch { return false; }
+  };
+
+  const expKey = (ctx, id, swipe, idx) => globalThis.BG3Bilingual.chatScopeId(ctx) + ':' + id + ':' + swipe + ':' + idx;
+
+  // Protected sibling tags that must NEVER be touched or grouped with bilingual <p> lines
+  const SKIP_TAGS = new Set(['PRE', 'CODE', 'BLOCKQUOTE', 'DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'IFRAME', 'SCRIPT', 'STYLE', 'TEXTAREA', 'TABLE', 'DETAILS', 'UL', 'OL', 'HR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+  const isSkippableNode = node => {
+    if (!node) return true;
+    if (node.nodeType === 1) {
+      if (SKIP_TAGS.has(node.tagName)) return true;
+      if (node.classList?.contains('bg3-story-mount') || node.classList?.contains('bg3-story-native') ||
+          node.classList?.contains('bg3-prop') || node.classList?.contains('bg3-bi-entry') ||
+          node.classList?.contains('bg3-bi-group') || node.classList?.contains('TH-render') ||
+          node.classList?.contains('bg3-check-pending-note') || node.classList?.contains('bg3-updating') ||
+          node.classList?.contains('bg3-choices-stream') || node.classList?.contains('sheep-bilingual')) return true;
+      if (node.hasAttribute?.('data-bg3-hud-stream-slot')) return true;
+      if (node.closest?.('.bg3-story-mount,.bg3-prop,.TH-render')) return true;
+      if (node.querySelector?.('iframe,pre,code,blockquote,.bg3-prop,.bg3-story-mount,.TH-render')) return true;
+      return false;
+    }
+    if (node.nodeType === 3) return false;
+    return true;
+  };
+
+  // Extract lines from a <p> node (handling <br> line breaks inside a paragraph cleanly)
+  const pNodeText = node => {
+    if (node.nodeType === 3) return node.nodeValue || '';
+    let out = '';
+    for (const ch of node.childNodes) {
+      if (ch.nodeType === 3) out += ch.nodeValue || '';
+      else if (ch.nodeType === 1 && ch.tagName === 'BR') out += '\n';
+      else if (ch.nodeType === 1) out += ch.textContent || '';
+    }
+    return out;
+  };
+
+  const restoreBox = box => {
+    const rec = decoratedBoxes.get(box);
+    if (!rec) return;
+    for (const item of rec.replacements) {
+      try {
+        if (item.mounted?.parentNode === box) {
+          for (const orig of item.originals) box.insertBefore(orig, item.mounted);
+          item.mounted.remove();
+        }
+      } catch {}
+    }
+    decoratedBoxes.delete(box);
+  };
+
+  const decorateFloor = (ctx, id) => {
+    const doc = win?.document;
+    if (!doc || !ctx?.chat) return;
+    const row = ctx.chat[id];
+    const floor = doc.querySelector('#chat .mes[mesid="' + id + '"]');
+    const box = floor?.querySelector('.mes_text');
+    if (!row || row.is_user || row.is_system || !box) return;
+    if (floor.querySelector('.edit_textarea') || box.closest('.is-editing')) { restoreBox(box); return; }
+    const raw = String(row.mes ?? '');
+    const swipe = row.swipe_id ?? 0;
+    const cfg = globalThis.BG3Bilingual.readPrefs(ctx);
+    const isStreamFloor = (activeGen.value || doc.body?.dataset?.generating === 'true') && id === ctx.chat.length - 1;
+    const stamp = swipe + ':' + hashStr(raw) + ':' + (isStreamFloor ? 'S' : 'F');
+
+    const prev = decoratedBoxes.get(box);
+    if (prev && prev.stamp === stamp) {
+      // Same exact message/swipe/text — only update display mode in place (preserves scroll & expanded state!)
+      globalThis.BG3Bilingual.applyDisplayModeToRoot(box, cfg.display, (_el, idx) => expandedMap.get(expKey(ctx, id, swipe, idx)) === true);
+      return;
+    }
+
+    // Always restore before re-decorating changed/swiped/edited floor!
+    restoreBox(box);
+    if (!globalThis.BG3Bilingual.hasBilingualMarkers(raw)) return;
+    // Whenever Sword Coast Journal is enabled and this floor has valid story edges, Journal owns the span between
+    // edgeStart and edgeEnd (never race with mount timing!). Standalone 〔EN〕/〔中〕 outside the span still get decorated.
+    const edgeStart = box.querySelector('.bg3-story-edge-start,.custom-bg3-story-edge-start');
+    const edgeEnd = box.querySelector('.bg3-story-edge-end,.custom-bg3-story-edge-end');
+    const journalOwnsSpan = Boolean((typeof bg3JournalEnabled === 'function' ? bg3JournalEnabled(win, ctx) : false) && edgeStart && edgeEnd) || Boolean(box.querySelector('.bg3-story-mount') && edgeStart && edgeEnd);
+    let inJournalSpan = false;
+
+    // Collect contiguous non-skippable top-level nodes into runs
+    const runs = [];
+    let cur = [];
+    const flush = () => { if (cur.length) { runs.push(cur); cur = []; } };
+    for (const child of [...box.childNodes]) {
+      if (journalOwnsSpan && child === edgeStart) { flush(); inJournalSpan = true; continue; }
+      if (journalOwnsSpan && child === edgeEnd) { flush(); inJournalSpan = false; continue; }
+      if (journalOwnsSpan && inJournalSpan) { flush(); continue; }
+      if (isSkippableNode(child)) { flush(); continue; }
+      if (child.nodeType === 3 && !(child.nodeValue || '').trim()) {
+        if (cur.length) cur.push(child);
+        continue;
+      }
+      if (child.nodeType === 1 && child.tagName === 'P') {
+        const txt = pNodeText(child);
+        // Never touch paragraphs containing MieMie marker ☆‹...›
+        if (txt.includes('☆‹') || /^\s*>/.test(txt)) { flush(); continue; }
+        cur.push(child);
+        continue;
+      }
+      if (child.nodeType === 3) {
+        const txt = child.nodeValue || '';
+        if (txt.includes('☆‹')) { flush(); continue; }
+        cur.push(child);
+        continue;
+      }
+      flush();
+    }
+    flush();
+
+    const replacements = [];
+    let globalIdx = 0;
+    for (const nodes of runs) {
+      // Trim trailing whitespace text nodes
+      while (nodes.length && nodes[nodes.length - 1].nodeType === 3 && !(nodes[nodes.length - 1].nodeValue || '').trim()) nodes.pop();
+      if (!nodes.length) continue;
+      const joined = nodes.map(n => n.nodeType === 3 ? (n.nodeValue || '') : pNodeText(n)).join('\n\n');
+      if (!globalThis.BG3Bilingual.hasBilingualMarkers(joined)) continue;
+      // Preserve MieMie or literal tags untouched
+      const parsed = globalThis.BG3Bilingual.parseMessage(joined, { streaming: isStreamFloor });
+      if (!parsed.hasBilingual) continue;
+
+      const frag = doc.createElement('div');
+      frag.className = 'bg3-bi-group';
+      frag.dataset.bg3BiFloor = String(id);
+      frag.dataset.bg3BiSwipe = String(swipe);
+      for (const seg of parsed.segments) {
+        if (seg.kind === 'raw') {
+          const trimmed = seg.text.trim();
+          if (!trimmed) continue;
+          for (const para of trimmed.split(/\n\s*\n/)) {
+            if (!para.trim()) continue;
+            const pEl = doc.createElement('p');
+            pEl.textContent = para.trim();
+            frag.append(pEl);
+          }
+        } else {
+          const idx = globalIdx++;
+          const segCopy = { ...seg, index: idx };
+          const key = expKey(ctx, id, swipe, idx);
+          const node = globalThis.BG3Bilingual.buildEntryElement(
+            doc, segCopy, cfg.display, expandedMap.get(key) === true,
+            open => expandedMap.set(key, open)
+          );
+          frag.append(node);
+        }
+      }
+      // Remember scroll position across streaming DOM replacement
+      const scroller = doc.getElementById('chat');
+      const prevTop = scroller?.scrollTop ?? 0;
+      const nearBottom = scroller ? (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 36) : false;
+
+      const anchor = nodes[0];
+      box.insertBefore(frag, anchor);
+      for (const orig of nodes) orig.remove();
+      replacements.push({ originals: nodes, mounted: frag });
+
+      if (isStreamFloor && scroller && !nearBottom) {
+        scroller.scrollTop = prevTop;
+      }
+    }
+
+    if (replacements.length) {
+      decoratedBoxes.set(box, { stamp, replacements });
+    }
+  };
+
+  const applyAllDisplayModes = () => {
+    const ctx = hostFn?.();
+    const doc = win?.document;
+    if (!ctx || !doc) return;
+    ensureStyle(doc);
+    const cfg = globalThis.BG3Bilingual.readPrefs(ctx);
+    for (const floor of doc.querySelectorAll('#chat .mes[is_user="false"][is_system="false"][mesid]')) {
+      const id = Number(floor.getAttribute('mesid'));
+      if (!Number.isInteger(id)) continue;
+      const swipe = ctx.chat?.[id]?.swipe_id ?? 0;
+      const box = floor.querySelector('.mes_text');
+      if (!box) continue;
+      // Update BOTH normal chat decorator entries AND Sword Coast Journal entries in place!
+      if (box.querySelector('.bg3-bi-entry')) {
+        globalThis.BG3Bilingual.applyDisplayModeToRoot(box, cfg.display, (_el, idx) => expandedMap.get(expKey(ctx, id, swipe, idx)) === true);
+      } else if (globalThis.BG3Bilingual.hasBilingualMarkers(String(ctx.chat?.[id]?.mes ?? ''))) {
+        decorateFloor(ctx, id);
+      }
+    }
+  };
+
+  const flush = () => {
+    raf = null;
+    if (!alive) return;
+    const ctx = hostFn?.();
+    const doc = win?.document;
+    if (!ctx || !doc) return;
+    ensureStyle(doc);
+    if (!isBg3Chat(ctx)) return;
+    if (scanAll) {
+      scanAll = false;
+      pendingIds.clear();
+      for (const floor of doc.querySelectorAll('#chat .mes[is_user="false"][is_system="false"][mesid]')) {
+        const id = Number(floor.getAttribute('mesid'));
+        if (Number.isInteger(id)) decorateFloor(ctx, id);
+      }
+    } else {
+      for (const id of pendingIds) if (Number.isInteger(id) && id >= 0) decorateFloor(ctx, id);
+      pendingIds.clear();
+    }
+  };
+
+  const schedule = id => {
+    if (!alive || !win) return;
+    if (Number.isInteger(id)) pendingIds.add(id); else scanAll = true;
+    if (raf === null) raf = win.requestAnimationFrame(flush);
+  };
+
+  const recordOutbound = (info, strategy, isExtra) => {
+    try {
+      win.BG3BilingualLastOutbound = {
+        at: Date.now(),
+        strategy,
+        isExtra: Boolean(isExtra),
+        isContinue: lastGenType.value === 'continue',
+        changedCount: info.changedCount,
+        skipped: info.skipped,
+      };
+    } catch {}
+  };
+
+  const bind = ({ win: w, host, mvu, listen, events }) => {
+    win = w; hostFn = host; mvuFn = mvu; listenFn = listen; eventsRef = events;
+    try { win.BG3Bilingual = globalThis.BG3Bilingual; } catch {}
+    try { win.BG3BilingualExpandState = { get: (ctx, id, sw, idx) => expandedMap.get(expKey(ctx, id, sw, idx)) === true, set: (ctx, id, sw, idx, open) => expandedMap.set(expKey(ctx, id, sw, idx), Boolean(open)) }; } catch {}
+    ensureStyle(win?.document);
+
+    const onChange = () => {
+      try {
+        const ctx = hostFn?.();
+        const cfg = globalThis.BG3Bilingual.readPrefs(ctx);
+        if (cfg.mode === 'zh') {
+          try { globalThis.TavernHelper?.uninjectPrompts?.([globalThis.BG3Bilingual.PROMPT_ID]); } catch {}
+        }
+      } catch {}
+      applyAllDisplayModes();
+      schedule();
+    };
+    win?.addEventListener?.('bg3-bilingual:changed', onChange);
+    subs.push({ stop: () => win?.removeEventListener?.('bg3-bilingual:changed', onChange) });
+    const onJournalPrefs = () => {
+      const ctx = hostFn?.();
+      const doc = win?.document;
+      if (doc) for (const b of doc.querySelectorAll('#chat .mes_text')) restoreBox(b);
+      win?.setTimeout?.(() => { if (alive) { applyAllDisplayModes(); schedule(); } }, 220);
+      win?.setTimeout?.(() => { if (alive) { applyAllDisplayModes(); schedule(); } }, 900);
+    };
+    win?.addEventListener?.('bg3-journal-prefs', onJournalPrefs);
+    subs.push({ stop: () => win?.removeEventListener?.('bg3-journal-prefs', onJournalPrefs) });
+
+    // Outbound Chat Completion copy rewriter (NEVER mutates ctx.chat[].mes or swipes!)
+    if (eventsRef?.CHAT_COMPLETION_PROMPT_READY && typeof listenFn === 'function') {
+      subs.push(listenFn(eventsRef.CHAT_COMPLETION_PROMPT_READY, eventData => {
+        try {
+          if (!eventData || !Array.isArray(eventData.chat)) return;
+          const ctx = hostFn?.();
+          if (!isBg3Chat(ctx)) return;
+          const isExtra = Boolean(mvuFn?.()?.isDuringExtraAnalysis?.());
+          const cfg = globalThis.BG3Bilingual.readPrefs(ctx);
+          // Extra analysis ALWAYS reads single Chinese once (fallback to original if missing)
+          const strategy = isExtra ? 'zh' : cfg.history;
+          const info = globalThis.BG3Bilingual.rewriteOutboundMessages(eventData.chat, strategy, {
+            isContinue: !isExtra && lastGenType.value === 'continue',
+          });
+          recordOutbound(info, strategy, isExtra);
+        } catch (err) {
+          win?.console?.warn?.('[BG3双语] 历史副本处理跳过：', err?.message || err);
+        }
+      }));
+    }
+
+    if (eventsRef?.GENERATION_STARTED && typeof listenFn === 'function') {
+      subs.push(listenFn(eventsRef.GENERATION_STARTED, type => {
+        lastGenType.value = typeof type === 'string' && type ? type : 'normal';
+        activeGen.value = true;
+        schedule();
+      }));
+    }
+    if (eventsRef?.STREAM_TOKEN_RECEIVED && typeof listenFn === 'function') {
+      subs.push(listenFn(eventsRef.STREAM_TOKEN_RECEIVED, () => {
+        const ctx = hostFn?.();
+        if (ctx?.chat?.length) schedule(ctx.chat.length - 1);
+      }));
+    }
+    for (const evName of ['GENERATION_ENDED', 'GENERATION_STOPPED']) {
+      if (eventsRef?.[evName] && typeof listenFn === 'function') {
+        subs.push(listenFn(eventsRef[evName], () => {
+          activeGen.value = false;
+          const ctx = hostFn?.();
+          if (ctx?.chat?.length) schedule(ctx.chat.length - 1);
+          win?.setTimeout?.(() => { if (alive) schedule(); }, 180);
+        }));
+      }
+    }
+    for (const evName of ['MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'MESSAGE_SWIPED']) {
+      if (eventsRef?.[evName] && typeof listenFn === 'function') {
+        subs.push(listenFn(eventsRef[evName], id => {
+          schedule(Number.isInteger(Number(id)) ? Number(id) : undefined);
+          win?.dispatchEvent?.(new win.Event('bg3-bilingual:tab-open'));
+        }));
+      }
+    }
+    if (eventsRef?.MESSAGE_DELETED && typeof listenFn === 'function') {
+      subs.push(listenFn(eventsRef.MESSAGE_DELETED, () => schedule()));
+    }
+    if (eventsRef?.CHAT_CHANGED && typeof listenFn === 'function') {
+      subs.push(listenFn(eventsRef.CHAT_CHANGED, () => {
+        try { globalThis.TavernHelper?.uninjectPrompts?.([globalThis.BG3Bilingual.PROMPT_ID]); } catch {}
+        win?.dispatchEvent?.(new win.Event('bg3-bilingual:chat-changed'));
+        schedule();
+      }));
+    }
+
+    const chatEl = win?.document?.getElementById('chat');
+    if (chatEl && typeof win.MutationObserver === 'function') {
+      observer = new win.MutationObserver(muts => {
+        for (const m of muts) {
+          const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+          if (el?.closest?.('.bg3-bi-group,.bg3-bi-entry,.bg3-story-mount')) continue;
+          const floor = el?.closest?.('.mes[mesid]');
+          const id = floor ? Number(floor.getAttribute('mesid')) : undefined;
+          if (Number.isInteger(id)) schedule(id);
+          else if (m.addedNodes?.length) schedule();
+        }
+      });
+      observer.observe(chatEl, { childList: true, subtree: true, characterData: true });
+    }
+    schedule();
+    return {
+      refresh: () => { applyAllDisplayModes(); schedule(); },
+      stop: () => {
+        alive = false;
+        observer?.disconnect();
+        if (raf !== null) win?.cancelAnimationFrame?.(raf);
+        for (const s of subs) { try { s?.stop?.(); } catch {} }
+        subs.length = 0;
+      }
+    };
+  };
+
+  return { bind };
+})();
+
+const bg3BilingualRuntime = (() => {
+  try {
+    return BG3BilingualHost.bind({
+      win: window.parent,
+      host: progressionHost,
+      mvu: currentMvu,
+      listen: eventOn,
+      events: globalThis.tavern_events,
+    });
+  } catch (error) { console.warn('[BG3双语] 启动失败，保留原文', error?.message); }
+})();
 const bg3TerminalHistory = (() => {
   try {
     return terminalHistoryBundle.bindTerminalHistory({win:window.parent,host:progressionHost,mvu:currentMvu,
@@ -35922,6 +37129,7 @@ const bg3TerminalHistory = (() => {
 function stop() {
   bg14Stop();
   bg3ReaderRuntime?.stop();
+  bg3BilingualRuntime?.stop?.();
   bg3TerminalHistory?.();
   for (const listener of progressionSubscriptions) listener?.stop?.();
 }
