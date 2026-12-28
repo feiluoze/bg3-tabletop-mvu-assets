@@ -131,6 +131,11 @@
       "sha256": "4b940020d7bfc035c87fdfd8857ba0d1638da84c4c324d9820b12694132d6c3e",
       "bytes": 6863,
       "source": "P5-A local increment"
+    },
+    "maps/faerun-display.webp": {
+      "bytes": 17241474,
+      "sha256": "025f518f1b1da60ea7e7dbaa314d1837067879ac6a775f66774b4b58619aee63",
+      "source": "费伦原始底图生成的同尺寸 WebP 浏览资源；7990×5635，原 JPG 保留"
     }
   },
   "p5a": {
