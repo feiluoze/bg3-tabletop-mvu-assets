@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.7.0-cdn.8",
-  "componentsPath": "updater/releases/v1.7.0-cdn.8/components.json",
-  "componentsSha256": "e89bf2db5db019520ff317cedb8b760dc816799dadab24afad1c5dbfd702da6b",
+  "release": "v1.8.0-cdn.1",
+  "componentsPath": "updater/releases/v1.8.0-cdn.1/components.json",
+  "componentsSha256": "cfcea72edb215398fb72550c2f982895fb3437515164aad22c8e09e047a850cd",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -232,7 +232,11 @@
     "v1.7.0-cdn.8": {
       "componentsPath": "updater/releases/v1.7.0-cdn.8/components.json",
       "componentsSha256": "e89bf2db5db019520ff317cedb8b760dc816799dadab24afad1c5dbfd702da6b"
+    },
+    "v1.8.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.8.0-cdn.1/components.json",
+      "componentsSha256": "cfcea72edb215398fb72550c2f982895fb3437515164aad22c8e09e047a850cd"
     }
   },
-  "summary": "《剑湾手札》v1.7.0「幽暗地域与费伦武库」新增魔索布莱城与《逃离深渊》战役、歌利亚六种巨人血脉、鼠人兽化、费伦武库和自由锻造。新增33幅原画，翻新22处剑湾地标。"
+  "summary": "《剑湾手札》v1.8.0「楚尔特与万兽旅伴」开放尼安扎鲁港、恐龙驯养与骑乘、可选战役《湮灭之墓》和台风宫冒险。"
 }
