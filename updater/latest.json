@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.7.0-cdn.4",
-  "componentsPath": "updater/releases/v1.7.0-cdn.4/components.json",
-  "componentsSha256": "05bdf0607ea4ae9f204620e6e2de8a24a8518cdc9a068720557ead8c6812e033",
+  "release": "v1.7.0-cdn.5",
+  "componentsPath": "updater/releases/v1.7.0-cdn.5/components.json",
+  "componentsSha256": "dd3515f0b2cf7a996eee9cbc036b1f1d56b465e82f1ff79c5f8d10d09d92ed58",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -216,6 +216,10 @@
     "v1.7.0-cdn.4": {
       "componentsPath": "updater/releases/v1.7.0-cdn.4/components.json",
       "componentsSha256": "05bdf0607ea4ae9f204620e6e2de8a24a8518cdc9a068720557ead8c6812e033"
+    },
+    "v1.7.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.7.0-cdn.5/components.json",
+      "componentsSha256": "dd3515f0b2cf7a996eee9cbc036b1f1d56b465e82f1ff79c5f8d10d09d92ed58"
     }
   },
   "summary": "《剑湾手札》v1.7.0「幽暗地域与费伦武库」新增魔索布莱城与《逃离深渊》战役、歌利亚六种巨人血脉、鼠人兽化、费伦武库和自由锻造。新增33幅原画，翻新22处剑湾地标。"
