@@ -1,0 +1,93 @@
+{
+  "expected": 12,
+  "formalCount": 12,
+  "designOnly": [],
+  "formal": [
+    {
+      "id": "p9.triceratops",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.toa-pn",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.ankylosaurus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.hadrosaurus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.toa-pn"
+      ]
+    },
+    {
+      "id": "p9.deinonychus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.velociraptor",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.allosaurus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.tyrannosaurus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.brontosaurus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.pteranodon",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.quetzalcoatlus",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.giant-crocodile",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    },
+    {
+      "id": "p9.flying-snake",
+      "sourceIds": [
+        "p9.src.mm-dino",
+        "p9.src.p9-design"
+      ]
+    }
+  ],
+  "unknown": []
+}

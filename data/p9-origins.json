@@ -1,0 +1,12 @@
+[
+ {"id":"p9.origin.tortle","name":"奥姆加岬 · 龟人","raceHint":["龟人","Tortle"],"home":"奥姆加岬","prompt":"我曾在奥姆加岬修补出海的小舟，正在等合适的潮汐。","contact":"一起绘过礁图的同伴"},
+ {"id":"p9.origin.tabaxi","name":"港区与商道 · 斑猫人","raceHint":["斑猫人","猫人","Tabaxi"],"home":"港区与商道","prompt":"我熟悉港区的商道，今日正替两家商行送货。","contact":"熟识的码头领班"},
+ {"id":"p9.origin.grung","name":"敦隆隆 · 格朗蛙人","raceHint":["格朗蛙人","蛙人","Grung"],"home":"敦隆隆","prompt":"我曾在敦隆隆学习手艺，带着一些颜料来港交换。","contact":"一同学习手艺的朋友"},
+ {"id":"p9.origin.aarakocra","name":"基尔萨巴尔 · 鸟羽人","raceHint":["鸟羽人","Aarakocra","鹰人"],"home":"基尔萨巴尔","prompt":"我熟悉基尔萨巴尔的山风和送信路线，此番来港是为送一封信。","contact":"曾一同守夜的同门"},
+ {"id":"p9.origin.wild-dwarf","name":"南部山地 · 野矮人文化","raceHint":["野矮人","矮人","Dwarf"],"home":"南部山地","prompt":"我熟悉南部山地的工匠传统，来港想找一间愿意借炉的作坊。","contact":"旧日工匠搭档"},
+ {"id":"p9.origin.yuan-ti","name":"奥姆外围与港区 · 蛇人","raceHint":["蛇人","Yuan-ti"],"home":"奥姆外围或港区","prompt":"我懂得一些奥姆周边的古铭，来港是为了替客人翻译。","contact":"知晓我另一段生活的委托人"},
+ {"id":"p9.origin.lizardfolk","name":"河谷与湿地 · 蜥蜴人","raceHint":["蜥蜴人","Lizardfolk"],"home":"河谷与湿地","prompt":"我熟悉河谷与湿地，想替返乡商队寻找安全的浅滩。","contact":"共同维护渡口的邻居"},
+ {"id":"p9.origin.local","name":"港城居民","raceHint":[],"home":"尼安扎鲁港","prompt":"我在港中已有落脚处，想在这里过自己的日子。","contact":"熟悉的街坊"},
+ {"id":"p9.origin.migrant","name":"移居商人","raceHint":[],"home":"","prompt":"我刚来港城，想看看这里的生意与机会。","contact":""},
+ {"id":"p9.origin.traveler","name":"剑湾旅客","raceHint":[],"home":"","prompt":"我从剑湾乘船而来，想在港中休整，再决定下一站。","contact":""}
+]

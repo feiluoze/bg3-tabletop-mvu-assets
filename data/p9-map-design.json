@@ -1,0 +1,3528 @@
+{
+  "schema": 1,
+  "formal": false,
+  "rootId": "chult-2130-911",
+  "mapKey": "p9-port",
+  "width": 1600,
+  "height": 1160,
+  "zones": [
+    {
+      "name": "港务与船坞",
+      "x": 140,
+      "y": 180,
+      "w": 420,
+      "h": 234,
+      "fill": "#95ac9c"
+    },
+    {
+      "name": "商人区",
+      "x": 612,
+      "y": 174,
+      "w": 420,
+      "h": 234,
+      "fill": "#c4af82"
+    },
+    {
+      "name": "市场与街坊",
+      "x": 1080,
+      "y": 205,
+      "w": 420,
+      "h": 234,
+      "fill": "#c8ad7c"
+    },
+    {
+      "name": "赛道与兽栏",
+      "x": 140,
+      "y": 475,
+      "w": 420,
+      "h": 234,
+      "fill": "#b4bb8e"
+    },
+    {
+      "name": "神殿与学舍",
+      "x": 612,
+      "y": 470,
+      "w": 420,
+      "h": 234,
+      "fill": "#b6bb9f"
+    },
+    {
+      "name": "旧城",
+      "x": 1080,
+      "y": 500,
+      "w": 420,
+      "h": 234,
+      "fill": "#acaa8d"
+    },
+    {
+      "name": "锚地外街",
+      "x": 245,
+      "y": 795,
+      "w": 420,
+      "h": 234,
+      "fill": "#9fae99"
+    },
+    {
+      "name": "马拉喉谷与城外",
+      "x": 812,
+      "y": 805,
+      "w": 614,
+      "h": 234,
+      "fill": "#9bab82"
+    }
+  ],
+  "points": [
+    {
+      "id": "chult-2130-911",
+      "name": "尼安扎鲁港",
+      "originalName": "Port Nyanzaru",
+      "aliases": [
+        "Port Nyanzaru",
+        "南特港",
+        "尼安扎鲁",
+        "Nyanzaru",
+        "南扎鲁港"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2130,
+        "y": 911,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "港口",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "问栈桥船夫"
+      ],
+      "returnChange": "兽栏旧约",
+      "hook": "赛前失约的骑手",
+      "near": []
+    },
+    {
+      "id": "chult-2605-1352",
+      "name": "卡斯蒂利亚尔港",
+      "originalName": "Port Castigliar",
+      "aliases": [
+        "Port Castigliar"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2605,
+        "y": 1352,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "救起搁浅艇或绕行"
+      ],
+      "returnChange": "航海口述",
+      "hook": "废港避风",
+      "near": []
+    },
+    {
+      "id": "chult-2365-578",
+      "name": "贝卢里安堡",
+      "originalName": "Fort Beluarian",
+      "aliases": [
+        "Fort Beluarian",
+        "贝鲁里安堡"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2365,
+        "y": 578,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻求许可或另找领路人"
+      ],
+      "returnChange": "焰拳信誉",
+      "hook": "堡垒委托",
+      "near": []
+    },
+    {
+      "id": "chult-1547-1631",
+      "name": "复仇营",
+      "originalName": "Camp Vengeance",
+      "aliases": [
+        "Camp Vengeance"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1547,
+        "y": 1631,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "换药或组织撤离"
+      ],
+      "returnChange": "医疗缺口",
+      "hook": "疲惫的营地",
+      "near": []
+    },
+    {
+      "id": "chult-1742-1473",
+      "name": "正义营",
+      "originalName": "Camp Righteous",
+      "aliases": [
+        "Camp Righteous"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1742,
+        "y": 1473,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻找旧队标记"
+      ],
+      "returnChange": "下游证词",
+      "hook": "河边旧营",
+      "near": []
+    },
+    {
+      "id": "chult-2466-1514",
+      "name": "梅兹罗",
+      "originalName": "Mezro",
+      "aliases": [
+        "Mezro"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2466,
+        "y": 1514,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "比对拓印或尊重封存"
+      ],
+      "returnChange": "遗迹归属",
+      "hook": "失落城址",
+      "near": []
+    },
+    {
+      "id": "chult-1352-1784",
+      "name": "姆巴拉",
+      "originalName": "Mbala",
+      "aliases": [
+        "Mbala"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1352,
+        "y": 1784,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "高地",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "从山脚寻找旧路"
+      ],
+      "returnChange": "向导警告",
+      "hook": "崖顶村址",
+      "near": []
+    },
+    {
+      "id": "chult-1682-1315",
+      "name": "耶利亚克",
+      "originalName": "Yellyark",
+      "aliases": [
+        "Yellyark"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1682,
+        "y": 1315,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "商量过境或另觅渡点"
+      ],
+      "returnChange": "族群关系",
+      "hook": "林中聚落",
+      "near": []
+    },
+    {
+      "id": "chult-937-1753",
+      "name": "奥罗伦加",
+      "originalName": "Orolunga",
+      "aliases": [
+        "Orolunga"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 937,
+        "y": 1753,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "高地",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "求教或调查旧记录"
+      ],
+      "returnChange": "可选线索",
+      "hook": "古阶遗迹",
+      "near": []
+    },
+    {
+      "id": "chult-2086-1813",
+      "name": "敦隆隆",
+      "originalName": "Dungrunglung",
+      "aliases": [
+        "Dungrunglung",
+        "顿格隆隆"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2086,
+        "y": 1813,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "旁听仪式或交换工艺"
+      ],
+      "returnChange": "接待关系",
+      "hook": "格朗蛙人聚落",
+      "near": []
+    },
+    {
+      "id": "chult-1434-3084",
+      "name": "奥姆",
+      "originalName": "Omu",
+      "aliases": [
+        "Omu"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1434,
+        "y": 3084,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "测绘外围或进入城区"
+      ],
+      "returnChange": "已知街区",
+      "hook": "禁城遗址",
+      "near": []
+    },
+    {
+      "id": "chult-713-2838",
+      "name": "赫拉卡马尔",
+      "originalName": "Hrakhamar",
+      "aliases": [
+        "Hrakhamar"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 713,
+        "y": 2838,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "帮助工匠或打捞器具"
+      ],
+      "returnChange": "矮人权益",
+      "hook": "锻炉旧地",
+      "near": []
+    },
+    {
+      "id": "chult-2235-2310",
+      "name": "南加洛尔",
+      "originalName": "Nangalore",
+      "aliases": [
+        "Nangalore"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2235,
+        "y": 2310,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻访旧闻或辨识植物"
+      ],
+      "returnChange": "保存样本",
+      "hook": "废园",
+      "near": []
+    },
+    {
+      "id": "chult-2445-2100",
+      "name": "基尔萨巴尔",
+      "originalName": "Kir Sabal",
+      "aliases": [
+        "Kir Sabal"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2445,
+        "y": 2100,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "约定空中接应"
+      ],
+      "returnChange": "护送承诺",
+      "hook": "悬崖聚落",
+      "near": []
+    },
+    {
+      "id": "chult-2831-2424",
+      "name": "伊绍",
+      "originalName": "Ishau",
+      "aliases": [
+        "Ishau"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2831,
+        "y": 2424,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "低潮寻物或水下勘探"
+      ],
+      "returnChange": "潮汐窗口",
+      "hook": "沉没遗迹",
+      "near": []
+    },
+    {
+      "id": "chult-2755-2671",
+      "name": "希萨里",
+      "originalName": "Hisari",
+      "aliases": [
+        "Hisari"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2755,
+        "y": 2671,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "核对古铭或绕行"
+      ],
+      "returnChange": "可信译文",
+      "hook": "遗迹边界",
+      "near": []
+    },
+    {
+      "id": "chult-457-2299",
+      "name": "贾哈卡锚地",
+      "originalName": "Jahaka Anchorage",
+      "aliases": [
+        "Jahaka Anchorage"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 457,
+        "y": 2299,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "谈赎货或跟踪船只"
+      ],
+      "returnChange": "货物归属",
+      "hook": "隐蔽锚地",
+      "near": []
+    },
+    {
+      "id": "chult-884-3509",
+      "name": "希尔库",
+      "originalName": "Shilku",
+      "aliases": [
+        "Shilku"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 884,
+        "y": 3509,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "组织撤离或追溯旧住户"
+      ],
+      "returnChange": "安全泊位",
+      "hook": "灰烬海岸",
+      "near": []
+    },
+    {
+      "id": "chult-2439-1642",
+      "name": "阿塔兹·穆哈哈",
+      "originalName": "Ataaz Muhahah",
+      "aliases": [
+        "Ataaz Muhahah"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2439,
+        "y": 1642,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "过桥或沿河改道"
+      ],
+      "returnChange": "过境风险",
+      "hook": "峡谷",
+      "near": []
+    },
+    {
+      "id": "chult-1132-2188",
+      "name": "阿塔兹·卡哈克拉",
+      "originalName": "Ataaz Kahakla",
+      "aliases": [
+        "Ataaz Kahakla"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1132,
+        "y": 2188,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "调查回声或探查渡口"
+      ],
+      "returnChange": "河段记录",
+      "hook": "河峡",
+      "near": []
+    },
+    {
+      "id": "chult-1042-2932",
+      "name": "阿塔兹·伊克瓦兹",
+      "originalName": "Ataaz Yklwazi",
+      "aliases": [
+        "Ataaz Yklwazi"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1042,
+        "y": 2932,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "追踪兽群或等其离开"
+      ],
+      "returnChange": "足迹方向",
+      "hook": "峡道",
+      "near": []
+    },
+    {
+      "id": "chult-1564-1927",
+      "name": "阿尔达尼盆地",
+      "originalName": "Aldani Basin",
+      "aliases": [
+        "Aldani Basin"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1564,
+        "y": 1927,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻干地或洽谈借舟"
+      ],
+      "returnChange": "临时营地",
+      "hook": "沼泽腹地",
+      "near": []
+    },
+    {
+      "id": "chult-2164-1535",
+      "name": "火指塔",
+      "originalName": "Firefinger",
+      "aliases": [
+        "Firefinger"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2164,
+        "y": 1535,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "侦察或尝试救援"
+      ],
+      "returnChange": "高处视野",
+      "hook": "石塔",
+      "near": []
+    },
+    {
+      "id": "chult-1825-2229",
+      "name": "乌塔奥之心",
+      "originalName": "Heart of Ubtao",
+      "aliases": [
+        "Heart of Ubtao"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1825,
+        "y": 2229,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "观察或寻求引见"
+      ],
+      "returnChange": "目击范围",
+      "hook": "浮空地标",
+      "near": []
+    },
+    {
+      "id": "chult-732-3121",
+      "name": "龙心矿井",
+      "originalName": "Wyrmheart Mine",
+      "aliases": [
+        "Wyrmheart Mine"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 732,
+        "y": 3121,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "协商采矿份额或带人撤离"
+      ],
+      "returnChange": "开采权",
+      "hook": "矿坑",
+      "near": []
+    },
+    {
+      "id": "chult-1903-3501",
+      "name": "灰烬与烟雾之地",
+      "originalName": "Land of Ash and Smoke",
+      "aliases": [
+        "Land of Ash and Smoke"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1903,
+        "y": 3501,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "辨风或避灰"
+      ],
+      "returnChange": "落灰路径",
+      "hook": "火山荒地",
+      "near": []
+    },
+    {
+      "id": "chult-3526-1888",
+      "name": "黎明战士岛",
+      "originalName": "The Dawn Warrior",
+      "aliases": [
+        "The Dawn Warrior"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 3526,
+        "y": 1888,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "海岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "远望定向或派艇探查"
+      ],
+      "returnChange": "海图纠错",
+      "hook": "航海地标",
+      "near": []
+    },
+    {
+      "id": "chult-2509-2277",
+      "name": "恩西荒原",
+      "originalName": "Nsi Wastes",
+      "aliases": [
+        "Nsi Wastes"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2509,
+        "y": 2277,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "调查行军痕迹或隐蔽前进"
+      ],
+      "returnChange": "追踪线索",
+      "hook": "荒原",
+      "near": []
+    },
+    {
+      "id": "chult-3388-3369",
+      "name": "恐惧谷",
+      "originalName": "Valley of Dread",
+      "aliases": [
+        "Valley of Dread"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 3388,
+        "y": 3369,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "观察大型猎食者或回避"
+      ],
+      "returnChange": "繁殖地",
+      "hook": "险谷",
+      "near": []
+    },
+    {
+      "id": "chult-2168-2807",
+      "name": "余烬谷",
+      "originalName": "Valley of Embers",
+      "aliases": [
+        "Valley of Embers"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2168,
+        "y": 2807,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻冷却岩带或走山口"
+      ],
+      "returnChange": "落脚点",
+      "hook": "山谷",
+      "near": []
+    },
+    {
+      "id": "chult-974-3041",
+      "name": "失落荣誉谷",
+      "originalName": "Valley of Lost Honor",
+      "aliases": [
+        "Valley of Lost Honor"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 974,
+        "y": 3041,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "查找遗物或记录碑刻"
+      ],
+      "returnChange": "失踪者线索",
+      "hook": "古道",
+      "near": []
+    },
+    {
+      "id": "chult-2019-3164",
+      "name": "火焰之峰",
+      "originalName": "Peaks of Flame",
+      "aliases": [
+        "Peaks of Flame"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2019,
+        "y": 3164,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "远观喷口或绕行"
+      ],
+      "returnChange": "熔岩阻路",
+      "hook": "火山群",
+      "near": []
+    },
+    {
+      "id": "chult-3382-3084",
+      "name": "天蜥山脉",
+      "originalName": "Sky Lizard Mountains",
+      "aliases": [
+        "Sky Lizard Mountains"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 3382,
+        "y": 3084,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "高地",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "观察巢区或翻越山鞍"
+      ],
+      "returnChange": "飞行风险",
+      "hook": "山脉",
+      "near": []
+    },
+    {
+      "id": "chult-3449-3762",
+      "name": "桑拉奇山脉",
+      "originalName": "Sanrach Moutains",
+      "aliases": [
+        "Sanrach Moutains",
+        "Sanrach Mountains"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 3449,
+        "y": 3762,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "高地",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "采药或护送驮队"
+      ],
+      "returnChange": "山路状态",
+      "hook": "山岭",
+      "near": []
+    },
+    {
+      "id": "chult-637-2784",
+      "name": "狗头人山脉",
+      "originalName": "Kobold Moutains",
+      "aliases": [
+        "Kobold Moutains",
+        "Kobold Mountains"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 637,
+        "y": 2784,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南境",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "商谈借道或折返"
+      ],
+      "returnChange": "隐蔽通道",
+      "hook": "山道",
+      "near": []
+    },
+    {
+      "id": "chult-919-1570",
+      "name": "迷雾崖山脉",
+      "originalName": "Mistcliff Mountains",
+      "aliases": [
+        "Mistcliff Mountains"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 919,
+        "y": 1570,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "辨雾航行或沿崖登陆"
+      ],
+      "returnChange": "靠岸难度",
+      "hook": "雾崖",
+      "near": []
+    },
+    {
+      "id": "chult-2805-2950",
+      "name": "王冠峰",
+      "originalName": "The Crown",
+      "aliases": [
+        "The Crown"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2805,
+        "y": 2950,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "高地",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "设置观测点或折返"
+      ],
+      "returnChange": "可见地标",
+      "hook": "峰顶",
+      "near": []
+    },
+    {
+      "id": "chult-754-3408",
+      "name": "希尔库湾",
+      "originalName": "Shilku Bay",
+      "aliases": [
+        "Shilku Bay"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 754,
+        "y": 3408,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "测深或协助返岸"
+      ],
+      "returnChange": "航道",
+      "hook": "海湾",
+      "near": []
+    },
+    {
+      "id": "chult-576-2402",
+      "name": "贾哈卡湾",
+      "originalName": "Jahaka Bay",
+      "aliases": [
+        "Jahaka Bay"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 576,
+        "y": 2402,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "追船或乔装靠泊"
+      ],
+      "returnChange": "海盗警觉",
+      "hook": "海湾",
+      "near": []
+    },
+    {
+      "id": "chult-2036-541",
+      "name": "楚尔特湾",
+      "originalName": "Bay of Chult",
+      "aliases": [
+        "Bay of Chult",
+        "丘尔特湾"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2036,
+        "y": 541,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "港口",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "领航或候潮"
+      ],
+      "returnChange": "到港时刻",
+      "hook": "海湾",
+      "near": []
+    },
+    {
+      "id": "chult-2504-4010",
+      "name": "鳄龟湾",
+      "originalName": "Snapping Turtle Bay",
+      "aliases": [
+        "Snapping Turtle Bay"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2504,
+        "y": 4010,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "跟随潮流或救援"
+      ],
+      "returnChange": "返程条件",
+      "hook": "岩湾",
+      "near": []
+    },
+    {
+      "id": "chult-2841-2350",
+      "name": "避难湾",
+      "originalName": "Refuge Bay",
+      "aliases": [
+        "Refuge Bay"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2841,
+        "y": 2350,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "修船或交换情报"
+      ],
+      "returnChange": "船况",
+      "hook": "避风水域",
+      "near": []
+    },
+    {
+      "id": "chult-2650-1440",
+      "name": "基彻湾",
+      "originalName": "Kitcher's Inlet",
+      "aliases": [
+        "Kitcher's Inlet"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2650,
+        "y": 1440,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东岸",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻浅滩或换小艇"
+      ],
+      "returnChange": "中转安排",
+      "hook": "水道",
+      "near": []
+    },
+    {
+      "id": "chult-1763-3983",
+      "name": "大釜湾",
+      "originalName": "The Cauldron",
+      "aliases": [
+        "The Cauldron"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1763,
+        "y": 3983,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "绕航或请本地人领路"
+      ],
+      "returnChange": "损失风险",
+      "hook": "海面险区",
+      "near": []
+    },
+    {
+      "id": "chult-2967-4819",
+      "name": "奥姆加岬",
+      "originalName": "Snout of Omgar",
+      "aliases": [
+        "Snout of Omgar",
+        "奥姆加半岛",
+        "Omgar"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2967,
+        "y": 4819,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "南海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "修复舟具或探访海崖"
+      ],
+      "returnChange": "亲友约定",
+      "hook": "龟人聚落",
+      "near": []
+    },
+    {
+      "id": "chult-2322-2700",
+      "name": "卢奥湖",
+      "originalName": "Lac Luo",
+      "aliases": [
+        "Lac Luo"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2322,
+        "y": 2700,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "沿岸补给或横渡"
+      ],
+      "returnChange": "湖畔营地",
+      "hook": "湖区",
+      "near": []
+    },
+    {
+      "id": "chult-2293-2114",
+      "name": "奥隆河",
+      "originalName": "River Olung",
+      "aliases": [
+        "River Olung"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2293,
+        "y": 2114,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "上溯或沿岸步行"
+      ],
+      "returnChange": "船只位置",
+      "hook": "内河",
+      "near": []
+    },
+    {
+      "id": "chult-1876-1385",
+      "name": "索申斯塔河",
+      "originalName": "River Soshenstar",
+      "aliases": [
+        "River Soshenstar"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1876,
+        "y": 1385,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "靠岸扎营或顺流返港"
+      ],
+      "returnChange": "返程余量",
+      "hook": "内河",
+      "near": []
+    },
+    {
+      "id": "chult-1026-2223",
+      "name": "塔斯河",
+      "originalName": "River Tath",
+      "aliases": [
+        "River Tath"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 1026,
+        "y": 2223,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "西海",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻河口或转陆行"
+      ],
+      "returnChange": "转运点",
+      "hook": "河道",
+      "near": []
+    },
+    {
+      "id": "chult-2201-1334",
+      "name": "提里基河",
+      "originalName": "River Tiryki",
+      "aliases": [
+        "River Tiryki"
+      ],
+      "parent": null,
+      "map": {
+        "id": "chult",
+        "width": 3982,
+        "height": 5232,
+        "x": 2201,
+        "y": 1334,
+        "source": "原卡中文区域图；坐标逐字保留"
+      },
+      "district": "东河",
+      "basis": "原卡",
+      "summary": "区域图上的地标。具体通行与现况以实际探索为准。",
+      "actions": [
+        "寻找向导足迹或浅滩"
+      ],
+      "returnChange": "舟行条件",
+      "hook": "内河",
+      "near": []
+    },
+    {
+      "id": "PN01",
+      "name": "港务长办公室",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 206,
+        "y": 280,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "港务与船坞",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "改靠泊次序",
+        "问问这里的近况"
+      ],
+      "returnChange": "泊位与欠费",
+      "roleHint": "港务长",
+      "near": [
+        "PN02",
+        "PN04"
+      ]
+    },
+    {
+      "id": "PN02",
+      "name": "锚地接驳栈桥",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 350,
+        "y": 280,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "港务与船坞",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "约返航小艇",
+        "问问这里的近况"
+      ],
+      "returnChange": "接应时刻",
+      "roleHint": "船夫",
+      "near": [
+        "PN01",
+        "PN03",
+        "PN05"
+      ]
+    },
+    {
+      "id": "PN03",
+      "name": "帆索作坊",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 494,
+        "y": 280,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "港务与船坞",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "改兽笼吊带",
+        "问问这里的近况"
+      ],
+      "returnChange": "承重与交期",
+      "roleHint": "帆匠",
+      "near": [
+        "PN02",
+        "PN06"
+      ]
+    },
+    {
+      "id": "PN04",
+      "name": "卸货棚",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 206,
+        "y": 366,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "港务与船坞",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "查破损货箱",
+        "问问这里的近况"
+      ],
+      "returnChange": "赔付与证人",
+      "roleHint": "搬运领班",
+      "near": [
+        "PN05",
+        "PN01",
+        "PN19"
+      ]
+    },
+    {
+      "id": "PN05",
+      "name": "海图铺",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 350,
+        "y": 366,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "港务与船坞",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "对照旧航线",
+        "问问这里的近况"
+      ],
+      "returnChange": "标注可靠度",
+      "roleHint": "领航员",
+      "near": [
+        "PN04",
+        "PN06",
+        "PN02"
+      ]
+    },
+    {
+      "id": "PN06",
+      "name": "港口兽检棚",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 494,
+        "y": 366,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "港务与船坞",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "救治受惊幼兽",
+        "问问这里的近况"
+      ],
+      "returnChange": "临时照护人",
+      "roleHint": "兽医",
+      "near": [
+        "PN05",
+        "PN03",
+        "PN10"
+      ]
+    },
+    {
+      "id": "PN07",
+      "name": "大集市",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 678,
+        "y": 274,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "商人区",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "拼货议价",
+        "问问这里的近况"
+      ],
+      "returnChange": "订单与货主",
+      "roleHint": "香料商",
+      "near": [
+        "PN08",
+        "PN10"
+      ]
+    },
+    {
+      "id": "PN08",
+      "name": "珠宝市场",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 822,
+        "y": 274,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "商人区",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "追查饰物来历",
+        "问问这里的近况"
+      ],
+      "returnChange": "物主线索",
+      "roleHint": "鉴定人",
+      "near": [
+        "PN07",
+        "PN09",
+        "PN11"
+      ]
+    },
+    {
+      "id": "PN09",
+      "name": "黄金王座",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 966,
+        "y": 274,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "商人区",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "递交争端证词",
+        "问问这里的近况"
+      ],
+      "returnChange": "听证安排",
+      "roleHint": "书记",
+      "near": [
+        "PN08",
+        "PN12"
+      ]
+    },
+    {
+      "id": "PN10",
+      "name": "商队账房",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 678,
+        "y": 360,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "商人区",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "谈远征分成",
+        "问问这里的近况"
+      ],
+      "returnChange": "双方承诺",
+      "roleHint": "经纪人",
+      "near": [
+        "PN11",
+        "PN07",
+        "PN06"
+      ]
+    },
+    {
+      "id": "PN11",
+      "name": "遮雨布行",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 822,
+        "y": 360,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "商人区",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "定做防雨罩",
+        "问问这里的近况"
+      ],
+      "returnChange": "工单",
+      "roleHint": "织工",
+      "near": [
+        "PN10",
+        "PN12",
+        "PN08"
+      ]
+    },
+    {
+      "id": "PN12",
+      "name": "香料庭院",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 966,
+        "y": 360,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "商人区",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "试作长途干粮",
+        "问问这里的近况"
+      ],
+      "returnChange": "供货关系",
+      "roleHint": "厨师",
+      "near": [
+        "PN11",
+        "PN09",
+        "PN13"
+      ]
+    },
+    {
+      "id": "PN13",
+      "name": "红色集市",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1146,
+        "y": 305,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "市场与街坊",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "商谈兽粮边角料",
+        "问问这里的近况"
+      ],
+      "returnChange": "取货约定",
+      "roleHint": "屠户",
+      "near": [
+        "PN14",
+        "PN16",
+        "PN12"
+      ]
+    },
+    {
+      "id": "PN14",
+      "name": "鱼市",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1290,
+        "y": 305,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "市场与街坊",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "询问礁湾异动",
+        "问问这里的近况"
+      ],
+      "returnChange": "潮汐传闻",
+      "roleHint": "渔妇",
+      "near": [
+        "PN13",
+        "PN15",
+        "PN17"
+      ]
+    },
+    {
+      "id": "PN15",
+      "name": "雷霆蜥蜴酒馆",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1434,
+        "y": 305,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "市场与街坊",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "打听失约向导",
+        "问问这里的近况"
+      ],
+      "returnChange": "上次目击",
+      "roleHint": "酒保",
+      "near": [
+        "PN14",
+        "PN18"
+      ]
+    },
+    {
+      "id": "PN16",
+      "name": "蜥蜴之家旅店",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1146,
+        "y": 391,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "市场与街坊",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "租间带院客房",
+        "问问这里的近况"
+      ],
+      "returnChange": "钥匙与住期",
+      "roleHint": "掌柜",
+      "near": [
+        "PN17",
+        "PN13"
+      ]
+    },
+    {
+      "id": "PN17",
+      "name": "公共水井",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1290,
+        "y": 391,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "市场与街坊",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "帮邻居修井",
+        "问问这里的近况"
+      ],
+      "returnChange": "街坊口碑",
+      "roleHint": "汲水人",
+      "near": [
+        "PN16",
+        "PN18",
+        "PN14"
+      ]
+    },
+    {
+      "id": "PN18",
+      "name": "修具长廊",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1434,
+        "y": 391,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "市场与街坊",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "改造驮筐",
+        "问问这里的近况"
+      ],
+      "returnChange": "装备归属",
+      "roleHint": "铜匠",
+      "near": [
+        "PN17",
+        "PN15",
+        "PN30"
+      ]
+    },
+    {
+      "id": "PN19",
+      "name": "赛前集合场",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 206,
+        "y": 575,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "赛道与兽栏",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "试骑或退赛",
+        "问问这里的近况"
+      ],
+      "returnChange": "本场名单",
+      "roleHint": "骑师",
+      "near": [
+        "PN20",
+        "PN22",
+        "PN04"
+      ]
+    },
+    {
+      "id": "PN20",
+      "name": "街道赛段",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 350,
+        "y": 575,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "赛道与兽栏",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "改道避让行人",
+        "问问这里的近况"
+      ],
+      "returnChange": "见证与赛果",
+      "roleHint": "裁判",
+      "near": [
+        "PN19",
+        "PN21",
+        "PN23"
+      ]
+    },
+    {
+      "id": "PN21",
+      "name": "看台茶摊",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 494,
+        "y": 575,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "赛道与兽栏",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "追查伤兽传闻",
+        "问问这里的近况"
+      ],
+      "returnChange": "证词",
+      "roleHint": "老赛迷",
+      "near": [
+        "PN20",
+        "PN24"
+      ]
+    },
+    {
+      "id": "PN22",
+      "name": "育幼兽栏",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 206,
+        "y": 661,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "赛道与兽栏",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "托管弃蛋",
+        "问问这里的近况"
+      ],
+      "returnChange": "蛋的保管权",
+      "roleHint": "保育员",
+      "near": [
+        "PN23",
+        "PN19"
+      ]
+    },
+    {
+      "id": "PN23",
+      "name": "驯兽师院",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 350,
+        "y": 661,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "赛道与兽栏",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "练习上鞍",
+        "问问这里的近况"
+      ],
+      "returnChange": "已学本领",
+      "roleHint": "驯兽师",
+      "near": [
+        "PN22",
+        "PN24",
+        "PN20",
+        "PN37"
+      ]
+    },
+    {
+      "id": "PN24",
+      "name": "鞍具铺",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 494,
+        "y": 661,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "赛道与兽栏",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "试配双人鞍",
+        "问问这里的近况"
+      ],
+      "returnChange": "实物和欠款",
+      "roleHint": "皮匠",
+      "near": [
+        "PN23",
+        "PN21",
+        "PN25",
+        "PN47"
+      ]
+    },
+    {
+      "id": "PN25",
+      "name": "萨弗拉神殿",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 678,
+        "y": 570,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "神殿与学舍",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "求问失联者",
+        "问问这里的近况"
+      ],
+      "returnChange": "片段方位",
+      "roleHint": "占卜师",
+      "near": [
+        "PN26",
+        "PN28",
+        "PN24"
+      ]
+    },
+    {
+      "id": "PN26",
+      "name": "沃金神殿",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 822,
+        "y": 570,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "神殿与学舍",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "见证贸易契约",
+        "问问这里的近况"
+      ],
+      "returnChange": "契约争议",
+      "roleHint": "见证人",
+      "near": [
+        "PN25",
+        "PN27",
+        "PN29"
+      ]
+    },
+    {
+      "id": "PN27",
+      "name": "贡德神殿",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 966,
+        "y": 570,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "神殿与学舍",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "修复水泵",
+        "问问这里的近况"
+      ],
+      "returnChange": "零件去向",
+      "roleHint": "工匠",
+      "near": [
+        "PN26",
+        "PN30"
+      ]
+    },
+    {
+      "id": "PN28",
+      "name": "标本陈列室",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 678,
+        "y": 656,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "神殿与学舍",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "辨认足迹",
+        "问问这里的近况"
+      ],
+      "returnChange": "物种记录",
+      "roleHint": "博物师",
+      "near": [
+        "PN29",
+        "PN25"
+      ]
+    },
+    {
+      "id": "PN29",
+      "name": "抄图室",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 822,
+        "y": 656,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "神殿与学舍",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "交换地图副本",
+        "问问这里的近况"
+      ],
+      "returnChange": "谁知道路线",
+      "roleHint": "学徒",
+      "near": [
+        "PN28",
+        "PN30",
+        "PN26"
+      ]
+    },
+    {
+      "id": "PN30",
+      "name": "诊疗庭院",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 966,
+        "y": 656,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "神殿与学舍",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "照看返港伤员",
+        "问问这里的近况"
+      ],
+      "returnChange": "伤情变化",
+      "roleHint": "医师",
+      "near": [
+        "PN29",
+        "PN27",
+        "PN18",
+        "PN31"
+      ]
+    },
+    {
+      "id": "PN31",
+      "name": "古老金字塔",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1146,
+        "y": 600,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "旧城",
+      "basis": "待考",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "求见街区头人",
+        "问问这里的近况"
+      ],
+      "returnChange": "通行约定",
+      "roleHint": "看守",
+      "near": [
+        "PN32",
+        "PN34",
+        "PN30"
+      ]
+    },
+    {
+      "id": "PN32",
+      "name": "旧城水窖",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1290,
+        "y": 600,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "旧城",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "探查渗漏",
+        "问问这里的近况"
+      ],
+      "returnChange": "居民去留",
+      "roleHint": "砖匠",
+      "near": [
+        "PN31",
+        "PN33",
+        "PN35"
+      ]
+    },
+    {
+      "id": "PN33",
+      "name": "屋顶小径",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1434,
+        "y": 600,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "旧城",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "绕过拥堵",
+        "问问这里的近况"
+      ],
+      "returnChange": "认识的近路",
+      "roleHint": "信使",
+      "near": [
+        "PN32",
+        "PN36"
+      ]
+    },
+    {
+      "id": "PN34",
+      "name": "旧城熟食铺",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1146,
+        "y": 686,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "旧城",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "找临时落脚处",
+        "问问这里的近况"
+      ],
+      "returnChange": "人情",
+      "roleHint": "店主",
+      "near": [
+        "PN35",
+        "PN31",
+        "PN44"
+      ]
+    },
+    {
+      "id": "PN35",
+      "name": "陶工棚",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1290,
+        "y": 686,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "旧城",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "订制储水罐",
+        "问问这里的近况"
+      ],
+      "returnChange": "交付点",
+      "roleHint": "陶匠",
+      "near": [
+        "PN34",
+        "PN36",
+        "PN32"
+      ]
+    },
+    {
+      "id": "PN36",
+      "name": "夜间讲古场",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1434,
+        "y": 686,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "旧城",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "比对遗址传说",
+        "问问这里的近况"
+      ],
+      "returnChange": "互相矛盾的证词",
+      "roleHint": "说书人",
+      "near": [
+        "PN35",
+        "PN33"
+      ]
+    },
+    {
+      "id": "PN37",
+      "name": "雨棚集市",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 311,
+        "y": 895,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "锚地外街",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "换一套旧雨具",
+        "问问这里的近况"
+      ],
+      "returnChange": "换货记录",
+      "roleHint": "摊主",
+      "near": [
+        "PN38",
+        "PN40",
+        "PN23"
+      ]
+    },
+    {
+      "id": "PN38",
+      "name": "临海寄宿舍",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 455,
+        "y": 895,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "锚地外街",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "安顿失散旅客",
+        "问问这里的近况"
+      ],
+      "returnChange": "暂住人员",
+      "roleHint": "房东",
+      "near": [
+        "PN37",
+        "PN39",
+        "PN41"
+      ]
+    },
+    {
+      "id": "PN39",
+      "name": "织网台",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 599,
+        "y": 895,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "锚地外街",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "修网换船位",
+        "问问这里的近况"
+      ],
+      "returnChange": "口头约定",
+      "roleHint": "渔工",
+      "near": [
+        "PN38",
+        "PN42"
+      ]
+    },
+    {
+      "id": "PN40",
+      "name": "救生艇棚",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 311,
+        "y": 981,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "锚地外街",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "救援落水者",
+        "问问这里的近况"
+      ],
+      "returnChange": "船员下落",
+      "roleHint": "船长",
+      "near": [
+        "PN41",
+        "PN37"
+      ]
+    },
+    {
+      "id": "PN41",
+      "name": "潮线旧仓",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 455,
+        "y": 981,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "锚地外街",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "合租半间仓",
+        "问问这里的近况"
+      ],
+      "returnChange": "库存位置",
+      "roleHint": "仓主",
+      "near": [
+        "PN40",
+        "PN42",
+        "PN38"
+      ]
+    },
+    {
+      "id": "PN42",
+      "name": "海员饭堂",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 599,
+        "y": 981,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "锚地外街",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "出售新鲜渔获",
+        "问问这里的近况"
+      ],
+      "returnChange": "供货价",
+      "roleHint": "厨工",
+      "near": [
+        "PN41",
+        "PN39",
+        "PN46"
+      ]
+    },
+    {
+      "id": "PN43",
+      "name": "谷口警钟",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 878,
+        "y": 905,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "马拉喉谷与城外",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "帮忙传警",
+        "问问这里的近况"
+      ],
+      "returnChange": "邻里准备",
+      "roleHint": "守望员",
+      "near": [
+        "PN44",
+        "PN46"
+      ]
+    },
+    {
+      "id": "PN44",
+      "name": "雨季木桥",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1119,
+        "y": 905,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "马拉喉谷与城外",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "组织修桥",
+        "问问这里的近况"
+      ],
+      "returnChange": "路况",
+      "roleHint": "木工",
+      "near": [
+        "PN43",
+        "PN45",
+        "PN47",
+        "PN34"
+      ]
+    },
+    {
+      "id": "PN45",
+      "name": "城门驮站",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1360,
+        "y": 905,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "马拉喉谷与城外",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "寄放大型坐骑",
+        "问问这里的近况"
+      ],
+      "returnChange": "保管凭据",
+      "roleHint": "守门人",
+      "near": [
+        "PN44",
+        "PN48"
+      ]
+    },
+    {
+      "id": "PN46",
+      "name": "河道独木舟坞",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 878,
+        "y": 991,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "马拉喉谷与城外",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "租舟或买舟",
+        "问问这里的近况"
+      ],
+      "returnChange": "船只去向",
+      "roleHint": "艇工",
+      "near": [
+        "PN47",
+        "PN43",
+        "PN42"
+      ]
+    },
+    {
+      "id": "PN47",
+      "name": "向导碰头处",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1119,
+        "y": 991,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "马拉喉谷与城外",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "议定折返条件",
+        "问问这里的近况"
+      ],
+      "returnChange": "雇约",
+      "roleHint": "向导",
+      "near": [
+        "PN46",
+        "PN48",
+        "PN44",
+        "PN24"
+      ]
+    },
+    {
+      "id": "PN48",
+      "name": "城外林缘营地",
+      "aliases": [],
+      "parent": "chult-2130-911",
+      "map": {
+        "id": "p9-port",
+        "width": 1600,
+        "height": 1160,
+        "x": 1360,
+        "y": 991,
+        "source": "本卡原创街区示意；不代表官方精确坐标"
+      },
+      "district": "马拉喉谷与城外",
+      "basis": "原创",
+      "summary": "港城相对街区示意上的地点。人物和服务以当地实际现况与交谈确认为准。",
+      "actions": [
+        "辨认兽迹",
+        "问问这里的近况"
+      ],
+      "returnChange": "下一段路线",
+      "roleHint": "采集人",
+      "near": [
+        "PN47",
+        "PN45"
+      ]
+    }
+  ],
+  "corridors": [
+    {
+      "id": "coastal",
+      "name": "剑湾海运 · 楚尔特湾"
+    },
+    {
+      "id": "east",
+      "name": "贝卢里安堡 · 东岸"
+    },
+    {
+      "id": "west-river",
+      "name": "索申斯塔 · 西河"
+    },
+    {
+      "id": "east-river",
+      "name": "提里基与奥隆 · 分水系"
+    },
+    {
+      "id": "west-coast",
+      "name": "西海岸 · 南部锻炉"
+    },
+    {
+      "id": "south",
+      "name": "南海 · 奥姆加岬"
+    }
+  ],
+  "routes": [
+    {
+      "id": "p9.route.waterdeep-bay",
+      "corridor": "coastal",
+      "from": "WD",
+      "to": "chult-2036-541",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "跨海，按实际航次数周（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.baldur-bay",
+      "corridor": "coastal",
+      "from": "baldur-476-544",
+      "to": "chult-2036-541",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "跨海，按实际航次数周（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.neverwinter-waterdeep",
+      "corridor": "coastal",
+      "from": "sword-coast-2535-752",
+      "to": "WD",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿海接驳，视航班（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.bay-port",
+      "corridor": "coastal",
+      "from": "chult-2036-541",
+      "to": "chult-2130-911",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "候潮后短程接驳（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.port-fort",
+      "corridor": "east",
+      "from": "chult-2130-911",
+      "to": "chult-2365-578",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.fort-castigliar",
+      "corridor": "east",
+      "from": "chult-2365-578",
+      "to": "chult-2605-1352",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.castigliar-kitcher",
+      "corridor": "east",
+      "from": "chult-2605-1352",
+      "to": "chult-2650-1440",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿岸短航，需按潮汐（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.kitcher-mezro",
+      "corridor": "east",
+      "from": "chult-2650-1440",
+      "to": "chult-2466-1514",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.port-soshenstar",
+      "corridor": "west-river",
+      "from": "chult-2130-911",
+      "to": "chult-1876-1385",
+      "via": [],
+      "modes": [
+        "独木舟",
+        "沿岸徒步"
+      ],
+      "mode": "独木舟/沿岸徒步",
+      "direction": "双向",
+      "conditions": "确认同一水系、舟具及乘员；沿岸转陆须明确",
+      "timeBasis": "顺逆流与换乘决定耗时（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "洪水、急流、搁浅",
+      "retreat": "靠岸、折返或请当地人引路",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "river",
+      "guide": true
+    },
+    {
+      "id": "p9.route.soshenstar-righteous",
+      "corridor": "west-river",
+      "from": "chult-1876-1385",
+      "to": "chult-1742-1473",
+      "via": [],
+      "modes": [
+        "独木舟",
+        "沿岸徒步"
+      ],
+      "mode": "独木舟/沿岸徒步",
+      "direction": "双向",
+      "conditions": "确认同一水系、舟具及乘员；沿岸转陆须明确",
+      "timeBasis": "顺逆流与换乘决定耗时（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "洪水、急流、搁浅",
+      "retreat": "靠岸、折返或请当地人引路",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "river",
+      "guide": true
+    },
+    {
+      "id": "p9.route.righteous-vengeance",
+      "corridor": "west-river",
+      "from": "chult-1742-1473",
+      "to": "chult-1547-1631",
+      "via": [],
+      "modes": [
+        "独木舟",
+        "沿岸徒步"
+      ],
+      "mode": "独木舟/沿岸徒步",
+      "direction": "双向",
+      "conditions": "确认同一水系、舟具及乘员；沿岸转陆须明确",
+      "timeBasis": "顺逆流与换乘决定耗时（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "洪水、急流、搁浅",
+      "retreat": "靠岸、折返或请当地人引路",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "river",
+      "guide": true
+    },
+    {
+      "id": "p9.route.vengeance-aldani",
+      "corridor": "west-river",
+      "from": "chult-1547-1631",
+      "to": "chult-1564-1927",
+      "via": [],
+      "modes": [
+        "独木舟",
+        "沿岸徒步"
+      ],
+      "mode": "独木舟/沿岸徒步",
+      "direction": "双向",
+      "conditions": "确认同一水系、舟具及乘员；沿岸转陆须明确",
+      "timeBasis": "顺逆流与换乘决定耗时（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "洪水、急流、搁浅",
+      "retreat": "靠岸、折返或请当地人引路",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "river",
+      "guide": true
+    },
+    {
+      "id": "p9.route.aldani-mbala",
+      "corridor": "west-river",
+      "from": "chult-1564-1927",
+      "to": "chult-1352-1784",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.soshenstar-yellyark",
+      "corridor": "west-river",
+      "from": "chult-1876-1385",
+      "to": "chult-1682-1315",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.mbala-orolunga",
+      "corridor": "west-river",
+      "from": "chult-1352-1784",
+      "to": "chult-937-1753",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.port-tiryki",
+      "corridor": "east-river",
+      "from": "chult-2130-911",
+      "to": "chult-2201-1334",
+      "via": [],
+      "modes": [
+        "独木舟",
+        "沿岸徒步"
+      ],
+      "mode": "独木舟/沿岸徒步",
+      "direction": "双向",
+      "conditions": "确认同一水系、舟具及乘员；沿岸转陆须明确",
+      "timeBasis": "顺逆流与换乘决定耗时（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "洪水、急流、搁浅",
+      "retreat": "靠岸、折返或请当地人引路",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "river",
+      "guide": true
+    },
+    {
+      "id": "p9.route.tiryki-firefinger",
+      "corridor": "east-river",
+      "from": "chult-2201-1334",
+      "to": "chult-2164-1535",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.tiryki-dungrunglung",
+      "corridor": "east-river",
+      "from": "chult-2201-1334",
+      "to": "chult-2086-1813",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.mezro-olung",
+      "corridor": "east-river",
+      "from": "chult-2466-1514",
+      "to": "chult-2293-2114",
+      "via": [],
+      "modes": [
+        "独木舟",
+        "沿岸徒步"
+      ],
+      "mode": "独木舟/沿岸徒步",
+      "direction": "双向",
+      "conditions": "确认同一水系、舟具及乘员；沿岸转陆须明确",
+      "timeBasis": "顺逆流与换乘决定耗时（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "洪水、急流、搁浅",
+      "retreat": "靠岸、折返或请当地人引路",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "river",
+      "guide": true
+    },
+    {
+      "id": "p9.route.olung-kir",
+      "corridor": "east-river",
+      "from": "chult-2293-2114",
+      "to": "chult-2445-2100",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.kir-nangalore",
+      "corridor": "east-river",
+      "from": "chult-2445-2100",
+      "to": "chult-2235-2310",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.olung-lac",
+      "corridor": "east-river",
+      "from": "chult-2293-2114",
+      "to": "chult-2322-2700",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.olung-bridge",
+      "corridor": "east-river",
+      "from": "chult-2293-2114",
+      "to": "chult-2439-1642",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.port-jahaka",
+      "corridor": "west-coast",
+      "from": "chult-2130-911",
+      "to": "chult-576-2402",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿海，视船期与避风（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.jahaka-anchor",
+      "corridor": "west-coast",
+      "from": "chult-576-2402",
+      "to": "chult-457-2299",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "近岸接驳（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.jahaka-shilku",
+      "corridor": "west-coast",
+      "from": "chult-576-2402",
+      "to": "chult-754-3408",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿海航行，需避险（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.shilku-shore",
+      "corridor": "west-coast",
+      "from": "chult-754-3408",
+      "to": "chult-884-3509",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "靠岸需核实状况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.shilku-hrakhamar",
+      "corridor": "west-coast",
+      "from": "chult-884-3509",
+      "to": "chult-713-2838",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.hrakhamar-mine",
+      "corridor": "west-coast",
+      "from": "chult-713-2838",
+      "to": "chult-732-3121",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.hrakhamar-honor",
+      "corridor": "west-coast",
+      "from": "chult-713-2838",
+      "to": "chult-974-3041",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.honor-omu",
+      "corridor": "south",
+      "from": "chult-974-3041",
+      "to": "chult-1434-3084",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "数日，视路况（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.nangalore-omu",
+      "corridor": "south",
+      "from": "chult-2235-2310",
+      "to": "chult-1434-3084",
+      "via": [],
+      "modes": [
+        "徒步",
+        "驮兽"
+      ],
+      "mode": "徒步/驮兽",
+      "direction": "双向",
+      "conditions": "查验通行、队伍和向导掌握的路；未确认小径不可视作固定公路",
+      "timeBasis": "内陆探险，确切线路须发现（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "暴雨、迷路、野兽、地形",
+      "retreat": "退回上一处安全落脚点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "land",
+      "guide": true
+    },
+    {
+      "id": "p9.route.shilku-cauldron",
+      "corridor": "south",
+      "from": "chult-754-3408",
+      "to": "chult-1763-3983",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿岸远航，按风浪（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.cauldron-turtle",
+      "corridor": "south",
+      "from": "chult-1763-3983",
+      "to": "chult-2504-4010",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿南海避险航行（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    },
+    {
+      "id": "p9.route.turtle-omgar",
+      "corridor": "south",
+      "from": "chult-2504-4010",
+      "to": "chult-2967-4819",
+      "via": [],
+      "modes": [
+        "海船"
+      ],
+      "mode": "海船",
+      "direction": "双向",
+      "conditions": "领航、船位及潮汐需核实；真实登船后才启程",
+      "timeBasis": "沿岸接驳，候潮（本卡保守行程参考，实际船期与叙事经过为准）",
+      "costBasis": "需向实际船主、向导或运输人确认；不预扣金币。",
+      "risk": "风浪、延误、返航窗口",
+      "retreat": "候潮、改船、返回最近的安全锚泊点",
+      "basis": "改编",
+      "sourceIds": [],
+      "exactDistance": false,
+      "kind": "sea"
+    }
+  ]
+}

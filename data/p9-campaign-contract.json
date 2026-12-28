@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "basis": "P9 共同设计，不含原书逐室正文",
+  "modules": [
+    {
+      "id": "p9.toa",
+      "chapters": [
+        "尼安扎鲁港",
+        "楚尔特荒野",
+        "奥姆",
+        "夜蛇神殿",
+        "九神之墓"
+      ],
+      "floors": [
+        "Rotten Halls",
+        "Dungeon of Deception",
+        "Vault of Reflection",
+        "Chambers of Horror",
+        "Gears of Hate",
+        "Cradle of the Death God"
+      ],
+      "cubeIds": [
+        "p9.toa.cube.ijin",
+        "p9.toa.cube.kubazan",
+        "p9.toa.cube.moa",
+        "p9.toa.cube.nangnang",
+        "p9.toa.cube.obolaka",
+        "p9.toa.cube.papazotl",
+        "p9.toa.cube.shagambi",
+        "p9.toa.cube.unkh",
+        "p9.toa.cube.wongo"
+      ],
+      "keyIds": [
+        "p9.toa.key.1",
+        "p9.toa.key.2",
+        "p9.toa.key.3",
+        "p9.toa.key.4",
+        "p9.toa.key.5"
+      ],
+      "challengeReady": false
+    },
+    {
+      "id": "p9.omgar",
+      "chapters": [
+        "台风宫"
+      ],
+      "curseIndependent": true
+    }
+  ],
+  "formalSource": "data/p9-content.json",
+  "note": "具体房间、机关 states、附身效果、逐日原典挑战和入口条件依正式资料，禁止示例冒充正文。"
+}

@@ -1,0 +1,793 @@
+{
+  "schema": 1,
+  "status": "complete",
+  "received": 42,
+  "entries": [
+    {
+      "id": "V6-01",
+      "subject": "三角龙",
+      "refs": [
+        "p9.triceratops"
+      ],
+      "path": "art/v6/species/V6-01.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "三角龙：厚颈盾、三角轮廓清楚"
+    },
+    {
+      "id": "V6-02",
+      "subject": "甲龙",
+      "refs": [
+        "p9.ankylosaurus"
+      ],
+      "path": "art/v6/species/V6-02.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "甲龙：低重心"
+    },
+    {
+      "id": "V6-03",
+      "subject": "鸭嘴龙",
+      "refs": [
+        "p9.hadrosaurus"
+      ],
+      "path": "art/v6/species/V6-03.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "鸭嘴龙：宽喙"
+    },
+    {
+      "id": "V6-04",
+      "subject": "恐爪龙",
+      "refs": [
+        "p9.deinonychus"
+      ],
+      "path": "art/v6/species/V6-04.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "恐爪龙：镰爪与羽被"
+    },
+    {
+      "id": "V6-05",
+      "subject": "迅猛龙",
+      "refs": [
+        "p9.velociraptor"
+      ],
+      "path": "art/v6/species/V6-05.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "迅猛龙：小型轻捷"
+    },
+    {
+      "id": "V6-06",
+      "subject": "异特龙",
+      "refs": [
+        "p9.allosaurus"
+      ],
+      "path": "art/v6/species/V6-06.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "异特龙：眼上骨嵴与三指前肢"
+    },
+    {
+      "id": "V6-07",
+      "subject": "霸王龙",
+      "refs": [
+        "p9.tyrannosaurus"
+      ],
+      "path": "art/v6/species/V6-07.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "霸王龙：粗壮颅骨与短二指前肢"
+    },
+    {
+      "id": "V6-08",
+      "subject": "雷龙",
+      "refs": [
+        "p9.brontosaurus"
+      ],
+      "path": "art/v6/species/V6-08.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "雷龙：长颈长尾"
+    },
+    {
+      "id": "V6-09",
+      "subject": "无齿翼龙",
+      "refs": [
+        "p9.pteranodon"
+      ],
+      "path": "art/v6/species/V6-09.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "无齿翼龙：海崖侧风"
+    },
+    {
+      "id": "V6-10",
+      "subject": "风神翼龙",
+      "refs": [
+        "p9.quetzalcoatlus"
+      ],
+      "path": "art/v6/species/V6-10.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "风神翼龙：高大长颈"
+    },
+    {
+      "id": "V6-11",
+      "subject": "巨鳄",
+      "refs": [
+        "p9.giant-crocodile"
+      ],
+      "path": "art/v6/species/V6-11.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "巨鳄：半潜水面"
+    },
+    {
+      "id": "V6-12",
+      "subject": "飞蛇",
+      "refs": [
+        "p9.flying-snake"
+      ],
+      "path": "art/v6/species/V6-12.webp",
+      "kind": "species",
+      "visibility": "public",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "alt": "飞蛇：翼蛇林间滑翔"
+    },
+    {
+      "id": "V6-13",
+      "subject": "尼安扎鲁港全景",
+      "refs": [
+        "chult-2130-911"
+      ],
+      "path": "art/v6/banner/V6-13.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "尼安扎鲁港全景：湾岸码头、热带高地和彩帆"
+    },
+    {
+      "id": "V6-14",
+      "subject": "港务码头",
+      "refs": [
+        "PN01",
+        "PN02",
+        "PN04"
+      ],
+      "path": "art/v6/banner/V6-14.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "港务码头：吊臂与泊位"
+    },
+    {
+      "id": "V6-15",
+      "subject": "帆索作坊",
+      "refs": [
+        "PN03"
+      ],
+      "path": "art/v6/banner/V6-15.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "帆索作坊：帆布、绳结与工匠"
+    },
+    {
+      "id": "V6-16",
+      "subject": "大集市",
+      "refs": [
+        "PN07"
+      ],
+      "path": "art/v6/banner/V6-16.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "大集市：彩棚、鲜果与穿行货商"
+    },
+    {
+      "id": "V6-17",
+      "subject": "港口兽检",
+      "refs": [
+        "PN06"
+      ],
+      "path": "art/v6/banner/V6-17.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "港口兽检：出诊兽医与临时棚"
+    },
+    {
+      "id": "V6-18",
+      "subject": "育幼兽栏",
+      "refs": [
+        "PN22"
+      ],
+      "path": "art/v6/banner/V6-18.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "育幼兽栏：幼兽与暖色草棚"
+    },
+    {
+      "id": "V6-19",
+      "subject": "驯兽师院",
+      "refs": [
+        "PN23",
+        "PN24"
+      ],
+      "path": "art/v6/banner/V6-19.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "驯兽师院：适应鞍具的成年兽"
+    },
+    {
+      "id": "V6-20",
+      "subject": "赛前准备",
+      "refs": [
+        "PN19",
+        "PN21"
+      ],
+      "path": "art/v6/banner/V6-20.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "赛前准备：骑手和候场兽"
+    },
+    {
+      "id": "V6-21",
+      "subject": "街道竞速",
+      "refs": [
+        "PN20",
+        "PN50"
+      ],
+      "path": "art/v6/banner/V6-21.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "街道竞速：临街竞速"
+    },
+    {
+      "id": "V6-22",
+      "subject": "远征集散",
+      "refs": [
+        "PN46",
+        "PN47"
+      ],
+      "path": "art/v6/banner/V6-22.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "远征集散：独木舟与带路人"
+    },
+    {
+      "id": "V6-23",
+      "subject": "王子会客",
+      "refs": [
+        "PN09",
+        "PN51"
+      ],
+      "path": "art/v6/banner/V6-23.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "王子会客：商业谈判"
+    },
+    {
+      "id": "V6-24",
+      "subject": "雷霆蜥蜴",
+      "refs": [
+        "PN15"
+      ],
+      "path": "art/v6/banner/V6-24.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "雷霆蜥蜴：雨夜酒馆与街角灯光"
+    },
+    {
+      "id": "V6-25",
+      "subject": "河谷行舟",
+      "refs": [
+        "chult-1876-1385"
+      ],
+      "path": "art/v6/banner/V6-25.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "河谷行舟：水面与林冠"
+    },
+    {
+      "id": "V6-26",
+      "subject": "林缘小径",
+      "refs": [
+        "PN48"
+      ],
+      "path": "art/v6/banner/V6-26.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "林缘小径：兽迹通向幽林"
+    },
+    {
+      "id": "V6-27",
+      "subject": "野外扎营",
+      "refs": [
+        "travel.camp"
+      ],
+      "path": "art/v6/banner/V6-27.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "野外扎营：临河雨棚与篝火"
+    },
+    {
+      "id": "V6-28",
+      "subject": "奥姆加岬",
+      "refs": [
+        "chult-2967-4819"
+      ],
+      "path": "art/v6/banner/V6-28.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "奥姆加岬：礁岸龟人与船具"
+    },
+    {
+      "id": "V6-29",
+      "subject": "贝卢里安堡",
+      "refs": [
+        "chult-2365-578"
+      ],
+      "path": "art/v6/banner/V6-29.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "贝卢里安堡：驻防与林海"
+    },
+    {
+      "id": "V6-30",
+      "subject": "敦隆隆",
+      "refs": [
+        "chult-2086-1813"
+      ],
+      "path": "art/v6/banner/V6-30.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "敦隆隆：湿地聚落与手艺"
+    },
+    {
+      "id": "V6-31",
+      "subject": "基尔萨巴尔",
+      "refs": [
+        "chult-2445-2100"
+      ],
+      "path": "art/v6/banner/V6-31.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "基尔萨巴尔：悬崖建筑与风"
+    },
+    {
+      "id": "V6-32",
+      "subject": "火指塔",
+      "refs": [
+        "chult-2164-1535"
+      ],
+      "path": "art/v6/banner/V6-32.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "火指塔：从林下远眺高塔"
+    },
+    {
+      "id": "V6-33",
+      "subject": "赫拉卡马尔",
+      "refs": [
+        "chult-713-2838"
+      ],
+      "path": "art/v6/banner/V6-33.webp",
+      "kind": "banner",
+      "visibility": "public",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "赫拉卡马尔：锻炉与地热岩壁"
+    },
+    {
+      "id": "V6-34",
+      "subject": "奥姆",
+      "refs": [
+        "chult-1434-3084"
+      ],
+      "path": "art/v6/banner/V6-34.webp",
+      "kind": "banner",
+      "visibility": "visited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "奥姆：林间的古老废城"
+    },
+    {
+      "id": "V6-35",
+      "subject": "夜蛇神殿",
+      "refs": [
+        "p9.toa.ch4.fane-01"
+      ],
+      "path": "art/v6/banner/V6-35.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "夜蛇神殿：盘蛇纹饰的幽深石门"
+    },
+    {
+      "id": "V6-36",
+      "subject": "台风宫",
+      "refs": [
+        "p9.omgar.start"
+      ],
+      "path": "art/v6/banner/V6-36.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "台风宫：海崖上的风暴废宫"
+    },
+    {
+      "id": "V6-37",
+      "subject": "九神之墓一层",
+      "refs": [
+        "p9.toa.ch5.l1-01"
+      ],
+      "path": "art/v6/banner/V6-37.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "九神之墓一层：幽暗潮湿的石廊"
+    },
+    {
+      "id": "V6-38",
+      "subject": "九神之墓二层",
+      "refs": [
+        "p9.toa.ch5.l2-01"
+      ],
+      "path": "art/v6/banner/V6-38.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "九神之墓二层：石门与斑驳灯影"
+    },
+    {
+      "id": "V6-39",
+      "subject": "九神之墓三层",
+      "refs": [
+        "p9.toa.ch5.l3-01"
+      ],
+      "path": "art/v6/banner/V6-39.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "九神之墓三层：水池与镜面回廊"
+    },
+    {
+      "id": "V6-40",
+      "subject": "九神之墓四层",
+      "refs": [
+        "p9.toa.ch5.l4-01"
+      ],
+      "path": "art/v6/banner/V6-40.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "九神之墓四层：冷光下的窄桥"
+    },
+    {
+      "id": "V6-41",
+      "subject": "九神之墓五层",
+      "refs": [
+        "p9.toa.ch5.l5-01"
+      ],
+      "path": "art/v6/banner/V6-41.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "九神之墓五层：深处巨型齿轮剪影"
+    },
+    {
+      "id": "V6-42",
+      "subject": "九神之墓六层",
+      "refs": [
+        "p9.toa.ch5.l6-01"
+      ],
+      "path": "art/v6/banner/V6-42.webp",
+      "kind": "banner",
+      "visibility": "moduleVisited",
+      "focus": [
+        0.52,
+        0.47
+      ],
+      "alt": "九神之墓六层：深渊边缘的微光"
+    }
+  ],
+  "byRef": {
+    "p9.triceratops": [
+      "V6-01"
+    ],
+    "p9.ankylosaurus": [
+      "V6-02"
+    ],
+    "p9.hadrosaurus": [
+      "V6-03"
+    ],
+    "p9.deinonychus": [
+      "V6-04"
+    ],
+    "p9.velociraptor": [
+      "V6-05"
+    ],
+    "p9.allosaurus": [
+      "V6-06"
+    ],
+    "p9.tyrannosaurus": [
+      "V6-07"
+    ],
+    "p9.brontosaurus": [
+      "V6-08"
+    ],
+    "p9.pteranodon": [
+      "V6-09"
+    ],
+    "p9.quetzalcoatlus": [
+      "V6-10"
+    ],
+    "p9.giant-crocodile": [
+      "V6-11"
+    ],
+    "p9.flying-snake": [
+      "V6-12"
+    ],
+    "chult-2130-911": [
+      "V6-13"
+    ],
+    "PN01": [
+      "V6-14"
+    ],
+    "PN02": [
+      "V6-14"
+    ],
+    "PN04": [
+      "V6-14"
+    ],
+    "PN03": [
+      "V6-15"
+    ],
+    "PN07": [
+      "V6-16"
+    ],
+    "PN06": [
+      "V6-17"
+    ],
+    "PN22": [
+      "V6-18"
+    ],
+    "PN23": [
+      "V6-19"
+    ],
+    "PN24": [
+      "V6-19"
+    ],
+    "PN19": [
+      "V6-20"
+    ],
+    "PN21": [
+      "V6-20"
+    ],
+    "PN20": [
+      "V6-21"
+    ],
+    "PN50": [
+      "V6-21"
+    ],
+    "PN46": [
+      "V6-22"
+    ],
+    "PN47": [
+      "V6-22"
+    ],
+    "PN09": [
+      "V6-23"
+    ],
+    "PN51": [
+      "V6-23"
+    ],
+    "PN15": [
+      "V6-24"
+    ],
+    "chult-1876-1385": [
+      "V6-25"
+    ],
+    "PN48": [
+      "V6-26"
+    ],
+    "travel.camp": [
+      "V6-27"
+    ],
+    "chult-2967-4819": [
+      "V6-28"
+    ],
+    "chult-2365-578": [
+      "V6-29"
+    ],
+    "chult-2086-1813": [
+      "V6-30"
+    ],
+    "chult-2445-2100": [
+      "V6-31"
+    ],
+    "chult-2164-1535": [
+      "V6-32"
+    ],
+    "chult-713-2838": [
+      "V6-33"
+    ],
+    "chult-1434-3084": [
+      "V6-34"
+    ],
+    "p9.toa.ch4.fane-01": [
+      "V6-35"
+    ],
+    "p9.omgar.start": [
+      "V6-36"
+    ],
+    "p9.toa.ch5.l1-01": [
+      "V6-37"
+    ],
+    "p9.toa.ch5.l2-01": [
+      "V6-38"
+    ],
+    "p9.toa.ch5.l3-01": [
+      "V6-39"
+    ],
+    "p9.toa.ch5.l4-01": [
+      "V6-40"
+    ],
+    "p9.toa.ch5.l5-01": [
+      "V6-41"
+    ],
+    "p9.toa.ch5.l6-01": [
+      "V6-42"
+    ]
+  }
+}

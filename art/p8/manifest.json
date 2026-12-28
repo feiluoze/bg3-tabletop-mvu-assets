@@ -1,0 +1,500 @@
+{
+  "version": 1,
+  "speciesPolicy": "custom individual portrait > existing source-specific portrait > default species image; no save mutation",
+  "entries": [
+    {
+      "id": "p8.dog",
+      "name": "犬",
+      "kind": "species",
+      "path": "art/p8/dog.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "f416efdaa7aacff287826c63af8fd7f5b8c3dd729b69075c0eb8853471f4a362"
+    },
+    {
+      "id": "p8.cat",
+      "name": "猫",
+      "kind": "species",
+      "path": "art/p8/cat.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "392a14272ba35484e28daf624f7181452905586b596762292c629edf3f275ec9"
+    },
+    {
+      "id": "p8.raven",
+      "name": "渡鸦",
+      "kind": "species",
+      "path": "art/p8/raven.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "cdf59ce44a2bec2a8f0be73395f1b7176bfe84aae939ad26f38f4cfd9078b629"
+    },
+    {
+      "id": "p8.owl",
+      "name": "猫头鹰",
+      "kind": "species",
+      "path": "art/p8/owl.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "24cd6b105e010f2e14093272c6035d100996d1d404dc14bfa43f2056319778df"
+    },
+    {
+      "id": "p8.ferret",
+      "name": "雪貂",
+      "kind": "species",
+      "path": "art/p8/ferret.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "c152a65a7f0b72d84d7b85a7005732d82f47f536250fb96f69bac5b782ef7d01"
+    },
+    {
+      "id": "p8.rat",
+      "name": "家鼠",
+      "kind": "species",
+      "path": "art/p8/rat.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "fe52c99b6e19517e5d9156169e0d31f89e8bcf2aeb4aa66a3bf420db73f3eb5e"
+    },
+    {
+      "id": "p8.pony",
+      "name": "矮种马",
+      "kind": "species",
+      "path": "art/p8/pony.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "04abf5ce3d4d440cad8e9e4dd14da581e1b05942ee4e0c1f0abf6a1a80c78577"
+    },
+    {
+      "id": "p8.riding-horse",
+      "name": "骑乘马",
+      "kind": "species",
+      "path": "art/p8/riding-horse.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "8d4b5dd9a07006178bde2eca4aeec0abdb5f6ab4570532dc1243aa7eece1176b"
+    },
+    {
+      "id": "p8.warhorse",
+      "name": "战马",
+      "kind": "species",
+      "path": "art/p8/warhorse.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "392a76460b8e5efea422dd909d301ccd22c1164cbca6005a22612a465833564a"
+    },
+    {
+      "id": "p8.mule",
+      "name": "骡",
+      "kind": "species",
+      "path": "art/p8/mule.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "80e8cec692f465f77d348789855d50bd44fa6eda45281fefa6a15a9c533b49e1"
+    },
+    {
+      "id": "p8.donkey",
+      "name": "驴",
+      "kind": "species",
+      "path": "art/p8/donkey.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "b98365b367ea1993358ae898912bacd41f076ac9328514e09dc02010bcf94af5"
+    },
+    {
+      "id": "p8.mastiff",
+      "name": "獒犬",
+      "kind": "species",
+      "path": "art/p8/mastiff.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "6c70e7692c3b99368281efcdbd1d510a0511b53d6faf8d9965b54be65882948f"
+    },
+    {
+      "id": "p8.wolf",
+      "name": "狼",
+      "kind": "species",
+      "path": "art/p8/wolf.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "b2417f70c8f6d96d3a595fc0f7bcdf9d2271be216708ea0ef0fdb87ba5103c26"
+    },
+    {
+      "id": "p8.boar",
+      "name": "野猪",
+      "kind": "species",
+      "path": "art/p8/boar.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "52c7528ca7247926dbfdde3081f26284e91d5ac32d6c3a847760eaa215bfcae4"
+    },
+    {
+      "id": "p8.bear",
+      "name": "熊",
+      "kind": "species",
+      "path": "art/p8/bear.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "2360ada584a8003cc9f8dd077f8e160119a8a36c2b83c810cf1d789f41e2f258"
+    },
+    {
+      "id": "p8.panther",
+      "name": "黑豹",
+      "kind": "species",
+      "path": "art/p8/panther.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "14c3a5561c2938753000967af68a170a5978ca21e12b60729715d6ca2eb92743"
+    },
+    {
+      "id": "p8.hawk",
+      "name": "鹰",
+      "kind": "species",
+      "path": "art/p8/hawk.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "1715d880ad308615972b3956dfaeea760fb2560fa25f7e440ee405af538c0dd8"
+    },
+    {
+      "id": "p8.owlbear",
+      "name": "枭熊",
+      "kind": "species",
+      "path": "art/p8/owlbear.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "c4cb3b067445e53ad6bd8932509a7b812353dd8fb590ff403a2e0ca5daa601bc"
+    },
+    {
+      "id": "p8.riding-lizard",
+      "name": "骑蜥",
+      "kind": "species",
+      "path": "art/p8/riding-lizard.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "ed65df7b7c532fbaa3a5c487b2aab3828e0fa253a1c6f755f1f79ea60954fb12"
+    },
+    {
+      "id": "p8.giant-spider",
+      "name": "巨蜘蛛",
+      "kind": "species",
+      "path": "art/p8/giant-spider.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "c1eb0bee1a89fb5f073af2f813bc546df7891750fd7fc014cfaf3fac31b754c3"
+    },
+    {
+      "id": "p8.giant-bat",
+      "name": "巨蝙蝠",
+      "kind": "species",
+      "path": "art/p8/giant-bat.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "d9ef39ac9f712e1d7bd00a0558a13fc2ce334fc1135fca7ffd2b2e6bbfa7d7df"
+    },
+    {
+      "id": "p8.giant-rat",
+      "name": "巨鼠",
+      "kind": "species",
+      "path": "art/p8/giant-rat.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "1846641527d9dd17842296e57226add26999ff7b77cc3b4630ccb6820e0ac2b3"
+    },
+    {
+      "id": "p8.deep-rothe",
+      "name": "深地洛斯兽",
+      "kind": "species",
+      "path": "art/p8/deep-rothe.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "bb1dc7496f66edf8656d5c6563f57b61930ecc3ba3a3eee502ba884996fc3689"
+    },
+    {
+      "id": "p8.steeder",
+      "name": "骑蛛",
+      "kind": "species",
+      "path": "art/p8/steeder.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "b3bcc037d0930afd4ab096b410cd7b8df58ca18c9109e99ab39e472d877fc59e"
+    },
+    {
+      "id": "p8.hippogriff",
+      "name": "角鹰兽",
+      "kind": "species",
+      "path": "art/p8/hippogriff.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "9b85bca8d92fc4847b1f7ae491e471c629cd5e1b3fb904b80b98e32d0c7637e5"
+    },
+    {
+      "id": "p8.griffon",
+      "name": "狮鹫",
+      "kind": "species",
+      "path": "art/p8/griffon.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "f580c5865f65b4ae6e25b5a73d011d6085f59692393ce7628e4d9970b5579936"
+    },
+    {
+      "id": "p8.pegasus",
+      "name": "飞马",
+      "kind": "species",
+      "path": "art/p8/pegasus.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "8a510272d3552e3404e22ce4fb4b6fd5bae88dca4244846be9ed16f48758559c"
+    },
+    {
+      "id": "p8.giant-eagle",
+      "name": "巨鹰",
+      "kind": "species",
+      "path": "art/p8/giant-eagle.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "8e8038ce994b87a33d447b0795bdb23b8ac910d5416e287d63fd9b63f29fcd46"
+    },
+    {
+      "id": "p8.giant-seahorse",
+      "name": "巨海马",
+      "kind": "species",
+      "path": "art/p8/giant-seahorse.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "1e767f14c71e97a547b3e2f70c0e03310569e331e59c308958fe5095c3131348"
+    },
+    {
+      "id": "p8.dolphin",
+      "name": "海豚",
+      "kind": "species",
+      "path": "art/p8/dolphin.webp",
+      "usage": "通用物种默认画像（仅当无玩家自定义个体画像时）",
+      "crop": "50% 50%",
+      "dimensions": [
+        800,
+        1200
+      ],
+      "sha256": "836baa30e5504e6da4457b94309b27cf2af45e8228ed6bec4ba9128161b42016"
+    },
+    {
+      "id": "P8B01",
+      "name": "万兽旅伴",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B01.webp",
+      "usage": "生灵伙伴首页",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "230aadd25002df2139311c5a50bb343e818fb09a2bf045efcf41d552812c8d8f"
+    },
+    {
+      "id": "P8B02",
+      "name": "生灵图鉴",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B02.webp",
+      "usage": "生灵图鉴",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "dcfcfcdb3d0c931370f93f5a9568db0c89a477f85b7993518234bfb33f16a95d"
+    },
+    {
+      "id": "P8B03",
+      "name": "驯养与信赖",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B03.webp",
+      "usage": "驯养互动",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "db29f841f87a3c9c1760f9384d61748562ce5b8e645cb0eac8ceafcd0ccb9530"
+    },
+    {
+      "id": "P8B04",
+      "name": "马厩与寄养",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B04.webp",
+      "usage": "马厩与寄养",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "97ea94cf4df49e9cc50022c1a4638cf68ba8da6adbd576fcf770f831ae446232"
+    },
+    {
+      "id": "P8B05",
+      "name": "骑乘远行",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B05.webp",
+      "usage": "旅行与骑乘",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "deb08e8647d6a36ae0225bad342216a179dc29cff3f6358da3cf16a8d68acecf"
+    },
+    {
+      "id": "P8B06",
+      "name": "并肩作战",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B06.webp",
+      "usage": "协战与战斗伙伴",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "18e635dae904a15859be6c4953b3e4dfe4aad9f20b62cb872f4518d838929561"
+    },
+    {
+      "id": "P8B07",
+      "name": "孵化与新生",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B07.webp",
+      "usage": "生育孵化记录（实际孵化时）",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "e28ee863ca81e55c1d7ed3b652e15ae8e07151fc471322e3399b96f48ba4ebb5"
+    },
+    {
+      "id": "P8B08",
+      "name": "家园与陪伴",
+      "kind": "banner",
+      "path": "art/p8/banners/P8B08.webp",
+      "usage": "家园与留驻",
+      "crop": "62% 50%",
+      "dimensions": [
+        1600,
+        900
+      ],
+      "sha256": "52723634c474c76c8fab2f142dd0719f7260e149edf00703a98beeaa392c9a81"
+    }
+  ]
+}

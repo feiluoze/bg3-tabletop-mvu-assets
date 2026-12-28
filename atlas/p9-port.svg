@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1160" width="1600" height="1160" role="img" aria-label="尼安扎鲁港精细中文街区示意图">
+<defs>
+  <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#173e47"/>
+    <stop offset="55%" stop-color="#255d69"/>
+    <stop offset="100%" stop-color="#3c828c"/>
+  </linearGradient>
+  <linearGradient id="landGrad" x1="0" y1="0" x2="0.8" y2="1">
+    <stop offset="0%" stop-color="#dccaa2"/>
+    <stop offset="52%" stop-color="#d2bc90"/>
+    <stop offset="100%" stop-color="#c0ad82"/>
+  </linearGradient>
+  <linearGradient id="jungleGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#5d784e"/>
+    <stop offset="100%" stop-color="#3c5234"/>
+  </linearGradient>
+  <linearGradient id="cliffGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#8b7352"/>
+    <stop offset="100%" stop-color="#6a563c"/>
+  </linearGradient>
+  <pattern id="waves" width="76" height="26" patternUnits="userSpaceOnUse">
+    <path d="M0 13q19 -6 38 0t38 0" fill="none" stroke="#b6d9d8" stroke-opacity=".22" stroke-width="1.3"/>
+  </pattern>
+  <pattern id="paper" width="40" height="40" patternUnits="userSpaceOnUse">
+    <path d="M4 9l7 2m12 14l5 -2m8 -12l3 4M11 31l4 2" stroke="#5b4d34" stroke-opacity=".08" stroke-width=".8"/>
+  </pattern>
+  <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+    <line x1="0" y1="0" x2="0" y2="12" stroke="#5e4b30" stroke-opacity=".24" stroke-width="1.4"/>
+  </pattern>
+  <g id="roof-terra">
+    <rect x="-14" y="-9" width="28" height="19" rx="2" fill="#2a2117" opacity=".28" transform="translate(2.5 3)"/>
+    <path d="M-14 -9L-6 -16H14L20 -8V9L13 13H-14Z" fill="#b46e48" stroke="#5b3d28" stroke-width="1.4"/>
+    <path d="M-6 -16L0 -7H20M-1 -7V13" fill="none" stroke="#e9c496" stroke-opacity=".75" stroke-width="1.1"/>
+  </g>
+  <g id="roof-gold">
+    <rect x="-16" y="-11" width="32" height="22" rx="3" fill="#261f14" opacity=".32" transform="translate(3 3.5)"/>
+    <path d="M-16 -10L-8 -18H14L22 -8V10L12 15H-16Z" fill="#c99b4a" stroke="#684c20" stroke-width="1.6"/>
+    <ellipse cx="3" cy="-1" rx="7" ry="6" fill="#e6c477" stroke="#7d5c25" stroke-width="1.1"/>
+  </g>
+  <g id="roof-awning">
+    <rect x="-12" y="-7" width="24" height="14" rx="2" fill="#241e14" opacity=".22" transform="translate(2 2)"/>
+    <path d="M-12 -7H12V7H-12Z" fill="#c95b45" stroke="#5f3224" stroke-width="1.2"/>
+    <path d="M-6 -7V7M0 -7V7M6 -7V7" stroke="#f0d9ad" stroke-width="2.1" stroke-opacity=".8"/>
+  </g>
+  <g id="roof-teal">
+    <rect x="-12" y="-8" width="24" height="16" rx="2" fill="#221e16" opacity=".26" transform="translate(2 2.5)"/>
+    <path d="M-12 -8H12L16 0L12 8H-12Z" fill="#467a7e" stroke="#244245" stroke-width="1.3"/>
+    <path d="M-12 0H12" stroke="#b9dede" stroke-opacity=".65" stroke-width="1"/>
+  </g>
+  <g id="palm">
+    <circle cx="2" cy="4" r="14" fill="#283520" opacity=".18"/>
+    <path d="M0 16L0 -5" stroke="#6d4f32" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M0 -5Q-12 -22 -24 -8Q-8 -13 0 -5Q-2 -27 9 -20L0 -5Q18 -20 22 -3Q10 -9 0 -5Q10 9 20 5L0 -5Q-13 8 -22 1Z" fill="#4d7344" stroke="#2c4527" stroke-width="1"/>
+    <circle cx="0" cy="-5" r="2.2" fill="#8b693c"/>
+  </g>
+  <g id="ship">
+    <path d="M-40 10Q0 24 40 10L28 24H-28Z" fill="#6f5136" stroke="#2d1f13" stroke-width="1.5"/>
+    <path d="M-30 12H30" stroke="#9e7852" stroke-width="1.4"/>
+    <path d="M-2 10V-36L26 5H-2L-24 5Z" fill="#f1e4c6" stroke="#6a5a42" stroke-width="1.2"/>
+    <path d="M-2 -36L6 -32L-2 -28Z" fill="#c95b45"/>
+  </g>
+  <g id="canoe">
+    <path d="M-18 0Q0 7 18 0Q0 -7 -18 0Z" fill="#875c36" stroke="#3c2614" stroke-width="1.1"/>
+  </g>
+  <g id="crane">
+    <path d="M-7 8H7V-2H-7Z" fill="#7d6140" stroke="#3a2c1b" stroke-width="1.2"/>
+    <path d="M0 -2L24 -22" stroke="#5a4328" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M24 -22V-2" stroke="#362819" stroke-width="1.2" stroke-dasharray="2 2"/>
+  </g>
+</defs>
+
+<!-- Warm Parchment Base -->
+<rect width="1600" height="1160" fill="url(#landGrad)"/>
+
+<!-- Layered Chult Bay & Bathymetry -->
+<path d="M0 0H1600V116Q1450 86 1320 124T1090 128Q975 82 868 134T648 138Q508 106 402 162T232 174Q110 184 0 342Z" fill="url(#seaGrad)"/>
+<path d="M0 0H1600V92Q1455 62 1330 98T1105 102Q980 56 865 108T645 112Q505 80 400 136T225 148Q105 162 0 296Z" fill="#1c505b" opacity=".55"/>
+<path d="M0 0H1600V72Q1460 44 1340 76T1120 78Q985 36 860 88T640 90Q500 58 395 112T210 128Q100 144 0 250Z" fill="#143a43" opacity=".65"/>
+<path d="M0 0H1600V116Q1450 86 1320 124T1090 128Q975 82 868 134T648 138Q508 106 402 162T232 174Q110 184 0 342Z" fill="url(#waves)"/>
+<path d="M0 342Q110 184 232 174T402 162Q508 106 648 138T868 134Q975 82 1090 128T1320 124Q1450 86 1600 116" fill="none" stroke="#d5ece7" stroke-width="5" stroke-opacity=".55" stroke-linecap="round"/>
+<path d="M0 342Q110 184 232 174T402 162Q508 106 648 138T868 134Q975 82 1090 128T1320 124Q1450 86 1600 116" fill="none" stroke="#856e4b" stroke-width="9" transform="translate(0 7)" opacity=".75"/>
+
+<!-- Stone Breakwater & Lighthouse Beacon -->
+<path d="M36 168Q130 144 218 118" fill="none" stroke="#8d7c60" stroke-width="14" stroke-linecap="round"/>
+<path d="M36 168Q130 144 218 118" fill="none" stroke="#cfc0a2" stroke-width="6" stroke-linecap="round" stroke-dasharray="14 8"/>
+<circle cx="222" cy="116" r="14" fill="#e6cfa1" stroke="#5e492e" stroke-width="2.5"/>
+<circle cx="222" cy="116" r="5" fill="#f7da7c"/>
+
+<!-- Elevated Terrace Contours & Cliff Escarpments -->
+<path d="M560 442Q780 412 1030 434T1545 456" fill="none" stroke="url(#hatch)" stroke-width="18"/>
+<path d="M560 442Q780 412 1030 434T1545 456" fill="none" stroke="#6f5a3e" stroke-width="2.2" stroke-dasharray="6 4"/>
+<path d="M600 180Q820 148 1035 162T1530 194" fill="none" stroke="#8e7854" stroke-width="1.8" stroke-dasharray="10 6" opacity=".65"/>
+<path d="M56 756Q310 718 590 742T1030 760" fill="none" stroke="#7d6847" stroke-width="2" stroke-dasharray="9 6" opacity=".7"/>
+
+<!-- River Channel from Malar's Throat -->
+<path d="M1195 1160Q1170 1060 1140 970T1085 830Q1065 770 1052 670T1030 480Q1018 370 1018 265T1042 126" fill="none" stroke="#7d6b4e" stroke-width="44" stroke-linecap="round" opacity=".55"/>
+<path d="M1195 1160Q1170 1060 1140 970T1085 830Q1065 770 1052 670T1030 480Q1018 370 1018 265T1042 126" fill="none" stroke="#31707a" stroke-width="32" stroke-linecap="round"/>
+<path d="M1195 1160Q1170 1060 1140 970T1085 830Q1065 770 1052 670T1030 480Q1018 370 1018 265T1042 126" fill="none" stroke="#5ba0a8" stroke-width="12" stroke-linecap="round" opacity=".55"/>
+<path d="M1195 1160Q1170 1060 1140 970T1085 830Q1065 770 1052 670T1030 480Q1018 370 1018 265T1042 126" fill="none" stroke="#cbe7e4" stroke-width="2" stroke-dasharray="12 16" stroke-linecap="round" opacity=".6"/>
+
+<!-- Lush Jungle Belt (South & Ravine Edges) -->
+<path d="M0 1072Q155 965 280 1048T540 1078 820 1066 1120 1045 1410 1054 1600 996V1160H0Z" fill="url(#jungleGrad)"/>
+<path d="M0 1072Q155 965 280 1048T540 1078 820 1066 1120 1045 1410 1054 1600 996" fill="none" stroke="#2d4126" stroke-width="3" opacity=".7"/>
+
+<!-- Organic District Precinct Washes (NO harsh rectangular boxes) -->
+<path d="M124 206 Q245 154 375.20000000000005 170 T568 198 Q584 311.04 542 422 T287 424 Q116 392 124 206Z" fill="rgba(104, 152, 148, 0.24)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M596 200 Q717 148 847.2 164 T1040 192 Q1056 305.04 1014 416 T759 418 Q588 386 596 200Z" fill="rgba(212, 173, 102, 0.24)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M1064 231 Q1185 179 1315.2 195 T1508 223 Q1524 336.04 1482 447 T1227 449 Q1056 417 1064 231Z" fill="rgba(204, 134, 92, 0.22)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M124 501 Q245 449 375.20000000000005 465 T568 493 Q584 606.04 542 717 T287 719 Q116 687 124 501Z" fill="rgba(154, 172, 108, 0.24)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M596 496 Q717 444 847.2 460 T1040 488 Q1056 601.04 1014 712 T759 714 Q588 682 596 496Z" fill="rgba(128, 160, 142, 0.22)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M1064 526 Q1185 474 1315.2 490 T1508 518 Q1524 631.04 1482 742 T1227 744 Q1056 712 1064 526Z" fill="rgba(158, 140, 112, 0.26)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M229 821 Q350 769 480.20000000000005 785 T673 813 Q689 926.04 647 1037 T392 1039 Q221 1007 229 821Z" fill="rgba(116, 152, 136, 0.22)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/><path d="M796 831 Q965.5 779 1155.8400000000001 795 T1434 823 Q1450 936.04 1408 1047 T1026.9 1049 Q788 1017 796 831Z" fill="rgba(110, 138, 92, 0.26)" stroke="#7e6c4d" stroke-opacity=".42" stroke-width="1.6" stroke-dasharray="7 8"/>
+<g stroke="#54442e" stroke-width="11" fill="none" stroke-linecap="round">
+  <path d="M98 730Q350 742 548 738M652 742Q840 746 1018 750M1112 752Q1320 758 1538 764"/>
+  <path d="M1536 220V764"/>
+</g>
+<g stroke="#c4b28e" stroke-width="5" fill="none" stroke-dasharray="18 8">
+  <path d="M98 730Q350 742 548 738M652 742Q840 746 1018 750M1112 752Q1320 758 1538 764"/>
+  <path d="M1536 220V764"/>
+</g>
+<!-- Fortified Gatehouses -->
+<g fill="#a3865c" stroke="#4d3d28" stroke-width="2">
+  <rect x="550" y="724" width="102" height="28" rx="4"/>
+  <rect x="1022" y="736" width="88" height="26" rx="4"/>
+</g>
+<text x="601" y="743" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff3d6" font-family="serif">主城南门</text>
+<text x="1066" y="754" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff3d6" font-family="serif">河门桥</text>
+
+<!-- Special Landmark Features: Executioner's Run Sunken Pit (PN50) & Dino Race Straightaway (PN19-PN20) -->
+<g transform="translate(1285 655)">
+  <rect x="-112" y="-34" width="224" height="68" rx="22" fill="#826a4a" stroke="#4b3a25" stroke-width="3"/>
+  <rect x="-98" y="-22" width="196" height="44" rx="16" fill="#5e4933" stroke="#b39366" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="0" y="6" text-anchor="middle" font-size="14" font-weight="bold" fill="#f3dcb2" font-family="serif">行刑跑道 · 凹坑看台</text>
+</g>
+<g transform="translate(278 575)">
+  <rect x="-126" y="-26" width="252" height="52" rx="18" fill="#d9c08e" stroke="#6c5231" stroke-width="2.5"/>
+  <line x1="-108" y1="0" x2="108" y2="0" stroke="#9e6d36" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="0" y="-32" text-anchor="middle" font-size="13" font-weight="bold" fill="#4f3920" font-family="serif">恐龙竞速直道</text>
+</g>
+
+<!-- Cobblestone Main Avenues & Secondary Curved Roads -->
+<g stroke="#7c6c51" stroke-width="26" fill="none" stroke-linecap="round" opacity=".52">
+  <path d="M88 424Q415 446 588 438T1068 454 1554 476"/>
+  <path d="M52 752Q385 746 690 752T1198 764 1546 782"/>
+  <path d="M590 124Q582 370 590 520T634 780 658 1090"/>
+  <path d="M1044 126Q1036 315 1052 465T1088 760 1050 1090"/>
+  <path d="M350 176Q346 390 356 540T398 830 430 1045"/>
+</g>
+<g stroke="#efe2c4" stroke-width="17" fill="none" stroke-linecap="round">
+  <path d="M88 424Q415 446 588 438T1068 454 1554 476"/>
+  <path d="M52 752Q385 746 690 752T1198 764 1546 782"/>
+  <path d="M590 124Q582 370 590 520T634 780 658 1090"/>
+  <path d="M1044 126Q1036 315 1052 465T1088 760 1050 1090"/>
+  <path d="M350 176Q346 390 356 540T398 830 430 1045"/>
+</g>
+<g stroke="#c6b18b" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="6 9" opacity=".8">
+  <path d="M180 280Q330 245 480 286T820 278 1190 302 1450 318"/>
+  <path d="M190 578Q440 612 690 590T1160 612"/>
+  <path d="M260 886Q490 912 730 890T1240 905"/>
+</g>
+
+<!-- Curved Stone Bridges over the River -->
+<g fill="#d7c29b" stroke="#5d4c35" stroke-width="2.2">
+  <rect x="1008" y="440" width="76" height="22" rx="4"/>
+  <rect x="1032" y="746" width="74" height="22" rx="4"/>
+  <rect x="1076" y="882" width="72" height="20" rx="4" transform="rotate(-14 1112 892)"/>
+</g>
+
+<!-- Piers, Wooden Docks, Cranes & Boats -->
+<g stroke="#5b4630" stroke-width="14" fill="none" stroke-linecap="round">
+  <path d="M126 226L92 128M204 204L188 94M284 188L272 88M364 172L354 78M446 164L440 92"/>
+</g>
+<g stroke="#c59e6a" stroke-width="8" fill="none" stroke-linecap="round">
+  <path d="M126 226L92 128M204 204L188 94M284 188L272 88M364 172L354 78M446 164L440 92"/>
+</g>
+<use href="#crane" transform="translate(110 156)"/>
+<use href="#crane" transform="translate(278 134)"/>
+<use href="#crane" transform="translate(442 122)"/>
+<use href="#ship" transform="translate(528 72) rotate(-7)"/>
+<use href="#ship" transform="translate(765 56) rotate(9) scale(.92)"/>
+<use href="#ship" transform="translate(948 70) rotate(-4) scale(.78)"/>
+<use href="#ship" transform="translate(72 68) scale(.72)"/>
+<use href="#canoe" transform="translate(1038 228) rotate(82)"/>
+<use href="#canoe" transform="translate(1078 602) rotate(78)"/>
+<use href="#canoe" transform="translate(1124 918) rotate(68)"/>
+
+<!-- Golden Throne & Temple Ziggurat Accents -->
+<g transform="translate(966 244)">
+  <rect x="-26" y="-18" width="52" height="36" rx="4" fill="#d9b25a" stroke="#5d451c" stroke-width="2"/>
+  <rect x="-16" y="-10" width="32" height="20" rx="2" fill="#f0d387" stroke="#7a5b24" stroke-width="1.3"/>
+</g>
+<g transform="translate(822 548)">
+  <rect x="-24" y="-18" width="48" height="36" fill="#c79e65" stroke="#523f25" stroke-width="1.8"/>
+  <rect x="-15" y="-11" width="30" height="22" fill="#dfc08b" stroke="#68502e" stroke-width="1.3"/>
+  <rect x="-7" y="-5" width="14" height="10" fill="#f3dcb2"/>
+</g>
+<use href="#palm" transform="translate(359.5 392.6) scale(0.80)"/><use href="#roof-terra" transform="translate(427.3 263.8) rotate(23.9) scale(1.01)"/><use href="#roof-teal" transform="translate(421.2 370.2) rotate(5.4) scale(0.88)"/><use href="#roof-terra" transform="translate(250.5 381.1) rotate(12.6) scale(1.01)"/><use href="#roof-terra" transform="translate(267.6 265.4) rotate(-17.1) scale(0.82)"/><use href="#roof-terra" transform="translate(191.5 233.3) rotate(-3.6) scale(0.99)"/><use href="#roof-teal" transform="translate(419.4 295.2) rotate(-8.0) scale(0.69)"/><use href="#roof-terra" transform="translate(356.3 394.1) rotate(-19.0) scale(0.95)"/><use href="#roof-teal" transform="translate(327.5 323.1) rotate(-16.3) scale(0.74)"/><use href="#roof-terra" transform="translate(261.7 242.5) rotate(-21.4) scale(0.94)"/><use href="#palm" transform="translate(241.1 246.9) scale(0.79)"/><use href="#roof-terra" transform="translate(297.6 294.8) rotate(15.1) scale(0.78)"/><use href="#roof-teal" transform="translate(357.9 393.5) rotate(14.0) scale(0.87)"/><use href="#roof-terra" transform="translate(522.9 292.0) rotate(16.5) scale(0.69)"/><use href="#roof-teal" transform="translate(242.7 245.7) rotate(5.4) scale(0.94)"/><use href="#roof-terra" transform="translate(300.9 247.8) rotate(18.0) scale(0.98)"/><use href="#palm" transform="translate(442.8 275.7) scale(0.88)"/><use href="#roof-terra" transform="translate(518.3 259.4) rotate(17.2) scale(0.87)"/><use href="#roof-terra" transform="translate(265.8 375.6) rotate(-7.3) scale(0.92)"/><use href="#roof-teal" transform="translate(401.8 365.6) rotate(19.1) scale(0.69)"/><use href="#roof-terra" transform="translate(322.4 346.4) rotate(8.1) scale(0.92)"/><use href="#palm" transform="translate(527.6 263.0) scale(0.73)"/><use href="#roof-terra" transform="translate(503.7 234.3) rotate(-19.9) scale(0.95)"/><use href="#roof-terra" transform="translate(456.8 272.1) rotate(-3.0) scale(0.76)"/><use href="#roof-terra" transform="translate(288.0 383.5) rotate(20.8) scale(0.75)"/><use href="#roof-gold" transform="translate(965.7 310.2) rotate(5.4) scale(1.01)"/><use href="#roof-awning" transform="translate(927.0 388.8) rotate(13.9) scale(0.78)"/><use href="#roof-gold" transform="translate(746.5 257.8) rotate(14.5) scale(0.91)"/><use href="#palm" transform="translate(713.7 286.8) scale(1.02)"/><use href="#roof-awning" transform="translate(705.9 351.1) rotate(-23.9) scale(0.78)"/><use href="#roof-gold" transform="translate(901.9 351.2) rotate(-24.5) scale(1.02)"/><use href="#roof-awning" transform="translate(1017.2 307.3) rotate(20.6) scale(0.72)"/><use href="#roof-awning" transform="translate(789.3 254.3) rotate(11.1) scale(0.82)"/><use href="#roof-awning" transform="translate(792.5 294.2) rotate(-25.0) scale(1.00)"/><use href="#roof-gold" transform="translate(748.0 330.0) rotate(24.4) scale(0.73)"/><use href="#palm" transform="translate(897.9 258.9) scale(0.79)"/><use href="#roof-awning" transform="translate(765.4 254.5) rotate(3.1) scale(0.97)"/><use href="#roof-gold" transform="translate(937.8 234.0) rotate(-7.1) scale(0.74)"/><use href="#roof-awning" transform="translate(863.8 374.1) rotate(11.2) scale(0.73)"/><use href="#roof-awning" transform="translate(743.3 351.7) rotate(21.6) scale(0.78)"/><use href="#palm" transform="translate(902.7 245.4) scale(0.99)"/><use href="#roof-awning" transform="translate(638.6 257.2) rotate(-4.0) scale(0.69)"/><use href="#roof-gold" transform="translate(855.1 335.1) rotate(6.9) scale(0.86)"/><use href="#roof-awning" transform="translate(794.7 334.8) rotate(2.2) scale(0.65)"/><use href="#roof-gold" transform="translate(839.9 237.1) rotate(-19.9) scale(0.78)"/><use href="#roof-awning" transform="translate(875.3 315.2) rotate(7.0) scale(0.66)"/><use href="#roof-terra" transform="translate(1175.0 293.7) rotate(10.2) scale(0.73)"/><use href="#roof-awning" transform="translate(1428.8 263.8) rotate(17.1) scale(0.98)"/><use href="#roof-terra" transform="translate(1400.2 372.9) rotate(-22.4) scale(0.91)"/><use href="#roof-awning" transform="translate(1307.5 267.2) rotate(1.0) scale(0.75)"/><use href="#roof-terra" transform="translate(1403.3 277.2) rotate(-19.3) scale(0.89)"/><use href="#palm" transform="translate(1173.8 335.5) scale(0.88)"/><use href="#roof-terra" transform="translate(1403.7 367.7) rotate(14.0) scale(0.96)"/><use href="#roof-awning" transform="translate(1388.7 373.2) rotate(10.9) scale(0.74)"/><use href="#roof-terra" transform="translate(1122.2 406.8) rotate(-21.0) scale(0.94)"/><use href="#roof-awning" transform="translate(1197.4 382.4) rotate(-0.6) scale(0.76)"/><use href="#roof-terra" transform="translate(1310.0 262.1) rotate(20.9) scale(0.84)"/><use href="#palm" transform="translate(1101.2 406.0) scale(0.97)"/><use href="#roof-terra" transform="translate(1338.1 329.8) rotate(22.5) scale(0.64)"/><use href="#roof-awning" transform="translate(1223.7 294.1) rotate(1.5) scale(0.96)"/><use href="#roof-terra" transform="translate(1137.5 332.6) rotate(-6.8) scale(0.84)"/><use href="#roof-terra" transform="translate(1388.3 291.6) rotate(15.2) scale(0.91)"/><use href="#palm" transform="translate(1461.2 402.0) scale(0.78)"/><use href="#roof-terra" transform="translate(1117.9 365.1) rotate(24.6) scale(0.78)"/><use href="#roof-awning" transform="translate(1325.8 373.9) rotate(-15.0) scale(0.94)"/><use href="#roof-terra" transform="translate(1336.2 360.5) rotate(22.0) scale(0.69)"/><use href="#palm" transform="translate(269.4 674.8) scale(0.80)"/><use href="#roof-gold" transform="translate(228.5 537.4) rotate(7.3) scale(1.02)"/><use href="#roof-terra" transform="translate(252.5 613.4) rotate(-21.0) scale(0.88)"/><use href="#roof-awning" transform="translate(461.7 625.8) rotate(3.6) scale(0.80)"/><use href="#roof-terra" transform="translate(522.0 541.4) rotate(-13.9) scale(0.65)"/><use href="#palm" transform="translate(416.2 608.8) scale(0.91)"/><use href="#roof-awning" transform="translate(296.7 695.7) rotate(-1.3) scale(0.91)"/><use href="#roof-teal" transform="translate(531.9 622.6) rotate(3.1) scale(0.98)"/><use href="#roof-terra" transform="translate(259.6 531.2) rotate(-24.4) scale(0.68)"/><use href="#roof-gold" transform="translate(214.4 611.8) rotate(-12.1) scale(0.82)"/><use href="#palm" transform="translate(445.0 614.6) scale(0.78)"/><use href="#roof-awning" transform="translate(530.8 637.1) rotate(23.8) scale(0.86)"/><use href="#roof-teal" transform="translate(361.6 693.7) rotate(4.1) scale(0.69)"/><use href="#roof-gold" transform="translate(370.7 684.7) rotate(4.2) scale(0.88)"/><use href="#roof-terra" transform="translate(437.8 667.1) rotate(17.8) scale(1.04)"/><use href="#palm" transform="translate(285.3 531.3) scale(1.05)"/><use href="#roof-awning" transform="translate(355.9 633.6) rotate(-9.8) scale(0.87)"/><use href="#palm" transform="translate(169.1 537.1) scale(0.73)"/><use href="#roof-terra" transform="translate(411.6 671.5) rotate(17.4) scale(0.80)"/><use href="#roof-gold" transform="translate(238.3 682.0) rotate(19.1) scale(0.70)"/><use href="#roof-terra" transform="translate(327.7 628.2) rotate(9.1) scale(0.99)"/><use href="#roof-teal" transform="translate(388.0 631.3) rotate(21.2) scale(0.89)"/><use href="#palm" transform="translate(989.3 688.5) scale(0.79)"/><use href="#roof-terra" transform="translate(709.1 650.5) rotate(21.4) scale(0.88)"/><use href="#roof-awning" transform="translate(941.8 625.4) rotate(11.2) scale(0.76)"/><use href="#roof-teal" transform="translate(764.1 561.9) rotate(-16.2) scale(0.68)"/><use href="#roof-terra" transform="translate(774.9 542.8) rotate(8.7) scale(1.00)"/><use href="#roof-gold" transform="translate(852.5 613.4) rotate(14.6) scale(0.66)"/><use href="#roof-awning" transform="translate(817.7 600.3) rotate(17.3) scale(1.00)"/><use href="#roof-gold" transform="translate(626.6 556.8) rotate(17.5) scale(0.75)"/><use href="#roof-terra" transform="translate(888.4 592.4) rotate(-0.0) scale(0.68)"/><use href="#roof-teal" transform="translate(867.5 529.8) rotate(0.3) scale(0.79)"/><use href="#roof-terra" transform="translate(928.0 557.4) rotate(12.8) scale(0.90)"/><use href="#roof-gold" transform="translate(690.5 605.1) rotate(13.6) scale(1.01)"/><use href="#palm" transform="translate(714.0 575.1) scale(0.84)"/><use href="#roof-gold" transform="translate(751.4 627.6) rotate(18.4) scale(0.63)"/><use href="#roof-terra" transform="translate(913.3 558.6) rotate(-14.3) scale(0.83)"/><use href="#roof-teal" transform="translate(646.7 543.0) rotate(-0.5) scale(0.80)"/><use href="#palm" transform="translate(789.4 647.7) scale(0.93)"/><use href="#roof-gold" transform="translate(908.9 632.5) rotate(-7.8) scale(0.90)"/><use href="#roof-terra" transform="translate(851.5 582.0) rotate(-20.5) scale(0.75)"/><use href="#roof-awning" transform="translate(1010.4 642.4) rotate(10.9) scale(0.73)"/><use href="#roof-teal" transform="translate(938.8 630.4) rotate(-9.4) scale(0.79)"/><use href="#roof-terra" transform="translate(701.8 605.8) rotate(1.8) scale(0.92)"/><use href="#roof-terra" transform="translate(1263.5 555.4) rotate(-12.1) scale(0.93)"/><use href="#palm" transform="translate(1310.7 709.4) scale(0.73)"/><use href="#roof-terra" transform="translate(1364.6 553.4) rotate(2.7) scale(0.85)"/><use href="#roof-awning" transform="translate(1197.2 588.2) rotate(-14.7) scale(1.02)"/><use href="#palm" transform="translate(1414.2 664.4) scale(1.00)"/><use href="#roof-terra" transform="translate(1126.1 568.4) rotate(-3.4) scale(0.75)"/><use href="#roof-terra" transform="translate(1160.2 639.3) rotate(17.8) scale(1.01)"/><use href="#roof-teal" transform="translate(1484.2 572.0) rotate(-6.1) scale(0.69)"/><use href="#roof-gold" transform="translate(1453.5 575.1) rotate(-21.0) scale(1.03)"/><use href="#roof-terra" transform="translate(1233.9 715.0) rotate(-11.3) scale(1.00)"/><use href="#roof-awning" transform="translate(1217.7 715.0) rotate(6.6) scale(0.88)"/><use href="#roof-terra" transform="translate(1101.9 620.0) rotate(-12.8) scale(0.81)"/><use href="#roof-awning" transform="translate(1100.3 614.7) rotate(-6.9) scale(0.87)"/><use href="#roof-teal" transform="translate(1345.0 555.1) rotate(-14.3) scale(0.96)"/><use href="#roof-gold" transform="translate(1284.3 555.4) rotate(6.5) scale(1.02)"/><use href="#palm" transform="translate(305.6 865.4) scale(0.99)"/><use href="#roof-gold" transform="translate(512.2 856.5) rotate(-17.7) scale(0.65)"/><use href="#roof-terra" transform="translate(522.8 1010.6) rotate(5.4) scale(0.93)"/><use href="#roof-awning" transform="translate(422.9 924.0) rotate(18.2) scale(0.95)"/><use href="#palm" transform="translate(333.0 848.9) scale(0.83)"/><use href="#roof-terra" transform="translate(345.9 908.8) rotate(2.6) scale(0.88)"/><use href="#roof-terra" transform="translate(324.3 937.0) rotate(7.6) scale(1.01)"/><use href="#palm" transform="translate(265.8 939.7) scale(1.03)"/><use href="#roof-gold" transform="translate(390.0 974.8) rotate(21.7) scale(0.89)"/><use href="#roof-terra" transform="translate(498.4 921.3) rotate(-4.4) scale(0.97)"/><use href="#palm" transform="translate(383.4 887.8) scale(1.01)"/><use href="#roof-terra" transform="translate(567.3 914.7) rotate(-9.4) scale(0.97)"/><use href="#roof-awning" transform="translate(374.7 967.2) rotate(7.7) scale(0.88)"/><use href="#roof-teal" transform="translate(429.1 941.7) rotate(13.3) scale(0.74)"/><use href="#roof-terra" transform="translate(490.9 919.5) rotate(23.7) scale(0.67)"/><use href="#palm" transform="translate(357.5 905.3) scale(1.05)"/><use href="#roof-awning" transform="translate(513.7 873.9) rotate(-3.6) scale(0.88)"/><use href="#roof-terra" transform="translate(559.3 962.2) rotate(11.4) scale(1.02)"/><use href="#roof-terra" transform="translate(281.9 971.6) rotate(-1.3) scale(0.98)"/><use href="#palm" transform="translate(946.6 1025.2) scale(0.81)"/><use href="#palm" transform="translate(1044.7 909.6) scale(0.79)"/><use href="#palm" transform="translate(1086.8 909.2) scale(0.84)"/><use href="#palm" transform="translate(1029.5 1000.8) scale(1.03)"/><use href="#palm" transform="translate(1190.4 1005.1) scale(1.00)"/><use href="#palm" transform="translate(1380.2 942.5) scale(0.79)"/><use href="#palm" transform="translate(1223.7 957.5) scale(0.89)"/><use href="#palm" transform="translate(1069.8 979.8) scale(0.89)"/><use href="#palm" transform="translate(1171.4 998.8) scale(1.02)"/><use href="#palm" transform="translate(1083.1 1007.0) scale(1.05)"/><use href="#palm" transform="translate(1038.3 1020.5) scale(0.90)"/><use href="#palm" transform="translate(1409.6 983.0) scale(0.78)"/><use href="#palm" transform="translate(1233.6 865.8) scale(0.84)"/><use href="#palm" transform="translate(1188.5 996.6) scale(0.77)"/><use href="#palm" transform="translate(1069.6 987.5) scale(0.76)"/><use href="#palm" transform="translate(945.5 905.8) scale(0.89)"/><use href="#palm" transform="translate(991.6 980.1) scale(0.83)"/><use href="#palm" transform="translate(1061.5 902.5) scale(0.96)"/><use href="#palm" transform="translate(1059.4 912.6) scale(0.93)"/><use href="#palm" transform="translate(1150.4 887.2) scale(0.75)"/><use href="#palm" transform="translate(751.5 1105.7) scale(0.99)"/><use href="#palm" transform="translate(34.7 1075.8) scale(0.71)"/><use href="#palm" transform="translate(637.2 1123.4) scale(1.03)"/><use href="#palm" transform="translate(719.8 1119.8) scale(0.90)"/><use href="#palm" transform="translate(1477.2 1105.6) scale(1.04)"/><use href="#palm" transform="translate(1275.0 1121.4) scale(1.07)"/><use href="#palm" transform="translate(665.6 1097.4) scale(0.99)"/><use href="#palm" transform="translate(771.0 1086.3) scale(0.76)"/><use href="#palm" transform="translate(959.3 1085.7) scale(0.91)"/><use href="#palm" transform="translate(659.4 1103.7) scale(1.00)"/><use href="#palm" transform="translate(339.5 1143.0) scale(1.01)"/><use href="#palm" transform="translate(336.5 1105.6) scale(0.78)"/><use href="#palm" transform="translate(659.9 1088.4) scale(0.96)"/><use href="#palm" transform="translate(924.8 1082.2) scale(0.84)"/><use href="#palm" transform="translate(138.0 1120.0) scale(0.70)"/><use href="#palm" transform="translate(1547.4 1088.0) scale(0.68)"/><use href="#palm" transform="translate(740.6 1115.3) scale(0.91)"/><use href="#palm" transform="translate(1559.8 1100.1) scale(1.06)"/><use href="#palm" transform="translate(141.0 1113.9) scale(0.84)"/><use href="#palm" transform="translate(227.3 1095.0) scale(0.74)"/><use href="#palm" transform="translate(201.4 1112.6) scale(0.84)"/><use href="#palm" transform="translate(202.6 1142.2) scale(0.66)"/><use href="#palm" transform="translate(593.8 1134.0) scale(0.74)"/><use href="#palm" transform="translate(1396.2 1109.0) scale(0.86)"/><use href="#palm" transform="translate(443.1 1121.4) scale(0.73)"/><use href="#palm" transform="translate(775.9 1075.6) scale(0.85)"/><use href="#palm" transform="translate(195.3 1082.2) scale(1.05)"/><use href="#palm" transform="translate(1138.2 1076.9) scale(0.71)"/><use href="#palm" transform="translate(558.6 1146.0) scale(0.74)"/><use href="#palm" transform="translate(616.1 1137.8) scale(1.05)"/><use href="#palm" transform="translate(835.1 1142.2) scale(0.90)"/><use href="#palm" transform="translate(1427.9 1096.5) scale(1.05)"/><use href="#palm" transform="translate(1057.2 1096.8) scale(0.99)"/><use href="#palm" transform="translate(823.7 1137.2) scale(0.75)"/><use href="#palm" transform="translate(1447.5 1120.2) scale(0.76)"/><use href="#palm" transform="translate(413.3 1092.8) scale(0.98)"/><use href="#palm" transform="translate(435.0 1103.3) scale(1.03)"/><use href="#palm" transform="translate(422.0 1075.7) scale(0.75)"/><use href="#palm" transform="translate(1378.2 1111.4) scale(0.94)"/><use href="#palm" transform="translate(631.8 1143.9) scale(0.98)"/><use href="#palm" transform="translate(518.5 1107.8) scale(0.79)"/><use href="#palm" transform="translate(656.6 1086.2) scale(0.73)"/><use href="#palm" transform="translate(1376.5 1125.0) scale(0.84)"/><use href="#palm" transform="translate(220.9 1137.2) scale(0.80)"/><use href="#palm" transform="translate(1105.8 1090.8) scale(1.07)"/><use href="#palm" transform="translate(1029.3 1093.4) scale(0.76)"/><use href="#palm" transform="translate(49.1 1144.6) scale(0.81)"/><use href="#palm" transform="translate(1039.4 1111.4) scale(0.76)"/>
+<text x="1120" y="54" text-anchor="middle" font-size="30" fill="#eef6f2" font-family="Georgia, 'Noto Serif SC', serif" letter-spacing="6" font-weight="bold" opacity=".92">楚尔特湾</text>
+<text x="1142" y="1028" text-anchor="middle" font-size="16" fill="#d8eeeb" font-family="serif" font-style="italic" transform="rotate(-14 1142 1028)">马拉喉河道</text>
+<text x="800" y="114" text-anchor="middle" font-size="14" fill="#d5eae6" font-family="serif">商船锚地与外海航道</text>
+<text x="222" y="96" text-anchor="middle" font-size="13" fill="#fff0c8" font-family="serif" font-weight="bold">海港灯塔</text>
+<text x="350" y="218" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">港务与船坞</text><text x="822" y="212" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">商人区</text><text x="1290" y="243" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">市场与街坊</text><text x="350" y="513" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">赛道与兽栏</text><text x="822" y="508" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">神殿与学舍</text><text x="1290" y="538" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">旧城</text><text x="455" y="833" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">锚地外街</text><text x="1119" y="843" text-anchor="middle" font-size="30" font-family="'Noto Serif SC', 'Songti SC', Georgia, serif" font-weight="bold" fill="#2b2116" stroke="#f0e3c7" stroke-width="7" paint-order="stroke" letter-spacing="2">马拉喉谷与城外</text>
+<g transform="translate(1480 108)">
+  <circle r="48" fill="#172427" fill-opacity=".86" stroke="#d5b36d" stroke-width="2.5"/>
+  <circle r="40" fill="none" stroke="#a68850" stroke-width="1" stroke-dasharray="3 3"/>
+  <polygon points="0,-34 7,-6 0,-11 -7,-6" fill="#f0cf88"/>
+  <polygon points="0,34 6,6 0,11 -6,6" fill="#8b764e"/>
+  <polygon points="34,0 6,-6 11,0 6,6" fill="#c7a562"/>
+  <polygon points="-34,0 -6,-6 -11,0 -6,6" fill="#c7a562"/>
+  <circle r="5" fill="#f5de9c"/>
+  <text x="0" y="-36" text-anchor="middle" font-size="12" fill="#f6dfaa" font-weight="bold" font-family="serif">北</text>
+  <text x="0" y="45" text-anchor="middle" font-size="10" fill="#cbb78c" font-family="serif">南</text>
+  <text x="41" y="4" text-anchor="middle" font-size="10" fill="#cbb78c" font-family="serif">东</text>
+  <text x="-41" y="4" text-anchor="middle" font-size="10" fill="#cbb78c" font-family="serif">西</text>
+</g>
+
+<rect width="1600" height="1160" fill="url(#paper)" pointer-events="none"/>
+<g transform="translate(24 1096)">
+  <rect x="0" y="0" width="1552" height="44" rx="8" fill="#152124" fill-opacity=".88" stroke="#bfa063" stroke-width="1.6"/>
+  <g font-size="14" fill="#ecdcb8" font-family="'Noto Serif SC', 'Microsoft YaHei', sans-serif">
+    <line x1="22" y1="22" x2="54" y2="22" stroke="#efe2c4" stroke-width="7" stroke-linecap="round"/><text x="64" y="27">主街大道</text>
+    <rect x="144" y="14" width="22" height="16" rx="3" fill="#31707a" stroke="#cbe7e4" stroke-width="1"/><text x="174" y="27">水域航道</text>
+    <line x1="254" y1="22" x2="286" y2="22" stroke="#c4b28e" stroke-width="5" stroke-dasharray="7 4"/><text x="296" y="27">城墙高差</text>
+    <rect x="378" y="14" width="20" height="16" rx="3" fill="#b46e48" stroke="#e9c496" stroke-width="1"/><text x="406" y="27">民居与商铺</text>
+    <rect x="502" y="14" width="20" height="16" rx="3" fill="#c99b4a" stroke="#f0d387" stroke-width="1"/><text x="530" y="27">王子府与要地</text>
+    <text x="650" y="27" fill="#f0d391">原创中文街区示意图 · 保留 52 处编号 · 非官方精确比例地图</text>
+    <text x="1530" y="27" text-anchor="end" fill="#c8bca0">仅浏览不移动角色，实际通行以剧情为准</text>
+  </g>
+</g>
+<rect x="6" y="6" width="1588" height="1148" rx="6" fill="none" stroke="#8a7249" stroke-width="5" pointer-events="none"/>
+<rect x="14" y="14" width="1572" height="1132" rx="4" fill="none" stroke="#e0c68c" stroke-width="1.5" opacity=".7" pointer-events="none"/>
+</svg>

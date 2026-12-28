@@ -217,54 +217,143 @@
     return { box, refreshPill };
   }
 
+
+  // Native armoury templates own the base statistics; a model may describe powers, never equipment costs.
+  function forgeBaseDefinition(t) {
+    const out={};
+    for(const k of ['family','dice','kind','twoHanded','versatile','finesse','light','heavy','thrown','reach','ranged','category','proficiency','restriction','armorType','armorBase','dexCap','stealth','minStrength','shieldAC'])
+      if(Object.hasOwn(t,k))out[k]=t[k];
+    if(t.dice){out.twoHanded=!!t.twoHanded;out.stat=t.ranged?'敏捷':t.finesse?'灵巧':'力量';}
+    return out;
+  }
+  function forgeResolveBase(family,request=''){
+    const A=root.BG3Armory,templates=A?.BASE_EQUIPMENT_TEMPLATES||{};
+    if(Object.hasOwn(templates,family))return {matched:true,isExoticCustom:false,template:templates[family]};
+    return A?.resolveEquipmentBase?.(family||request)||{needsBaseChoice:true,template:templates['特殊饰品']||{family:'特殊饰品',slot:'特殊饰品',armoryCategory:'special'}};
+  }
+  function forgeText(v,n=300) {return typeof v==='string'?Array.from(v.replace(/[\u0000-\u001f\u007f<>]/gu,' ').trim()).slice(0,n).join(''):'';}
+  const forgeDamageTypes=['挥砍','穿刺','钝击','火焰','寒冷','闪电','雷鸣','强酸','毒素','光耀','黯蚀','死灵','心灵','力场'];
+  const forgeAbilityNames=['力量','敏捷','体质','智力','感知','魅力'];
+  const forgeSkillNames=['运动','体操','巧手','隐匿','潜行','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','生存','欺瞒','威吓','表演','游说','说服'];
+  function forgeDecodeBlueprint(v,request='',prior=null){
+    if(!v||typeof v!=='object'||Array.isArray(v))throw Error('模型未给出装备草稿，请重试。');
+    if(v.gear&&typeof v.gear==='object')v=v.gear;
+    const name=forgeText(v.name,48); if(!name)throw Error('装备草稿缺少名称，请重试。');
+    const baseInfo=forgeResolveBase(forgeText(v.family,48)||prior?.definition?.family||'',request);
+    const t=baseInfo.template, definition=forgeBaseDefinition(t), effects={},manual=[];
+    const raw=v.effects;
+    if(raw!=null&&(typeof raw!=='object'||Array.isArray(raw)))throw Error('装备能力格式无效，请重试。');
+    const fx=raw||{};
+    const number=(x,lo,hi,label)=>{
+      if(x===undefined||x===null||x==='')return null;
+      if(!Number.isInteger(x)||x<lo||x>hi)throw Error(label+'超出可识别范围，请修改描述。');
+      return x;
+    };
+    const enh=number(v.enhancement,0,3,'强化等级');
+    if(enh){if(t.dice)definition.enhancement=enh;else effects.ac=enh;}
+    for(const [k,limit] of Object.entries({ac:5,hit:5,damage:15,initiative:10,movement:18,maxHp:30,save:10,spell:5,spellDC:5})){
+      const n=number(fx[k],0,limit,k);if(n)effects[k]=Math.max(effects[k]||0,n);
+    }
+    for(const k of ['fixed','ability','saves','skills']){
+      if(fx[k]==null)continue;
+      if(typeof fx[k]!=='object'||Array.isArray(fx[k]))throw Error('属性或熟练项能力格式无效。');
+      const keys=k==='skills'?forgeSkillNames:forgeAbilityNames;
+      const entries=Object.entries(fx[k]);const out={};
+      for(const [a,vv] of entries){if(!keys.includes(a))throw Error('无法识别能力项「'+forgeText(a,24)+'」。');const n=number(vv,k==='fixed'?1:0,k==='fixed'?30:10,a);if(n)out[a]=n;}
+      if(Object.keys(out).length)effects[k]=out;
+    }
+    const listText=(x,label)=>{
+      if(x==null)return [];
+      const rows=typeof x==='string'?[x]:x;
+      if(!Array.isArray(rows)||rows.length>12||rows.some(s=>typeof s!=='string'))throw Error(label+'格式无效或数量超限。');
+      return rows.map(s=>forgeText(s,300)).filter(Boolean);
+    };
+    for(const k of ['resistances','immunities']){
+      const rows=listText(fx[k],k);
+      if(rows.some(s=>!forgeDamageTypes.includes(s)))throw Error('无法识别伤害类型，请调整草稿。');
+      if(rows.length)effects[k]=[...new Set(rows)];
+    }
+    for(const k of ['advantage','disadvantage']){
+      for(const s of listText(fx[k],k))manual.push('特殊能力：'+s+(k==='advantage'?'检定具有优势':'检定具有劣势')+'（待裁定）');
+    }
+    manual.push(...listText(v.manual,'剧情能力'),...listText(fx.manual,'剧情能力'));
+    const allExtra=[];
+    const parseExtra=(dice,type,freq='hit',target='any')=>{
+      if(!/^(?:[1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)$/i.test(dice)||!forgeDamageTypes.includes(type))throw Error('额外伤害骰或伤害类型无效。');
+      if(freq!=='hit'||target!=='any'){
+        const freqLabel={turn:'每回合一次',crit:'仅暴击',hit:'命中时'}[freq]||forgeText(freq,60);
+        manual.push((freqLabel||'按条件')+' '+(target==='any'?'':forgeText(target,80)+' 时')+'额外 '+dice+' '+type+' 伤害（剧情与条件判定，不自动叠加）');
+      }else allExtra.push(dice.toLowerCase()+' '+type);
+    };
+    if(v.extraDice||v.extraType)parseExtra(forgeText(v.extraDice,18),forgeText(v.extraType,12),v.extraFreq||'hit',v.extraTarget||'any');
+    for(const rows of [v.extras,fx.extra]){
+     if(rows==null)continue;
+     if(!Array.isArray(rows)||rows.length>12)throw Error('额外伤害列表格式无效。');
+     for(const r of rows){
+      if(typeof r==='string'){
+        const m=/^([1-9]\d?d(?:4|6|8|10|12|20)|[1-9]\d?)\s+(.+)$/i.exec(r.trim());
+        if(!m)throw Error('无法识别额外伤害，请按伤害骰和类型描述。');parseExtra(m[1],m[2]);
+      }else if(r&&typeof r==='object'&&!Array.isArray(r))parseExtra(forgeText(r.dice,18),forgeText(r.type,12),r.frequency||'hit',r.target||'any');
+      else throw Error('额外伤害格式无效。');
+     }
+    }
+    if(allExtra.length)effects.extra=[...new Set(allExtra)];
+    // Unknown fields are preserved as explicit judge-required clauses, not silently promoted to native stats.
+    for(const [k,val] of Object.entries(fx))if(!['ac','hit','damage','initiative','movement','maxHp','save','spell','spellDC','fixed','ability','saves','skills','resistances','immunities','advantage','disadvantage','extra','manual'].includes(k)&&!['__proto__','constructor','prototype'].includes(k)){
+      manual.push('特殊设定：'+forgeText(k,36)+' '+forgeText(typeof val==='string'?val:JSON.stringify(val),180));
+    }
+    // All actions originate as clauses unless the host's known treatment mode can enact it.
+    if(v.actions!=null){
+      if(!Array.isArray(v.actions)||v.actions.length>5)throw Error('主动能力列表格式无效。');
+      const native=[];
+      v.actions.forEach((a,i)=>{
+        const nm=forgeText(a?.name,42),desc=forgeText(a?.description,220),max=number(a?.max,1,20,'充能次数')||1;
+        if(!nm)throw Error('主动能力缺少名称。');
+        const rec=['短休','长休','回合','无'].includes(a.recovery)?a.recovery:'长休';
+        if(a.mode==='治疗'&&Number.isInteger(a.amount)&&a.amount>=1&&a.amount<=100)native.push({id:'forge-action-'+(i+1),name:nm,description:desc,max,recovery:rec,mode:'治疗',amount:a.amount});
+        else manual.push(nm+'（'+max+'次/'+rec+'）：'+(desc||'玩家自定义效果，剧情判定'));
+      });
+      if(native.length)definition.actions=native;
+    }
+    if(manual.length>20)throw Error('本次草稿包含太多特殊能力，请分次设计。');
+    if(manual.length)effects.manual=[...new Set(manual)];
+    // Non-magical cosmetic flavour belongs to summary, not a mechanic that costs points.
+    if(Object.keys(effects).length)definition.effects=effects;
+    return {id:'bp_ai_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),name,slot:t.slot||'特殊饰品',armoryCategory:t.armoryCategory||'special',
+      baseInfo,definition,rule:{},specialAbilities:[],summary:forgeText(v.summary,300)};
+  }
+
   // Build synthetic item object from manual editor state for live BG3ArmoryPricing quoting (inherits real base templates!)
   function buildEditorDraftItem(ed) {
-    const tpls = root.BG3Armory?.BASE_EQUIPMENT_TEMPLATES || {};
-    const tpl = tpls[ed.family] || null;
-    const isWeapon = ed.slot === '武器' || tpl?.armoryCategory === 'melee' || tpl?.armoryCategory === 'ranged' || tpl?.armoryCategory === 'focus_staff';
-    const isArmor = ed.slot === '护甲' || Boolean(tpl?.armorBase);
-    const isShield = ed.slot === '盾牌' || Boolean(tpl?.shieldAC);
-    const def = {
-      ...(isWeapon ? {
-        family: tpl?.family || ed.family,
-        dice: tpl?.dice || ed.dice || '1d8',
-        kind: tpl?.kind || ed.damageType || '挥砍',
-        twoHanded: Boolean(tpl?.twoHanded),
-        ...(tpl?.versatile ? { versatile: tpl.versatile } : {}),
-        ...(tpl?.finesse ? { finesse: true } : {}),
-        ...(tpl?.light ? { light: true } : {}),
-        ...(tpl?.heavy ? { heavy: true } : {}),
-        ...(tpl?.thrown ? { thrown: true } : {}),
-        ...(tpl?.reach ? { reach: true } : {}),
-        ...(tpl?.ranged ? { ranged: true } : {}),
-        stat: tpl?.ranged ? '敏捷' : '力量',
-      } : {}),
-      ...(isArmor ? {
-        family: tpl?.family || ed.family,
-        armorType: tpl?.armorType || (ed.family.includes('板') ? '重甲' : ed.family.includes('胸') ? '中甲' : '轻甲'),
-        armorBase: tpl?.armorBase ?? (ed.family.includes('全') ? 18 : ed.family.includes('胸') ? 14 : 12),
-        dexCap: tpl?.dexCap !== undefined ? tpl.dexCap : (ed.family.includes('板') ? 0 : 2),
-      } : {}),
-      ...(isShield ? { family: tpl?.family || '盾牌', shieldAC: tpl?.shieldAC || 2 } : {}),
-      ...(ed.enhancement > 0 ? { enhancement: ed.enhancement } : {}),
-      effects: {
-        ...(ed.extraDice ? { extra: [`${ed.extraDice} ${ed.extraType}`] } : {}),
-        ...(ed.abilityKey && ed.abilityFloor >= 11 ? { fixed: { [ed.abilityKey]: ed.abilityFloor } } : {}),
-        ...(ed.narrative.trim() ? { manual: [ed.narrative.trim()] } : {}),
-      },
-    };
-    const rule = {
-      ...(ed.extraDice ? { extra: `${ed.extraDice} ${ed.extraType}`, extraFreq: ed.extraFreq, extraTarget: ed.extraTarget } : {}),
-    };
-    return {
-      id: 'draft_' + (ed.name || 'item'),
-      name: ed.name.trim() || '未命名自制装备',
-      slot: ed.slot,
-      armoryCategory: isShield || isArmor ? 'armor_shield' : isWeapon ? (['长弓', '短弓', '重弩', '轻弩', '手弩'].includes(ed.family) ? 'ranged' : 'melee') : 'worn_gear',
-      definition: def,
-      rule,
-      summary: ed.narrative.trim(),
-    };
+    const rootTemplates=root.BG3Armory?.BASE_EQUIPMENT_TEMPLATES||{};
+    let t=rootTemplates[ed.family];
+    if(!t||t.slot!==ed.slot){
+      t=Object.values(rootTemplates).find(x=>x.slot===ed.slot)||rootTemplates['特殊饰品'];
+    }
+    const source=ed.sourceBlueprint||{}, prior=source.definition||{}, oldFx=prior.effects||{};
+    const def=forgeBaseDefinition(t||{family:'特殊饰品'});
+    const fx=JSON.parse(JSON.stringify(oldFx));
+    const originalExtras=Array.isArray(oldFx.extra)?oldFx.extra:[], firstOld=source.rule?.extra||originalExtras[0]||'';
+    const nextExtras=originalExtras.filter(x=>x!==firstOld),manualClauses=[];
+    if(ed.extraDice)nextExtras.unshift(ed.extraDice+' '+ed.extraType);
+    if(ed.extraDice&&ed.extraFreq!=='hit'){
+      const ex=nextExtras.shift();
+      manualClauses.push((ed.extraFreq==='turn'?'每回合一次':'仅暴击')+'额外 '+ex+' 伤害（剧情判定）');
+    }
+    if(nextExtras.length)fx.extra=[...new Set(nextExtras)];else delete fx.extra;
+    const fixed=JSON.parse(JSON.stringify(oldFx.fixed||{}));
+    const firstOldKey=Object.keys(fixed)[0];
+    if(firstOldKey)delete fixed[firstOldKey];
+    if(ed.abilityKey&&ed.abilityFloor>=11)fixed[ed.abilityKey]=ed.abilityFloor;
+    if(Object.keys(fixed).length)fx.fixed=fixed;else delete fx.fixed;
+    if(ed.narrative.trim()){const oldManual=Array.isArray(oldFx.manual)?oldFx.manual:[];manualClauses.push(...(oldManual.join('；')===ed.narrative.trim()?oldManual:[ed.narrative.trim()]));}
+    if(manualClauses.length)fx.manual=[...new Set(manualClauses)];else delete fx.manual;
+    if(ed.enhancement>0){if(def.dice)def.enhancement=ed.enhancement;else fx.ac=Math.max(Number(fx.ac)||0,ed.enhancement);}
+    if(prior.actions?.length)def.actions=JSON.parse(JSON.stringify(prior.actions));
+    if(Object.keys(fx).length)def.effects=fx;
+    return {id:'draft_'+(ed.name||'item'),name:ed.name.trim()||'未命名自制装备',slot:t.slot,armoryCategory:t.armoryCategory,
+      definition:def,rule:{...Object.fromEntries(Object.entries(source.rule||{}).filter(([k])=>!['extra','extraFreq','extraTarget','magic','bonus','dice','kind','stat','versatile','twoHanded'].includes(k)))},
+      specialAbilities:JSON.parse(JSON.stringify(source.specialAbilities||[])),summary:source.summary||ed.narrative.trim()};
   }
 
   // Build real changed-only diff lines (NO 18→18, NO +0!)
@@ -385,6 +474,8 @@
         showStatus('当前预览环境未接通开局写入，图纸已保存。', 'warn');
         return;
       }
+      if(!wrap.isConnected||st.crafting)return;
+      st.crafting=true;
       try {
         pushUndo();
         const res = craftBlueprint(bp, equipNow, preferredSlot);
@@ -392,17 +483,19 @@
         st.drawer = '';
         showStatus(`已制作「${res.name}」（消耗 ${res.cost} 点）并${res.slot === 'bag' ? '放入行囊' : `装备至「${res.slot}」`}。`, 'ok');
       } catch (e) {
+        (undoMap.get(gearOwner)||[]).pop();
         showStatus(String(e.message || e), 'err');
-      }
+      }finally{st.crafting=false;}
     };
 
     const loadItemIntoEditor = (srcItem, isBlueprint) => {
       const ed = st.editor;
       const def = srcItem.definition || srcItem.armoryDef || {};
       const rule = srcItem.rule || srcItem.armoryRule || {};
+      ed.sourceBlueprint = JSON.parse(JSON.stringify(srcItem));
       const fx = def.effects || {};
       ed.name = isBlueprint ? srcItem.name : `${srcItem.name}（改）`;
-      ed.slot = srcItem.slot || '武器';
+      ed.slot = root.BG3Armory?.BASE_EQUIPMENT_TEMPLATES?.[def.family]?.slot || srcItem.slot || '武器';
       ed.family = def.family || (ed.slot === '武器' ? '长剑' : ed.slot === '护甲' ? '胸甲' : '特殊饰品');
       ed.dice = def.dice || '1d8';
       ed.damageType = def.kind || '挥砍';
@@ -451,7 +544,7 @@
 
     const pushUndo = () => {
       const stack = undoMap.get(gearOwner) || [];
-      stack.push({ gearDraft: draft.gearDraft ? JSON.parse(JSON.stringify(draft.gearDraft)) : null, gearIds: [...(draft.gearIds || [])], armoryLocks: [...(draft.armoryLocks || [])] });
+      stack.push({ gearDraft: draft.gearDraft ? JSON.parse(JSON.stringify(draft.gearDraft)) : null, gearIds: [...(draft.gearIds || [])], customGear: JSON.parse(JSON.stringify(draft.customGear||[])), armoryLocks: [...(draft.armoryLocks || [])], armoryFavorites:[...(draft.armoryFavorites||[])], armoryRecent:[...(draft.armoryRecent||[])] });
       if (stack.length > 15) stack.shift();
       undoMap.set(gearOwner, stack);
     };
@@ -460,7 +553,8 @@
       try {
         const patch = selectGear(draft, request);
         pushUndo();
-        if (request.id) {
+        if (request.remove) { st.detailId = ''; }
+        else if (request.id) {
           patch.armoryRecent = [request.id, ...recentArr.filter(x => x !== request.id)].slice(0, 20);
           st.detailId = request.id;
         }
@@ -525,7 +619,7 @@
     const undoBtn = el('button', 'p7e-btn p7e-btn-ghost', '撤回');
     undoBtn.type = 'button';
     undoBtn.disabled = !undoStack.length;
-    undoBtn.onclick = () => { const prev = undoStack.pop(); if (prev) edit(prev); };
+    undoBtn.onclick = () => { const prev = undoStack.pop(); if (prev){ st.detailId=''; st.drawer=''; edit(prev); } };
 
     const toolBag = el('button', 'p7e-btn', `行囊 (${model.bag.length})`);
     toolBag.type = 'button';
@@ -682,13 +776,17 @@
           const aiBtn = el('button', 'p7e-btn', 'AI 辅助设计');
           aiBtn.type = 'button';
           aiBtn.onclick = async () => {
+            if (!wrap.isConnected || aiBtn.disabled) return;
             if (!st.nlText.trim()) { showStatus('请先输入你想打造的装备设想。', 'err'); return; }
             aiBtn.disabled = true; aiBtn.textContent = 'AI 构思中…';
             try {
               const curDraft = st.nlResult?.kind === 'created' ? st.nlResult.mainItem : null;
-              const aiItem = await askAiForge(st.nlText.trim(), curDraft);
+              const submitted = st.nlText.trim(), resultBefore = st.nlResult;
+              const aiItem = await askAiForge(submitted, curDraft);
+              if (!wrap.isConnected || st.drawer !== 'nl' || st.nlText.trim() !== submitted || st.nlResult !== resultBefore) return;
               if (aiItem) {
-                const q = P ? P.priceItem(aiItem) : { totalCost: 0, breakdown: [], suggestedRarity: 'common' };
+                if (!P?.priceItem) throw Error('武库估价尚未就绪，请稍后重试。');
+                const q = P.priceItem(aiItem);
                 aiItem.cost = q.totalCost;
                 aiItem.rarity = q.suggestedRarity;
                 st.nlResult = { kind: 'created', mainItem: aiItem, mainQuote: q, maxBudget: null, alternatives: [], blueprintOnly: false, fromAi: true };
@@ -731,7 +829,10 @@
                   if (!t) return;
                   r.mainItem.slot = t.slot;
                   r.mainItem.armoryCategory = t.armoryCategory;
-                  r.mainItem.definition = { ...r.mainItem.definition, family: t.family, ...(t.dice ? { dice: t.dice, kind: t.kind, twoHanded: Boolean(t.twoHanded) } : {}), ...(t.armorBase ? { armorType: t.armorType, armorBase: t.armorBase, dexCap: t.dexCap } : {}) };
+                  const oldDef=r.mainItem.definition||{};
+                  r.mainItem.definition = {...forgeBaseDefinition(t),...(oldDef.effects?{effects:oldDef.effects}:{}),...(oldDef.actions?{actions:oldDef.actions}:{}),...(t.dice&&oldDef.enhancement?{enhancement:oldDef.enhancement}:{})};
+                  if(!t.dice&&oldDef.enhancement)r.mainItem.definition.effects={...r.mainItem.definition.effects,ac:Math.max(oldDef.enhancement,r.mainItem.definition.effects?.ac||0)};
+                  r.mainItem.baseInfo={matched:true,template:t};
                   r.mainQuote = P ? P.priceItem(r.mainItem) : r.mainQuote;
                   r.mainItem.cost = r.mainQuote.totalCost;
                   r.mainItem.rarity = r.mainQuote.suggestedRarity;
@@ -794,9 +895,11 @@
             for (const sl of slotOpts) targetSlotSel.append(new Option(`穿戴至：${sl}`, sl));
             const craftEq = el('button', 'p7e-btn p7e-btn-primary p7e-btn-sm', '制作并装备');
             craftEq.type = 'button';
+            craftEq.disabled=!!(r.mainItem.baseInfo?.needsBaseChoice||(!isFree&&(r.mainQuote.requiresHouseRule||r.mainQuote.hasUnrecognizedAbility||r.mainQuote.totalCost>model.remaining)));
             craftEq.onclick = () => doCraftBlueprint(r.mainItem, true, targetSlotSel.value);
             const craftBag = el('button', 'p7e-btn p7e-btn-sm', '制作并放入行囊');
             craftBag.type = 'button';
+            craftBag.disabled=craftEq.disabled;
             craftBag.onclick = () => doCraftBlueprint(r.mainItem, false);
             const saveOne = (it, label) => {
               const btn = el('button', 'p7e-btn p7e-btn-sm', label);
@@ -808,7 +911,8 @@
               };
               return btn;
             };
-            actRow.append(targetSlotSel, craftEq, craftBag, saveOne(r.mainItem, '保存图纸'));
+            const editDraft=el('button','p7e-btn p7e-btn-sm','手动调整');editDraft.type='button';editDraft.onclick=()=>loadItemIntoEditor(r.mainItem,true);
+            actRow.append(targetSlotSel, craftEq, craftBag, editDraft, saveOne(r.mainItem, '保存图纸'));
             dBox.append(actRow);
             for (const alt of r.alternatives || []) {
               const ar = el('div', 'p7e-mini-row');
@@ -888,11 +992,11 @@
         const slotSel = el('select');
         for (const s of ['武器', '护甲', '盾牌', '法器', '头部', '披风', '手套', '靴子', '腰带', '项链', '戒指', '特殊饰品']) slotSel.append(el('option', '', s));
         slotSel.value = ed.slot;
-        slotSel.onchange = () => { ed.slot = slotSel.value; paintLiveQuote(); };
+        slotSel.onchange = () => { ed.slot = slotSel.value; refreshFamilies(); paintLiveQuote(); };
 
         const famSel = el('select');
-        for (const f of ['巨剑', '巨斧', '巨锤', '长剑', '细剑', '短剑', '匕首', '长弓', '重弩', '手弩', '法杖', '全身板甲', '胸甲', '镶钉皮甲', '饰品']) famSel.append(el('option', '', f));
-        famSel.value = ed.family;
+        function refreshFamilies(){const all=Object.values(A.BASE_EQUIPMENT_TEMPLATES||{}).filter(t=>t.slot===ed.slot);famSel.replaceChildren(...all.map(t=>new Option(t.family,t.family)));if(!all.some(t=>t.family===ed.family))ed.family=all[0]?.family||'特殊饰品';famSel.value=ed.family;}
+        refreshFamilies();
         famSel.onchange = () => { ed.family = famSel.value; paintLiveQuote(); };
 
         const enhSel = el('select');
@@ -929,8 +1033,8 @@
           mp.oninput = () => { ed.manualPrice = mp.value; };
           g.append(mkF('自由房规手动覆盖价', mp));
         }
-        const narrIn = el('input'); narrIn.value = ed.narrative; narrIn.placeholder = '外观/铭文免费；特殊功能注明由剧情判定';
-        narrIn.oninput = () => { ed.narrative = narrIn.value; };
+        const narrIn = el('textarea');narrIn.rows=3; narrIn.value = ed.narrative; narrIn.placeholder = '外观/铭文免费；特殊功能注明由剧情判定';
+        narrIn.oninput = () => { ed.narrative = narrIn.value; if(ed.sourceBlueprint?.definition?.effects)delete ed.sourceBlueprint.definition.effects.manual; paintLiveQuote(); };
         g.append(mkF('外观与剧情效果', narrIn));
 
         box.append(g, liveBox);
@@ -1267,10 +1371,23 @@
       pagerHost.append(prev, el('span', '', `${allRows.length} 项 · ${st.page}/${totalPages}`), next);
     }
 
+    function closeDetail() {
+      st.detailId = '';
+      if (st.mtab === 'detail') st.mtab = 'catalog';
+      renderLocal();
+    }
     function paintDetail() {
       colDetail.replaceChildren();
-      colDetail.append(el('h4', 'p7e-col-title', '换装对比与详情'));
       const x = itemMap.get(st.detailId);
+      colDetail.hidden = !x && st.mtab !== 'detail';
+      const title = el('h4', 'p7e-col-title p7e-detail-title', '换装对比与详情');
+      const close = el('button', 'p7e-btn p7e-detail-close', '×');
+      close.type = 'button';
+      close.setAttribute('aria-label', '关闭装备详情');
+      close.title = '关闭装备详情';
+      close.onclick = closeDetail;
+      title.append(close);
+      colDetail.append(title);
       if (!x) { colDetail.append(el('p', 'p7e-warn', '点击左侧槽位或中间装备，查看真实数值变化。')); return; }
 
       const box = el('div', 'p7e-detail-card');
@@ -1456,11 +1573,12 @@
       if (e.key !== 'Escape') return;
       if (st.sheetOpen) { st.sheetOpen = false; paintSheet(); e.stopPropagation(); }
       else if (st.drawer) { st.drawer = ''; renderLocal(); e.stopPropagation(); }
+      else if (st.detailId || st.mtab === 'detail') { closeDetail(); e.stopPropagation(); }
     };
 
     renderLocal();
   }
 
-  root.BG3ArmoryUI = { mountBudgetControl, renderArmoryPage, V4_ART_SLOTS };
+  root.BG3ArmoryUI = { mountBudgetControl, renderArmoryPage, V4_ART_SLOTS, forgeDecodeBlueprint, forgeBaseDefinition };
   if (typeof module === 'object' && module.exports) module.exports = root.BG3ArmoryUI;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

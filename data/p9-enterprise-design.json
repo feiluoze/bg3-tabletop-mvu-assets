@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "formal": false,
+  "basis": "01-P9楚尔特总设计 §3，公开经营线索；未获正式Gemini校订，不代表现存人员、权力、盟约、商品或秘密。",
+  "princes": [
+    {
+      "id": "p9.person.ekene-afa",
+      "name": "Ekene-Afa",
+      "topics": "武器、鞍具金工、护卫",
+      "tension": "赛季急单与远征供货撞期",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    },
+    {
+      "id": "p9.person.ifan-talroa",
+      "name": "Ifan Talro’a",
+      "topics": "兽栏、驯兽、坐骑交易",
+      "tension": "竞赛收益与动物伤势",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    },
+    {
+      "id": "p9.person.jobal",
+      "name": "Jobal",
+      "topics": "向导、雇佣、路线消息",
+      "tension": "登记向导与独立领路人的利益",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    },
+    {
+      "id": "p9.person.kwayothe",
+      "name": "Kwayothé",
+      "topics": "果品、饮料、补给",
+      "tension": "歉收时保本或平价",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    },
+    {
+      "id": "p9.person.wakanga-otamu",
+      "name": "Wakanga O’tamu",
+      "topics": "魔法、遗物、学识",
+      "tension": "保密要求与研究价值",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    },
+    {
+      "id": "p9.person.zhanthi",
+      "name": "Zhanthi",
+      "topics": "宝石、贵重货物、商路",
+      "tension": "失货赔偿与家族信誉",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    },
+    {
+      "id": "p9.person.jessamine",
+      "name": "Jessamine",
+      "topics": "药材、毒物、私密委托",
+      "tension": "隐私和渠道安全",
+      "basis": "策划候选（01总设计，待正式资料校订）",
+      "formal": false,
+      "aliases": []
+    }
+  ],
+  "guides": [],
+  "note": "向导8名、具体代理人与人物正文待Gemini正式 actors.jsonl；不生成虚构雇员。"
+}

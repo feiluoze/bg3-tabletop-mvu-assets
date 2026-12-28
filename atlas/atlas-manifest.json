@@ -155,5 +155,11 @@
       ]
     ],
     "source": "Atlas-Reviewed original local pipeline; no public redistribution authorization"
+  },
+  "p9": {
+    "originalPointCount": 3269,
+    "appendedPortPoints": 52,
+    "totalPointCount": 3321,
+    "source": "原清单哈希为历史原图资料；P9补入原创街区示意，见 p9-map-report.json"
   }
 }

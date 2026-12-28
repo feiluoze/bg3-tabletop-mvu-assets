@@ -1,0 +1,464 @@
+{
+  "schema": 1,
+  "formal": false,
+  "rows": [
+    {
+      "id": "p9.triceratops",
+      "name": "三角龙",
+      "aliases": [
+        "Triceratops"
+      ],
+      "roles": [
+        "陪伴",
+        "驮运",
+        "骑乘",
+        "协战"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "街赛、货运；稳定拖运，转身需要空间。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "街赛、货运；稳定拖运，转身需要空间。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "大型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.ankylosaurus",
+      "name": "甲龙",
+      "aliases": [
+        "Ankylosaurus"
+      ],
+      "roles": [
+        "陪伴",
+        "驮运",
+        "协战",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "护送、兽舍；尾部要留安全距离，幼兽不作重骑。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "护送、兽舍；尾部要留安全距离，幼兽不作重骑。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "大型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.hadrosaurus",
+      "name": "鸭嘴龙",
+      "aliases": [
+        "Hadrosaurus",
+        "Hadrosaur"
+      ],
+      "roles": [
+        "陪伴",
+        "驮运",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "商道、远征；群行安稳，惊扰兽群改变路线。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "商道、远征；群行安稳，惊扰兽群改变路线。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "大型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.deinonychus",
+      "name": "恐爪龙",
+      "aliases": [
+        "Deinonychus"
+      ],
+      "roles": [
+        "陪伴",
+        "侦察",
+        "协战"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "林地追踪；闻迹与协作，实际体型决定能否载人。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "林地追踪；闻迹与协作，实际体型决定能否载人。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "中型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.velociraptor",
+      "name": "伶盗龙",
+      "aliases": [
+        "Velociraptor"
+      ],
+      "roles": [
+        "陪伴",
+        "侦察",
+        "协战"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "不可",
+      "conditions": "营地、小型猎群；可学习手势，不默认载成人。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "营地、小型猎群；可学习手势，不默认载成人。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "小型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.allosaurus",
+      "name": "异特龙",
+      "aliases": [
+        "Allosaurus"
+      ],
+      "roles": [
+        "陪伴",
+        "协战",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "特殊赛场；性情、许可和驯养经历决定能否使用。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "特殊赛场；性情、许可和驯养经历决定能否使用。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "大型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.tyrannosaurus",
+      "name": "霸王龙",
+      "aliases": [
+        "Tyrannosaurus",
+        "Tyrannosaurus Rex",
+        "T-Rex"
+      ],
+      "roles": [
+        "陪伴",
+        "协战",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "领地遭遇；可规避、观察或长期接触，骑乘须另行确认条件。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "领地遭遇；可规避、观察或长期接触，骑乘须另行确认条件。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "巨型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.brontosaurus",
+      "name": "雷龙",
+      "aliases": [
+        "Brontosaurus"
+      ],
+      "roles": [
+        "陪伴",
+        "驮运",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行"
+      ],
+      "ride": "看条件",
+      "conditions": "林间运输；运力与路线宽度互相制约。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "林间运输；运力与路线宽度互相制约。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "超巨型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.pteranodon",
+      "name": "翼龙",
+      "aliases": [
+        "Pteranodon"
+      ],
+      "roles": [
+        "陪伴",
+        "侦察",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行",
+        "飞行"
+      ],
+      "ride": "看条件",
+      "conditions": "崖岸侦察；翅展与实际载重决定起降。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "崖岸侦察；翅展与实际载重决定起降。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "中型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行",
+          "飞行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.quetzalcoatlus",
+      "name": "风神翼龙",
+      "aliases": [
+        "Quetzalcoatlus"
+      ],
+      "roles": [
+        "陪伴",
+        "侦察",
+        "骑乘"
+      ],
+      "movement": [
+        "陆行",
+        "飞行"
+      ],
+      "ride": "看条件",
+      "conditions": "高地与远途；需适当起降点，不能假定全队可乘。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "高地与远途；需适当起降点，不能假定全队可乘。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "巨型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行",
+          "飞行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.giant-crocodile",
+      "name": "巨鳄",
+      "aliases": [
+        "Giant Crocodile"
+      ],
+      "roles": [
+        "陪伴",
+        "侦察",
+        "协战"
+      ],
+      "movement": [
+        "陆行",
+        "水行"
+      ],
+      "ride": "看条件",
+      "conditions": "湿地渡口；可追踪水路，或成为须绕行的领地生物。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "湿地渡口；可追踪水路，或成为须绕行的领地生物。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "巨型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行",
+          "水行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    },
+    {
+      "id": "p9.flying-snake",
+      "name": "飞蛇",
+      "aliases": [
+        "Flying Snake"
+      ],
+      "roles": [
+        "陪伴",
+        "侦察"
+      ],
+      "movement": [
+        "陆行",
+        "飞行",
+        "水行"
+      ],
+      "ride": "不可",
+      "conditions": "信使与小型伙伴；传信依赖训练及熟悉返程路线。",
+      "temper": "依实际个体经历与许可决定。",
+      "approach": "按已发生的接触、训练与照管经历记录。",
+      "talents": [],
+      "limits": "图鉴仅供查阅；不代表已拥有、成年、可骑、可参赛或具备战斗数值。",
+      "growth": "蛋和幼体沿用同一身份，成长以实际游戏时间和已发生的结果为准。",
+      "places": [],
+      "hook": "信使与小型伙伴；传信依赖训练及熟悉返程路线。",
+      "basis": "待考",
+      "sourceIds": [],
+      "notes": "策划底稿：04-万兽旅伴与势力经营.md；仅工作名、场景及设计差异。正式物种资料尚待交付；下列体型为本地界面建议，不作官方认定。",
+      "profile": {
+        "bodySize": "微型",
+        "capacity": 0,
+        "maxLoad": 0,
+        "movement": [
+          "陆行",
+          "飞行",
+          "水行"
+        ],
+        "ride": "不可"
+      },
+      "formal": false
+    }
+  ]
+}

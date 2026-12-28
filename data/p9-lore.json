@@ -1,0 +1,4973 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "p9.wb.region.chult-overview",
+      "title": "楚尔特半岛与尼安扎鲁港生活总纲",
+      "keys": [
+        "楚尔特",
+        "楚尔坦",
+        "尼安扎鲁港",
+        "南扎路港",
+        "南特港",
+        "Port Nyanzaru",
+        "Chult"
+      ],
+      "scope": "region",
+      "refs": [
+        "chult-2130-911",
+        "faerun-1924-5340"
+      ],
+      "when": {
+        "at": [
+          "chult-2130-911",
+          "faerun-1924-5340"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "【楚尔特（Chult）总纲｜1492 DR 基准】\n费伦西南端湿热丰饶的热带恐龙半岛，北隔楚尔特湾接通博德之门、深水城与无冬城，西北隔海相望兰檀岛，南端海域是悠然缓慢的龟人岛屿奥姆加岬。\n- **默认基调**：这里是充满彩色瓦顶、香料气息、蜂蜜酒（Tej）、恐龙赛跑与海浪声的可长期生活之地。**死亡诅咒默认关闭**，玩家完全可以不接任何救世任务，在此做买卖、当骑手、养恐龙、结交街坊或出海经商。\n- **进港初印象**：写具体鲜活的眼前生活画面（如吊臂起落受惊小甲龙、拎着青果请求松缆绳的姑娘、阵雨后晒开的七彩蜡布），绝不弹出城市教程或强推任务。\n- **本地法典与币制**：尼安扎鲁港由七位商人王子通过合法商业垄断共治，街面纠纷可在黄金王座申请听证或在沃金神殿公证；所有交易沿用同一随身金币，绝不另建货币钱包。\n- **生活与边界**：允许玩家拒绝任何委托、绕过登记向导自行探路、自由创造新聚落或组织；不同物种与阵营绝不靠标签决定善恶。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.toa-pn",
+        "p9.src.orig-card",
+        "p9.src.p9-design"
+      ],
+      "uid": 940011
+    },
+    {
+      "id": "p9.wb.region.port-culture",
+      "title": "尼安扎鲁港风物：饮食、建筑、宗教、节庆与恐龙日常",
+      "keys": [
+        "尼安扎鲁风物",
+        "蜂蜜酒",
+        "恐龙赛跑",
+        "商人王子",
+        "楚尔特饮食",
+        "驱虫膏"
+      ],
+      "scope": "region",
+      "refs": [
+        "chult-2130-911",
+        "PN07",
+        "PN12",
+        "PN20"
+      ],
+      "when": {
+        "at": [
+          "chult-2130-911",
+          "PN07",
+          "PN12",
+          "PN15",
+          "PN16",
+          "PN19",
+          "PN20"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "【尼安扎鲁港日常文化】\n- **建筑与服饰**：依山面海的高墙涂着明艳白灰与朱红蓝绿釉瓦，街头遮雨蜡布缤纷如画；市民多穿透气亚麻长袍、彩珠颈饰与防泥凉鞋，雨季配宽檐草笠与防水油蜡披肩。\n- **饮食**：酸辣椰汁鱼汤、烤芭蕉、香料肉串、鲜切芒果、驱虫油伴侣与招牌蜂蜜酒（Tej）。\n- **宗教与节庆**：港口公开供奉沃金（贸易公证）、萨弗拉（占卜）、贡德（工艺水泵）与科苏斯（夸约特推崇）；旧城仍保留对远古乌塔奥的民间敬意。恐龙街赛是全城最盛大的日常狂欢，日常赛一句话轻快带过，关键赛只留一次有趣抉择（如绕开倒地骑手或冒险冲刺），围观免费。\n- **阶层与普通人**：除了七位王子与豪商，多数居民是按班干活的船工、织工、兽医、厨娘和讲古老人。每个店铺都能记住玩家上次的履约、口味或寄养过的小动物。\n官方物价锚点：特制独木舟 50 gp（埃克涅-阿法）、驱虫香块 1 sp / 8 小时、驱虫膏 1 gp / 20 次、集雨器 1 gp、伊库瓦短矛 1 gp、蜂蜜酒 tej 4 cp/杯；重甲售价为常价 3 倍（说服 DC 15 可砍至 2 倍）。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.toa-pn",
+        "p9.src.p9-design"
+      ],
+      "uid": 940012
+    },
+    {
+      "id": "p9.wb.place.pn01-dock",
+      "title": "港务长办公室与吊篮靠泊日常",
+      "keys": [
+        "港务长办公室",
+        "塔拉",
+        "靠泊",
+        "船期",
+        "泊位"
+      ],
+      "scope": "place",
+      "refs": [
+        "PN01",
+        "PN02"
+      ],
+      "when": {
+        "at": [
+          "PN01",
+          "PN02"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "塔拉·莫克按潮汐排定泊位木牌，查船期、核货单只问不订票绝不扣钱或移动角色。若刚巧遇上恐龙货笼进港，先写受惊幼兽与忙碌船夫的生动场面，由玩家自行决定帮忙、讲价、绕开或找旅店。涉及代养/托运必须问清原主是谁、由谁负责归还。",
+      "basis": "原创",
+      "sourceIds": [
+        "p9.src.p9-design"
+      ],
+      "uid": 940006
+    },
+    {
+      "id": "p9.wb.place.pn03-rigging",
+      "title": "帆索作坊与重兽吊带租借",
+      "keys": [
+        "帆索作坊",
+        "妮娅",
+        "吊带",
+        "兽笼吊带"
+      ],
+      "scope": "place",
+      "refs": [
+        "PN03"
+      ],
+      "when": {
+        "at": [
+          "PN03"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "妮娅·索结擅长改造防勒伤的蕉麻兽笼吊带与防雨船篷。暂借的吊带必须写明归还期限与原主，绝不把借用物默认变成玩家永久产权；她会记住每头量过胸围的大块头。",
+      "basis": "原创",
+      "sourceIds": [
+        "p9.src.p9-design"
+      ],
+      "uid": 940007
+    },
+    {
+      "id": "p9.wb.place.pn06-vet",
+      "title": "港口兽检棚与幼兽急救交接",
+      "keys": [
+        "港口兽检棚",
+        "兽检棚",
+        "阿玛",
+        "兽医"
+      ],
+      "scope": "place",
+      "refs": [
+        "PN06"
+      ],
+      "when": {
+        "at": [
+          "PN06"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "先确认是谁托付了这头生灵、是否只是代养或暂借。阿玛·草药手只按伤情和动物安危救治，拒接恶意虐兽或赛场违禁药单。若由她接手照料或转送育幼兽栏（PN22），明确告知玩家归还时找谁核对记录；不要提前判定玩家永久拥有该恐龙。",
+      "basis": "原创",
+      "sourceIds": [
+        "p9.src.p9-design"
+      ],
+      "uid": 940008
+    },
+    {
+      "id": "p9.wb.place.pn22-nursery",
+      "title": "育幼兽栏、弃蛋托管与回访记忆",
+      "keys": [
+        "育幼兽栏",
+        "托姆",
+        "寄养",
+        "弃蛋",
+        "代养"
+      ],
+      "scope": "place",
+      "refs": [
+        "PN22"
+      ],
+      "when": {
+        "at": [
+          "PN22"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "托姆·温草专门托管幼兽、寄养伙伴与待确认归属的蛋类。代养不等于买断，赠送的蛋不再由原主随意召回。回访时他会主动提起上次留在这里的那头小恐龙近况、爱吃什么嫩叶以及原主是否留过口信。",
+      "basis": "原创",
+      "sourceIds": [
+        "p9.src.p9-design"
+      ],
+      "uid": 940009
+    },
+    {
+      "id": "p9.wb.place.pn48-edge",
+      "title": "城外林缘营地与出发前适应",
+      "keys": [
+        "城外林缘营地",
+        "林缘营地",
+        "兽迹"
+      ],
+      "scope": "place",
+      "refs": [
+        "PN48"
+      ],
+      "when": {
+        "at": [
+          "PN48"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "城市与雨林的交界处，适合练习追踪新鲜兽迹（如鸭嘴龙蹄印、伶盗龙爪痕）、测试防雨吊床或带坐骑适应雨林气味。没有危险强袭，也没有强制远征倒计时；玩家随时可以折返港里喝茶。",
+      "basis": "原创",
+      "sourceIds": [
+        "p9.src.p9-design"
+      ],
+      "uid": 940010
+    },
+    {
+      "id": "p9.wb.place.pn-princes",
+      "title": "七位商人王子公开业务与议价底线",
+      "keys": [
+        "埃克涅",
+        "伊凡",
+        "乔巴尔",
+        "夸约特",
+        "瓦坎加",
+        "赞提",
+        "杰萨敏",
+        "黄金王座",
+        "垄断"
+      ],
+      "scope": "person",
+      "refs": [
+        "PN09",
+        "PN51",
+        "p9.group.merchant-princes"
+      ],
+      "when": {
+        "at": [
+          "PN09",
+          "PN51",
+          "PN07",
+          "PN08",
+          "PN19",
+          "PN47"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "港口合法垄断分工：埃克涅-阿法（武器/盾/旅行装备/集雨器/鞍具/货车/独木舟）、伊凡·塔尔罗亚（恐龙/驯兽/驮兽）、乔巴尔（向导/佣兵）、夸约特（果品/蜂蜜酒/香料/驱虫膏）、瓦坎加·奥塔穆（魔法物品/施法/学识）、赞提（宝石/华服/护甲）、杰萨敏（药草/毒物/法定处决）。玩家通常先接触其代理人或工匠，允许议价、走第三方合作、拒绝垄断或谋求政治影响，掌握财富不自动取得王子席位。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.toa-pn"
+      ],
+      "uid": 940005
+    },
+    {
+      "id": "p9.wb.place.pn-guides",
+      "title": "向导碰头处与独立自主出行权",
+      "keys": [
+        "向导碰头处",
+        "阿扎卡",
+        "艾库",
+        "法鲁尔",
+        "贡多洛",
+        "休·哈金斯通",
+        "穆沙里布",
+        "卡瓦沙",
+        "河雾",
+        "酒瓶",
+        "萨利达",
+        "沙戈"
+      ],
+      "scope": "person",
+      "refs": [
+        "PN47",
+        "PN15",
+        "PN37"
+      ],
+      "when": {
+        "at": [
+          "PN47",
+          "PN15",
+          "PN37"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "每位向导必须如实回答三件事：“我亲眼去过哪里”“哪些只是听说”“什么情况我会拒绝或折返”。绝不提前泄露艾库或萨利达的隐藏身份！玩家永远可以婉拒全部向导、只租独木舟自行带队，或雇无牌斑猫人姐弟河雾与酒瓶（需留意乔巴尔的登记规矩，但不必强行抓捕）。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.toa-pn",
+        "p9.src.p9-design"
+      ],
+      "uid": 940004
+    },
+    {
+      "id": "p9.wb.place.omgar-ahoyhoy",
+      "title": "奥姆加岬与阿霍伊霍伊龟人日常",
+      "keys": [
+        "奥姆加岬",
+        "奥姆加之鼻",
+        "阿霍伊霍伊",
+        "Ahoyhoy",
+        "龟人村",
+        "台风宫"
+      ],
+      "scope": "place",
+      "refs": [
+        "chult-2967-4819",
+        "p9.person.omgar-kalu"
+      ],
+      "when": {
+        "at": [
+          "chult-2967-4819"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "与大陆隔海相望的龟人乐土，生活节奏悠然温暖。村民爱晒彩贝、修小舟、分享漂流故事，极尊重安静与互助。东北山腹的台风宫（Dangwaru）是独立可选轻冒险，**完全不需要开启《湮灭之墓》死亡诅咒**；玩家也可以只在此度假修船而不踏入废宫。\n补充说明：阿霍伊霍伊由 9 处分区组成（南门/北门与庭院/生活区/捕鱼区/露天剧场/孵化场/青铜锣/铁匠铺/市集），无中央政府，靠锣声（1 陆客/2 船客/3 集会/4 遇袭）传讯。台风宫（Dangwaru）共 24 处官方区域，独立于死亡诅咒之外运行。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.tortle-pkg",
+        "p9.src.p9-design"
+      ],
+      "uid": 940003
+    },
+    {
+      "id": "p9.wb.origin.chult-seven",
+      "title": "楚尔特七类地区出身与多元自由原则",
+      "keys": [
+        "奥姆加岬出身",
+        "敦隆隆出身",
+        "基尔萨巴尔出身",
+        "野矮人出身",
+        "蛇人古铭译者",
+        "蜥蜴人河谷"
+      ],
+      "scope": "origin",
+      "refs": [
+        "p9.origin.tortle-omgar",
+        "p9.origin.tabaxi-port",
+        "p9.origin.grung-dungrunglung",
+        "p9.origin.aarakocra-kirsabal",
+        "p9.origin.wild-dwarf-south",
+        "p9.origin.yuanti-edge",
+        "p9.origin.lizardfolk-river"
+      ],
+      "when": {
+        "at": [
+          "chult-2130-911",
+          "chult-2967-4819",
+          "chult-2086-1813",
+          "chult-2445-2100",
+          "chult-713-2838"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "七类出身（龟人、斑猫人、格朗蛙人、鸟羽人、野矮人、蛇人、蜥蜴人）均只是文化起点与人脉线索，**绝不自动分配阵营、奴役经历、敌对声望或免费房产**。鸟羽人不与枭人混同；蛇人不必效忠夜蛇神殿；外族、收养、移民与跨文化家庭均可自由选择并在港口安家。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.orig-card",
+        "p9.src.p9-design"
+      ],
+      "uid": 940002
+    },
+    {
+      "id": "p9.wb.campaign.toa-rules",
+      "title": "《湮灭之墓》启动边界、死亡诅咒与暂停规则",
+      "keys": [
+        "湮灭之墓",
+        "死亡诅咒",
+        "辛德拉",
+        "噬魂器"
+      ],
+      "scope": "campaign",
+      "refs": [
+        "p9.toa.ch1.start",
+        "p9.person.syndra"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.toa.enabled"
+        ],
+        "excludes": []
+      },
+      "content": "【主持准则 · 仅战役主动开启后适用】\n- **两种压力模式**：默认「跟随故事」（关键节点与长跳时才施加紧迫感，不在挂机闲聊中杀角色）；若玩家主动选「原规则挑战」，按官方规则计日：曾复活的类人生物生命上限初始 -20，此后每逢午夜 -1，归零死亡且灵魂受禁锢；辛德拉初始约余 79 天（已发动 20 天）。\n- **暂停与隔离**：暂停期间彻底冻结倒计时、诅咒与追兵推进，恢复不追扣天数。未知复活史留空，倒地/普通治疗不算死过一次；不得擅自改写原版主线必须发生的剧情复生。\n- **自由度**：若玩家绕过预设解法、用高阶法术/神话能力或直接提前抵达奥姆，一律如实承认。\n补充精确参数（官方）：原规则挑战下，辛德拉·席尔瓦藩初始生命上限已被削减至 79 点，此后每个午夜再降 1 点；毁掉噬魂器之前一切常规复活法术失效（详情见 notes/诅咒与复生.md）。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.toa-death-curse",
+        "p9.src.toa-toc"
+      ],
+      "uid": 940001
+    },
+    {
+      "id": "p9.wb.campaign.amu-shrines",
+      "title": "奥姆九神龛主持口径：逐级提示与谜方唯一性",
+      "keys": [
+        "奥姆",
+        "奥穆",
+        "诡计之神",
+        "谜方",
+        "神龛"
+      ],
+      "scope": "campaign",
+      "refs": [
+        "chult-1434-3084",
+        "p9.toa.ch3.entry"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "at": [
+          "chult-1434-3084"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "九座神龛谜底绝不随玩家猜测临时变动。提示严格分三级递进：“再看一眼（环境征兆）→ 请同伴分析（推理方向）→ 告诉我解法（明确做法）”，玩家坚持自行解谜时切勿剧透。每枚谜方只有一个真实持有人，红袍队或蛇人夺走后必须留下可追踪的真实去向。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.toa-omu-shrines"
+      ],
+      "uid": 940000
+    },
+    {
+      "id": "p9.wb.secret.guides-true-identities",
+      "title": "[作者索引-禁用自动注入] 向导隐藏身份：阿扎卡、艾库与萨利达",
+      "keys": [
+        "阿扎卡真面目",
+        "艾库真面目",
+        "萨利达真面目"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-azaka",
+        "p9.person.guide-eku",
+        "p9.person.guide-salida"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "【主持人绝对保密 · 未查证前严禁透露】\n- **阿扎卡·风暴之牙**：真实身份为善良倾向的虎人（Weretiger），对家族虎面具有极深执念，惧怕失控。\n- **艾库**：真实身份为伪装成老妇人的天界羽蛇/库阿托尔（Couatl），心怀慈悲且洞察善恶，极少主动显露真身与神圣力量。\n- **萨利达**：真实身份为效忠于奥姆夜蛇神殿的蛇人纯血间谍（Yuan-ti Pureblood），随身藏有联络魔法石，一旦确认队伍目的会暗中向拉斯·纳西通报伏击。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.toa-pn"
+      ],
+      "editorialHold": true,
+      "holdReason": "原稿聚合秘密缺少逐项已知事实门控，保留作者正文但不自动注入。",
+      "uid": 940013
+    },
+    {
+      "id": "p9.wb.secret.mbala-nanny-pupu",
+      "title": "[作者索引-禁用自动注入] 姆巴拉普普婆婆真相",
+      "keys": [
+        "普普婆婆真相",
+        "姆巴拉秘密"
+      ],
+      "scope": "secret",
+      "refs": [
+        "chult-1352-1784",
+        "p9.person.nanny-pupu"
+      ],
+      "when": {
+        "at": [
+          "chult-1352-1784"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "【主持人秘密】看似和蔼可亲的孤老太普普婆婆其实是吞噬了原姆巴拉村的绿鬼婆（Green Hag）。她借“清除翼魔”诱使旅人为她扫清邻居，并以扭曲的亡灵复生仪式索取代价。未获线索或察觉异常前，保持正常和善老妇人的表象。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.toa-pn"
+      ],
+      "editorialHold": true,
+      "holdReason": "原稿聚合秘密缺少逐项已知事实门控，保留作者正文但不自动注入。",
+      "uid": 940014
+    },
+    {
+      "id": "p9.wb.secret.ras-nsi-and-tomb",
+      "title": "[作者索引-禁用自动注入] 拉斯·纳西绝症真相与九神附身／噬魂器终局",
+      "keys": [
+        "拉斯·纳西真相",
+        "死神胚胎真相",
+        "噬魂器机制"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.ras-nsi",
+        "p9.person.acererak",
+        "p9.toa.ch5.l6-nursery"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "at": [
+          "chult-1434-3084"
+        ],
+        "requires": [],
+        "excludes": []
+      },
+      "content": "【主持人秘密 · 终局核对】\n1. **拉斯·纳西**其实不知道“死亡诅咒”是阿瑟瑞拉克的噬魂器造成的，他甚至自己就是曾被转化重塑的受害者、正日渐衰竭；若玩家拿出确凿证据告知真相，他完全可能交出最后一枚谜方并放行。\n2. **九神附身**（L1–L4 各墓室）：角色触碰遗物并失败于魅力豁免时可获神灵寄宿，获得对应强力祝福但会呈现一条性格冲动（扮演提示，不强夺玩家控制权）。每位宿主默认仅容一位神灵。\n3. **终局独立结算**：毁掉噬魂器解除全费伦死亡诅咒；击败死神胚胎才引出阿瑟瑞拉克真身降临。击败其中之一绝不等同全部完成，毁装置后全员成功撤退亦属合法且荣耀的胜利结局。",
+      "basis": "改编",
+      "sourceIds": [
+        "p9.src.toa-fane",
+        "p9.src.toa-tomb"
+      ],
+      "editorialHold": true,
+      "holdReason": "原稿聚合秘密缺少逐项已知事实门控，保留作者正文但不自动注入。",
+      "uid": 940015
+    },
+    {
+      "id": "p9.wb.secret.azaka-signs",
+      "title": "[秘密·征兆] 阿扎卡的异常举止",
+      "keys": [
+        "阿扎卡",
+        "虎面具",
+        "恐高",
+        "Azaka"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-azaka"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.azaka-signs"
+        ],
+        "excludes": [
+          "p9.fact.secret.azaka-revealed"
+        ]
+      },
+      "content": "公开说法：阿扎卡是注册向导，坚称火指山顶藏着被翼人盗走的“祖传野兽面具”，宁愿免收向导费也想先取回它。\n可见征兆：她绝对拒绝在六十尺以上悬崖边冒险；满月前后异常沉默烦躁，受伤时对普通铁刃几乎毫无痛觉，被追问来历会立刻用粗犷口吻岔开话题。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch1"
+      ],
+      "uid": 940016
+    },
+    {
+      "id": "p9.wb.secret.azaka-weretiger",
+      "title": "[秘密·真相] 阿扎卡是善良阵营虎人",
+      "keys": [
+        "阿扎卡",
+        "虎人",
+        "兽化",
+        "Weretiger"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-azaka",
+        "chult-2164-1535"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.azaka-revealed"
+        ],
+        "excludes": []
+      },
+      "content": "真相：阿扎卡·风暴之牙是善良倾向的虎人（Weretiger）。她并非恶兽，极度克制兽化诅咒扩散，最恐惧在高空坠落（兽化免疫挡不住摔伤）。\n揭露后反应：若队伍守口如瓶并帮她夺回野兽面具，她会坦然承诺免除后续丛林向导费并成为极可靠的战友；若玩家恶意勒索或威胁公开，她会立刻中断同行并独自隐入密林。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch1"
+      ],
+      "uid": 940017
+    },
+    {
+      "id": "p9.wb.secret.eku-signs",
+      "title": "[秘密·征兆] 艾库的善恶直觉与禁忌",
+      "keys": [
+        "艾库",
+        "Eku",
+        "姆巴拉"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-eku"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.eku-signs"
+        ],
+        "excludes": [
+          "p9.fact.secret.eku-revealed"
+        ]
+      },
+      "content": "公开说法：艾库自称在丛林行走了几十年的老妇人，熟知奥罗伦加、基尔·萨巴尔与奥姆传闻，收费公道且爱扶助弱小。\n可见征兆：她一口回绝与明显作恶的佣兵同行；经过姆巴拉附近时神色异常凝重，坚决提醒旅人别信那里的老太婆；偶尔在营火边会闪过不属于凡人的柔和暖光。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch1"
+      ],
+      "uid": 940019
+    },
+    {
+      "id": "p9.wb.secret.eku-couatl",
+      "title": "[秘密·真相] 艾库是天界羽蛇库阿托尔",
+      "keys": [
+        "艾库",
+        "库阿托尔",
+        "羽蛇",
+        "Couatl"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-eku",
+        "chult-937-1753"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.eku-revealed"
+        ],
+        "excludes": []
+      },
+      "content": "真相：艾库是被善良神祇派驻楚尔特的天界生物库阿托尔（Couatl），常年化身慈祥老妇暗中引导正义旅人清除邪恶，尤其憎恨盘踞姆巴拉的绿鬼婆普普婆婆。\n揭露后反应：只要队伍未违背良善底线，她不再隐瞒奥姆与石像鬼的情报，并会在关键危急时刻施以神圣救援；若队伍滥杀无辜或与邪恶做交易，她会当场离开且绝不再受雇。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch1"
+      ],
+      "uid": 940018
+    },
+    {
+      "id": "p9.wb.secret.salida-signs",
+      "title": "[秘密·征兆] 萨利达的鬼祟传讯",
+      "keys": [
+        "萨利达",
+        "Salida",
+        "传讯石"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-salida"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.salida-signs"
+        ],
+        "excludes": [
+          "p9.fact.secret.salida-revealed"
+        ]
+      },
+      "content": "公开说法：萨利达是口齿伶俐、要价合理的注册向导，自称什么地方都去过，甚至愿意充当脚夫和划桨手。\n可见征兆：她热衷打听队伍的装备、法术和真实目的地，对往南去奥姆尤其积极；守夜时会背对营火压低声音摩挲口袋里的石头；遇上毒蛇时异常镇定，极少真正受伤。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch1"
+      ],
+      "uid": 940024
+    },
+    {
+      "id": "p9.wb.secret.salida-yuan-ti",
+      "title": "[秘密·真相] 萨利达是夜蛇神殿蛇人间谍",
+      "keys": [
+        "萨利达",
+        "蛇人",
+        "纯血",
+        "拉斯·纳西",
+        "间谍"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.guide-salida",
+        "chult-1434-3084"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.salida-revealed"
+        ],
+        "excludes": []
+      },
+      "content": "真相：萨利达是效忠奥姆夜蛇神殿首领拉斯·纳西的蛇人纯血间谍（Yuan-ti Pureblood），随身携带着与神殿 12 室配对的传讯石，一旦确认队伍南下奥姆即通报安排夜袭活捉。\n揭露后反应：若被当场人赃俱获，她会冷静权衡利弊——可以反过来充当“双面内线”把假情报发回神殿，或趁乱逃跑向蛇人预警。玩家也可借此石反向钓鱼伏击蛇人。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch1",
+        "p9.src.huiji-toa-ch4"
+      ],
+      "uid": 940025
+    },
+    {
+      "id": "p9.wb.secret.mbala-signs",
+      "title": "[秘密·征兆] 姆巴拉荒村的可疑迹象",
+      "keys": [
+        "姆巴拉",
+        "普普婆婆",
+        "Mbala"
+      ],
+      "scope": "secret",
+      "refs": [
+        "chult-1352-1784",
+        "p9.person.nanny-pupu"
+      ],
+      "regionContract": "p9.region",
+      "when": {
+        "at": [
+          "chult-1352-1784"
+        ],
+        "requires": [
+          "p9.fact.secret.mbala-signs"
+        ],
+        "excludes": [
+          "p9.fact.secret.mbala-revealed"
+        ],
+        "discovery": "region"
+      },
+      "content": "公开说法：孤零零住在悬崖高原废村里的普普婆婆自称唯一的幸存者，乞求旅人帮忙除掉骚扰她的翼人邻居。\n可见征兆：整个村庄明明被藤蔓吞没却找不到正常的葬礼墓穴，反而在小屋后泥坑旁散发出腐臭与异常缝线气味；几只飞猴总是替她悄悄盯着外来者。本条属独立地区秘密，无需开启死亡诅咒。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.powerscore-toa",
+        "p9.src.toa-pn"
+      ],
+      "uid": 940022
+    },
+    {
+      "id": "p9.wb.secret.mbala-evidence",
+      "title": "[秘密·证据] 普普婆婆的邪法与血肉魔像",
+      "keys": [
+        "普普婆婆",
+        "盗命仪式",
+        "血肉魔像",
+        "姆巴拉"
+      ],
+      "scope": "secret",
+      "refs": [
+        "chult-1352-1784",
+        "p9.person.nanny-pupu"
+      ],
+      "regionContract": "p9.region",
+      "when": {
+        "at": [
+          "chult-1352-1784"
+        ],
+        "requires": [
+          "p9.fact.secret.mbala-evidence"
+        ],
+        "excludes": [
+          "p9.fact.secret.mbala-revealed"
+        ],
+        "discovery": "region"
+      },
+      "content": "已获证据：小屋附近埋藏着缝合而成的血肉魔像，且普普婆婆主动兜售需要“100 gp 宝石与一名活人献祭”的扭曲仪式（盗命仪式 Rite of Stolen Life）。\n主持人注意：证据链已充分指向她绝非普通慈祥老妇，但不自动等同她已当面显形。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.powerscore-toa",
+        "p9.src.toa-pn"
+      ],
+      "uid": 940020
+    },
+    {
+      "id": "p9.wb.secret.mbala-green-hag",
+      "title": "[秘密·真相] 普普婆婆是吞村绿鬼婆",
+      "keys": [
+        "普普婆婆",
+        "绿鬼婆",
+        "Green Hag",
+        "姆巴拉"
+      ],
+      "scope": "secret",
+      "refs": [
+        "chult-1352-1784",
+        "p9.person.nanny-pupu"
+      ],
+      "regionContract": "p9.region",
+      "when": {
+        "at": [
+          "chult-1352-1784"
+        ],
+        "requires": [
+          "p9.fact.secret.mbala-revealed"
+        ],
+        "excludes": [],
+        "discovery": "region"
+      },
+      "content": "真相：普普婆婆正是吞噬姆巴拉全村的邪恶绿鬼婆（Green Hag）。她假装柔弱诱骗旅人替自己清剿翼人，若玩家贪图她的盗命仪式则会被转化为每日损失 1d4 生命上限的不死生物。\n揭露后反应：一旦伪装破灭，她会立刻呼唤泥土下的血肉魔像迎战，或借迷雾逃窜至高原悬崖。玩家可选择讨伐她、与她暗中交易或干脆掉头离开。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.powerscore-toa",
+        "p9.src.toa-pn"
+      ],
+      "uid": 940021
+    },
+    {
+      "id": "p9.wb.secret.ras-nsi-illness",
+      "title": "[秘密·真相] 拉斯·纳西身中死亡诅咒",
+      "keys": [
+        "拉斯·纳西",
+        "绝症",
+        "死亡诅咒",
+        "Ras Nsi"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.ras-nsi",
+        "p9.fane.area-11",
+        "p9.fane.area-12"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.ras-nsi-illness-evidence"
+        ],
+        "excludes": []
+      },
+      "content": "真相：蛇人首领拉斯·纳西同样是“死亡诅咒”的受害者——他早年复活重塑的身躯正一日日溃烂衰亡，但他本人完全不知道这是阿瑟瑞拉克的噬魂器所致，误以为是其他魔法瘟疫。\n谈判窗口：若玩家能向他证明“破坏九神之墓内的噬魂器才能救他自己的命”，他完全愿意停战、放行甚至交出最后一枚谜方，并指明带方尖碑的陵墓入口！",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch4"
+      ],
+      "uid": 940023
+    },
+    {
+      "id": "p9.wb.secret.tomb-possession",
+      "title": "[秘密·真相] 九神遗物附身规则",
+      "keys": [
+        "诡计之神",
+        "附身",
+        "九神之墓",
+        "宿主"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.toa.ch5.l1-10",
+        "p9.toa.ch5.l1-14",
+        "p9.toa.ch5.l1-16"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.tomb-possession-observed"
+        ],
+        "excludes": []
+      },
+      "content": "真相：九位奥姆诡计之神的怨魂被阿瑟瑞拉克封印在各墓室的魔法遗物中（Moa 14室、Obo'laka 10室、Wongo 16室、Papazotl 22室、Nangnang 24室、I'jin 35室、Kubazan 42室、Shagambi 48室、Unkh 55室）。类人生物触碰遗物须过 DC 16 魅力豁免，失败则灵体寄宿并赋予强力恩惠与一条性格缺陷（作为扮演提示，不强夺玩家操控权）。阵营对立的灵体之间会怂恿宿主争执。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch5",
+        "p9.src.powerscore-toa"
+      ],
+      "uid": 940027
+    },
+    {
+      "id": "p9.wb.secret.soulmonger-finale",
+      "title": "[秘密·真相] 噬魂器、死神胚胎与阿瑟瑞拉克终局",
+      "keys": [
+        "噬魂器",
+        "死神胚胎",
+        "阿瑟瑞拉克",
+        "Soulmonger",
+        "Atropal"
+      ],
+      "scope": "secret",
+      "refs": [
+        "p9.person.acererak",
+        "p9.person.sewn-sisters",
+        "p9.toa.ch5.l6-nursery"
+      ],
+      "when": {
+        "module": "p9.toa",
+        "stages": [
+          "active"
+        ],
+        "requires": [
+          "p9.fact.secret.soulmonger-finale-revealed"
+        ],
+        "excludes": []
+      },
+      "content": "真相：墓穴第六层的“噬魂器”由缝合姐妹（寡妇格罗特、破袋南娜、佩姬死铃）协助阿瑟瑞拉克铸成，靠吞噬死者灵魂供养“死神胚胎”。\n三项独立结算：\n1. 摧毁噬魂器（AC 15、HP 200，三根铁支柱各 AC 15、HP 100）：全费伦死亡诅咒立刻终结，被困尚未消化的灵魂重获自由。\n2. 击败死神胚胎：彻底阻止邪神降生，并直接惊动阿瑟瑞拉克亲临育婴室。\n3. 应对阿瑟瑞拉克：九神灵体会向宿主提供每回合临时生命与额外心灵伤害支援。击退或击败他是巅峰荣耀，但摧毁噬魂器后成功撤退同样是合法且完整的胜利结局。",
+      "basis": "官方",
+      "sourceIds": [
+        "p9.src.huiji-toa-ch5",
+        "p9.src.powerscore-toa"
+      ],
+      "uid": 940026
+    }
+  ],
+  "places": [
+    {
+      "id": "PN01",
+      "name": "港务长办公室",
+      "aliases": [
+        "Harbormaster’s Office",
+        "港务署"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "高架红瓦木楼正对锚地，窗台上摆着铜铃和一叠浸了海盐味儿的泊位木牌。",
+      "day": "港务长按潮汐排定大船靠泊、收检疫牌、核对剑湾货单与滞港费。",
+      "night": "值班书记点亮防风提灯，仅受理紧急入港避风与夜航报备。",
+      "people": [
+        "p9.person.pn-harbormaster",
+        "p9.person.undril"
+      ],
+      "actions": [
+        {
+          "label": "查询船期与调整泊位",
+          "intent": "trade"
+        },
+        {
+          "label": "协助稳住靠岸货船或恐龙吊篮",
+          "intent": "care"
+        }
+      ]
+    },
+    {
+      "id": "PN02",
+      "name": "锚地接驳栈桥",
+      "aliases": [
+        "Anchorage Jetty"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "木桩长满了翠绿海苔，小驳船随着楚尔特湾的碎浪轻叩着防撞旧绳。",
+      "day": "驳船往来不停，挑担商贩和水手抢着赶早潮登船。",
+      "night": "只留一两盏红灯标记接应点，夜间须按预先约好的暗号唤船。",
+      "people": [
+        "p9.person.pn-ferryman"
+      ],
+      "actions": [
+        {
+          "label": "约好返航接驳小艇",
+          "intent": "travel"
+        },
+        {
+          "label": "打听刚入湾外海船只的消息",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN03",
+      "name": "帆索作坊",
+      "aliases": [
+        "Sail and Rigging Workshop"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "蕉麻绳卷堆到梁下，空气中满是晒干椰纤维和热松脂的香气。",
+      "day": "帆匠与绳工忙着缝补破帆、编结耐拉兽笼吊带。",
+      "night": "伙计收工前会逐一核对借出的吊带与未结工单。",
+      "people": [
+        "p9.person.pn-sailmaker"
+      ],
+      "actions": [
+        {
+          "label": "订做或暂借兽笼吊带与船索",
+          "intent": "trade"
+        },
+        {
+          "label": "学习热带帆绳打结与检修",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN04",
+      "name": "卸货棚",
+      "aliases": [
+        "Cargo Shed"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "敞开式遮阳高棚下，滑轮吱呀作响，工人们唱着节奏整齐的楚尔坦搬运号子。",
+      "day": "香料箱、铁锭和装在小木笼里的恐龙幼崽依次过秤分拣。",
+      "night": "留两名夜班守货人提灯巡查，严防偷梁换柱与流浪兽溜入。",
+      "people": [
+        "p9.person.pn-stevedore"
+      ],
+      "actions": [
+        {
+          "label": "排查破损货箱与寻找证人",
+          "intent": "explore"
+        },
+        {
+          "label": "招揽搬运散工或帮忙卸货",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN05",
+      "name": "海图铺",
+      "aliases": [
+        "Chart Shop"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "墙上钉满泛黄的牛皮海图与贝壳镇纸，角落桌上摆着擦得发亮的黄铜六分仪。",
+      "day": "领航员对照新近返港的船长日志修补暗礁与洋流标注。",
+      "night": "铺门半掩，仅接受提前预约的私密航线校准。",
+      "people": [
+        "p9.person.pn-navigator"
+      ],
+      "actions": [
+        {
+          "label": "对照旧航线与采购海图副本",
+          "intent": "trade"
+        },
+        {
+          "label": "提交实测海况换取报酬",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN06",
+      "name": "港口兽检棚",
+      "aliases": [
+        "Harbor Beast Inspection Shed"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "阴凉茅棚下铺着厚厚的干湿草垫，留着半圈沾泥的小甲龙脚印与淡淡草药味。",
+      "day": "兽医忙着给刚下船的坐骑和幼兽检查蹄爪、鳞片与惊吓反应。",
+      "night": "留值班学徒照看高热或待产幼兽，急诊可敲门口竹筒。",
+      "people": [
+        "p9.person.pn-vet"
+      ],
+      "actions": [
+        {
+          "label": "检查并救治受惊或受伤的动物",
+          "intent": "care"
+        },
+        {
+          "label": "请教幼兽安抚与远征防虫法",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN07",
+      "name": "大集市",
+      "aliases": [
+        "Grand Souk"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "五颜六色的遮阳布连成一片海洋，肉桂、柠檬草、皮甲油与烤玉米的香气扑面而来。",
+      "day": "各王子代理摊位全开，香料、武器、雨具、宝石与异域布料应有尽有。",
+      "night": "摊篷收拢，只有少数提灯清点的账房和晚间清扫人。",
+      "people": [
+        "p9.person.pn-spice",
+        "p9.person.prince-ekene"
+      ],
+      "actions": [
+        {
+          "label": "拼货议价或采买远征补给",
+          "intent": "trade"
+        },
+        {
+          "label": "打听剑湾往来商船订单",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN08",
+      "name": "珠宝市场",
+      "aliases": [
+        "Jewel Market"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "白色拱廊下挂着细密的铜风铃，琥珀、碧玉、孔雀石与赤金首饰在斜阳里流光溢彩。",
+      "day": "赞提王子的鉴定师与宝石商坐镇，交易须当面验货并开具印章收据。",
+      "night": "铁栅门落锁，仅高额包场贵客在护卫陪同下出入。",
+      "people": [
+        "p9.person.pn-jeweler",
+        "p9.person.prince-zhanthi"
+      ],
+      "actions": [
+        {
+          "label": "鉴定宝石与追查饰物刻纹来历",
+          "intent": "trade"
+        },
+        {
+          "label": "置办楚尔特华服或礼服重甲",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN09",
+      "name": "黄金王座",
+      "aliases": [
+        "Goldenthrone"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "镶金彩釉的宏大台阶直通议政高庭，门前石雕三角龙俯瞰着整座喧腾的商人区。",
+      "day": "七位商人王子轮值听证，书记受理贸易争端、垄断执照与城外涉外公函。",
+      "night": "灯火庄严，非受邀贵宾不得擅闯内庭。",
+      "people": [
+        "p9.person.pn-clerk",
+        "p9.group.merchant-princes"
+      ],
+      "actions": [
+        {
+          "label": "递交争端证词或申请听证",
+          "intent": "talk"
+        },
+        {
+          "label": "了解港口贸易与垄断规则",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN10",
+      "name": "商队账房",
+      "aliases": [
+        "Caravan Counting House"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "凉爽的石砖内室里算盘噼啪作响，墙上挂着楚尔特河道与博德之门商路板。",
+      "day": "经纪人替远征队、货主与船东撮合契约、清算押金和尾款。",
+      "night": "关门对账，熟客可从侧窗投递加急商信。",
+      "people": [
+        "p9.person.pn-broker"
+      ],
+      "actions": [
+        {
+          "label": "拟定远征分成或货运契约",
+          "intent": "trade"
+        },
+        {
+          "label": "查收剑湾远期商信",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN11",
+      "name": "遮雨布行",
+      "aliases": [
+        "Raincloth Guild"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "鲜艳的防雨蜡布顺着竹竿垂成七色彩廊，滴落的水珠敲打着阶下陶盆。",
+      "day": "织工裁缝忙着赶制防暴雨篷布、恐龙鞍毯与防水背包罩。",
+      "night": "闭门熏蜡定型，街角留有取货木柜。",
+      "people": [
+        "p9.person.pn-weaver"
+      ],
+      "actions": [
+        {
+          "label": "定做防雨行装罩与鞍毯",
+          "intent": "trade"
+        },
+        {
+          "label": "探讨染织工艺或定制商会旗帜",
+          "intent": "custom"
+        }
+      ]
+    },
+    {
+      "id": "PN12",
+      "name": "香料庭院",
+      "aliases": [
+        "Spice Courtyard"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "敞顶石院里晒着整排火红小辣椒、肉豆蔻和浸蜜芒果条，热风里带着微辣焦糖香。",
+      "day": "厨师与学徒试熬蜂蜜酒、烘制防潮远征干粮。",
+      "night": "燃起艾草驱蚊盆，偶尔举办小规模私人品尝宴。",
+      "people": [
+        "p9.person.pn-chef",
+        "p9.person.prince-kwayothe"
+      ],
+      "actions": [
+        {
+          "label": "试作长途干粮或采购驱虫香膏",
+          "intent": "trade"
+        },
+        {
+          "label": "举办热带晚宴招待友人",
+          "intent": "stay"
+        }
+      ]
+    },
+    {
+      "id": "PN13",
+      "name": "红色集市",
+      "aliases": [
+        "Red Bazaar"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "红泥地砖被泼水刷得发亮，挂着风干肉条、热带瓜果与编织篮筐的棚子密密匝匝。",
+      "day": "屠户、农妇和兽栏小工在早市争相挑选鲜肉、嫩蕨与兽粮边角料。",
+      "night": "摊位冲洗完毕，只剩几家烤肉夜摊在灯笼下冒烟。",
+      "people": [
+        "p9.person.pn-butcher",
+        "p9.person.prince-kwayothe"
+      ],
+      "actions": [
+        {
+          "label": "商谈兽粮边角料定期供应",
+          "intent": "trade"
+        },
+        {
+          "label": "打听城外猎户最新见闻",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN14",
+      "name": "鱼市",
+      "aliases": [
+        "Fish Market"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "咸鲜海味扑面而来，竹筐里银鱼、斑彩鲷与带刺海胆还在噼啪乱跳。",
+      "day": "清晨最热闹，渔妇们嗓音洪亮地叫卖刚靠岸的早潮渔获。",
+      "night": "午后收市冲洗石板，傍晚常聚着晒网聊天的地方居民。",
+      "people": [
+        "p9.person.pn-fisherwoman"
+      ],
+      "actions": [
+        {
+          "label": "采购鲜鱼或翼龙口粮",
+          "intent": "trade"
+        },
+        {
+          "label": "询问近海礁湾与潮汐异动",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN15",
+      "name": "雷霆蜥蜴酒馆",
+      "aliases": [
+        "The Thundering Lizard"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "喧闹得连屋梁都在震动的木构大酒馆，挂着一副巨大的恐龙颌骨，甜蜂蜜酒味飘出半条街。",
+      "day": "水手、失意的赛手和刚回港的向导围坐吹牛、押注或找零工。",
+      "night": "夜深最沸腾，吟游诗人与讲古人轮番上阵，消息真假难辨。",
+      "people": [
+        "p9.person.pn-barkeep",
+        "p9.person.guide-faroul-gondolo",
+        "p9.person.guide-salida"
+      ],
+      "actions": [
+        {
+          "label": "请喝酒打听失约向导或赛事赔率",
+          "intent": "talk"
+        },
+        {
+          "label": "结识同行旅伴或法鲁尔二人组",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN16",
+      "name": "蜥蜴之家旅店",
+      "aliases": [
+        "House of the Lizard Inn",
+        "带院小旅店"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "粉刷成暖杏色的两层小楼围着一圈芭蕉阴凉庭院，墙角特意砌了拴小型旅伴的石环。",
+      "day": "掌柜整理钥匙、晾晒蚊帐，旅人们在廊下喝凉茶歇脚。",
+      "night": "庭院挂起安神香灯，门禁安静稳妥，极适合长住。",
+      "people": [
+        "p9.person.pn-innkeeper"
+      ],
+      "actions": [
+        {
+          "label": "租住带院客房（短住或长租）",
+          "intent": "stay"
+        },
+        {
+          "label": "寄存非贵重行李与打听城中风俗",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN17",
+      "name": "公共水井",
+      "aliases": [
+        "Public Well"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "磨得光滑的石灰岩井栏四周湿润凉爽，几只花羽小雀常常落下来偷喝溢出的井水。",
+      "day": "街坊们边汲水边聊家常，消息比公告栏传得还快。",
+      "night": "夜深清幽，偶尔有夜归人在这里洗去一身雨泥。",
+      "people": [
+        "p9.person.pn-waterbearer"
+      ],
+      "actions": [
+        {
+          "label": "顺手帮忙修缮井盖或排水沟",
+          "intent": "care"
+        },
+        {
+          "label": "闲坐乘凉听邻里家常",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN18",
+      "name": "修具长廊",
+      "aliases": [
+        "Menders’ Arcade"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "叮当敲打声沿着阴凉柱廊一路回荡，铁匠、铜匠和修篮老人各自占着半间敞开铺面。",
+      "day": "锻炉微红，忙着敲补驮筐铁扣、修刃和打磨防水锁具。",
+      "night": "炭火渐熄，工匠们收拾工具喝晚汤聊天。",
+      "people": [
+        "p9.person.pn-tinker",
+        "p9.person.guide-musharib"
+      ],
+      "actions": [
+        {
+          "label": "改造驮筐或检修行装金属件",
+          "intent": "trade"
+        },
+        {
+          "label": "与野矮人或穆沙里布交流矿石门道",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN19",
+      "name": "赛前集合场",
+      "aliases": [
+        "Pre-Race Paddock"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "高大的木栅围成半圆形检录坪，骑师们忙着给参赛恐龙检查鞍带、套角套与安抚拍颈。",
+      "day": "赛事日人声鼎沸，平时也开放给驯兽师与骑师带龙热身。",
+      "night": "铁栅上锁，仅夜班饲育员提灯巡查兽栏安静与否。",
+      "people": [
+        "p9.person.pn-jockey",
+        "p9.person.prince-ifan"
+      ],
+      "actions": [
+        {
+          "label": "登记参赛、试骑或主动退赛",
+          "intent": "race"
+        },
+        {
+          "label": "赞助年轻骑师或旁观备赛",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN20",
+      "name": "街道赛段",
+      "aliases": [
+        "Dinosaur Race Course"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "撒满防滑细沙的临时主街两侧拉起彩旗，转角处堆着捆实的草包防止狂奔的恐龙撞入铺面。",
+      "day": "比赛日鼓声震天、彩屑纷飞；非赛日则是宽敞热闹的普通商道。",
+      "night": "夜风卷走沙尘，街坊恢复日常散步与纳凉。",
+      "people": [
+        "p9.person.pn-referee",
+        "p9.person.pn-jockey"
+      ],
+      "actions": [
+        {
+          "label": "参与恐龙赛跑关键冲刺抉择",
+          "intent": "race"
+        },
+        {
+          "label": "免费围观喝彩或协助维持路边安全",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN21",
+      "name": "看台茶摊",
+      "aliases": [
+        "Grandstand Tea Stall"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "搭在竹棚高台上的凉茶摊视野极好，摇着蒲扇的老赛迷们从开场一直争论到日落。",
+      "day": "边喝冰椰汁或香料凉茶边评点每头赛龙的脾性与盘口风声。",
+      "night": "拆掉高桌只留几盏小灯，成了邻里晚间纳凉聊天角。",
+      "people": [
+        "p9.person.pn-fan"
+      ],
+      "actions": [
+        {
+          "label": "打听哪头赛龙受伤或赛场旧闻",
+          "intent": "talk"
+        },
+        {
+          "label": "单纯喝茶看热闹",
+          "intent": "stay"
+        }
+      ]
+    },
+    {
+      "id": "PN22",
+      "name": "育幼兽栏",
+      "aliases": [
+        "Hatchling Nursery Pens"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "宽敞通风的半露天草棚被竹栏隔成温暖小格，干草堆上常蜷着几只眯眼打盹的小恐龙。",
+      "day": "保育员按顿送来剁碎的嫩蕨与肉泥，欢迎代养人与原主前来探望。",
+      "night": "挂起挡风麻帘与暖炭陶盆，专门照看怕冷的幼体与蛋类。",
+      "people": [
+        "p9.person.pn-keeper",
+        "p9.person.pn-vet"
+      ],
+      "actions": [
+        {
+          "label": "托管弃蛋、短期寄养或核对代养归属",
+          "intent": "care"
+        },
+        {
+          "label": "探望先前寄存的幼兽与记录成长",
+          "intent": "care"
+        }
+      ]
+    },
+    {
+      "id": "PN23",
+      "name": "驯兽师院",
+      "aliases": [
+        "Trainer’s Courtyard"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "夯实的黄土校场四周围着厚木栏，悬吊着草人靶、摇晃彩带与模拟街市喧嚣的铜锣架。",
+      "day": "驯兽师教导坐骑适应人群、鼓声、鞍具与停步口令。",
+      "night": "夜间兽栏安静，仅留一盏暖黄灯笼巡查受惊动物。",
+      "people": [
+        "p9.person.pn-trainer",
+        "p9.person.prince-ifan"
+      ],
+      "actions": [
+        {
+          "label": "带坐骑适应鞍具或人群停步口令",
+          "intent": "care"
+        },
+        {
+          "label": "咨询恐龙租借、购买或繁育规则",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN24",
+      "name": "鞍具铺",
+      "aliases": [
+        "Saddlery"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "屋里弥漫着清爽的鞣革油与蜂蜡味，墙上整齐挂着为各类恐龙脊背定制的宽窄皮尺签。",
+      "day": "皮匠替客户量体试配单人鞍、双人鞍、防水驮袋和防伤角套。",
+      "night": "关门养护皮具，急修可敲后窗。",
+      "people": [
+        "p9.person.pn-saddler"
+      ],
+      "actions": [
+        {
+          "label": "试配或定制单/双人恐龙鞍具",
+          "intent": "trade"
+        },
+        {
+          "label": "修补磨损背带与防滑脚镫",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN25",
+      "name": "萨弗拉神殿",
+      "aliases": [
+        "Temple of Savras"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "穹顶镶嵌着彩玻星图，光线落在大理石迷宫地砖上，静谧得连翻书声都带着回音。",
+      "day": "占卜祭司接受诚意祈祷与失联方位问询，语调温和克制。",
+      "night": "星窗开启，只对静修者与预约者开放占卜内室。",
+      "people": [
+        "p9.person.pn-diviner",
+        "p9.person.guide-eku"
+      ],
+      "actions": [
+        {
+          "label": "占问失联向导或失散伙伴的大致方位",
+          "intent": "talk"
+        },
+        {
+          "label": "静心祈祷或查阅星象历法",
+          "intent": "stay"
+        }
+      ]
+    },
+    {
+      "id": "PN26",
+      "name": "沃金神殿",
+      "aliases": [
+        "Temple of Waukeen"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "金箔檐角在热带阳光下熠熠生辉，廊柱间刻着历代港口公证的公平贸易碑文。",
+      "day": "见证人主持合资契书、寄养担保与跨城大宗商约公证。",
+      "night": "内库闭锁，门前石阶仍有人点灯祈求平安远航。",
+      "people": [
+        "p9.person.pn-waukeen"
+      ],
+      "actions": [
+        {
+          "label": "公证贸易契约、租约或寄养协议",
+          "intent": "trade"
+        },
+        {
+          "label": "调停逾期欠款或货损纠纷",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN27",
+      "name": "贡德神殿",
+      "aliases": [
+        "Temple of Gond"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "铜管、水轮与滴答作响的黄铜时钟占满了敞亮石殿，工匠祭司们总是沾着一手油渍。",
+      "day": "试验新式集雨器、提水泵与港口起吊滑轮改进件。",
+      "night": "锻炉转小火，值班技师仍爱在图纸桌前熬夜推敲。",
+      "people": [
+        "p9.person.pn-tinker"
+      ],
+      "actions": [
+        {
+          "label": "协助修复灌溉水泵或港口滑轮",
+          "intent": "care"
+        },
+        {
+          "label": "探讨机械造物与兰檀奇器",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN28",
+      "name": "标本陈列室",
+      "aliases": [
+        "Naturalist’s Gallery"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "高架木柜陈列着彩蝶、褪下的巨蛇皮、恐龙脚印石模与晒干的奇异兰花标本。",
+      "day": "博物师接待带着足迹拓片、羽毛或奇异蛋壳来辨认物种的旅人。",
+      "night": "闭馆防潮，须经预约方可借灯检视珍本。",
+      "people": [
+        "p9.person.pn-naturalist",
+        "p9.person.prince-wakanga"
+      ],
+      "actions": [
+        {
+          "label": "辨认奇异足迹、羽毛或未知蛋壳",
+          "intent": "explore"
+        },
+        {
+          "label": "分享旅途生态观察手记",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN29",
+      "name": "抄图室",
+      "aliases": [
+        "Scriptorium & Map Room"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "凉爽干燥的阁楼里架满卷筒竹简与涂蜡地图，几名学徒正屏气凝神临摹残破旧图。",
+      "day": "学者与旅人交换地图副本、临摹古楚尔特石碑铭文。",
+      "night": "熄灯防火，改在门口石廊小声交换口信。",
+      "people": [
+        "p9.person.pn-copyist",
+        "p9.person.prince-wakanga"
+      ],
+      "actions": [
+        {
+          "label": "交换地图副本或请教古楚尔特铭文",
+          "intent": "explore"
+        },
+        {
+          "label": "查询最近谁打听过某处废墟",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN30",
+      "name": "诊疗庭院",
+      "aliases": [
+        "Healing Courtyard"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "清香的桉树与苦楝遮住烈日，石廊下排着干净竹榻，风里飘着安神草药茶味。",
+      "day": "医师沙琳忙着照料发热、中毒或被野兽抓伤的返港冒险者。",
+      "night": "提灯值夜，急症伤员随时可敲院门铜环。",
+      "people": [
+        "p9.person.pn-healer",
+        "p9.person.prince-jessamine",
+        "p9.person.guide-qawasha"
+      ],
+      "actions": [
+        {
+          "label": "治疗伤势、驱除热病或采购药草",
+          "intent": "care"
+        },
+        {
+          "label": "探望返港伤员了解雨林变故",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN31",
+      "name": "古老金字塔",
+      "aliases": [
+        "Old City Ziggurat"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "爬满青苔与三角梅的阶梯式老金字塔矗立在旧城中央，周围搭着错落有致的民居棚屋。",
+      "day": "街区头人与长老常在低层石阶纳凉议事，孩童沿台阶追逐嬉戏。",
+      "night": "灯火稀疏却充满人情味，屋顶上能望见远海微光。",
+      "people": [
+        "p9.person.pn-mason"
+      ],
+      "actions": [
+        {
+          "label": "求见旧城头人商议通行或修缮",
+          "intent": "talk"
+        },
+        {
+          "label": "远眺港湾夜景与旧城布局",
+          "intent": "stay"
+        }
+      ]
+    },
+    {
+      "id": "PN32",
+      "name": "旧城水窖",
+      "aliases": [
+        "Old City Cistern"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "阴凉深邃的石砌蓄水地窖里水声滴答，几道旧砖缝在雨季隐隐往外渗着泥水。",
+      "day": "砖匠带徒弟巡查水位、清淤补缝。",
+      "night": "锁上木栅防孩童跌落，暗处常回荡着微弱蛙鸣。",
+      "people": [
+        "p9.person.pn-mason",
+        "p9.person.pn-waterbearer"
+      ],
+      "actions": [
+        {
+          "label": "协助探查渗漏并补修石砖",
+          "intent": "care"
+        },
+        {
+          "label": "留意旧砖上的古楚尔特排水记号",
+          "intent": "explore"
+        }
+      ]
+    },
+    {
+      "id": "PN33",
+      "name": "屋顶小径",
+      "aliases": [
+        "Rooftop Path"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "跨在矮房与彩棚间的宽木板和藤梯连成高空便道，晒着衣物、胡椒与几只懒洋洋的花猫。",
+      "day": "信使、斑猫人跑腿与顽童最爱从这里抄近路避开拥挤街市。",
+      "night": "月光洒满瓦顶，海风清爽，是偷偷看星星或潜行穿城的好路线。",
+      "people": [
+        "p9.person.guide-rivermist"
+      ],
+      "actions": [
+        {
+          "label": "抄近路快速穿行港口",
+          "intent": "travel"
+        },
+        {
+          "label": "随手喂猫或帮邻居收起要淋雨的布匹",
+          "intent": "care"
+        }
+      ]
+    },
+    {
+      "id": "PN34",
+      "name": "旧城熟食铺",
+      "aliases": [
+        "Old City Eatery"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "冒着炭火白烟的小灶台支在骑楼下，酸辣鱼汤、烤香蕉与香料肉串香气四溢。",
+      "day": "劳作一上午的泥瓦匠与车夫端着大陶碗排排坐在矮凳上。",
+      "night": "夜风里点起一串小灯笼，最适合晚归人吃口热饭。",
+      "people": [
+        "p9.person.pn-chef"
+      ],
+      "actions": [
+        {
+          "label": "买一顿热腾腾的本地家常饭",
+          "intent": "stay"
+        },
+        {
+          "label": "打听旧城临时落脚处或便宜短租",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN35",
+      "name": "陶工棚",
+      "aliases": [
+        "Potters’ Shed"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "湿润的红陶土拍打声不断，转盘飞旋间一只只圆润的储水罐整齐排在阴棚下晾干。",
+      "day": "陶匠捏制远征防水陶罐、密封香料坛与花盆。",
+      "night": "陶窑封火焖烧，院外暖烘烘的。",
+      "people": [
+        "p9.person.pn-mason"
+      ],
+      "actions": [
+        {
+          "label": "订制远征储水罐或密封药坛",
+          "intent": "trade"
+        },
+        {
+          "label": "亲手捏一只小陶碗作纪念",
+          "intent": "custom"
+        }
+      ]
+    },
+    {
+      "id": "PN36",
+      "name": "夜间讲古场",
+      "aliases": [
+        "Night Storytellers’ Circle"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "古榕树下围着半圈磨光的石头凳，地上铺着草席，夜晚总聚满托腮听故事的孩子和旅人。",
+      "day": "白天安静清凉，常有老人补渔网或下棋。",
+      "night": "篝火与油灯点亮，乌兰老人沙哑又生动的嗓音把失落城邦与海龟传说娓娓道来。",
+      "people": [
+        "p9.person.pn-storyteller"
+      ],
+      "actions": [
+        {
+          "label": "听古并比对不同版本的遗迹传说",
+          "intent": "talk"
+        },
+        {
+          "label": "分享你自己在旅途中的真实经历",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN37",
+      "name": "雨棚集市",
+      "aliases": [
+        "Canopy Market"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "层层叠叠的旧帆布和茅草棚沿着峡谷边缘挤成一片，虽然简陋却处处透着精明的生命力。",
+      "day": "二手雨具、旧罗盘、补丁皮包与无牌自由向导在这里安静交易。",
+      "night": "挂起零星风灯，是外乡贫客与不想被官府盯上的旅人落脚处。",
+      "people": [
+        "p9.person.guide-rivermist"
+      ],
+      "actions": [
+        {
+          "label": "淘换旧雨具或以物易物",
+          "intent": "trade"
+        },
+        {
+          "label": "低调接洽独立向导河雾与酒瓶",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN38",
+      "name": "临海寄宿舍",
+      "aliases": [
+        "Seaside Boarding House"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "面朝咸湿海风的木脚吊楼，阳台晒满五颜六色的水手衬衣和吊床。",
+      "day": "房东照看长住水手、等待顺风船的外客与走散的旅人。",
+      "night": "听着海浪声入睡，偶有夜班渔工轻手轻脚回房。",
+      "people": [
+        "p9.person.pn-innkeeper"
+      ],
+      "actions": [
+        {
+          "label": "暂住省钱床位或安顿失散旅客",
+          "intent": "stay"
+        },
+        {
+          "label": "与各路水手打听外海小岛见闻",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN39",
+      "name": "织网台",
+      "aliases": [
+        "Net-Mending Terrace"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "架高的木平台上铺满大大小小的渔网，几排竹梭子在指间灵活穿梭。",
+      "day": "渔工和家眷边补网边哼着古老海歌，偶尔也收留手脚勤快的临时帮手。",
+      "night": "网面收起防潮，台边留出系小艇的木桩。",
+      "people": [
+        "p9.person.pn-fisherwoman"
+      ],
+      "actions": [
+        {
+          "label": "帮忙补网换取便宜顺风船位",
+          "intent": "trade"
+        },
+        {
+          "label": "了解近海礁石与鳄龟湾洋流",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN40",
+      "name": "救生艇棚",
+      "aliases": [
+        "Lifeboat Shed"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "漆着醒目朱红条纹的快艇静静停在滑道上，缆绳、救生圈与防水油灯随时待命。",
+      "day": "船长罗莎带着两名稳健水手检修船壳、操练抛绳。",
+      "night": "暴风雨夜灯塔长明，随时准备驾艇出海搜救遇险船只。",
+      "people": [
+        "p9.person.pn-captain"
+      ],
+      "actions": [
+        {
+          "label": "协助救援落水者或检修快艇",
+          "intent": "care"
+        },
+        {
+          "label": "洽谈租船短途出海或南下包船",
+          "intent": "travel"
+        }
+      ]
+    },
+    {
+      "id": "PN41",
+      "name": "潮线旧仓",
+      "aliases": [
+        "Tideline Warehouse"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "半旧的石砌货仓紧挨着石堤，透气天窗正对着凉爽的海风，后院带一小块可改建空地。",
+      "day": "仓主清点寄放的盐包、香料桶与待修木箱，正考虑把半间仓分租出去。",
+      "night": "铁链上锁，夜间雇有巡犬或老守仓人照看。",
+      "people": [
+        "p9.person.pn-captain"
+      ],
+      "actions": [
+        {
+          "label": "洽谈合租或租下旧仓作货栈/后院兽栏",
+          "intent": "trade"
+        },
+        {
+          "label": "临时寄存大件货物与远征器材",
+          "intent": "trade"
+        }
+      ]
+    },
+    {
+      "id": "PN42",
+      "name": "海员饭堂",
+      "aliases": [
+        "Sailors’ Mess"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "厚重长条木桌擦得发亮，墙上挂着各种船徽和被风暴咬断的旧船舵。",
+      "day": "午间挤满饥肠辘辘的船员，浓香的椰汁炖鱼与硬烤饼管饱实惠。",
+      "night": "入夜常有船长在这里悄悄招水手、拼船货。",
+      "people": [
+        "p9.person.pn-captain"
+      ],
+      "actions": [
+        {
+          "label": "出售新鲜渔获或吃顿便宜热饭",
+          "intent": "trade"
+        },
+        {
+          "label": "旁听水手聊各地奇闻与失船地点",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN43",
+      "name": "谷口警钟",
+      "aliases": [
+        "Gully Watch Bell"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "高耸的竹木哨楼挂着一口厚重铜钟，迎着从东面雨林吹来的湿热山风。",
+      "day": "守望员紧盯城外小径与树冠飞鸟动静，防止恐龙误闯或亡灵逼近。",
+      "night": "点燃警卫火盆，换班钟声准点回荡在谷口。",
+      "people": [
+        "p9.person.pn-watchman"
+      ],
+      "actions": [
+        {
+          "label": "帮忙传警或交换近期城外兽迹消息",
+          "intent": "talk"
+        },
+        {
+          "label": "从哨楼远眺雨林边缘地形",
+          "intent": "explore"
+        }
+      ]
+    },
+    {
+      "id": "PN44",
+      "name": "雨季木桥",
+      "aliases": [
+        "Wet-Season Timber Bridge"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "厚重的铁木桥墩跨过涨水季节会变成急流的浅溪，桥头备着备用木板与排水沙袋。",
+      "day": "木工经常检查桥面松动，护送驮队与轻型货车分批过桥。",
+      "night": "夜雨倾盆时挂起禁行红灯，重兽须改道浅滩或暂候天亮。",
+      "people": [
+        "p9.person.pn-boatman"
+      ],
+      "actions": [
+        {
+          "label": "协助修补桥面或组织重货分批过桥",
+          "intent": "care"
+        },
+        {
+          "label": "查看溪水水位判断当日是否适合启程",
+          "intent": "explore"
+        }
+      ]
+    },
+    {
+      "id": "PN45",
+      "name": "城门驮站",
+      "aliases": [
+        "Gate Pack-Station"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "城门外侧最宽敞的石板停靠场，备着大水槽、阴凉草棚和给三角龙/雷龙卸货的宽坡道。",
+      "day": "进城不便带进狭窄街巷的大型坐骑与重货车大多寄放在此。",
+      "night": "围栏上闩、挂起防蚊烟熏罐，有专人轮值看守。",
+      "people": [
+        "p9.person.pn-watchman",
+        "p9.person.pn-trainer"
+      ],
+      "actions": [
+        {
+          "label": "临时寄放或取回大型坐骑与驮车",
+          "intent": "care"
+        },
+        {
+          "label": "为远征队核对鞍具、草料与载重安排",
+          "intent": "travel"
+        }
+      ]
+    },
+    {
+      "id": "PN46",
+      "name": "河道独木舟坞",
+      "aliases": [
+        "River Canoe Dock"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "成排抹了厚防水松脂的红木独木舟系在芦苇岸边，桨叶整整齐齐靠在凉棚木架上。",
+      "day": "艇工按行程远近出租或出售独木舟，并顺口提醒沿途哪段暗礁多、鳄鱼凶。",
+      "night": "仅留值夜船夫看管舟具，防止涨水冲走船只。",
+      "people": [
+        "p9.person.pn-boatman"
+      ],
+      "actions": [
+        {
+          "label": "租借或买下内河独木舟",
+          "intent": "travel"
+        },
+        {
+          "label": "向河谷蜥蜴人或艇工请教浅滩水路",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN47",
+      "name": "向导碰头处",
+      "aliases": [
+        "Guide Rendezvous"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "凉棚石柱上贴满了手绘的楚尔特粗略路线图和向导自介木牌，人来人往热闹非凡。",
+      "day": "官方登记向导与隐蔽晃悠的无牌领路人在这里接洽队伍、商议日薪与折返条件。",
+      "night": "灯笼微明，常有刚回港的向导坐着擦刀讲起沿途趣闻。",
+      "people": [
+        "p9.person.prince-jobal",
+        "p9.person.guide-azaka",
+        "p9.person.guide-eku",
+        "p9.person.guide-musharib",
+        "p9.person.guide-qawasha",
+        "p9.person.guide-shago"
+      ],
+      "actions": [
+        {
+          "label": "比较向导专长与议定折返条件",
+          "intent": "talk"
+        },
+        {
+          "label": "不雇向导、仅自行出发或结伴探路",
+          "intent": "travel"
+        }
+      ]
+    },
+    {
+      "id": "PN48",
+      "name": "城外林缘营地",
+      "aliases": [
+        "Forest-Edge Camp"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "高大热带蕨类与城墙外草地交界处，泥地里常留着昨晚路过的鸭嘴龙蹄印与小伶盗龙爪痕。",
+      "day": "采药人、驯兽学徒和出发前的远征队在此扎营适应湿热气候、最后检查背包。",
+      "night": "虫鸣如潮、星光透过藤隙落下，守夜时能清晰听见远处林中的咆哮。",
+      "people": [
+        "p9.person.pn-watchman"
+      ],
+      "actions": [
+        {
+          "label": "辨认林缘最新兽迹与练习追踪",
+          "intent": "explore"
+        },
+        {
+          "label": "试扎雨林吊床营地与检查装备防潮",
+          "intent": "stay"
+        }
+      ]
+    },
+    {
+      "id": "PN49",
+      "name": "卡娅休憩屋",
+      "aliases": [
+        "Kaya’s House of Repose"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "安静典雅的石砌旅馆，雕花木窗隔开街市喧哗，院中喷泉终日送出清凉水汽。",
+      "day": "深受富裕剑湾旅商与学者喜爱，前台账簿严密、茶点精致。",
+      "night": "门卫守礼而警觉，绝不容许喧哗骚扰住客休息。",
+      "people": [
+        "p9.person.pn-innkeeper"
+      ],
+      "actions": [
+        {
+          "label": "入住安静高品质套房",
+          "intent": "stay"
+        },
+        {
+          "label": "请教城中体面去处与外客近闻",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "PN50",
+      "name": "行刑跑道",
+      "aliases": [
+        "Executioner’s Run"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "挖低在旧城边缘的深凹长坑，高耸石墙外围着阶梯看台，平时用来关押重犯与野兽表演。",
+      "day": "依法判决的重刑犯须在此躲过猛兽跑向终点争取赦免；非行刑日空旷寂静。",
+      "night": "偶尔传来铁闸门低响与远处兽栏的回声。",
+      "people": [
+        "p9.person.prince-jessamine",
+        "p9.person.pn-mason"
+      ],
+      "actions": [
+        {
+          "label": "旁听或查核港口公开司法判例",
+          "intent": "talk"
+        },
+        {
+          "label": "在符合正当理由时尝试担保救人或交涉",
+          "intent": "custom"
+        }
+      ]
+    },
+    {
+      "id": "PN51",
+      "name": "王子庄园街",
+      "aliases": [
+        "Merchant Princes’ Villas"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "依山面海的高墙豪宅群，彩色琉璃穹顶、私家椰园与雕龙门楣在热带骄阳下格外夺目。",
+      "day": "七位商人王子的私邸与辛德拉等贵客的落脚处集中于此，门口有精锐护卫站岗。",
+      "night": "花园灯火通明，偶尔传出丝竹演奏与晚宴笑语。",
+      "people": [
+        "p9.group.merchant-princes",
+        "p9.person.syndra"
+      ],
+      "actions": [
+        {
+          "label": "凭引荐拜会对应商人王子或代理人",
+          "intent": "talk"
+        },
+        {
+          "label": "在街外漫步欣赏楚尔特彩绘建筑",
+          "intent": "stay"
+        }
+      ]
+    },
+    {
+      "id": "PN52",
+      "name": "染料作坊区",
+      "aliases": [
+        "Dye Works"
+      ],
+      "parent": "chult-2130-911",
+      "summary": "空气里混着茜草、蓝靛与石灰水味，一排排大石缸翻涌着鲜红、明黄与靛紫色的染液。",
+      "day": "工匠将楚尔特特色布料反复浸染晾晒，色彩明艳夺目，远销剑湾各城。",
+      "night": "收工后热气消散，院中晾满随海风起伏的长幅彩布。",
+      "people": [
+        "p9.person.pn-weaver"
+      ],
+      "actions": [
+        {
+          "label": "采购特色楚尔特彩布或敦隆隆颜料",
+          "intent": "trade"
+        },
+        {
+          "label": "参观学习防水天然染料配方",
+          "intent": "talk"
+        }
+      ]
+    },
+    {
+      "id": "chult-2130-911",
+      "name": "尼安扎鲁港",
+      "aliases": [
+        "Port Nyanzaru",
+        "南扎路港",
+        "南特港",
+        "纽安札鲁港"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "楚尔特唯一繁盛的防卫商港，彩瓦高墙、恐龙赛跑与七位商人王子的垄断贸易在此交织。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.group.merchant-princes",
+        "p9.person.pn-harbormaster"
+      ],
+      "actions": [
+        {
+          "label": "进入尼安扎鲁港城图",
+          "intent": "explore"
+        },
+        {
+          "label": "打听近期海运与雨林风声",
+          "intent": "talk"
+        }
+      ],
+      "access": "海船经楚尔特湾进港，陆路经城门驮站与两条内河通往雨林。"
+    },
+    {
+      "id": "chult-2605-1352",
+      "name": "卡斯蒂利亚尔港",
+      "aliases": [
+        "Port Castigliar"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "半淹在藤蔓与盐雾中的废弃小港，只剩坍塌木栈桥和海鸟筑巢的残垣，雨季常有渔船借此避风。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.pn-captain"
+      ],
+      "actions": [
+        {
+          "label": "避风停泊与检修受损小艇",
+          "intent": "stay"
+        },
+        {
+          "label": "查看废港旧碑与前人搁浅痕迹",
+          "intent": "explore"
+        }
+      ],
+      "access": "沿东岸海航或自基彻湾小艇靠岸，无常驻营业设施。"
+    },
+    {
+      "id": "chult-2365-578",
+      "name": "贝卢里安堡",
+      "aliases": [
+        "Fort Beluarian"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "博德之门焰拳佣兵团修筑的厚重木石要塞，飘扬着火焰之拳旗帜，是外来冒险者申办丛林许可的东岸哨站。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.liara-portyr",
+        "p9.person.guide-shago",
+        "p9.group.flaming-fist"
+      ],
+      "actions": [
+        {
+          "label": "洽谈焰拳丛林通行许可或补给",
+          "intent": "trade"
+        },
+        {
+          "label": "打听东岸海盗与亡灵巡逻消息",
+          "intent": "talk"
+        }
+      ],
+      "access": "沿海航线直达楚尔特湾东口，或由港陆路北绕到达。"
+    },
+    {
+      "id": "chult-1547-1631",
+      "name": "复仇营",
+      "aliases": [
+        "Camp Vengeance",
+        "复仇营地"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "扎在索申斯塔河西岸泥泞中的木栅前线营，战士们普遍因热病、潮气与缺药显得疲惫不堪。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.niles-breakbone",
+        "p9.person.undril",
+        "p9.group.order-gauntlet"
+      ],
+      "actions": [
+        {
+          "label": "以药材换取补给、地图或护送情报",
+          "intent": "trade"
+        },
+        {
+          "label": "与断骨指挥官商议伤兵撤离",
+          "intent": "talk"
+        }
+      ],
+      "access": "沿索申斯塔河溯流而上或经西岸陆路抵达，须防亡灵伏击。"
+    },
+    {
+      "id": "chult-1742-1473",
+      "name": "正义营",
+      "aliases": [
+        "Camp Righteous",
+        "正义营地"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "已遭摧毁弃置的河边旧营地，旁边立着奇特的鳄背背人石像神龛（人与鳄鱼传说）。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.group.order-gauntlet"
+      ],
+      "actions": [
+        {
+          "label": "探查旧营残迹与石像神龛",
+          "intent": "explore"
+        },
+        {
+          "label": "在此短暂扎营整顿舟具",
+          "intent": "stay"
+        }
+      ],
+      "access": "索申斯塔河沿岸必经地标，常作为北返歇脚点。"
+    },
+    {
+      "id": "chult-2466-1514",
+      "name": "梅兹罗",
+      "aliases": [
+        "Mezro"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "昔日乌塔奥眷顾的辉煌圣城，如今只剩被苔藓与藤蔓吞没的宏大废墟与静谧石墙。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.artus-dragonbait"
+      ],
+      "actions": [
+        {
+          "label": "测绘古墙拓印与追寻阿图斯踪迹",
+          "intent": "explore"
+        },
+        {
+          "label": "尊重废墟安宁、仅在外围露营",
+          "intent": "stay"
+        }
+      ],
+      "access": "自提里基河转陆或沿基彻湾东岸溯行可达；不代表现存营业城市。"
+    },
+    {
+      "id": "chult-1352-1784",
+      "name": "姆巴拉",
+      "aliases": [
+        "Mbala"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "耸立在陡峭岩台顶端的废弃村落，云雾缭绕、视野极广，唯有山脚隐蔽的之字形古阶通向崖顶。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.nanny-pupu"
+      ],
+      "actions": [
+        {
+          "label": "拜访崖顶自称草药师的普普婆婆",
+          "intent": "talk"
+        },
+        {
+          "label": "借助高地视野观察西侧雨林地貌",
+          "intent": "explore"
+        }
+      ],
+      "access": "须从阿尔达尼盆地西侧或索申斯塔河转陆攀爬陡阶。"
+    },
+    {
+      "id": "chult-1682-1315",
+      "name": "耶利亚克",
+      "aliases": [
+        "Yellyark"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "藏在索申斯塔河西侧丛林中的蝙蝠地精流动村落，整个村子的棚屋都能打包弹射迁移。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "协商和平过境或用亮晶晶小物交换情报",
+          "intent": "talk"
+        },
+        {
+          "label": "绕行另觅安全渡点",
+          "intent": "travel"
+        }
+      ],
+      "access": "西河沿岸分支小道进入，常因部落迁徙而变换精确落点。"
+    },
+    {
+      "id": "chult-937-1753",
+      "name": "奥罗伦加",
+      "aliases": [
+        "Orolunga"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "掩映在翡翠藤蔓间的古阶金字塔，每一级台阶都伴随静谧又考验耐心的微弱幻象。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.saja-nbaza",
+        "p9.person.guide-eku"
+      ],
+      "actions": [
+        {
+          "label": "循序攀登古阶、向萨贾·恩巴扎求教",
+          "intent": "explore"
+        },
+        {
+          "label": "在古阶外围采集草药与记录碑刻",
+          "intent": "explore"
+        }
+      ],
+      "access": "自姆巴拉以西雨林穿行或由迷雾崖山脉南麓抵达。"
+    },
+    {
+      "id": "chult-2086-1813",
+      "name": "敦隆隆",
+      "aliases": [
+        "Dungrunglung"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "筑在棘刺迷宫与湿热浅潭里的格朗蛙人聚落，鲜艳彩旗与鼓声交织出严格又荒诞的体色礼仪。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.groak"
+      ],
+      "actions": [
+        {
+          "label": "旁听格洛克国王的盛大仪式或交换颜料工艺",
+          "intent": "trade"
+        },
+        {
+          "label": "保持体面礼节申请安全过境",
+          "intent": "talk"
+        }
+      ],
+      "access": "自提里基河或奥隆河转陆穿行湿地小径抵达。"
+    },
+    {
+      "id": "chult-1434-3084",
+      "name": "奥姆",
+      "aliases": [
+        "Omu",
+        "奥穆",
+        "禁城",
+        "Forbidden City"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "四周被百尺绝壁环绕的失落废城，岩浆河沟割裂断壁残垣，九座诡计之神神龛静默藏于藤蔓之下。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.chief-yorb",
+        "p9.person.zagmira",
+        "p9.person.ras-nsi",
+        "p9.person.orvex"
+      ],
+      "actions": [
+        {
+          "label": "进入奥姆废城与九神龛探索",
+          "intent": "explore"
+        },
+        {
+          "label": "在崖顶隐蔽观察城区内竞争者营火",
+          "intent": "explore"
+        }
+      ],
+      "access": "须先知晓位置并通过悬崖绳降、飞行或秘密阶道入城；发现位置与已抵达分开记录。"
+    },
+    {
+      "id": "chult-713-2838",
+      "name": "赫拉卡马尔",
+      "aliases": [
+        "Hrakhamar"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "矮人曾经引以为傲的火山熔岩锻炉，现被暴躁的火蜥人占据，滚烫炉火依然日夜咆哮。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.guide-musharib",
+        "p9.person.guide-hew"
+      ],
+      "actions": [
+        {
+          "label": "协助矮人光复锻炉或协商工坊权益",
+          "intent": "explore"
+        },
+        {
+          "label": "从外围打捞散落器具与矿脉样本",
+          "intent": "explore"
+        }
+      ],
+      "access": "自西海希尔库北上山道或狗头人山脉东麓进入。"
+    },
+    {
+      "id": "chult-2235-2310",
+      "name": "南加洛尔",
+      "aliases": [
+        "Nangalore"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "浸在浅沼与香花藤里的废园遗迹，昔日奢华的阶梯水池旁静立着许多神态逼真的石像。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.zalkore"
+      ],
+      "actions": [
+        {
+          "label": "以谦逊态度拜访花园主人扎尔科雷",
+          "intent": "talk"
+        },
+        {
+          "label": "小心辨识并采集珍奇植物样本",
+          "intent": "explore"
+        }
+      ],
+      "access": "自基尔萨巴尔西南或奥隆河沿岸步行穿入。"
+    },
+    {
+      "id": "chult-2445-2100",
+      "name": "基尔萨巴尔",
+      "aliases": [
+        "Kir Sabal"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "依附在陡峭绝壁与飞瀑之上的鸟羽人修道院，藤桥与竹台在云雾里随山风轻摆。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.asharra"
+      ],
+      "actions": [
+        {
+          "label": "拜会阿莎拉长老并洽谈空中接应",
+          "intent": "talk"
+        },
+        {
+          "label": "在崖台休整眺望东岸与奥隆河谷",
+          "intent": "stay"
+        }
+      ],
+      "access": "沿奥隆河东侧攀爬崖道或凭借飞行抵达。"
+    },
+    {
+      "id": "chult-2831-2424",
+      "name": "伊绍",
+      "aliases": [
+        "Ishau"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "半沉没于避难湾海水下的古老石城，退潮时可见湿滑柱顶与闪烁着贝壳光泽的拱门。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "趁低潮期探索露出的柱廊遗迹",
+          "intent": "explore"
+        },
+        {
+          "label": "借助水生伙伴水下勘探",
+          "intent": "explore"
+        }
+      ],
+      "access": "东岸海航至避难湾，仅退潮窗口或水生/潜水手段适合深入。"
+    },
+    {
+      "id": "chult-2755-2671",
+      "name": "希萨里",
+      "aliases": [
+        "Hisari",
+        "久里"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "被密林与毒藤缠绕的废墟城址，石壁上刻着带有蛇形曲线的古铭，危机四伏却也充满古史价值。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "核对边界古铭并拓印留档",
+          "intent": "explore"
+        },
+        {
+          "label": "谨慎绕行避免惊动废墟栖息者",
+          "intent": "travel"
+        }
+      ],
+      "access": "自避难湾南侧陆路或恩西荒原东绕到达。"
+    },
+    {
+      "id": "chult-457-2299",
+      "name": "贾哈卡锚地",
+      "aliases": [
+        "Jahaka Anchorage"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "藏在海蚀洞窟与隐蔽水道后的海盗巢穴，几艘挂着各色假旗的快船静静停泊在幽暗岩顶下。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "谈判赎回失货或打听被劫船员",
+          "intent": "trade"
+        },
+        {
+          "label": "暗中追踪海盗出航路线",
+          "intent": "explore"
+        }
+      ],
+      "access": "由贾哈卡湾水路潜入或乔装商船靠泊。"
+    },
+    {
+      "id": "chult-884-3509",
+      "name": "希尔库",
+      "aliases": [
+        "Shilku",
+        "什勒库"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "被火山灰烬与熔岩遗痕覆盖的西海岸聚落，昔日热闹港口早已荒凉，只剩黑礁与风中灰塔。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "搜寻旧住户遗物与安全泊位",
+          "intent": "explore"
+        },
+        {
+          "label": "组织受困旅人或物资撤离",
+          "intent": "care"
+        }
+      ],
+      "access": "由希尔库湾海航靠岸或自南部火山山道下坡。"
+    },
+    {
+      "id": "chult-2439-1642",
+      "name": "阿塔兹·穆哈哈",
+      "aliases": [
+        "Ataaz Muhahah"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "深切入岩层的险峻峡谷，两岸架着颤巍巍的古老石拱或藤桥，谷风吹过宛如奇怪笑声。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "检查旧桥承重并决定是否过境",
+          "intent": "travel"
+        },
+        {
+          "label": "留意峡谷对岸猴群或埋伏痕迹",
+          "intent": "explore"
+        }
+      ],
+      "access": "梅兹罗南行必经险隘，也可沿奥隆河绕道。"
+    },
+    {
+      "id": "chult-1132-2188",
+      "name": "阿塔兹·卡哈克拉",
+      "aliases": [
+        "Ataaz Kahakla"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "塔斯河上游切出的陡峭河峡，两岸悬崖紧逼，水声在石壁间激起层层诡异回响。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "探查河峡浅滩渡口与水流速度",
+          "intent": "explore"
+        },
+        {
+          "label": "查明异常回声来源",
+          "intent": "explore"
+        }
+      ],
+      "access": "沿塔斯河溯流转陆，注意此处标点靠近中西部河谷。"
+    },
+    {
+      "id": "chult-1042-2932",
+      "name": "阿塔兹·伊克瓦兹",
+      "aliases": [
+        "Ataaz Yklwazi"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "连接龙心矿井与奥姆西侧的幽深峡道，黑曜石碎屑间布满大型掠食者的陈旧脚印。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "追踪兽群去向或静候其离开",
+          "intent": "explore"
+        },
+        {
+          "label": "记录峡道伏击盲区与避雨岩缝",
+          "intent": "explore"
+        }
+      ],
+      "access": "自南部矿区翻越山脊前往失落荣誉谷或奥姆外围。"
+    },
+    {
+      "id": "chult-1564-1927",
+      "name": "阿尔达尼盆地",
+      "aliases": [
+        "Aldani Basin"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "水雾弥漫的广袤沼泽盆地，浅滩里生长着成片莲叶、浮萍与怪异的龙虾人领地。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "寻找干爽小丘扎营或洽谈借舟",
+          "intent": "stay"
+        },
+        {
+          "label": "观察水生生态与收集稀少沼泽草药",
+          "intent": "explore"
+        }
+      ],
+      "access": "由索申斯塔河上游转小舟或沿姆巴拉东麓涉水进入。"
+    },
+    {
+      "id": "chult-2164-1535",
+      "name": "火指塔",
+      "aliases": [
+        "Firefinger",
+        "火指"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "从雨林树冠中拔地而起的数百尺红色石塔，顶端常燃着诡异烽火，悬崖孔洞中盘踞着凶猛翼魔。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.guide-azaka"
+      ],
+      "actions": [
+        {
+          "label": "协助阿扎卡寻回失落的家族面具",
+          "intent": "explore"
+        },
+        {
+          "label": "从塔顶远望判断四周地标方位",
+          "intent": "explore"
+        }
+      ],
+      "access": "沿提里基河东侧抵达塔底，需攀爬、绳索或飞行逐层而上。"
+    },
+    {
+      "id": "chult-1825-2229",
+      "name": "乌塔奥之心",
+      "aliases": [
+        "Heart of Ubtao"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "一块违背常理悬浮在半空中的巨大心形石岛，底部垂着长长藤蔓与石笋，诡异又震撼。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.valindra"
+      ],
+      "actions": [
+        {
+          "label": "在地面隐蔽观察悬浮地标与进出迹象",
+          "intent": "explore"
+        },
+        {
+          "label": "寻求引见拜访岛上隐士（瓦琳德拉）",
+          "intent": "talk"
+        }
+      ],
+      "access": "自阿尔达尼盆地东南远望可见，须借助飞行、攀藤或引见登上石岛。"
+    },
+    {
+      "id": "chult-732-3121",
+      "name": "龙心矿井",
+      "aliases": [
+        "Wyrmheart Mine"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "深嵌在山腹中的废弃矮人深矿，曲折的矿车轨道一路通向滚烫炙热的地下空腔。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.tzindelor",
+        "p9.person.guide-hew"
+      ],
+      "actions": [
+        {
+          "label": "侦察红龙津德洛尔动向或协商采矿份额",
+          "intent": "explore"
+        },
+        {
+          "label": "在安全外层收集散落矮人铁矿与旧图",
+          "intent": "explore"
+        }
+      ],
+      "access": "自赫拉卡马尔南下山道或希尔库北上山路抵达。"
+    },
+    {
+      "id": "chult-1903-3501",
+      "name": "灰烬与烟雾之地",
+      "aliases": [
+        "Land of Ash and Smoke"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "火山灰铺满龟裂焦土，风起时呛人的硫磺雾遮天蔽日，偶有小型火山口发出闷响。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "辨识风向避开有毒灰雾与高温裂隙",
+          "intent": "travel"
+        },
+        {
+          "label": "观察霸王龙等大型掠食者落灰足迹",
+          "intent": "explore"
+        }
+      ],
+      "access": "自希尔库东行或大釜湾北上山脊进入。"
+    },
+    {
+      "id": "chult-3526-1888",
+      "name": "黎明战士岛",
+      "aliases": [
+        "The Dawn Warrior",
+        "黎明战士"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "孤悬在东海碧波上的嶙峋孤岛，远望宛如披甲战士侧影，四周暗礁密布。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "远望定向并绘制精准海岸线海图",
+          "intent": "explore"
+        },
+        {
+          "label": "派小艇靠岸探查岛上漂流遗物",
+          "intent": "explore"
+        }
+      ],
+      "access": "自避难湾或贝卢里安堡远洋航行前往。"
+    },
+    {
+      "id": "chult-2509-2277",
+      "name": "恩西荒原",
+      "aliases": [
+        "Nsi Wastes",
+        "恩西荒地"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "树木焦枯稀疏、泥沼泛着阴冷死气的荒原，据说是昔日军阀拉斯·纳西大军走过的焦土。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "调查古老行军痕迹与亡灵游荡规律",
+          "intent": "explore"
+        },
+        {
+          "label": "隐蔽快速通过荒原",
+          "intent": "travel"
+        }
+      ],
+      "access": "基尔萨巴尔东侧至希萨里之间荒地。"
+    },
+    {
+      "id": "chult-3388-3369",
+      "name": "恐惧谷",
+      "aliases": [
+        "Valley of Dread"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "被天蜥与桑拉奇两大山脉夹在中间的原始秘谷，大型食肉恐龙在此繁衍生息。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "从高处远距离观察霸王龙等顶级掠食者",
+          "intent": "explore"
+        },
+        {
+          "label": "绕避危险核心区安全离开",
+          "intent": "travel"
+        }
+      ],
+      "access": "翻越山鞍或沿东南海岸深处进入，风险极高。"
+    },
+    {
+      "id": "chult-2168-2807",
+      "name": "余烬谷",
+      "aliases": [
+        "Valley of Embers"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "布满黑褐色玄武岩与微温蒸汽孔的山谷，地面常年散发着淡淡地热。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "寻找冷却岩带作安全过渡落脚点",
+          "intent": "stay"
+        },
+        {
+          "label": "观察山口地形规划通向奥姆路线",
+          "intent": "explore"
+        }
+      ],
+      "access": "火焰之峰东北侧山口通道，须留意岩石烫脚。"
+    },
+    {
+      "id": "chult-974-3041",
+      "name": "失落荣誉谷",
+      "aliases": [
+        "Valley of Lost Honor"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "荒草掩盖的古老石碑林立山谷，风吹过断盔残盾间宛如低沉叹息。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "查阅碑刻与搜寻失踪远征者遗物",
+          "intent": "explore"
+        },
+        {
+          "label": "修整石碑祭奠无名逝者",
+          "intent": "care"
+        }
+      ],
+      "access": "自龙心矿井与阿塔兹·伊克瓦兹之间通行。"
+    },
+    {
+      "id": "chult-2019-3164",
+      "name": "火焰之峰",
+      "aliases": [
+        "Peaks of Flame"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "群山吐出滚滚黑烟与暗红熔岩光晕，连数十里外的雨林树冠都染上一层焦黄。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "远观火山喷口判断熔岩流动趋势",
+          "intent": "explore"
+        },
+        {
+          "label": "在安全边缘采集稀有火山玻璃与硫磺",
+          "intent": "explore"
+        }
+      ],
+      "access": "高危火山群，通常仅远观绕行；飞行或耐火能力极强时方可逼近。"
+    },
+    {
+      "id": "chult-3382-3084",
+      "name": "天蜥山脉",
+      "aliases": [
+        "Sky Lizard Mountains",
+        "天蜥山"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "峭壁如剑、终日风急云涌的高险山脉，高岩上筑满巨型翼龙与风神翼龙巢穴。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "观察高岩巢区并规划翻越山鞍",
+          "intent": "explore"
+        },
+        {
+          "label": "留心风暴来临前的下撤路线",
+          "intent": "travel"
+        }
+      ],
+      "access": "东南部高地屏障，攀爬与飞行皆须严防乱流。"
+    },
+    {
+      "id": "chult-3449-3762",
+      "name": "桑拉奇山脉",
+      "aliases": [
+        "Sanrach Moutains",
+        "桑拉赫山脉",
+        "桑拉奇山",
+        "Sanrach Mountains"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "隔开楚尔特南境与奥姆加岬外海的起伏山岭，湿润山坡盛产珍稀药草与铁木。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "采集高山药草或护送山路驮队",
+          "intent": "explore"
+        },
+        {
+          "label": "勘察通向南海岸的缓坡通道",
+          "intent": "travel"
+        }
+      ],
+      "access": "可走山道北联恐惧谷或南下鳄龟湾（保留原标拼写供检索）。"
+    },
+    {
+      "id": "chult-637-2784",
+      "name": "狗头人山脉",
+      "aliases": [
+        "Kobold Moutains",
+        "Kobold Mountains"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "遍布窄小矿洞与简陋警哨的陡峭山脉，常有精明又胆小的狗头人氏族守着旧坑道。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "商谈和平借道或交换发亮小物件",
+          "intent": "talk"
+        },
+        {
+          "label": "沿着外缘山脊绕行",
+          "intent": "travel"
+        }
+      ],
+      "access": "西侧通贾哈卡锚地与赫拉卡马尔之间（保留原标拼写供检索）。"
+    },
+    {
+      "id": "chult-919-1570",
+      "name": "迷雾崖山脉",
+      "aliases": [
+        "Mistcliff Mountains",
+        "雾崖山脉"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "面朝无垠大海的千尺绝壁，终年笼罩在乳白色海雾之中，翼龙群在崖隙间穿梭鸣叫。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "沿崖岸寻找安全登陆缝隙",
+          "intent": "explore"
+        },
+        {
+          "label": "观察悬崖上的翼龙群落",
+          "intent": "explore"
+        }
+      ],
+      "access": "西北沿海导航困难区，海航须严格辨雾避礁。"
+    },
+    {
+      "id": "chult-2805-2950",
+      "name": "王冠峰",
+      "aliases": [
+        "The Crown",
+        "皇冠"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "形似王者冠冕的孤绝高峰，登顶后可俯瞰半个东南楚尔特的林海、湖泊与山脊。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "设置临时观测点校准区域地图",
+          "intent": "explore"
+        },
+        {
+          "label": "欣赏日出云海短暂休整",
+          "intent": "stay"
+        }
+      ],
+      "access": "徒步攀登费力，飞行坐骑须择背风处起降。"
+    },
+    {
+      "id": "chult-754-3408",
+      "name": "希尔库湾",
+      "aliases": [
+        "Shilku Bay",
+        "石勒库湾",
+        "什勒库湾"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "被火山黑沙与暗礁环抱的西海岸海湾，水温微温、常飘着细微灰尘。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "测深探明暗礁并校正航道图",
+          "intent": "explore"
+        },
+        {
+          "label": "协助搁浅渔艇返岸",
+          "intent": "care"
+        }
+      ],
+      "access": "连接希尔库港与大釜湾航道，进出湾须测深避礁。"
+    },
+    {
+      "id": "chult-576-2402",
+      "name": "贾哈卡湾",
+      "aliases": [
+        "Jahaka Bay"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "浪涛拍击高耸岩岬的幽深海湾，看似人迹罕至，水面却隐约浮着被丢弃的空货桶。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "追索可疑快船踪迹或乔装靠泊",
+          "intent": "explore"
+        },
+        {
+          "label": "保持远距离绕航避开伏击",
+          "intent": "travel"
+        }
+      ],
+      "access": "西海商道外侧，接近贾哈卡锚地的必经水域。"
+    },
+    {
+      "id": "chult-2036-541",
+      "name": "楚尔特湾",
+      "aliases": [
+        "Bay of Chult"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "广阔碧蓝的北向海湾，终年可见剑湾大帆船与楚尔坦彩色独木舟交错航行。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.pn-harbormaster"
+      ],
+      "actions": [
+        {
+          "label": "候潮领航进入尼安扎鲁港",
+          "intent": "travel"
+        },
+        {
+          "label": "留意湾口龙龟等海上巨兽传闻",
+          "intent": "talk"
+        }
+      ],
+      "access": "博德之门、深水城、无冬城海运直入尼安扎鲁港与贝卢里安堡的门户。"
+    },
+    {
+      "id": "chult-2504-4010",
+      "name": "鳄龟湾",
+      "aliases": [
+        "Snapping Turtle Bay"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "南海岸布满锯齿状黑岩与暖流的险湾，时常能看见硕大的海龟与鳄龟游弋。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "跟随潮流稳妥航向奥姆加岬",
+          "intent": "travel"
+        },
+        {
+          "label": "救援被风浪吹偏的龟人小舟",
+          "intent": "care"
+        }
+      ],
+      "access": "往返奥姆加岬的近海航道，顺逆流耗时差异明显。"
+    },
+    {
+      "id": "chult-2841-2350",
+      "name": "避难湾",
+      "aliases": [
+        "Refuge Bay"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "三面被岩岬温柔环抱的天然良港水域，紧邻伊绍沉没遗迹。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "停泊修补船壳与晾晒帆布",
+          "intent": "stay"
+        },
+        {
+          "label": "与过往渔船交换东岸情报",
+          "intent": "talk"
+        }
+      ],
+      "access": "东海航线最稳妥的中途避风修船锚地。"
+    },
+    {
+      "id": "chult-2650-1440",
+      "name": "基彻湾",
+      "aliases": [
+        "Kitcher’s Inlet",
+        "基彻海湾"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "潮水深入红树林交错的水道，大船止步于浅滩，唯有吃水浅的独木舟能钻入梅兹罗东侧。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "寻找浅滩换乘独木舟入河",
+          "intent": "travel"
+        },
+        {
+          "label": "在水湾浅泥里观察水鸟与小蟹",
+          "intent": "explore"
+        }
+      ],
+      "access": "东岸海运与梅兹罗/卡斯蒂利亚尔港水陆中转点。"
+    },
+    {
+      "id": "chult-1763-3983",
+      "name": "大釜湾",
+      "aliases": [
+        "The Cauldron",
+        "大釜"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "水下火山热流与冷洋流撞击形成剧烈漩涡的海面险区，水雾蒸腾宛如沸腾大锅。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "绕航外海稳妥避开漩涡",
+          "intent": "travel"
+        },
+        {
+          "label": "请本地龟人引路抢穿平静窗",
+          "intent": "travel"
+        }
+      ],
+      "access": "连接希尔库湾与奥姆加岬的高险海道，建议绕航或请熟水性的本地龟人领航。"
+    },
+    {
+      "id": "chult-2967-4819",
+      "name": "奥姆加岬",
+      "aliases": [
+        "Snout of Omgar",
+        "奥姆加之鼻",
+        "奥姆加的鼻子",
+        "阿霍伊霍伊",
+        "Ahoyhoy"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "被海浪温柔拥抱的南端龟人岛屿，慢节奏的阿霍伊霍伊村里晒着彩贝、渔网与满屋子好玩的老故事；东北山腹则藏着古老的台风宫。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.omgar-kalu"
+      ],
+      "actions": [
+        {
+          "label": "逛阿霍伊霍伊集市与修复小舟",
+          "intent": "stay"
+        },
+        {
+          "label": "探问东北山腹的台风宫（Dangwaru）",
+          "intent": "explore"
+        }
+      ],
+      "access": "经鳄龟湾乘船南下可达；独立于《湮灭之墓》死亡诅咒，可随时轻松游玩。"
+    },
+    {
+      "id": "chult-2322-2700",
+      "name": "卢奥湖",
+      "aliases": [
+        "Lac Luo",
+        "罗湖",
+        "罗乐"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "点缀在楚尔特南部内陆的辽阔碧湖，水禽成群，岸边散落着古老石阶与渔猎营火灰迹。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "沿岸补给淡水并扎营歇脚",
+          "intent": "stay"
+        },
+        {
+          "label": "划舟横渡留意水下巨鳄领地",
+          "intent": "travel"
+        }
+      ],
+      "access": "连接恩西荒原、余烬谷与奥隆河上游的水陆中转。"
+    },
+    {
+      "id": "chult-2293-2114",
+      "name": "奥隆河",
+      "aliases": [
+        "River Olung"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "蜿蜒穿梭于基尔萨巴尔、南加洛尔与敦隆隆之间的丰沛内河，两岸树影蔽日、水声潺潺。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "上溯或沿河岸泥道徒步",
+          "intent": "travel"
+        },
+        {
+          "label": "观察水生动物与渡口浅滩",
+          "intent": "explore"
+        }
+      ],
+      "access": "溯流需耗费更多人力，顺流快且省力；不可与提里基河无故跨水系瞬移。"
+    },
+    {
+      "id": "chult-1876-1385",
+      "name": "索申斯塔河",
+      "aliases": [
+        "River Soshenstar"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "从尼安扎鲁港一路向南深入雨林西侧的宽阔主河道，连接正义营、复仇营与耶利亚克外围。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.pn-boatman"
+      ],
+      "actions": [
+        {
+          "label": "靠岸扎营或顺流直返尼安扎鲁港",
+          "intent": "travel"
+        },
+        {
+          "label": "拜访河谷蜥蜴人渡口看守人",
+          "intent": "talk"
+        }
+      ],
+      "access": "全半岛最繁忙的内河补给线，顺流返港极快捷。"
+    },
+    {
+      "id": "chult-1026-2223",
+      "name": "塔斯河",
+      "aliases": [
+        "River Tath"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "从内陆高地奔流注入西海贾哈卡湾的曲折河流，上游水急多礁、下游苇荡茂密。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [],
+      "actions": [
+        {
+          "label": "寻找安全河口或抬舟转入陆道",
+          "intent": "travel"
+        },
+        {
+          "label": "沿着苇荡观察隐蔽水道",
+          "intent": "explore"
+        }
+      ],
+      "access": "西海与阿塔兹·卡哈克拉之间的转运水路，急流段须抬舟转陆。"
+    },
+    {
+      "id": "chult-2201-1334",
+      "name": "提里基河",
+      "aliases": [
+        "River Tiryki"
+      ],
+      "parent": "faerun-1924-5340",
+      "summary": "紧邻港口东侧南流的秀丽河道，是前往火指塔、敦隆隆与梅兹罗方向的常用起点。",
+      "day": "热带日照强烈，午后常有阵雨与闷热林雾。",
+      "night": "虫鸣四起、气温略降，视野受限且宜点起驱虫烟火。",
+      "people": [
+        "p9.person.pn-boatman"
+      ],
+      "actions": [
+        {
+          "label": "寻访向导足迹与浅滩过河点",
+          "intent": "travel"
+        },
+        {
+          "label": "在河岸试航新租独木舟",
+          "intent": "explore"
+        }
+      ],
+      "access": "从尼安扎鲁港城外独木舟坞出发最便捷的东河走廊。"
+    },
+    {
+      "id": "p9.omu.shrine-ijin",
+      "name": "伊金神龛（独角兔）",
+      "aliases": [
+        "Shrine of I’jin"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-kubazan",
+      "name": "库巴赞神龛（蛙巨怪）",
+      "aliases": [
+        "Shrine of Kubazan"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-moa",
+      "name": "莫阿神龛（蛇豹）",
+      "aliases": [
+        "Shrine of Moa"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-nangnang",
+      "name": "南南神龛（格朗蛙）",
+      "aliases": [
+        "Shrine of Nangnang"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-obolaka",
+      "name": "奥博拉卡神龛（索博兽）",
+      "aliases": [
+        "Shrine of Obo’laka"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-papazotl",
+      "name": "帕帕佐特尔神龛（艾布利斯）",
+      "aliases": [
+        "Shrine of Papazotl"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-shagambi",
+      "name": "沙甘比神龛（卡马丹）",
+      "aliases": [
+        "Shrine of Shagambi"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-unkh",
+      "name": "昂克神龛（流星蜗牛）",
+      "aliases": [
+        "Shrine of Unkh"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omu.shrine-wongo",
+      "name": "温戈神龛（苏怪）",
+      "aliases": [
+        "Shrine of Wongo"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-01",
+      "name": "夜蛇神殿 · 主门",
+      "aliases": [
+        "Main Gate"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-02",
+      "name": "夜蛇神殿 · 战厅",
+      "aliases": [
+        "Hall of War"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-03",
+      "name": "夜蛇神殿 · 蛇廊",
+      "aliases": [
+        "Hall of Serpents"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-04",
+      "name": "夜蛇神殿 · 军械库",
+      "aliases": [
+        "Armory"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-05",
+      "name": "夜蛇神殿 · 芬萨寝室",
+      "aliases": [
+        "Fenthaza’s Quarters"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-06",
+      "name": "夜蛇神殿 · 献祭室",
+      "aliases": [
+        "Sacrificial Chamber"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-07",
+      "name": "夜蛇神殿 · 邪恶神谕室",
+      "aliases": [
+        "Evil Oracle"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-08",
+      "name": "夜蛇神殿 · 囚坑",
+      "aliases": [
+        "Prisoner Pits"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-09",
+      "name": "夜蛇神殿 · 圣殿铜锣厅",
+      "aliases": [
+        "The Fane"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-10",
+      "name": "夜蛇神殿 · 后宫与休息室",
+      "aliases": [
+        "Harem"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-11",
+      "name": "夜蛇神殿 · 王座厅",
+      "aliases": [
+        "Throne Room"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-12",
+      "name": "夜蛇神殿 · 拉斯·纳西寝室",
+      "aliases": [
+        "Ras Nsi’s Bedchamber"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omgar.area-01",
+      "name": "台风宫 · 废门廊",
+      "aliases": [
+        "Ruined Portico"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-02",
+      "name": "台风宫 · 安博里神像",
+      "aliases": [
+        "Statue of Umberlee"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-03",
+      "name": "台风宫 · 荒园",
+      "aliases": [
+        "Overgrown Garden"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-04",
+      "name": "台风宫 · 前厅与闸门",
+      "aliases": [
+        "Antechamber and Portcullis"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-05",
+      "name": "台风宫 · 宴厅",
+      "aliases": [
+        "Feast Hall"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-06",
+      "name": "台风宫 · 弃屋",
+      "aliases": [
+        "Abandoned Quarters"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-07",
+      "name": "台风宫 · 废浴场",
+      "aliases": [
+        "Ruined Bath"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-08",
+      "name": "台风宫 · 潮汐神龛",
+      "aliases": [
+        "Shrine"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-09",
+      "name": "台风宫 · 蟹池",
+      "aliases": [
+        "Crab Pool"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-10",
+      "name": "台风宫 · 塌道",
+      "aliases": [
+        "Crumbling Walkway"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-11",
+      "name": "台风宫 · 王座厅",
+      "aliases": [
+        "Throne Room"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.fane.area-13",
+      "name": "夜蛇神殿 · 储藏室",
+      "aliases": [
+        "Storeroom",
+        "Fane 13"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-14",
+      "name": "夜蛇神殿 · 毒液蒸馏厂",
+      "aliases": [
+        "Venom Distillery",
+        "Fane 14"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-15",
+      "name": "夜蛇神殿 · 蛇坑",
+      "aliases": [
+        "Snake Pit",
+        "Fane 15"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-16",
+      "name": "夜蛇神殿 · 血浴",
+      "aliases": [
+        "Blood Baths",
+        "Fane 16"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-17",
+      "name": "夜蛇神殿 · 桑拿室",
+      "aliases": [
+        "Sauna",
+        "Fane 17"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-18",
+      "name": "夜蛇神殿 · 蛇人巢穴",
+      "aliases": [
+        "Yuan-ti Nests",
+        "Fane 18"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-19",
+      "name": "夜蛇神殿 · 奴隶洞穴",
+      "aliases": [
+        "Slave Grotto",
+        "Fane 19"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-20",
+      "name": "夜蛇神殿 · 地下河",
+      "aliases": [
+        "Underground River",
+        "Fane 20"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-21",
+      "name": "夜蛇神殿 · 九头蛇巢穴",
+      "aliases": [
+        "Hydra's Lair",
+        "Fane 21"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-22",
+      "name": "夜蛇神殿 · 真菌洞穴",
+      "aliases": [
+        "Fungi Cavern",
+        "Fane 22"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.fane.area-23",
+      "name": "夜蛇神殿 · 秘密入口",
+      "aliases": [
+        "Secret Entrance",
+        "Fane 23"
+      ],
+      "parent": "chult-1434-3084"
+    },
+    {
+      "id": "p9.omgar.area-12",
+      "name": "台风宫 · 海洞",
+      "aliases": [
+        "Sea Cave",
+        "Dangwaru 12"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-13",
+      "name": "台风宫 · 破坏的警卫室",
+      "aliases": [
+        "Ruined Guard Room",
+        "Dangwaru 13"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-14",
+      "name": "台风宫 · 露台花园",
+      "aliases": [
+        "Terrace Garden",
+        "Dangwaru 14"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-15",
+      "name": "台风宫 · 牧师的房间",
+      "aliases": [
+        "Cleric's Chambers",
+        "Dangwaru 15"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-16",
+      "name": "台风宫 · 厨房与储藏室",
+      "aliases": [
+        "Kitchen and Storage",
+        "Dangwaru 16"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-17",
+      "name": "台风宫 · 走廊",
+      "aliases": [
+        "Hallway",
+        "Dangwaru 17"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-18",
+      "name": "台风宫 · 宝库",
+      "aliases": [
+        "Treasury",
+        "Dangwaru 18"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-19",
+      "name": "台风宫 · 玻璃雕像",
+      "aliases": [
+        "Glass Statue",
+        "Dangwaru 19"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-20",
+      "name": "台风宫 · 闹鬼的笼子",
+      "aliases": [
+        "Haunted Cage",
+        "Dangwaru 20"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-21",
+      "name": "台风宫 · 休息室",
+      "aliases": [
+        "Lounge",
+        "Dangwaru 21"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-22",
+      "name": "台风宫 · 礼拜洞穴",
+      "aliases": [
+        "Caves of Worship",
+        "Dangwaru 22"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-23",
+      "name": "台风宫 · 喷水孔",
+      "aliases": [
+        "Blow Holes",
+        "Dangwaru 23"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.area-24",
+      "name": "台风宫 · 安博里神龛",
+      "aliases": [
+        "Shrine of Umberlee",
+        "Dangwaru 24"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.ahoyhoy-03",
+      "name": "阿霍伊霍伊 · 龟人堡生活与市集",
+      "aliases": [
+        "Ahoyhoy",
+        "Tortle Fort"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.high-horn",
+      "name": "高角沉船湾",
+      "aliases": [
+        "High Horn"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.geonid-caves",
+      "name": "地元素洞穴",
+      "aliases": [
+        "Geonid Caves"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.mud-pits",
+      "name": "弗洛尔布泥潭",
+      "aliases": [
+        "Mud Pits of Florrb"
+      ],
+      "parent": "chult-2967-4819"
+    },
+    {
+      "id": "p9.omgar.shrine-of-fangs",
+      "name": "獠牙神殿",
+      "aliases": [
+        "Shrine of Fangs"
+      ],
+      "parent": "chult-2967-4819"
+    }
+  ],
+  "actors": [
+    {
+      "id": "p9.person.prince-ekene",
+      "name": "埃克涅-阿法",
+      "aliases": [
+        "Ekene-Afa"
+      ],
+      "places": [
+        "PN07",
+        "PN09",
+        "PN51"
+      ],
+      "offer": "合规购买与订制武器/鞍具/雨具/独木舟；赛季期间高价收急件；引荐靠谱护卫与锻匠。"
+    },
+    {
+      "id": "p9.person.prince-ifan",
+      "name": "伊凡·塔尔罗亚",
+      "aliases": [
+        "Ifan Talro’a",
+        "Ifan Talroa"
+      ],
+      "places": [
+        "PN09",
+        "PN19",
+        "PN23",
+        "PN51"
+      ],
+      "offer": "合法登记与购置恐龙/驮兽、租借赛道名额、开具高级兽栏许可或特殊赛兽执照。"
+    },
+    {
+      "id": "p9.person.prince-jobal",
+      "name": "乔巴尔",
+      "aliases": [
+        "Jobal"
+      ],
+      "places": [
+        "PN09",
+        "PN47",
+        "PN51"
+      ],
+      "offer": "发放合规向导雇约、调解远征分账纠纷、提供经认证的向导名册与佣兵护送。"
+    },
+    {
+      "id": "p9.person.prince-kwayothe",
+      "name": "夸约特",
+      "aliases": [
+        "Kwayothé",
+        "Kwayothe"
+      ],
+      "places": [
+        "PN09",
+        "PN12",
+        "PN13",
+        "PN51"
+      ],
+      "offer": "大宗果蔬与驱虫膏贸易、远征干粮与酒水供货合同、举办热带晚宴或赞助社区庆典。"
+    },
+    {
+      "id": "p9.person.prince-wakanga",
+      "name": "瓦坎加·奥塔穆",
+      "aliases": [
+        "Wakanga O’tamu",
+        "Wakanga Otamu"
+      ],
+      "places": [
+        "PN09",
+        "PN28",
+        "PN29",
+        "PN51"
+      ],
+      "offer": "鉴定魔法物品、采购基础卷轴与施法服务、借阅楚尔特古史手稿；在《湮灭之墓》开启后也是最可靠的官方对接人之一。"
+    },
+    {
+      "id": "p9.person.prince-zhanthi",
+      "name": "赞提",
+      "aliases": [
+        "Zhanthi"
+      ],
+      "places": [
+        "PN08",
+        "PN09",
+        "PN51"
+      ],
+      "offer": "贵重宝石鉴定与回购、定制楚尔特礼服与重甲、跨海商路护航担保与政治调停。"
+    },
+    {
+      "id": "p9.person.prince-jessamine",
+      "name": "杰萨敏",
+      "aliases": [
+        "Jessamine"
+      ],
+      "places": [
+        "PN09",
+        "PN30",
+        "PN51"
+      ],
+      "offer": "采购罕见草药与解毒剂、查阅港口律法裁决、隐秘寻药与医疗引荐。"
+    },
+    {
+      "id": "p9.person.guide-azaka",
+      "name": "阿扎卡·风暴之牙",
+      "aliases": [
+        "Azaka Stormfang"
+      ],
+      "places": [
+        "PN47",
+        "chult-2164-1535"
+      ],
+      "offer": "干练可靠的雨林向导与强力近战护卫；熟悉火指塔攀爬策略与荒野夜营警戒。"
+    },
+    {
+      "id": "p9.person.guide-eku",
+      "name": "艾库",
+      "aliases": [
+        "Eku"
+      ],
+      "places": [
+        "PN47",
+        "PN25",
+        "chult-937-1753"
+      ],
+      "offer": "沉稳和善的资深向导，能提供详尽的草药辨识、毒虫防护与道德劝诫。"
+    },
+    {
+      "id": "p9.person.guide-faroul-gondolo",
+      "name": "法鲁尔与贡多洛",
+      "aliases": [
+        "Faroul and Gondolo"
+      ],
+      "places": [
+        "PN15",
+        "PN47"
+      ],
+      "offer": "价格好商量、自带三角龙坐骑与热闹段子；适合想走轻松喜剧路线的旅人。"
+    },
+    {
+      "id": "p9.person.guide-hew",
+      "name": "休·哈金斯通",
+      "aliases": [
+        "Hew Hackinstone"
+      ],
+      "places": [
+        "PN15",
+        "PN47",
+        "chult-713-2838",
+        "chult-732-3121"
+      ],
+      "offer": "西南山地与火山锻炉老路向导、硬朗矮人老兵战力。"
+    },
+    {
+      "id": "p9.person.guide-musharib",
+      "name": "穆沙里布",
+      "aliases": [
+        "Musharib"
+      ],
+      "places": [
+        "PN18",
+        "PN47",
+        "chult-713-2838"
+      ],
+      "offer": "虔诚坚韧的矮人牧师与向导，熟悉野矮人习俗与山地矿道。"
+    },
+    {
+      "id": "p9.person.guide-qawasha",
+      "name": "卡瓦沙（与库帕卢）",
+      "aliases": [
+        "Qawasha",
+        "Kupalue"
+      ],
+      "places": [
+        "PN30",
+        "PN47",
+        "chult-1547-1631"
+      ],
+      "offer": "极优秀的植物辨识、水源净洗、防病草药与内河营地选址向导。"
+    },
+    {
+      "id": "p9.person.guide-rivermist",
+      "name": "河雾与酒瓶",
+      "aliases": [
+        "River Mist",
+        "Flask of Wine"
+      ],
+      "places": [
+        "PN37",
+        "PN47"
+      ],
+      "offer": "低价灵活的暗线领路、潜行侦察、绕开焰拳与官面盘查的捷径。"
+    },
+    {
+      "id": "p9.person.guide-salida",
+      "name": "萨利达",
+      "aliases": [
+        "Salida"
+      ],
+      "places": [
+        "PN15",
+        "PN47",
+        "chult-1434-3084"
+      ],
+      "offer": "高效专业的全地形向导服务，极擅长安排河陆换乘与营地秩序。"
+    },
+    {
+      "id": "p9.person.guide-shago",
+      "name": "沙戈",
+      "aliases": [
+        "Shago"
+      ],
+      "places": [
+        "PN47",
+        "chult-2365-578"
+      ],
+      "offer": "东岸至贝卢里安堡的稳妥向导与硬核护卫，熟知焰拳巡逻规律。"
+    },
+    {
+      "id": "p9.person.pn-harbormaster",
+      "name": "塔拉·莫克",
+      "aliases": [
+        "Tala Moke"
+      ],
+      "places": [
+        "PN01"
+      ],
+      "offer": "调整靠泊次序、核查剑湾船期与货单、代为寄存港口通行凭据。"
+    },
+    {
+      "id": "p9.person.pn-ferryman",
+      "name": "奥巴·海桨",
+      "aliases": [
+        "Oba"
+      ],
+      "places": [
+        "PN02",
+        "PN40"
+      ],
+      "offer": "锚地与栈桥接驳、约定返航小艇时刻、打听外海来船的国籍与动静。"
+    },
+    {
+      "id": "p9.person.pn-sailmaker",
+      "name": "妮娅·索结",
+      "aliases": [
+        "Nia"
+      ],
+      "places": [
+        "PN03",
+        "PN11"
+      ],
+      "offer": "改造兽笼吊带与防雨船篷、借用临时起吊索具（需明确归还期）。"
+    },
+    {
+      "id": "p9.person.pn-stevedore",
+      "name": "巴图·宽肩",
+      "aliases": [
+        "Batu"
+      ],
+      "places": [
+        "PN04",
+        "PN01"
+      ],
+      "offer": "排查破损货箱、找目击证人、招揽短期搬运帮手或替你盯紧卸货进度。"
+    },
+    {
+      "id": "p9.person.pn-navigator",
+      "name": "赛琳娜·星尺",
+      "aliases": [
+        "Selina"
+      ],
+      "places": [
+        "PN05",
+        "PN29"
+      ],
+      "offer": "对照旧航线、校准六分仪、高价收购实测的岛屿礁石与潮汐记录。"
+    },
+    {
+      "id": "p9.person.pn-vet",
+      "name": "阿玛·草药手",
+      "aliases": [
+        "Ama"
+      ],
+      "places": [
+        "PN06",
+        "PN22",
+        "PN30"
+      ],
+      "offer": "检疫、救治受惊或受伤的幼兽与坐骑、出具适合长途或参赛的健康证明。"
+    },
+    {
+      "id": "p9.person.pn-spice",
+      "name": "扎米尔·金豆",
+      "aliases": [
+        "Zamir"
+      ],
+      "places": [
+        "PN07",
+        "PN12"
+      ],
+      "offer": "香料拼货议价、撮合博德之门/深水城回程捎货订单。"
+    },
+    {
+      "id": "p9.person.pn-jeweler",
+      "name": "洛娜·玉瞳",
+      "aliases": [
+        "Lorna"
+      ],
+      "places": [
+        "PN08"
+      ],
+      "offer": "精准鉴定宝石与旧饰、追查饰物刻纹的失主或工匠出处。"
+    },
+    {
+      "id": "p9.person.pn-clerk",
+      "name": "文书科菲",
+      "aliases": [
+        "Kofi"
+      ],
+      "places": [
+        "PN09"
+      ],
+      "offer": "递交贸易/赛事/租赁争端诉状、排定听证日程、查抄公开契约副本。"
+    },
+    {
+      "id": "p9.person.pn-broker",
+      "name": "马利克·铜算",
+      "aliases": [
+        "Malik"
+      ],
+      "places": [
+        "PN10",
+        "PN07"
+      ],
+      "offer": "拟定远征分账与货运合同、查询博德之门/深水城远期商信。"
+    },
+    {
+      "id": "p9.person.pn-weaver",
+      "name": "索雅·彩纬",
+      "aliases": [
+        "Soya"
+      ],
+      "places": [
+        "PN11",
+        "PN52"
+      ],
+      "offer": "定做防雨行装罩布、恐龙鞍毯、商会旗帜与防水背袋。"
+    },
+    {
+      "id": "p9.person.pn-chef",
+      "name": "蒂娅·椒香",
+      "aliases": [
+        "Tia"
+      ],
+      "places": [
+        "PN12",
+        "PN34"
+      ],
+      "offer": "试作耐潮长途干粮、承办宴席聚餐、交流当地果木香料食谱。"
+    },
+    {
+      "id": "p9.person.pn-butcher",
+      "name": "戈隆·大刀",
+      "aliases": [
+        "Goron"
+      ],
+      "places": [
+        "PN13"
+      ],
+      "offer": "商谈长期兽粮边角料供应、打听最近城外猎户拖回了什么罕见野味。"
+    },
+    {
+      "id": "p9.person.pn-fisherwoman",
+      "name": "米娜·蓝网",
+      "aliases": [
+        "Mina"
+      ],
+      "places": [
+        "PN14",
+        "PN39"
+      ],
+      "offer": "买鲜鱼、询问近海礁湾与潮汐异动、打听谁家的船刚刚失联或搁浅。"
+    },
+    {
+      "id": "p9.person.pn-barkeep",
+      "name": "达诺·雷喉",
+      "aliases": [
+        "Dano"
+      ],
+      "places": [
+        "PN15"
+      ],
+      "offer": "买醉听闻、打听失约向导或竞赛赔率、找临时拼队旅伴。"
+    },
+    {
+      "id": "p9.person.pn-innkeeper",
+      "name": "卡娅·静夜",
+      "aliases": [
+        "Kaya"
+      ],
+      "places": [
+        "PN16",
+        "PN49"
+      ],
+      "offer": "租住带院客房（短住/包月）、寄存非贵重行李、提供热浴与安神茶。"
+    },
+    {
+      "id": "p9.person.pn-waterbearer",
+      "name": "老皮普",
+      "aliases": [
+        "Pip"
+      ],
+      "places": [
+        "PN17",
+        "PN32"
+      ],
+      "offer": "了解邻里家长里短、协助修井积攒街坊口碑、获知旧城渗漏线索。"
+    },
+    {
+      "id": "p9.person.pn-tinker",
+      "name": "鲁格·铜砧",
+      "aliases": [
+        "Rug"
+      ],
+      "places": [
+        "PN18",
+        "PN27"
+      ],
+      "offer": "改造驮筐与护甲扣件、检修机械零件、与野矮人工匠交流矿石门道。"
+    },
+    {
+      "id": "p9.person.pn-jockey",
+      "name": "西莉·追风",
+      "aliases": [
+        "Sili"
+      ],
+      "places": [
+        "PN19",
+        "PN20"
+      ],
+      "offer": "试骑交流、赛前热身窍门、临时借骑或退赛替补商议。"
+    },
+    {
+      "id": "p9.person.pn-referee",
+      "name": "尤多·红旗",
+      "aliases": [
+        "Yudo"
+      ],
+      "places": [
+        "PN20"
+      ],
+      "offer": "登记参赛名单、临时改道避让行人、主持赛果公证与奖金结算。"
+    },
+    {
+      "id": "p9.person.pn-fan",
+      "name": "老贾德",
+      "aliases": [
+        "Jade"
+      ],
+      "places": [
+        "PN21"
+      ],
+      "offer": "打听赛道旧闻、核对伤兽传闻与目击证词。"
+    },
+    {
+      "id": "p9.person.pn-keeper",
+      "name": "托姆·温草",
+      "aliases": [
+        "Tomm"
+      ],
+      "places": [
+        "PN22",
+        "PN06"
+      ],
+      "offer": "短期或长期寄养幼兽、托管未知蛋类、记录成长与伤势变化。"
+    },
+    {
+      "id": "p9.person.pn-trainer",
+      "name": "凯拉·稳缰",
+      "aliases": [
+        "Kaira"
+      ],
+      "places": [
+        "PN23",
+        "PN45"
+      ],
+      "offer": "安排上鞍适应、人群停步训练、识别适合骑乘的伙伴特性。"
+    },
+    {
+      "id": "p9.person.pn-saddler",
+      "name": "德伦·厚革",
+      "aliases": [
+        "Deren"
+      ],
+      "places": [
+        "PN24"
+      ],
+      "offer": "定制单/双人恐龙鞍、防水驮袋、轻便护角与角套修补。"
+    },
+    {
+      "id": "p9.person.pn-diviner",
+      "name": "祭司马鲁",
+      "aliases": [
+        "Maru"
+      ],
+      "places": [
+        "PN25"
+      ],
+      "offer": "占问失联伙伴/向导的大致方位、解读古老梦境或异常兆头。"
+    },
+    {
+      "id": "p9.person.pn-waukeen",
+      "name": "见证人诺拉",
+      "aliases": [
+        "Nora"
+      ],
+      "places": [
+        "PN26"
+      ],
+      "offer": "见证贸易与合作契约、代管履约押金、调停逾期争端。"
+    },
+    {
+      "id": "p9.person.pn-naturalist",
+      "name": "伊丽莎·叶记",
+      "aliases": [
+        "Elisa"
+      ],
+      "places": [
+        "PN28",
+        "PN29"
+      ],
+      "offer": "辨认奇异足迹/羽毛/蛋壳、收购观察手记、开放部分已编目物种档案。"
+    },
+    {
+      "id": "p9.person.pn-copyist",
+      "name": "阿什·墨指",
+      "aliases": [
+        "Ash"
+      ],
+      "places": [
+        "PN29"
+      ],
+      "offer": "交换地图副本、临摹古铭拓片、查询谁曾打听过某个废墟地名。"
+    },
+    {
+      "id": "p9.person.pn-healer",
+      "name": "医师沙琳",
+      "aliases": [
+        "Shalin"
+      ],
+      "places": [
+        "PN30"
+      ],
+      "offer": "常规治疗、配制防热病与驱虫草药、调养返港伤员。"
+    },
+    {
+      "id": "p9.person.pn-mason",
+      "name": "砖匠哈米德",
+      "aliases": [
+        "Hamid"
+      ],
+      "places": [
+        "PN31",
+        "PN32"
+      ],
+      "offer": "探查渗漏水窖、修缮旧城民房、引见旧城长老与行刑跑道看守。"
+    },
+    {
+      "id": "p9.person.pn-storyteller",
+      "name": "老人乌兰",
+      "aliases": [
+        "Ulan"
+      ],
+      "places": [
+        "PN36"
+      ],
+      "offer": "夜场听古、比对不同版本的遗迹传说（梅兹罗、奥姆、火焰之峰、奥姆加岬）。"
+    },
+    {
+      "id": "p9.person.pn-captain",
+      "name": "船长罗莎",
+      "aliases": [
+        "Rosa"
+      ],
+      "places": [
+        "PN40",
+        "PN41",
+        "PN42"
+      ],
+      "offer": "沿海救援、租借短程船只、联络博德之门与希尔库往来航讯。"
+    },
+    {
+      "id": "p9.person.pn-boatman",
+      "name": "艇工泽库",
+      "aliases": [
+        "Zeku"
+      ],
+      "places": [
+        "PN46",
+        "PN44"
+      ],
+      "offer": "租买独木舟、修补船桨与防水漆、传授内河浅滩与鳄鱼区避让诀窍。"
+    },
+    {
+      "id": "p9.person.pn-watchman",
+      "name": "守望员本尼",
+      "aliases": [
+        "Benni"
+      ],
+      "places": [
+        "PN43",
+        "PN45",
+        "PN48"
+      ],
+      "offer": "登记大型坐骑临时寄放凭据、交换近期林缘足迹与天气预警、参与邻里守望。"
+    },
+    {
+      "id": "p9.person.syndra",
+      "name": "辛德拉·席尔瓦藩",
+      "aliases": [
+        "Syndra Silvane"
+      ],
+      "places": [
+        "PN51",
+        "PN16"
+      ],
+      "offer": "提供战役初始背景、港口学者引荐（瓦坎加）、资助承诺与地图线索（不强求接受雇佣）。"
+    },
+    {
+      "id": "p9.person.liara-portyr",
+      "name": "利亚拉·波蒂尔",
+      "aliases": [
+        "Liara Portyr"
+      ],
+      "places": [
+        "chult-2365-578"
+      ],
+      "offer": "签发焰拳丛林通行许可、雇佣护卫任务、交换东岸局势与商船情报。"
+    },
+    {
+      "id": "p9.person.niles-breakbone",
+      "name": "奈尔斯·断骨指挥官",
+      "aliases": [
+        "Niles Breakbone"
+      ],
+      "places": [
+        "chult-1547-1631"
+      ],
+      "offer": "营地补给休整、以药材交换护送/地图情报、或商议有序撤离伤兵。"
+    },
+    {
+      "id": "p9.person.undril",
+      "name": "安德里尔·银牙",
+      "aliases": [
+        "Undril Silvertusk"
+      ],
+      "places": [
+        "PN01",
+        "chult-1547-1631"
+      ],
+      "offer": "可成为顺路同行伙伴（去复仇营），并协助缓和与断骨指挥官的沟通。"
+    },
+    {
+      "id": "p9.person.nanny-pupu",
+      "name": "普普婆婆",
+      "aliases": [
+        "Nanny Pu’pu",
+        "Nanny Pupu"
+      ],
+      "places": [
+        "chult-1352-1784"
+      ],
+      "offer": "交易奇特草药、交换高地视野情报；或提供充满代价的“复生仪式”诱饵。"
+    },
+    {
+      "id": "p9.person.zalkore",
+      "name": "扎尔科雷女王",
+      "aliases": [
+        "Zalkoré",
+        "Zalkore"
+      ],
+      "places": [
+        "chult-2235-2310"
+      ],
+      "offer": "关于奥姆往昔历史与乌塔奥祝福的零散证词、珍奇植物样本（如黑兰花线索）。"
+    },
+    {
+      "id": "p9.person.asharra",
+      "name": "阿莎拉长老",
+      "aliases": [
+        "Asharra"
+      ],
+      "places": [
+        "chult-2445-2100"
+      ],
+      "offer": "提供空中接应线索、历史传承与在收集到南加洛尔黑兰花后举行七风之舞仪式的机会。"
+    },
+    {
+      "id": "p9.person.saja-nbaza",
+      "name": "萨贾·恩巴扎",
+      "aliases": [
+        "Saja N’baza"
+      ],
+      "places": [
+        "chult-937-1753"
+      ],
+      "offer": "揭示奥姆城邦与诅咒源头的重要线索，解答旅人困惑并指引关键方向。"
+    },
+    {
+      "id": "p9.person.groak",
+      "name": "格洛克国王",
+      "aliases": [
+        "King Groak"
+      ],
+      "places": [
+        "chult-2086-1813"
+      ],
+      "offer": "过境通行、格朗工艺与剧毒药材交换、以及一段充满荒诞喜剧感的部落宴会。"
+    },
+    {
+      "id": "p9.person.tzindelor",
+      "name": "津德洛尔（火种）",
+      "aliases": [
+        "Tzindelor",
+        "Tinder"
+      ],
+      "places": [
+        "chult-732-3121"
+      ],
+      "offer": "正常状态下是极危险的领地霸主；若以重宝、情报或强力震慑成交，也可形成脆弱停战。"
+    },
+    {
+      "id": "p9.person.artus-dragonbait",
+      "name": "阿图斯·辛伯与龙饵",
+      "aliases": [
+        "Artus Cimber",
+        "Dragonbait"
+      ],
+      "places": [
+        "chult-2466-1514",
+        "chult-937-1753"
+      ],
+      "offer": "极深的楚尔特历史与梅兹罗知识，在建立真正信任后可成为关键盟友。"
+    },
+    {
+      "id": "p9.person.omgar-kalu",
+      "name": "龟人长老卡鲁",
+      "aliases": [
+        "Kalu"
+      ],
+      "places": [
+        "chult-2967-4819"
+      ],
+      "offer": "海岸补给、修补小舟、礁石航道指点与台风宫（Dangwaru）的独立传闻。"
+    },
+    {
+      "id": "p9.person.chief-yorb",
+      "name": "酋长约布",
+      "aliases": [
+        "Chief Yorb"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "奥姆城区西侧水位与巡逻情报、南南神龛通行权。"
+    },
+    {
+      "id": "p9.person.ras-nsi",
+      "name": "拉斯·纳西",
+      "aliases": [
+        "Ras Nsi"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "夜蛇神殿通行、所持有谜方的交换可能、关于古墓真正来历的证言。"
+    },
+    {
+      "id": "p9.person.fenthaza",
+      "name": "芬萨",
+      "aliases": [
+        "Fenthaza"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "内应情报、秘道位置、在政变后承诺释放部分囚犯或交出谜方。"
+    },
+    {
+      "id": "p9.person.sekelok",
+      "name": "塞克洛克",
+      "aliases": [
+        "Sekelok"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "正面硬闯时是致命劲敌；若玩家证明能挽救拉斯·纳西，则可能赢得谨慎放行。"
+    },
+    {
+      "id": "p9.person.orvex",
+      "name": "奥维克斯·奥克皮特尔",
+      "aliases": [
+        "Orvex Occipitel"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "精准翻译九神龛谜题碑文与古墓警示铭文；若被救出愿意全力报答。"
+    },
+    {
+      "id": "p9.person.zagmira",
+      "name": "萨格米拉",
+      "aliases": [
+        "Zagmira"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "交换谜方位置情报、临时联手抵御夜蛇伏击（须时刻提防翻脸）。"
+    },
+    {
+      "id": "p9.person.valindra",
+      "name": "瓦琳德拉·影幔",
+      "aliases": [
+        "Valindra Shadowmantle"
+      ],
+      "places": [
+        "chult-1825-2229"
+      ],
+      "offer": "若双方利益契合或未敌对，可能给出极有价值的楚尔特全局地图线索。"
+    },
+    {
+      "id": "p9.person.withers",
+      "name": "威瑟斯",
+      "aliases": [
+        "Withers"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "携带重要控制护符与墓内各层维护日志（含机关切换线索）。"
+    },
+    {
+      "id": "p9.person.sewn-sisters",
+      "name": "缝合姐妹",
+      "aliases": [
+        "Sewn Sisters",
+        "Widow Groat",
+        "Baggy Nanna",
+        "Peggy Deadbells"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "若玩家有办法威胁到她们的利益或献上惊人代价，也存在诡谲交涉与分而击之的可能。"
+    },
+    {
+      "id": "p9.person.acererak",
+      "name": "阿瑟瑞拉克",
+      "aliases": [
+        "Acererak"
+      ],
+      "places": [
+        "chult-1434-3084"
+      ],
+      "offer": "最终决战的终极对手；也存在设法撤离、摧毁装置后脱身等多元结局。"
+    },
+    {
+      "id": "p9.group.merchant-princes",
+      "name": "尼安扎鲁商人王子议会",
+      "aliases": [
+        "Merchant Princes"
+      ],
+      "places": [
+        "PN09",
+        "PN51"
+      ],
+      "offer": "合法商业授权、市政争端仲裁、赛事规章与远征保障。"
+    },
+    {
+      "id": "p9.group.ytepka",
+      "name": "伊特普卡协会",
+      "aliases": [
+        "Ytepka Society"
+      ],
+      "places": [
+        "PN08",
+        "PN09",
+        "PN36"
+      ],
+      "offer": "暗中传递警告与消息，保护真心尊重当地秩序的旅人。"
+    },
+    {
+      "id": "p9.group.flaming-fist",
+      "name": "焰拳佣兵团（贝卢里安驻军）",
+      "aliases": [
+        "Flaming Fist"
+      ],
+      "places": [
+        "chult-2365-578",
+        "chult-1547-1631"
+      ],
+      "offer": "丛林通行许可、东岸补给、跨海联动博德之门军团与委托。"
+    },
+    {
+      "id": "p9.group.zhentarim",
+      "name": "散塔林会（楚尔特暗线）",
+      "aliases": [
+        "Zhentarim"
+      ],
+      "places": [
+        "PN15",
+        "PN19",
+        "PN23"
+      ],
+      "offer": "黑市替代渠道、高报酬护货与竞猜盘口线索。"
+    },
+    {
+      "id": "p9.group.red-wizards",
+      "name": "塞尔红袍法师远征队",
+      "aliases": [
+        "Red Wizards of Thay"
+      ],
+      "places": [
+        "chult-1825-2229",
+        "chult-1434-3084"
+      ],
+      "offer": "临时联手探索或交换情报（高度危险）。"
+    },
+    {
+      "id": "p9.group.emerald-enclave",
+      "name": "翠绿闲庭（楚尔特守林人）",
+      "aliases": [
+        "Emerald Enclave"
+      ],
+      "places": [
+        "PN47",
+        "chult-1547-1631"
+      ],
+      "offer": "生态线索、免费简易草药指引、推荐熟悉雨林的环保向导。"
+    },
+    {
+      "id": "p9.group.order-gauntlet",
+      "name": "坚毅护手会",
+      "aliases": [
+        "Order of the Gauntlet"
+      ],
+      "places": [
+        "chult-1742-1473",
+        "chult-1547-1631"
+      ],
+      "offer": "营地庇护、治疗支持、护送正义委托。"
+    },
+    {
+      "id": "p9.group.harpers",
+      "name": "竖琴手同盟（楚尔特联络网）",
+      "aliases": [
+        "Harpers"
+      ],
+      "places": [
+        "PN16",
+        "PN29",
+        "PN51"
+      ],
+      "offer": "暗中预警、旧史线索与撤离掩护。"
+    },
+    {
+      "id": "p9.person.zindar",
+      "name": "津达尔",
+      "aliases": [
+        "Zindar"
+      ],
+      "places": [
+        "PN01",
+        "PN02"
+      ],
+      "offer": "发布《猎捕海盗》悬赏（每艘船 2,000 gp、生擒船长另奖 500 gp）。"
+    },
+    {
+      "id": "p9.person.zitembe",
+      "name": "祖父齐坦贝",
+      "aliases": [
+        "Grandfather Zitembe"
+      ],
+      "places": [
+        "PN25"
+      ],
+      "offer": "可为探寻死亡诅咒源头的旅人占卜出奥姆城的大致方向（南行禁城）。"
+    },
+    {
+      "id": "p9.person.aazon",
+      "name": "阿赞·塔列里",
+      "aliases": [
+        "Aazon Talieri"
+      ],
+      "places": [
+        "PN09",
+        "PN47"
+      ],
+      "offer": "表面热心打听路线与推荐向导，实则替乔巴尔收集情报。"
+    },
+    {
+      "id": "p9.person.xandala",
+      "name": "赞达拉",
+      "aliases": [
+        "Xandala"
+      ],
+      "places": [
+        "PN15",
+        "PN16"
+      ],
+      "offer": "提出寻找阿图斯·辛伯的支线委托。"
+    },
+    {
+      "id": "p9.person.mudgraw",
+      "name": "马德格劳",
+      "aliases": [
+        "Mudgraw"
+      ],
+      "places": [
+        "chult-2967-4819",
+        "p9.omgar.ahoyhoy-03"
+      ],
+      "offer": "提供奥姆加岬地理指引、台风宫传说与海岸向导帮助。"
+    },
+    {
+      "id": "p9.person.laskilar",
+      "name": "拉斯基拉",
+      "aliases": [
+        "Laskilar"
+      ],
+      "places": [
+        "chult-2967-4819",
+        "chult-451-2779"
+      ],
+      "offer": "可用货物交换消息或搭船前往贾哈卡锚地。"
+    }
+  ]
+}
