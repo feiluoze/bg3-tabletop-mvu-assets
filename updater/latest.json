@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.8",
-  "componentsPath": "updater/releases/v1.8.1-cdn.8/components.json",
-  "componentsSha256": "c484c8bcfd226940aad68f0ddd54bba56d5446e228a4f61eb0d2c50bc7f908ae",
+  "release": "v1.8.1-cdn.9",
+  "componentsPath": "updater/releases/v1.8.1-cdn.9/components.json",
+  "componentsSha256": "d91abe5b0f3fb0ea9d76a1a0725d8521fa7929cf9524b4bb9c40ee5e763c73f2",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -264,7 +264,11 @@
     "v1.8.1-cdn.8": {
       "componentsPath": "updater/releases/v1.8.1-cdn.8/components.json",
       "componentsSha256": "c484c8bcfd226940aad68f0ddd54bba56d5446e228a4f61eb0d2c50bc7f908ae"
+    },
+    "v1.8.1-cdn.9": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.9/components.json",
+      "componentsSha256": "d91abe5b0f3fb0ea9d76a1a0725d8521fa7929cf9524b4bb9c40ee5e763c73f2"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 修复临时友方入队漏判与护栏误杀，新增状态栏临时友方一键永久转为正式同伴流程。"
+  "summary": "剑湾手札 1.8.1 · 修复悬浮冒险终端校验报错，优化蝌蚪共鸣免检定与夺心魔权威 DC 2 规则。"
 }
