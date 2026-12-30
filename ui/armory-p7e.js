@@ -235,7 +235,48 @@
   const forgeDamageTypes=['挥砍','穿刺','钝击','火焰','寒冷','闪电','雷鸣','强酸','毒素','光耀','黯蚀','死灵','心灵','力场'];
   const forgeAbilityNames=['力量','敏捷','体质','智力','感知','魅力'];
   const forgeSkillNames=['运动','体操','巧手','隐匿','潜行','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','生存','欺瞒','威吓','表演','游说','说服'];
-  function forgeDecodeBlueprint(v,request='',prior=null){
+  function flatForgePrice(item){
+ const grades={common:['普通',10],uncommon:['精良',30],rare:['稀有',60],very_rare:['珍奇',120],legendary:['传奇',220],artifact:['神器',350]};
+ const k=Object.hasOwn(grades,item.rarity)?item.rarity:'common',[label,price]=grades[k];
+ const def=item.definition||item.armoryDef||{},fx=def.effects||{},passive=[];
+ if(def.enhancement)passive.push('强化 +'+def.enhancement);
+ if(fx.extra?.length)passive.push('附伤 '+fx.extra.join('、'));
+ if(fx.fixed)for(const [name,v] of Object.entries(fx.fixed))passive.push(name+'至少 '+v);
+ const active=(def.actions||[]).map(a=>a.name+' · '+a.max+' 次 / '+a.recovery+' · '+(a.mode==='治疗'?'恢复自身 '+a.amount+' 生命':a.description||'主持裁定'));
+ return {pricingVersion:'forge-quality-1',baseCost:price,totalCost:price,suggestedRarity:k,breakdown:[{cat:'base',label:label+' · 品质一口价',cost:price}],summaryText:label+' · '+price+' 点',specialFlags:[],suggestedQuestions:[],pending:[],unrecognizedClauses:[],requiresHouseRule:false,hasUnrecognizedAbility:false,isProvisionalEstimate:false,effectClassification:{passive,active,narrative:[]}};
+}
+function forgeQuality(value,change){
+ const sel=el('select');sel.setAttribute('aria-label','装备品质与固定价格');
+ for(const k of ['common','uncommon','rare','very_rare','legendary','artifact'])sel.append(new Option(flatForgePrice({rarity:k}).summaryText,k));
+ sel.value=flatForgePrice({rarity:value}).suggestedRarity;sel.onchange=()=>change(sel.value);return sel;
+}
+function forgePowers(ed,paint){
+ const area=el('section','p7e-diff-box');ed.powers??=[];
+ function draw(){
+  area.replaceChildren();const top=el('div','p7e-row'),add=el('button','p7e-btn p7e-btn-sm','＋ 添加主动技能');
+  add.type='button';add.disabled=ed.powers.length>=5;top.append(el('strong','','主动技能'),add);area.append(top);
+  add.onclick=()=>{ed.powers.push({id:'forge-'+Date.now(),name:'主动技能 '+(ed.powers.length+1),max:1,recovery:'长休',mode:'裁定',description:''});draw();paint()};
+  ed.powers.forEach((a,i)=>{
+   const grid=el('div','p7e-grid-2');
+   function field(label,key,options,limit){
+    const c=el(options?'select':key==='description'?'textarea':'input'),f=el('label','p7e-field');
+    if(options)for(const x of options)c.append(new Option(x,x));
+    if(limit){c.type='number';c.min=1;c.max=limit}else if(!options)c.maxLength=key==='name'?60:600;
+    c.value=a[key]??(limit?1:'');c.oninput=()=>{a[key]=limit?Math.max(1,Math.min(limit,Math.trunc(+c.value)||1)):c.value;paint()};
+    if(limit)c.onchange=()=>c.value=a[key];
+    if(key==='mode')c.onchange=()=>{a.mode=c.value;if(a.mode==='治疗')a.amount??=1;draw();paint()};
+    f.append(el('span','',label),c);grid.append(f);
+   }
+   field('技能名称','name');field('结算方式','mode',['裁定','治疗','施法']);field('可用次数','max',null,20);field('恢复方式','recovery',['短休','长休','回合','无']);
+   if(a.mode==='治疗')field('自身治疗量','amount',null,100);
+   field('技能效果与范围','description');
+   const remove=el('button','p7e-btn p7e-btn-sm','移除此技能');remove.type='button';remove.onclick=()=>{ed.powers.splice(i,1);draw();paint()};
+   area.append(grid,el('small','','使用时登记次数。治疗自动恢复自身生命，其他效果按描述交给主持处理。'),remove);
+  });
+ }
+ draw();return area;
+}
+function forgeDecodeBlueprint(v,request='',prior=null){
     if(!v||typeof v!=='object'||Array.isArray(v))throw Error('模型未给出装备草稿，请重试。');
     if(v.gear&&typeof v.gear==='object')v=v.gear;
     const name=forgeText(v.name,48); if(!name)throw Error('装备草稿缺少名称，请重试。');
@@ -286,7 +327,7 @@
       }else allExtra.push(dice.toLowerCase()+' '+type);
     };
     if(v.extraDice||v.extraType)parseExtra(forgeText(v.extraDice,18),forgeText(v.extraType,12),v.extraFreq||'hit',v.extraTarget||'any');
-    for(const rows of [v.extras,fx.extra]){
+    for(const rows of [v.extras,fx.extras,fx.extra]){
      if(rows==null)continue;
      if(!Array.isArray(rows)||rows.length>12)throw Error('额外伤害列表格式无效。');
      for(const r of rows){
@@ -299,11 +340,11 @@
     }
     if(allExtra.length)effects.extra=[...new Set(allExtra)];
     // Unknown fields are preserved as explicit judge-required clauses, not silently promoted to native stats.
-    for(const [k,val] of Object.entries(fx))if(!['ac','hit','damage','initiative','movement','maxHp','save','spell','spellDC','fixed','ability','saves','skills','resistances','immunities','advantage','disadvantage','extra','manual'].includes(k)&&!['__proto__','constructor','prototype'].includes(k)){
+    for(const [k,val] of Object.entries(fx))if(!['ac','hit','damage','initiative','movement','maxHp','save','spell','spellDC','fixed','ability','saves','skills','resistances','immunities','advantage','disadvantage','extra','extras','actions','manual'].includes(k)&&!['__proto__','constructor','prototype'].includes(k)){
       manual.push('特殊设定：'+forgeText(k,36)+' '+forgeText(typeof val==='string'?val:JSON.stringify(val),180));
     }
     // All actions originate as clauses unless the host's known treatment mode can enact it.
-    if(v.actions!=null){
+    if(v.actions==null&&Array.isArray(fx.actions))v={...v,actions:fx.actions};if(v.actions!=null){
       if(!Array.isArray(v.actions)||v.actions.length>5)throw Error('主动能力列表格式无效。');
       const native=[];
       v.actions.forEach((a,i)=>{
@@ -311,7 +352,7 @@
         if(!nm)throw Error('主动能力缺少名称。');
         const rec=['短休','长休','回合','无'].includes(a.recovery)?a.recovery:'长休';
         if(a.mode==='治疗'&&Number.isInteger(a.amount)&&a.amount>=1&&a.amount<=100)native.push({id:'forge-action-'+(i+1),name:nm,description:desc,max,recovery:rec,mode:'治疗',amount:a.amount});
-        else manual.push(nm+'（'+max+'次/'+rec+'）：'+(desc||'玩家自定义效果，剧情判定'));
+        else native.push({id:'forge-action-'+(i+1),name:nm,description:desc||'按描述裁定',max,recovery:rec,mode:a.mode==='施法'?'施法':'裁定'});
       });
       if(native.length)definition.actions=native;
     }
@@ -349,9 +390,9 @@
     if(ed.narrative.trim()){const oldManual=Array.isArray(oldFx.manual)?oldFx.manual:[];manualClauses.push(...(oldManual.join('；')===ed.narrative.trim()?oldManual:[ed.narrative.trim()]));}
     if(manualClauses.length)fx.manual=[...new Set(manualClauses)];else delete fx.manual;
     if(ed.enhancement>0){if(def.dice)def.enhancement=ed.enhancement;else fx.ac=Math.max(Number(fx.ac)||0,ed.enhancement);}
-    if(prior.actions?.length)def.actions=JSON.parse(JSON.stringify(prior.actions));
+    if(ed.powers?.length)def.actions=ed.powers.map((x,i)=>({...x,name:x.name.trim()||'主动技能 '+(i+1)}));else if(!ed.powers&&prior.actions?.length)def.actions=JSON.parse(JSON.stringify(prior.actions));
     if(Object.keys(fx).length)def.effects=fx;
-    return {id:'draft_'+(ed.name||'item'),name:ed.name.trim()||'未命名自制装备',slot:t.slot,armoryCategory:t.armoryCategory,
+    return {rarity:ed.quality||'common',id:'draft_'+(ed.name||'item'),name:ed.name.trim()||'未命名自制装备',slot:t.slot,armoryCategory:t.armoryCategory,
       definition:def,rule:{...Object.fromEntries(Object.entries(source.rule||{}).filter(([k])=>!['extra','extraFreq','extraTarget','magic','bonus','dice','kind','stat','versatile','twoHanded'].includes(k)))},
       specialAbilities:JSON.parse(JSON.stringify(source.specialAbilities||[])),summary:source.summary||ed.narrative.trim()};
   }
@@ -478,7 +519,7 @@
       st.crafting=true;
       try {
         pushUndo();
-        const res = craftBlueprint(bp, equipNow, preferredSlot);
+        const q=flatForgePrice(bp);const res = craftBlueprint({...bp,cost:q.totalCost,rarity:q.suggestedRarity}, equipNow, preferredSlot);
         st.detailId = res.id;
         st.drawer = '';
         showStatus(`已制作「${res.name}」（消耗 ${res.cost} 点）并${res.slot === 'bag' ? '放入行囊' : `装备至「${res.slot}」`}。`, 'ok');
@@ -492,7 +533,7 @@
       const ed = st.editor;
       const def = srcItem.definition || srcItem.armoryDef || {};
       const rule = srcItem.rule || srcItem.armoryRule || {};
-      ed.sourceBlueprint = JSON.parse(JSON.stringify(srcItem));
+      ed.sourceBlueprint = JSON.parse(JSON.stringify(srcItem));ed.quality=srcItem.rarity||'common';ed.powers=structuredClone(def.actions||[]);
       const fx = def.effects || {};
       ed.name = isBlueprint ? srcItem.name : `${srcItem.name}（改）`;
       ed.slot = root.BG3Armory?.BASE_EQUIPMENT_TEMPLATES?.[def.family]?.slot || srcItem.slot || '武器';
@@ -656,7 +697,7 @@
       if (!st.drawer) return;
       const box = el('section', 'p7e-drawer');
       const head = el('div', 'p7e-drawer-head');
-      const titleMap = { nl: '描述需求（自动估价）', create: '自制装备与图纸库', sets: '套装保存与分享', bag: `随身行囊（${model.bag.length} 件）` };
+      const titleMap = { nl: '描述需求 · 品质定价', create: '自制装备与图纸库', sets: '套装保存与分享', bag: `随身行囊（${model.bag.length} 件）` };
       head.append(el('h4', '', titleMap[st.drawer] || ''));
       const closeBtn = el('button', 'p7e-btn p7e-btn-ghost', '收起');
       closeBtn.type = 'button';
@@ -670,7 +711,7 @@
         ta.value = st.nlText;
         ta.oninput = () => { st.nlText = ta.value; };
         const row = el('div', 'p7e-row');
-        const go = el('button', 'p7e-btn p7e-btn-primary', '解析并估价');
+        const go = el('button', 'p7e-btn p7e-btn-primary', '生成装备草稿');
         go.type = 'button';
         go.onclick = () => {
           const activeDraft = st.nlResult?.kind === 'created' ? st.nlResult.mainItem : itemMap.get(st.detailId);
@@ -679,7 +720,7 @@
           if (parsed.kind === 'compare') { st.nlResult = { kind: 'info', text: '请在右侧对比栏点选装备，系统直接显示真实属性变化，不会新建物品。' }; renderDrawer(); return; }
           if (parsed.kind === 'edit' && activeDraft) {
             const ed = A.applyFieldEdit(activeDraft, parsed);
-            const q = P ? P.priceItem(ed.updated) : null;
+            const q = P ? flatForgePrice(ed.updated) : null;
             if (st.nlResult?.kind === 'created') {
               ed.updated.cost = q?.totalCost ?? ed.updated.cost;
               ed.updated.rarity = q?.suggestedRarity || ed.updated.rarity;
@@ -731,35 +772,15 @@
             });
 
             const mainItem = mkDraft(enh, dice, parsed.extraFreq || 'hit', parsed.extraTarget || 'any');
-            const mainQuote = P ? P.priceItem(mainItem) : { totalCost: 0, breakdown: [], suggestedRarity: 'common' };
+            mainItem.rarity=st.forgeGrade||'common';
+            const actionText=st.nlText.match(/主动(?:技能|能力|效果)[：:，, ]*(.+)/u)?.[1];
+            if(actionText)mainItem.definition.actions=[{id:'forge-use',name:actionText.match(/(?:名为|叫做|「)([^」,，。]{1,15})/u)?.[1]||'装备主动技能',description:actionText.slice(0,600),mode:'裁定',max:1,recovery:/短休/u.test(actionText)?'短休':'长休'}];
+            const mainQuote = P ? flatForgePrice(mainItem) : { totalCost: 0, breakdown: [], suggestedRarity: 'common' };
             mainItem.cost = mainQuote.totalCost;
             mainItem.rarity = mainQuote.suggestedRarity;
 
             const alternatives = [];
-            if (parsed.maxBudget != null && mainQuote.totalCost > parsed.maxBudget) {
-              if (dice && (parsed.extraFreq || 'hit') === 'hit') {
-                const alt1 = mkDraft(enh, dice, 'turn', parsed.extraTarget || 'any');
-                const q1 = P.priceItem(alt1);
-                alt1.name = `${fam}${enh ? `+${enh}` : ''}（每回合1次${dLabel(dice, dmgType)}）`;
-                alt1.cost = q1.totalCost;
-                if (q1.totalCost <= parsed.maxBudget) alternatives.push({ item: alt1, quote: q1, label: '改附伤为每回合最多1次' });
-              }
-              if (enh > 0 && dice) {
-                const alt2 = mkDraft(0, dice, 'hit', parsed.extraTarget || 'any');
-                const q2 = P.priceItem(alt2);
-                alt2.name = `${fam}（无强化，每次命中${dLabel(dice, dmgType)}）`;
-                alt2.cost = q2.totalCost;
-                if (q2.totalCost <= parsed.maxBudget) alternatives.push({ item: alt2, quote: q2, label: '去掉强化，保留常驻附伤' });
-              }
-              if (enh > 0) {
-                const alt3 = mkDraft(enh, '', 'hit', 'any');
-                const q3 = P.priceItem(alt3);
-                alt3.name = `${fam} +${enh}（无额外附伤）`;
-                alt3.cost = q3.totalCost;
-                if (q3.totalCost <= parsed.maxBudget) alternatives.push({ item: alt3, quote: q3, label: '保留强化，暂不加附伤' });
-              }
-            }
-            st.nlResult = { kind: 'created', mainItem, mainQuote, maxBudget: parsed.maxBudget, alternatives, blueprintOnly: parsed.blueprintOnly };
+                        st.nlResult = { kind: 'created', mainItem, mainQuote, maxBudget: parsed.maxBudget, alternatives, blueprintOnly: parsed.blueprintOnly };
             renderDrawer();
             return;
           }
@@ -786,11 +807,11 @@
               if (!wrap.isConnected || st.drawer !== 'nl' || st.nlText.trim() !== submitted || st.nlResult !== resultBefore) return;
               if (aiItem) {
                 if (!P?.priceItem) throw Error('武库估价尚未就绪，请稍后重试。');
-                const q = P.priceItem(aiItem);
+                aiItem.rarity=st.forgeGrade||'common';const q = flatForgePrice(aiItem);
                 aiItem.cost = q.totalCost;
                 aiItem.rarity = q.suggestedRarity;
                 st.nlResult = { kind: 'created', mainItem: aiItem, mainQuote: q, maxBudget: null, alternatives: [], blueprintOnly: false, fromAi: true };
-                showStatus(`AI 已生成装备草稿「${aiItem.name}」，已由统一估价器核定 ${q.totalCost} 点。`, 'ok');
+                showStatus(`AI 已生成装备草稿「${aiItem.name}」，已由品质定价器核定 ${q.totalCost} 点。`, 'ok');
                 renderDrawer();
               }
             } catch (e) {
@@ -801,7 +822,9 @@
           };
           row.append(aiBtn);
         }
-        box.append(ta, row);
+        box.append(el('small','','自制装备只按品质扣点。强化、附伤、主动技能和描述不额外收费。'),forgeQuality(st.forgeGrade||'common',value=>{
+ st.forgeGrade=value;const r=st.nlResult;if(r?.kind==='created'){r.mainItem.rarity=value;r.mainQuote=flatForgePrice(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;}renderDrawer();
+ }),ta,row);
 
         if (st.nlResult) {
           const dBox = el('div', 'p7e-diff-box');
@@ -809,11 +832,11 @@
           if (r.kind === 'info') {
             dBox.append(el('p', '', r.text));
           } else if (r.kind === 'created') {
-            const isProv = Boolean(r.mainQuote.isProvisionalEstimate);
+            r.mainQuote=flatForgePrice(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;const isProv=false;
             const remAfter = Number.isFinite(model.remaining) ? model.remaining - r.mainQuote.totalCost : null;
             dBox.append(
               el('strong', '', `${r.mainItem.name} · ${isProv ? '暂估 ' : '估价 '}${r.mainQuote.totalCost} 点${remAfter != null ? `（制作后剩余 ${remAfter >= 0 ? remAfter + ' 点' : '超支 ' + (-remAfter) + ' 点'}）` : ''}`),
-              el('small', '', '名称、外观和背景免费。未确认的描述不扣点，也不授予能力。'),
+              el('small', '', '按品质一口价。附伤与主动技能可在手动调整里编辑。'),
             );
             for(const b of r.mainQuote.breakdown)dBox.append(el('div','p7e-diff-line',b.label+' · '+b.cost+' 点'));
             if(!Number.isInteger(r.mainQuote.breakdown.reduce((v,b)=>v+b.cost,0)))dBox.append(el('small','','合计不足 1 点的部分按 1 点计算。'));
@@ -821,7 +844,7 @@
               const btn=el('button','p7e-btn p7e-btn-sm','添加「'+m.label+'」并重新计价');
               btn.type='button';btn.onclick=()=>{
                 (r.mainItem.specialAbilities??=[]).push({id:m.id,activation:m.activation,uses:m.uses,label:m.label,resolvedClause:m.clause});
-                r.mainQuote=P.priceItem(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;r.mainItem.rarity=r.mainQuote.suggestedRarity;renderDrawer();
+                r.mainQuote=flatForgePrice(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;r.mainItem.rarity=r.mainQuote.suggestedRarity;renderDrawer();
               };dBox.append(btn);
             }
             // Exotic / unmatched base switcher (never forced into greatsword!)
@@ -842,7 +865,7 @@
                   r.mainItem.definition = {...forgeBaseDefinition(t),...(oldDef.effects?{effects:oldDef.effects}:{}),...(oldDef.actions?{actions:oldDef.actions}:{}),...(t.dice&&oldDef.enhancement?{enhancement:oldDef.enhancement}:{})};
                   if(!t.dice&&oldDef.enhancement)r.mainItem.definition.effects={...r.mainItem.definition.effects,ac:Math.max(oldDef.enhancement,r.mainItem.definition.effects?.ac||0)};
                   r.mainItem.baseInfo={matched:true,template:t};
-                  r.mainQuote = P ? P.priceItem(r.mainItem) : r.mainQuote;
+                  r.mainQuote = P ? flatForgePrice(r.mainItem) : r.mainQuote;
                   r.mainItem.cost = r.mainQuote.totalCost;
                   r.mainItem.rarity = r.mainQuote.suggestedRarity;
                   renderDrawer();
@@ -861,42 +884,8 @@
             if (r.mainQuote.requiresHouseRule) {
               dBox.append(el('span', 'p7e-warn', `包含超规格房规能力（${r.mainQuote.specialFlags.join('、')}）：已保留原案图纸，可在自由房规下使用。`));
             }
-            // Issue 1 FIX: Real one-click clarification mutates specialAbilities & reprices IMMEDIATELY!
-            if (r.mainQuote.suggestedQuestions?.length) {
-              for (const qObj of r.mainQuote.suggestedQuestions) {
-                dBox.append(el('span', 'p7e-warn', qObj.question));
-                const qRow = el('div', 'p7e-row');
-                for (const opt of qObj.options || []) {
-                  const lbl = typeof opt === 'string' ? opt : opt.label;
-                  const ob = el('button', 'p7e-btn p7e-btn-sm', lbl);
-                  ob.type = 'button';
-                  ob.onclick = () => {
-                    r.mainItem.specialAbilities = Array.isArray(r.mainItem.specialAbilities) ? [...r.mainItem.specialAbilities] : [];
-                    if (opt.mode === 'set_rest') {
-                      const ml = Array.isArray(r.mainItem.definition?.effects?.manual) ? r.mainItem.definition.effects.manual : [];
-                      r.mainItem.definition.effects.manual = ml.map(m => String(m).replace(/每次休息(?:之后|后)?/gu, opt.rest === 'short_rest' ? '每短休一次' : '每次长休一次'));
-                    } else if (opt.mode === 'clarify_ability') {
-                      r.mainItem.specialAbilities.push({ id: opt.abilityId, activation: opt.activation || 'passive', uses: opt.uses || 1, label: lbl, resolvedClause: qObj.clause });
-                    } else if (opt.mode === 'cosmetic') {
-                      r.mainItem.specialAbilities.push({ mode: 'cosmetic', label: lbl, resolvedClause: qObj.clause });
-                    } else if (opt.mode === 'house_rule') {
-                      r.mainItem.specialAbilities.push({ mode: 'house_rule', label: `${qObj.clause}（自由房规）`, resolvedClause: qObj.clause });
-                    } else if (opt.mode === 'custom_tier') {
-                      r.mainItem.specialAbilities.push({ mode: 'custom_tier', tierCost: opt.tierCost, activation: opt.activation, uses: opt.uses || 1, label: `${qObj.clause}（${lbl}）`, resolvedClause: qObj.clause });
-                    }
-                    r.mainQuote = P ? P.priceItem(r.mainItem) : r.mainQuote;
-                    r.mainItem.cost = r.mainQuote.totalCost;
-                    r.mainItem.rarity = r.mainQuote.suggestedRarity;
-                    showStatus(`已更新能力并重算价格：${r.mainQuote.totalCost} 点。`, 'ok');
-                    renderDrawer();
-                  };
-                  qRow.append(ob);
-                }
-                dBox.append(qRow);
-              }
-            }
-            if (r.maxBudget != null && r.mainQuote.totalCost > r.maxBudget) {
-              dBox.append(el('span', 'p7e-warn', `原案超过预算上限 ${r.maxBudget} 点（差 ${r.mainQuote.totalCost - r.maxBudget} 点），已保留原案，以下提供符合预算的替代方案：`));
+                        if (r.maxBudget != null && r.mainQuote.totalCost > r.maxBudget) {
+              dBox.append(el('span', 'p7e-warn', `原案超过预算上限 ${r.maxBudget} 点（差 ${r.mainQuote.totalCost - r.maxBudget} 点），已保留原案，可切换到较低品质：`));
             }
             const actRow = el('div', 'p7e-row');
             const slotOpts = candidateEquipSlots(r.mainItem);
@@ -920,7 +909,7 @@
               };
               return btn;
             };
-            const editDraft=el('button','p7e-btn p7e-btn-sm','手动调整');editDraft.type='button';editDraft.onclick=()=>loadItemIntoEditor(r.mainItem,true);
+            const editDraft=el('button','p7e-btn p7e-btn-sm','编辑附伤与主动技能');editDraft.type='button';editDraft.onclick=()=>loadItemIntoEditor(r.mainItem,true);
             actRow.append(targetSlotSel, craftEq, craftBag, editDraft, saveOne(r.mainItem, '保存图纸'));
             dBox.append(actRow);
             for (const alt of r.alternatives || []) {
@@ -931,7 +920,7 @@
           } else if (r.kind === 'edit') {
             dBox.append(el('strong', '', `修改预览：${r.curItem.name}${r.keptName ? '（保留原名）' : ''}${r.keptAppearance ? '（保留外形）' : ''}`));
             for (const c of r.changes) dBox.append(el('span', 'p7e-delta-pos', c));
-            if (r.quote) dBox.append(el('strong', '', `修改后统一估价：${r.quote.totalCost} 点（${r.quote.summaryText}）`));
+            if (r.quote) dBox.append(el('strong', '', `修改后品质定价：${r.quote.totalCost} 点（${r.quote.summaryText}）`));
             const sv = el('button', 'p7e-btn p7e-btn-primary p7e-btn-sm', '另存修改图纸');
             sv.type = 'button';
             sv.onclick = () => {
@@ -966,11 +955,11 @@
         const liveBox = el('div', 'p7e-diff-box');
         const paintLiveQuote = () => {
           const itemObj = buildEditorDraftItem(ed);
-          const q = P ? P.priceItem(itemObj) : { totalCost: 0, breakdown: [], suggestedRarity: 'common', requiresHouseRule: false, specialFlags: [] };
+          const q = P ? flatForgePrice(itemObj) : { totalCost: 0, breakdown: [], suggestedRarity: 'common', requiresHouseRule: false, specialFlags: [] };
           liveBox.replaceChildren();
           const hd = el('div', 'p7e-diff-line');
-          hd.append(el('strong', '', isFree ? `房规模式 · 参考价 ${q.totalCost} 点` : `统一估价：${q.totalCost} 点`), el('span', '', rarityLabel(q.suggestedRarity)));
-          liveBox.append(hd,el('small','','名称、外观和背景免费。未确认的描述不扣点，也不授予能力。'));
+          hd.append(el('strong', '', isFree ? `房规模式 · 参考价 ${q.totalCost} 点` : `品质定价：${q.totalCost} 点`), el('span', '', rarityLabel(q.suggestedRarity)));
+          liveBox.append(hd,el('small','','按品质一口价。附伤与主动技能可在手动调整里编辑。'));
           for(const m of q.pending||[]){
             const add=el('button','p7e-btn p7e-btn-sm','添加「'+m.label+'」并重新计价');add.type='button';
             add.onclick=()=>{ed.sourceBlueprint??={};(ed.sourceBlueprint.specialAbilities??=[]).push({id:m.id,activation:m.activation,uses:m.uses,label:m.label,resolvedClause:m.clause});paintLiveQuote();};liveBox.append(add);
@@ -1013,19 +1002,20 @@
         famSel.onchange = () => { ed.family = famSel.value; paintLiveQuote(); };
 
         const enhSel = el('select');
-        for (const e of [0, 1, 2, 3]) { const o = el('option', '', e ? `强化 +${e}（+${[0,20,55,110][e]}点）` : '无强化'); o.value = String(e); enhSel.append(o); }
+        for (const e of [0, 1, 2, 3]) { const o = el('option', '', e ? `强化 +${e}` : '无强化'); o.value = String(e); enhSel.append(o); }
         enhSel.value = String(ed.enhancement);
         enhSel.onchange = () => { ed.enhancement = Number(enhSel.value); paintLiveQuote(); };
 
         const exDiceSel = el('select');
-        for (const [v, l] of [['', '无附伤'], ['1d4', '1d4（20点基价）'], ['1d6', '1d6（28点基价）'], ['1d8', '1d8（36点基价）'], ['2d6', '2d6（56点基价）']]) {
+        for (const [v, l] of [['', '无附伤'], ['1d4', '1d4'], ['1d6', '1d6'], ['1d8', '1d8'], ['2d6', '2d6']]) {
           const o = el('option', '', l); o.value = v; exDiceSel.append(o);
         }
         exDiceSel.value = ed.extraDice;
         exDiceSel.onchange = () => { ed.extraDice = exDiceSel.value; paintLiveQuote(); };
 
+        const extraKind=el('select');for(const type of new Set([...forgeDamageTypes,ed.extraType]))extraKind.append(new Option(type,type));extraKind.value=ed.extraType;extraKind.onchange=()=>{ed.extraType=extraKind.value;paintLiveQuote()};
         const exFreqSel = el('select');
-        for (const [v, l] of [['hit', '每次命中（×1）'], ['turn', '每回合1次（×0.5）'], ['crit', '仅暴击（×0.2）']]) { const o = el('option', '', l); o.value = v; exFreqSel.append(o); }
+        for (const [v, l] of [['hit', '每次命中'], ['turn', '每回合1次'], ['crit', '仅暴击']]) { const o = el('option', '', l); o.value = v; exFreqSel.append(o); }
         exFreqSel.value = ed.extraFreq;
         exFreqSel.onchange = () => { ed.extraFreq = exFreqSel.value; paintLiveQuote(); };
 
@@ -1040,17 +1030,12 @@
         abFloorSel.value = String(ed.abilityFloor);
         abFloorSel.onchange = () => { ed.abilityFloor = Number(abFloorSel.value); paintLiveQuote(); };
 
-        g.append(mkF('名称（免费）', nameIn), mkF('槽位', slotSel), mkF('基础模板', famSel), mkF('强化等级', enhSel), mkF('额外附伤', exDiceSel), mkF('附伤频率', exFreqSel), mkF('属性保底项', abKeySel), mkF('保底数值', abFloorSel));
-        if (isFree) {
-          const mp = el('input'); mp.type = 'number'; mp.placeholder = '留空按参考价'; mp.value = ed.manualPrice;
-          mp.oninput = () => { ed.manualPrice = mp.value; };
-          g.append(mkF('自由房规手动覆盖价', mp));
-        }
-        const narrIn = el('textarea');narrIn.rows=3; narrIn.value = ed.narrative; narrIn.placeholder = '外观/铭文免费；特殊功能注明由剧情判定';
+        g.append(mkF('名称', nameIn),mkF('品质 · 一口价',forgeQuality(ed.quality||'common',v=>{ed.quality=v;paintLiveQuote()})), mkF('槽位', slotSel), mkF('基础模板', famSel), mkF('强化等级', enhSel), mkF('额外附伤', exDiceSel),mkF('附伤类型',extraKind), mkF('附伤频率', exFreqSel), mkF('属性保底项', abKeySel), mkF('保底数值', abFloorSel));
+                const narrIn = el('textarea');narrIn.rows=3; narrIn.value = ed.narrative; narrIn.placeholder = '外观/铭文免费；特殊功能注明由剧情判定';
         narrIn.oninput = () => { ed.narrative = narrIn.value; if(ed.sourceBlueprint?.definition?.effects)delete ed.sourceBlueprint.definition.effects.manual; paintLiveQuote(); };
         g.append(mkF('外观与剧情效果', narrIn));
 
-        box.append(g, liveBox);
+        box.append(g,forgePowers(ed,paintLiveQuote),liveBox);
         paintLiveQuote();
 
         const row = el('div', 'p7e-row');
@@ -1058,8 +1043,8 @@
           const nm = ed.name.trim();
           if (!nm) { showStatus('请先填写名称。', 'err'); return null; }
           const itemObj = buildEditorDraftItem(ed);
-          const q = P ? P.priceItem(itemObj) : { totalCost: 0, suggestedRarity: 'common' };
-          const finalCost = isFree && ed.manualPrice.trim() !== '' ? Math.max(0, Math.trunc(Number(ed.manualPrice))) : q.totalCost;
+          const q = P ? flatForgePrice(itemObj) : { totalCost: 0, suggestedRarity: 'common' };
+          const finalCost=q.totalCost;
           return { ...itemObj, id: 'bp_' + Date.now(), cost: finalCost, referenceCost: q.totalCost, rarity: q.suggestedRarity, pricing: q };
         };
         const btnCraftEq = el('button', 'p7e-btn p7e-btn-primary', '制作并装备');
@@ -1082,7 +1067,7 @@
           if (!raw) return;
           try {
             const bp = A.importBlueprintJson(raw);
-            const q = P ? P.priceItem(bp) : null;
+            const q = P ? flatForgePrice(bp) : null;
             if (!isFree && q) { bp.cost = q.totalCost; bp.rarity = q.suggestedRarity; }
             edit({ armoryBlueprints: [bp, ...(draft.armoryBlueprints || [])] });
             showStatus(`已导入图纸「${bp.name}」并重算标准报价。`, 'ok');
@@ -1094,7 +1079,7 @@
         const bps = draft.armoryBlueprints || [];
         for (const [idx, bp] of bps.entries()) {
           const r = el('div', 'p7e-mini-row');
-          r.append(el('span', '', `${bp.favorite ? '★ ' : ''}${bp.name} · ${bp.cost ?? 0} 点`));
+          r.append(el('span', '', `${bp.favorite ? '★ ' : ''}${bp.name} · ${flatForgePrice(bp).totalCost} 点`));
           const ops = el('div', 'p7e-row');
           const mkEq = el('button', 'p7e-btn p7e-btn-primary p7e-btn-sm', '制作并装备');
           mkEq.type = 'button'; mkEq.onclick = () => doCraftBlueprint(bp, true);

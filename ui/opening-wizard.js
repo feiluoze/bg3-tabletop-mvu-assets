@@ -3392,7 +3392,48 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
   const forgeDamageTypes=['挥砍','穿刺','钝击','火焰','寒冷','闪电','雷鸣','强酸','毒素','光耀','黯蚀','死灵','心灵','力场'];
   const forgeAbilityNames=['力量','敏捷','体质','智力','感知','魅力'];
   const forgeSkillNames=['运动','体操','巧手','隐匿','潜行','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','生存','欺瞒','威吓','表演','游说','说服'];
-  function forgeDecodeBlueprint(v,request='',prior=null){
+  function flatForgePrice(item){
+ const grades={common:['普通',10],uncommon:['精良',30],rare:['稀有',60],very_rare:['珍奇',120],legendary:['传奇',220],artifact:['神器',350]};
+ const k=Object.hasOwn(grades,item.rarity)?item.rarity:'common',[label,price]=grades[k];
+ const def=item.definition||item.armoryDef||{},fx=def.effects||{},passive=[];
+ if(def.enhancement)passive.push('强化 +'+def.enhancement);
+ if(fx.extra?.length)passive.push('附伤 '+fx.extra.join('、'));
+ if(fx.fixed)for(const [name,v] of Object.entries(fx.fixed))passive.push(name+'至少 '+v);
+ const active=(def.actions||[]).map(a=>a.name+' · '+a.max+' 次 / '+a.recovery+' · '+(a.mode==='治疗'?'恢复自身 '+a.amount+' 生命':a.description||'主持裁定'));
+ return {pricingVersion:'forge-quality-1',baseCost:price,totalCost:price,suggestedRarity:k,breakdown:[{cat:'base',label:label+' · 品质一口价',cost:price}],summaryText:label+' · '+price+' 点',specialFlags:[],suggestedQuestions:[],pending:[],unrecognizedClauses:[],requiresHouseRule:false,hasUnrecognizedAbility:false,isProvisionalEstimate:false,effectClassification:{passive,active,narrative:[]}};
+}
+function forgeQuality(value,change){
+ const sel=el('select');sel.setAttribute('aria-label','装备品质与固定价格');
+ for(const k of ['common','uncommon','rare','very_rare','legendary','artifact'])sel.append(new Option(flatForgePrice({rarity:k}).summaryText,k));
+ sel.value=flatForgePrice({rarity:value}).suggestedRarity;sel.onchange=()=>change(sel.value);return sel;
+}
+function forgePowers(ed,paint){
+ const area=el('section','p7e-diff-box');ed.powers??=[];
+ function draw(){
+  area.replaceChildren();const top=el('div','p7e-row'),add=el('button','p7e-btn p7e-btn-sm','＋ 添加主动技能');
+  add.type='button';add.disabled=ed.powers.length>=5;top.append(el('strong','','主动技能'),add);area.append(top);
+  add.onclick=()=>{ed.powers.push({id:'forge-'+Date.now(),name:'主动技能 '+(ed.powers.length+1),max:1,recovery:'长休',mode:'裁定',description:''});draw();paint()};
+  ed.powers.forEach((a,i)=>{
+   const grid=el('div','p7e-grid-2');
+   function field(label,key,options,limit){
+    const c=el(options?'select':key==='description'?'textarea':'input'),f=el('label','p7e-field');
+    if(options)for(const x of options)c.append(new Option(x,x));
+    if(limit){c.type='number';c.min=1;c.max=limit}else if(!options)c.maxLength=key==='name'?60:600;
+    c.value=a[key]??(limit?1:'');c.oninput=()=>{a[key]=limit?Math.max(1,Math.min(limit,Math.trunc(+c.value)||1)):c.value;paint()};
+    if(limit)c.onchange=()=>c.value=a[key];
+    if(key==='mode')c.onchange=()=>{a.mode=c.value;if(a.mode==='治疗')a.amount??=1;draw();paint()};
+    f.append(el('span','',label),c);grid.append(f);
+   }
+   field('技能名称','name');field('结算方式','mode',['裁定','治疗','施法']);field('可用次数','max',null,20);field('恢复方式','recovery',['短休','长休','回合','无']);
+   if(a.mode==='治疗')field('自身治疗量','amount',null,100);
+   field('技能效果与范围','description');
+   const remove=el('button','p7e-btn p7e-btn-sm','移除此技能');remove.type='button';remove.onclick=()=>{ed.powers.splice(i,1);draw();paint()};
+   area.append(grid,el('small','','使用时登记次数。治疗自动恢复自身生命，其他效果按描述交给主持处理。'),remove);
+  });
+ }
+ draw();return area;
+}
+function forgeDecodeBlueprint(v,request='',prior=null){
     if(!v||typeof v!=='object'||Array.isArray(v))throw Error('模型未给出装备草稿，请重试。');
     if(v.gear&&typeof v.gear==='object')v=v.gear;
     const name=forgeText(v.name,48); if(!name)throw Error('装备草稿缺少名称，请重试。');
@@ -3443,7 +3484,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
       }else allExtra.push(dice.toLowerCase()+' '+type);
     };
     if(v.extraDice||v.extraType)parseExtra(forgeText(v.extraDice,18),forgeText(v.extraType,12),v.extraFreq||'hit',v.extraTarget||'any');
-    for(const rows of [v.extras,fx.extra]){
+    for(const rows of [v.extras,fx.extras,fx.extra]){
      if(rows==null)continue;
      if(!Array.isArray(rows)||rows.length>12)throw Error('额外伤害列表格式无效。');
      for(const r of rows){
@@ -3456,11 +3497,11 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
     }
     if(allExtra.length)effects.extra=[...new Set(allExtra)];
     // Unknown fields are preserved as explicit judge-required clauses, not silently promoted to native stats.
-    for(const [k,val] of Object.entries(fx))if(!['ac','hit','damage','initiative','movement','maxHp','save','spell','spellDC','fixed','ability','saves','skills','resistances','immunities','advantage','disadvantage','extra','manual'].includes(k)&&!['__proto__','constructor','prototype'].includes(k)){
+    for(const [k,val] of Object.entries(fx))if(!['ac','hit','damage','initiative','movement','maxHp','save','spell','spellDC','fixed','ability','saves','skills','resistances','immunities','advantage','disadvantage','extra','extras','actions','manual'].includes(k)&&!['__proto__','constructor','prototype'].includes(k)){
       manual.push('特殊设定：'+forgeText(k,36)+' '+forgeText(typeof val==='string'?val:JSON.stringify(val),180));
     }
     // All actions originate as clauses unless the host's known treatment mode can enact it.
-    if(v.actions!=null){
+    if(v.actions==null&&Array.isArray(fx.actions))v={...v,actions:fx.actions};if(v.actions!=null){
       if(!Array.isArray(v.actions)||v.actions.length>5)throw Error('主动能力列表格式无效。');
       const native=[];
       v.actions.forEach((a,i)=>{
@@ -3468,7 +3509,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
         if(!nm)throw Error('主动能力缺少名称。');
         const rec=['短休','长休','回合','无'].includes(a.recovery)?a.recovery:'长休';
         if(a.mode==='治疗'&&Number.isInteger(a.amount)&&a.amount>=1&&a.amount<=100)native.push({id:'forge-action-'+(i+1),name:nm,description:desc,max,recovery:rec,mode:'治疗',amount:a.amount});
-        else manual.push(nm+'（'+max+'次/'+rec+'）：'+(desc||'玩家自定义效果，剧情判定'));
+        else native.push({id:'forge-action-'+(i+1),name:nm,description:desc||'按描述裁定',max,recovery:rec,mode:a.mode==='施法'?'施法':'裁定'});
       });
       if(native.length)definition.actions=native;
     }
@@ -3506,9 +3547,9 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
     if(ed.narrative.trim()){const oldManual=Array.isArray(oldFx.manual)?oldFx.manual:[];manualClauses.push(...(oldManual.join('；')===ed.narrative.trim()?oldManual:[ed.narrative.trim()]));}
     if(manualClauses.length)fx.manual=[...new Set(manualClauses)];else delete fx.manual;
     if(ed.enhancement>0){if(def.dice)def.enhancement=ed.enhancement;else fx.ac=Math.max(Number(fx.ac)||0,ed.enhancement);}
-    if(prior.actions?.length)def.actions=JSON.parse(JSON.stringify(prior.actions));
+    if(ed.powers?.length)def.actions=ed.powers.map((x,i)=>({...x,name:x.name.trim()||'主动技能 '+(i+1)}));else if(!ed.powers&&prior.actions?.length)def.actions=JSON.parse(JSON.stringify(prior.actions));
     if(Object.keys(fx).length)def.effects=fx;
-    return {id:'draft_'+(ed.name||'item'),name:ed.name.trim()||'未命名自制装备',slot:t.slot,armoryCategory:t.armoryCategory,
+    return {rarity:ed.quality||'common',id:'draft_'+(ed.name||'item'),name:ed.name.trim()||'未命名自制装备',slot:t.slot,armoryCategory:t.armoryCategory,
       definition:def,rule:{...Object.fromEntries(Object.entries(source.rule||{}).filter(([k])=>!['extra','extraFreq','extraTarget','magic','bonus','dice','kind','stat','versatile','twoHanded'].includes(k)))},
       specialAbilities:JSON.parse(JSON.stringify(source.specialAbilities||[])),summary:source.summary||ed.narrative.trim()};
   }
@@ -3635,7 +3676,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
       st.crafting=true;
       try {
         pushUndo();
-        const res = craftBlueprint(bp, equipNow, preferredSlot);
+        const q=flatForgePrice(bp);const res = craftBlueprint({...bp,cost:q.totalCost,rarity:q.suggestedRarity}, equipNow, preferredSlot);
         st.detailId = res.id;
         st.drawer = '';
         showStatus(`已制作「${res.name}」（消耗 ${res.cost} 点）并${res.slot === 'bag' ? '放入行囊' : `装备至「${res.slot}」`}。`, 'ok');
@@ -3649,7 +3690,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
       const ed = st.editor;
       const def = srcItem.definition || srcItem.armoryDef || {};
       const rule = srcItem.rule || srcItem.armoryRule || {};
-      ed.sourceBlueprint = JSON.parse(JSON.stringify(srcItem));
+      ed.sourceBlueprint = JSON.parse(JSON.stringify(srcItem));ed.quality=srcItem.rarity||'common';ed.powers=structuredClone(def.actions||[]);
       const fx = def.effects || {};
       ed.name = isBlueprint ? srcItem.name : `${srcItem.name}（改）`;
       ed.slot = root.BG3Armory?.BASE_EQUIPMENT_TEMPLATES?.[def.family]?.slot || srcItem.slot || '武器';
@@ -3813,7 +3854,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
       if (!st.drawer) return;
       const box = el('section', 'p7e-drawer');
       const head = el('div', 'p7e-drawer-head');
-      const titleMap = { nl: '描述需求（自动估价）', create: '自制装备与图纸库', sets: '套装保存与分享', bag: `随身行囊（${model.bag.length} 件）` };
+      const titleMap = { nl: '描述需求 · 品质定价', create: '自制装备与图纸库', sets: '套装保存与分享', bag: `随身行囊（${model.bag.length} 件）` };
       head.append(el('h4', '', titleMap[st.drawer] || ''));
       const closeBtn = el('button', 'p7e-btn p7e-btn-ghost', '收起');
       closeBtn.type = 'button';
@@ -3827,7 +3868,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
         ta.value = st.nlText;
         ta.oninput = () => { st.nlText = ta.value; };
         const row = el('div', 'p7e-row');
-        const go = el('button', 'p7e-btn p7e-btn-primary', '解析并估价');
+        const go = el('button', 'p7e-btn p7e-btn-primary', '生成装备草稿');
         go.type = 'button';
         go.onclick = () => {
           const activeDraft = st.nlResult?.kind === 'created' ? st.nlResult.mainItem : itemMap.get(st.detailId);
@@ -3836,7 +3877,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
           if (parsed.kind === 'compare') { st.nlResult = { kind: 'info', text: '请在右侧对比栏点选装备，系统直接显示真实属性变化，不会新建物品。' }; renderDrawer(); return; }
           if (parsed.kind === 'edit' && activeDraft) {
             const ed = A.applyFieldEdit(activeDraft, parsed);
-            const q = P ? P.priceItem(ed.updated) : null;
+            const q = P ? flatForgePrice(ed.updated) : null;
             if (st.nlResult?.kind === 'created') {
               ed.updated.cost = q?.totalCost ?? ed.updated.cost;
               ed.updated.rarity = q?.suggestedRarity || ed.updated.rarity;
@@ -3888,35 +3929,15 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
             });
 
             const mainItem = mkDraft(enh, dice, parsed.extraFreq || 'hit', parsed.extraTarget || 'any');
-            const mainQuote = P ? P.priceItem(mainItem) : { totalCost: 0, breakdown: [], suggestedRarity: 'common' };
+            mainItem.rarity=st.forgeGrade||'common';
+            const actionText=st.nlText.match(/主动(?:技能|能力|效果)[：:，, ]*(.+)/u)?.[1];
+            if(actionText)mainItem.definition.actions=[{id:'forge-use',name:actionText.match(/(?:名为|叫做|「)([^」,，。]{1,15})/u)?.[1]||'装备主动技能',description:actionText.slice(0,600),mode:'裁定',max:1,recovery:/短休/u.test(actionText)?'短休':'长休'}];
+            const mainQuote = P ? flatForgePrice(mainItem) : { totalCost: 0, breakdown: [], suggestedRarity: 'common' };
             mainItem.cost = mainQuote.totalCost;
             mainItem.rarity = mainQuote.suggestedRarity;
 
             const alternatives = [];
-            if (parsed.maxBudget != null && mainQuote.totalCost > parsed.maxBudget) {
-              if (dice && (parsed.extraFreq || 'hit') === 'hit') {
-                const alt1 = mkDraft(enh, dice, 'turn', parsed.extraTarget || 'any');
-                const q1 = P.priceItem(alt1);
-                alt1.name = `${fam}${enh ? `+${enh}` : ''}（每回合1次${dLabel(dice, dmgType)}）`;
-                alt1.cost = q1.totalCost;
-                if (q1.totalCost <= parsed.maxBudget) alternatives.push({ item: alt1, quote: q1, label: '改附伤为每回合最多1次' });
-              }
-              if (enh > 0 && dice) {
-                const alt2 = mkDraft(0, dice, 'hit', parsed.extraTarget || 'any');
-                const q2 = P.priceItem(alt2);
-                alt2.name = `${fam}（无强化，每次命中${dLabel(dice, dmgType)}）`;
-                alt2.cost = q2.totalCost;
-                if (q2.totalCost <= parsed.maxBudget) alternatives.push({ item: alt2, quote: q2, label: '去掉强化，保留常驻附伤' });
-              }
-              if (enh > 0) {
-                const alt3 = mkDraft(enh, '', 'hit', 'any');
-                const q3 = P.priceItem(alt3);
-                alt3.name = `${fam} +${enh}（无额外附伤）`;
-                alt3.cost = q3.totalCost;
-                if (q3.totalCost <= parsed.maxBudget) alternatives.push({ item: alt3, quote: q3, label: '保留强化，暂不加附伤' });
-              }
-            }
-            st.nlResult = { kind: 'created', mainItem, mainQuote, maxBudget: parsed.maxBudget, alternatives, blueprintOnly: parsed.blueprintOnly };
+                        st.nlResult = { kind: 'created', mainItem, mainQuote, maxBudget: parsed.maxBudget, alternatives, blueprintOnly: parsed.blueprintOnly };
             renderDrawer();
             return;
           }
@@ -3943,11 +3964,11 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
               if (!wrap.isConnected || st.drawer !== 'nl' || st.nlText.trim() !== submitted || st.nlResult !== resultBefore) return;
               if (aiItem) {
                 if (!P?.priceItem) throw Error('武库估价尚未就绪，请稍后重试。');
-                const q = P.priceItem(aiItem);
+                aiItem.rarity=st.forgeGrade||'common';const q = flatForgePrice(aiItem);
                 aiItem.cost = q.totalCost;
                 aiItem.rarity = q.suggestedRarity;
                 st.nlResult = { kind: 'created', mainItem: aiItem, mainQuote: q, maxBudget: null, alternatives: [], blueprintOnly: false, fromAi: true };
-                showStatus(`AI 已生成装备草稿「${aiItem.name}」，已由统一估价器核定 ${q.totalCost} 点。`, 'ok');
+                showStatus(`AI 已生成装备草稿「${aiItem.name}」，已由品质定价器核定 ${q.totalCost} 点。`, 'ok');
                 renderDrawer();
               }
             } catch (e) {
@@ -3958,7 +3979,9 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
           };
           row.append(aiBtn);
         }
-        box.append(ta, row);
+        box.append(el('small','','自制装备只按品质扣点。强化、附伤、主动技能和描述不额外收费。'),forgeQuality(st.forgeGrade||'common',value=>{
+ st.forgeGrade=value;const r=st.nlResult;if(r?.kind==='created'){r.mainItem.rarity=value;r.mainQuote=flatForgePrice(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;}renderDrawer();
+ }),ta,row);
 
         if (st.nlResult) {
           const dBox = el('div', 'p7e-diff-box');
@@ -3966,11 +3989,11 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
           if (r.kind === 'info') {
             dBox.append(el('p', '', r.text));
           } else if (r.kind === 'created') {
-            const isProv = Boolean(r.mainQuote.isProvisionalEstimate);
+            r.mainQuote=flatForgePrice(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;const isProv=false;
             const remAfter = Number.isFinite(model.remaining) ? model.remaining - r.mainQuote.totalCost : null;
             dBox.append(
               el('strong', '', `${r.mainItem.name} · ${isProv ? '暂估 ' : '估价 '}${r.mainQuote.totalCost} 点${remAfter != null ? `（制作后剩余 ${remAfter >= 0 ? remAfter + ' 点' : '超支 ' + (-remAfter) + ' 点'}）` : ''}`),
-              el('small', '', '名称、外观和背景免费。未确认的描述不扣点，也不授予能力。'),
+              el('small', '', '按品质一口价。附伤与主动技能可在手动调整里编辑。'),
             );
             for(const b of r.mainQuote.breakdown)dBox.append(el('div','p7e-diff-line',b.label+' · '+b.cost+' 点'));
             if(!Number.isInteger(r.mainQuote.breakdown.reduce((v,b)=>v+b.cost,0)))dBox.append(el('small','','合计不足 1 点的部分按 1 点计算。'));
@@ -3978,7 +4001,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
               const btn=el('button','p7e-btn p7e-btn-sm','添加「'+m.label+'」并重新计价');
               btn.type='button';btn.onclick=()=>{
                 (r.mainItem.specialAbilities??=[]).push({id:m.id,activation:m.activation,uses:m.uses,label:m.label,resolvedClause:m.clause});
-                r.mainQuote=P.priceItem(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;r.mainItem.rarity=r.mainQuote.suggestedRarity;renderDrawer();
+                r.mainQuote=flatForgePrice(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;r.mainItem.rarity=r.mainQuote.suggestedRarity;renderDrawer();
               };dBox.append(btn);
             }
             // Exotic / unmatched base switcher (never forced into greatsword!)
@@ -3999,7 +4022,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
                   r.mainItem.definition = {...forgeBaseDefinition(t),...(oldDef.effects?{effects:oldDef.effects}:{}),...(oldDef.actions?{actions:oldDef.actions}:{}),...(t.dice&&oldDef.enhancement?{enhancement:oldDef.enhancement}:{})};
                   if(!t.dice&&oldDef.enhancement)r.mainItem.definition.effects={...r.mainItem.definition.effects,ac:Math.max(oldDef.enhancement,r.mainItem.definition.effects?.ac||0)};
                   r.mainItem.baseInfo={matched:true,template:t};
-                  r.mainQuote = P ? P.priceItem(r.mainItem) : r.mainQuote;
+                  r.mainQuote = P ? flatForgePrice(r.mainItem) : r.mainQuote;
                   r.mainItem.cost = r.mainQuote.totalCost;
                   r.mainItem.rarity = r.mainQuote.suggestedRarity;
                   renderDrawer();
@@ -4018,42 +4041,8 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
             if (r.mainQuote.requiresHouseRule) {
               dBox.append(el('span', 'p7e-warn', `包含超规格房规能力（${r.mainQuote.specialFlags.join('、')}）：已保留原案图纸，可在自由房规下使用。`));
             }
-            // Issue 1 FIX: Real one-click clarification mutates specialAbilities & reprices IMMEDIATELY!
-            if (r.mainQuote.suggestedQuestions?.length) {
-              for (const qObj of r.mainQuote.suggestedQuestions) {
-                dBox.append(el('span', 'p7e-warn', qObj.question));
-                const qRow = el('div', 'p7e-row');
-                for (const opt of qObj.options || []) {
-                  const lbl = typeof opt === 'string' ? opt : opt.label;
-                  const ob = el('button', 'p7e-btn p7e-btn-sm', lbl);
-                  ob.type = 'button';
-                  ob.onclick = () => {
-                    r.mainItem.specialAbilities = Array.isArray(r.mainItem.specialAbilities) ? [...r.mainItem.specialAbilities] : [];
-                    if (opt.mode === 'set_rest') {
-                      const ml = Array.isArray(r.mainItem.definition?.effects?.manual) ? r.mainItem.definition.effects.manual : [];
-                      r.mainItem.definition.effects.manual = ml.map(m => String(m).replace(/每次休息(?:之后|后)?/gu, opt.rest === 'short_rest' ? '每短休一次' : '每次长休一次'));
-                    } else if (opt.mode === 'clarify_ability') {
-                      r.mainItem.specialAbilities.push({ id: opt.abilityId, activation: opt.activation || 'passive', uses: opt.uses || 1, label: lbl, resolvedClause: qObj.clause });
-                    } else if (opt.mode === 'cosmetic') {
-                      r.mainItem.specialAbilities.push({ mode: 'cosmetic', label: lbl, resolvedClause: qObj.clause });
-                    } else if (opt.mode === 'house_rule') {
-                      r.mainItem.specialAbilities.push({ mode: 'house_rule', label: `${qObj.clause}（自由房规）`, resolvedClause: qObj.clause });
-                    } else if (opt.mode === 'custom_tier') {
-                      r.mainItem.specialAbilities.push({ mode: 'custom_tier', tierCost: opt.tierCost, activation: opt.activation, uses: opt.uses || 1, label: `${qObj.clause}（${lbl}）`, resolvedClause: qObj.clause });
-                    }
-                    r.mainQuote = P ? P.priceItem(r.mainItem) : r.mainQuote;
-                    r.mainItem.cost = r.mainQuote.totalCost;
-                    r.mainItem.rarity = r.mainQuote.suggestedRarity;
-                    showStatus(`已更新能力并重算价格：${r.mainQuote.totalCost} 点。`, 'ok');
-                    renderDrawer();
-                  };
-                  qRow.append(ob);
-                }
-                dBox.append(qRow);
-              }
-            }
-            if (r.maxBudget != null && r.mainQuote.totalCost > r.maxBudget) {
-              dBox.append(el('span', 'p7e-warn', `原案超过预算上限 ${r.maxBudget} 点（差 ${r.mainQuote.totalCost - r.maxBudget} 点），已保留原案，以下提供符合预算的替代方案：`));
+                        if (r.maxBudget != null && r.mainQuote.totalCost > r.maxBudget) {
+              dBox.append(el('span', 'p7e-warn', `原案超过预算上限 ${r.maxBudget} 点（差 ${r.mainQuote.totalCost - r.maxBudget} 点），已保留原案，可切换到较低品质：`));
             }
             const actRow = el('div', 'p7e-row');
             const slotOpts = candidateEquipSlots(r.mainItem);
@@ -4077,7 +4066,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
               };
               return btn;
             };
-            const editDraft=el('button','p7e-btn p7e-btn-sm','手动调整');editDraft.type='button';editDraft.onclick=()=>loadItemIntoEditor(r.mainItem,true);
+            const editDraft=el('button','p7e-btn p7e-btn-sm','编辑附伤与主动技能');editDraft.type='button';editDraft.onclick=()=>loadItemIntoEditor(r.mainItem,true);
             actRow.append(targetSlotSel, craftEq, craftBag, editDraft, saveOne(r.mainItem, '保存图纸'));
             dBox.append(actRow);
             for (const alt of r.alternatives || []) {
@@ -4088,7 +4077,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
           } else if (r.kind === 'edit') {
             dBox.append(el('strong', '', `修改预览：${r.curItem.name}${r.keptName ? '（保留原名）' : ''}${r.keptAppearance ? '（保留外形）' : ''}`));
             for (const c of r.changes) dBox.append(el('span', 'p7e-delta-pos', c));
-            if (r.quote) dBox.append(el('strong', '', `修改后统一估价：${r.quote.totalCost} 点（${r.quote.summaryText}）`));
+            if (r.quote) dBox.append(el('strong', '', `修改后品质定价：${r.quote.totalCost} 点（${r.quote.summaryText}）`));
             const sv = el('button', 'p7e-btn p7e-btn-primary p7e-btn-sm', '另存修改图纸');
             sv.type = 'button';
             sv.onclick = () => {
@@ -4123,11 +4112,11 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
         const liveBox = el('div', 'p7e-diff-box');
         const paintLiveQuote = () => {
           const itemObj = buildEditorDraftItem(ed);
-          const q = P ? P.priceItem(itemObj) : { totalCost: 0, breakdown: [], suggestedRarity: 'common', requiresHouseRule: false, specialFlags: [] };
+          const q = P ? flatForgePrice(itemObj) : { totalCost: 0, breakdown: [], suggestedRarity: 'common', requiresHouseRule: false, specialFlags: [] };
           liveBox.replaceChildren();
           const hd = el('div', 'p7e-diff-line');
-          hd.append(el('strong', '', isFree ? `房规模式 · 参考价 ${q.totalCost} 点` : `统一估价：${q.totalCost} 点`), el('span', '', rarityLabel(q.suggestedRarity)));
-          liveBox.append(hd,el('small','','名称、外观和背景免费。未确认的描述不扣点，也不授予能力。'));
+          hd.append(el('strong', '', isFree ? `房规模式 · 参考价 ${q.totalCost} 点` : `品质定价：${q.totalCost} 点`), el('span', '', rarityLabel(q.suggestedRarity)));
+          liveBox.append(hd,el('small','','按品质一口价。附伤与主动技能可在手动调整里编辑。'));
           for(const m of q.pending||[]){
             const add=el('button','p7e-btn p7e-btn-sm','添加「'+m.label+'」并重新计价');add.type='button';
             add.onclick=()=>{ed.sourceBlueprint??={};(ed.sourceBlueprint.specialAbilities??=[]).push({id:m.id,activation:m.activation,uses:m.uses,label:m.label,resolvedClause:m.clause});paintLiveQuote();};liveBox.append(add);
@@ -4170,19 +4159,20 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
         famSel.onchange = () => { ed.family = famSel.value; paintLiveQuote(); };
 
         const enhSel = el('select');
-        for (const e of [0, 1, 2, 3]) { const o = el('option', '', e ? `强化 +${e}（+${[0,20,55,110][e]}点）` : '无强化'); o.value = String(e); enhSel.append(o); }
+        for (const e of [0, 1, 2, 3]) { const o = el('option', '', e ? `强化 +${e}` : '无强化'); o.value = String(e); enhSel.append(o); }
         enhSel.value = String(ed.enhancement);
         enhSel.onchange = () => { ed.enhancement = Number(enhSel.value); paintLiveQuote(); };
 
         const exDiceSel = el('select');
-        for (const [v, l] of [['', '无附伤'], ['1d4', '1d4（20点基价）'], ['1d6', '1d6（28点基价）'], ['1d8', '1d8（36点基价）'], ['2d6', '2d6（56点基价）']]) {
+        for (const [v, l] of [['', '无附伤'], ['1d4', '1d4'], ['1d6', '1d6'], ['1d8', '1d8'], ['2d6', '2d6']]) {
           const o = el('option', '', l); o.value = v; exDiceSel.append(o);
         }
         exDiceSel.value = ed.extraDice;
         exDiceSel.onchange = () => { ed.extraDice = exDiceSel.value; paintLiveQuote(); };
 
+        const extraKind=el('select');for(const type of new Set([...forgeDamageTypes,ed.extraType]))extraKind.append(new Option(type,type));extraKind.value=ed.extraType;extraKind.onchange=()=>{ed.extraType=extraKind.value;paintLiveQuote()};
         const exFreqSel = el('select');
-        for (const [v, l] of [['hit', '每次命中（×1）'], ['turn', '每回合1次（×0.5）'], ['crit', '仅暴击（×0.2）']]) { const o = el('option', '', l); o.value = v; exFreqSel.append(o); }
+        for (const [v, l] of [['hit', '每次命中'], ['turn', '每回合1次'], ['crit', '仅暴击']]) { const o = el('option', '', l); o.value = v; exFreqSel.append(o); }
         exFreqSel.value = ed.extraFreq;
         exFreqSel.onchange = () => { ed.extraFreq = exFreqSel.value; paintLiveQuote(); };
 
@@ -4197,17 +4187,12 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
         abFloorSel.value = String(ed.abilityFloor);
         abFloorSel.onchange = () => { ed.abilityFloor = Number(abFloorSel.value); paintLiveQuote(); };
 
-        g.append(mkF('名称（免费）', nameIn), mkF('槽位', slotSel), mkF('基础模板', famSel), mkF('强化等级', enhSel), mkF('额外附伤', exDiceSel), mkF('附伤频率', exFreqSel), mkF('属性保底项', abKeySel), mkF('保底数值', abFloorSel));
-        if (isFree) {
-          const mp = el('input'); mp.type = 'number'; mp.placeholder = '留空按参考价'; mp.value = ed.manualPrice;
-          mp.oninput = () => { ed.manualPrice = mp.value; };
-          g.append(mkF('自由房规手动覆盖价', mp));
-        }
-        const narrIn = el('textarea');narrIn.rows=3; narrIn.value = ed.narrative; narrIn.placeholder = '外观/铭文免费；特殊功能注明由剧情判定';
+        g.append(mkF('名称', nameIn),mkF('品质 · 一口价',forgeQuality(ed.quality||'common',v=>{ed.quality=v;paintLiveQuote()})), mkF('槽位', slotSel), mkF('基础模板', famSel), mkF('强化等级', enhSel), mkF('额外附伤', exDiceSel),mkF('附伤类型',extraKind), mkF('附伤频率', exFreqSel), mkF('属性保底项', abKeySel), mkF('保底数值', abFloorSel));
+                const narrIn = el('textarea');narrIn.rows=3; narrIn.value = ed.narrative; narrIn.placeholder = '外观/铭文免费；特殊功能注明由剧情判定';
         narrIn.oninput = () => { ed.narrative = narrIn.value; if(ed.sourceBlueprint?.definition?.effects)delete ed.sourceBlueprint.definition.effects.manual; paintLiveQuote(); };
         g.append(mkF('外观与剧情效果', narrIn));
 
-        box.append(g, liveBox);
+        box.append(g,forgePowers(ed,paintLiveQuote),liveBox);
         paintLiveQuote();
 
         const row = el('div', 'p7e-row');
@@ -4215,8 +4200,8 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
           const nm = ed.name.trim();
           if (!nm) { showStatus('请先填写名称。', 'err'); return null; }
           const itemObj = buildEditorDraftItem(ed);
-          const q = P ? P.priceItem(itemObj) : { totalCost: 0, suggestedRarity: 'common' };
-          const finalCost = isFree && ed.manualPrice.trim() !== '' ? Math.max(0, Math.trunc(Number(ed.manualPrice))) : q.totalCost;
+          const q = P ? flatForgePrice(itemObj) : { totalCost: 0, suggestedRarity: 'common' };
+          const finalCost=q.totalCost;
           return { ...itemObj, id: 'bp_' + Date.now(), cost: finalCost, referenceCost: q.totalCost, rarity: q.suggestedRarity, pricing: q };
         };
         const btnCraftEq = el('button', 'p7e-btn p7e-btn-primary', '制作并装备');
@@ -4239,7 +4224,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
           if (!raw) return;
           try {
             const bp = A.importBlueprintJson(raw);
-            const q = P ? P.priceItem(bp) : null;
+            const q = P ? flatForgePrice(bp) : null;
             if (!isFree && q) { bp.cost = q.totalCost; bp.rarity = q.suggestedRarity; }
             edit({ armoryBlueprints: [bp, ...(draft.armoryBlueprints || [])] });
             showStatus(`已导入图纸「${bp.name}」并重算标准报价。`, 'ok');
@@ -4251,7 +4236,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
         const bps = draft.armoryBlueprints || [];
         for (const [idx, bp] of bps.entries()) {
           const r = el('div', 'p7e-mini-row');
-          r.append(el('span', '', `${bp.favorite ? '★ ' : ''}${bp.name} · ${bp.cost ?? 0} 点`));
+          r.append(el('span', '', `${bp.favorite ? '★ ' : ''}${bp.name} · ${flatForgePrice(bp).totalCost} 点`));
           const ops = el('div', 'p7e-row');
           const mkEq = el('button', 'p7e-btn p7e-btn-primary p7e-btn-sm', '制作并装备');
           mkEq.type = 'button'; mkEq.onclick = () => doCraftBlueprint(bp, true);
@@ -4755,13 +4740,13 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
 
 ;(function(){if(typeof document==='undefined'||document.getElementById('bg3-p7e-armory-css'))return;const s=document.createElement('style');s.id='bg3-p7e-armory-css';s.textContent="/* 《剑湾手札》P7-E 费伦武库独立样式（严格限定 .p7e-* 作用域）\n * 沿用深墨底 + 旧黄铜细线西幻手札风格，零霓虹、零多余金框、>=44px触控热区、零横滑。\n */\n.p7e-armory {\n  --p7e-ink: #0f0f13;\n  --p7e-card: #16151b;\n  --p7e-panel: #121217;\n  --p7e-elev: #1d1b23;\n  --p7e-brass: #c9a66b;\n  --p7e-brass-hi: #ead2a0;\n  --p7e-line: rgba(201, 166, 107, 0.24);\n  --p7e-line-hi: rgba(234, 210, 160, 0.56);\n  --p7e-text: #ece4d8;\n  --p7e-muted: #a69d92;\n  --p7e-pos: #6ec480;\n  --p7e-neg: #e37b6c;\n  --p7e-warn: #e5b864;\n  --p7e-serif: \"Songti SC\", \"Noto Serif SC\", \"STSong\", Georgia, serif;\n  color: var(--p7e-text);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n  max-width: 100%;\n  box-sizing: border-box;\n  font-size: 14px;\n  line-height: 1.5;\n}\n\n.p7e-armory *, .p7e-armory *::before, .p7e-armory *::after {\n  box-sizing: border-box;\n}\n\n/* ── Atmosphere Banner ── */\n.p7e-hero {\n  position: relative;\n  border: 1px solid var(--p7e-line);\n  border-radius: 8px;\n  overflow: hidden;\n  background: linear-gradient(120deg, #16141a 0%, #201a17 100%);\n  min-height: 92px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px 14px;\n  padding: 12px 14px;\n}\n.p7e-hero-bg {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  object-position: center 35%;\n  opacity: 0.26;\n  pointer-events: none;\n}\n.p7e-hero-scrim {\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(90deg, rgba(12, 11, 15, 0.92) 0%, rgba(16, 14, 19, 0.72) 55%, rgba(12, 11, 15, 0.88) 100%);\n  pointer-events: none;\n}\n.p7e-hero-main, .p7e-hero-actions {\n  position: relative;\n  z-index: 1;\n}\n.p7e-hero-main {\n  min-width: 0;\n  flex: 1 1 220px;\n}\n.p7e-hero-kicker {\n  display: block;\n  font-size: 11px;\n  letter-spacing: 0.1em;\n  color: var(--p7e-brass);\n  margin-bottom: 2px;\n}\n.p7e-hero-title {\n  margin: 0;\n  font-family: var(--p7e-serif);\n  font-size: 1.2rem;\n  color: var(--p7e-brass-hi);\n  letter-spacing: 0.04em;\n}\n.p7e-hero-sub {\n  margin: 2px 0 0;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-hero-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n/* ── Top Utility Bar ── */\n.p7e-topbar {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  padding: 8px 10px;\n  background: var(--p7e-panel);\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n}\n.p7e-search {\n  flex: 1 1 180px;\n  min-width: 0;\n  min-height: 44px;\n  padding: 8px 12px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n}\n.p7e-search:focus {\n  outline: none;\n  border-color: var(--p7e-brass);\n  box-shadow: 0 0 0 2px rgba(201, 166, 107, 0.22);\n}\n\n.p7e-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-height: 44px;\n  padding: 8px 13px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: linear-gradient(180deg, #211f26 0%, #16151a 100%);\n  color: var(--p7e-text);\n  font: inherit;\n  font-weight: 600;\n  font-size: 13px;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: border-color 0.15s, background 0.15s;\n}\n.p7e-btn:hover:not(:disabled) {\n  border-color: var(--p7e-line-hi);\n}\n.p7e-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n.p7e-btn-primary {\n  border-color: rgba(234, 210, 160, 0.62);\n  background: linear-gradient(180deg, #4b3922 0%, #2f2314 100%);\n  color: #fff2d6;\n}\n.p7e-btn-primary:hover:not(:disabled) {\n  background: linear-gradient(180deg, #5e472a 0%, #3a2b19 100%);\n}\n.p7e-btn-ghost {\n  background: transparent;\n  border-color: transparent;\n  color: var(--p7e-muted);\n  padding-inline: 10px;\n}\n.p7e-btn-ghost:hover:not(:disabled) {\n  color: var(--p7e-brass-hi);\n  border-color: var(--p7e-line);\n}\n.p7e-btn[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.16);\n  color: var(--p7e-brass-hi);\n}\n.p7e-btn-sm {\n  min-height: 36px;\n  padding: 4px 9px;\n  font-size: 12px;\n}\n\n/* ── Shared Inline Budget Widget ── */\n.p7e-budget-widget {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  padding: 6px 10px;\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n  background: rgba(15, 14, 19, 0.9);\n  min-width: 0;\n}\n.p7e-budget-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 13px;\n  color: var(--p7e-brass-hi);\n  font-weight: 600;\n}\n.p7e-budget-pill.is-over {\n  color: var(--p7e-neg);\n}\n.p7e-budget-select {\n  min-height: 44px;\n  padding: 6px 8px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  font-size: 13px;\n  max-width: 100%;\n}\n.p7e-budget-input {\n  width: 82px;\n  min-height: 44px;\n  padding: 6px 8px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  font-size: 13px;\n  text-align: center;\n}\n.p7e-budget-err {\n  font-size: 12px;\n  color: var(--p7e-neg);\n  flex-basis: 100%;\n}\n\n/* ── Status Banner & Alert ── */\n.p7e-status {\n  margin: 0;\n  padding: 8px 12px;\n  border-radius: 5px;\n  border-left: 3px solid var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.08);\n  font-size: 13px;\n  color: var(--p7e-text);\n}\n.p7e-status.is-err {\n  border-left-color: var(--p7e-neg);\n  background: rgba(227, 123, 108, 0.1);\n  color: #f6b5ac;\n}\n.p7e-status.is-ok {\n  border-left-color: var(--p7e-pos);\n  background: rgba(110, 196, 128, 0.1);\n  color: #b7ebbf;\n}\n\n/* ── NL / Tool Drawers ── */\n.p7e-drawer {\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n  background: var(--p7e-card);\n  padding: 12px;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.p7e-drawer-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.p7e-drawer-head h4 {\n  margin: 0;\n  font-family: var(--p7e-serif);\n  color: var(--p7e-brass-hi);\n  font-size: 15px;\n}\n.p7e-textarea {\n  width: 100%;\n  min-height: 76px;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  resize: vertical;\n}\n.p7e-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  align-items: center;\n}\n.p7e-grid-2 {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n.p7e-field {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.p7e-field > span {\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-field input, .p7e-field select {\n  min-height: 44px;\n  width: 100%;\n  padding: 6px 10px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n}\n\n/* ── Desktop 3-Column Grid ── */\n.p7e-grid {\n  display: grid;\n  grid-template-columns: minmax(250px, 31%) minmax(0, 1fr) minmax(240px, 28%);\n  gap: 12px;\n  align-items: start;\n  min-width: 0;\n}\n.p7e-col {\n  background: var(--p7e-panel);\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n  padding: 10px;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.p7e-col-title {\n  margin: 0;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  font-family: var(--p7e-serif);\n  font-size: 14px;\n  color: var(--p7e-brass-hi);\n  padding-bottom: 6px;\n  border-bottom: 1px solid rgba(201, 166, 107, 0.16);\n}\n\n/* ── Left: Stats + Slots ── */\n.p7e-stats {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  gap: 8px 10px;\n  padding: 8px;\n  border-radius: 5px;\n  background: #0c0c10;\n  border: 1px solid rgba(201, 166, 107, 0.16);\n  align-items: center;\n}\n.p7e-ac-box {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  min-width: 58px;\n  padding: 6px 8px;\n  border: 1px solid var(--p7e-line);\n  border-radius: 5px;\n  background: #17161d;\n}\n.p7e-ac-box strong {\n  font-family: var(--p7e-serif);\n  font-size: 1.3rem;\n  line-height: 1.1;\n  color: var(--p7e-brass-hi);\n}\n.p7e-ac-box small {\n  font-size: 10px;\n  color: var(--p7e-muted);\n}\n.p7e-stat-meta {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 12px;\n  min-width: 0;\n}\n.p7e-attr-strip {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px 8px;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-ab-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 5px;\n}\n.p7e-ab-cell {\n  display: flex;\n  align-items: baseline;\n  justify-content: space-between;\n  gap: 4px;\n  padding: 5px 7px;\n  border-radius: 5px;\n  background: #0d0d12;\n  border: 1px solid rgba(201, 166, 107, 0.14);\n  font-size: 12px;\n}\n.p7e-ab-cell small {\n  color: var(--p7e-muted);\n  font-size: 11px;\n}\n.p7e-ab-cell strong {\n  color: var(--p7e-brass-hi);\n  font-size: 13px;\n}\n.p7e-ab-cell span {\n  color: var(--p7e-muted);\n  font-size: 11px;\n}\n\n.p7e-slot-list {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.p7e-slot-row {\n  display: flex;\n  align-items: stretch;\n  gap: 4px;\n  min-width: 0;\n}\n.p7e-slot-btn {\n  flex: 1 1 auto;\n  min-width: 0;\n  min-height: 46px;\n  display: grid;\n  grid-template-columns: 22px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 8px;\n  padding: 6px 9px;\n  border: 1px solid rgba(201, 166, 107, 0.2);\n  border-radius: 5px;\n  background: var(--p7e-card);\n  color: var(--p7e-text);\n  text-align: left;\n  cursor: pointer;\n  font: inherit;\n}\n.p7e-slot-btn:hover {\n  border-color: var(--p7e-line-hi);\n}\n.p7e-slot-btn[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass-hi);\n  background: rgba(201, 166, 107, 0.14);\n}\n.p7e-slot-icon {\n  width: 20px;\n  height: 20px;\n  stroke: var(--p7e-brass);\n  fill: none;\n  stroke-width: 1.6;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.p7e-slot-text {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n}\n.p7e-slot-label {\n  font-size: 11px;\n  color: var(--p7e-muted);\n  line-height: 1.2;\n}\n.p7e-slot-name {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--p7e-text);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.p7e-slot-name.is-empty {\n  color: rgba(166, 157, 146, 0.56);\n  font-weight: 400;\n}\n.p7e-lock-btn {\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0;\n  border: 1px solid rgba(201, 166, 107, 0.16);\n  border-radius: 5px;\n  background: transparent;\n  color: var(--p7e-muted);\n  cursor: pointer;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 14px;\n}\n.p7e-lock-btn[aria-pressed=\"true\"] {\n  color: var(--p7e-brass-hi);\n  border-color: var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.14);\n}\n.p7e-lock-btn svg {\n  width: 16px;\n  height: 16px;\n  stroke: currentColor;\n}\n.p7e-lock-btn:not([aria-pressed=\"true\"]) svg {\n  opacity: 0.52;\n}\n.p7e-detail-card details {\n  border-top: 1px solid rgba(201, 166, 107, 0.16);\n  padding-top: 6px;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-detail-card details[open] {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n}\n.p7e-detail-card summary {\n  cursor: pointer;\n  color: var(--p7e-brass);\n  min-height: 36px;\n  display: flex;\n  align-items: center;\n  font-weight: 600;\n}\n\n/* ── Center: Filters & List ── */\n.p7e-filter-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n}\n.p7e-pill {\n  min-height: 36px;\n  padding: 4px 10px;\n  border-radius: 16px;\n  border: 1px solid rgba(201, 166, 107, 0.2);\n  background: transparent;\n  color: var(--p7e-muted);\n  font: inherit;\n  font-size: 12px;\n  cursor: pointer;\n}\n.p7e-pill[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.18);\n  color: var(--p7e-brass-hi);\n}\n.p7e-filter-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  align-items: center;\n}\n.p7e-filter-row select {\n  min-height: 38px;\n  padding: 4px 8px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  font-size: 12px;\n  max-width: 100%;\n}\n.p7e-list {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  max-height: 540px;\n  overflow-y: auto;\n  padding-right: 2px;\n}\n.p7e-item-card {\n  width: 100%;\n  min-height: 54px;\n  display: grid;\n  grid-template-columns: 20px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 8px;\n  padding: 8px 10px;\n  border: 1px solid rgba(201, 166, 107, 0.16);\n  border-radius: 5px;\n  background: var(--p7e-card);\n  color: var(--p7e-text);\n  text-align: left;\n  cursor: pointer;\n  font: inherit;\n}\n.p7e-item-card:hover {\n  border-color: var(--p7e-line-hi);\n  background: var(--p7e-elev);\n}\n.p7e-item-card[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass-hi);\n  background: rgba(201, 166, 107, 0.14);\n}\n.p7e-item-body {\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.p7e-item-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n}\n.p7e-item-name {\n  font-size: 13px;\n  font-weight: 600;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.p7e-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  flex-shrink: 0;\n}\n.p7e-item-sub {\n  font-size: 11px;\n  color: var(--p7e-muted);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.p7e-item-right {\n  text-align: right;\n  font-size: 12px;\n  color: var(--p7e-brass-hi);\n  white-space: nowrap;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 2px;\n}\n.p7e-tag {\n  display: inline-block;\n  padding: 1px 6px;\n  border-radius: 3px;\n  font-size: 10px;\n  border: 1px solid rgba(201, 166, 107, 0.25);\n  color: var(--p7e-muted);\n}\n.p7e-tag-auto { color: #8ed19c; border-color: rgba(110, 196, 128, 0.35); }\n.p7e-tag-active { color: #8fbbf2; border-color: rgba(93, 156, 236, 0.35); }\n.p7e-tag-narr { color: #e5b864; border-color: rgba(229, 184, 100, 0.35); }\n\n/* ── Right: In-place Diff & Detail ── */\n.p7e-detail-card {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.p7e-diff-box {\n  border: 1px solid var(--p7e-line);\n  border-radius: 5px;\n  background: #0b0b0f;\n  padding: 9px 10px;\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n}\n.p7e-diff-line {\n  display: flex;\n  justify-content: space-between;\n  align-items: flex-start;\n  gap: 8px;\n  font-size: 12px;\n}\n.p7e-diff-line > span:first-child {\n  white-space: nowrap;\n  flex-shrink: 0;\n  color: var(--p7e-muted);\n}\n.p7e-diff-line > span:last-child {\n  text-align: right;\n  min-width: 0;\n}\n.p7e-delta-pos { color: var(--p7e-pos); font-weight: 600; }\n.p7e-delta-neg { color: var(--p7e-neg); font-weight: 600; }\n.p7e-warn {\n  font-size: 12px;\n  color: var(--p7e-warn);\n  line-height: 1.45;\n}\n.p7e-eff-list {\n  margin: 0;\n  padding-left: 16px;\n  font-size: 12px;\n  color: var(--p7e-text);\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n}\n.p7e-pager {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n\n/* ── Saved Sets & Bag ── */\n.p7e-subgrid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 12px;\n}\n.p7e-mini-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  padding: 6px 8px;\n  border-bottom: 1px solid rgba(201, 166, 107, 0.14);\n  font-size: 13px;\n}\n\n/* ── Mobile Half-Sheet & Sticky Bar ── */\n.p7e-sheet-backdrop {\n  position: fixed;\n  inset: 0;\n  background: rgba(5, 5, 8, 0.72);\n  z-index: 9000;\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n}\n.p7e-sheet {\n  width: 100%;\n  max-width: 540px;\n  max-height: 84dvh;\n  background: #141319;\n  border-top: 1px solid var(--p7e-brass);\n  border-radius: 12px 12px 0 0;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  padding-bottom: env(safe-area-inset-bottom, 0px);\n}\n.p7e-sheet-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 10px 14px;\n  border-bottom: 1px solid var(--p7e-line);\n}\n.p7e-sheet-body {\n  flex: 1 1 auto;\n  overflow-y: auto;\n  padding: 10px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.p7e-sheet-foot {\n  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));\n  border-top: 1px solid var(--p7e-line);\n  background: #100f14;\n  display: flex;\n  gap: 8px;\n}\n.p7e-sheet-foot .p7e-btn {\n  flex: 1 1 auto;\n}\n\n.p7e-mobile-tabs {\n  display: none;\n  gap: 6px;\n}\n\n@media (max-width: 900px) {\n  .p7e-grid {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .p7e-subgrid {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .p7e-mobile-tabs {\n    display: flex;\n  }\n  .p7e-mobile-tabs .p7e-btn {\n    flex: 1 1 0;\n    min-width: 0;\n    padding-inline: 6px;\n    font-size: 12px;\n  }\n  .p7e-armory[data-mtab=\"slots\"] .p7e-col-catalog,\n  .p7e-armory[data-mtab=\"slots\"] .p7e-col-detail {\n    display: none;\n  }\n  .p7e-armory[data-mtab=\"catalog\"] .p7e-col-slots {\n    display: none;\n  }\n  .p7e-armory[data-mtab=\"detail\"] .p7e-col-slots,\n  .p7e-armory[data-mtab=\"detail\"] .p7e-col-catalog {\n    display: none;\n  }\n  .p7e-hero {\n    min-height: 76px;\n    padding: 10px 12px;\n  }\n  .p7e-hero-actions {\n    width: 100%;\n  }\n  .p7e-hero-actions .p7e-btn {\n    flex: 1 1 0;\n    min-width: 0;\n    padding-inline: 6px;\n    font-size: 12px;\n  }\n  .p7e-grid-2 {\n    grid-template-columns: minmax(0, 1fr);\n  }\n}\n\n@media (max-width: 400px) {\n  .p7e-topbar {\n    padding: 6px;\n    gap: 6px;\n  }\n  .p7e-search {\n    flex: 1 1 100%;\n  }\n  .p7e-col {\n    padding: 8px;\n  }\n  .p7e-slot-btn {\n    gap: 6px;\n    padding: 6px 7px;\n  }\n  .p7e-item-card {\n    padding: 7px 8px;\n  }\n}\n\n.p7e-bp-more { display: inline-flex; align-items: center; gap: 4px; }\n.p7e-bp-more summary { list-style: none; cursor: pointer; }\n.p7e-bp-more summary::-webkit-details-marker { display: none; }\n\n.p7e-art-banner { position: relative; height: 74px; border-radius: 6px; overflow: hidden; margin-bottom: 8px; border: 1px solid rgba(201,168,106,.24); background: #14110e; }\n.p7e-art-banner img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; opacity: .88; }\n.p7e-art-cap { position: absolute; left: 10px; bottom: 6px; font-size: 11px; color: #efe3c8; background: rgba(12,10,8,.68); padding: 2px 7px; border-radius: 4px; letter-spacing: .04em; }\n@media (max-width: 600px) { .p7e-art-banner { height: 56px; } }\n\n/* Forge hotfix: accessible details dismissal; reclaim preview column when closed. */\n.p7e-armory .p7e-col-detail[hidden] { display: none !important; }\n.p7e-armory .p7e-detail-title { min-height: 44px; background: var(--p7e-panel); position: sticky; top: 0; z-index: 2; }\n.p7e-armory .p7e-detail-close { flex: 0 0 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 25px; line-height: 1; }\n@media (min-width: 901px) {\n  .p7e-armory .p7e-grid { grid-template-columns: minmax(0, 31%) minmax(0, 1fr) minmax(0, 28%); }\n  .p7e-armory .p7e-grid:has(> .p7e-col-detail[hidden]) { grid-template-columns: minmax(0, 31%) minmax(0, 1fr); }\n}\n.p7e-armory .p7e-diff-line > span:first-child { white-space: normal; overflow-wrap: anywhere; flex-shrink: 1; }\n.p7e-armory .p7e-detail-card .p7e-btn { max-width: 100%; white-space: normal; }\n";document.head.appendChild(s);})();
 
-;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets";
-/* 《剑湾手札》v1.8.1-cdn.5 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
+;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets";
+/* 《剑湾手札》v1.8.1-cdn.6 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
 (function (root) {
   'use strict';
-  const VERSION = 'v1.8.1-cdn.5-assets';
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets';
-  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.5-assets';
+  const VERSION = 'v1.8.1-cdn.6-assets';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets';
+  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.6-assets';
 
   // Share read-only static asset cache across same-version iframes via parent window when accessible
   let hostStore = null;
@@ -6190,7 +6175,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* 《剑湾手札》P7-E.1 统一装备估价引擎 (standalone, zero external deps)
- * 严格遵循 P7-E1-自定义装备估价/01-统一估价设计.md 与 03-属性保底九件试价.csv。
+ * 严格遵循 P7-E1-自定义装备估价/01-品质定价设计.md 与 03-属性保底九件试价.csv。
  * 原则：总价 = ceil(基础模板价 + 有效能力费 + 特殊机制费 + 组合费)。
  * 不受玩家剩余点数、财富、属性高低、等级、文案长度、名称华丽度或 AI 报价影响。
  */
@@ -7016,7 +7001,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
     points: null,
     isRecommended: true,
     startingGold: 35,
-    summary: '按当前角色起始等级一次性给出推荐总预算（1级80→5级130→10级230→15级340→20级520，已按 P7-E.1 统一估价与 17 职业试配定案），不与固定模式叠加；手选其他模式后不再随等级改动。',
+    summary: '按当前角色起始等级一次性给出推荐总预算（1级80→5级130→10级230→15级340→20级520，已按 P7-E.1 品质定价与 17 职业试配定案），不与固定模式叠加；手选其他模式后不再随等级改动。',
   });
 
   const ABILITY_KEYS = ['力量', '敏捷', '体质', '智力', '感知', '魅力'];
@@ -8233,7 +8218,7 @@ const api=Object.freeze({KEY,FIELDS,LOCATION,TEXT,LABELS,normalize,blank,configu
 
 /* BG3 v1.6.0 Unified 106-Scene Art Resolver & Lightbox (70 legacy + 36 V3 dual-city) */
 ;(function(root){'use strict';
-  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/";
+  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/";
   const FILES = Object.freeze({"A01":"A01-bg3-campaign.webp","A02":"A02-faerun-free-adventure.webp","A03":"A03-adventurer-camp.webp","A04":"A04-harborside-warehouse.webp","A05":"A05-corner-apothecary.webp","A06":"A06-guild-workshop.webp","A07":"A07-north-ward-townhouse.webp","A08":"A08-daggerford-riverside-inn.webp","A09":"A09-amphail-horse-ranch.webp","A10":"A10-trollskull-manor.webp","A11":"A11-noble-estate.webp","A12":"A12-wizard-tower.webp","B01":"B01-waterdeep-panorama.webp","B02":"B02-waterdeep-castle-ward.webp","B03":"B03-waterdeep-sea-ward.webp","B04":"B04-waterdeep-north-ward.webp","B05":"B05-waterdeep-trades-ward.webp","B06":"B06-waterdeep-dock-ward.webp","B07":"B07-waterdeep-south-ward.webp","B08":"B08-waterdeep-field-ward.webp","B09":"B09-waterdeep-city-of-the-dead.webp","B10":"B10-yawning-portal.webp","B11":"B11-trollskull-alley.webp","B12":"B12-blackstaff-tower.webp","B13":"B13-castle-waterdeep.webp","B14":"B14-waterdeep-market.webp","B15":"B15-waterdeep-sewers.webp","B16":"B16-undermountain-entrance.webp","C01":"C01-adventurers-guild.webp","C02":"C02-merchant-guildhall.webp","C03":"C03-knightly-order-hall.webp","C04":"C04-secret-society-hideout.webp","C05":"C05-temple-congregation-hall.webp","C06":"C06-lord-council-chamber.webp","C07":"C07-barracks-training-yard.webp","C08":"C08-castle-armory.webp","C09":"C09-noble-reception-room.webp","C10":"C10-overland-trade-caravan.webp","C11":"C11-maritime-trade-fleet.webp","C12":"C12-correspondence-journal.webp","D01":"D01-sword-coast-road.webp","D02":"D02-faerun-forest.webp","D03":"D03-mountain-pass.webp","D04":"D04-river-valley-village.webp","D05":"D05-northern-glaciers.webp","D06":"D06-underdark.webp","D07":"D07-desert-ruins.webp","D08":"D08-tropical-jungle.webp","D09":"D09-ocean-voyage.webp","D10":"D10-ancient-ruins.webp","D11":"D11-cave-dungeon.webp","D12":"D12-faerun-town-street.webp","E01":"E01-legion-muster.webp","E02":"E02-legion-march.webp","E03":"E03-command-pavilion.webp","E04":"E04-frontline-messenger.webp","E05":"E05-field-infirmary.webp","E06":"E06-triumphant-return.webp","E07":"E07-pitched-battle.webp","E08":"E08-wall-defense.webp","E09":"E09-siege-camp.webp","E10":"E10-forest-ambush.webp","E11":"E11-mountain-pass-defense.webp","E12":"E12-naval-battle.webp","E13":"E13-underdark-war.webp","E14":"E14-arcane-battlefield.webp","E15":"E15-battlefield-parley.webp","E16":"E16-castle-surrender.webp","E17":"E17-postwar-reconstruction.webp","E18":"E18-war-council.webp","NWV01":"NWV01-neverwinter-panorama.webp","NWV02":"NWV02-neverwinter-dockside.webp","NWV03":"NWV03-neverwinter-river-bridge.webp","NWV04":"NWV04-castle-never.webp","NWV05":"NWV05-protectors-wall.webp","NWV06":"NWV06-blacklake.webp","NWV07":"NWV07-beached-leviathan.webp","NWV08":"NWV08-driftwood-tavern.webp","NWV09":"NWV09-moonstone-mask.webp","NWV10":"NWV10-dannars-mechanical-marvels.webp","NWV11":"NWV11-hall-of-justice.webp","NWV12":"NWV12-neverdeath-graveyard.webp","NWV13":"NWV13-house-of-knowledge.webp","NWV14":"NWV14-neverwinter-wood.webp","NWV15":"NWV15-mount-hotenow.webp","NWV16":"NWV16-thundertree.webp","NWV17":"NWV17-helms-hold.webp","NWV18":"NWV18-phandalin.webp","BGV01":"BGV01-baldurs-gate-panorama.webp","BGV02":"BGV02-rivington.webp","BGV03":"BGV03-wyrms-crossing.webp","BGV04":"BGV04-wyrms-rock.webp","BGV05":"BGV05-basilisk-gate.webp","BGV06":"BGV06-gray-harbor.webp","BGV07":"BGV07-elfsong-tavern.webp","BGV08":"BGV08-the-wide.webp","BGV09":"BGV09-lower-city-steeps.webp","BGV10":"BGV10-sorcerous-sundries.webp","BGV11":"BGV11-ramaziths-tower.webp","BGV12":"BGV12-water-queens-house.webp","BGV13":"BGV13-seatower-of-balduran.webp","BGV14":"BGV14-baldurs-mouth.webp","BGV15":"BGV15-manorborn.webp","BGV16":"BGV16-low-lantern.webp","BGV17":"BGV17-cliffside-cemetery.webp","BGV18":"BGV18-lower-city-sewers.webp","UD01":"UD01-spider-city.webp","UD02":"UD02-narbondel.webp","UD03":"UD03-academy.webp","UD04":"UD04-bazaar.webp","UD05":"UD05-weavers.webp","UD06":"UD06-fungus-farm.webp","UD07":"UD07-iron-docks.webp","UD08":"UD08-quartz-square.webp","UD09":"UD09-darklake.webp","UD10":"UD10-neverlight.webp","UD11":"UD11-neutral-hall.webp","UD12":"UD12-quill-towers.webp","UD13":"UD13-house-baenre.webp","UD14":"UD14-old-court.webp","UD15":"UD15-courier.webp","UD16":"UD16-two-keys.webp","UD17":"UD17-moon-court.webp","UD18":"UD18-forge-throne.webp","UD19":"UD19-waycamp.webp","UD20":"UD20-outpost.webp","UD21":"UD21-archives.webp","UD22":"UD22-araj.webp","UD23":"UD23-labyrinth.webp","UD24":"UD24-twisted-canopy.webp","FA01":"FA01-armory.webp","FA02":"FA02-melee.webp","FA03":"FA03-ranged.webp","FA04":"FA04-armor.webp","FA05":"FA05-focus.webp","FA06":"FA06-wearables.webp","FA07":"FA07-jewelry.webp","FA08":"FA08-wonders.webp","FA09":"FA09-supplies.webp"});
   const NAMES = Object.freeze({"A01":"《博德之门 3》原战役","A02":"费伦自由冒险","A03":"冒险者营地","A04":"临港旧货栈","A05":"百草街角药房","A06":"行会工匠铺","A07":"北区石砌联排宅","A08":"匕首滩河畔驿栈","A09":"安菲尔青草马庄","A10":"巨魔颅骨庄园","A11":"贵族庄园","A12":"法师高塔","B01":"深水城全景","B02":"深水城·城堡区","B03":"深水城·海港区","B04":"深水城·北区","B05":"深水城·贸易区","B06":"深水城·码头区","B07":"深水城·南区","B08":"深水城·野地区","B09":"死者之城","B10":"哈欠门酒馆","B11":"巨魔颅骨巷","B12":"黑杖塔","B13":"深水堡","B14":"大市场","B15":"深水城下水道","B16":"地脉迷城入口","C01":"冒险者公会","C02":"商会大厅","C03":"骑士团厅堂","C04":"地下组织暗堂","C05":"神殿礼拜堂","C06":"领主议事厅","C07":"兵营与校场","C08":"城堡军械库","C09":"贵族会客厅","C10":"陆路商队","C11":"海上商船队","C12":"往来手札","D01":"剑湾海岸大道","D02":"费伦古林","D03":"险峻山口","D04":"河谷村落","D05":"北境冰川","D06":"幽暗地域","D07":"荒漠遗迹","D08":"热带丛林","D09":"远海航行","D10":"古代遗迹","D11":"洞穴与地牢","D12":"普通城镇街道","E01":"军团集结","E02":"军团行军","E03":"前线帅帐","E04":"前线信使","E05":"战地医护","E06":"凯旋归城","E07":"野战交锋","E08":"城墙守御","E09":"围城营地","E10":"林间伏击","E11":"隘口拒敌","E12":"海上接战","E13":"地底战事","E14":"奥术战场","E15":"战前交涉","E16":"城池受降","E17":"战后重建","E18":"军事会议","NWV01":"无冬城全景","NWV02":"无冬城·港口栈桥","NWV03":"无冬河桥景","NWV04":"无冬堡","NWV05":"护城者之墙","NWV06":"蓝湖（黑湖区）","NWV07":"搁浅的利维坦","NWV08":"浮木酒馆","NWV09":"月石面具","NWV10":"丹纳尔的机械奇迹","NWV11":"正义之厅","NWV12":"永逝墓园","NWV13":"知识之殿","NWV14":"无冬森林","NWV15":"霍特诺山","NWV16":"雷鸣之树","NWV17":"海姆之握","NWV18":"凡达林","BGV01":"博德之门全景","BGV02":"利文顿","BGV03":"飞龙关桥市","BGV04":"飞龙岩","BGV05":"石化蜥蜴门","BGV06":"灰港","BGV07":"精灵之歌酒馆","BGV08":"宽阔广场","BGV09":"下城街巷（陡坡区）","BGV10":"巫术杂货店","BGV11":"拉玛吉斯高塔","BGV12":"水之女王之家","BGV13":"巴尔德兰海塔","BGV14":"博德之口","BGV15":"上城庄园街","BGV16":"低悬灯笼","BGV17":"悬崖边公墓","BGV18":"下城地下水道","UD01":"魔索布莱城全景","UD02":"纳邦德尔街巷","UD03":"提尔·布瑞斯高台","UD04":"大集市","UD05":"平民区洗衣巷","UD06":"多尼加滕湖菌场","UD07":"格莱克斯图格熔炉港","UD08":"布灵登石城商贸广场","UD09":"斯卢布鲁多普渡口","UD10":"永光菌林温和圆环","UD11":"曼托德里斯中立交易厅","UD12":"沙玛斯羽尖塔群","UD13":"班瑞家族主宅外阶","UD14":"杜垩登家族旧址","UD15":"奎尔德流动传讯馆","UD16":"东巷双钥旧宅","UD17":"深水城舞者避风港","UD18":"冈特格瑞姆王座大厅","UD19":"北岸岩道中转营","UD20":"维尔金维尔前哨","UD21":"地底档案馆","UD22":"复仇之塔外廊","UD23":"幽暗迷宫","UD24":"异色菌林·事件后","FA01":"费伦武库总览","FA02":"近战武器","FA03":"远程武器","FA04":"护甲与盾牌","FA05":"法杖与施法媒介","FA06":"头手足与斗篷","FA07":"戒指与护符","FA08":"探索奇物","FA09":"药剂卷轴与工具"});
   const FOCALS = Object.freeze({"A01":"50% 42%","A02":"50% 45%","A03":"50% 52%","A04":"50% 50%","A05":"50% 46%","A06":"50% 48%","A07":"50% 44%","A08":"50% 48%","A09":"50% 50%","A10":"50% 42%","A11":"50% 42%","A12":"50% 35%","B01":"50% 45%","B02":"50% 44%","B03":"50% 45%","B04":"50% 44%","B05":"50% 48%","B06":"50% 48%","B07":"50% 48%","B08":"50% 50%","B09":"50% 48%","B10":"50% 45%","B11":"50% 48%","B12":"50% 35%","B13":"50% 38%","B14":"50% 48%","B15":"50% 52%","B16":"50% 48%","C01":"50% 45%","C02":"50% 45%","C03":"50% 42%","C04":"50% 48%","C05":"50% 40%","C06":"50% 42%","C07":"50% 48%","C08":"50% 48%","C09":"50% 45%","C10":"50% 48%","C11":"50% 48%","C12":"50% 50%","D01":"50% 48%","D02":"50% 48%","D03":"50% 45%","D04":"50% 48%","D05":"50% 45%","D06":"50% 48%","D07":"50% 48%","D08":"50% 48%","D09":"50% 48%","D10":"50% 45%","D11":"50% 50%","D12":"50% 48%","E01":"50% 45%","E02":"50% 48%","E03":"50% 45%","E04":"50% 45%","E05":"50% 48%","E06":"50% 44%","E07":"50% 48%","E08":"50% 42%","E09":"50% 48%","E10":"50% 48%","E11":"50% 45%","E12":"50% 48%","E13":"50% 48%","E14":"50% 45%","E15":"50% 45%","E16":"50% 42%","E17":"50% 46%","E18":"50% 44%","NWV01":"50% 44%","NWV02":"52% 48%","NWV03":"50% 46%","NWV04":"50% 40%","NWV05":"50% 45%","NWV06":"50% 46%","NWV07":"52% 44%","NWV08":"50% 45%","NWV09":"50% 44%","NWV10":"52% 48%","NWV11":"50% 42%","NWV12":"50% 48%","NWV13":"50% 42%","NWV14":"50% 48%","NWV15":"50% 40%","NWV16":"50% 44%","NWV17":"50% 44%","NWV18":"50% 48%","BGV01":"50% 45%","BGV02":"52% 48%","BGV03":"50% 45%","BGV04":"50% 42%","BGV05":"50% 45%","BGV06":"50% 46%","BGV07":"50% 45%","BGV08":"50% 46%","BGV09":"50% 48%","BGV10":"50% 46%","BGV11":"50% 36%","BGV12":"50% 44%","BGV13":"50% 42%","BGV14":"50% 46%","BGV15":"50% 44%","BGV16":"52% 48%","BGV17":"50% 46%","BGV18":"50% 50%","UD01":"50% 45%","UD02":"50% 45%","UD03":"50% 45%","UD04":"50% 45%","UD05":"50% 45%","UD06":"50% 45%","UD07":"50% 45%","UD08":"50% 45%","UD09":"50% 45%","UD10":"50% 45%","UD11":"50% 45%","UD12":"50% 45%","UD13":"50% 45%","UD14":"50% 45%","UD15":"50% 45%","UD16":"50% 45%","UD17":"50% 45%","UD18":"50% 45%","UD19":"50% 45%","UD20":"50% 45%","UD21":"50% 45%","UD22":"50% 45%","UD23":"50% 45%","UD24":"50% 45%","FA01":"50% 45%","FA02":"50% 45%","FA03":"50% 45%","FA04":"50% 45%","FA05":"50% 45%","FA06":"50% 45%","FA07":"50% 45%","FA08":"50% 45%","FA09":"50% 45%"});
@@ -8847,7 +8832,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
   ]);
 
   const WEAPON_QUAL_CATALOG = Object.freeze([
-    { id: 'heavy-dual-wield', label: '巨武双持资格（须明确授予，不随多臂/体型自动推导）', aliases: ['巨武双持', '双持重武器'] },
+    { id: 'heavy-dual-wield', label: '巨武双持资格（确认身体资料时同步启用，仍需满足力量要求）', aliases: ['巨武双持', '双持重武器'] },
     { id: 'multi-arm-wield', label: '多手持械资格（额外手可持盾或轻武器）', aliases: ['多手持械', '四手持械'] },
     { id: 'oversized-weapon', label: '超大武器持械资格', aliases: ['超大武器', '巨型武器'] },
     { id: 'natural-weapon-armed', label: '自然武器视同武装', aliases: ['自然武器视同武装'] },
@@ -24927,30 +24912,39 @@ function growthSelect(label,id,rows,value,change){
 }
 function refreshGrowthEditor(part){
  const box=document.getElementById('growth-start-panel');
- const prev=box.querySelector('.growth-row-editor'),focused=document.activeElement;
- const key=focused?.id,level=focused?.dataset?.growthLevel;
- const label=focused?.closest?.('label')?.textContent;
- const before=prev?.dataset.growthEditLevel,offset=prev?.scrollTop||0;
- const open=Array.from(prev?.querySelectorAll('details')||[],d=>d.open);
- if(part)update(part,false);
- const fragment=document.createDocumentFragment();
- renderGrowthOpening(fragment,session.draft,false);
- const fresh=fragment.firstElementChild,editor=fresh.querySelector('.growth-row-editor');
- if(prev&&editor){
-   const same=before===editor.dataset.growthEditLevel;
-   if(same)editor.querySelectorAll('details').forEach((d,i)=>{if(i<open.length)d.open=open[i]});
-   prev.dataset.growthEditLevel=editor.dataset.growthEditLevel;
-   prev.replaceChildren(...editor.childNodes);
-   editor.remove();
-   while(box.firstChild!==prev)box.firstChild.remove();
-   box.prepend(...fresh.childNodes);
-   prev.scrollTop=same?offset:0;
- }else box.replaceChildren(...fresh.childNodes);
- const next=key?document.getElementById(key):level?box.querySelector('[data-growth-level="'+level+'"]'):label?[...box.querySelectorAll('label')].find(n=>n.textContent===label)?.querySelector('input'):null;
- next?.focus({preventScroll:true});
  if(part){
-  const summary=document.getElementById('v160-traits-final-preview');
-  if(summary){const out=document.createDocumentFragment();renderFinalBuildPreview(out,session.draft,{id:'v160-traits-final-preview',heading:'最终构筑实时预览',showIncompleteBanner:true});summary.replaceWith(out)}
+   session.update({...session.draft,...part});
+   aiUpdated=aiUpdated.filter(k=>!Object.hasOwn(part,k));manual='';feedback='';el('manual').hidden=true;setText('feedback','');
+ }
+ const tmp=document.createDocumentFragment();renderGrowthOpening(tmp,session.draft,false);
+ const fresh=tmp.firstElementChild,prev=box.querySelector('.growth-row-editor'),editor=fresh.querySelector('.growth-row-editor');
+ if(!prev||!editor){box.replaceChildren(...fresh.childNodes);return}
+ const same=prev.dataset.growthEditLevel===editor.dataset.growthEditLevel;
+ const nav=box.querySelector('.growth-level-grid'),nav2=fresh.querySelector('.growth-level-grid');
+ for(const b of nav.querySelectorAll('[data-growth-level]')){
+  const n=nav2.querySelector('[data-growth-level="'+b.dataset.growthLevel+'"]');
+  b.textContent=n.textContent;b.disabled=n.disabled;b.setAttribute('aria-pressed',n.getAttribute('aria-pressed'));
+ }
+ const actions=box.querySelector('.growth-start-actions'),nextActions=fresh.querySelector('.growth-start-actions');
+ actions.nextElementSibling.replaceChildren(...nextActions.nextElementSibling.childNodes);actions.replaceWith(nextActions);
+ if(same)prev.querySelectorAll('details').forEach((x,i)=>{const n=editor.querySelectorAll('details')[i];if(n)n.open=x.open});
+ prev.dataset.growthEditLevel=editor.dataset.growthEditLevel;
+ const old=prev.firstElementChild,head=editor.firstElementChild;
+ old.textContent=head.textContent;head.remove();
+ const live=prev.querySelector('#growth-row-class'),candidate=editor.querySelector('#growth-row-class');
+ if(live&&candidate){
+  const field=live.closest('.field')||live.parentElement,freshField=candidate.closest('.field')||candidate.parentElement;
+  const value=candidate.value;live.replaceChildren(...candidate.childNodes);live.value=value;
+  freshField.remove();
+  const pending=[...editor.childNodes],oldNodes=[];for(let n=field.nextSibling;n;n=n.nextSibling)oldNodes.push(n);
+  prev.append(...pending);for(const n of oldNodes)n.remove();
+ }else prev.replaceChildren(old,...editor.childNodes);
+ if(!same)prev.scrollTop=0;
+ if(part){
+  const preview=document.getElementById('v160-traits-final-preview');
+  if(preview){const t=document.createDocumentFragment();renderFinalBuildPreview(t,session.draft,{id:preview.id,heading:'最终构筑实时预览',showIncompleteBanner:true});preview.replaceChildren(...t.firstElementChild.childNodes)}
+  renderBudget();
+  const overview=el('overview');if(overview){const h=overview.offsetHeight;if(h){overview.style.height=h+'px';overview.style.boxSizing='border-box';overview.style.overflowY='auto'}renderOverview()}
  }
 }
 function renderGrowthOpening(target,draft,targetOnly=false){
@@ -24981,17 +24975,17 @@ function renderGrowthOpening(target,draft,targetOnly=false){
  // Keep the editor manageable: list all levels as compact rows and edit exactly one legal prefix at a time.
  const maxEditable=Math.min(level,result.ok?level:result.at??2);
  if(growthEditingLevel<2||growthEditingLevel>maxEditable)growthEditingLevel=maxEditable;
- const nav=make('div');nav.className='growth-level-grid';
+ const nav=make('div');nav.className='growth-level-grid';nav.style.cssText='grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));grid-auto-rows:3.2rem;max-height:10.8rem;overflow:auto;overflow-anchor:none';
  for(let lv=2;lv<=level;lv++){const row=result.rows.find(r=>r.level===lv),label=lv+'级'+(row?' · '+row.pick.name:' · 待选');const b=button(label,()=>{growthEditingLevel=lv;growthSpellFilter='new';refreshGrowthEditor();});b.dataset.growthLevel=String(lv);b.disabled=lv>maxEditable;b.setAttribute('aria-pressed',String(lv===growthEditingLevel));nav.append(b);}
- const info=make('div');info.style.cssText='height:4.2em;overflow:auto';for(const child of [...box.children])if(child.tagName==='P')info.append(child);box.append(info,nav);
+ const info=make('div');info.style.cssText='height:4.2em;overflow:auto';for(const child of [...box.children])if(child.tagName==='P')info.append(child);box.append(info,nav);for(const b of nav.children)b.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0';
  const lv=growthEditingLevel,index=lv-2;
  const prev=lv===2?base:result.rows.find(r=>r.level===lv-1)?.after;
  if(!prev){target.append(box);return;}
- const panel=make('section');panel.className='growth-row-editor';panel.style.cssText='height:clamp(320px,55vh,560px);overflow-y:auto;scrollbar-gutter:stable;overflow-anchor:none;box-sizing:border-box';panel.dataset.growthEditLevel=String(lv);
+ const panel=make('section');panel.className='growth-row-editor';panel.style.cssText='height:'+Math.min(560,Math.max(320,Math.round(window.parent.innerHeight*.54)))+'px;contain:size layout;overflow-y:auto;scrollbar-gutter:stable;overflow-anchor:none;box-sizing:border-box';panel.dataset.growthEditLevel=String(lv);
  const raw=picks[index]??{name:''},d=BG3OpeningGrowth.detail(prev,raw,cfg),p=d.p;
  const change=delta=>{const next=picks.slice();next[index]=BG3OpeningGrowth.pick({...p,...delta});refreshGrowthEditor({growthLevelPicks:next});};
  panel.append(make('h4','总等级 '+lv+' · 职业成长分配'));
- panel.append(growthSelect('本次晋级职业','growth-row-class',[['','请选择'],...d.careers.map(c=>[c.name,c.name+(c.owned?'（已有）':'（兼职）')+(c.note?' · '+c.note:''),c.blocked])],p.name,v=>{const next=picks.slice();next[index]=BG3OpeningGrowth.pick({name:v});refreshGrowthEditor({growthLevelPicks:next});}));
+ panel.append(growthSelect('本次晋级职业','growth-row-class',[['','请选择'],...d.careers.map(c=>[c.name,c.name+(c.owned?'（已有）':'（兼职）')+(c.note?' · '+c.note:''),c.blocked])],p.name,v=>{const next=BG3OpeningGrowth.sanitize(session.draft.growthLevelPicks).slice();next[growthEditingLevel-2]=BG3OpeningGrowth.pick({name:v});refreshGrowthEditor({growthLevelPicks:next});}));
  if(d.opt){
   panel.append(make('p',p.name+' 本职 '+d.opt.level+' 级'+(d.opt.activeSubclass?' · '+d.opt.activeSubclass:'')));
   const rec=button('本级规则推荐',()=>{const next=picks.slice();next[index]=BG3OpeningGrowth.recommend(prev,p.name,cfg);refreshGrowthEditor({growthLevelPicks:next});});rec.id='growth-row-recommend';panel.append(rec);
@@ -29599,7 +29593,16 @@ function openingGearItem(draft,catalog,id,actorArg=null){
  if(stock){const row=openingGearStockRow(stock);const unique=stock.openingUnique||!Number.isFinite(stock.cost)||['story','quest','artifact'].includes(stock.rarity);
  return {...stock,id,source:'stock',cost:unique?null:stock.cost,slots:calcSlots(row),unique,unavailable:unique&&draft.budgetMode!=='free'?'仅自由房规可选（未登记开局预算价）':'',row};}
  const match=/^legacy-custom:(\d+)$/.exec(id);if(match){const i=draft.customGear?.[Number(match[1])];
-  if(i&&i.kind!=='asset'&&i.slot){const row=customOpeningInventoryRow(i);delete row.__bg3B12Wear;const priced=globalThis.BG3ArmoryPricing?.priceItem?globalThis.BG3ArmoryPricing.priceItem({slot:i.slot,armoryCategory:i.armoryCategory,name:i.name,definition:row.装备定义||i.definition||{},rule:i.rule||{},specialAbilities:i.specialAbilities||[],summary:i.summary}):null;const cost=draft.budgetMode==='free'?Number(i.cost)||0:(priced?priced.totalCost:Number(i.cost)||0);return {id,name:i.name,source:'legacy',cost,referenceCost:priced?.totalCost??cost,pricing:priced,rarity:i.rarity,summary:i.summary,slot:i.slot,armoryCategory:i.armoryCategory,definition:i.definition||row.装备定义,rule:i.rule||{},specialAbilities:i.specialAbilities||[],unique:true,slots:calcSlots(row),row};}}
+  if(i&&i.kind!=='asset'&&i.slot){const row=customOpeningInventoryRow(i);delete row.__bg3B12Wear;const priced=(i.source==='自由锻造'||i.blueprintId)?(function flatForgePrice(item){
+ const grades={common:['普通',10],uncommon:['精良',30],rare:['稀有',60],very_rare:['珍奇',120],legendary:['传奇',220],artifact:['神器',350]};
+ const k=Object.hasOwn(grades,item.rarity)?item.rarity:'common',[label,price]=grades[k];
+ const def=item.definition||item.armoryDef||{},fx=def.effects||{},passive=[];
+ if(def.enhancement)passive.push('强化 +'+def.enhancement);
+ if(fx.extra?.length)passive.push('附伤 '+fx.extra.join('、'));
+ if(fx.fixed)for(const [name,v] of Object.entries(fx.fixed))passive.push(name+'至少 '+v);
+ const active=(def.actions||[]).map(a=>a.name+' · '+a.max+' 次 / '+a.recovery+' · '+(a.mode==='治疗'?'恢复自身 '+a.amount+' 生命':a.description||'主持裁定'));
+ return {pricingVersion:'forge-quality-1',baseCost:price,totalCost:price,suggestedRarity:k,breakdown:[{cat:'base',label:label+' · 品质一口价',cost:price}],summaryText:label+' · '+price+' 点',specialFlags:[],suggestedQuestions:[],pending:[],unrecognizedClauses:[],requiresHouseRule:false,hasUnrecognizedAbility:false,isProvisionalEstimate:false,effectClassification:{passive,active,narrative:[]}};
+})(i):globalThis.BG3ArmoryPricing?.priceItem?globalThis.BG3ArmoryPricing.priceItem({slot:i.slot,armoryCategory:i.armoryCategory,name:i.name,definition:row.装备定义||i.definition||{},rule:i.rule||{},specialAbilities:i.specialAbilities||[],summary:i.summary}):null;const cost=draft.budgetMode==='free'?Number(i.cost)||0:(priced?priced.totalCost:Number(i.cost)||0);return {id,name:i.name,source:'legacy',cost,referenceCost:priced?.totalCost??cost,pricing:priced,rarity:i.rarity,summary:i.summary,slot:i.slot,armoryCategory:i.armoryCategory,definition:i.definition||row.装备定义,rule:i.rule||{},specialAbilities:i.specialAbilities||[],unique:true,slots:calcSlots(row),row};}}
  const t=L?.get(id);if(t?.kind==='gear'){const row=L.gearRow(t);const cost=Number.isInteger(draft.gearDraft?.prices?.[id])&&draft.gearDraft.prices[id]>=0&&draft.gearDraft.prices[id]<=999?draft.gearDraft.prices[id]:Number.isFinite(t.budgetCost)?t.budgetCost:null;return {id,name:t.name,source:'custom',cost,rarity:t.rarity,summary:L.description(t),slots:calcSlots(row),unique:false,unavailable:cost===null&&draft.budgetMode!=='free'?'未登记预算价，仅自由房规可选':'',row};}
  return null;
 }
@@ -31051,7 +31054,7 @@ function p7OpeningAtlasAsset(m){const u=globalThis.BG3SceneArt?.urlFor?.('A02');
 function p7OpeningAtlasArt(p){const api=globalThis.BG3SceneArt,code=P7_OPENING_ATLAS.art?.[p.id]||api?.EXACT?.[p.id];if(!code||!api?.FILES?.[code])return null;const url=api.urlFor?.(code);return url?{url,code,focal:api.focalOf?.(code)||'50% 50%'}:null;}
 function p7OpeningAtlasButton(label,fn,cls='p7oa-btn'){const b=make('button',label);b.type='button';b.className=cls;b.onclick=fn;return b;}
 function p7OpeningAtlasText(tag,txt,cls){const a=make(tag,txt);if(cls)a.className=cls;return a;}
-function p7OpeningAtlasStyles(doc=document){const id='p7-opening-atlas-style';let s=doc.getElementById(id);if(!s||s.tagName!=='STYLE'){s?.remove();s=doc.createElement('style');s.id=id;doc.head.append(s);}if(s.textContent!==P7_OPENING_ATLAS.css)s.textContent=P7_OPENING_ATLAS.css;s.dataset.bg3AtlasStyleRevision='v1.8.1-cdn.5';} function p7OpeningAtlasHost(){try{const w=window.parent;if(w!==window&&w.document?.body&&w.document?.head)return {win:w,doc:w.document};}catch{}return {win:window,doc:document};}
+function p7OpeningAtlasStyles(doc=document){const id='p7-opening-atlas-style';let s=doc.getElementById(id);if(!s||s.tagName!=='STYLE'){s?.remove();s=doc.createElement('style');s.id=id;doc.head.append(s);}if(s.textContent!==P7_OPENING_ATLAS.css)s.textContent=P7_OPENING_ATLAS.css;s.dataset.bg3AtlasStyleRevision='v1.8.1-cdn.6';} function p7OpeningAtlasHost(){try{const w=window.parent;if(w!==window&&w.document?.body&&w.document?.head)return {win:w,doc:w.document};}catch{}return {win:window,doc:document};}
 function p7OpeningAtlasEntry(box,d,c){p7OpeningAtlasStyles();
  const row=make('div');row.className='p7oa-entry';const selected=p7OpeningAtlasSelected(d);
  const copy=p7OpeningAtlasText('div',undefined,'p7oa-entry-copy');copy.append(make('strong',selected?'地图起点 · '+selected.n:'从费伦地图选择'),make('small',selected?p7OpeningAtlasRegion(selected)+' · '+(selected.en||selected.n):'浏览大陆、地区与城镇，直接选择旅程的第一站。'));
@@ -31226,7 +31229,7 @@ function bg3FaerunRenderModeGate(target,d,c){const box=make('section');box.id='f
     ]){
       const b=button('',()=>{const r=bg3FaerunSwitchMode(session.draft,id);update(r.patch);setText('feedback',r.notice);});
       b.dataset.faerunMode=id;b.setAttribute('aria-pressed',String(d.faerunModeChosen&&d.faerunMode===id));
-      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/'+art+'")';
+      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/'+art+'")';
       const pill=make('span',badge);pill.className='wd41-mode-badge';
       const ttl=make('span',title);
       b.append(pill,ttl,make('small',desc));row.append(b);
@@ -32135,8 +32138,8 @@ function renderDomainP15(target,draft){
   const known=new Set(srcs.map(x=>x.sourceKey));for(const ch of choices.filter(x=>!known.has(x.sourceKey))){const c=card('失效关联待核对',L('source_changed',1));c.append(action('unlink_orphan','仅取消失效关联',()=>{update(bg3P15Unlink(current(),ch.sourceKey))}));sect.append(c)}
   sect.append(group(action('new_template',L('quick'),()=>setTabView('quick'),{disabled:locked}),action('new_catalog',L('catalog'),()=>setTabView('catalog'),{disabled:locked}),action('new_asset',L('create'),()=>openBlank(),{disabled:locked,primary:true})));left.append(sect)
  }
- const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/';
- const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.5-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
+ const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/';
+ const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.6-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
   const matches = [
     [/哈欠门|打呵欠.*门|Yawning Portal/i, 'B10'],
     [/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i, 'A10'],
@@ -35077,7 +35080,7 @@ function renderFinalBuildPreview(target, draft, opts = {}) {
   const state = v160ResolveOpeningActor(draft, catalog);
   const panel = make('section');
   panel.className = 'v160-final-preview';
-  panel.id = opts.id || 'v160-final-preview';
+  panel.id = opts.id || 'v160-final-preview';if(panel.id==='v160-traits-final-preview')panel.style.cssText='height:19rem;overflow:auto;contain:size layout;overflow-anchor:none;scrollbar-gutter:stable;box-sizing:border-box';
   const head = make('div');
   head.className = 'v160-preview-head';
   head.append(make('h3', opts.heading || (state.isHigh ? '最终构筑实时预览' : '当前构筑实时预览')));
@@ -35308,7 +35311,7 @@ function v160ToggleHeavyQual(draft, on) {
   base.qualifications = [...nextQ];
   if (on && (base.hands === null || base.hands === undefined)) base.hands = 2;
   const nextProfile = { ...cur, base };
-  return { bodyProfiles: { ...(draft.bodyProfiles ?? {}), player: nextProfile } };
+  return { bodyProfiles: { ...(draft.bodyProfiles ?? {}), player: nextProfile },heavyDual:{...v160HeavyDualConfig(draft),enabled:on} };
 }
 
 function v160GrowthFeatMap(draft, cat = (typeof catalog !== 'undefined' ? catalog : null)) {
@@ -35932,17 +35935,26 @@ function renderOpeningGearRpg(target,draft,edit,companion,gearOwner){
         const isFree=draft.budgetMode==='free';
         if(!globalThis.BG3ArmoryPricing?.priceItem)throw Error('武库估价尚未就绪，请稍后重试。');
         if(bp.baseInfo?.needsBaseChoice)throw Error('请先确认装备基础类型。');
-        const q=globalThis.BG3ArmoryPricing.priceItem(bp);
+        const q=(function flatForgePrice(item){
+ const grades={common:['普通',10],uncommon:['精良',30],rare:['稀有',60],very_rare:['珍奇',120],legendary:['传奇',220],artifact:['神器',350]};
+ const k=Object.hasOwn(grades,item.rarity)?item.rarity:'common',[label,price]=grades[k];
+ const def=item.definition||item.armoryDef||{},fx=def.effects||{},passive=[];
+ if(def.enhancement)passive.push('强化 +'+def.enhancement);
+ if(fx.extra?.length)passive.push('附伤 '+fx.extra.join('、'));
+ if(fx.fixed)for(const [name,v] of Object.entries(fx.fixed))passive.push(name+'至少 '+v);
+ const active=(def.actions||[]).map(a=>a.name+' · '+a.max+' 次 / '+a.recovery+' · '+(a.mode==='治疗'?'恢复自身 '+a.amount+' 生命':a.description||'主持裁定'));
+ return {pricingVersion:'forge-quality-1',baseCost:price,totalCost:price,suggestedRarity:k,breakdown:[{cat:'base',label:label+' · 品质一口价',cost:price}],summaryText:label+' · '+price+' 点',specialFlags:[],suggestedQuestions:[],pending:[],unrecognizedClauses:[],requiresHouseRule:false,hasUnrecognizedAbility:false,isProvisionalEstimate:false,effectClassification:{passive,active,narrative:[]}};
+})(bp);
         if(!isFree&&q?.requiresHouseRule)throw Error('该图纸含超规格能力，标准预算模式无法直接制作，请先调整或切至自由房规。');
         
-        const finalCost=isFree&&Number.isSafeInteger(bp.cost)&&bp.cost>=0?bp.cost:q.totalCost;
+        const finalCost=q.totalCost;
         const curModel=openingGearDraft(draft,catalog);
         if(!isFree&&Number.isFinite(curModel.remaining)&&finalCost>curModel.remaining)throw Error(`剩余预算不足（还差 ${finalCost-curModel.remaining} 点）。`);
         const normSlot=bp.armoryCategory==='ranged'?'远程武器':(bp.slot==='盾牌'||bp.definition?.shieldAC)?'近战副手':(bp.slot==='武器'||bp.armoryCategory==='melee'||bp.armoryCategory==='focus_staff')?'近战武器':bp.slot==='饰品'?'特殊饰品':(bp.slot||'特殊饰品');
         const eqType=normSlot==='远程武器'?'远程武器':normSlot==='近战副手'&&(bp.slot==='盾牌'||bp.definition?.shieldAC)?'盾牌':normSlot==='护甲'?'护甲':normSlot==='近战武器'?(bp.definition?.twoHanded?'双手武器':'单手武器'):'饰品';
         const entry=JSON.parse(JSON.stringify({
           name:bp.name,slot:normSlot,equipmentType:eqType,armoryCategory:bp.armoryCategory,
-          rarity:bp.rarity||q?.suggestedRarity||'common',cost:finalCost,summary:bp.summary||'',
+          rarity:q.suggestedRarity,cost:finalCost,summary:bp.summary||'',
           definition:bp.definition||{},rule:bp.rule||{},specialAbilities:bp.specialAbilities||[],
           source:'自由锻造',blueprintId:bp.id||'',instanceId:'inst_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
         }));
@@ -37915,7 +37927,7 @@ function p7RaceDraftPanel(target,draft,person=null){const R=globalThis.BG3P7Race
 
 function bodyOpeningPanel(target,draft,person=null){const id=person?.id??'player',profile=person?.build??draft;const panel=bodyN('details');panel.className='bg3-body-panel rc1-fold';panel.id=person?'body-companion-'+person.id:'body-opening-panel';panel.open=false;panel.append(bodyN('summary','特殊体型与外貌细节'));
  const rid=bodyOpeningAncestry(draft,person);
- bodyProfileEditor(panel,bodyOpeningProfile(draft,person),{opening:true,raceId:rid,save:p=>update({bodyProfiles:{...session.draft.bodyProfiles,[id]:p}})});target.append(panel);p7RaceDraftPanel(target,draft,person);
+ bodyProfileEditor(panel,bodyOpeningProfile(draft,person),{opening:true,raceId:rid,save:p=>{const form=p.current?.form??p.base,enabled=form.qualifications?.includes("heavy-dual-wield")||false;update({bodyProfiles:{...session.draft.bodyProfiles,[id]:p},...(id==="player"&&enabled?{heavyDual:{...v160HeavyDualConfig(session.draft),enabled:true}}:{})})}});target.append(panel);p7RaceDraftPanel(target,draft,person);
 }
 function bodyOpeningApply(state,draft){const p=bodyOpeningProfile(draft);if(p)state=BG3Body.setActor(state,'player',p);for(const person of draft.customCompanions??[]){const profile=bodyOpeningProfile(draft,person);if(profile&&person.confirmed!==false&&!person.legacyParked&&person.name?.trim()&&state.同伴档案?.[person.name.trim()])state=BG3Body.setActor(state,'companion:'+person.name.trim(),profile);}
  // The actual opening already begins inside a pod. Register the adaptable structure rather than inventing inner length/width.
@@ -38499,7 +38511,7 @@ function render() {
   el('step-title').setAttribute('data-step-index', String(step + 1).padStart(2, '0') + ' / ' + catalog.steps.length);
   const target = el('step-content');
   inlineAiBars = [];
-  if (!companion) target.replaceChildren();
+  if (!companion) target.replaceChildren();const oldOverview=el('overview');if(oldOverview){oldOverview.style.removeProperty('height');oldOverview.style.removeProperty('overflow-y');oldOverview.style.removeProperty('box-sizing');}
   target.disabled = session.busy;
   if (!globalThis.__v160StepsReordered && Array.isArray(catalog?.steps)) {
     const order = ['origin','persona','character','abilities','spells','traits','gear','wealth','assets','relations','campaign','preview'];
