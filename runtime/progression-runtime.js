@@ -2620,13 +2620,13 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
 
 const __p8ProgressionCore=globalThis.BG3P8Companions;
 
-;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.10-assets";
-/* 《剑湾手札》v1.8.1-cdn.10 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
+;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.11-assets";
+/* 《剑湾手札》v1.8.1-cdn.11 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
 (function (root) {
   'use strict';
-  const VERSION = 'v1.8.1-cdn.10-assets';
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.10-assets';
-  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.10-assets';
+  const VERSION = 'v1.8.1-cdn.11-assets';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.11-assets';
+  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.11-assets';
 
   // Share read-only static asset cache across same-version iframes via parent window when accessible
   let hostStore = null;
@@ -6772,7 +6772,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
 
 /* BG3 v1.6.0 Unified 106-Scene Art Resolver & Lightbox (70 legacy + 36 V3 dual-city) */
 ;(function(root){'use strict';
-  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.10-assets/";
+  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.11-assets/";
   const FILES = Object.freeze({"A01":"A01-bg3-campaign.webp","A02":"A02-faerun-free-adventure.webp","A03":"A03-adventurer-camp.webp","A04":"A04-harborside-warehouse.webp","A05":"A05-corner-apothecary.webp","A06":"A06-guild-workshop.webp","A07":"A07-north-ward-townhouse.webp","A08":"A08-daggerford-riverside-inn.webp","A09":"A09-amphail-horse-ranch.webp","A10":"A10-trollskull-manor.webp","A11":"A11-noble-estate.webp","A12":"A12-wizard-tower.webp","B01":"B01-waterdeep-panorama.webp","B02":"B02-waterdeep-castle-ward.webp","B03":"B03-waterdeep-sea-ward.webp","B04":"B04-waterdeep-north-ward.webp","B05":"B05-waterdeep-trades-ward.webp","B06":"B06-waterdeep-dock-ward.webp","B07":"B07-waterdeep-south-ward.webp","B08":"B08-waterdeep-field-ward.webp","B09":"B09-waterdeep-city-of-the-dead.webp","B10":"B10-yawning-portal.webp","B11":"B11-trollskull-alley.webp","B12":"B12-blackstaff-tower.webp","B13":"B13-castle-waterdeep.webp","B14":"B14-waterdeep-market.webp","B15":"B15-waterdeep-sewers.webp","B16":"B16-undermountain-entrance.webp","C01":"C01-adventurers-guild.webp","C02":"C02-merchant-guildhall.webp","C03":"C03-knightly-order-hall.webp","C04":"C04-secret-society-hideout.webp","C05":"C05-temple-congregation-hall.webp","C06":"C06-lord-council-chamber.webp","C07":"C07-barracks-training-yard.webp","C08":"C08-castle-armory.webp","C09":"C09-noble-reception-room.webp","C10":"C10-overland-trade-caravan.webp","C11":"C11-maritime-trade-fleet.webp","C12":"C12-correspondence-journal.webp","D01":"D01-sword-coast-road.webp","D02":"D02-faerun-forest.webp","D03":"D03-mountain-pass.webp","D04":"D04-river-valley-village.webp","D05":"D05-northern-glaciers.webp","D06":"D06-underdark.webp","D07":"D07-desert-ruins.webp","D08":"D08-tropical-jungle.webp","D09":"D09-ocean-voyage.webp","D10":"D10-ancient-ruins.webp","D11":"D11-cave-dungeon.webp","D12":"D12-faerun-town-street.webp","E01":"E01-legion-muster.webp","E02":"E02-legion-march.webp","E03":"E03-command-pavilion.webp","E04":"E04-frontline-messenger.webp","E05":"E05-field-infirmary.webp","E06":"E06-triumphant-return.webp","E07":"E07-pitched-battle.webp","E08":"E08-wall-defense.webp","E09":"E09-siege-camp.webp","E10":"E10-forest-ambush.webp","E11":"E11-mountain-pass-defense.webp","E12":"E12-naval-battle.webp","E13":"E13-underdark-war.webp","E14":"E14-arcane-battlefield.webp","E15":"E15-battlefield-parley.webp","E16":"E16-castle-surrender.webp","E17":"E17-postwar-reconstruction.webp","E18":"E18-war-council.webp","NWV01":"NWV01-neverwinter-panorama.webp","NWV02":"NWV02-neverwinter-dockside.webp","NWV03":"NWV03-neverwinter-river-bridge.webp","NWV04":"NWV04-castle-never.webp","NWV05":"NWV05-protectors-wall.webp","NWV06":"NWV06-blacklake.webp","NWV07":"NWV07-beached-leviathan.webp","NWV08":"NWV08-driftwood-tavern.webp","NWV09":"NWV09-moonstone-mask.webp","NWV10":"NWV10-dannars-mechanical-marvels.webp","NWV11":"NWV11-hall-of-justice.webp","NWV12":"NWV12-neverdeath-graveyard.webp","NWV13":"NWV13-house-of-knowledge.webp","NWV14":"NWV14-neverwinter-wood.webp","NWV15":"NWV15-mount-hotenow.webp","NWV16":"NWV16-thundertree.webp","NWV17":"NWV17-helms-hold.webp","NWV18":"NWV18-phandalin.webp","BGV01":"BGV01-baldurs-gate-panorama.webp","BGV02":"BGV02-rivington.webp","BGV03":"BGV03-wyrms-crossing.webp","BGV04":"BGV04-wyrms-rock.webp","BGV05":"BGV05-basilisk-gate.webp","BGV06":"BGV06-gray-harbor.webp","BGV07":"BGV07-elfsong-tavern.webp","BGV08":"BGV08-the-wide.webp","BGV09":"BGV09-lower-city-steeps.webp","BGV10":"BGV10-sorcerous-sundries.webp","BGV11":"BGV11-ramaziths-tower.webp","BGV12":"BGV12-water-queens-house.webp","BGV13":"BGV13-seatower-of-balduran.webp","BGV14":"BGV14-baldurs-mouth.webp","BGV15":"BGV15-manorborn.webp","BGV16":"BGV16-low-lantern.webp","BGV17":"BGV17-cliffside-cemetery.webp","BGV18":"BGV18-lower-city-sewers.webp","UD01":"UD01-spider-city.webp","UD02":"UD02-narbondel.webp","UD03":"UD03-academy.webp","UD04":"UD04-bazaar.webp","UD05":"UD05-weavers.webp","UD06":"UD06-fungus-farm.webp","UD07":"UD07-iron-docks.webp","UD08":"UD08-quartz-square.webp","UD09":"UD09-darklake.webp","UD10":"UD10-neverlight.webp","UD11":"UD11-neutral-hall.webp","UD12":"UD12-quill-towers.webp","UD13":"UD13-house-baenre.webp","UD14":"UD14-old-court.webp","UD15":"UD15-courier.webp","UD16":"UD16-two-keys.webp","UD17":"UD17-moon-court.webp","UD18":"UD18-forge-throne.webp","UD19":"UD19-waycamp.webp","UD20":"UD20-outpost.webp","UD21":"UD21-archives.webp","UD22":"UD22-araj.webp","UD23":"UD23-labyrinth.webp","UD24":"UD24-twisted-canopy.webp","FA01":"FA01-armory.webp","FA02":"FA02-melee.webp","FA03":"FA03-ranged.webp","FA04":"FA04-armor.webp","FA05":"FA05-focus.webp","FA06":"FA06-wearables.webp","FA07":"FA07-jewelry.webp","FA08":"FA08-wonders.webp","FA09":"FA09-supplies.webp"});
   const NAMES = Object.freeze({"A01":"《博德之门 3》原战役","A02":"费伦自由冒险","A03":"冒险者营地","A04":"临港旧货栈","A05":"百草街角药房","A06":"行会工匠铺","A07":"北区石砌联排宅","A08":"匕首滩河畔驿栈","A09":"安菲尔青草马庄","A10":"巨魔颅骨庄园","A11":"贵族庄园","A12":"法师高塔","B01":"深水城全景","B02":"深水城·城堡区","B03":"深水城·海港区","B04":"深水城·北区","B05":"深水城·贸易区","B06":"深水城·码头区","B07":"深水城·南区","B08":"深水城·野地区","B09":"死者之城","B10":"哈欠门酒馆","B11":"巨魔颅骨巷","B12":"黑杖塔","B13":"深水堡","B14":"大市场","B15":"深水城下水道","B16":"地脉迷城入口","C01":"冒险者公会","C02":"商会大厅","C03":"骑士团厅堂","C04":"地下组织暗堂","C05":"神殿礼拜堂","C06":"领主议事厅","C07":"兵营与校场","C08":"城堡军械库","C09":"贵族会客厅","C10":"陆路商队","C11":"海上商船队","C12":"往来手札","D01":"剑湾海岸大道","D02":"费伦古林","D03":"险峻山口","D04":"河谷村落","D05":"北境冰川","D06":"幽暗地域","D07":"荒漠遗迹","D08":"热带丛林","D09":"远海航行","D10":"古代遗迹","D11":"洞穴与地牢","D12":"普通城镇街道","E01":"军团集结","E02":"军团行军","E03":"前线帅帐","E04":"前线信使","E05":"战地医护","E06":"凯旋归城","E07":"野战交锋","E08":"城墙守御","E09":"围城营地","E10":"林间伏击","E11":"隘口拒敌","E12":"海上接战","E13":"地底战事","E14":"奥术战场","E15":"战前交涉","E16":"城池受降","E17":"战后重建","E18":"军事会议","NWV01":"无冬城全景","NWV02":"无冬城·港口栈桥","NWV03":"无冬河桥景","NWV04":"无冬堡","NWV05":"护城者之墙","NWV06":"蓝湖（黑湖区）","NWV07":"搁浅的利维坦","NWV08":"浮木酒馆","NWV09":"月石面具","NWV10":"丹纳尔的机械奇迹","NWV11":"正义之厅","NWV12":"永逝墓园","NWV13":"知识之殿","NWV14":"无冬森林","NWV15":"霍特诺山","NWV16":"雷鸣之树","NWV17":"海姆之握","NWV18":"凡达林","BGV01":"博德之门全景","BGV02":"利文顿","BGV03":"飞龙关桥市","BGV04":"飞龙岩","BGV05":"石化蜥蜴门","BGV06":"灰港","BGV07":"精灵之歌酒馆","BGV08":"宽阔广场","BGV09":"下城街巷（陡坡区）","BGV10":"巫术杂货店","BGV11":"拉玛吉斯高塔","BGV12":"水之女王之家","BGV13":"巴尔德兰海塔","BGV14":"博德之口","BGV15":"上城庄园街","BGV16":"低悬灯笼","BGV17":"悬崖边公墓","BGV18":"下城地下水道","UD01":"魔索布莱城全景","UD02":"纳邦德尔街巷","UD03":"提尔·布瑞斯高台","UD04":"大集市","UD05":"平民区洗衣巷","UD06":"多尼加滕湖菌场","UD07":"格莱克斯图格熔炉港","UD08":"布灵登石城商贸广场","UD09":"斯卢布鲁多普渡口","UD10":"永光菌林温和圆环","UD11":"曼托德里斯中立交易厅","UD12":"沙玛斯羽尖塔群","UD13":"班瑞家族主宅外阶","UD14":"杜垩登家族旧址","UD15":"奎尔德流动传讯馆","UD16":"东巷双钥旧宅","UD17":"深水城舞者避风港","UD18":"冈特格瑞姆王座大厅","UD19":"北岸岩道中转营","UD20":"维尔金维尔前哨","UD21":"地底档案馆","UD22":"复仇之塔外廊","UD23":"幽暗迷宫","UD24":"异色菌林·事件后","FA01":"费伦武库总览","FA02":"近战武器","FA03":"远程武器","FA04":"护甲与盾牌","FA05":"法杖与施法媒介","FA06":"头手足与斗篷","FA07":"戒指与护符","FA08":"探索奇物","FA09":"药剂卷轴与工具"});
   const FOCALS = Object.freeze({"A01":"50% 42%","A02":"50% 45%","A03":"50% 52%","A04":"50% 50%","A05":"50% 46%","A06":"50% 48%","A07":"50% 44%","A08":"50% 48%","A09":"50% 50%","A10":"50% 42%","A11":"50% 42%","A12":"50% 35%","B01":"50% 45%","B02":"50% 44%","B03":"50% 45%","B04":"50% 44%","B05":"50% 48%","B06":"50% 48%","B07":"50% 48%","B08":"50% 50%","B09":"50% 48%","B10":"50% 45%","B11":"50% 48%","B12":"50% 35%","B13":"50% 38%","B14":"50% 48%","B15":"50% 52%","B16":"50% 48%","C01":"50% 45%","C02":"50% 45%","C03":"50% 42%","C04":"50% 48%","C05":"50% 40%","C06":"50% 42%","C07":"50% 48%","C08":"50% 48%","C09":"50% 45%","C10":"50% 48%","C11":"50% 48%","C12":"50% 50%","D01":"50% 48%","D02":"50% 48%","D03":"50% 45%","D04":"50% 48%","D05":"50% 45%","D06":"50% 48%","D07":"50% 48%","D08":"50% 48%","D09":"50% 48%","D10":"50% 45%","D11":"50% 50%","D12":"50% 48%","E01":"50% 45%","E02":"50% 48%","E03":"50% 45%","E04":"50% 45%","E05":"50% 48%","E06":"50% 44%","E07":"50% 48%","E08":"50% 42%","E09":"50% 48%","E10":"50% 48%","E11":"50% 45%","E12":"50% 48%","E13":"50% 48%","E14":"50% 45%","E15":"50% 45%","E16":"50% 42%","E17":"50% 46%","E18":"50% 44%","NWV01":"50% 44%","NWV02":"52% 48%","NWV03":"50% 46%","NWV04":"50% 40%","NWV05":"50% 45%","NWV06":"50% 46%","NWV07":"52% 44%","NWV08":"50% 45%","NWV09":"50% 44%","NWV10":"52% 48%","NWV11":"50% 42%","NWV12":"50% 48%","NWV13":"50% 42%","NWV14":"50% 48%","NWV15":"50% 40%","NWV16":"50% 44%","NWV17":"50% 44%","NWV18":"50% 48%","BGV01":"50% 45%","BGV02":"52% 48%","BGV03":"50% 45%","BGV04":"50% 42%","BGV05":"50% 45%","BGV06":"50% 46%","BGV07":"50% 45%","BGV08":"50% 46%","BGV09":"50% 48%","BGV10":"50% 46%","BGV11":"50% 36%","BGV12":"50% 44%","BGV13":"50% 42%","BGV14":"50% 46%","BGV15":"50% 44%","BGV16":"52% 48%","BGV17":"50% 46%","BGV18":"50% 50%","UD01":"50% 45%","UD02":"50% 45%","UD03":"50% 45%","UD04":"50% 45%","UD05":"50% 45%","UD06":"50% 45%","UD07":"50% 45%","UD08":"50% 45%","UD09":"50% 45%","UD10":"50% 45%","UD11":"50% 45%","UD12":"50% 45%","UD13":"50% 45%","UD14":"50% 45%","UD15":"50% 45%","UD16":"50% 45%","UD17":"50% 45%","UD18":"50% 45%","UD19":"50% 45%","UD20":"50% 45%","UD21":"50% 45%","UD22":"50% 45%","UD23":"50% 45%","UD24":"50% 45%","FA01":"50% 45%","FA02":"50% 45%","FA03":"50% 45%","FA04":"50% 45%","FA05":"50% 45%","FA06":"50% 45%","FA07":"50% 45%","FA08":"50% 45%","FA09":"50% 45%"});
@@ -35511,7 +35511,189 @@ function reconcileTemporaryAllies(state,before,reply,message='') {
   return {...state,临时友方:allies,当前遭遇:{...encounter,参战单位:units}};
 }
 
-const temporaryAllyUpdateRule = '【临时友方】正文明确同行、随行或被主角保下带走才记，仅提及或拒绝不算。/冒险事件 {"类型":"临时友方","事件":"ally_1","姓名":"角色名","状态":"随行","备注":"简注","依据":"<直摘本轮正文原句，严禁照抄示例>"}。编号唯一；据实记离队,死亡,失散,重逢归队。不占正式名额；若剧情中正式长期入队，可由玩家在状态栏「队伍→临时友方」一键转正，或直接 add /同伴档案/<姓名>（系统自动迁出临时友方）；参战时当前遭遇记同名友军及已有数值。';
+const temporaryAllyUpdateRule = '【临时友方】正文明确同行、随行或被主角保下带走才记，仅提及或拒绝不算。/冒险事件 {"类型":"临时友方","事件":"ally_1","姓名":"角色名","状态":"随行","备注":"简注","依据":"<直摘本轮正文原句，严禁照抄示例>"}。编号唯一；据实记离队,死亡,失散,重逢归队。不占正式名额；若剧情中正式长期入队，可由玩家在状态栏「队伍→临时友方/在场NPC」一键转正，或直接 add /同伴档案/<姓名>（系统自动迁出临时友方）；参战时当前遭遇记同名友军及已有数值。';
+
+const SCENE_NPC_IGNORE = new Set(['主角','旁白','系统','主持人','DM','画外音','众人','声音','未知声音','某人','低语','回声']);
+const SCENE_NPC_STANCES = new Set(['友善','中立','警惕','敌对']);
+const SCENE_NPC_STATUSES = new Set(['健康','受伤','濒死','死亡']);
+const clampNpcRelation = v => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(-100, Math.min(100, Math.round(n))) : 0;
+};
+const stanceFromRelation = (rel, fallback = '中立') => {
+  if (SCENE_NPC_STANCES.has(fallback) && rel === 0) return fallback;
+  if (rel >= 20) return '友善';
+  if (rel <= -20) return '敌对';
+  if (rel < 0) return '警惕';
+  return SCENE_NPC_STANCES.has(fallback) ? fallback : '中立';
+};
+function canonicalSceneNpcName(raw) {
+  const clean = String(raw ?? '').trim().replace(/\s+/g,'');
+  if (!clean || clean.length > 28) return '';
+  if (/^(?:噬脑怪[「『“"]?我们[」』”"]?|[「『“"]我们[」』”"]|颅内生物|噬脑怪)$/u.test(clean)) return '我们';
+  return clean;
+}
+function normalizeSceneNpcAliases(raw, primaryName) {
+  const list = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw.trim() ? raw.split(/[、,，/]+/) : []);
+  const out = [];
+  for (const item of list) {
+    const t = String(item ?? '').trim().slice(0, 28);
+    if (t && t !== primaryName && !out.includes(t)) out.push(t);
+  }
+  return out.slice(0, 8);
+}
+function normalizeSceneNpcRow(name, row, fallbackPlace = '') {
+  const isUs = name === '我们';
+  const rawStatus = String(row?.状态 ?? '健康');
+  const status = rawStatus === '死亡' ? '死亡' : (SCENE_NPC_STATUSES.has(rawStatus) ? rawStatus : '健康');
+  const rel = clampNpcRelation(row?.态度值 ?? row?.relation ?? (isUs ? 25 : 0));
+  const stance = SCENE_NPC_STANCES.has(row?.立场) ? row.立场 : stanceFromRelation(rel, isUs ? '友善' : '中立');
+  const present = row?.在场 === false || row?.状态 === '已离场' ? false : true;
+  const aliases = normalizeSceneNpcAliases(row?.别名 ?? row?.aliases ?? (isUs ? ['噬脑怪','颅内生物'] : []), name);
+  return {
+    别名: aliases,
+    身份: String(row?.身份 ?? row?.title ?? (isUs ? '噬脑怪' : '在场人物')).trim().slice(0, 60) || '在场人物',
+    立场: stance,
+    态度值: rel,
+    在场: status === '死亡' ? false : present,
+    状态: status,
+    地点: String(row?.地点 ?? fallbackPlace ?? '').trim().slice(0, 80),
+    外貌: String(row?.外貌 ?? row?.appearance ?? '').trim().slice(0, 160),
+    性格: String(row?.性格 ?? row?.personality ?? '').trim().slice(0, 160),
+    当前目标: String(row?.当前目标 ?? row?.current_goal ?? '').trim().slice(0, 160),
+    内心想法: String(row?.内心想法 ?? row?.thoughts ?? '').trim().slice(0, 160),
+    备注: String(row?.备注 ?? row?.detail ?? (isUs ? '螺壳舰脱困的友善噬脑怪' : '')).trim().slice(0, 200),
+  };
+}
+function mergeSceneNpcRow(base, incoming, place) {
+  const a = normalizeSceneNpcRow('', base, place);
+  const b = normalizeSceneNpcRow('', incoming, place);
+  const aliases = [...new Set([...a.别名, ...b.别名])].slice(0, 8);
+  return {
+    别名: aliases,
+    身份: (b.身份 && b.身份 !== '在场人物') ? b.身份 : a.身份,
+    立场: incoming?.立场 && SCENE_NPC_STANCES.has(incoming.立场) ? incoming.立场 : (b.态度值 !== a.态度值 ? stanceFromRelation(b.态度值, a.立场) : a.立场),
+    态度值: incoming?.态度值 !== undefined || incoming?.relation !== undefined ? b.态度值 : a.态度值,
+    在场: incoming?.在场 !== undefined ? Boolean(incoming.在场) : a.在场,
+    状态: incoming?.状态 === '死亡' || a.状态 === '死亡' ? '死亡' : (incoming?.状态 && SCENE_NPC_STATUSES.has(incoming.状态) ? incoming.状态 : a.状态),
+    地点: b.地点 || a.地点 || place,
+    外貌: b.外貌 || a.外貌,
+    性格: b.性格 || a.性格,
+    当前目标: b.当前目标 || a.当前目标,
+    内心想法: b.内心想法 || a.内心想法,
+    备注: b.备注 || a.备注,
+  };
+}
+function findSceneNpcByAlias(map, candidateName) {
+  if (Object.hasOwn(map, candidateName)) return candidateName;
+  for (const [key, row] of Object.entries(map)) {
+    if (Array.isArray(row?.别名) && row.别名.includes(candidateName)) return key;
+  }
+  return null;
+}
+function reconcileSceneNpcs(state, before, reply, message = '') {
+  if (!state || typeof state !== 'object') return state;
+  const heroName = String(state.主角?.姓名 ?? '').trim();
+  const companions = state.同伴档案 ?? {};
+  const allies = state.临时友方 ?? {};
+  const place = String(state.世界与场景?.当前地点 ?? '').trim();
+  const prevPlace = String(before?.世界与场景?.当前地点 ?? '').trim();
+  const moved = Boolean(place && prevPlace && place !== prevPlace);
+  const replyText = String(reply ?? '');
+  const wholeReply = replyText.split(/[。！？\r\n]+/).map(s => s.trim()).filter(Boolean);
+
+  const prevMap = (before?.拓展?.在场NPC && typeof before.拓展.在场NPC === 'object') ? before.拓展.在场NPC : {};
+  const modelMap = (state.拓展?.在场NPC && typeof state.拓展.在场NPC === 'object') ? state.拓展.在场NPC : {};
+  const nextMap = {};
+
+  // 1. Seed from previous floor (preserving known NPCs; on location change, mark non-following NPCs as 在场:false instead of deleting!)
+  for (const [rawKey, row] of Object.entries(prevMap)) {
+    const name = canonicalSceneNpcName(rawKey);
+    if (!name || name === heroName || SCENE_NPC_IGNORE.has(name)) continue;
+    if (companions[name]?.位置 === '在队' || companions[name]?.位置 === '玩家扮演') continue;
+    const norm = normalizeSceneNpcRow(name, row, prevPlace || place);
+    if (moved && norm.在场 && allies[name]?.状态 !== '随行') {
+      norm.在场 = false;
+    }
+    if (norm.状态 !== '死亡' && wholeReply.some(line => allyEvidence(name, '死亡', line))) {
+      norm.状态 = '死亡'; norm.在场 = false;
+    }
+    nextMap[name] = norm;
+  }
+
+  // 2. Merge any explicit AI updates written to /拓展/在场NPC (with alias deduplication!)
+  for (const [rawKey, row] of Object.entries(modelMap)) {
+    if (!row || typeof row !== 'object') continue;
+    const name = canonicalSceneNpcName(rawKey);
+    if (!name || name === heroName || SCENE_NPC_IGNORE.has(name)) continue;
+    if (companions[name]?.位置 === '在队' || companions[name]?.位置 === '玩家扮演') continue;
+    const existingKey = findSceneNpcByAlias(nextMap, name) ||
+      normalizeSceneNpcAliases(row.别名 ?? row.aliases, name).map(a => findSceneNpcByAlias(nextMap, a)).find(Boolean);
+    if (existingKey && existingKey !== name) {
+      const merged = mergeSceneNpcRow(nextMap[existingKey], row, place);
+      merged.别名 = normalizeSceneNpcAliases([...merged.别名, existingKey], name);
+      delete nextMap[existingKey];
+      nextMap[name] = merged;
+    } else if (existingKey) {
+      nextMap[existingKey] = mergeSceneNpcRow(nextMap[existingKey], row, place);
+    } else {
+      nextMap[name] = normalizeSceneNpcRow(name, row, place);
+    }
+  }
+
+  // 3. Auto-capture speakers from {SpeakerName}「...」 in story prose
+  const speakerSet = new Set();
+  for (const m of replyText.matchAll(/\{([^}\r\n]{1,28})\}\s*[「『“"]/gu)) {
+    const n = canonicalSceneNpcName(m[1]);
+    if (n) speakerSet.add(n);
+  }
+  if (usPresence.test(replyText)) speakerSet.add('我们');
+
+  for (const name of speakerSet) {
+    if (!name || name === heroName || SCENE_NPC_IGNORE.has(name)) continue;
+    if (companions[name]?.位置 === '在队' || companions[name]?.位置 === '玩家扮演') continue;
+    const existingKey = findSceneNpcByAlias(nextMap, name);
+    const isDead = wholeReply.some(line => allyEvidence(name, '死亡', line));
+    if (existingKey) {
+      nextMap[existingKey].在场 = !isDead;
+      nextMap[existingKey].地点 = place || nextMap[existingKey].地点;
+      if (isDead) nextMap[existingKey].状态 = '死亡';
+    } else {
+      const isUs = name === '我们';
+      nextMap[name] = normalizeSceneNpcRow(name, {
+        身份: isUs ? '噬脑怪' : (companions[name] ? '原作同伴（未招募）' : '在场人物'),
+        立场: isUs || allies[name]?.状态 === '随行' ? '友善' : '中立',
+        态度值: isUs ? 25 : 0,
+        在场: !isDead,
+        状态: isDead ? '死亡' : '健康',
+        地点: place,
+        备注: isUs ? '螺壳舰脱困的友善噬脑怪' : '',
+      }, place);
+    }
+  }
+
+  // 4. Sync combat participants
+  if (state.当前遭遇?.战斗中 && Array.isArray(state.当前遭遇.参战单位)) {
+    for (const unit of state.当前遭遇.参战单位) {
+      const name = canonicalSceneNpcName(unit?.名称);
+      if (!name || name === heroName || SCENE_NPC_IGNORE.has(name)) continue;
+      if (companions[name]?.位置 === '在队' || companions[name]?.位置 === '玩家扮演') continue;
+      const stance = unit.阵营 === '友军' ? '友善' : unit.阵营 === '敌军' ? '敌对' : '中立';
+      const dead = unit.生命值?.当前 === 0;
+      const key = findSceneNpcByAlias(nextMap, name) || name;
+      nextMap[key] = nextMap[key]
+        ? mergeSceneNpcRow(nextMap[key], { 立场: stance, 在场: !dead, 状态: dead ? '死亡' : '健康', 地点: place, 备注: unit.备注 }, place)
+        : normalizeSceneNpcRow(key, { 身份: companions[key] ? '原作同伴（未招募）' : '遭遇单位', 立场: stance, 态度值: stance === '友善' ? 20 : stance === '敌对' ? -30 : 0, 在场: !dead, 状态: dead ? '死亡' : '健康', 地点: place, 备注: unit.备注 }, place);
+    }
+  }
+
+  // 5. Keep all in-scene NPCs + most recent off-scene NPCs (bounded to 32 total so memory stays lean)
+  const inScene = Object.entries(nextMap).filter(([, r]) => r.在场);
+  const offScene = Object.entries(nextMap).filter(([, r]) => !r.在场).slice(-Math.max(0, 32 - inScene.length));
+  const bounded = Object.fromEntries([...inScene, ...offScene]);
+  return { ...state, 拓展: { ...(state.拓展 ?? {}), 在场NPC: bounded } };
+}
+const sceneNpcUpdateRule = '【在场NPC（P0）】重要NPC首次登场或有实质互动/目标与想法变化时，维护 /拓展/在场NPC/<主名> {"别名":[],"身份":"","立场":"友善|中立|警惕|敌对","态度值":0,"在场":true,"状态":"健康|受伤|死亡","地点":"","外貌":"","性格":"","当前目标":"","内心想法":"","备注":""}。同一人物只保留一个主名，代号/初见称呼归入别名；换场未跟随改在场:false（不删档）；正式入队转正时同轮迁出至同伴档案。';
 
 const freeMulticlass = '自由兼职（BG3 原版）';
 const strictMulticlass = '5e 严格兼职（主属性 ≥ 13）';
@@ -48835,7 +49017,7 @@ function activateSceneRules(lores, book, state, playerMessage, extra = false, ca
         typeof entry.content === 'string') {
       // 已绑定的 1.0.2 旧书包含完整旧版规则；避免每轮再追加同义短版。
       const growthHint=!extra&&state?.当前遭遇?.战斗中!==true&&globalThis.BG3MythicGrowth.view(state)?.legacy===false&&globalThis.BG3MythicGrowth.record(state).mr>0&&globalThis.BG3MythicGrowth.record(state).mr<5?'【神话独立经历】仅在已实际发生并有后果、且非重复结算的纯叙事事件，可附冒险事件（类型=神话经历候选，目标=稳定事件/任务名称，前态=发生前事实，后态=实际结果，依据=本轮正文精确结果短句，类别=局部成果/重要成果/持久成果）。同围困的战斗、任务、同伴回应关联同一目标；非例行生产、空放能力、时间或休整。只提交候选，不写分数、阶位、神话成长或晋升契机，玩家确认后才实际处理。':'';
-      const additions = [itemAcquisitionPrompt,sceneClockUpdateRule,temporaryAllyUpdateRule,growthHint,...(!state?.当前遭遇?.战斗中&&(['第一幕','第二幕','第三幕'].includes(state?.世界与场景?.章节)||bg3FreeAdventure.lineBook(state)||globalThis.BG3FaerunCore.isFreeMode(state))?[bg3FreeAdventure.protocolFor(state,{extra,pending:pendingCheck,message:playerMessage})]:[])].filter(rule => {
+      const additions = [itemAcquisitionPrompt,sceneClockUpdateRule,temporaryAllyUpdateRule,sceneNpcUpdateRule,growthHint,...(!state?.当前遭遇?.战斗中&&(['第一幕','第二幕','第三幕'].includes(state?.世界与场景?.章节)||bg3FreeAdventure.lineBook(state)||globalThis.BG3FaerunCore.isFreeMode(state))?[bg3FreeAdventure.protocolFor(state,{extra,pending:pendingCheck,message:playerMessage})]:[])].filter(rule => {
         if (entry.content.includes(rule)) return false;
         if (rule === sceneClockUpdateRule) return !/【具体时间】只记正文已发生的时间变化。[^\n]+旧时间段仍可独立记录；普通对话不自动加时。/.test(entry.content);
         if (rule === temporaryAllyUpdateRule) return !/【临时友方】只在正文明确已经同行时登记[^\n]+确实参战时在当前遭遇登记同名友军和已有数值。/.test(entry.content);
@@ -48905,6 +49087,7 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
   const adventurePrompt = state?.主角?.灵吸怪蝌蚪 ? adventureStatePrompt(state,effectCatalog,playerMessage) : '';
   const traitPrompt = traitRuntimePrompt(state,extraUpdate);
   const allySummary = Object.entries(state?.临时友方 ?? {}).map(([name,ally]) => name+'（'+ally.状态+(ally.状态==='随行'&&/(?:·女巫魔宠|·尸锻生物)$/u.test(name)&&ally.备注?'：'+ally.备注:'')+'）').join('、');
+  const sceneNpcSummary = Object.entries(state?.拓展?.在场NPC ?? {}).filter(([,n]) => n && n.在场 !== false && n.状态 !== '已离场').map(([name,n]) => name+'（'+[n.身份,n.立场,Number.isFinite(Number(n.态度值))&&Number(n.态度值)!==0?`态度${n.态度值}`:'',n.状态==='死亡'?'已死亡':'',n.当前目标?`目标:${n.当前目标}`:''].filter(Boolean).join('/')+'）').join('、');
   const tadpole = state?.主角?.灵吸怪蝌蚪;
   const favourable = tadpole?.态度倾向 !== '抗拒' && tadpole?.异能?.favourable;
   const checkRules = '。本轮首次属性或技能检定用主d20，优势或劣势用主d20和优劣势备骰取高或低；实际施加神导术才用神导1d4。正文标明实际执行的检定项与明确目标。' +
@@ -48921,6 +49104,7 @@ function progressionPrompts(state, queues, roll = diceQueue, playerMessage, effe
         '【行动自主】地图节点仅代表物理地点，途经、听闻或靠近不等于接受任务、参与事件或招募同伴。拒绝、忽略、绕过可选剧情后继续玩家当前行动，不因缺少可选完成标记返回或重复催促；真实地形、危险、魔法及不可逆主线结算条件照常按规则裁定。',
         scene && '[本轮场景] '+[sceneDayText(scene),sceneClockText(scene)].filter(Boolean).join(' · '),
         allySummary && '[已记录的临时友方] '+allySummary,
+        sceneNpcSummary && '[当前在场NPC] '+sceneNpcSummary,
         alpha3PartyPresence(state),
         scene && '叙事沿当前时间和实际同行者继续。明确发生的跨日、临时友方加入或离开须写进正文，只有叙事确实推进时才给新时间。',
         act2OpeningPrompt(state,playerMessage,extraUpdate),
@@ -49160,7 +49344,7 @@ function bindProgression({ on, first = on, host, helper, mvu, rules, events, rea
         const accepted = settleAcceptedTraitRoll(combat,before?.stat_data,priorFloor,chat?.[priorFloor]?.swipe_id ?? 0);
         const timingReply=rawReply.replace(/<(think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
         const timed = {...accepted,世界与场景:reconcileSceneClock(accepted.世界与场景,before?.stat_data?.世界与场景,timingReply)};
-        let withAllies = reconcileTemporaryAllies(timed,before?.stat_data,reply,message);
+        let withAllies = reconcileSceneNpcs(reconcileTemporaryAllies(timed,before?.stat_data,reply,message),before?.stat_data,reply,message);
         let p7Travel=null;if(faerunFree&&before?.stat_data){const rawScene=withAllies.世界与场景;withAllies=globalThis.BG3FaerunCore.preserveSceneFacts(withAllies,before.stat_data,{message,reply});const p7Step=globalThis.BG3P7Travel.reconcile(withAllies,before.stat_data,withAllies.冒险事件??[],{message,reply,rawScene,localCombat:!!localCombat,floorKey:"f:"+(userIndex+1)+":"+(chat?.at(-1)?.swipe_id??0)});withAllies=p7Step.state;p7Travel=p7Step.receipt;}else if(before?.stat_data){const b=before.stat_data,e=(withAllies.冒险事件??[]).find(globalThis.BG3P7Travel.routeAction),p8=globalThis.BG3P8Travel?.gate?.(b,{event:e,events:withAllies.冒险事件??[],message,reply,floorKey:'f:'+(userIndex+1)+':'+(chat?.at(-1)?.swipe_id??0),destination:globalThis.BG3P7Travel?.matchLoc?.(e?.目的地??withAllies.世界与场景?.当前地点,b)});if(p8&&!p8.ok){const sc={...withAllies.世界与场景};for(const k of ['当前区域','当前地点','经过天数','时间段','具体时间'])if(Object.hasOwn(b.世界与场景??{},k))sc[k]=b.世界与场景[k];withAllies={...withAllies,世界与场景:sc};p7Travel={status:'pending_decision',summary:p8.reason};}}
         const a2Result=activeTrial(chat,(chat?.length??0)-1)?.record?.result ?? checkWrites.get(variables);
         const failedAct2 = ['失败','大失败'].includes(a2Result?.判定);
