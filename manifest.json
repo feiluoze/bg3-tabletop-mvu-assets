@@ -1746,7 +1746,7 @@
     },
     "atlas/viewer.js": {
       "bytes": 202049,
-      "sha256": "a895165519b65ccbba7c304cf32dc9cb7f3221dcd969575675a73a1f8d8a81b1"
+      "sha256": "5779eb75656afa3ac269423229984f01457e1974a89a7d6254fb89ac55bafe79"
     },
     "atlas/ward-p5a.png": {
       "bytes": 8339,
@@ -2002,7 +2002,7 @@
     },
     "runtime/bg3-resource-loader.js": {
       "bytes": 4928,
-      "sha256": "d12e396dcf8c5f5a625a952f0668a3558bb1733b05d64371dd01e627fa4a0a4b"
+      "sha256": "6e329863d5b68ae983a9c45849b7f0afc60ce137300ee95eb4275ca0e12eec31"
     },
     "runtime/bilingual-core.js": {
       "bytes": 34049,
@@ -2014,7 +2014,7 @@
     },
     "runtime/hub-bootstrap.js": {
       "bytes": 3588888,
-      "sha256": "35c3f95bfb3da85b9020472e46acbc643dfc2c6e0b07644908f52de70b215394"
+      "sha256": "3c2daf9a69b6fd2519c39627071126fd9e6c03d89ec1d2b67c4ebfee5c3e052a"
     },
     "runtime/p7-a1-goliath-body.js": {
       "bytes": 18058,
@@ -2082,7 +2082,7 @@
     },
     "runtime/progression-runtime.js": {
       "bytes": 9470735,
-      "sha256": "265cd9b3a515456995883b71f5ef9ec6f3db85d92ea9da39a39b6a99788ae4f1"
+      "sha256": "5561dff12f543fcc4931c39c0e707ab48268f717288d3b16d1b9538068a15661"
     },
     "runtime/story-reader.css": {
       "bytes": 87691,
@@ -2110,7 +2110,7 @@
     },
     "ui/opening-wizard.js": {
       "bytes": 4966467,
-      "sha256": "cbcb4f66cd782c3d90482e13409c333d97549b8b83ff2b96e62bb4fc89772ced"
+      "sha256": "163dd6fd15e52b87c73f98b3098d52f313593e14940723602d14911646aee1b3"
     },
     "ui/p7-origin-core.js": {
       "bytes": 11928,
@@ -2150,31 +2150,31 @@
     },
     "ui/status-hud.js": {
       "bytes": 5690653,
-      "sha256": "06f06b9f5969e313621e42829c8c423fd83ff1e9e9700a4830b9d9872b71666d"
+      "sha256": "2cd899defa473f1540dcd0186342b6c8eff1abe336bc74e7f3842ae023f126c7"
     },
-    "updater/releases/v1.8.1-cdn.8/BG3-D20-recovery.js": {
+    "updater/releases/v1.8.1-cdn.9/BG3-D20-recovery.js": {
       "bytes": 4684,
-      "sha256": "472108cdc9ba87f523855134f193e50fed2876a944814dc0499f57cc284d47c7"
+      "sha256": "0593a74601b9cba6a5aa6af13c0e3a22ce34e6750fc9122c74ac77a7a489c6bb"
     },
-    "updater/releases/v1.8.1-cdn.8/BG3-D20-recovery.json": {
+    "updater/releases/v1.8.1-cdn.9/BG3-D20-recovery.json": {
       "bytes": 5237,
-      "sha256": "ffa6dad4088154d8edc19194adc4488d80c27362827cbd920aecd8e224674ce0"
+      "sha256": "65c6261bcc306f1e5a09aea8d8cb41acf52998eb7d8fb2962a50ac841f407965"
     },
-    "updater/releases/v1.8.1-cdn.8/components.json": {
+    "updater/releases/v1.8.1-cdn.9/components.json": {
       "bytes": 6942829,
-      "sha256": "c484c8bcfd226940aad68f0ddd54bba56d5446e228a4f61eb0d2c50bc7f908ae"
+      "sha256": "d91abe5b0f3fb0ea9d76a1a0725d8521fa7929cf9524b4bb9c40ee5e763c73f2"
     },
-    "updater/releases/v1.8.1-cdn.8/latest.json": {
-      "bytes": 13117,
-      "sha256": "8486a47835fd4df73ccd0cc8a2b8cd0f2984d382024c5a2702b36c19e4447d97"
+    "updater/releases/v1.8.1-cdn.9/latest.json": {
+      "bytes": 13297,
+      "sha256": "05242dd8e885130b6fd6f0411b80fc0e1cdb4f3c18ad4652f9c073dabc9fc06d"
     },
-    "updater/releases/v1.8.1-cdn.8/worldbook-bundle.json": {
-      "bytes": 11115212,
-      "sha256": "ad1520d04a2bc2100e489709868a9501f225b2f0f769109b3764ec2ebb41df1d"
+    "updater/releases/v1.8.1-cdn.9/worldbook-bundle.json": {
+      "bytes": 11115322,
+      "sha256": "02520f26f1a083129974a80775b375823c49c6eaa445fe5334f5b21998b339d4"
     },
     "worldbook/worldbook-bundle.json": {
-      "bytes": 11115212,
-      "sha256": "ad1520d04a2bc2100e489709868a9501f225b2f0f769109b3764ec2ebb41df1d"
+      "bytes": 11115322,
+      "sha256": "02520f26f1a083129974a80775b375823c49c6eaa445fe5334f5b21998b339d4"
     }
   }
 }
