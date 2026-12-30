@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.5",
-  "componentsPath": "updater/releases/v1.8.1-cdn.5/components.json",
-  "componentsSha256": "c38094798ee6973fb43081a72ccca37172964b1f35cc287437c543a871824290",
+  "release": "v1.8.1-cdn.6",
+  "componentsPath": "updater/releases/v1.8.1-cdn.6/components.json",
+  "componentsSha256": "ab310ca16e05f440e8eb45d7f8c91f940207904dcb90fae685946a8ce729ffda",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -252,7 +252,11 @@
     "v1.8.1-cdn.5": {
       "componentsPath": "updater/releases/v1.8.1-cdn.5/components.json",
       "componentsSha256": "c38094798ee6973fb43081a72ccca37172964b1f35cc287437c543a871824290"
+    },
+    "v1.8.1-cdn.6": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.6/components.json",
+      "componentsSha256": "ab310ca16e05f440e8eb45d7f8c91f940207904dcb90fae685946a8ce729ffda"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 装备与行囊、技能与法术图卡、工坊计价与同调说明、职业能力筛选和成长页局部更新、独立战斗页和资产图文卡片。"
+  "summary": "剑湾手札 1.8.1 · 高等级成长定位、巨武双持同步、自制装备品质定价与主动技能。"
 }
