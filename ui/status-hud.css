@@ -2839,3 +2839,132 @@ html[data-bg3-terminal="1"][data-p9-focus="chult"] #hud-chult,html[data-bg3-term
 .p9-cmap-detail-actions{display:flex;flex-wrap:wrap;gap:6px}
 .p9-cmap-cross strong{width:100%;color:#e4cb94;font-size:.86rem}
 @media(max-width:520px){.p9-cmap-dialog{width:98vw;padding:10px}.p9-cmap-svg{min-width:480px}.p9-cmap-detail{flex-direction:column;align-items:stretch}}
+
+
+/* ── v1.8.1-cdn.15 RPG Party & Scene NPC Card Polish ── */
+#hud-scene-npcs, #hud-offscene-npcs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+#hud-scene-npcs .hud-tile, #hud-offscene-npcs .hud-tile {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 112, 0.22);
+  background: linear-gradient(180deg, rgba(28, 34, 46, 0.92), rgba(18, 22, 31, 0.96));
+  gap: 6px;
+}
+#hud-scene-npcs .has-portrait, #hud-offscene-npcs .has-portrait {
+  grid-template-columns: 54px minmax(0, 1fr);
+  column-gap: 12px;
+}
+#hud-scene-npcs .hud-portrait, #hud-offscene-npcs .hud-portrait {
+  width: 54px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 112, 0.35);
+}
+#hud-scene-npcs .hud-tile-actions, #hud-offscene-npcs .hud-tile-actions,
+#hud-temporary-allies .hud-tile-actions, #hud-scene-npc-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+#hud-scene-npcs .hud-tile-actions, #hud-offscene-npcs .hud-tile-actions {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(212, 175, 112, 0.14);
+}
+#hud-scene-npcs .hud-tile-actions button, #hud-offscene-npcs .hud-tile-actions button {
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* RPG Party Companion Cards */
+#party, #party-reserves {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+}
+#party .hud-tile, #party-reserves .hud-tile {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 112, 0.28);
+  border-top: 2px solid rgba(212, 175, 112, 0.58);
+  background: linear-gradient(165deg, rgba(28, 34, 48, 0.95), rgba(16, 20, 28, 0.98));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  gap: 8px;
+}
+#party .has-portrait, #party-reserves .has-portrait {
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+}
+#party .hud-portrait, #party-reserves .hud-portrait {
+  width: 62px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 112, 0.45);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.hud-party-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 2px;
+}
+.hud-party-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 4px;
+  border-radius: 7px;
+  background: rgba(11, 15, 22, 0.72);
+  border: 1px solid rgba(212, 175, 112, 0.16);
+}
+.hud-party-stat span {
+  font-size: 11px;
+  color: var(--coast-muted, #9aa4b5);
+  line-height: 1.2;
+}
+.hud-party-stat strong {
+  font-size: 14px;
+  color: #f3e4c3;
+  line-height: 1.25;
+}
+.hud-party-stat em {
+  font-style: normal;
+  font-size: 11px;
+  color: #8fd3b6;
+  line-height: 1.15;
+}
+#party .hud-combat, #party-reserves .hud-combat {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(212, 175, 112, 0.16);
+  display: grid;
+  gap: 7px;
+}
+#party .hud-combat p, #party-reserves .hud-combat p {
+  font-size: 12px;
+  color: var(--coast-muted, #9aa4b5);
+  margin: 0;
+}
+#party details, #party-reserves details {
+  grid-column: 1 / -1;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 112, 0.16);
+  background: rgba(12, 16, 24, 0.55);
+  padding: 6px 10px;
+}
+#party details > summary, #party-reserves details > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #d9c293;
+  font-weight: 600;
+}
