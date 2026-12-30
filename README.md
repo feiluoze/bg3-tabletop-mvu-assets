@@ -1,5 +1,16 @@
+《剑湾手札》1.8.1 热修复 · v1.8.1-cdn.2
+
+- 修复职业技能列表读取角色数据时可能导致变量面板无法打开的问题，主线路失败时改走备用线路。
+- 调整旅记正文对柏宝绘 bbi_image 标签的处理，保留外部生图组件的接管位置。生图仍需要安装并启用对应插件。
+- 高等级开局逐级选择职业时，尽量保持当前编辑位置。
+- 调整输入框右下角拖动和面板高度同步，减少闪烁与意外缩小。
+
+已有 1.8.1 的玩家可用卡内更新，完成后刷新酒馆。新导入请选择 bg3-tabletop-mvu 主卡。bg3-updater-hotfix 仅用于修复更新器。
+
+本次未完成真实酒馆全流程试玩与柏宝绘实际出图验证。
+
 # 《剑湾手札》1.8.1 · 职业机制补完与界面修复
-版本标识：v1.8.1-cdn.1
+版本标识：v1.8.1-cdn.2
 
 ## 全职业机制补完
 - 覆盖现有26个基础职业、376个子职的专项机制，补充攻击、豁免、伤害、反应、资源消耗、休息恢复、施法与准备、职业成长、形态及伙伴联动等实际操作路径。
@@ -17,7 +28,7 @@
 - 建议更新前备份角色卡与当前聊天存档。现有卡可使用手札内更新器；新玩家可下载主卡，旧更新器异常时可用独立修复卡。不会主动修改玩家聊天存档。
 - 本次以机制补完和必要的合流检查为主，并非每个职业与全部边缘情形均已实机逐项验证。发现问题请反馈职业、等级、能力和发生路径。
 
-[正式角色卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.1/bg3-tabletop-mvu-v1.8.1-cdn.1.png) · [同步世界书](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.1/worldbook-bundle.json) · [旧更新器修复卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.1/bg3-updater-hotfix-v1.8.1-cdn.1.png)
+[正式角色卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.2/bg3-tabletop-mvu-v1.8.1-cdn.2.png) · [同步世界书](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.2/worldbook-bundle.json) · [旧更新器修复卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.2/bg3-updater-hotfix-v1.8.1-cdn.2.png)
 
 ---
 ## 上一版本内容概览
@@ -47,4 +58,5 @@
 - **跨地区记忆**：即使远离楚尔特回到剑湾，提到托付的伙伴、向导、商单或旧线索时，手札依然记得。
 - **界面全面焕新**：大幅精简手机与桌面端重复栏目，进入手札与地图后自动收起无关快捷入口，让当前场景、人物与行动一目了然。
 - **保留旧版玩法**：保留原有主线、自由冒险、道途、武库、自由锻造、家园经营、双语叙事与拓展工坊内容。
+
 

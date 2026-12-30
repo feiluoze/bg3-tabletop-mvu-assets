@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.1",
-  "componentsPath": "updater/releases/v1.8.1-cdn.1/components.json",
-  "componentsSha256": "6e8b078814f0e23448711f1f55c3bde01c2170f2576f960acfc64a022d28b08e",
+  "release": "v1.8.1-cdn.2",
+  "componentsPath": "updater/releases/v1.8.1-cdn.2/components.json",
+  "componentsSha256": "ace6cf5db52cb4fd5c0b0d451db7292f5e53e00fcc635800730930d1148c37da",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -240,7 +240,11 @@
     "v1.8.1-cdn.1": {
       "componentsPath": "updater/releases/v1.8.1-cdn.1/components.json",
       "componentsSha256": "6e8b078814f0e23448711f1f55c3bde01c2170f2576f960acfc64a022d28b08e"
+    },
+    "v1.8.1-cdn.2": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.2/components.json",
+      "componentsSha256": "ace6cf5db52cb4fd5c0b0d451db7292f5e53e00fcc635800730930d1148c37da"
     }
   },
-  "summary": "《剑湾手札》v1.8.1「全职业机制补完」：补齐大量职业与子职的实际战斗、资源、职业行动及界面接线，并保留楚尔特与万兽旅伴。"
+  "summary": "剑湾手札 1.8.1 热修复 · 变量面板加载、柏宝绘兼容、高等级成长页定位与输入框拖动。"
 }
