@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.17",
-  "componentsPath": "updater/releases/v1.8.1-cdn.17/components.json",
-  "componentsSha256": "cb8884db7c02c0114b9c99601b652503c83d77e7c0bbffc5f9dc9d2107f52b26",
+  "release": "v1.8.1-cdn.18",
+  "componentsPath": "updater/releases/v1.8.1-cdn.18/components.json",
+  "componentsSha256": "5d28ba78822c61e3548546927928ab20a45fb4a006d6ec274f7e2982c2223386",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -300,7 +300,11 @@
     "v1.8.1-cdn.17": {
       "componentsPath": "updater/releases/v1.8.1-cdn.17/components.json",
       "componentsSha256": "cb8884db7c02c0114b9c99601b652503c83d77e7c0bbffc5f9dc9d2107f52b26"
+    },
+    "v1.8.1-cdn.18": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.18/components.json",
+      "componentsSha256": "5d28ba78822c61e3548546927928ab20a45fb4a006d6ec274f7e2982c2223386"
     }
   },
-  "summary": "剑湾手札 1.8.1-cdn.17 · 世界书瘦身与按需路由修复（409 条地区/拓展与 75 条第三幕/终局改为默认灰灯按需启用，保留 cdn.16 及全部历史修复）。"
+  "summary": "剑湾手札 1.8.1-cdn.18 · 修复 Windows 换行符导致 status-hud / opening-wizard / bg3-resource-loader 校验值与 CDN 不一致，无法加载远程界面的问题；保留 cdn.17 全部世界书瘦身成果。"
 }
