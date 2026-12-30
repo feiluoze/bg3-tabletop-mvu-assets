@@ -2620,13 +2620,13 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
 
 const __p8ProgressionCore=globalThis.BG3P8Companions;
 
-;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.13-assets";
-/* 《剑湾手札》v1.8.1-cdn.13 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
+;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.14-assets";
+/* 《剑湾手札》v1.8.1-cdn.14 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
 (function (root) {
   'use strict';
-  const VERSION = 'v1.8.1-cdn.13-assets';
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.13-assets';
-  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.13-assets';
+  const VERSION = 'v1.8.1-cdn.14-assets';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.14-assets';
+  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.14-assets';
 
   // Share read-only static asset cache across same-version iframes via parent window when accessible
   let hostStore = null;
@@ -6772,7 +6772,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
 
 /* BG3 v1.6.0 Unified 106-Scene Art Resolver & Lightbox (70 legacy + 36 V3 dual-city) */
 ;(function(root){'use strict';
-  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.13-assets/";
+  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.14-assets/";
   const FILES = Object.freeze({"A01":"A01-bg3-campaign.webp","A02":"A02-faerun-free-adventure.webp","A03":"A03-adventurer-camp.webp","A04":"A04-harborside-warehouse.webp","A05":"A05-corner-apothecary.webp","A06":"A06-guild-workshop.webp","A07":"A07-north-ward-townhouse.webp","A08":"A08-daggerford-riverside-inn.webp","A09":"A09-amphail-horse-ranch.webp","A10":"A10-trollskull-manor.webp","A11":"A11-noble-estate.webp","A12":"A12-wizard-tower.webp","B01":"B01-waterdeep-panorama.webp","B02":"B02-waterdeep-castle-ward.webp","B03":"B03-waterdeep-sea-ward.webp","B04":"B04-waterdeep-north-ward.webp","B05":"B05-waterdeep-trades-ward.webp","B06":"B06-waterdeep-dock-ward.webp","B07":"B07-waterdeep-south-ward.webp","B08":"B08-waterdeep-field-ward.webp","B09":"B09-waterdeep-city-of-the-dead.webp","B10":"B10-yawning-portal.webp","B11":"B11-trollskull-alley.webp","B12":"B12-blackstaff-tower.webp","B13":"B13-castle-waterdeep.webp","B14":"B14-waterdeep-market.webp","B15":"B15-waterdeep-sewers.webp","B16":"B16-undermountain-entrance.webp","C01":"C01-adventurers-guild.webp","C02":"C02-merchant-guildhall.webp","C03":"C03-knightly-order-hall.webp","C04":"C04-secret-society-hideout.webp","C05":"C05-temple-congregation-hall.webp","C06":"C06-lord-council-chamber.webp","C07":"C07-barracks-training-yard.webp","C08":"C08-castle-armory.webp","C09":"C09-noble-reception-room.webp","C10":"C10-overland-trade-caravan.webp","C11":"C11-maritime-trade-fleet.webp","C12":"C12-correspondence-journal.webp","D01":"D01-sword-coast-road.webp","D02":"D02-faerun-forest.webp","D03":"D03-mountain-pass.webp","D04":"D04-river-valley-village.webp","D05":"D05-northern-glaciers.webp","D06":"D06-underdark.webp","D07":"D07-desert-ruins.webp","D08":"D08-tropical-jungle.webp","D09":"D09-ocean-voyage.webp","D10":"D10-ancient-ruins.webp","D11":"D11-cave-dungeon.webp","D12":"D12-faerun-town-street.webp","E01":"E01-legion-muster.webp","E02":"E02-legion-march.webp","E03":"E03-command-pavilion.webp","E04":"E04-frontline-messenger.webp","E05":"E05-field-infirmary.webp","E06":"E06-triumphant-return.webp","E07":"E07-pitched-battle.webp","E08":"E08-wall-defense.webp","E09":"E09-siege-camp.webp","E10":"E10-forest-ambush.webp","E11":"E11-mountain-pass-defense.webp","E12":"E12-naval-battle.webp","E13":"E13-underdark-war.webp","E14":"E14-arcane-battlefield.webp","E15":"E15-battlefield-parley.webp","E16":"E16-castle-surrender.webp","E17":"E17-postwar-reconstruction.webp","E18":"E18-war-council.webp","NWV01":"NWV01-neverwinter-panorama.webp","NWV02":"NWV02-neverwinter-dockside.webp","NWV03":"NWV03-neverwinter-river-bridge.webp","NWV04":"NWV04-castle-never.webp","NWV05":"NWV05-protectors-wall.webp","NWV06":"NWV06-blacklake.webp","NWV07":"NWV07-beached-leviathan.webp","NWV08":"NWV08-driftwood-tavern.webp","NWV09":"NWV09-moonstone-mask.webp","NWV10":"NWV10-dannars-mechanical-marvels.webp","NWV11":"NWV11-hall-of-justice.webp","NWV12":"NWV12-neverdeath-graveyard.webp","NWV13":"NWV13-house-of-knowledge.webp","NWV14":"NWV14-neverwinter-wood.webp","NWV15":"NWV15-mount-hotenow.webp","NWV16":"NWV16-thundertree.webp","NWV17":"NWV17-helms-hold.webp","NWV18":"NWV18-phandalin.webp","BGV01":"BGV01-baldurs-gate-panorama.webp","BGV02":"BGV02-rivington.webp","BGV03":"BGV03-wyrms-crossing.webp","BGV04":"BGV04-wyrms-rock.webp","BGV05":"BGV05-basilisk-gate.webp","BGV06":"BGV06-gray-harbor.webp","BGV07":"BGV07-elfsong-tavern.webp","BGV08":"BGV08-the-wide.webp","BGV09":"BGV09-lower-city-steeps.webp","BGV10":"BGV10-sorcerous-sundries.webp","BGV11":"BGV11-ramaziths-tower.webp","BGV12":"BGV12-water-queens-house.webp","BGV13":"BGV13-seatower-of-balduran.webp","BGV14":"BGV14-baldurs-mouth.webp","BGV15":"BGV15-manorborn.webp","BGV16":"BGV16-low-lantern.webp","BGV17":"BGV17-cliffside-cemetery.webp","BGV18":"BGV18-lower-city-sewers.webp","UD01":"UD01-spider-city.webp","UD02":"UD02-narbondel.webp","UD03":"UD03-academy.webp","UD04":"UD04-bazaar.webp","UD05":"UD05-weavers.webp","UD06":"UD06-fungus-farm.webp","UD07":"UD07-iron-docks.webp","UD08":"UD08-quartz-square.webp","UD09":"UD09-darklake.webp","UD10":"UD10-neverlight.webp","UD11":"UD11-neutral-hall.webp","UD12":"UD12-quill-towers.webp","UD13":"UD13-house-baenre.webp","UD14":"UD14-old-court.webp","UD15":"UD15-courier.webp","UD16":"UD16-two-keys.webp","UD17":"UD17-moon-court.webp","UD18":"UD18-forge-throne.webp","UD19":"UD19-waycamp.webp","UD20":"UD20-outpost.webp","UD21":"UD21-archives.webp","UD22":"UD22-araj.webp","UD23":"UD23-labyrinth.webp","UD24":"UD24-twisted-canopy.webp","FA01":"FA01-armory.webp","FA02":"FA02-melee.webp","FA03":"FA03-ranged.webp","FA04":"FA04-armor.webp","FA05":"FA05-focus.webp","FA06":"FA06-wearables.webp","FA07":"FA07-jewelry.webp","FA08":"FA08-wonders.webp","FA09":"FA09-supplies.webp"});
   const NAMES = Object.freeze({"A01":"《博德之门 3》原战役","A02":"费伦自由冒险","A03":"冒险者营地","A04":"临港旧货栈","A05":"百草街角药房","A06":"行会工匠铺","A07":"北区石砌联排宅","A08":"匕首滩河畔驿栈","A09":"安菲尔青草马庄","A10":"巨魔颅骨庄园","A11":"贵族庄园","A12":"法师高塔","B01":"深水城全景","B02":"深水城·城堡区","B03":"深水城·海港区","B04":"深水城·北区","B05":"深水城·贸易区","B06":"深水城·码头区","B07":"深水城·南区","B08":"深水城·野地区","B09":"死者之城","B10":"哈欠门酒馆","B11":"巨魔颅骨巷","B12":"黑杖塔","B13":"深水堡","B14":"大市场","B15":"深水城下水道","B16":"地脉迷城入口","C01":"冒险者公会","C02":"商会大厅","C03":"骑士团厅堂","C04":"地下组织暗堂","C05":"神殿礼拜堂","C06":"领主议事厅","C07":"兵营与校场","C08":"城堡军械库","C09":"贵族会客厅","C10":"陆路商队","C11":"海上商船队","C12":"往来手札","D01":"剑湾海岸大道","D02":"费伦古林","D03":"险峻山口","D04":"河谷村落","D05":"北境冰川","D06":"幽暗地域","D07":"荒漠遗迹","D08":"热带丛林","D09":"远海航行","D10":"古代遗迹","D11":"洞穴与地牢","D12":"普通城镇街道","E01":"军团集结","E02":"军团行军","E03":"前线帅帐","E04":"前线信使","E05":"战地医护","E06":"凯旋归城","E07":"野战交锋","E08":"城墙守御","E09":"围城营地","E10":"林间伏击","E11":"隘口拒敌","E12":"海上接战","E13":"地底战事","E14":"奥术战场","E15":"战前交涉","E16":"城池受降","E17":"战后重建","E18":"军事会议","NWV01":"无冬城全景","NWV02":"无冬城·港口栈桥","NWV03":"无冬河桥景","NWV04":"无冬堡","NWV05":"护城者之墙","NWV06":"蓝湖（黑湖区）","NWV07":"搁浅的利维坦","NWV08":"浮木酒馆","NWV09":"月石面具","NWV10":"丹纳尔的机械奇迹","NWV11":"正义之厅","NWV12":"永逝墓园","NWV13":"知识之殿","NWV14":"无冬森林","NWV15":"霍特诺山","NWV16":"雷鸣之树","NWV17":"海姆之握","NWV18":"凡达林","BGV01":"博德之门全景","BGV02":"利文顿","BGV03":"飞龙关桥市","BGV04":"飞龙岩","BGV05":"石化蜥蜴门","BGV06":"灰港","BGV07":"精灵之歌酒馆","BGV08":"宽阔广场","BGV09":"下城街巷（陡坡区）","BGV10":"巫术杂货店","BGV11":"拉玛吉斯高塔","BGV12":"水之女王之家","BGV13":"巴尔德兰海塔","BGV14":"博德之口","BGV15":"上城庄园街","BGV16":"低悬灯笼","BGV17":"悬崖边公墓","BGV18":"下城地下水道","UD01":"魔索布莱城全景","UD02":"纳邦德尔街巷","UD03":"提尔·布瑞斯高台","UD04":"大集市","UD05":"平民区洗衣巷","UD06":"多尼加滕湖菌场","UD07":"格莱克斯图格熔炉港","UD08":"布灵登石城商贸广场","UD09":"斯卢布鲁多普渡口","UD10":"永光菌林温和圆环","UD11":"曼托德里斯中立交易厅","UD12":"沙玛斯羽尖塔群","UD13":"班瑞家族主宅外阶","UD14":"杜垩登家族旧址","UD15":"奎尔德流动传讯馆","UD16":"东巷双钥旧宅","UD17":"深水城舞者避风港","UD18":"冈特格瑞姆王座大厅","UD19":"北岸岩道中转营","UD20":"维尔金维尔前哨","UD21":"地底档案馆","UD22":"复仇之塔外廊","UD23":"幽暗迷宫","UD24":"异色菌林·事件后","FA01":"费伦武库总览","FA02":"近战武器","FA03":"远程武器","FA04":"护甲与盾牌","FA05":"法杖与施法媒介","FA06":"头手足与斗篷","FA07":"戒指与护符","FA08":"探索奇物","FA09":"药剂卷轴与工具"});
   const FOCALS = Object.freeze({"A01":"50% 42%","A02":"50% 45%","A03":"50% 52%","A04":"50% 50%","A05":"50% 46%","A06":"50% 48%","A07":"50% 44%","A08":"50% 48%","A09":"50% 50%","A10":"50% 42%","A11":"50% 42%","A12":"50% 35%","B01":"50% 45%","B02":"50% 44%","B03":"50% 45%","B04":"50% 44%","B05":"50% 48%","B06":"50% 48%","B07":"50% 48%","B08":"50% 50%","B09":"50% 48%","B10":"50% 45%","B11":"50% 48%","B12":"50% 35%","B13":"50% 38%","B14":"50% 48%","B15":"50% 52%","B16":"50% 48%","C01":"50% 45%","C02":"50% 45%","C03":"50% 42%","C04":"50% 48%","C05":"50% 40%","C06":"50% 42%","C07":"50% 48%","C08":"50% 48%","C09":"50% 45%","C10":"50% 48%","C11":"50% 48%","C12":"50% 50%","D01":"50% 48%","D02":"50% 48%","D03":"50% 45%","D04":"50% 48%","D05":"50% 45%","D06":"50% 48%","D07":"50% 48%","D08":"50% 48%","D09":"50% 48%","D10":"50% 45%","D11":"50% 50%","D12":"50% 48%","E01":"50% 45%","E02":"50% 48%","E03":"50% 45%","E04":"50% 45%","E05":"50% 48%","E06":"50% 44%","E07":"50% 48%","E08":"50% 42%","E09":"50% 48%","E10":"50% 48%","E11":"50% 45%","E12":"50% 48%","E13":"50% 48%","E14":"50% 45%","E15":"50% 45%","E16":"50% 42%","E17":"50% 46%","E18":"50% 44%","NWV01":"50% 44%","NWV02":"52% 48%","NWV03":"50% 46%","NWV04":"50% 40%","NWV05":"50% 45%","NWV06":"50% 46%","NWV07":"52% 44%","NWV08":"50% 45%","NWV09":"50% 44%","NWV10":"52% 48%","NWV11":"50% 42%","NWV12":"50% 48%","NWV13":"50% 42%","NWV14":"50% 48%","NWV15":"50% 40%","NWV16":"50% 44%","NWV17":"50% 44%","NWV18":"50% 48%","BGV01":"50% 45%","BGV02":"52% 48%","BGV03":"50% 45%","BGV04":"50% 42%","BGV05":"50% 45%","BGV06":"50% 46%","BGV07":"50% 45%","BGV08":"50% 46%","BGV09":"50% 48%","BGV10":"50% 46%","BGV11":"50% 36%","BGV12":"50% 44%","BGV13":"50% 42%","BGV14":"50% 46%","BGV15":"50% 44%","BGV16":"52% 48%","BGV17":"50% 46%","BGV18":"50% 50%","UD01":"50% 45%","UD02":"50% 45%","UD03":"50% 45%","UD04":"50% 45%","UD05":"50% 45%","UD06":"50% 45%","UD07":"50% 45%","UD08":"50% 45%","UD09":"50% 45%","UD10":"50% 45%","UD11":"50% 45%","UD12":"50% 45%","UD13":"50% 45%","UD14":"50% 45%","UD15":"50% 45%","UD16":"50% 45%","UD17":"50% 45%","UD18":"50% 45%","UD19":"50% 45%","UD20":"50% 45%","UD21":"50% 45%","UD22":"50% 45%","UD23":"50% 45%","UD24":"50% 45%","FA01":"50% 45%","FA02":"50% 45%","FA03":"50% 45%","FA04":"50% 45%","FA05":"50% 45%","FA06":"50% 45%","FA07":"50% 45%","FA08":"50% 45%","FA09":"50% 45%"});
@@ -35417,13 +35417,13 @@ const normalizeAllyText = s => String(s ?? '').replace(/[\s\u3000]+/g,'').replac
 const allyActions = {
   随行:/跟上|跟了上来|紧跟|紧随|跟着|跟在|跟随|尾随|随行|随队|同行|同路|结伴|入队|加入|并肩|一起走|一起行动|一起出发|一同前往|一同离开|一道出发|随你|走到你身旁|躲进你的阴影|凑到你身旁|贴着你|贴住.{0,4}小腿|往.{0,4}脚后跟|寸步不离|保下|带[着上]|领着|收留|留了下来|完好脱困/,
   离队:/告别|离开队伍|离队|自行离开|独自离开|不再同行|分道扬镳|各走各的|就此别过|留下看守|留守原地/,
-  死亡:/确认死亡|已经死亡|死去|死了|战死|断了气|停止呼吸|被杀死|倒毙|丧命|气绝|身亡|尸体/,
+  死亡:/确认死亡|已经死亡|死去|(?<![锁卡憋闷拖吓累急饿困笑气咬])死了|战死|断了气|停止呼吸|被杀死|倒毙|丧命|气绝|身亡|尸体/,
   失散:/走散|失散|不知去向|下落不明|被冲散|被甩出|失去踪影/,
 };
 const allyNegation = {
   随行:/尚未|并未|没有(?:跟|走|加入|同行|随行)|没能(?:跟|走|加入|同行)|未能(?:跟|走|加入|同行)|拒绝(?:同行|加入|跟随)|婉拒|不要跟|别跟|不会跟|要不要|愿不愿|是否|[？?]/,
   离队:/尚未|并未|没有(?:离开|离队|告别)|没能离开|拒绝离开|不想离开|别离开|不会离开|[？?]/,
-  死亡:/尚未|并未|没有(?:死|身亡|战死|阵亡)|没死|差点死|险些死|免于一死|不会死|保住.{0,6}命|保下|[？?]/,
+  死亡:/尚未|并未|没有(?:死|身亡|战死|阵亡)|没死|差点死|险些死|免于一死|不会死|保住.{0,6}命|保下|要是|如果|就会|就得|只怕|恐怕|怕是|免得|[？?]/,
   失散:/尚未|并未|没有(?:走散|失散)|差点走散|险些走散|免于失散|[？?]/,
 };
 const allyNameRegex = name => name === '我们' ? usName : new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
@@ -35514,15 +35514,26 @@ function reconcileTemporaryAllies(state,before,reply,message='') {
     if (!quoteInReply && !replyLineMatched && !explicitJoinGrounded) continue;
     if(c8DeadInfo(previousAlly)){const info=c8DeadInfo(previousAlly);if(状态==='随行'&&(info.released||info.until<=c8FieldNow(state)||/；留驻地=/.test(previousAlly.备注)))continue;allies[name]={...previousAlly,状态};}else allies[name]={状态,备注:备注 || previousAlly?.备注 || (name==='我们'?'噬脑怪':'')};
   }
-  // Prologue safety net: if Lae'zel or Shadowheart is clearly travelling with the player in prologue prose, recruit them so helm escape combat has full party!
+  // Prologue safety net: if Lae'zel or Shadowheart is clearly travelling or fighting alongside the player in prologue prose, recruit them so helm escape combat has full party!
   if (state.世界与场景?.章节 === '序章') {
     for (const originName of ['莱埃泽尔', '影心']) {
       const target = (nextCompanions ?? state.同伴档案 ?? {})[originName];
       if (!target || target.位置 !== '未招募') continue;
+      const negated = wholeReply.some(line =>
+        (!/^\s*\{[^}]+\}\s*[「『“"]/.test(line) && allyEvidence(originName, '死亡', line)) ||
+        allyEvidence(originName, '离队', line) ||
+        (line.includes(originName) && /拒绝同行|婉拒|独自离开|各走各的|抛下/.test(line))
+      );
+      if (negated) continue;
+      if (originName === '影心' && /(?:黑发半精灵|黑发女子|影心)[^\r\n]{0,24}(?:困在|锁死|孵化舱里|拍打着舱壁)|把她放出来|解救被困女子/.test(replyText)) continue;
       const statusJoin = new RegExp(`<bg3-status>\\s*${originName}[^<]*(?:同行|同盟|入队|随行)`, 'u').test(replyText);
-      const proseJoin = wholeReply.some(line => allyEvidence(originName, '随行', line)) &&
-        !wholeReply.some(line => allyEvidence(originName, '死亡', line) || allyEvidence(originName, '离队', line) || (line.includes(originName) && /拒绝同行|婉拒|独自离开|各走各的/.test(line)));
-      if (statusJoin || proseJoin) recruitCompanionIntoParty(originName);
+      const combatActionJoin = new RegExp(`<bg3-action\\b[^>]*\\bactor=["']${originName}["']`, 'u').test(replyText);
+      const proseJoin = wholeReply.some(line => allyEvidence(originName, '随行', line));
+      const multiSentenceJoin = replyText.includes(originName) && (
+        new RegExp(`与${originName}[^\\r\\n。！？]{0,18}(?:协作|同行|并肩|一起|穿过|突围|抵达|进入)`, 'u').test(replyText) ||
+        /(?:紧跟着|紧随其后|跟着她|随她)[^\r\n。！？]{0,14}(?:踏|冲|走|迈|跨|进入|前往|推进)/.test(replyText)
+      );
+      if (statusJoin || combatActionJoin || proseJoin || multiSentenceJoin) recruitCompanionIntoParty(originName);
     }
   }
   const effectiveCompanions = nextCompanions ?? state.同伴档案;
@@ -35653,7 +35664,7 @@ function reconcileSceneNpcs(state, before, reply, message = '') {
     if (moved && norm.在场 && allies[name]?.状态 !== '随行') {
       norm.在场 = false;
     }
-    if (norm.状态 !== '死亡' && wholeReply.some(line => allyEvidence(name, '死亡', line))) {
+    if (norm.状态 !== '死亡' && wholeReply.some(line => !/^\s*\{[^}]+\}\s*[「『“"]/.test(line) && allyEvidence(name, '死亡', line))) {
       norm.状态 = '死亡'; norm.在场 = false;
     }
     nextMap[name] = norm;
@@ -35691,7 +35702,7 @@ function reconcileSceneNpcs(state, before, reply, message = '') {
     if (!name || name === heroName || SCENE_NPC_IGNORE.has(name)) continue;
     if (companions[name]?.位置 === '在队' || companions[name]?.位置 === '玩家扮演') continue;
     const existingKey = findSceneNpcByAlias(nextMap, name);
-    const isDead = wholeReply.some(line => allyEvidence(name, '死亡', line));
+    const isDead = wholeReply.some(line => !/^\s*\{[^}]+\}\s*[「『“"]/.test(line) && allyEvidence(name, '死亡', line));
     if (existingKey) {
       nextMap[existingKey].在场 = !isDead;
       nextMap[existingKey].地点 = place || nextMap[existingKey].地点;
