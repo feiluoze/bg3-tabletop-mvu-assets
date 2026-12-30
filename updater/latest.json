@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.12",
-  "componentsPath": "updater/releases/v1.8.1-cdn.12/components.json",
-  "componentsSha256": "b26570e64147ac32f7dc2abd9d56163d06b8dbc747088ef489a847addf08d7b4",
+  "release": "v1.8.1-cdn.13",
+  "componentsPath": "updater/releases/v1.8.1-cdn.13/components.json",
+  "componentsSha256": "245cd71cb54ed355c7c948753046d0586fb6319584f011cf8b3882b7ee93a094",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -280,7 +280,11 @@
     "v1.8.1-cdn.12": {
       "componentsPath": "updater/releases/v1.8.1-cdn.12/components.json",
       "componentsSha256": "b26570e64147ac32f7dc2abd9d56163d06b8dbc747088ef489a847addf08d7b4"
+    },
+    "v1.8.1-cdn.13": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.13/components.json",
+      "componentsSha256": "245cd71cb54ed355c7c948753046d0586fb6319584f011cf8b3882b7ee93a094"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 临时友方卡片补全 HP/AC/攻击特性/态度数值展示，在场 NPC 新增一键扫描本楼正文。"
+  "summary": "剑湾手札 1.8.1 · 修复序章起源同伴（莱埃泽尔/影心）以临时同行上报时被丢弃的问题，自动纳入随行队伍并支持旧楼层在场 NPC 零点击预览。"
 }
