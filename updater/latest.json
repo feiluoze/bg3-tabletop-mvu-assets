@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.13",
-  "componentsPath": "updater/releases/v1.8.1-cdn.13/components.json",
-  "componentsSha256": "245cd71cb54ed355c7c948753046d0586fb6319584f011cf8b3882b7ee93a094",
+  "release": "v1.8.1-cdn.14",
+  "componentsPath": "updater/releases/v1.8.1-cdn.14/components.json",
+  "componentsSha256": "9d43d9400f6d00f0d5c4a72ece299b24603348a4c45b0cc6be4ad4d452da30da",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -284,7 +284,11 @@
     "v1.8.1-cdn.13": {
       "componentsPath": "updater/releases/v1.8.1-cdn.13/components.json",
       "componentsSha256": "245cd71cb54ed355c7c948753046d0586fb6319584f011cf8b3882b7ee93a094"
+    },
+    "v1.8.1-cdn.14": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.14/components.json",
+      "componentsSha256": "9d43d9400f6d00f0d5c4a72ece299b24603348a4c45b0cc6be4ad4d452da30da"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 修复序章起源同伴（莱埃泽尔/影心）以临时同行上报时被丢弃的问题，自动纳入随行队伍并支持旧楼层在场 NPC 零点击预览。"
+  "summary": "剑湾手札 1.8.1 · 修复队伍页「在场 NPC」因非同伴头像空指针导致整栏空白的崩溃，修复对话提到「锁死了/闷死」误判 NPC 死亡的问题，并增强序章同伴并肩作战/跨句同行自动入队判定。"
 }
