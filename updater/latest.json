@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.11",
-  "componentsPath": "updater/releases/v1.8.1-cdn.11/components.json",
-  "componentsSha256": "aad900337b81f6c317ca4169df212884a9999e7e915e7979455c06f04f2783d2",
+  "release": "v1.8.1-cdn.12",
+  "componentsPath": "updater/releases/v1.8.1-cdn.12/components.json",
+  "componentsSha256": "b26570e64147ac32f7dc2abd9d56163d06b8dbc747088ef489a847addf08d7b4",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -276,7 +276,11 @@
     "v1.8.1-cdn.11": {
       "componentsPath": "updater/releases/v1.8.1-cdn.11/components.json",
       "componentsSha256": "aad900337b81f6c317ca4169df212884a9999e7e915e7979455c06f04f2783d2"
+    },
+    "v1.8.1-cdn.12": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.12/components.json",
+      "componentsSha256": "b26570e64147ac32f7dc2abd9d56163d06b8dbc747088ef489a847addf08d7b4"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 升级完整「在场 NPC」档案体系（别名归并、在场/暂离切换、态度/目标/想法追踪、编辑档案与继承式永久转正）。"
+  "summary": "剑湾手札 1.8.1 · 临时友方卡片补全 HP/AC/攻击特性/态度数值展示，在场 NPC 新增一键扫描本楼正文。"
 }
