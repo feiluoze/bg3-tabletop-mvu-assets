@@ -434,7 +434,7 @@
     // 5. Attunement slot change
     const attA = (before.actor?.装备同调 || []).length;
     const attB = (after.actor?.装备同调 || []).length;
-    if (attA !== attB) add('协调槽位', `${attA}/3 → ${attB}/3`, attB > 3 ? 'neg' : '');
+    if (attA !== attB) add('同调槽位', `${attA}/3 → ${attB}/3`, attB > 3 ? 'neg' : '');
 
     // 6. Budget change (clear distinction: current remaining / expected delta / refund / overage!)
     if (Number.isFinite(before.remaining) && Number.isFinite(after.remaining) && before.remaining !== after.remaining) {
@@ -706,7 +706,7 @@
             const slot = tpl.slot || '特殊饰品';
             const enh = parsed.noEnchant ? 0 : (parsed.enhancement || 0);
             const isFakeFlame = /不会产生真实火焰|没有火焰伤害|看起来.*燃烧.*没有/u.test(st.nlText);
-            const dice = isFakeFlame ? '' : (parsed.extraDice || (parsed.damageType && !parsed.noEnchant && !/外观|造型/u.test(st.nlText) ? '1d4' : ''));
+            const dice = isFakeFlame || parsed.noEnchant ? '' : (parsed.extraDice || '');
             const dmgType = parsed.damageType || tpl.kind || '挥砍';
             const mkDraft = (en, d, freq, targ, useTpl = tpl) => ({
               id: 'bp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -813,8 +813,17 @@
             const remAfter = Number.isFinite(model.remaining) ? model.remaining - r.mainQuote.totalCost : null;
             dBox.append(
               el('strong', '', `${r.mainItem.name} · ${isProv ? '暂估 ' : '估价 '}${r.mainQuote.totalCost} 点${remAfter != null ? `（制作后剩余 ${remAfter >= 0 ? remAfter + ' 点' : '超支 ' + (-remAfter) + ' 点'}）` : ''}`),
-              el('small', '', r.mainQuote.summaryText || ''),
+              el('small', '', '名称、外观和背景免费。未确认的描述不扣点，也不授予能力。'),
             );
+            for(const b of r.mainQuote.breakdown)dBox.append(el('div','p7e-diff-line',b.label+' · '+b.cost+' 点'));
+            if(!Number.isInteger(r.mainQuote.breakdown.reduce((v,b)=>v+b.cost,0)))dBox.append(el('small','','合计不足 1 点的部分按 1 点计算。'));
+            for(const m of r.mainQuote.pending||[]){
+              const btn=el('button','p7e-btn p7e-btn-sm','添加「'+m.label+'」并重新计价');
+              btn.type='button';btn.onclick=()=>{
+                (r.mainItem.specialAbilities??=[]).push({id:m.id,activation:m.activation,uses:m.uses,label:m.label,resolvedClause:m.clause});
+                r.mainQuote=P.priceItem(r.mainItem);r.mainItem.cost=r.mainQuote.totalCost;r.mainItem.rarity=r.mainQuote.suggestedRarity;renderDrawer();
+              };dBox.append(btn);
+            }
             // Exotic / unmatched base switcher (never forced into greatsword!)
             const bi = r.mainItem.baseInfo;
             if (bi && (bi.isExoticCustom || bi.needsBaseChoice)) {
@@ -895,7 +904,7 @@
             for (const sl of slotOpts) targetSlotSel.append(new Option(`穿戴至：${sl}`, sl));
             const craftEq = el('button', 'p7e-btn p7e-btn-primary p7e-btn-sm', '制作并装备');
             craftEq.type = 'button';
-            craftEq.disabled=!!(r.mainItem.baseInfo?.needsBaseChoice||(!isFree&&(r.mainQuote.requiresHouseRule||r.mainQuote.hasUnrecognizedAbility||r.mainQuote.totalCost>model.remaining)));
+            craftEq.disabled=!!(r.mainItem.baseInfo?.needsBaseChoice||(!isFree&&(r.mainQuote.requiresHouseRule||r.mainQuote.totalCost>model.remaining)));
             craftEq.onclick = () => doCraftBlueprint(r.mainItem, true, targetSlotSel.value);
             const craftBag = el('button', 'p7e-btn p7e-btn-sm', '制作并放入行囊');
             craftBag.type = 'button';
@@ -961,11 +970,15 @@
           liveBox.replaceChildren();
           const hd = el('div', 'p7e-diff-line');
           hd.append(el('strong', '', isFree ? `房规模式 · 参考价 ${q.totalCost} 点` : `统一估价：${q.totalCost} 点`), el('span', '', rarityLabel(q.suggestedRarity)));
-          liveBox.append(hd);
+          liveBox.append(hd,el('small','','名称、外观和背景免费。未确认的描述不扣点，也不授予能力。'));
+          for(const m of q.pending||[]){
+            const add=el('button','p7e-btn p7e-btn-sm','添加「'+m.label+'」并重新计价');add.type='button';
+            add.onclick=()=>{ed.sourceBlueprint??={};(ed.sourceBlueprint.specialAbilities??=[]).push({id:m.id,activation:m.activation,uses:m.uses,label:m.label,resolvedClause:m.clause});paintLiveQuote();};liveBox.append(add);
+          }
           if (q.requiresHouseRule) liveBox.append(el('span', 'p7e-warn', `含特殊房规能力：${q.specialFlags.join('、')}（保留图纸，标准模式不自动直购）`));
           // Show each active capability with a one-click remove button showing exact points saved!
           for (const b of q.breakdown) {
-            if (b.cat === 'base' || b.cost <= 0) continue;
+            if (b.cat !== 'base' && b.cost <= 0) continue;
             const br = el('div', 'p7e-diff-line');
             br.append(el('span', '', `${b.label}（${b.cost} 点）`));
             if (b.cat === 'enhancement' && ed.enhancement > 0) {
@@ -1179,7 +1192,7 @@
       acBox.append(el('strong', '', model.ac ?? '—'), el('small', '', 'AC'));
       const meta = el('div', 'p7e-stat-meta');
       const attunedCount = (model.actor?.装备同调 || []).length;
-      meta.append(el('span', '', `协调 ${attunedCount}/3 · 已锁 ${lockedSet.size} 槽`));
+      meta.append(el('small','','同调就是角色与魔法装备建立联系。标明需要同调的装备，穿上后先保留基础能力，完成一次短休同调才会启用魔法效果。通常最多同时同调 3 件，奇械师在 10、14、18 级各增加 1 个位置。'));meta.append(el('span', '', `同调 ${attunedCount}/${3+[10,14,18].filter(n=>(model.actor?.职业等级?.奇械师?.等级||0)>=n).length} · 已锁 ${lockedSet.size} 槽`));
       for (const atk of (model.attacks || []).slice(0, 1)) {
         meta.append(el('span', '', `${atk.name} · 命中 ${atk.hit == null ? '待定' : signed(atk.hit)}`));
       }
@@ -1483,7 +1496,7 @@
       // Fold 1: Player-friendly pricing breakdown (no dev jargon, no conflicting dual rarity!)
       if (pInfo && pInfo.breakdown?.length) {
         const pd = el('details');
-        pd.append(el('summary', '', '查看价格明细'));
+        pd.open=true;pd.append(el('summary', '', '价格明细'));
         for (const b of pInfo.breakdown) {
           const r = el('div', 'p7e-diff-line');
           r.append(el('span', '', b.label), el('span', '', `${b.cost} 点`));

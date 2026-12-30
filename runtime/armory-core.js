@@ -496,7 +496,7 @@
   // Parse Chinese/English natural-language player intent WITHOUT calling any external API.
   function parseNaturalLanguage(input, context = {}) {
     const raw = String(input || '').trim();
-    const text = raw.normalize('NFKC');
+    const text = raw.normalize('NFKC').replace(/(?:名称|名字|命名为|取名为|外观|造型|铭文|来历|背景(?:故事)?|传说)\s*[:：]?[^，,。；;\n]*/gu,' ');
     if (!text) return { kind: 'empty', message: '请先输入你的想法或要求。' };
 
     const result = {
@@ -820,13 +820,13 @@
       const oldExtra = base.rule.extra || (Array.isArray(base.definition.effects.extra) ? base.definition.effects.extra[0] : '');
       if (oldExtra && /改成|改为|换成|不要.*改/u.test(raw)) {
         const dicePart = /^(\d+d\d+(?:\+\d+)?|\d+)/i.exec(String(oldExtra).trim())?.[1] || '1d4';
-        const nextExtra = `${dicePart} ${parsed.damageType}`;
+        const nextExtra = dicePart ? `${dicePart} ${parsed.damageType}` : '';
         base.rule.extra = nextExtra;
         base.definition.effects.extra = [nextExtra];
         changes.push(`附伤属性：${oldExtra} → ${nextExtra}`);
-      } else if (/增加|加上|附加/u.test(raw)) {
-        const dicePart = parsed.extraDice || '1d4';
-        const nextExtra = `${dicePart} ${parsed.damageType}`;
+      } else if (/增加|加上|附加/u.test(raw) && !parsed.extraDice) { changes.push('请指定附伤骰，例如 1d4。'); } else if (/增加|加上|附加/u.test(raw)) {
+        const dicePart = parsed.extraDice;
+        const nextExtra = dicePart ? `${dicePart} ${parsed.damageType}` : '';
         base.rule.extra = nextExtra;
         base.definition.effects.extra = [nextExtra];
         changes.push(`新增附伤：${nextExtra}`);

@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const PRICING_VERSION = 'p7e3-unified-v3';
+  const PRICING_VERSION = 'p7e3-unified-v4';
 
   function getAbilitiesModule() {
     if (root.BG3ArmoryAbilities) return root.BG3ArmoryAbilities;
@@ -604,13 +604,13 @@
       if (res.cost >= 30) strongClauses.push(res.cost);
     }
 
-    let narrativeAbilityCost = 0;
+    let pending=[];let narrativeAbilityCost = 0;
     let hasUnrecognizedAbility = false;
     let unrecognizedText = null;
     let unrecognizedClauses = [];
     let suggestedQuestions = [];
     if (Ab) {
-      const sp = Ab.analyzeSpecialAbilities(item);
+      const sp = Ab.analyzeSpecialAbilities(item);pending=sp.pending||[];
       for (const f of sp.s6Flags) if (!specialFlags.includes(f)) specialFlags.push(f);
       for (const m of sp.matched) {
         specialCost += m.cost;
@@ -623,14 +623,7 @@
         unrecognizedClauses = sp.unrecognizedClauses;
         unrecognizedText = sp.unrecognizedText;
         suggestedQuestions = sp.suggestedQuestions || [];
-        // Never silently price unrecognized custom abilities as 0 or 5 pts:
-        // hold a clearly labeled provisional estimate per unrecognized clause until clarified.
-        for (const uc of unrecognizedClauses) {
-          const provCost = 30;
-          specialCost += provCost;
-          narrativeAbilityCost += provCost;
-          breakdown.push({ cat: 'special', label: `待确认能力「${uc.slice(0, 14)}${uc.length > 14 ? '…' : ''}」（暂估）`, cost: provCost, provisional: true });
-        }
+        // Unconfirmed text is descriptive only.
       } else if (sp.suggestedQuestions && sp.suggestedQuestions.length) {
         suggestedQuestions = sp.suggestedQuestions;
       }
@@ -664,7 +657,7 @@
       requiresHouseRule: specialFlags.length > 0,
       specialFlags,
       hasUnrecognizedAbility,
-      isProvisionalEstimate: hasUnrecognizedAbility,
+      isProvisionalEstimate:false,pending,
       unrecognizedClauses,
       unrecognizedText,
       suggestedQuestions,
