@@ -1,3 +1,26 @@
+# 《剑湾手札》1.8.1 · 职业机制补完与界面修复
+版本标识：v1.8.1-cdn.1
+
+## 全职业机制补完
+- 覆盖现有26个基础职业、376个子职的专项机制，补充攻击、豁免、伤害、反应、资源消耗、休息恢复、施法与准备、职业成长、形态及伙伴联动等实际操作路径。
+- 补足大量冷门子职及可选能力，例如战斗大师战技、魔能祈唤、邪狱使禁令恩惠、女巫、调查员、殉道者、守望者、炼金与药剂体系。
+- 修正数项职业能力在手札状态栏能显示但无法实际操作的问题。按实际职业资格和资源结算，不增加额外操作表单。
+- 原资料缺失的数值采用保守的本卡房规适配；依赖主持叙事、完整地图世界状态或未建立的独立机制仍保留人工裁定能力。
+
+## 捏人资产
+- 修复1.8中资产配置、财富钱包入口丢失及资产页被据点页误拦截的问题。
+- 在「行装与家业 → 剑湾资产 → 挑选资产」使用正式预设目录，支持已有资产、原创资产及独立的据点与势力经营。
+- 保留统一开局预算规则；隔离界面回归已验证选用资产扣减预算、移除资产返还预算、12个步骤、25项资产图鉴及相关入口。
+
+## 更新说明
+- 保留1.8楚尔特、万兽旅伴、费伦武库、家园经营、既有道途和自由探索内容。
+- 建议更新前备份角色卡与当前聊天存档。现有卡可使用手札内更新器；新玩家可下载主卡，旧更新器异常时可用独立修复卡。不会主动修改玩家聊天存档。
+- 本次以机制补完和必要的合流检查为主，并非每个职业与全部边缘情形均已实机逐项验证。发现问题请反馈职业、等级、能力和发生路径。
+
+[正式角色卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.1/bg3-tabletop-mvu-v1.8.1-cdn.1.png) · [同步世界书](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.1/worldbook-bundle.json) · [旧更新器修复卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.1-cdn.1/bg3-updater-hotfix-v1.8.1-cdn.1.png)
+
+---
+## 上一版本内容概览
 # 《剑湾手札》v1.8.0-cdn.1「楚尔特与万兽旅伴」
 
 [正式角色卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.0-cdn.1/bg3-tabletop-mvu-v1.8.0-cdn.1.png) · [同步世界书](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.0-cdn.1/worldbook-bundle.json) · [旧更新器修复卡](https://github.com/feiluoze/bg3-tabletop-mvu-assets/releases/download/v1.8.0-cdn.1/bg3-updater-hotfix-v1.8.0-cdn.1.png)

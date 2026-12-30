@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.0-cdn.1",
-  "componentsPath": "updater/releases/v1.8.0-cdn.1/components.json",
-  "componentsSha256": "cfcea72edb215398fb72550c2f982895fb3437515164aad22c8e09e047a850cd",
+  "release": "v1.8.1-cdn.1",
+  "componentsPath": "updater/releases/v1.8.1-cdn.1/components.json",
+  "componentsSha256": "6e8b078814f0e23448711f1f55c3bde01c2170f2576f960acfc64a022d28b08e",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -236,7 +236,11 @@
     "v1.8.0-cdn.1": {
       "componentsPath": "updater/releases/v1.8.0-cdn.1/components.json",
       "componentsSha256": "cfcea72edb215398fb72550c2f982895fb3437515164aad22c8e09e047a850cd"
+    },
+    "v1.8.1-cdn.1": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.1/components.json",
+      "componentsSha256": "6e8b078814f0e23448711f1f55c3bde01c2170f2576f960acfc64a022d28b08e"
     }
   },
-  "summary": "《剑湾手札》v1.8.0「楚尔特与万兽旅伴」开放尼安扎鲁港、恐龙驯养与骑乘、可选战役《湮灭之墓》和台风宫冒险。"
+  "summary": "《剑湾手札》v1.8.1「全职业机制补完」：补齐大量职业与子职的实际战斗、资源、职业行动及界面接线，并保留楚尔特与万兽旅伴。"
 }
