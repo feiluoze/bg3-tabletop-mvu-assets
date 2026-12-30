@@ -102,7 +102,7 @@ function projectParty(s,existing=[]){
    const load=travel()?.estimateRiderLoadKg?.(s,k,r,{});
    if(Number.isFinite(load)&&load>0)allowed[e.actor.id]={key:k,load};
   }}
-  const obj={id,sourceId:id,name,side:'party',hp:h.hp,maxHp:h.maxHp,tempHp:h.tempHp,ac:c.ac,status:'standing',position:0,speed:c.speed,initiative:c.initiative,abilities,saves:{...abilities},
+  const obj={id,sourceId:id,name,side:'party',...(r.c57?.type==='不死'?{creatureType:'undead'}:{}),hp:h.hp,maxHp:h.maxHp,tempHp:h.tempHp,ac:c.ac,status:'standing',position:0,speed:c.speed,initiative:c.initiative,abilities,saves:{...abilities},
    attack:{label:clean(c.attack.label),bonus:c.attack.bonus,dice:c.attack.dice.replace(/\s+/gu,''),damageType:c.attack.damageType,range:c.attack.range},
    skills:[],customSkills:[],resources:{},extraAttacks:1,freeHand:false,p8CreatureId:r.id,p8IsMount:arr(r.roles).includes('骑乘')&&Object.keys(allowed).length>0,p8MountControl:mountControl,p8Movements:arr(r.movement),p8RiderIds:riderActorIds,p8Allowed:allowed,p8Capacity:capacity,p8MaxLoad:maxLoad,p8TrainedCharge:legalCombat(r.combat)&&arr(r.skills).some(x=>/^(?:骑乘冲锋|冲锋)$/u.test(x)),p8Primary:eligible(s,r),...(int(size,0,5)?{sizeCategory:size}:{})};
   for(const rid of riderActorIds){const e=out.find(x=>x.actor.id===rid);if(e){e.actor.p8MountId=id;e.actor.p8MountControl=mountControl;obj.position=e.actor.position??0;}}
@@ -162,7 +162,7 @@ function sameSeat(s,a,b){if(!a||!b)return false;const aid=a.p8MountId??(arr(a.p8
 function initMountedPositions(s,preferRider=false){
  if(!s||!Array.isArray(s.actors))return;
  for(const m of s.actors){
-  if(!m.p8CreatureId)continue;
+  if(!m.p8CreatureId&&!(m.c69pLevel>=7)&&!(m.c76NatDrake>=7))continue;
   m.p8RiderIds=arr(m.p8RiderIds).filter(id=>{const r=findActor(s,id);return !!r&&r.side===m.side&&r.p8MountId===m.id&&own(m.p8Allowed,id);});
   if(preferRider&&driver(m)){const r=findActor(s,driver(m));if(r)copyPosition(m,r);}
   if(controlled(m)&&m.economy)m.economy={action:0,bonus:0,reaction:0,move:0};
@@ -192,7 +192,7 @@ function samePosition(a,b){return !!a&&!!b&&a.position===b.position&&(!a.cell&&!
 function copyPosition(to,from){if(from.cell)to.cell={...from.cell};to.position=from.position;to.abAltitude=from.abAltitude||0;}
 function syncMountPosition(s,a,helpers=null,forced=false,spent=null){
  if(!a)return;
- if(a.p8CreatureId&&arr(a.p8RiderIds).length){for(const id of a.p8RiderIds){const r=findActor(s,id);if(r?.p8MountId===a.id)copyPosition(r,a);}return;}
+ if((a.p8CreatureId||a.c69pLevel>=7||a.c76NatDrake>=7)&&arr(a.p8RiderIds).length){for(const id of a.p8RiderIds){const r=findActor(s,id);if(r?.p8MountId===a.id)copyPosition(r,a);}return;}
  const m=mounted(s,a);if(!m)return;
  if(forced||!controlled(m)||driver(m)!==a.id){detach(s,m,a,helpers,'被移离鞍座',true);return;}
  const distance=Number.isFinite(spent)?spent:(a.cell&&m.cell?5*Math.max(Math.abs(a.cell.x-m.cell.x),Math.abs(a.cell.y-m.cell.y)):Math.abs(a.position-m.position));useMountMovement(s,m,distance);copyPosition(m,a);for(const id of m.p8RiderIds){const r=findActor(s,id);if(r&&r.id!==a.id)copyPosition(r,m);}
@@ -217,26 +217,26 @@ function unseatRiders(s,m,helpers,reason='坐骑倒地或失能'){
  if(alt>=10&&!['dead','retreated'].includes(m.status)&&helpers?.roll&&helpers?.damage){const dmg=helpers.roll(s,fallDice(alt),'坐骑坠落伤害');helpers.damage(s,m,dmg,'bludgeoning');}
 }
 function reconcileMounts(before,s,helpers){
- for(const m of s.actors.filter(a=>a.p8CreatureId&&arr(a.p8RiderIds).length)){
+ for(const m of s.actors.filter(a=>(a.p8CreatureId||a.c69pLevel>=7||a.c76NatDrake>=7)&&arr(a.p8RiderIds).length)){
   if(m.p8SafeRetreat&&m.status==='retreated')continue;
   if(!canAct(m)){unseatRiders(s,m,helpers,'坐骑失能或倒地');continue;}
   const oldM=findActor(before,m.id);if((oldM?.abAltitude||0)>0&&!m.abAltitude&&m.p8RiderIds.some(id=>(findActor(s,id)?.abAltitude||0)>0)){unseatRiders(s,m,helpers,'坐骑突然坠落');continue;}
   for(const id of [...m.p8RiderIds]){
    const r=findActor(s,id),oldR=findActor(before,id);if(!r||r.p8MountId!==m.id){m.p8RiderIds=m.p8RiderIds.filter(x=>x!==id);continue;}
-   if(r.status!=='standing'||r.axSize!=null&&m.axSize!=null&&r.axSize>=m.axSize||arr(r.effects).some(e=>['prone','stunned','paralyzed','incapacitated','sleep'].includes(e.kind))){detach(s,m,r,helpers,'骑手失能或倒地');continue;}
+   if(r.status!=='standing'||r.axSize!=null&&m.axSize!=null&&((m.c69pLevel>=7||m.c76NatDrake>=7)? r.axSize>2||r.axSize>m.axSize:r.axSize>=m.axSize)||arr(r.effects).some(e=>['prone','stunned','paralyzed','incapacitated','sleep'].includes(e.kind))){detach(s,m,r,helpers,'骑手失能或倒地');continue;}
    if(!samePosition(r,m)){if(oldM&&!samePosition(m,oldM)&&oldR&&samePosition(r,oldR))copyPosition(r,m);else detach(s,m,r,helpers,'被移离鞍座',true);}
   }
  }
 }
 function groupMoveEffects(s,a,before,h){
- const m=mounted(s,a)??(a.p8CreatureId&&arr(a.p8RiderIds).length?a:null);if(!m||!a.cell)return;
+ const m=mounted(s,a)??((a.p8CreatureId||a.c69pLevel>=7||a.c76NatDrake>=7)&&arr(a.p8RiderIds).length?a:null);if(!m||!a.cell)return;
  const peers=[m,...m.p8RiderIds.map(id=>findActor(s,id))].filter(t=>t&&t.id!==a.id);
  for(const t of peers){if(!samePosition(a,t)||t.status==='dead'||t.status==='retreated')continue;h.zoneMoved?.(s,t,before);for(const z of arr(s.grid?.hazards).filter(q=>q.x===t.cell?.x&&q.y===t.cell?.y&&(!q.groundOnly||!t.abAltitude))){h.say?.(s,t.name+'进入'+z.label);if(z.damage&&!h.wildHazard?.(s,t,z))h.damage?.(s,t,z.damage,z.damageType);}}
  if(!canAct(m))unseatRiders(s,m,h,'坐骑受地形伤害失能');else for(const id of [...m.p8RiderIds]){const r=findActor(s,id);if(r&&!canAct(r))detach(s,m,r,h,'骑手受地形伤害失能');}
 }
 function canBoard(s,a,m,helpers){
  if(!m?.p8IsMount||!canAct(m)||m.side!==a.side||m.id===a.id||!own(m.p8Allowed,a.id)||arr(m.p8RiderIds).includes(a.id)||m.p8RiderIds.length>=m.p8Capacity)return false;
- if(m.axSize!=null&&a.axSize!=null&&m.axSize<=a.axSize)return false;
+ if(m.axSize!=null&&a.axSize!=null&&((m.c69pLevel>=7||m.c76NatDrake>=7)?a.axSize>2||a.axSize>m.axSize:m.axSize<=a.axSize))return false;
  if((m.abAltitude||0)!==(a.abAltitude||0)||helpers?.dist&&helpers.dist(a,m)>5)return false;
  if(m.abAltitude>0||/狭窄|窄洞|垂直井|tight passage/iu.test(String(s.environment??'')))return false;
  return arr(m.p8RiderIds).reduce((n,id)=>n+(m.p8Allowed[id]?.load??Infinity),m.p8Allowed[a.id].load)<=m.p8MaxLoad;
@@ -255,7 +255,7 @@ function mountRows(s,a,h={}){
  if(a.p8CreatureId&&arr(a.p8Movements).includes('飞行')){const air=(a.abAltitude||0)>0;out.push({id:'p8_mount_fly',label:air?'降落（回到地面）':'升空（升至20尺）',kind:'movement',targets:[a.id],minTargets:0,maxTargets:1,reason:!avail?'当前不能行动':!air&&noFlight(s)?'当前空间禁止升空':a.economy.move<20?'移动力不足（需20尺）':''});}
  if(m){
   const landing=a.cell?safeAdjacent(s,a,m.cell??a.cell,h):true;
-  out.push({id:'p8_dismount',label:'下鞍（离开'+m.name+'）',kind:'movement',targets:[a.id],minTargets:0,maxTargets:1,reason:!avail?'当前不能行动':!landing?'附近没有落脚空间':((driver(m)===a.id&&controlled(m)?a.economy.move:foot)<base?'移动力不足':'')});
+  out.push({id:'p8_dismount',label:'下鞍（离开'+m.name+'）',kind:'movement',targets:[a.id],minTargets:0,maxTargets:1,reason:!avail?'当前不能行动':!landing?'附近没有落脚空间':((driver(m)===a.id&&controlled(m)?a.economy.move:foot)<(m.c69pLevel>=7?5:base)?'移动力不足':'')});
   if(controlled(m)&&driver(m)===a.id){
    const commanded=m.p8CommandRound===s.round,blocked=!avail||!canAct(m)||commanded||a.economy.bonus<=0;
    out.push({id:'p8_mount_charge',label:m.p8TrainedCharge?'骑乘冲锋（训练：移动10尺后命中+2）':'坐骑疾走',kind:'bonus',targets:[a.id],minTargets:0,maxTargets:1,reason:blocked?'坐骑行动或附赠动作不足':terrainSpeed(s,m)<=0?'无可用移动方式':''});
@@ -263,7 +263,7 @@ function mountRows(s,a,h={}){
    if(arr(m.p8Movements).includes('飞行')){const air=(m.abAltitude||0)>0;out.push({id:'p8_mount_fly',label:air?'坐骑降落（回到地面）':'坐骑升空（升至20尺）',kind:'movement',targets:[a.id],minTargets:0,maxTargets:1,reason:!avail||!canAct(m)?'当前不能行动':!air&&noFlight(s)?'当前空间禁止升空':air&&a.cell&&h.blocked?.(s,a.cell,a.id,true)?'下方未有安全落点':a.economy.move<20?'移动力不足（需20尺）':''});}
   }
  }else{
-  const near=s.actors.filter(m=>canBoard(s,a,m,h));if(near.length)out.push({id:'p8_mount',label:'上鞍（骑乘坐骑）',kind:'movement',targets:near.map(m=>m.id),minTargets:1,maxTargets:1,reason:!avail?'当前不能行动':a.economy.move<base?'移动力不足':''});
+  const near=s.actors.filter(m=>canBoard(s,a,m,h));if(near.length)out.push({id:'p8_mount',label:'上鞍（骑乘坐骑）',kind:'movement',targets:near.filter(m=>a.economy.move>=(m.c69pLevel>=7?5:base)).map(m=>m.id),minTargets:1,maxTargets:1,reason:!avail?'当前不能行动':!near.some(m=>a.economy.move>=(m.c69pLevel>=7?5:base))?'移动力不足':''});
  }
  return out;
 }
@@ -272,8 +272,8 @@ function handleMountSkill(s,a,c,id,h){
  const row=mountRows(s,a,h).find(x=>x.id===id), targets=arr(c.targets);
  if(!row||row.reason||targets.length<row.minTargets||targets.length>row.maxTargets||targets.some(t=>!row.targets.includes(t)))throw Error(row?.reason||'没有合法骑乘行动或目标');
  const cost=Math.max(5,Math.ceil((a.speed||0)/2)), m=mounted(s,a);
- if(id==='p8_dismount'){const isDriver=controlled(m)&&driver(m)===a.id;const remaining=isDriver?Math.min((a.speed||0)-cost,a.economy.move-cost):Math.max(0,(a.p8FootBudget??a.speed??0)-cost);detach(s,m,a,h);a.economy.move=Math.max(0,remaining);delete a.p8FootBudget;h.say(s,a.name+'从'+m.name+'鞍上跃下');return true;}
- if(id==='p8_mount'){const q=findActor(s,targets[0]), left=Math.max(0,a.economy.move-cost);q.p8RiderIds=[...arr(q.p8RiderIds),a.id];if(controlled(q))q.economy={action:0,bonus:0,reaction:0,move:0};a.p8MountId=q.id;a.p8MountControl=q.p8MountControl;copyPosition(a,q);a.p8FootBudget=0;a.economy.move=controlled(q)&&driver(q)===a.id?Math.min(left,mountRemaining(s,q)):0;h.say(s,a.name+'翻身上鞍，骑乘'+q.name);return true;}
+ if(id==='p8_dismount'){const isDriver=controlled(m)&&driver(m)===a.id;const fee=m.c69pLevel>=7?5:cost,remaining=isDriver?Math.min((a.speed||0)-fee,a.economy.move-fee):Math.max(0,(a.p8FootBudget??a.speed??0)-fee);detach(s,m,a,h);a.economy.move=Math.max(0,remaining);delete a.p8FootBudget;h.say(s,a.name+'从'+m.name+'鞍上跃下');return true;}
+ if(id==='p8_mount'){const q=findActor(s,targets[0]), left=Math.max(0,a.economy.move-(q.c69pLevel>=7?5:cost));q.p8RiderIds=[...arr(q.p8RiderIds),a.id];if(controlled(q))q.economy={action:0,bonus:0,reaction:0,move:0};a.p8MountId=q.id;a.p8MountControl=q.p8MountControl;copyPosition(a,q);a.p8FootBudget=q.c69pLevel>=7?left:0;a.economy.move=controlled(q)&&driver(q)===a.id?Math.min(left,mountRemaining(s,q)):0;h.say(s,a.name+'翻身上鞍，骑乘'+q.name);return true;}
  if(id==='p8_mount_charge'||id==='p8_mount_disengage'){h.spend(s,a,'bonus');m.p8CommandRound=s.round;
   if(id==='p8_mount_charge'){const add=terrainSpeed(s,m);useMountMovement(s,m,0);m.p8DashAdded=(m.p8DashAdded??0)+add;a.economy.move+=add;if(m.p8TrainedCharge)a.p8ChargePending={position:a.position,cell:a.cell?{...a.cell}:null};h.say(s,m.name+'疾走，移动+'+add+'尺');}
   else{for(const t of [m,...arr(m.p8RiderIds).map(i=>findActor(s,i)).filter(Boolean)])h.addEffect(t,'disengage',1,m,null,a);h.say(s,m.name+'灵巧撤离，本回合骑乘单位不触发借机攻击');}return true;
@@ -313,12 +313,12 @@ function settle(s,env,{strict=true,reward=true,prior=s}={}){
    ...r,
    health:{...h,hp:a.hp,maxHp:a.maxHp,tempHp:a.tempHp,status,lastBattleId:snap.id},
    ...(p.mounted||a.p8IsMount||unable?{riderId:remainingRiders[0]||'',riderIds:remainingRiders}:{}),
-   ...(a.hp===0?{primary:false}:{})
+   ...(a.hp===0?{primary:false}:{}),...(r.c57&&a.hp===0?{assignment:'放归',permission:false,saddled:false,gear:null,health:{...h,hp:0,maxHp:a.maxHp,tempHp:0,status:'dead',lastBattleId:snap.id}}:{})
   };
   if(p.mounted||a.p8IsMount||unable){next.riderOverrides=Object.fromEntries(Object.entries(r.riderOverrides??{}).filter(([key])=>remainingRiders.includes(key)));if((r.riderId??'')!==(next.riderId??'')||!next.riderId){delete next.riderLoad;delete next.riderSize;}}
   update.set(r.id,next);changed=true;
  }
- return changed?P.write(s,{...store,revision:store.revision+1,rows:rows.map(r=>update.get(r.id)??r)}):s;
+ const settled=changed?P.write(s,{...store,revision:store.revision+1,rows:rows.map(r=>update.get(r.id)??r)}):s;return P.c57ExpireSteeds?.(settled)??settled;
 }
 
 function rest(before,after,kind){

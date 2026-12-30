@@ -1,0 +1,8 @@
+{
+  "sources": [
+    "https://www.dndbeyond.com/sources/dnd/br-2024/character-classes",
+    "https://www.dndbeyond.com/posts/924-spell-spotlight-new-summoning-spells-from-tashas",
+    "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf"
+  ],
+  "note": "Factual metadata only. Actual spell effect and resource/target resolution requires separate native implementation. Existing worldbook is the source of subclass authorization."
+}

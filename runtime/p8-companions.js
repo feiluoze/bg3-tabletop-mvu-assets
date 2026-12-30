@@ -274,6 +274,12 @@ function newRow(s,a,f){
   return r;
 }
 
+function c57Steed(r){return r?.source==='custom'&&typeof r.nativeRef==='string'&&r.nativeRef.startsWith('c57-steed:')&&r.c57?.owner===r.nativeRef.slice(10)}
+function c57SteedOwner(f,r){const id=r.nativeRef.slice(10);return id==='主角'?f?.主角:f?.同伴档案?.[id]}
+function c57Gone(f,r){if(!c57Steed(r))return false;const a=c57SteedOwner(f,r);return !a||['死亡','已死亡','永久死亡'].includes(a.生命状态??a.状态)||r.health?.hp===0}
+function c57Retire(r){return {...r,assignment:'放归',permission:false,primary:false,saddled:false,gear:null,riderId:'',riderIds:[],riderOverrides:{},health:{...r.health,hp:0,tempHp:0,status:'dead'}}}
+function summonFaithfulSteed(f,id,rank,type,form,attackBonus){const st=raw(f),a=id==='主角'?f?.主角:f?.同伴档案?.[id];req(a&&Number(a.职业等级?.圣武士?.等级)>=5&&a.生命值?.当前>0&&!f?.当前遭遇?.战斗中,'需要能够行动的5级圣武士');req(safe(id)&&int(rank,2,9)&&(['天界','妖精','邪魔'].includes(type)||type==='不死'&&/^黑锋之誓(?:[ ·（(]|$)/u.test(String(a.职业等级?.圣武士?.子职||'')))&&['马','骆驼','恐狼','麋鹿'].includes(form)&&int(attackBonus,-30,100),'坐骑的召唤参数无效');const ref='c57-steed:'+id,old=st.rows.find(r=>c57Steed(r)&&r.nativeRef===ref),hp=5+10*rank,combat={approved:true,source:'已确认档案',maxHp:hp,hp,ac:10+rank,speed:60,initiative:1,abilities:{str:18,dex:12,con:14,int:6,wis:12,cha:8},attack:{label:'异界猛击',bonus:attackBonus,dice:'1d8+'+rank,damageType:({天界:'radiant',妖精:'psychic',邪魔:'necrotic',不死:'necrotic'})[type],range:5}};req(!old?.riderId&&!arr(old?.riderIds).length,'先从原来的信实坐骑下鞍。');const name='信实坐骑·'+form+'（'+type+'）',row=newRow(st,{name,source:'custom',ownership:'独立',speciesName:'异界坐骑',assignment:'随行',permission:true,bodySize:'大型',capacity:1,maxLoad:244.9,roles:['陪伴','骑乘','协战'],movement:rank>=4?['陆行','飞行']:['陆行'],ride:'通常可',relationship:'信任',stage:'成年',saddled:false,combat,health:{hp,maxHp:hp,tempHp:0,status:'standing'},conditions:type==='不死'?'信实坐骑：不死灵体；若消失须重新施法。':'信实坐骑：异界灵体；非普通动物，若消失则不自动复活。',agreement:'忠于施法者；骑乘仍需符合体型、负重和鞍具条件。'},f);row.nativeRef=ref;row.sourceId=ref;row.c57={rank,type,form,owner:id};if(old){row.id=old.id;row.memories=old.memories;row.locks=old.locks;row.portrait=old.portrait??'';st.rows=st.rows.map(x=>x===old?row:x)}else st.rows.push(row);st.revision++;return write(f,st)}
+function c57ExpireSteeds(f){if(!f?.拓展?.[KEY]||f?.当前遭遇?.战斗中)return f;const s=raw(f);let changed=false;s.rows=s.rows.map(r=>{if(c57Gone(f,r)&&r.assignment!=='放归'){changed=true;return c57Retire(r)}return r});if(!changed)return f;s.revision++;return write(f,s)}
 function beforeReceipt(s,a){if(a.eventId==null)return false;req(safe(a.eventId),'凭据无效。');return s.receipts.includes(a.eventId);}
 function finish(f,s,a){if(a.eventId)s.receipts.push(a.eventId);s.revision++;return {ok:true,state:write(f,s),store:s};}
 
@@ -333,6 +339,7 @@ function apply(f,a,c={}){
       o=s.overlays[k]??={source:found.source,sourceId:found.sourceId,patch:{},memories:[],locks:[]};
       r=found;ref=true;
     }
+    if(c57Steed(r)){req(!c57Gone(f,r),'已消失的异界坐骑须重新施法召来。');req(!['generateCombat','egg','bindNativeEgg','delegate','return'].includes(a.type),'异界坐骑使用法术规定的实体与战斗档案。');if(a.type==='edit')req(Object.keys(a.patch||{}).every(k=>['name','appearance','portrait','gear','saddled','history','agreement','habits'].includes(k)),'异界坐骑的体型、战斗属性与控制方式由召唤法术决定。');if(a.type==='mount')req((a.riderId||'player')===(r.c57.owner==='主角'?'player':'companion:'+r.c57.owner),'只有召唤此信实坐骑的角色能取得骑乘资格。');}
     const p9Guard=root.BG3P9Beasts?.guardP8Action?.(f,r,a,c);req(!p9Guard,p9Guard);
     const editable=k=>!(ref?!LINKEDIT.includes(k):!FIELD.includes(k))&&!(c.narrative&&arr(ref?o.locks:r.locks).includes(k));
     const set=(k,v)=>{if(editable(k)){if(ref)o.patch[k]=v;else r[k]=v;}};
@@ -493,7 +500,7 @@ function apply(f,a,c={}){
       if(!r.permission){r.primary=false;r.riderId='';r.riderIds=[];r.riderOverrides={};delete r.riderLoad;delete r.riderSize;}
       if(r.health&&(r.health.hp===0||['dead','down','stable'].includes(r.health.status))){r.primary=false;r.riderId='';r.riderIds=[];r.riderOverrides={};delete r.riderLoad;delete r.riderSize;}
     }
-    return finish(next,s,a);
+    if(c57Steed(r)&&r.health?.hp===0)Object.assign(r,c57Retire(r));return finish(next,s,a);
   }catch(e){return {ok:false,state:f,error:String(e?.message??e)};}
 }
 
@@ -854,14 +861,14 @@ function reconcile(next,prior,events,ctx={}){
   };
   const staged=run(true),walletDelta=Number(prior?.主角?.金币)-Number(next?.主角?.金币);
   const p8Settled=staged.feeSum&&(!Number.isSafeInteger(walletDelta)||walletDelta!==staged.feeSum)?run(false).state:staged.state;
-  return root.BG3P9Beasts?.reconcile?.(p8Settled,prior,events,ctx)??p8Settled;
+  return c57ExpireSteeds(root.BG3P9Beasts?.reconcile?.(p8Settled,prior,events,ctx)??p8Settled);
 }
 
 function shortContext(f,input){return [shortContextP8(f,input),root.BG3P9Beasts?.shortContext?.(f,input)].filter(Boolean).join("\n");}
 const api=Object.freeze({
   KEY,ASSIGN,OWN,REL,RIDE,ROLE,MOVE,STAGE,MOUNT_CTRL,SPECIES_DEFAULTS,
   empty,species,speciesDefaults,generateCombatProfile,validateStore,validCombat,
-  raw,read,write,actual,sameLocation,clock,apply,syncEggs,resolveTarget,
+  raw,read,write,actual,sameLocation,clock,apply,syncEggs,resolveTarget,summonFaithfulSteed,c57ExpireSteeds,
   restoreOwned,strip,filterCommands,opening,openingPrompt,shortContext,previewTravel,reconcile
 });
 root.BG3P8Companions=api;

@@ -274,6 +274,12 @@ function newRow(s,a,f){
   return r;
 }
 
+function c57Steed(r){return r?.source==='custom'&&typeof r.nativeRef==='string'&&r.nativeRef.startsWith('c57-steed:')&&r.c57?.owner===r.nativeRef.slice(10)}
+function c57SteedOwner(f,r){const id=r.nativeRef.slice(10);return id==='主角'?f?.主角:f?.同伴档案?.[id]}
+function c57Gone(f,r){if(!c57Steed(r))return false;const a=c57SteedOwner(f,r);return !a||['死亡','已死亡','永久死亡'].includes(a.生命状态??a.状态)||r.health?.hp===0}
+function c57Retire(r){return {...r,assignment:'放归',permission:false,primary:false,saddled:false,gear:null,riderId:'',riderIds:[],riderOverrides:{},health:{...r.health,hp:0,tempHp:0,status:'dead'}}}
+function summonFaithfulSteed(f,id,rank,type,form,attackBonus){const st=raw(f),a=id==='主角'?f?.主角:f?.同伴档案?.[id];req(a&&Number(a.职业等级?.圣武士?.等级)>=5&&a.生命值?.当前>0&&!f?.当前遭遇?.战斗中,'需要能够行动的5级圣武士');req(safe(id)&&int(rank,2,9)&&(['天界','妖精','邪魔'].includes(type)||type==='不死'&&/^黑锋之誓(?:[ ·（(]|$)/u.test(String(a.职业等级?.圣武士?.子职||'')))&&['马','骆驼','恐狼','麋鹿'].includes(form)&&int(attackBonus,-30,100),'坐骑的召唤参数无效');const ref='c57-steed:'+id,old=st.rows.find(r=>c57Steed(r)&&r.nativeRef===ref),hp=5+10*rank,combat={approved:true,source:'已确认档案',maxHp:hp,hp,ac:10+rank,speed:60,initiative:1,abilities:{str:18,dex:12,con:14,int:6,wis:12,cha:8},attack:{label:'异界猛击',bonus:attackBonus,dice:'1d8+'+rank,damageType:({天界:'radiant',妖精:'psychic',邪魔:'necrotic',不死:'necrotic'})[type],range:5}};req(!old?.riderId&&!arr(old?.riderIds).length,'先从原来的信实坐骑下鞍。');const name='信实坐骑·'+form+'（'+type+'）',row=newRow(st,{name,source:'custom',ownership:'独立',speciesName:'异界坐骑',assignment:'随行',permission:true,bodySize:'大型',capacity:1,maxLoad:244.9,roles:['陪伴','骑乘','协战'],movement:rank>=4?['陆行','飞行']:['陆行'],ride:'通常可',relationship:'信任',stage:'成年',saddled:false,combat,health:{hp,maxHp:hp,tempHp:0,status:'standing'},conditions:type==='不死'?'信实坐骑：不死灵体；若消失须重新施法。':'信实坐骑：异界灵体；非普通动物，若消失则不自动复活。',agreement:'忠于施法者；骑乘仍需符合体型、负重和鞍具条件。'},f);row.nativeRef=ref;row.sourceId=ref;row.c57={rank,type,form,owner:id};if(old){row.id=old.id;row.memories=old.memories;row.locks=old.locks;row.portrait=old.portrait??'';st.rows=st.rows.map(x=>x===old?row:x)}else st.rows.push(row);st.revision++;return write(f,st)}
+function c57ExpireSteeds(f){if(!f?.拓展?.[KEY]||f?.当前遭遇?.战斗中)return f;const s=raw(f);let changed=false;s.rows=s.rows.map(r=>{if(c57Gone(f,r)&&r.assignment!=='放归'){changed=true;return c57Retire(r)}return r});if(!changed)return f;s.revision++;return write(f,s)}
 function beforeReceipt(s,a){if(a.eventId==null)return false;req(safe(a.eventId),'凭据无效。');return s.receipts.includes(a.eventId);}
 function finish(f,s,a){if(a.eventId)s.receipts.push(a.eventId);s.revision++;return {ok:true,state:write(f,s),store:s};}
 
@@ -333,6 +339,7 @@ function apply(f,a,c={}){
       o=s.overlays[k]??={source:found.source,sourceId:found.sourceId,patch:{},memories:[],locks:[]};
       r=found;ref=true;
     }
+    if(c57Steed(r)){req(!c57Gone(f,r),'已消失的异界坐骑须重新施法召来。');req(!['generateCombat','egg','bindNativeEgg','delegate','return'].includes(a.type),'异界坐骑使用法术规定的实体与战斗档案。');if(a.type==='edit')req(Object.keys(a.patch||{}).every(k=>['name','appearance','portrait','gear','saddled','history','agreement','habits'].includes(k)),'异界坐骑的体型、战斗属性与控制方式由召唤法术决定。');if(a.type==='mount')req((a.riderId||'player')===(r.c57.owner==='主角'?'player':'companion:'+r.c57.owner),'只有召唤此信实坐骑的角色能取得骑乘资格。');}
     const p9Guard=root.BG3P9Beasts?.guardP8Action?.(f,r,a,c);req(!p9Guard,p9Guard);
     const editable=k=>!(ref?!LINKEDIT.includes(k):!FIELD.includes(k))&&!(c.narrative&&arr(ref?o.locks:r.locks).includes(k));
     const set=(k,v)=>{if(editable(k)){if(ref)o.patch[k]=v;else r[k]=v;}};
@@ -493,7 +500,7 @@ function apply(f,a,c={}){
       if(!r.permission){r.primary=false;r.riderId='';r.riderIds=[];r.riderOverrides={};delete r.riderLoad;delete r.riderSize;}
       if(r.health&&(r.health.hp===0||['dead','down','stable'].includes(r.health.status))){r.primary=false;r.riderId='';r.riderIds=[];r.riderOverrides={};delete r.riderLoad;delete r.riderSize;}
     }
-    return finish(next,s,a);
+    if(c57Steed(r)&&r.health?.hp===0)Object.assign(r,c57Retire(r));return finish(next,s,a);
   }catch(e){return {ok:false,state:f,error:String(e?.message??e)};}
 }
 
@@ -854,14 +861,14 @@ function reconcile(next,prior,events,ctx={}){
   };
   const staged=run(true),walletDelta=Number(prior?.主角?.金币)-Number(next?.主角?.金币);
   const p8Settled=staged.feeSum&&(!Number.isSafeInteger(walletDelta)||walletDelta!==staged.feeSum)?run(false).state:staged.state;
-  return root.BG3P9Beasts?.reconcile?.(p8Settled,prior,events,ctx)??p8Settled;
+  return c57ExpireSteeds(root.BG3P9Beasts?.reconcile?.(p8Settled,prior,events,ctx)??p8Settled);
 }
 
 function shortContext(f,input){return [shortContextP8(f,input),root.BG3P9Beasts?.shortContext?.(f,input)].filter(Boolean).join("\n");}
 const api=Object.freeze({
   KEY,ASSIGN,OWN,REL,RIDE,ROLE,MOVE,STAGE,MOUNT_CTRL,SPECIES_DEFAULTS,
   empty,species,speciesDefaults,generateCombatProfile,validateStore,validCombat,
-  raw,read,write,actual,sameLocation,clock,apply,syncEggs,resolveTarget,
+  raw,read,write,actual,sameLocation,clock,apply,syncEggs,resolveTarget,summonFaithfulSteed,c57ExpireSteeds,
   restoreOwned,strip,filterCommands,opening,openingPrompt,shortContext,previewTravel,reconcile
 });
 root.BG3P8Companions=api;
@@ -2980,18 +2987,19 @@ function leaseActive(row,state,opts={}){
 }
 const denial=reason=>({ok:false,reason}), ok=Object.freeze({ok:true,reason:''});
 const narrow=/狭窄|窄洞|绞盘|垂直井|vertical shaft|tight passage/u, noFlight=/飞行禁止|禁飞|no flight/u, underground=/洞窟|地下|幽暗|underdark|cavern/u, underWater=/水下|潜水|海底|海床|underwater|submerged/u;
+function c49wDeepGift(a){return Math.max(0,Number(a?.职业等级?.邪术师?.等级)||0,Number(a?.职业等级?.魔契师?.等级)||0)>=5&&(a?.已掌握法术与特性||[]).some(x=>String(x).split(/[（(]/)[0].trim()==='深海馈赠');}
 function breathesWater(state,id){
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
- const t=A(b?.traits).map(fold);if(t.some(x=>['amphibious','water-breathing','waterbreathing','aquatic-breathing'].includes(x)))return true;
+ const t=A(b?.traits).map(fold);if(c49wDeepGift(a))return true;if(t.some(x=>['amphibious','water-breathing','waterbreathing','aquatic-breathing'].includes(x)))return true;
  return A(a.状况).some(x=>/^(?:水下呼吸|水下呼吸术|water breathing)$/iu.test(txt(x?.名称??x?.name)));
 }
 function selfMovement(state,id,mode,opts={}){
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
  const t=A(b?.traits).map(fold);
  if(mode==='land')return true;
- if(mode==='water')return (!opts.diving||breathesWater(state,id))&&t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x));
+ if(mode==='water')return (!opts.diving||breathesWater(state,id))&&(c49wDeepGift(a)||t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x)));
  if(mode==='flight')return id==='player'&&selfDragonFlight(state)||!b?.source&&t.some(x=>['flight','flying','fly-speed','flight-speed'].includes(x));
- if(mode==='climb')return t.some(x=>['climbing','climb-speed','spider-climb'].includes(x));
+ if(mode==='climb')return Number(a?.职业等级?.游荡者?.等级)>=3&&/^盗贼(?:[（(]|$)/.test(String(a.职业等级.游荡者.子职||''))||t.some(x=>['climbing','climb-speed','spider-climb'].includes(x));
  if(mode==='burrow')return t.some(x=>['burrowing','burrow-speed'].includes(x));
  return false;
 }
@@ -4328,7 +4336,7 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
       acBox.append(el('strong', '', model.ac ?? '—'), el('small', '', 'AC'));
       const meta = el('div', 'p7e-stat-meta');
       const attunedCount = (model.actor?.装备同调 || []).length;
-      meta.append(el('span', '', `协调 ${attunedCount}/3 · 已锁 ${lockedSet.size} 槽`));
+      meta.append(el('span', '', `协调 ${attunedCount}/${3+[10,14,18].filter(n=>(model.actor?.职业等级?.奇械师?.等级??0)>=n).length} · 已锁 ${lockedSet.size} 槽`));
       for (const atk of (model.attacks || []).slice(0, 1)) {
         meta.append(el('span', '', `${atk.name} · 命中 ${atk.hit == null ? '待定' : signed(atk.hit)}`));
       }
@@ -4734,13 +4742,13 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
 
 ;(function(){if(typeof document==='undefined'||document.getElementById('bg3-p7e-armory-css'))return;const s=document.createElement('style');s.id='bg3-p7e-armory-css';s.textContent="/* 《剑湾手札》P7-E 费伦武库独立样式（严格限定 .p7e-* 作用域）\n * 沿用深墨底 + 旧黄铜细线西幻手札风格，零霓虹、零多余金框、>=44px触控热区、零横滑。\n */\n.p7e-armory {\n  --p7e-ink: #0f0f13;\n  --p7e-card: #16151b;\n  --p7e-panel: #121217;\n  --p7e-elev: #1d1b23;\n  --p7e-brass: #c9a66b;\n  --p7e-brass-hi: #ead2a0;\n  --p7e-line: rgba(201, 166, 107, 0.24);\n  --p7e-line-hi: rgba(234, 210, 160, 0.56);\n  --p7e-text: #ece4d8;\n  --p7e-muted: #a69d92;\n  --p7e-pos: #6ec480;\n  --p7e-neg: #e37b6c;\n  --p7e-warn: #e5b864;\n  --p7e-serif: \"Songti SC\", \"Noto Serif SC\", \"STSong\", Georgia, serif;\n  color: var(--p7e-text);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n  max-width: 100%;\n  box-sizing: border-box;\n  font-size: 14px;\n  line-height: 1.5;\n}\n\n.p7e-armory *, .p7e-armory *::before, .p7e-armory *::after {\n  box-sizing: border-box;\n}\n\n/* ── Atmosphere Banner ── */\n.p7e-hero {\n  position: relative;\n  border: 1px solid var(--p7e-line);\n  border-radius: 8px;\n  overflow: hidden;\n  background: linear-gradient(120deg, #16141a 0%, #201a17 100%);\n  min-height: 92px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px 14px;\n  padding: 12px 14px;\n}\n.p7e-hero-bg {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  object-position: center 35%;\n  opacity: 0.26;\n  pointer-events: none;\n}\n.p7e-hero-scrim {\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(90deg, rgba(12, 11, 15, 0.92) 0%, rgba(16, 14, 19, 0.72) 55%, rgba(12, 11, 15, 0.88) 100%);\n  pointer-events: none;\n}\n.p7e-hero-main, .p7e-hero-actions {\n  position: relative;\n  z-index: 1;\n}\n.p7e-hero-main {\n  min-width: 0;\n  flex: 1 1 220px;\n}\n.p7e-hero-kicker {\n  display: block;\n  font-size: 11px;\n  letter-spacing: 0.1em;\n  color: var(--p7e-brass);\n  margin-bottom: 2px;\n}\n.p7e-hero-title {\n  margin: 0;\n  font-family: var(--p7e-serif);\n  font-size: 1.2rem;\n  color: var(--p7e-brass-hi);\n  letter-spacing: 0.04em;\n}\n.p7e-hero-sub {\n  margin: 2px 0 0;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-hero-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n/* ── Top Utility Bar ── */\n.p7e-topbar {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  padding: 8px 10px;\n  background: var(--p7e-panel);\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n}\n.p7e-search {\n  flex: 1 1 180px;\n  min-width: 0;\n  min-height: 44px;\n  padding: 8px 12px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n}\n.p7e-search:focus {\n  outline: none;\n  border-color: var(--p7e-brass);\n  box-shadow: 0 0 0 2px rgba(201, 166, 107, 0.22);\n}\n\n.p7e-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-height: 44px;\n  padding: 8px 13px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: linear-gradient(180deg, #211f26 0%, #16151a 100%);\n  color: var(--p7e-text);\n  font: inherit;\n  font-weight: 600;\n  font-size: 13px;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: border-color 0.15s, background 0.15s;\n}\n.p7e-btn:hover:not(:disabled) {\n  border-color: var(--p7e-line-hi);\n}\n.p7e-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n.p7e-btn-primary {\n  border-color: rgba(234, 210, 160, 0.62);\n  background: linear-gradient(180deg, #4b3922 0%, #2f2314 100%);\n  color: #fff2d6;\n}\n.p7e-btn-primary:hover:not(:disabled) {\n  background: linear-gradient(180deg, #5e472a 0%, #3a2b19 100%);\n}\n.p7e-btn-ghost {\n  background: transparent;\n  border-color: transparent;\n  color: var(--p7e-muted);\n  padding-inline: 10px;\n}\n.p7e-btn-ghost:hover:not(:disabled) {\n  color: var(--p7e-brass-hi);\n  border-color: var(--p7e-line);\n}\n.p7e-btn[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.16);\n  color: var(--p7e-brass-hi);\n}\n.p7e-btn-sm {\n  min-height: 36px;\n  padding: 4px 9px;\n  font-size: 12px;\n}\n\n/* ── Shared Inline Budget Widget ── */\n.p7e-budget-widget {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  padding: 6px 10px;\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n  background: rgba(15, 14, 19, 0.9);\n  min-width: 0;\n}\n.p7e-budget-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 13px;\n  color: var(--p7e-brass-hi);\n  font-weight: 600;\n}\n.p7e-budget-pill.is-over {\n  color: var(--p7e-neg);\n}\n.p7e-budget-select {\n  min-height: 44px;\n  padding: 6px 8px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  font-size: 13px;\n  max-width: 100%;\n}\n.p7e-budget-input {\n  width: 82px;\n  min-height: 44px;\n  padding: 6px 8px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  font-size: 13px;\n  text-align: center;\n}\n.p7e-budget-err {\n  font-size: 12px;\n  color: var(--p7e-neg);\n  flex-basis: 100%;\n}\n\n/* ── Status Banner & Alert ── */\n.p7e-status {\n  margin: 0;\n  padding: 8px 12px;\n  border-radius: 5px;\n  border-left: 3px solid var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.08);\n  font-size: 13px;\n  color: var(--p7e-text);\n}\n.p7e-status.is-err {\n  border-left-color: var(--p7e-neg);\n  background: rgba(227, 123, 108, 0.1);\n  color: #f6b5ac;\n}\n.p7e-status.is-ok {\n  border-left-color: var(--p7e-pos);\n  background: rgba(110, 196, 128, 0.1);\n  color: #b7ebbf;\n}\n\n/* ── NL / Tool Drawers ── */\n.p7e-drawer {\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n  background: var(--p7e-card);\n  padding: 12px;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.p7e-drawer-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.p7e-drawer-head h4 {\n  margin: 0;\n  font-family: var(--p7e-serif);\n  color: var(--p7e-brass-hi);\n  font-size: 15px;\n}\n.p7e-textarea {\n  width: 100%;\n  min-height: 76px;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  resize: vertical;\n}\n.p7e-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  align-items: center;\n}\n.p7e-grid-2 {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n.p7e-field {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.p7e-field > span {\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-field input, .p7e-field select {\n  min-height: 44px;\n  width: 100%;\n  padding: 6px 10px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n}\n\n/* ── Desktop 3-Column Grid ── */\n.p7e-grid {\n  display: grid;\n  grid-template-columns: minmax(250px, 31%) minmax(0, 1fr) minmax(240px, 28%);\n  gap: 12px;\n  align-items: start;\n  min-width: 0;\n}\n.p7e-col {\n  background: var(--p7e-panel);\n  border: 1px solid var(--p7e-line);\n  border-radius: 6px;\n  padding: 10px;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.p7e-col-title {\n  margin: 0;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  font-family: var(--p7e-serif);\n  font-size: 14px;\n  color: var(--p7e-brass-hi);\n  padding-bottom: 6px;\n  border-bottom: 1px solid rgba(201, 166, 107, 0.16);\n}\n\n/* ── Left: Stats + Slots ── */\n.p7e-stats {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  gap: 8px 10px;\n  padding: 8px;\n  border-radius: 5px;\n  background: #0c0c10;\n  border: 1px solid rgba(201, 166, 107, 0.16);\n  align-items: center;\n}\n.p7e-ac-box {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  min-width: 58px;\n  padding: 6px 8px;\n  border: 1px solid var(--p7e-line);\n  border-radius: 5px;\n  background: #17161d;\n}\n.p7e-ac-box strong {\n  font-family: var(--p7e-serif);\n  font-size: 1.3rem;\n  line-height: 1.1;\n  color: var(--p7e-brass-hi);\n}\n.p7e-ac-box small {\n  font-size: 10px;\n  color: var(--p7e-muted);\n}\n.p7e-stat-meta {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 12px;\n  min-width: 0;\n}\n.p7e-attr-strip {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px 8px;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-ab-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 5px;\n}\n.p7e-ab-cell {\n  display: flex;\n  align-items: baseline;\n  justify-content: space-between;\n  gap: 4px;\n  padding: 5px 7px;\n  border-radius: 5px;\n  background: #0d0d12;\n  border: 1px solid rgba(201, 166, 107, 0.14);\n  font-size: 12px;\n}\n.p7e-ab-cell small {\n  color: var(--p7e-muted);\n  font-size: 11px;\n}\n.p7e-ab-cell strong {\n  color: var(--p7e-brass-hi);\n  font-size: 13px;\n}\n.p7e-ab-cell span {\n  color: var(--p7e-muted);\n  font-size: 11px;\n}\n\n.p7e-slot-list {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.p7e-slot-row {\n  display: flex;\n  align-items: stretch;\n  gap: 4px;\n  min-width: 0;\n}\n.p7e-slot-btn {\n  flex: 1 1 auto;\n  min-width: 0;\n  min-height: 46px;\n  display: grid;\n  grid-template-columns: 22px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 8px;\n  padding: 6px 9px;\n  border: 1px solid rgba(201, 166, 107, 0.2);\n  border-radius: 5px;\n  background: var(--p7e-card);\n  color: var(--p7e-text);\n  text-align: left;\n  cursor: pointer;\n  font: inherit;\n}\n.p7e-slot-btn:hover {\n  border-color: var(--p7e-line-hi);\n}\n.p7e-slot-btn[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass-hi);\n  background: rgba(201, 166, 107, 0.14);\n}\n.p7e-slot-icon {\n  width: 20px;\n  height: 20px;\n  stroke: var(--p7e-brass);\n  fill: none;\n  stroke-width: 1.6;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.p7e-slot-text {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n}\n.p7e-slot-label {\n  font-size: 11px;\n  color: var(--p7e-muted);\n  line-height: 1.2;\n}\n.p7e-slot-name {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--p7e-text);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.p7e-slot-name.is-empty {\n  color: rgba(166, 157, 146, 0.56);\n  font-weight: 400;\n}\n.p7e-lock-btn {\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0;\n  border: 1px solid rgba(201, 166, 107, 0.16);\n  border-radius: 5px;\n  background: transparent;\n  color: var(--p7e-muted);\n  cursor: pointer;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 14px;\n}\n.p7e-lock-btn[aria-pressed=\"true\"] {\n  color: var(--p7e-brass-hi);\n  border-color: var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.14);\n}\n.p7e-lock-btn svg {\n  width: 16px;\n  height: 16px;\n  stroke: currentColor;\n}\n.p7e-lock-btn:not([aria-pressed=\"true\"]) svg {\n  opacity: 0.52;\n}\n.p7e-detail-card details {\n  border-top: 1px solid rgba(201, 166, 107, 0.16);\n  padding-top: 6px;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n.p7e-detail-card details[open] {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n}\n.p7e-detail-card summary {\n  cursor: pointer;\n  color: var(--p7e-brass);\n  min-height: 36px;\n  display: flex;\n  align-items: center;\n  font-weight: 600;\n}\n\n/* ── Center: Filters & List ── */\n.p7e-filter-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n}\n.p7e-pill {\n  min-height: 36px;\n  padding: 4px 10px;\n  border-radius: 16px;\n  border: 1px solid rgba(201, 166, 107, 0.2);\n  background: transparent;\n  color: var(--p7e-muted);\n  font: inherit;\n  font-size: 12px;\n  cursor: pointer;\n}\n.p7e-pill[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass);\n  background: rgba(201, 166, 107, 0.18);\n  color: var(--p7e-brass-hi);\n}\n.p7e-filter-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  align-items: center;\n}\n.p7e-filter-row select {\n  min-height: 38px;\n  padding: 4px 8px;\n  border-radius: 5px;\n  border: 1px solid var(--p7e-line);\n  background: #0a0a0d;\n  color: var(--p7e-text);\n  font: inherit;\n  font-size: 12px;\n  max-width: 100%;\n}\n.p7e-list {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  max-height: 540px;\n  overflow-y: auto;\n  padding-right: 2px;\n}\n.p7e-item-card {\n  width: 100%;\n  min-height: 54px;\n  display: grid;\n  grid-template-columns: 20px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 8px;\n  padding: 8px 10px;\n  border: 1px solid rgba(201, 166, 107, 0.16);\n  border-radius: 5px;\n  background: var(--p7e-card);\n  color: var(--p7e-text);\n  text-align: left;\n  cursor: pointer;\n  font: inherit;\n}\n.p7e-item-card:hover {\n  border-color: var(--p7e-line-hi);\n  background: var(--p7e-elev);\n}\n.p7e-item-card[aria-pressed=\"true\"] {\n  border-color: var(--p7e-brass-hi);\n  background: rgba(201, 166, 107, 0.14);\n}\n.p7e-item-body {\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.p7e-item-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n}\n.p7e-item-name {\n  font-size: 13px;\n  font-weight: 600;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.p7e-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  flex-shrink: 0;\n}\n.p7e-item-sub {\n  font-size: 11px;\n  color: var(--p7e-muted);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.p7e-item-right {\n  text-align: right;\n  font-size: 12px;\n  color: var(--p7e-brass-hi);\n  white-space: nowrap;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 2px;\n}\n.p7e-tag {\n  display: inline-block;\n  padding: 1px 6px;\n  border-radius: 3px;\n  font-size: 10px;\n  border: 1px solid rgba(201, 166, 107, 0.25);\n  color: var(--p7e-muted);\n}\n.p7e-tag-auto { color: #8ed19c; border-color: rgba(110, 196, 128, 0.35); }\n.p7e-tag-active { color: #8fbbf2; border-color: rgba(93, 156, 236, 0.35); }\n.p7e-tag-narr { color: #e5b864; border-color: rgba(229, 184, 100, 0.35); }\n\n/* ── Right: In-place Diff & Detail ── */\n.p7e-detail-card {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.p7e-diff-box {\n  border: 1px solid var(--p7e-line);\n  border-radius: 5px;\n  background: #0b0b0f;\n  padding: 9px 10px;\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n}\n.p7e-diff-line {\n  display: flex;\n  justify-content: space-between;\n  align-items: flex-start;\n  gap: 8px;\n  font-size: 12px;\n}\n.p7e-diff-line > span:first-child {\n  white-space: nowrap;\n  flex-shrink: 0;\n  color: var(--p7e-muted);\n}\n.p7e-diff-line > span:last-child {\n  text-align: right;\n  min-width: 0;\n}\n.p7e-delta-pos { color: var(--p7e-pos); font-weight: 600; }\n.p7e-delta-neg { color: var(--p7e-neg); font-weight: 600; }\n.p7e-warn {\n  font-size: 12px;\n  color: var(--p7e-warn);\n  line-height: 1.45;\n}\n.p7e-eff-list {\n  margin: 0;\n  padding-left: 16px;\n  font-size: 12px;\n  color: var(--p7e-text);\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n}\n.p7e-pager {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  font-size: 12px;\n  color: var(--p7e-muted);\n}\n\n/* ── Saved Sets & Bag ── */\n.p7e-subgrid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 12px;\n}\n.p7e-mini-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  padding: 6px 8px;\n  border-bottom: 1px solid rgba(201, 166, 107, 0.14);\n  font-size: 13px;\n}\n\n/* ── Mobile Half-Sheet & Sticky Bar ── */\n.p7e-sheet-backdrop {\n  position: fixed;\n  inset: 0;\n  background: rgba(5, 5, 8, 0.72);\n  z-index: 9000;\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n}\n.p7e-sheet {\n  width: 100%;\n  max-width: 540px;\n  max-height: 84dvh;\n  background: #141319;\n  border-top: 1px solid var(--p7e-brass);\n  border-radius: 12px 12px 0 0;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  padding-bottom: env(safe-area-inset-bottom, 0px);\n}\n.p7e-sheet-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 10px 14px;\n  border-bottom: 1px solid var(--p7e-line);\n}\n.p7e-sheet-body {\n  flex: 1 1 auto;\n  overflow-y: auto;\n  padding: 10px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.p7e-sheet-foot {\n  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));\n  border-top: 1px solid var(--p7e-line);\n  background: #100f14;\n  display: flex;\n  gap: 8px;\n}\n.p7e-sheet-foot .p7e-btn {\n  flex: 1 1 auto;\n}\n\n.p7e-mobile-tabs {\n  display: none;\n  gap: 6px;\n}\n\n@media (max-width: 900px) {\n  .p7e-grid {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .p7e-subgrid {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .p7e-mobile-tabs {\n    display: flex;\n  }\n  .p7e-mobile-tabs .p7e-btn {\n    flex: 1 1 0;\n    min-width: 0;\n    padding-inline: 6px;\n    font-size: 12px;\n  }\n  .p7e-armory[data-mtab=\"slots\"] .p7e-col-catalog,\n  .p7e-armory[data-mtab=\"slots\"] .p7e-col-detail {\n    display: none;\n  }\n  .p7e-armory[data-mtab=\"catalog\"] .p7e-col-slots {\n    display: none;\n  }\n  .p7e-armory[data-mtab=\"detail\"] .p7e-col-slots,\n  .p7e-armory[data-mtab=\"detail\"] .p7e-col-catalog {\n    display: none;\n  }\n  .p7e-hero {\n    min-height: 76px;\n    padding: 10px 12px;\n  }\n  .p7e-hero-actions {\n    width: 100%;\n  }\n  .p7e-hero-actions .p7e-btn {\n    flex: 1 1 0;\n    min-width: 0;\n    padding-inline: 6px;\n    font-size: 12px;\n  }\n  .p7e-grid-2 {\n    grid-template-columns: minmax(0, 1fr);\n  }\n}\n\n@media (max-width: 400px) {\n  .p7e-topbar {\n    padding: 6px;\n    gap: 6px;\n  }\n  .p7e-search {\n    flex: 1 1 100%;\n  }\n  .p7e-col {\n    padding: 8px;\n  }\n  .p7e-slot-btn {\n    gap: 6px;\n    padding: 6px 7px;\n  }\n  .p7e-item-card {\n    padding: 7px 8px;\n  }\n}\n\n.p7e-bp-more { display: inline-flex; align-items: center; gap: 4px; }\n.p7e-bp-more summary { list-style: none; cursor: pointer; }\n.p7e-bp-more summary::-webkit-details-marker { display: none; }\n\n.p7e-art-banner { position: relative; height: 74px; border-radius: 6px; overflow: hidden; margin-bottom: 8px; border: 1px solid rgba(201,168,106,.24); background: #14110e; }\n.p7e-art-banner img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; opacity: .88; }\n.p7e-art-cap { position: absolute; left: 10px; bottom: 6px; font-size: 11px; color: #efe3c8; background: rgba(12,10,8,.68); padding: 2px 7px; border-radius: 4px; letter-spacing: .04em; }\n@media (max-width: 600px) { .p7e-art-banner { height: 56px; } }\n\n/* Forge hotfix: accessible details dismissal; reclaim preview column when closed. */\n.p7e-armory .p7e-col-detail[hidden] { display: none !important; }\n.p7e-armory .p7e-detail-title { min-height: 44px; background: var(--p7e-panel); position: sticky; top: 0; z-index: 2; }\n.p7e-armory .p7e-detail-close { flex: 0 0 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 25px; line-height: 1; }\n@media (min-width: 901px) {\n  .p7e-armory .p7e-grid { grid-template-columns: minmax(0, 31%) minmax(0, 1fr) minmax(0, 28%); }\n  .p7e-armory .p7e-grid:has(> .p7e-col-detail[hidden]) { grid-template-columns: minmax(0, 31%) minmax(0, 1fr); }\n}\n.p7e-armory .p7e-diff-line > span:first-child { white-space: normal; overflow-wrap: anywhere; flex-shrink: 1; }\n.p7e-armory .p7e-detail-card .p7e-btn { max-width: 100%; white-space: normal; }\n";document.head.appendChild(s);})();
 
-;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets";
-/* 《剑湾手札》v1.8.0-cdn.1 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
+;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets";
+/* 《剑湾手札》v1.8.1-cdn.1 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
 (function (root) {
   'use strict';
-  const VERSION = 'v1.8.0-cdn.1-assets';
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets';
-  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.0-cdn.1-assets';
+  const VERSION = 'v1.8.1-cdn.1-assets';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets';
+  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.1-assets';
 
   // Share read-only static asset cache across same-version iframes via parent window when accessible
   let hostStore = null;
@@ -8218,7 +8226,7 @@ const api=Object.freeze({KEY,FIELDS,LOCATION,TEXT,LABELS,normalize,blank,configu
 
 /* BG3 v1.6.0 Unified 106-Scene Art Resolver & Lightbox (70 legacy + 36 V3 dual-city) */
 ;(function(root){'use strict';
-  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/";
+  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/";
   const FILES = Object.freeze({"A01":"A01-bg3-campaign.webp","A02":"A02-faerun-free-adventure.webp","A03":"A03-adventurer-camp.webp","A04":"A04-harborside-warehouse.webp","A05":"A05-corner-apothecary.webp","A06":"A06-guild-workshop.webp","A07":"A07-north-ward-townhouse.webp","A08":"A08-daggerford-riverside-inn.webp","A09":"A09-amphail-horse-ranch.webp","A10":"A10-trollskull-manor.webp","A11":"A11-noble-estate.webp","A12":"A12-wizard-tower.webp","B01":"B01-waterdeep-panorama.webp","B02":"B02-waterdeep-castle-ward.webp","B03":"B03-waterdeep-sea-ward.webp","B04":"B04-waterdeep-north-ward.webp","B05":"B05-waterdeep-trades-ward.webp","B06":"B06-waterdeep-dock-ward.webp","B07":"B07-waterdeep-south-ward.webp","B08":"B08-waterdeep-field-ward.webp","B09":"B09-waterdeep-city-of-the-dead.webp","B10":"B10-yawning-portal.webp","B11":"B11-trollskull-alley.webp","B12":"B12-blackstaff-tower.webp","B13":"B13-castle-waterdeep.webp","B14":"B14-waterdeep-market.webp","B15":"B15-waterdeep-sewers.webp","B16":"B16-undermountain-entrance.webp","C01":"C01-adventurers-guild.webp","C02":"C02-merchant-guildhall.webp","C03":"C03-knightly-order-hall.webp","C04":"C04-secret-society-hideout.webp","C05":"C05-temple-congregation-hall.webp","C06":"C06-lord-council-chamber.webp","C07":"C07-barracks-training-yard.webp","C08":"C08-castle-armory.webp","C09":"C09-noble-reception-room.webp","C10":"C10-overland-trade-caravan.webp","C11":"C11-maritime-trade-fleet.webp","C12":"C12-correspondence-journal.webp","D01":"D01-sword-coast-road.webp","D02":"D02-faerun-forest.webp","D03":"D03-mountain-pass.webp","D04":"D04-river-valley-village.webp","D05":"D05-northern-glaciers.webp","D06":"D06-underdark.webp","D07":"D07-desert-ruins.webp","D08":"D08-tropical-jungle.webp","D09":"D09-ocean-voyage.webp","D10":"D10-ancient-ruins.webp","D11":"D11-cave-dungeon.webp","D12":"D12-faerun-town-street.webp","E01":"E01-legion-muster.webp","E02":"E02-legion-march.webp","E03":"E03-command-pavilion.webp","E04":"E04-frontline-messenger.webp","E05":"E05-field-infirmary.webp","E06":"E06-triumphant-return.webp","E07":"E07-pitched-battle.webp","E08":"E08-wall-defense.webp","E09":"E09-siege-camp.webp","E10":"E10-forest-ambush.webp","E11":"E11-mountain-pass-defense.webp","E12":"E12-naval-battle.webp","E13":"E13-underdark-war.webp","E14":"E14-arcane-battlefield.webp","E15":"E15-battlefield-parley.webp","E16":"E16-castle-surrender.webp","E17":"E17-postwar-reconstruction.webp","E18":"E18-war-council.webp","NWV01":"NWV01-neverwinter-panorama.webp","NWV02":"NWV02-neverwinter-dockside.webp","NWV03":"NWV03-neverwinter-river-bridge.webp","NWV04":"NWV04-castle-never.webp","NWV05":"NWV05-protectors-wall.webp","NWV06":"NWV06-blacklake.webp","NWV07":"NWV07-beached-leviathan.webp","NWV08":"NWV08-driftwood-tavern.webp","NWV09":"NWV09-moonstone-mask.webp","NWV10":"NWV10-dannars-mechanical-marvels.webp","NWV11":"NWV11-hall-of-justice.webp","NWV12":"NWV12-neverdeath-graveyard.webp","NWV13":"NWV13-house-of-knowledge.webp","NWV14":"NWV14-neverwinter-wood.webp","NWV15":"NWV15-mount-hotenow.webp","NWV16":"NWV16-thundertree.webp","NWV17":"NWV17-helms-hold.webp","NWV18":"NWV18-phandalin.webp","BGV01":"BGV01-baldurs-gate-panorama.webp","BGV02":"BGV02-rivington.webp","BGV03":"BGV03-wyrms-crossing.webp","BGV04":"BGV04-wyrms-rock.webp","BGV05":"BGV05-basilisk-gate.webp","BGV06":"BGV06-gray-harbor.webp","BGV07":"BGV07-elfsong-tavern.webp","BGV08":"BGV08-the-wide.webp","BGV09":"BGV09-lower-city-steeps.webp","BGV10":"BGV10-sorcerous-sundries.webp","BGV11":"BGV11-ramaziths-tower.webp","BGV12":"BGV12-water-queens-house.webp","BGV13":"BGV13-seatower-of-balduran.webp","BGV14":"BGV14-baldurs-mouth.webp","BGV15":"BGV15-manorborn.webp","BGV16":"BGV16-low-lantern.webp","BGV17":"BGV17-cliffside-cemetery.webp","BGV18":"BGV18-lower-city-sewers.webp","UD01":"UD01-spider-city.webp","UD02":"UD02-narbondel.webp","UD03":"UD03-academy.webp","UD04":"UD04-bazaar.webp","UD05":"UD05-weavers.webp","UD06":"UD06-fungus-farm.webp","UD07":"UD07-iron-docks.webp","UD08":"UD08-quartz-square.webp","UD09":"UD09-darklake.webp","UD10":"UD10-neverlight.webp","UD11":"UD11-neutral-hall.webp","UD12":"UD12-quill-towers.webp","UD13":"UD13-house-baenre.webp","UD14":"UD14-old-court.webp","UD15":"UD15-courier.webp","UD16":"UD16-two-keys.webp","UD17":"UD17-moon-court.webp","UD18":"UD18-forge-throne.webp","UD19":"UD19-waycamp.webp","UD20":"UD20-outpost.webp","UD21":"UD21-archives.webp","UD22":"UD22-araj.webp","UD23":"UD23-labyrinth.webp","UD24":"UD24-twisted-canopy.webp","FA01":"FA01-armory.webp","FA02":"FA02-melee.webp","FA03":"FA03-ranged.webp","FA04":"FA04-armor.webp","FA05":"FA05-focus.webp","FA06":"FA06-wearables.webp","FA07":"FA07-jewelry.webp","FA08":"FA08-wonders.webp","FA09":"FA09-supplies.webp"});
   const NAMES = Object.freeze({"A01":"《博德之门 3》原战役","A02":"费伦自由冒险","A03":"冒险者营地","A04":"临港旧货栈","A05":"百草街角药房","A06":"行会工匠铺","A07":"北区石砌联排宅","A08":"匕首滩河畔驿栈","A09":"安菲尔青草马庄","A10":"巨魔颅骨庄园","A11":"贵族庄园","A12":"法师高塔","B01":"深水城全景","B02":"深水城·城堡区","B03":"深水城·海港区","B04":"深水城·北区","B05":"深水城·贸易区","B06":"深水城·码头区","B07":"深水城·南区","B08":"深水城·野地区","B09":"死者之城","B10":"哈欠门酒馆","B11":"巨魔颅骨巷","B12":"黑杖塔","B13":"深水堡","B14":"大市场","B15":"深水城下水道","B16":"地脉迷城入口","C01":"冒险者公会","C02":"商会大厅","C03":"骑士团厅堂","C04":"地下组织暗堂","C05":"神殿礼拜堂","C06":"领主议事厅","C07":"兵营与校场","C08":"城堡军械库","C09":"贵族会客厅","C10":"陆路商队","C11":"海上商船队","C12":"往来手札","D01":"剑湾海岸大道","D02":"费伦古林","D03":"险峻山口","D04":"河谷村落","D05":"北境冰川","D06":"幽暗地域","D07":"荒漠遗迹","D08":"热带丛林","D09":"远海航行","D10":"古代遗迹","D11":"洞穴与地牢","D12":"普通城镇街道","E01":"军团集结","E02":"军团行军","E03":"前线帅帐","E04":"前线信使","E05":"战地医护","E06":"凯旋归城","E07":"野战交锋","E08":"城墙守御","E09":"围城营地","E10":"林间伏击","E11":"隘口拒敌","E12":"海上接战","E13":"地底战事","E14":"奥术战场","E15":"战前交涉","E16":"城池受降","E17":"战后重建","E18":"军事会议","NWV01":"无冬城全景","NWV02":"无冬城·港口栈桥","NWV03":"无冬河桥景","NWV04":"无冬堡","NWV05":"护城者之墙","NWV06":"蓝湖（黑湖区）","NWV07":"搁浅的利维坦","NWV08":"浮木酒馆","NWV09":"月石面具","NWV10":"丹纳尔的机械奇迹","NWV11":"正义之厅","NWV12":"永逝墓园","NWV13":"知识之殿","NWV14":"无冬森林","NWV15":"霍特诺山","NWV16":"雷鸣之树","NWV17":"海姆之握","NWV18":"凡达林","BGV01":"博德之门全景","BGV02":"利文顿","BGV03":"飞龙关桥市","BGV04":"飞龙岩","BGV05":"石化蜥蜴门","BGV06":"灰港","BGV07":"精灵之歌酒馆","BGV08":"宽阔广场","BGV09":"下城街巷（陡坡区）","BGV10":"巫术杂货店","BGV11":"拉玛吉斯高塔","BGV12":"水之女王之家","BGV13":"巴尔德兰海塔","BGV14":"博德之口","BGV15":"上城庄园街","BGV16":"低悬灯笼","BGV17":"悬崖边公墓","BGV18":"下城地下水道","UD01":"魔索布莱城全景","UD02":"纳邦德尔街巷","UD03":"提尔·布瑞斯高台","UD04":"大集市","UD05":"平民区洗衣巷","UD06":"多尼加滕湖菌场","UD07":"格莱克斯图格熔炉港","UD08":"布灵登石城商贸广场","UD09":"斯卢布鲁多普渡口","UD10":"永光菌林温和圆环","UD11":"曼托德里斯中立交易厅","UD12":"沙玛斯羽尖塔群","UD13":"班瑞家族主宅外阶","UD14":"杜垩登家族旧址","UD15":"奎尔德流动传讯馆","UD16":"东巷双钥旧宅","UD17":"深水城舞者避风港","UD18":"冈特格瑞姆王座大厅","UD19":"北岸岩道中转营","UD20":"维尔金维尔前哨","UD21":"地底档案馆","UD22":"复仇之塔外廊","UD23":"幽暗迷宫","UD24":"异色菌林·事件后","FA01":"费伦武库总览","FA02":"近战武器","FA03":"远程武器","FA04":"护甲与盾牌","FA05":"法杖与施法媒介","FA06":"头手足与斗篷","FA07":"戒指与护符","FA08":"探索奇物","FA09":"药剂卷轴与工具"});
   const FOCALS = Object.freeze({"A01":"50% 42%","A02":"50% 45%","A03":"50% 52%","A04":"50% 50%","A05":"50% 46%","A06":"50% 48%","A07":"50% 44%","A08":"50% 48%","A09":"50% 50%","A10":"50% 42%","A11":"50% 42%","A12":"50% 35%","B01":"50% 45%","B02":"50% 44%","B03":"50% 45%","B04":"50% 44%","B05":"50% 48%","B06":"50% 48%","B07":"50% 48%","B08":"50% 50%","B09":"50% 48%","B10":"50% 45%","B11":"50% 48%","B12":"50% 35%","B13":"50% 38%","B14":"50% 48%","B15":"50% 52%","B16":"50% 48%","C01":"50% 45%","C02":"50% 45%","C03":"50% 42%","C04":"50% 48%","C05":"50% 40%","C06":"50% 42%","C07":"50% 48%","C08":"50% 48%","C09":"50% 45%","C10":"50% 48%","C11":"50% 48%","C12":"50% 50%","D01":"50% 48%","D02":"50% 48%","D03":"50% 45%","D04":"50% 48%","D05":"50% 45%","D06":"50% 48%","D07":"50% 48%","D08":"50% 48%","D09":"50% 48%","D10":"50% 45%","D11":"50% 50%","D12":"50% 48%","E01":"50% 45%","E02":"50% 48%","E03":"50% 45%","E04":"50% 45%","E05":"50% 48%","E06":"50% 44%","E07":"50% 48%","E08":"50% 42%","E09":"50% 48%","E10":"50% 48%","E11":"50% 45%","E12":"50% 48%","E13":"50% 48%","E14":"50% 45%","E15":"50% 45%","E16":"50% 42%","E17":"50% 46%","E18":"50% 44%","NWV01":"50% 44%","NWV02":"52% 48%","NWV03":"50% 46%","NWV04":"50% 40%","NWV05":"50% 45%","NWV06":"50% 46%","NWV07":"52% 44%","NWV08":"50% 45%","NWV09":"50% 44%","NWV10":"52% 48%","NWV11":"50% 42%","NWV12":"50% 48%","NWV13":"50% 42%","NWV14":"50% 48%","NWV15":"50% 40%","NWV16":"50% 44%","NWV17":"50% 44%","NWV18":"50% 48%","BGV01":"50% 45%","BGV02":"52% 48%","BGV03":"50% 45%","BGV04":"50% 42%","BGV05":"50% 45%","BGV06":"50% 46%","BGV07":"50% 45%","BGV08":"50% 46%","BGV09":"50% 48%","BGV10":"50% 46%","BGV11":"50% 36%","BGV12":"50% 44%","BGV13":"50% 42%","BGV14":"50% 46%","BGV15":"50% 44%","BGV16":"52% 48%","BGV17":"50% 46%","BGV18":"50% 50%","UD01":"50% 45%","UD02":"50% 45%","UD03":"50% 45%","UD04":"50% 45%","UD05":"50% 45%","UD06":"50% 45%","UD07":"50% 45%","UD08":"50% 45%","UD09":"50% 45%","UD10":"50% 45%","UD11":"50% 45%","UD12":"50% 45%","UD13":"50% 45%","UD14":"50% 45%","UD15":"50% 45%","UD16":"50% 45%","UD17":"50% 45%","UD18":"50% 45%","UD19":"50% 45%","UD20":"50% 45%","UD21":"50% 45%","UD22":"50% 45%","UD23":"50% 45%","UD24":"50% 45%","FA01":"50% 45%","FA02":"50% 45%","FA03":"50% 45%","FA04":"50% 45%","FA05":"50% 45%","FA06":"50% 45%","FA07":"50% 45%","FA08":"50% 45%","FA09":"50% 45%"});
@@ -9528,6 +9536,7 @@ function applyTimeSkip(state,addDaysInput) {
  next=settle(next,before);
  next=root.BG3P8Companions?.syncEggs?.(next,before)??next;
  next=globalThis.BG3P9Campaign.refresh(next);
+ next=c8ExpireDead(next);
  issue(before,next);
  return {state:next,preview};
 }
@@ -21560,7 +21569,7 @@ function knownPart(row,item) {
   if (validPart(item.part)) return slotGroup(item.part);
   if (item.slot==='盾牌') return '近战副手';
   if (item.slot?.includes('护甲')) return '护甲';
-  if (item.slot==='武器') return (item.tags??[]).some(t=>/远程|火器/.test(t))?'远程武器':'近战武器';
+  if (item.slot==='武器'||(item.slot==='武器/法器'&&typeof item.rule?.dice==='string'&&/^\d+d\d+(?:[+-]\d+)?$/i.test(item.rule.dice)&&['钝击','穿刺','挥砍'].includes(item.rule.kind))) return (item.tags??[]).some(t=>/远程|火器/.test(t))?'远程武器':'近战武器';
   if (item.slot==='饰品') return anatomicalPart(row,item)??'特殊饰品';
   return undefined;
 }
@@ -21853,12 +21862,10 @@ const bg3LegacyTerms = new Map(Object.entries({
   "残魂宗主（Arcana Unleashed 2026）": "遗神邪术师（遗神契主 · Arcana Unleashed 2026）"
 }));
 function canonicalBg3Term(label) {
-  const exact = bg3LegacyTerms.get(label);
-  if (exact) return exact;
-  const suffix = label.indexOf('（');
-  if (suffix < 0) return label;
-  const base = bg3LegacyTerms.get(label.slice(0,suffix));
-  return base ? base + label.slice(suffix) : label;
+  const tidy=x=>String(x).replace(/(（[1-9一二三四五六七八九]环）)(?:\1)+/gu,'$1');
+  if(typeof label!=='string')return label;label=tidy(label); const exact=bg3LegacyTerms.get(label);if(exact)return tidy(exact);
+  const suffix=label.indexOf('（');if(suffix<0)return label;
+  const base=bg3LegacyTerms.get(label.slice(0,suffix));return tidy(base?base+label.slice(suffix):label);
 }
 const strictMulticlass = '5e 严格兼职（主属性 ≥ 13）';
 const growthDefaultCap = 20;
@@ -22419,7 +22426,7 @@ const bg3ArcanumRanks = level => [6,7,8,9].filter(rank => level >= 2*rank-1);
 const bg3ArcanumName = rank => '秘法奥秘（'+bg3SpellRings[rank-1]+'环）';
 const bg3ArcanumNameRank = str => Number(str.match(/（([6-9])环）〔秘法奥秘〕$/u)?.[1] || 0);
 const bg3ArcanumPoolRank = str => {const n=str.match(/^秘法奥秘（([六七八九])环）$/u)?.[1];return n?bg3SpellRings.indexOf(n)+1:0;};
-function bg3MaxTrackSpell(name,career,rules){const row=rules?.spellSlotTables?.[castingTrack(name,career,rules)]?.[career.等级]??{}; return Math.max(0,...Object.entries(row).filter(([,v])=>v>0).map(([k])=>bg3SpellRings.indexOf(k.match(/([一二三四五六七八九])环/u)?.[1]??'无')+1));}
+function bg3MaxTrackSpell(name,career,rules){const row=c90AEK(name,career)?c90AEKSlots(career.等级):rules?.spellSlotTables?.[castingTrack(name,career,rules)]?.[career.等级]??{}; return Math.max(0,...Object.entries(row).filter(([,v])=>v>0).map(([k])=>bg3SpellRings.indexOf(k.match(/([一二三四五六七八九])环/u)?.[1]??'无')+1));}
 const sorcererMetamagicLevel = 2;
 const isMetamagic = item => item.school === '超魔';
 const metamagicSpellName = name => /^(?:成双|孪生|精细|精妙|快速|瞬发)法术(?:$|[（(])/u.test(name) || /[（(]超魔(?:[·）)])/u.test(name);
@@ -22479,7 +22486,7 @@ function openingArmorClass(className, ability, gearIds, race = '') {
 }
 function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
-  if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
+  if (career.等级 >= 3 && (['秘术宗','秘术武者'].includes(subclass) || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
   if (name === "守望者" && subclass === "龙血后裔" && career.等级 >= 3) return "third";
   if(name==='地狱骑士'&&rules.classProgression?.[name]?.architectOfRuin&&career.等级>=3&&["筑灭师","契约建筑师"].includes(subclass))return 'illArchitect';
@@ -22492,6 +22499,10 @@ function r22aProfaneSoul(career,rules){
     career?.等级>=3 && ['亵渎之魂教团','渎魂圣约'].includes(name);
 }
 const r22aProfaneRanks = (level)=>level<6?[1,1]:level<7?[1,2]:level<13?[2,2]:level<19?[3,2]:[4,2];
+
+function c90AEK(name,career){return name==='战士'&&career?.等级>=3&&String(career?.子职||'').split(/[（(]/u)[0].trim()==='奥法骑士'}
+function c90AEKSlots(lv){if(lv<3)return {};const n=lv>=19?[4,3,3,1]:lv>=16?[4,3,3]:lv>=13?[4,3,2]:lv>=10?[4,3]:lv>=7?[4,2]:lv>=4?[3]:[2];return Object.fromEntries(n.map((v,i)=>[['一','二','三','四'][i]+'环',v]))}
+
 function spellSlotLimits(classes, rules) {
   const tables = rules.spellSlotTables;
   const standard = [];
@@ -22507,12 +22518,12 @@ function spellSlotLimits(classes, rules) {
       const [rank,max] = r22aProfaneRanks(level);
       limits[pactPrefix+'（'+['一','二','三','四'][rank-1]+'环）']=max;
     } else if (['full','half','half_artificer','third','illArchitect'].includes(track)) {
-      standard.push({ track, level });
+      standard.push({ track, level, eldritch:c90AEK(name,career) });
     }
   }
   if (standard.length === 1) {
-    const [{ track, level }] = standard;
-    return { ...tables[track][level], ...limits };
+    const [{ track, level, eldritch }] = standard;
+    return { ...(eldritch?c90AEKSlots(level):tables[track][level]), ...limits };
   }
   const effective = standard.reduce((sum, { track, level }) => sum + (
     track === 'full' ? level : track === 'half_artificer' ? Math.ceil(level/2) : Math.floor(level/(track === 'third' ? 3 : 2))
@@ -22534,21 +22545,75 @@ function classResourceLimits(classes, abilities, templates) {
   }
   return limits;
 }
+// Canonical career resource migration: the consumed amount, never the largest remaining amount, is authoritative.
+function c15HitDicePools(classes,pools,prior=pools){
+ const out={...(pools??{})},keys=[6,8,10,12],names={"邪术师":8,"战士":10,"圣武士":10,"法师":6,"牧师":8,"游荡者":8,"野蛮人":12,"游侠":10,"吟游诗人":8,"术士":6,"德鲁伊":8,"武僧":8,"奇械师":8,"血猎手":10,"灵能师":6,"地狱骑士":10,"死灵领主":6,"枪手":8,"守望者":10,"督军":8,"调查员":8,"殉道者":12,"女巫":8,"炼金术士":8,"药剂师":8,"猎鸥":8},alias={灵能使:'灵能师',邪狱使:'地狱骑士',铳士:'枪手',魔契师:'邪术师'};
+ const ranks={};for(const [raw,row] of Object.entries(classes??{})){const k=alias[raw]??raw,l=row?.等级;if(Object.hasOwn(names,k)&&Number.isSafeInteger(l)&&l>=1&&l<=20)ranks[k]=Math.max(ranks[k]??0,l);}
+ const total=Object.values(ranks).reduce((a,b)=>a+b,0);if(total>20)return out;
+ const cap=Object.fromEntries(keys.map(k=>[k,0])),used=Object.fromEntries(keys.map(k=>[k,0]));for(const [k,n] of Object.entries(ranks))cap[names[k]]+=n;
+ const key=d=>'生命骰·d'+d,valid=p=>p?.恢复==='长休'&&Number.isSafeInteger(p.上限)&&p.上限>=1&&p.上限<=20&&Number.isSafeInteger(p.剩余)&&p.剩余>=0&&p.剩余<=p.上限;
+ for(const d of keys){const old=prior?.[key(d)],current=out[key(d)];if(valid(old))used[d]=old.上限-old.剩余;else if(valid(current))used[d]=current.上限-current.剩余;}
+ let carry=0;for(const d of keys){carry+=Math.max(0,used[d]-cap[d]);used[d]=Math.min(used[d],cap[d]);}
+ // A respec may change die type: carry the committed number of spent dice across only when needed.
+ for(const d of keys){const n=Math.min(carry,cap[d]-used[d]);used[d]+=n;carry-=n;}
+ for(const d of keys){const k=key(d);if(cap[d]>0)out[k]={上限:cap[d],剩余:cap[d]-used[d],恢复:'长休'};else if(valid(out[k]))delete out[k];}
+ return out;
+}
+
+function c13CareerPools(classes,pools,prior=pools){
+ const out={...(pools||{})}, old=prior||{},prev={...old};
+ const v=(name)=>Number(classes?.[name]?.等级||0);
+ const valid=p=>Number.isSafeInteger(p?.上限)&&p.上限>=0&&Number.isSafeInteger(p?.剩余)&&p.剩余>=0&&p.剩余<=p.上限;
+ const used=p=>valid(p)?p.上限-p.剩余:0;
+ function combine(key,aliases,cap,rest,extra=[],legacy=p=>valid(p)){aliases=aliases.filter(k=>legacy(prev[k])||(!valid(prev[k])&&legacy(out[k])));
+  const candidates=[key,...aliases];if(!candidates.some(n=>valid(out[n])||valid(prev[n])))return;
+  const spent=Math.max(0,...candidates.map(n=>used(prev[n])),...extra.map(used));
+  const current=out[key]||candidates.map(n=>out[n]).find(valid)||candidates.map(n=>prev[n]).find(valid);
+  // When normalizing a live actor, preserve legit modifications of a canonical cap.
+  const limit=Math.max(0,cap??current?.上限??0);
+  out[key]={...(current||{}),上限:limit,剩余:Math.max(0,limit-spent),恢复:rest||current?.恢复||'长休'};
+  for(const k of aliases)if(k!==key&&valid(out[k]))delete out[k];
+ }
+ if(v('武僧')>=2)combine('功力',['气点'],Math.max(v('武僧'),valid(out.功力)?out.功力.上限:0),'短休',[],p=>valid(p)&&p.恢复==='短休'&&p.上限<=v('武僧'));
+ const psi=v('灵能师')||v('灵能使');if(psi)combine('灵能骰',['灵能能量骰'],Math.max(4+2*Math.floor((psi-1)/4),valid(out.灵能骰)?out.灵能骰.上限:0),'长休',[],p=>valid(p)&&p.恢复==='长休'&&[4,6,8,10,12].includes(p.上限));
+ const pal=v('圣武士'),cleric=v('牧师');
+ if(pal>=3&&cleric<2)combine('圣武士引导神力',['引导神力'],Math.max(pal>=11?3:2,valid(out.圣武士引导神力)?out.圣武士引导神力.上限:0),'长休',[],p=>valid(p)&&p.恢复==='短休'&&p.上限===1);
+ if(cleric>=2){
+  const shared=old.引导神力;combine('引导神力',[],Math.max(cleric>=18?4:cleric>=6?3:2,valid(out.引导神力)?out.引导神力.上限:0),'长休');
+  // An old multiclass save may contain only one undifferentiated pool. Carry its spent count conservatively into the new paladin pool as well, once.
+  if(pal>=3){if(!valid(old.圣武士引导神力)&&valid(shared)&&!valid(out.圣武士引导神力))out.圣武士引导神力={上限:pal>=11?3:2,剩余:0,恢复:'长休'};combine('圣武士引导神力',[],Math.max(pal>=11?3:2,valid(out.圣武士引导神力)?out.圣武士引导神力.上限:0),'长休',valid(old.圣武士引导神力)?[]:[shared]);}
+ }
+ return c15HitDicePools(classes,out,prior);
+}
+const c22CN={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6};
+function c22ExKind(r){const n=String(r?.名称||'').trim();if(n==='收束未来·力竭')return 'locked';if(/^力竭(?:[·：:]?\s*[1-6一二三四五六](?:级|层)?)?$/u.test(n))return 'normal';return null}
+function c22ExLevel(r){if(!c22ExKind(r))return 0;const m=String(r.名称).match(/[1-6一二三四五六]/u)?.[0]??String(r.说明||'').match(/(?:等级|级别|层数)[：:]?\s*([1-6一二三四五六])|([1-6一二三四五六])\s*(?:级|层)/u)?.slice(1).find(Boolean);return m?Number(m)||c22CN[m]||1:1}
+function c22ExRead(a){const q={normal:0,locked:0};for(const r of a?.状况??[]){const k=c22ExKind(r);if(k)q[k]=Math.max(q[k],c22ExLevel(r))}q.normal=Math.min(q.normal,6-q.locked);return q}
+function c22ExRows(a,q){let rows=(a.状况??[]).filter(r=>!c22ExKind(r));const old=(a.状况??[]).find(r=>c22ExKind(r)==='normal');if(q.normal>0)rows.push({名称:'力竭·'+q.normal+'级',来源:old?.来源||'职业·RC1',说明:'等级：'+q.normal,结束:'DM确认'});if(q.locked>0)rows.push({名称:'收束未来·力竭',来源:'职业·RC1',说明:'等级：'+q.locked+'；仅长休可解除',结束:'DM确认'});return {...a,状况:rows}}
+function c22ExRest(a,prior,long){if(!long)return a;const q=c22ExRead(prior);if(!q.normal&&!q.locked)return a;if(q.locked>0)q.locked--;else q.normal=Math.max(0,q.normal-1);return c22ExRows(a,q)}
+function c22ExEffects(a){const q=c22ExRead(a),out=[];if(q.normal)out.push({kind:'exhausted',amount:q.normal,permanent:true,c22Ex:true,expires:null});if(q.locked)out.push({kind:'c22_locked',amount:q.locked,permanent:true,c22Ex:true,expires:null});return out}
+function c22ExRecord(a,u){if(!u?.career?.c22Managed)return a;const q={normal:0,locked:0};for(const e of u.effects??[]){if(e.kind==='exhausted')q.normal=Math.max(q.normal,Number.isSafeInteger(e.amount)?e.amount:1);if(e.kind==='c22_locked')q.locked=Math.max(q.locked,Number.isSafeInteger(e.amount)?e.amount:1)}q.locked=Math.max(q.locked,c22ExRead(a).locked,Number.isSafeInteger(u.career.c22Locked)?u.career.c22Locked:0);q.normal=Math.max(0,Math.min(6-q.locked,q.normal));return c22ExRows(a,q)}
+function c13CareerActor(a){if(!a?.职业等级||!a.职业资源)return a;const pools=c13CareerPools(a.职业等级,a.职业资源);return {...a,职业资源:pools};}
 const spent = value => value ? Math.max(0, value.上限 - value.剩余) : 0;
+const c47dSlotEligible=(classes,n)=>Number.isInteger(n)&&n>=1&&n<=9&&((n<=5&&(classes.术士?.等级??0)>=Math.max(2,n*2-1))||([2,4,6,8].includes(n)&&(classes.德鲁伊?.等级??0)>=20));const c20SlotTemp=p=>Math.max(0,Math.min(Number.isSafeInteger(p?.临时)?p.临时:0,Number.isSafeInteger(p?.上限)?p.上限:0));
 function combatPools(classes, abilities, rules, previous = {}, feats = previous.已选专长 ?? []) {
   const oldSlots = previous.法术位 ?? {};
-  const slotLimits = spellSlotLimits(classes,rules);
+    const slotLimits = spellSlotLimits(classes,rules);
+  // Preserve created capacity on ordinary leveling; losing the requisite Sorcerer levels discards it.
+  for(let n=1;n<=9;n++){const key='一二三四五六七八九'[n-1]+'环';if(c47dSlotEligible(classes,n)&&Object.hasOwn(slotLimits,key))slotLimits[key]+=c20SlotTemp(oldSlots[key]);}
   let spentPact = Object.entries(oldSlots).reduce((sum,[name,value]) =>
     sum + (name.startsWith(pactPrefix) && !Object.hasOwn(slotLimits,name) ? spent(value) : 0),0);
   const 法术位 = Object.fromEntries(Object.entries(slotLimits).map(([name, 上限]) => {
     const available = Math.max(0, 上限 - spent(oldSlots[name]));
     const carried = name.startsWith(pactPrefix) ? Math.min(available,spentPact) : 0;
     spentPact -= carried;
-    return [name,{ 上限, 剩余:available - carried }];
+    const n='一二三四五六七八九'.indexOf(name[0])+1;
+    const temp=n>0&&name.endsWith('环')&&name.length===2&&c47dSlotEligible(classes,n)?c20SlotTemp(oldSlots[name]):0;
+    return [name,{ 上限, 剩余:available - carried,...(temp?{临时:temp}:{}) }];
   }));
-  const oldResources = previous.职业资源 ?? {};
+  const sourceResources=previous.职业资源??{},oldActor={...previous,职业等级:classes,六维属性:abilities,职业资源:sourceResources};const oldResources=c13CareerPools(classes,c8BloodMap(oldActor,sourceResources));
   const templates = rules.classResourceTemplates;
-  const resourceLimits = classResourceLimits(classes,abilities,templates);
+  const resourceLimits = classResourceLimits(classes,abilities,templates);if(classes.血猎手?.等级>0)delete resourceLimits.血咒;
   const wowShapePool=bg3WowPartyShapeData({...previous,职业等级:classes});
   if(wowShapePool)resourceLimits.荒野变形={上限:wowShapePool.uses,恢复:'短休'};
   const wowDice=bg3WowPartySuperiority(bg3WowPartyFighter({...previous,职业等级:classes}));
@@ -22563,7 +22628,863 @@ function combatPools(classes, abilities, rules, previous = {}, feats = previous.
   const 职业资源 = Object.fromEntries(Object.entries(resourceLimits).map(([name, pool]) =>
     [name,{ ...pool, 剩余:Math.max(0,pool.上限 - spent(oldResources[name])) }]));
   const managed = new Set(Object.values(templates).flat().map(resource => resource.name));
-  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name) && !bg3ArcanumPoolRank(name))), ...职业资源 } };
+function careerResources(classes){
+ const o={},put=(name,cap,rest='长休')=>{if(cap>0)o[name]={上限:cap,剩余:cap,恢复:rest}};
+ const lv=k=>classes[k]?.等级||0;
+ const fighter=lv('战士'),priest=lv('牧师'),pal=lv('圣武士'),d=lv('德鲁伊');
+ if(lv('野蛮人')>=1)put('狂暴',lv('野蛮人')>=17?6:lv('野蛮人')>=12?5:lv('野蛮人')>=6?4:lv('野蛮人')>=3?3:2);if(fighter>=1)put('回气',(fighter>=10?4:fighter>=4?3:2)+Number(fighter>=15&&/^附灵(?:[（(]|$)/u.test(classes.战士?.子职||''))); 
+ if(lv('武僧')>=2)put('运转周天',1);if(lv('野蛮人')>=15)put('持久狂暴',1);if(lv('游荡者')>=20)put('幸运一击',1,'短休');if(lv('游侠')>=1)put('宿敌',2+[5,9,13,17].filter(n=>lv('游侠')>=n).length);if(fighter>=2)put('动作如潮',fighter>=17?2:1,'短休');
+ if(fighter>=9)put('不屈',fighter>=17?3:fighter>=13?2:1);
+ if(lv('武僧')>=2)put('功力',lv('武僧'),'短休');
+ if(lv('术士'))put('先天术法',2);
+ if(lv('术士')>=2)put('术法点',lv('术士'));
+ if(lv('邪术师')>=2)put('秘法回流',1);
+ if(priest>=2)put('引导神力',priest>=18?4:priest>=6?3:2);
+ if(pal>=3)put('圣武士引导神力',pal>=11?3:2);
+ if(d>=5)put('荒野复苏',1);if(d>=20)put('自然术使',1);
+ if(d>=2)put('荒野变形',d>=17?4:d>=6?3:2);
+ if(lv('守望者')>=9)put('幸存',1);
+ if(lv('守望者')>=13)put('生命之泉',2);
+ if(lv('守望者')>=20)put('传奇抗性',3);
+ if(lv('督军')>=13)put('督军直觉',1);if(lv('督军')>=2)put('领导骰',lv('督军')+(/贵族风范/.test(classes.督军?.子职||'')?[3,9,15].filter(n=>lv('督军')>=n).length:0),'短休');
+ if(lv('死灵领主'))put('墓穴之触',lv('死灵领主')*5);if(lv('死灵领主')>=18)put('不灭侍奉',1);const c14bSub=String(classes.死灵领主?.子职||'');if(lv('死灵领主')>=3&&c14bSub.includes('噬魂使'))put('死镰收割',1);if(lv('死灵领主')>=6&&c14bSub.includes('骨匠织骸'))put('骨骸殉爆',2+Math.floor((Object.values(classes).reduce((sum,x)=>sum+(Number(x?.等级)||0),0)-1)/4));if(lv('死灵领主')>=20&&c14bSub.includes('骨匠织骸'))put('骨堡重组',1);if(lv('死灵领主')>=20&&c14bSub.includes('苍白主宰'))put('吞魂',1);if(lv('死灵领主')>=3&&c14bSub.includes('法老秘仪'))put('法老诅咒',2+Math.floor((Object.values(classes).reduce((sum,x)=>sum+(Number(x?.等级)||0),0)-1)/4));
+ const psi=lv('灵能师')||lv('灵能使');
+ if(psi)put('灵能骰',4+2*Math.floor((psi-1)/4));
+ return o;
+}
+
+{
+ for(const name of ['生死流转','破锋战技点','街霸终结','墓地泣音','灵魂饰品','灵能武士骰','战意','守御战技','群体恢复','光冕','毁灭愿景','神圣预知','止杓献杯','角斗场','责不容死','心灵堡垒','预警','隐迹','灾厄灵光','灾厄预兆','繁茂韧性','预见打击','有限预知','传说抗力','督军归零自起','督军不屈','工艺魔法','奇械汲取','奇械转变','伟岸身姿','完美牵引','渗透飞行','照明绘图','电颤复律','灵力跃动','力场壁垒','激励之仪','英雄壮举','蔚蓝徽章','奥术斥责','撕裂织网','异次元决斗','快速酿造甲','快速酿造乙','快速酿造精制','催化液','炼狱创伤','不移胜者','崇高卫士','尘世壁垒','恐惧之王','病灶转移','疫潮化身','黎明圣像','神圣拯救','谴责之光','阿尔戈英雄','殉道法术恢复','残暴','毁形残骨','尸鬼骰','精华骰','跃空','极限跃空','地城预防','涤瑕蹈隙','巨人之力','符文之盾','狡诈反击','黑市勾爪','黑市烟幕','黑市穿甲','烟幕换位','奥术遗物','博学法术','灵魂罐','释放化身','影之殉难','回收潜能','苏特赫之赐','招引狱力','云雾符文','火焰符文','寒霜符文','岩石符文','山丘符文','风暴符文','群发命令','丰饶之角','四时祝福','永恒之轮','五色亲和','闪电步','魔箭之矢','奥术射击','生杀予夺','命极之手','上古斗士','法术窃贼','神之狂暴','雾行漫游','辉煌防御','现世传说','复仇天使','腹中精酿·实用','魂刃灵能骰','灵能面纱','撕裂心智','身心合一','料敌机先','神之勇者','狂热威仪','运转周天','持久狂暴','幸运一击','宿敌','自然面纱','威慑之姿','不灭哨卫','至圣光轮','灼光复仇','直坠噩梦','锐眼斗士','反抗死亡','永恒生命','战栗形态','病态报偿','守护馈赠','心灵低语','降咒客','真实暗影','注能偷袭','幽影尘埃','暗影庇护','烛心点','灵界烛焰','孤注一掷','命运骰','逢凶化吉','诊疗剂量','暗影之攫','咒剑诅咒','少些伤疤','祖父悖论','血月追猎','魔能众首','众首祈求','众首狂啸','触须侵蚀','畸变甲壳','夺舍抗性','破茧','巨灵飞行','悲伤之触','连珠弹射','走为上计','决斗大师','混种变形','诱变剂','奇异代谢','高等突变','渎魂契约位','奥秘揭示','奥秘展露','噬魂血咒增幅','鲜血恶戾','惩戒烙印','剑歌','王车易位','催眠仪态','幻影化形','超载齐射','魔法察觉','振奋魔法','吞噬众暗','腐鸦战技点','巫咒宗师','自然术使','星图·光导箭','夏之王庭的芬馥','隐匿通途','精魂图腾','炽烈回生','荒野复苏','灵光一闪','先天术法','不知疲倦','心灵连接·免用','裂空迷踪步','幸存','生命之泉','传奇抗性','墓穴之触','不灭侍奉','死镰收割','骨骸殉爆','骨堡重组','法老诅咒','吞魂','督军直觉','灵能骰','恐惧打击','免费至圣斩','贤者之石','精粹结晶','造物术·黄化','鬼斧神工·黄化','卓越骰','缄印','重获缄印','重获法术位','吾令汝命','风险骰','死亡欺诈','纯白疗愈','魔能炮台','奥能震荡','炼狱交移骰','九狱之主','魅惑众敌','筋肉燃烧之手','交易成立','女妖之嚎','悲骸形态','元素叱喝','问道精魂','狂怒之染','狩猎之唤','永恒护法','御者之护','守护天使','魂刃共鸣','传说神盾','传说圣谕','传说赫剑','转移伤害','混乱爆发','等价交换','真言启示·力场真言','真言启示·恐惧真言','真言启示·衰弱真言','终死击','毁灭使徒','招引狱力','奥法挪移','硫磺烈火','身化长川','神话浪客','引灵御物','快乐崇拜','派对嗨客','末世天启','群体暗示','灾厄预言','巨灵贵胄','恐惧术·长休','极权控制','斗牛士背刺','虚假殉道','灵能觉醒·力场真言','祝祷·昼明术','祝祷·次等复原术','祝祷·庇护术','祝祷·诚实之域','死灵术·黑暗术','死灵术·虚假生命','死灵术·遗体防腐','死灵术·死者交谈','自然使者·神莓术','自然使者·植物滋长','自然使者·荆棘丛生','自然使者·植物交谈','高阶禁令','炼狱威仪','复仇诅咒','爆头','神圣喘息','不灭','复原药剂','电荷','混沌硬币','赫拉克勒斯激增','投机虔信·免用','绝罚','橡木哨卫','猎杀时刻','希望之光','觉醒幼苗','牺牲泥怪','牺牲魔宠','芳香光环','眩晕迷雾','糖衣武器','赤红无敌','心智点','适应遗传','传播鼓舞','不破威仪',"生命系缚","青绿效能","醒时噩梦","茶叶占卜","冷酷献祭","毒苹果","野性转化","超越空间","自然干扰","未来预示骰","血雾闪避","邪魔侍从","危险器具","决断诏令","复仇叱喝","致命玩笑","丑角登场","巫印","怨毒诅咒","翔于夜空","瓶中小憩","有限祈愿术","擒握触手","海渊传送","野兽之形","狩猎狂热","狂信侍僧","风暴怒火","暴政之声","银月明光","月蚀恶兆","圣影庇护","猎巫打击","咒怨","角之王冠","惊惧威仪","弄臣","讽刺戏语","圆滑术","启明灵光","揭示之光","炽耀之辉","深海触手","殷红回想","血裂灵光","暮眼真实视觉","凶兆精魂","邪魔变形","掩护说辞","谜法奥术七环","谜法奥术八环","谜法奥术九环","高阶反制","高阶驱法","餍口嘉肴","隐匿于暗","变形生物·免费","变形生物·强化","驱法复原","精宸所与","奥术放血","血术复原","苍蓝折射","元素转化","元素湮灭","阴影之种","本源符文","符印强化·豁免","奥法化身","符文涌流","律法化身","守望相助","黑夜明目","神识显现","神识施法","书士卷轴","现实撕裂","造物表演","活化表演"])managed.add(name);
+ for(const key of ['月之恩泽','月之异象','凝冻之魂','寒心复仇','守御之光','守御闪光','战争祭司','治愈之光','黑暗强运','众神眷恩','神赐痊愈','引魂持灯者','自然恢复','隐秘潜伏','死之门的哨卫'])managed.add(key);
+ managed.add('月光飞步');const priorClasses=previous.职业等级??{};
+ const priorActor={...previous,职业等级:priorClasses,六维属性:previous.六维属性??abilities};
+ const formerLimits={...careerResources(priorClasses),...c5Pools(priorActor,true)};
+ for(const [key,limit] of Object.entries(formerLimits)){
+   const pool=oldResources[key];if(pool&&pool.恢复===limit.恢复&&Number.isSafeInteger(pool.上限)&&Number.isSafeInteger(pool.剩余)&&pool.剩余>=0&&pool.剩余<=pool.上限)managed.add(key);
+ }
+for(const [key,limit] of Object.entries({...careerResources(classes),...c5Pools({职业等级:classes,六维属性:abilities},true)})){
+   managed.add(key);if(!职业资源[key]){
+ const old=oldResources[key],base=Number.isSafeInteger(limit.剩余)?Math.min(limit.上限,Math.max(0,limit.剩余)):limit.上限;
+ const remaining=old?Math.max(0,limit.上限-spent(old)):base;
+ const portent=/^预言骰([123])$/.exec(key);
+ 职业资源[key]={...limit,剩余:portent&&!c10bPortentRead(previous,Number(portent[1]))?0:remaining};
+ }
+ }
+ for(const [job,gate,skill,attr] of [['女巫',20,'巫咒宗师','魅力'],['奇械师',7,'灵光一闪','智力'],['游侠',10,'不知疲倦','感知']]){
+ if(classes[job]?.等级>=gate){const limit=Math.max(1,Math.floor(((abilities[attr]??10)-10)/2));职业资源[skill]={上限:limit,剩余:Math.max(0,limit-spent(oldResources[skill])),恢复:'长休'}}
+ }
+ if(classes.游侠?.等级>=3&&classes.游侠.子职==='幽域追猎者'){
+ const limit=Math.max(1,Math.floor(((abilities.感知??10)-10)/2));
+ 职业资源.恐惧打击={上限:limit,剩余:Math.max(0,limit-spent(oldResources.恐惧打击)),恢复:'长休'};
+ }
+ if(cvRanks({职业等级:classes})[5052]>=11){const limit=Math.max(1,Math.floor(((abilities.感知??10)-10)/2));职业资源.寒心复仇={上限:limit,剩余:Math.max(0,limit-spent(oldResources.寒心复仇)),恢复:'长休'};}if(cvRanks({职业等级:classes})[5052]>=7)职业资源.凝冻之魂={上限:1,剩余:Math.max(0,1-spent(oldResources.凝冻之魂)),恢复:'长休'};
+ if(cvRanks({职业等级:classes})[5014]>=10){const limit=Math.max(1,Math.floor(((abilities.感知??10)-10)/2));职业资源.月光飞步={上限:limit,剩余:Math.max(0,limit-spent(oldResources.月光飞步)),恢复:'长休'};}const role=classes.战士,careerLevel=role?.等级||0;
+ if(careerLevel>=3&&role.子职==='战斗大师'&&!职业资源.卓越骰){
+   const max=careerLevel>=15?6:careerLevel>=7?5:4;
+   职业资源.卓越骰={上限:max,剩余:Math.max(0,max-spent(oldResources.卓越骰)),恢复:'短休'};
+ }
+ if(classes.圣武士?.等级>=2&&!/^黑锋之誓/.test(classes.圣武士.子职||''))职业资源.免费至圣斩=oldResources.免费至圣斩??{上限:1,剩余:1,恢复:'长休'};
+ const w=classes.法师;
+ if(w?.等级>=3&&/^贤者(?:[（(]|$)/.test(w.子职||'')){
+   const cap=Math.max(2,2*Math.floor(((abilities.智力??10)-10)/2));
+   职业资源.精粹结晶={上限:cap,剩余:Math.min(cap,oldResources.精粹结晶?.剩余||0),恢复:'长休'};
+   if(w.等级>=10)for(const key of ['造物术·黄化','鬼斧神工·黄化'])职业资源[key]=oldResources[key]??{上限:1,剩余:1,恢复:'长休'};
+   if(w.等级>=14)职业资源.贤者之石=oldResources.贤者之石??{上限:1,剩余:0,恢复:'长休'};
+ }
+}
+
+  if(classes.血猎手?.等级>0){const pool=c8BloodPool(oldActor);if(pool)职业资源.鲜血恶戾=pool;if(c8LegacyBlood(oldActor))delete 职业资源.血咒;}if(oldActor.职业资源.血咒&&!c8LegacyBlood(oldActor))职业资源.血咒=oldActor.职业资源.血咒;return { 法术位, 职业资源:c13CareerPools(classes,{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name) && !bg3ArcanumPoolRank(name))), ...职业资源 },oldResources) };
+}
+// Resolve aliases by the card's rule ids; never use a translated title alone as a grant.
+function c3Witch(actor,k){return cvRanks(actor)[860500]>=1&&actor.已掌握法术与特性?.includes('女巫诅咒·'+k)}
+
+const c48jCatalog=[["魔能爆",0,"eldritch_blast"],["冻寒之触",0,"bone_chill"],["毒气喷溅",0,"poison_spray"],["亡者丧钟",0,"toll_the_dead"],["心灵鞭挞",0,"mind_sliver"],["脆弱诅咒",1,"hex"],["艾嘉西斯之铠",1,"agathys"],["人类定身术",2,"hold_person"],["迷踪步",2,"misty_step"],["匕首之云",2,"cloud_of_daggers"],["劳洛希姆心灵长枪",4,"psi4_lance"]],c48jInvocationCatalog=[["苦痛魔爆",3,"魔能爆"],["斥力魔爆",3,"魔能爆"],["魔鬼视觉",7,""],["魔能长枪",3,"魔能爆"]];
+function c48jRank(n){return n>=19?4:n>=13?3:n>=7?2:n>=3?1:0}
+function c48jChoices(a){const n=cvRanks(a)[860802]||0,rank=c48jRank(n),raw=a.已掌握法术与特性||[],all=c48jCatalog.filter(q=>n>=3&&q[1]<=rank),cap0=n>=10?3:n>=3?2:0,cap1=n>=3?2+[4,7,10,13,16,19,20].filter(l=>n>=l).length:0,capInv=n>=3?1+[7,14,17].filter(l=>n>=l).length:0;
+ const own=all.filter(q=>raw.includes('异端法术·'+q[0])),known=own.filter(q=>!q[1]).slice(0,cap0).concat(own.filter(q=>q[1]).slice(0,cap1));const invAll=c48jInvocationCatalog.filter(q=>n>=q[1]&&(!q[2]||known.some(k=>k[0]===q[2]))),inv=invAll.filter(q=>raw.includes('异端祈唤·'+q[0])).slice(0,capInv);return {n,rank,all,known,cap0,cap1,capInv,inv,invAll}}
+function c48jChoose(a,s,kind,k){const f=c48jChoices(a);if(s.当前遭遇?.战斗中||f.n<3)throw Error('战斗中不能研习契约法术');const row=(kind==='inv'?f.invAll:f.all).find(q=>q[0]===k&& (kind==='inv'||(kind==='cantrip')===(q[1]===0)));const list=kind==='inv'?f.inv:f.known.filter(q=>(kind==='cantrip')===(q[1]===0)),cap=kind==='inv'?f.capInv:kind==='cantrip'?f.cap0:f.cap1,prefix=kind==='inv'?'异端祈唤·':'异端法术·';if(!row||list.length>=cap||list.some(q=>q[0]===k))throw Error('没有合法的研习名额');return {...a,已掌握法术与特性:[...new Set([...(a.已掌握法术与特性||[]),prefix+k])]}}
+const c8PactCatalog=[{"name":"解除魔法","rank":3},{"name":"魔能爆","rank":0},{"name":"法师之手","rank":0},{"name":"初级幻影","rank":0},{"name":"交友术","rank":0},{"name":"冻寒之触","rank":0},{"name":"轰鸣剑","rank":0},{"name":"魔法伎俩","rank":0},{"name":"脆弱诅咒","rank":1},{"name":"艾嘉西斯之铠","rank":1},{"name":"炼狱叱喝","rank":1},{"name":"获得魔宠","rank":1},{"name":"命令术","rank":1},{"name":"不谐低语","rank":1},{"name":"翠炎剑","rank":0},{"name":"毒气喷溅","rank":0},{"name":"亡者丧钟","rank":0},{"name":"心灵鞭挞","rank":0},{"name":"魅惑人类","rank":1},{"name":"塔莎狂笑术","rank":1},{"name":"黑暗术","rank":2},{"name":"迷踪步","rank":2},{"name":"人类定身术","rank":2},{"name":"匕首之云","rank":2},{"name":"镜像术","rank":2},{"name":"隐形术","rank":2},{"name":"法术反制","rank":3},{"name":"哈达之饥渴","rank":3},{"name":"催眠图纹","rank":3},{"name":"任意门","rank":4},{"name":"火墙术","rank":4},{"name":"放逐术","rank":4},{"name":"惊骇术","rank":1},{"name":"操土术","rank":0},{"name":"劳洛希姆心灵长枪","rank":4},{"name":"思忖一瞬","rank":1},{"name":"增能术/缓能术","rank":2},{"name":"回溯","rank":3},{"name":"延迟术","rank":4},{"name":"猫之跃动","rank":1},{"name":"猫之优雅","rank":2},{"name":"幻影之豹","rank":3},{"name":"猫猫大混乱","rank":4},{"name":"魔力吞噬","rank":2},{"name":"灵之列车站","rank":3},{"name":"谭冈的盛宴之火","rank":4},{"name":"傀儡掌控","rank":3},{"name":"伏击猎物","rank":2}];
+/* C8 Blood Hunter common functions, used by actual actor and battle projections. */
+function c8Level(a,key){return Number(cvRanks(a)[key]||0)}
+function c8MutName(a,k){return c6Formulas(a).known.includes(k)}
+function c8ClockEnd(d,name){return name==='再生'||name==='升腾'?d.now+60:0}
+function c8PactCap(n){return {cantrips:n<3?0:n<10?2:3,spells:n<3?0:n===20?11:Math.floor((n-3)/2)+2}}
+function c8PactChoices(a){const n=c8Level(a,5223),cap=c8PactCap(n),rank=c6PactRank(n),all=c8PactCatalog.filter(v=>v.rank<=rank&&n>=3);
+ const normalize=x=>String(x??'').normalize('NFKC').replace(/\s*\([^()]*\)\s*$/u,'').trim(),names=new Set((a.已掌握法术与特性??[]).filter(t=>t.startsWith('渎魂法术·')).map(t=>normalize(t.slice(5))));for(const row of a.能力来源?.entries??[])if(row?.field==='已掌握法术与特性'&&/^(?:血猎手|渎魂圣约)(?:$|[·:：])/.test(String(row.id))&&(a.已掌握法术与特性??[]).some(t=>normalize(t)===normalize(row.name)))names.add(normalize(row.name));
+ // Explicit prefix is provenance, not permission to cast illegal spells.
+ const known=all.filter(v=>v.rank===0&&names.has(v.name)).slice(0,cap.cantrips).concat(all.filter(v=>v.rank>0&&names.has(v.name)).slice(0,cap.spells));
+ return {all,known,cap,rank};
+}
+function c8MutRed(a,d){
+ const r0=c5Pools(a).鲜血恶戾;if(!r0)return a;
+ const r=a.职业资源?.鲜血恶戾??r0;
+ const max=r0.上限+(d.mut.some(q=>q.k==='红莲')?1:0);
+ const rem=Math.max(0,Math.min(max,(Number(r.剩余)||0)-Number(d.redAvailable===true&&!d.mut.some(q=>q.k==='红莲'))));
+ return {...a,职业资源:{...a.职业资源,鲜血恶戾:{...r0,上限:max,剩余:rem}}};
+}
+function c8MutRest(a,mode){
+ return bg3RcRemove(a,r=>r.名称.startsWith('诱变·')||r.名称==='突变·代谢压制'||mode==='long'&&r.名称==='化狼·混种'&&!r.说明.endsWith('｜999999999')||r.名称==='渎魂·巨灵飞行'&&mode==='long');
+}
+function c8DataAppend(a,d){
+ const red=bg3RcHas(a,'诱变·红莲');if(d.mut.some(q=>q.k==='红莲')){const base=c5Pools(a).鲜血恶戾?.上限??0;d.redAvailable=String(red?.说明||'').includes('额外次数未用')||!String(red?.说明||'').includes('额外次数已用')&&(a.职业资源?.鲜血恶戾?.剩余??0)>base}
+ const mute=bg3RcHas(a,'突变·代谢压制');
+ const [name,until]=String(mute?.说明||'').split('｜');
+ if(d.mut.some(q=>q.k===name)&&Number(until)>d.now){d.mute=name;d.muteEnd=Number(until)}
+ const genie=bg3RcHas(a,'渎魂·巨灵飞行');
+ if(Number(genie?.说明)>d.now)d.genieEnd=Number(genie.说明);
+ return d;
+}
+function c8StoreAppend(a,d){
+ a=bg3RcRemove(a,r=>r.名称==='突变·代谢压制'||r.名称==='渎魂·巨灵飞行');
+ if(d.mute&&d.muteEnd&&d.mut.some(q=>q.k===d.mute))a=bg3RcStatus(a,'突变·代谢压制',d.mute+'｜'+d.muteEnd);
+ if(d.genieEnd)a=bg3RcStatus(a,'渎魂·巨灵飞行',String(d.genieEnd));
+ if(d.mut.some(q=>q.k==='红莲'))a=bg3RcStatus(a,'诱变·红莲','休息或清除后结束｜'+(d.redAvailable?'额外次数未用':'额外次数已用'));return c8MutRed(a,d);
+}
+function c8TransformBlocked(a,state){
+ const p=globalThis.BG3P7Race,shape=p?.shape?.(a,state,'player'),b=globalThis.BG3Body?.activeNativeShape?.(a,state,'player');
+ const frame=String(a.当前形态||'');
+ return !!(c3ActiveForm(a,state)||b||p?.noGear?.(a)||shape&&shape!=='normal'&&shape!=='original'||/猎豹|熊形态|龙形态|兽形|巨龙|完全变形/.test(frame));
+}
+function c8PactAttr(a){return a.鲜血秘法属性==='感知'?'感知':'智力'}
+function c8SpellCast(a,gearView){const key=c8PactAttr(a),mod=cvStat(a,key),hit=bg3RcProf(a)+mod;return {key,mod,hit,dc:8+hit,cvClass:'渎魂圣约'}}
+function c8MutBonus(a){const n=c8Level(a,5222);return n>=18?5:n>=11?4:3}
+function c8DefenseParts(a){
+ const armor=gear13Row(a,'护甲'),def=armor?gear13Definition(armor):{},id=armor?gear13StockId(armor):'';
+ const heavy=def.armorType==='重甲'||armorTypes[id]?.type==='heavy';
+ const medium=def.armorType==='中甲'||armorTypes[id]?.type==='medium';
+ const cap=heavy?0:Number.isInteger(def.dexCap)?Math.max(0,Math.min(10,def.dexCap)):medium?2:10;
+ return {heavy,cap};
+}
+function c8WeaponInfo(a,slot){
+ const row=gear13Row(a,slot),def=row?gear13Definition(row):{},stock=row?gear13Stock(row):null;
+ return {magical:!!(def.magical===true||def.magic===true||Number(def.enhancement)>0||Number(stock?.magic)>0||row?.魔法武器===true||row?.魔法===true),
+ silvered:!!(def.silvered===true||row?.镀银===true||/银质|镀银/.test(String(row?.名称||'')))};
+}
+
+function c8Clock(state){const w=state?.世界与场景??{},m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(w.具体时间?.钟点??'');return m&&Number.isFinite(Number(w.经过天数))?Number(w.经过天数)*1440+Number(m[1])*60+Number(m[2]):c3Clock(state)}
+
+function c8LegacyBlood(a){const r=a?.职业资源?.血咒;return c8Level(a,5218)>0&&!!r&&Number.isInteger(r.上限)&&r.上限>=1&&r.上限<=1+[6,13,17].filter(n=>n<=c8Level(a,5218)).length&&r.恢复==='短休'&&Number.isInteger(r.剩余)&&r.剩余>=0&&r.剩余<=r.上限}
+function c8BloodPool(a){
+ const base=c5Pools(a).鲜血恶戾;if(!base)return null;
+ const old=a.职业资源?.鲜血恶戾,legacy=c8LegacyBlood(a)?a.职业资源.血咒:null,red=c8Level(a,5222)>=3&&!!bg3RcHas(a,'诱变·红莲');
+ const debit=r=>Number.isInteger(r?.上限)&&Number.isInteger(r?.剩余)?Math.max(0,r.上限-r.剩余):0;
+ const cap=base.上限+Number(red);
+ // Existing mirrored balances may have arisen from one event. Preserve the largest known deficit without charging it twice.
+ return {...base,上限:cap,剩余:Math.max(0,cap-Math.max(debit(old),debit(legacy)))}
+}
+function c8BloodMap(a,source){const out={...(source??a.职业资源??{})},pool=c8BloodPool(a);if(pool){out.鲜血恶戾=pool;if(c8LegacyBlood(a))delete out.血咒}return out}
+function c6Formulas(a){
+ const lv=cvRanks(a)[5222]||0,cap=lv<3?0:4+[7,11,15,18].filter(g=>lv>=g).length;
+ const names=['灵敏','精通','余烬','凛冽','不穿','庇护','不破','潜能','迅捷','睿智','幻惑','流动','夜视','急速','红莲',...(lv>=7?['再生']:[]),...(lv>=11?['残虐','精准','升腾']:[])];
+ const known=names.filter(k=>(a.已掌握法术与特性||[]).some(t=>t==='诱变剂·'+k||t==='诱变剂：'+k)).slice(0,cap);
+ return {names,known,cap}
+}
+function c49bdFlavor(a){return ["苦","咸","酸","甜","鲜"].find(k=>a.已掌握法术与特性?.includes('料理风味·'+k))||''}
+function c49bdChef(a){return ["慢炖","快餐"].find(k=>a.已掌握法术与特性?.includes('料理专精·'+k))||''}
+function c49bdChoose(a,state,kind,k){if(state.当前遭遇?.战斗中||cvRanks(a)[5320]<(kind==='flavor'?3:6))throw Error('战斗中不能更改专精或制作小点');const pool=a.职业资源?.魔法小点,pre=kind==='flavor'?'料理风味·':'料理专精·',names=kind==='flavor'?["苦","咸","酸","甜","鲜"]:["慢炖","快餐"];if(!names.includes(k)||kind==='flavor'&&pool&&pool.剩余<pool.上限||kind==='chef'&&c49bdChef(a))throw Error('小点已使用或专精已选定');return {...a,已掌握法术与特性:[...(a.已掌握法术与特性||[]).filter(x=>!x.startsWith(pre)),pre+k]}}
+function c6PactRank(n){return n>=19?4:n>=13?3:n>=7?2:n>=3?1:0}
+function c6Data(a,state){
+ const x=cvRanks(a),now=c8Clock(state),mut=[],wolf=x[5221]&&Number(bg3RcHas(a,'化狼·混种')?.说明.split('｜')[1])||0;
+ if(x[5222])for(const r of a.状况||[])if(r.来源===bg3RcSource&&r.名称.startsWith('诱变·')){
+ const k=r.名称.slice(3),end=Number(r.说明.split('｜')[1]);if(!end||end>now)mut.push({k,end})
+ }
+ return c8DataAppend(a,{mut,now,wolf:wolf>now&&Number(a.生命值?.当前??1)>0&&!c8TransformBlocked(a,state)?wolf:0,pact:c6PactRank(x[5223]),spellStat:a.鲜血秘法属性==='感知'?'wis':'int',book:a.已掌握法术与特性?.includes('职业反应·持握死灵魔典')})
+}
+function c6Store(a,d){
+ a=bg3RcRemove(a,r=>r.名称==='化狼·混种'||r.名称.startsWith('诱变·'));
+ if(d.wolf)a=bg3RcStatus(a,'化狼·混种',(d.wolf===999999999?'主动解除前保持':'持续一小时')+'｜'+d.wolf);
+ for(const {k,end} of d.mut)a=bg3RcStatus(a,'诱变·'+k,end?'持续一小时｜'+end:'休息或清除后结束');
+ return c8StoreAppend(a,d)
+}
+function c6Use(a,k){
+ const pool=a.职业资源?.[k]??c5Pools(a)[k];
+ if(!pool?.剩余)throw Error(k+'需要休息后恢复。');
+ return {...a,职业资源:{...a.职业资源,[k]:{...pool,剩余:pool.剩余-1}}}
+}
+/* C8 deterministic field reducers. Existing temporary-ally records remain sole ledger. */
+const C8_CORPSE=/尸体|遗骸|骨骸|尸骸|尸骨/;
+function c8Corpse(row,humanoid=false){
+ if(!row||!Number.isSafeInteger(row.数量)||row.数量<1||!C8_CORPSE.test(row.名称)||/骨粉|碎片|标本|雕像|画像/.test(row.名称))return false;
+ const evidence=row.名称+' '+String(row.备注||'');
+ if(/(?:非类人|不死生物|活着|尚存生命|动物|野兽|巨龙|构装体|元素生物|软泥|异怪|邪魔|天界生物)/.test(evidence))return false;
+ return !humanoid||/(?:类人生物|类人遗骸|类人尸体|人类|半精灵|精灵|矮人|半身人|侏儒|半兽人|提夫林|龙裔|卓尔|哥布林|大地精|熊地精|兽人)/.test(evidence);
+}
+function c8Size(row){const t=row.名称+' '+String(row.备注||'');if(/微型|Tiny|体型[：:]\s*0\b/i.test(t))return false;return /(?:体型[：:]?\s*(?:小型|中型|大型|巨型|超巨型)|(?:小型|中型|大型|巨型|超巨型)(?:尸体|遗骸|骨骸|生物|物件)|\b(?:Small|Medium|Large|Huge|Gargantuan)\b)/i.test(t);}
+function c8ObjectHP(row){const s=String(row?.备注||'');if(/强酸免疫|无法摧毁|坚不可摧/.test(s))return 0;
+ // Object HP must have been supplied by actual scene/asset data; no fallback inventing HP.
+ const v=Number(s.match(/(?:^|[；;\s])物件生命[=:：](\d+)(?:[；;\s]|$)/)?.[1]||0);return Number.isInteger(v)&&v>0&&v<=99999?v:0;
+}
+function c8Items(a,cap,humanoid){
+ const out=[],rows=a.关键物品||[],eligible=rows.map((r,i)=>({r,i})).filter(({r})=>humanoid?c8Corpse(r,true):c8ObjectHP(r)>0&&(c8Size(r)||/微型|Tiny/i.test(r.名称+" "+r.备注))&&r.数量===1);
+ for(const {r,i} of eligible){
+  const label=eligible.filter(x=>x.r.名称===r.名称).length>1?r.名称+'（第'+(i+1)+'组）':r.名称;
+  for(let n=1;n<=Math.min(cap,r.数量);n++)out.push({label:label+(n===1?'':' · '+n+'具'),index:i,count:n});
+ } 
+ if(humanoid&&cap>1&&eligible.length>1){const total=eligible.reduce((sum,x)=>sum+x.r.数量,0);if(total>1)out.push({label:'依次使用已确认遗骸（最多 '+Math.min(cap,total)+' 具）',many:true});}
+ return out;
+}
+function c8Slot(a,rank){const key=bg3RcRing[rank-1];return Number.isInteger(rank)&&rank>=3&&rank<=9&&a.法术位?.[key]?.剩余>0?key:null;}
+function c8SpendSlot(a,rank){const key=c8Slot(a,rank);if(!key)throw Error('所选法术位已用尽。');return {...a,法术位:{...a.法术位,[key]:{...a.法术位[key],剩余:a.法术位[key].剩余-1}}};}
+function c8CurrentLoc(state){const s=state.世界与场景||{};return String(s.当前区域||'')+'｜'+String(s.当前地点||'');}
+function c8FieldNow(state){const w=state.世界与场景||{};const exact=String(w.具体时间?.钟点||'').match(/(\d{1,2}):(\d{2})/);
+ if(exact&&+exact[1]<24&&+exact[2]<60)return Number(w.经过天数||1)*1440+ +exact[1]*60+ +exact[2];
+ const h=w.当前小时??({拂晓:5,清晨:7,上午:9,日间:12,正午:12,午后:14,下午:15,黄昏:18,傍晚:19,夜晚:21,深夜:23,午夜:0})[w.时间段]??0;return Number(w.经过天数||1)*1440+Number(h)*60+Number(w.当前分钟||0);
+}
+function c8DeadInfo(row){
+ const t=String(row?.备注||'');if(!/^(骷髅|僵尸)；命令至=\d+/.test(t))return null;
+ const kind=t.split('；')[0],get=k=>Number(new RegExp('(?:^|；)'+k+'=(\\d+)(?:；|$)').exec(t)?.[1]||0);
+ const result={kind,until:get('命令至'),rank:get('施法环阶'),hp:get('随行生命'),maxHp:get('生命上限'),next:get('增幅至'),temp:get('临时生命')};
+ if(!result.until||!result.maxHp||result.hp>result.maxHp)return null;
+ result.place=t.match(/(?:^|；)留驻地=([^；]*)/)?.[1]||'';
+ result.released=/；控制解除(?:；|$)/.test(t);
+ return result;
+}
+function c8OwnDead(state,id,includeStationed=false){
+ return Object.entries(state.临时友方||{}).flatMap(([name,row])=>{
+  const info=c8DeadInfo(row);
+  if(!name.startsWith(id+'·')||!info||!info.hp||info.released||info.until<=c8FieldNow(state))return [];
+  if(row.状态==='随行')return [{name,row,info}];
+  if(includeStationed&&row.状态==='离队'&&info.place===encodeURIComponent(c8CurrentLoc(state)))return [{name,row,info}];
+  return [];
+ });
+}
+function c8ChangeNote(t,k,v){return t.replace(new RegExp('；'+k+'=[^；]*','g'),'')+'；'+k+'='+v}
+function c8DeadUntil(t,until){return t.replace(/；命令至=\d+/, '；命令至='+until)}
+function c8ExpireDead(state){if(state.当前遭遇?.战斗中)return state;const now=c8FieldNow(state),src=state.临时友方||{};let allies;
+ for(const [id,row] of Object.entries(src)){const info=c8DeadInfo(row);if(info&&!info.released&&info.until<=now&&row.状态!=='死亡'&&!/；已失控(?:；|$)/.test(row.备注)){
+   allies??={...src};allies[id]={...row,状态:'离队',备注:row.备注+'；已失控'};
+ }}
+ return allies?{...state,临时友方:allies}:state;
+}
+function c8Raise(state,id,a,target,rank){
+ const free=rank===0;if(cvRanks(a)[5083]<6)throw Error('尚未解锁亡灵仆役。');c8CanCastField(a,state);
+ if(free&&bg3RcHas(a,'死灵魔典·免费施法已用'))throw Error('免费活化已经使用。');
+ if(!free&&!c8Slot(a,rank))throw Error('所选法术位已用尽。');
+ const effective=Math.min(9,(rank||3)+1),cap=1+2*(effective-3),chosen=c8Items(a,cap,true).find(x=>x.label===target);
+ if(!chosen)throw Error('需要一具已确认的类人尸体或骨骸。');
+ const rows=a.关键物品||[],use=new Map();
+ if(chosen.many){let left=cap;for(let i=0;i<rows.length&&left>0;i++){if(!c8Corpse(rows[i],true))continue;const n=Math.min(left,rows[i].数量);use.set(i,n);left-=n;}}
+ else use.set(chosen.index,chosen.count);
+ if(!free)a=c8SpendSlot(a,rank);else a=bg3RcStatus(a,'死灵魔典·免费施法已用','已使用一次免费活化死尸');
+ const allies={...state.临时友方},names=[],mod=cvStat(a,'智力');
+ for(const [i,count] of use){const row=rows[i],kind=/骨骸|尸骨|骷髅|骨堆/.test(row.名称+' '+String(row.备注||''))?'骷髅':'僵尸',hp=Math.max(1,(kind==='骷髅'?13:22)+(rank?rank+mod:0));
+  for(let j=0;j<count;j++){let n=1;while(Object.hasOwn(allies,id+'·'+kind+n))n++;const name=id+'·'+kind+n;names.push(name);
+   allies[name]={状态:'随行',备注:[kind,'命令至='+(c8FieldNow(state)+1440),'施法环阶='+rank,'生命上限='+hp,'随行生命='+hp,'附伤='+ (rank?Math.max(1,mod):0),'有效环阶='+effective].join('；')};
+  }
+ }
+ a={...a,关键物品:rows.flatMap((r,i)=>!use.has(i)?[r]:r.数量>use.get(i)?[{...r,数量:r.数量-use.get(i)}]:[])};
+ return {state:{...state,临时友方:allies},a,note:(free?'免费活化':rank+'环活化')+'（有效'+effective+'环）：'+names.join('、')+'受你指挥24小时。'};
+}
+function c8RenewOptions(state,id,rank){const rows=c8OwnDead(state,id,true),cap=4+2*(Math.min(9,rank+1)-3),opts=rows.map(x=>x.name);if(rows.length>1)opts.push('续控在场仆役（最多 '+Math.min(cap,rows.length)+' 个）');return opts;}
+function c8Renew(state,id,a,target,rank){c8CanCastField(a,state);
+ const opts=c8RenewOptions(state,id,rank);if(!opts.includes(target))throw Error('只能在失控前续控仍受你指挥且在场的亡灵。');
+ const candidates=c8OwnDead(state,id,true),cap=4+2*(Math.min(9,rank+1)-3),selected=target===opts.at(-1)&&target.startsWith('续控在场')?candidates.slice(0,cap):candidates.filter(x=>x.name===target);
+ if(!selected.length)throw Error('没有可续控目标。');
+ a=c8SpendSlot(a,rank);
+ const allies={...state.临时友方};for(const x of selected)allies[x.name]={...x.row,备注:c8DeadUntil(x.row.备注,c8FieldNow(state)+1440)};
+ return {state:{...state,临时友方:allies},a,note:rank+'环续控 '+selected.map(x=>x.name).join('、')+'；控制续至24小时后。'};
+}
+function c8ManageDead(state,id,a,key,target){
+ const own=c8OwnDead(state,id,true).find(x=>x.name===target);
+ if(!own)throw Error('亡灵不在场、已失控或不归该角色指挥。');
+ let row={...own.row};if(key==='c8_station'){if(row.状态!=='随行')throw Error('仆役已经留驻。');row={...row,状态:'离队',备注:c8ChangeNote(row.备注,'留驻地',encodeURIComponent(c8CurrentLoc(state)))};}
+ else if(key==='c8_recall'){if(row.状态!=='离队')throw Error('仆役已随行。');row={...row,状态:'随行',备注:row.备注.replace(/；留驻地=[^；]*/g,'')};}
+ else row={...row,状态:'离队',备注:row.备注+'；控制解除'};
+ return {state:{...state,临时友方:{...state.临时友方,[target]:row}},a,note:target+(key==='c8_station'?'已留驻当前地点。':key==='c8_recall'?'重新加入队伍。':'不再受你控制。')};
+}
+function c8Dissolve(a,target,roll=(n)=>1+Math.floor(Math.random()*n)){
+ if(cvRanks(a)[5140]<3)throw Error('尚未掌握瓦解术。');
+ const item=c8Items(a,1,false).find(x=>x.label===target);if(!item)throw Error('需要已确认小型或更大、已登记物件生命的目标。');
+ const rows=a.关键物品,base=careerDefaults(a).精粹结晶;if(!base)throw Error('无精粹结晶资源池。');
+ const row=rows[item.index],hp=c8ObjectHP(row),level=Number(a.等级||1),dice=1+[5,11,17].filter(n=>level>=n).length;
+ const rolled=Array.from({length:dice},()=>roll(8)).reduce((x,y)=>x+y,0),harm=/强酸抗性/.test(row.备注)?Math.floor(rolled/2):rolled;
+ if(harm<hp){const changed={...row,数量:1,备注:String(row.备注).replace(/物件生命[=:：]\d+/,'物件生命='+(hp-harm))};
+  a={...a,关键物品:rows.flatMap((r,i)=>i!==item.index?[r]:r.数量>1?[{...r,数量:r.数量-1},changed]:[changed])};
+  return {a,note:'瓦解术造成'+harm+'点强酸伤害，'+row.名称+'仍未摧毁。'};
+ }
+ const eligible=c8Size(row),before=Math.min(base.上限,a.职业资源?.精粹结晶?.剩余??0),after=Math.min(base.上限,before+Number(eligible));
+ a={...a,关键物品:rows.flatMap((r,i)=>i!==item.index?[r]:r.数量>1?[{...r,数量:r.数量-1}]:[]),职业资源:{...a.职业资源,精粹结晶:{...base,剩余:after}}};
+ return {a,note:'瓦解术造成'+harm+'点强酸伤害，摧毁「'+row.名称+'」'+(eligible?'；获得1份精粹结晶'+(after===before?'，最早一份消散。':'。'):'；微型物件无法提炼结晶。')};
+}
+function c8ReduceExhaustion(rows=[]){
+ const digits={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6};
+ return rows.flatMap(r=>{
+  const m=String(r.名称||'').match(/^力竭(?:[·：:]?\s*([1-6一二三四五六])(?:级|层)?)?$/);
+  if(!m)return [r];
+  const n=m[1]?Number(m[1])||digits[m[1]]:Number(String(r.说明||'').match(/(?:等级|级别|层数)[：:]?\s*([1-6])/)?.[1]||0);
+  if(!n)return [r];if(n===1)return [];
+  return [{...r,名称:m[1]?'力竭·'+(n-1)+'级':r.名称,说明:m[1]?r.说明:String(r.说明).replace(/((?:等级|级别|层数)[：:]?\s*)[1-6]/,(_,k)=>k+(n-1))}];
+ })
+}
+
+function c8CanCastField(a,state){
+ if(typeof armorTrainingState==='function'&&armorTrainingState(a).untrained.length)throw Error('穿着未获熟练的护甲或盾牌，不能施展法术。');
+ if(state&&typeof c3ActiveForm==='function'&&c3ActiveForm(a,state))throw Error('当前兽形不能施展这道法术。');
+}
+function c8bStoneInfo(a){
+ const marker=bg3RcHas(a,'贤者·石已实体化'),row=(a.关键物品||[]).find(r=>r.来源===marker?.说明&&r.名称==='贤者之石'&&r.数量===1);
+ if(!row||!c8StoneCarried(a))return null;
+ const hp=Number(row.备注?.match(/物件生命[=:：](\d+)/)?.[1]||0);
+ return hp>=1&&hp<=20?{tag:row.来源,hp}:null;
+}
+function c8bStoneCommit(a,u,s){
+ const stone=s.actors.find(t=>t.c8bStoneFor===u.id),info=c8bStoneInfo(a);if(!stone||!info||stone.c8bStoneTag!==info.tag)return a;
+ const hp=Math.max(0,Math.min(info.hp,stone.hp));
+ if(hp===info.hp)return a;
+ return {...a,关键物品:(a.关键物品||[]).flatMap(r=>r.来源!==info.tag?[r]:hp?[{...r,备注:r.备注.replace(/物件生命[=:：]\d+/,'物件生命='+hp)}]:[]),职业资源:hp?a.职业资源:{...a.职业资源,贤者之石:{...a.职业资源?.贤者之石,剩余:0}}};
+}
+function c8bCrystalPayment(actor,before,trade,player,lines,denied){
+ const q=trade.结晶抵扣;if(!q)return null;
+ if(cvRanks(actor)[5140]<3||trade.方式!=='打造'||!Number.isSafeInteger(q.份数)||q.份数<1||q.份数>Math.ceil(q.材料原价/50)||!Number.isSafeInteger(q.材料原价)||q.材料原价<1||q.材料原价>1000000)return false;
+ if(!actor.姓名||trade.工匠!==actor.姓名||!/(?:使用|消耗|投入|用)\s*\d+\s*(?:份|枚)?\s*精粹结晶/.test(player)||!new RegExp('(?:使用|消耗|投入|用)\\s*'+q.份数+'\\s*(?:份|枚)?\\s*精粹结晶').test(player))return false;
+ if(!/炼金工具/.test(player)||!(actor.关键物品||[]).some(r=>r.数量>0&&/^(?:炼金工具|炼金术士工具)(?:[（(].*)?$/.test(r.名称)))return false;
+ if(!lines.some(l=>!denied.test(l)&&/炼金工具/.test(l)&&l.includes(actor.姓名)&&/使用|用|投入|操作/.test(l)))return false;
+ if(!lines.some(l=>!denied.test(l)&&/材料原价|原材料费|原材料价值/.test(l)&&new RegExp('(?:^|[^\\d])'+q.材料原价+'\\s*(?:枚金币|金币|GP)(?!\\w)','i').test(l)))return false;
+ const price=Math.max(0,q.材料原价-50*q.份数);if(trade.金币!==price)return false;
+ const pool=actor.职业资源?.精粹结晶,prior=before.职业资源?.精粹结晶,cap=careerDefaults(actor).精粹结晶?.上限;
+ if(!pool||!prior||pool.剩余!==prior.剩余||!Number.isSafeInteger(cap)||Math.min(pool.剩余,cap)<q.份数)return false;
+ return {...pool,上限:cap,剩余:Math.min(pool.剩余,cap)-q.份数};
+}
+
+const C8B_BOOKS={"魔法飞弹":{"rank":1,"classes":["法师","术士"],"necro":false},"护盾术":{"rank":1,"classes":["法师","术士","奇械师","女巫","药剂师"],"necro":false},"睡眠术":{"rank":1,"classes":["法师","术士","吟游诗人","女巫"],"necro":false},"获得魔宠":{"rank":1,"classes":["法师","邪术师"],"necro":false},"易容术":{"rank":1,"classes":["法师","术士","吟游诗人","奇械师","女巫","调查员"],"necro":false},"雷鸣波":{"rank":1,"classes":["法师","术士","德鲁伊","吟游诗人"],"necro":false},"繁彩球":{"rank":1,"classes":["术士","法师"],"necro":false},"油腻术":{"rank":1,"classes":["法师","奇械师","药剂师"],"necro":false},"魅惑人类":{"rank":1,"classes":["邪术师","吟游诗人","术士","法师","德鲁伊","女巫"],"necro":false},"塔莎狂笑术":{"rank":1,"classes":["吟游诗人","法师","邪术师"],"necro":false},"魔法护甲":{"rank":1,"classes":["法师","术士","死灵领主"],"necro":false},"羽落术":{"rank":1,"classes":["法师","术士","吟游诗人","奇械师"],"necro":false},"大步奔行":{"rank":1,"classes":["法师","德鲁伊","游侠","吟游诗人","奇械师"],"necro":false},"燃烧之手":{"rank":1,"classes":["术士","法师"],"necro":false},"冰刃术":{"rank":1,"classes":["德鲁伊","法师","术士"],"necro":false},"侦测魔法与鉴定":{"rank":1,"classes":["法师","牧师","吟游诗人","德鲁伊","游侠","奇械师"],"necro":false},"迷踪步":{"rank":2,"classes":["法师","术士","邪术师","灵能师","女巫"],"necro":false},"人类定身术":{"rank":2,"classes":["法师","术士","邪术师","吟游诗人","牧师","德鲁伊","女巫","殉道者","药剂师","调查员"],"necro":false},"灼热射线":{"rank":2,"classes":["法师","术士"],"necro":false},"匕首之云":{"rank":2,"classes":["吟游诗人","法师","术士","邪术师"],"necro":false},"镜像术":{"rank":2,"classes":["法师","术士","邪术师","吟游诗人","女巫"],"necro":false},"隐形术":{"rank":2,"classes":["法师","术士","邪术师","吟游诗人","奇械师","游荡者","女巫","药剂师"],"necro":false},"火球术":{"rank":3,"classes":["法师","术士"],"necro":false},"法术反制":{"rank":3,"classes":["法师","术士","邪术师","吟游诗人","女巫"],"necro":false},"加速":{"rank":3,"classes":["法师","术士","奇械师","圣武士"],"necro":false},"催眠图纹":{"rank":3,"classes":["吟游诗人","法师","术士","邪术师","女巫"],"necro":false},"操纵死尸":{"rank":3,"classes":["死灵领主","法师","牧师","药剂师"],"necro":true},"任意门":{"rank":4,"classes":["法师","术士","邪术师","吟游诗人","灵能师"],"necro":false},"变形术":{"rank":4,"classes":["法师","术士","吟游诗人","德鲁伊"],"necro":false},"高等隐形术":{"rank":4,"classes":["法师","术士","吟游诗人","游侠","女巫"],"necro":false},"火墙术":{"rank":4,"classes":["法师","术士","德鲁伊","邪术师"],"necro":false},"放逐术":{"rank":4,"classes":["牧师","圣武士","法师","术士","邪术师","女巫","殉道者"],"necro":false},"怪物定身术":{"rank":5,"classes":["法师","术士","邪术师","吟游诗人","灵能师","女巫"],"necro":false},"寒冰锥":{"rank":5,"classes":["法师","术士","德鲁伊"],"necro":false},"石墙术":{"rank":5,"classes":["法师","术士","德鲁伊","奇械师"],"necro":false},"解离术":{"rank":6,"classes":["法师","术士"],"necro":false},"链状闪电":{"rank":6,"classes":["法师","术士","牧师"],"necro":false},"法术无效结界":{"rank":6,"classes":["法师","术士"],"necro":false},"奥图迷舞":{"rank":6,"classes":["吟游诗人","法师"],"necro":false},"死亡法阵":{"rank":6,"classes":["术士","邪术师","法师"],"necro":true},"群体暗示术":{"rank":6,"classes":["吟游诗人","术士","邪术师","法师","女巫"],"necro":false},"传送术":{"rank":7,"classes":["吟游诗人","术士","法师"],"necro":false},"拟像术":{"rank":7,"classes":["法师"],"necro":false},"死亡一指":{"rank":7,"classes":["术士","邪术师","法师","女巫","药剂师"],"necro":true},"半位面":{"rank":8,"classes":["术士","邪术师","法师"],"necro":false},"律令震慑":{"rank":8,"classes":["吟游诗人","术士","邪术师","法师"],"necro":false},"时间停止":{"rank":9,"classes":["术士","法师"],"necro":false},"完全变形术":{"rank":9,"classes":["吟游诗人","邪术师","法师"],"necro":false},"祈愿术":{"rank":9,"classes":["术士","法师"],"necro":false},"预警术":{"rank":9,"classes":["吟游诗人","德鲁伊","邪术师","法师","女巫"],"necro":false},"惊骇术":{"rank":1,"classes":["邪术师","法师"],"necro":false},"塔莎泡泡坩埚":{"rank":6,"classes":["法师","术士","邪术师","奇械师"],"necro":false},"劳洛希姆心灵长枪":{"rank":4,"classes":["吟游诗人","术士","邪术师","法师","灵能师"],"necro":false},"悠兰德王者威仪":{"rank":5,"classes":["吟游诗人","法师","灵能师"],"necro":false},"提升视力":{"rank":1,"classes":["法师"],"necro":false},"植物塑形":{"rank":2,"classes":["法师"],"necro":false}};
+function c8bPlain(x){return String(x||'').split(/[（(]/)[0].trim();}
+function c8bKnown(a,name){return (a.已掌握法术与特性||[]).some(x=>c8bPlain(x)===name||x==='法术书·'+name);}
+function c8bBookSource(row,name){
+ if(!row?.数量||!/法术书|法术笔记|奥术手稿/.test(row.名称))return false;
+ const exact=row.名称.match(/^(?:法术书|法术笔记|奥术手稿)[·：:]\s*(.+)$/u)?.[1];if(c8bPlain(exact)===name)return true;
+ const match=String(row.备注||'').match(/(?:收录法术|法术书收录)[：:=]\s*([^；。]+)/u);return !!match&&match[1].split(/[、，,]/u).map(c8bPlain).includes(name);
+}
+function c8bScribeOptions(state,a){
+ if(cvRanks(a)[5140]<3||!a.关键物品?.some(r=>r.数量>0&&r.名称==='法术书'))return [];
+ const lv=bg3RcLvl(a,'法师'),q=Math.min(careerDefaults(a).精粹结晶?.上限??0,a.职业资源?.精粹结晶?.剩余??0),out=[],gold=state.主角.金币??0;
+ for(const [name,def] of Object.entries(C8B_BOOKS))if(def.rank<=Math.ceil(lv/2)&&!c8bKnown(a,name)){
+ const book=a.关键物品.findIndex(r=>c8bBookSource(r,name));if(book<0)continue;
+ for(let n=0;n<=Math.min(def.rank,q);n++){const price=50*(def.rank-n);if(price<=gold)out.push({name,book,n,price,hours:2*def.rank,label:name+' · '+n+'份结晶＋'+price+'金币'});}
+ }
+ return out;
+}
+function c8bAdvanceTime(state,hours){
+ const w=state.世界与场景||{},m=String(w.具体时间?.钟点||'').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+ if(!m)throw Error('需要当前确切游戏时间才能完成抄录，不擅自创建时间。');
+ const mins=Number(m[1])*60+Number(m[2])+hours*60,days=Math.floor(mins/1440),slot=mins%1440,clock=String(Math.floor(slot/60)).padStart(2,'0')+':'+String(slot%60).padStart(2,'0'),day=w.经过天数+days;
+ let date=w.具体时间.日期||'';
+ const fa=state.拓展?.费伦自由纪?.calendar,derive=globalThis.BG3FaerunCore?.deriveCalendar;
+ if(fa&&typeof derive==='function')date=derive(day,fa).date;
+ else if(days&&date){if(typeof nextIsoDate!=='function'||!nextIsoDate(date,days))throw Error('当前日期格式不能安全跨日；请在已有时间规则下处理。');date=nextIsoDate(date,days);}
+ return {...state,世界与场景:{...w,经过天数:day,时间段:periodFromClock(clock),具体时间:{日期:date,钟点:clock,原文:date?date+' '+clock:clock}}};
+}
+function c8bScribe(state,id,a,target){
+ const row=c8bScribeOptions(state,a).find(x=>x.label===target);if(!row)throw Error('没有实际法术书来源、法师环阶不符或材料不足。');
+ if(!Number.isSafeInteger(state.主角.金币)||state.主角.金币<row.price)throw Error('队伍金币不足。');
+ const settle=globalThis.BG3UnifiedGameTime?.settle;if(typeof settle!=='function')throw Error('统一游戏时钟尚未就绪。');
+ const base=careerDefaults(a).精粹结晶,remain=Math.min(base.上限,a.职业资源?.精粹结晶?.剩余??0)-row.n;
+ const changed={...a,职业资源:{...a.职业资源,精粹结晶:{...base,剩余:remain}},已掌握法术与特性:[...(a.已掌握法术与特性||[]),'法术书·'+row.name]};
+ let next=bg3RcReplace(state,id,changed);next={...next,主角:{...next.主角,金币:next.主角.金币-row.price}};
+ next=c8bAdvanceTime(next,row.hours);next=c8ExpireDead(settle(next,state));return {state:next,a:bg3RcActor(next,id),note:'抄录'+row.name+'入法术书，消耗'+row.n+'份结晶、'+row.price+'金币，耗时'+row.hours+'小时；未自动准备。'};
+}
+function c8bScholarOptions(a){
+ const lv=cvRanks(a)[5083]||0;if(lv<3)return [];
+ const marks=(a.已掌握法术与特性||[]).filter(x=>String(x).startsWith('死灵学者·'));
+ const low=marks.filter(x=>x.startsWith('死灵学者·初阶·')).length;const out=[];
+ for(const [name,def] of Object.entries(C8B_BOOKS))if(def.necro&&def.rank<=Math.ceil(lv/2)&&!c8bKnown(a,name)){
+ if(def.rank<=2&&low<2)out.push({name,token:'初阶',label:name+' · 初阶赠录'});
+ for(let rank=3;rank<=Math.ceil(lv/2);rank++)if(def.rank<=rank&&!marks.some(x=>x.startsWith('死灵学者·'+rank+'环·'))){out.push({name,token:rank+'环',label:name+' · '+rank+'环解锁赠录'});break;}
+ }
+ return out;
+}
+function c8bScholar(a,target){
+ const row=c8bScholarOptions(a).find(x=>x.label===target);if(!row)throw Error('该法术不符合死灵学者的免费抄录额度。');
+ if(!(a.关键物品||[]).some(x=>x.数量>0&&x.名称==='法术书'))throw Error('需要自己的法术书。');
+ return {...a,已掌握法术与特性:[...(a.已掌握法术与特性||[]),'法术书·'+row.name,'死灵学者·'+row.token+'·'+row.name]};
+}
+function c8bStudyRest(a,mode){
+ if(bg3RcLvl(a,'法师')<1||mode==='short'&&bg3RcLvl(a,'法师')<5)return a;
+ return bg3RcStatus(bg3RcRemove(a,x=>x.名称==='法术书·研读窗口'),'法术书·研读窗口',mode==='short'?'短休':'长休');
+}
+function c8bWindowKey(state){const s=state.世界与场景||{},raw=JSON.stringify([s.经过天数,s.具体时间?.钟点,s.时间段,s.短休剩余,s.当前区域,s.当前地点,state.当前遭遇?.回合数,state.回合结算?.最近遭遇]);let h=2166136261;for(const c of raw){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+function c8bWindowMatches(a,title,state){return !!state&&!state.当前遭遇?.战斗中&&String(bg3RcHas(a,title)?.说明||'').endsWith('｜'+c8bWindowKey(state));}
+function c8bStampStudyActor(a,state){for(const title of ["适配学习·长休",'缚影·长休机会','神秘面纱·长休机会','亡者余声·休整窗口','法术书·研读窗口','贤者·炼石窗口']){const r=bg3RcHas(a,title);if(r)a=bg3RcStatus(a,title,String(r.说明||'').split('｜')[0]+'｜'+c8bWindowKey(state));}return a}
+function c8bStampStudyState(state){return {...state,主角:c8bStampStudyActor(state.主角,state),同伴档案:Object.fromEntries(Object.entries(state.同伴档案||{}).map(([k,a])=>[k,c8bStampStudyActor(a,state)]))}}
+function c8bSwapOptions(a,state){
+ if(!c8bWindowMatches(a,'法术书·研读窗口',state)||!a.关键物品?.some(r=>r.数量>0&&r.名称==='法术书'))return [];
+ const level=bg3RcLvl(a,'法师'),classes=a.职业等级||{},always=careerPrepared(a),learned=a.已掌握法术与特性||[];
+ const spells=learned.filter(x=>String(x).startsWith('法术书·')).map(x=>x.slice(4)).filter(n=>C8B_BOOKS[n]?.rank<=Math.ceil(level/2)&&!learned.some(l=>c8bPlain(l)===n));
+ const old=learned.map(c8bPlain).filter(n=>C8B_BOOKS[n]&&!always[n]&&!C8B_BOOKS[n].classes.some(k=>k!=='法师'&&classes[k]?.等级>0));
+ return [...new Set(old)].flatMap(w=>[...new Set(spells)].map(n=>({old:w,name:n,label:w+' → '+n})));
+}
+function c8bSwap(a,target,state){
+ const row=c8bSwapOptions(a,state).find(x=>x.label===target);if(!row)throw Error('先完成合法休息并选择明确法师准备的法术替换。');
+ const mode=bg3RcHas(a,'法术书·研读窗口').说明.split('｜')[0];const kept=(a.已掌握法术与特性||[]).filter(x=>c8bPlain(x)!==row.old);
+ if(!kept.includes('法术书·'+row.old))kept.push('法术书·'+row.old);kept.push(row.name);
+ const next={...a,已掌握法术与特性:kept};return mode==='短休'?bg3RcRemove(next,r=>r.名称==='法术书·研读窗口'):next;
+}
+
+function c8StoneCarried(a){
+ if(!a.职业资源?.贤者之石?.剩余)return false;
+ const marker=bg3RcHas(a,'贤者·石已实体化'),row=(a.关键物品||[]).find(r=>r.来源===marker?.说明&&r.名称==='贤者之石'&&r.数量===1);
+ return row?Number(row.备注.match(/物件生命[=:：](\d+)/)?.[1]||0)>0:!bg3RcHas(a,'贤者·石已实体化'); // legacy virtual stone remains usable until explicitly replaced
+}
+function c8StoneRest(a){
+ if(cvRanks(a)[5140]<14)return a;
+ return bg3RcStatus(bg3RcRemove(a,r=>r.名称==='贤者·炼石窗口'),'贤者·炼石窗口','本次休息后可炼制一枚贤者之石。');
+}
+function c8ForgeStone(state,id,a){
+ if(cvRanks(a)[5140]<14||!bg3RcHas(a,'贤者·炼石窗口'))throw Error('需要先完成一次短休或长休。');
+ const base=careerDefaults(a),quint=Math.min(base.精粹结晶.上限,a.职业资源?.精粹结晶?.剩余??0);
+ if(quint<10)throw Error('需要10份精粹结晶。');
+ const tag='职业·贤者之石·'+id,strip=(who)=>({...who,关键物品:(who.关键物品||[]).filter(x=>x.来源!==tag)}),bag=strip(a).关键物品;state={...state,主角:id==='主角'?state.主角:strip(state.主角),同伴档案:Object.fromEntries(Object.entries(state.同伴档案||{}).map(([k,v])=>[k,k===id?v:strip(v)]))};
+ bag.push({名称:'贤者之石',数量:1,来源:tag,备注:'微型魔法物件；AC=19；物件生命=20；仅受力场伤害；强酸免疫'});
+ a=bg3RcStatus(bg3RcRemove({...a,关键物品:bag,职业资源:{...a.职业资源,贤者之石:{...base.贤者之石,剩余:1},精粹结晶:{...base.精粹结晶,剩余:quint-10}}},r=>r.名称==='贤者·炼石窗口'),'贤者·石已实体化',tag);return {state,a};
+}
+function c6Remains(a){return (a.关键物品||[]).filter(r=>c8Corpse(r,true));}
+function c6Raise(state,id,a,target,free){const rank=free?0:[3,4,5,6,7,8,9].find(n=>c8Slot(a,n));return c8Raise(state,id,a,target,rank);}
+function c6Field(a,state,key,target){
+ const d=c6Data(a,state),n=c8Level(a,5221),m=c8Level(a,5222);
+ if(key==='c6_wolf'){
+  if(n<3||d.wolf||c8TransformBlocked(a,state)||Number(a.生命值?.当前??1)<=0)throw Error('当前不能发动混种变形');
+  if(n<18)a=c6Use(a,'混种变形');d.wolf=n>=18?999999999:d.now+60;
+ }else if(key==='c6_back'){if(!d.wolf)throw Error('尚未处于混种形态');d.wolf=0}
+ else if(key==='c6_clean'){d.mut=[];delete d.mute;delete d.muteEnd}
+ else if(key==='c8_suppress'){
+  if(m<7||!d.mut.some(r=>r.k===target)||d.mute===target)throw Error('当前无可压制的副作用');
+  a=c6Use(a,'奇异代谢');d.mute=target;d.muteEnd=d.now+1
+ }else if(key==='c8_swap'){
+  const [from,to]=String(target).split(' → ');
+  if(m<18||!d.mut.some(r=>r.k===from)||d.mut.some(r=>r.k===to)||!c8MutName(a,to))throw Error('须替换当前诱变为不同的已知配方');
+  a=c6Use(a,'高等突变');d.mut=d.mut.filter(r=>r.k!==from);d.mut.push({k:to,end:c8ClockEnd(d,to)});
+  if(d.mute===from){delete d.mute;delete d.muteEnd}
+  if(to==='红莲'){d.redAvailable=true;const r=a.职业资源?.鲜血恶戾??c5Pools(a).鲜血恶戾;a={...a,职业资源:{...a.职业资源,鲜血恶戾:{...r,上限:r.上限+1,剩余:r.剩余+1}}}}
+ }else{
+  if(m<3||!c8MutName(a,target)||d.mut.some(r=>r.k===target))throw Error('须选择未生效的已知诱变配方');
+  a=c6Use(a,'诱变剂');d.mut.push({k:target,end:c8ClockEnd(d,target)});
+  if(target==='红莲'){d.redAvailable=true;const r=a.职业资源?.鲜血恶戾??c5Pools(a).鲜血恶戾;a={...a,职业资源:{...a.职业资源,鲜血恶戾:{...r,上限:r.上限+1,剩余:r.剩余+1}}}}
+ }
+ return c6Store(a,d)
+}
+function c6Check(a,state,k,ab,mode,text){
+ const d=c6Data(a,state),has=k=>d.mut.some(q=>q.k===k),bad=k=>has(k)&&d.mute!==k,save=k.includes('豁免');
+ const plus=d.wolf&&ab==='力量'||!save&&(cvRanks(a)[5221]>=3&&k.includes('察觉')&&/听觉|嗅觉|听声|聆听|闻到|气味|嗅探/.test(text)||has(({敏捷:'灵敏',感知:'精通',魅力:'幻惑'})[ab]));
+ const minus=save?bad(({敏捷:'潜能',感知:'迅捷',魅力:'睿智',力量:'精准'})[ab])||bad('残虐')&&['智力','感知','魅力'].includes(ab):bad(({感知:'灵敏',魅力:'精通',力量:'流动',智力:'急速'})[ab])||bad('升腾')&&['力量','敏捷'].includes(ab)||bad('夜视')&&/阳光直射/.test(text)&&k.includes('察觉');
+ const advantage=(!save&&cvRanks(a)[860800]>=4&&/暗门|密门|秘门|墙面标记|符号标记|遗骸|血迹|残骸/.test(text)&&/察觉|调查|历史|求生/.test(k))||plus||mode==='优势'||c8Level(a,5218)>=1&&/妖精|邪魔|亡灵|不死/.test(text)&&(/求生/.test(k)&&/追踪|寻迹/.test(text)||ab==='智力'&&!save)||c8Level(a,5218)>=9&&k.includes('历史')&&/黑暗|邪恶|悲剧|阴暗|悲惨/.test(text);return advantage?(minus||mode==='劣势'?'常规':'优势'):minus?'劣势':mode
+}
+function c8CheckScore(actor,key){return c8CheckScore.table?.get(actor)?.[key]}
+function c6Adjust(actor,state){
+ const n=cvRanks(actor)[5222];if(!n)return;
+ const plus=n>=18?5:n>=11?4:3,scores={};
+ for(const {k} of c6Data(actor,state).mut){
+  const ab=({潜能:'力量',迅捷:'敏捷',睿智:'智力'})[k];if(!ab)continue;
+  const value=gearAbility(actor,ab);
+  if(Number.isFinite(value))scores[ab]=value+plus;
+ }
+ // Only this transient, cloned check actor has the projected score. Never mutate a base score in MVU or count attached bonuses twice.
+ (c8CheckScore.table??=new WeakMap()).set(actor,scores)
+}
+function c6Spell(actor,label,rank,progression,gearView){
+ const n=cvRanks(actor)[5223],names=actor.已掌握法术与特性||[];
+ if(!n||n<3||rank>c6PactRank(n)||armorTrainingState(actor).untrained.length)return;
+ if(!names.includes('渎魂法术·'+label)&&!(names.map(bg14Plain).includes(label)&&progression.choiceSpells?.some(r=>bg14Plain(r.plainName??r.name)===label&&r.classes?.some(k=>k==='邪术师'||k==='魔契师'))&&!actor.职业等级?.邪术师))return;
+ const key=actor.鲜血秘法属性==='感知'?'感知':'智力',mod=cvStat(actor,key),hit=bg3RcProf(actor)+mod;
+ return {key,mod,hit,dc:8+hit,cvClass:'渎魂圣约'}
+}
+function c6Arms(view,gv){
+ const res={};
+ if(!cvRanks(view)[5222])return res;
+ for(const [k,slot] of Object.entries({attack:'近战主手',ranged:'远程主手',offhand:gv.weaponGroup==='远程'?'远程副手':'近战副手'})){
+ const item=gear13Row(view,slot);if(!item)continue;
+ const rule=gear13Rule(item,view);
+ if(rule)res[k]={ab:bg14Attr[rule.stat]||rule.stat,damage:k!=='offhand'&&!rule.firearm}
+ }
+ return res
+}
+function c5Book(who){
+ const x=cvRanks(who),lv=x[5218]||0,cap=lv?1+[6,10,14,18].filter(k=>k<=lv).length:0;
+ const names=['捆缚血咒','印记血咒','乱心血咒','胀痛血咒','盲目血咒','暴露诅咒','焦虑血咒','傀儡血咒'];
+ const known=names.filter(k=>(who.已掌握法术与特性||[]).some(t=>[k,'鲜血恶戾·'+k,'血咒：'+k].includes(t))).slice(0,cap);
+ if(x[5220]>=15)known.push('驱魔血咒');
+ if(x[5222]>=15)known.push('腐蚀血咒');
+ return {names,known,cap}
+}
+function c5Talk(a,name){
+ return cvRanks(a)[5082]>=3&&a.已掌握法术与特性?.includes('惑心交谈·'+name)
+}
+function c9bHunterProfile(a){const known=a.已掌握法术与特性||[],pick=(prefix,names)=>names.find(n=>known.includes(prefix+'·'+n)||known.includes(n))||'';return {prey:pick('猎杀技艺',['巨像屠夫','灭族者']),defense:pick('防守战术',['冲出重围','多重防御'])}}
+// C10: Explicit scoped pools, shared by chargen, progression, rest and native combat.
+// C10B: daily Portent dice, persisted with one charge per actual long-rest die.
+const c10bPortentKey=i=>'预言骰'+i;
+function c10bPortentRead(a,i){const row=bg3RcHas(a,c10bPortentKey(i)),n=Number(row?.说明);return Number.isInteger(n)&&n>=1&&n<=20?n:0}
+
+function c54ForetellRead(a,i){const n=Number(bg3RcHas(a,'先见骰'+i)?.说明);return Number.isInteger(n)&&n>=1&&n<=20?n:0;}
+function c54Connect(a){const k=bg3RcHas(a,'联系线索·专精')?.说明;return cvRanks(a)[860303]>=10&&c17SkillNames.includes(k)?k:'';}
+
+function c10bPortentRest(a,mode){
+ if(mode!=='long')return a;if(cvRanks(a)[860310]>=3){for(const i of [1,2]){const k='先见骰'+i;a=bg3RcSet(a,k,1,1,'长休');a=bg3RcStatus(a,k,String(1+Math.floor(Math.random()*20)));}}
+ const rank=cvRanks(a)[5046]||0;
+ a=bg3RcRemove(a,row=>/^预言骰[123]$/.test(row.名称));
+ if(rank<3)return a;
+ for(let i=1;i<=(rank>=14?3:2);i++){const key=c10bPortentKey(i);a=bg3RcSet(a,key,1,1,'长休');a=bg3RcStatus(a,key,String(1+Math.floor(Math.random()*20)));}
+ return a;
+}
+function c10bPortentData(a){return Object.fromEntries([1,2,3].map(i=>[i,c10bPortentRead(a,i)]))}
+function c10bInvoke(a,keys){return cvRanks(a)[5283]>=2&&(a.已掌握法术与特性||[]).some(x=>keys.includes(String(x).split(/[（(]/)[0].trim()));}
+function c10bSocial(a){return c10bInvoke(a,['诱导话术','inv_beguiling_influence'])?['欺瞒','游说']:[]}
+// C14: independent subclass pools. Existing career resource projection owns persistence.
+// Native pool declarations; the existing C15 shared actor pool handles restoration and migration.
+const c17bOverStatus='超限导能·已使用';
+function c17bCount(a){const n=Number(bg3RcHas(a,c17bOverStatus)?.说明);return Number.isSafeInteger(n)&&n>=0&&n<=99?n:0}
+function c17bRecord(a,u){if(Number(u?.career?.cv?.[5047]||0)>=14&&u.career?.c17bOverUsed>0)return bg3RcStatus(a,c17bOverStatus,String(u.career.c17bOverUsed));return a;}
+function c17CasterPools(a){const x=cvRanks(a),p={},total=Number(a.等级)||Object.values(a.职业等级||{}).reduce((n,c)=>n+(Number(c?.等级)||0),0),pb=2+Math.floor((Math.max(1,Math.min(20,total))-1)/4);
+ if(x[5235]>=3)p.惊骇之语={上限:1,剩余:1,恢复:'短休'};if(x[5258]>=6)p.统一言说={上限:1,剩余:1,恢复:'长休'};if(x[5288]>=17)p.荣光圣焰={上限:1,剩余:1,恢复:'长休'};if(x[5205]>=6){const n=Math.max(1,cvStat(a,'感知'));p.审判官={上限:n,剩余:n,恢复:'长休'}}if(x[5167]>=6){const n=Math.max(1,cvStat(a,'魅力'));p.钱说了算={上限:n,剩余:n,恢复:'长休'}}if(x[5260]>=3)p.勇气联结={上限:pb,剩余:pb,恢复:'长休'};if(x[5192]>=6)p.隐匿于暗={上限:pb,剩余:pb,恢复:'长休'};if(x[5168]>=17)p.餍口嘉肴={上限:1,剩余:1,恢复:'长休'};if(x[5080]>=6){p.高阶反制={上限:1,剩余:1,恢复:'长休'};p.高阶驱法={上限:1,剩余:1,恢复:'长休'}}if(x[860300]>=13)p.谜法奥术七环={上限:1,剩余:1,恢复:'长休'};if(x[860300]>=15)p.谜法奥术八环={上限:1,剩余:1,恢复:'长休'};if(x[860300]>=17)p.谜法奥术九环={上限:1,剩余:1,恢复:'长休'};if(x[860304]>=3)p.掩护说辞={上限:1,剩余:1,恢复:'短休'};if(x[5074]>=6)p.凶兆精魂={上限:1,剩余:1,恢复:'长休'};if(x[860307]>=14)p.邪魔变形={上限:1,剩余:1,恢复:'长休'};if(x[5212]>=6)p.殷红回想={上限:1,剩余:1,恢复:'长休'};if(x[5212]>=17)p.血裂灵光={上限:1,剩余:1,恢复:'长休'};if(x[5202]>=17)p.暮眼真实视觉={上限:1,剩余:1,恢复:'长休'};if(x[5164]>=3){p.启明灵光={上限:1,剩余:1,恢复:'短休'};p.揭示之光={上限:1,剩余:1,恢复:'短休'}}if(x[5164]>=10)p.炽耀之辉={上限:1,剩余:1,恢复:'短休'};if(x[5267]>=3)p.深海触手={上限:pb,剩余:pb,恢复:'长休'};if(x[5137]>=6)p.弄臣={上限:1,剩余:1,恢复:'短休'};if(x[5137]>=10)p.讽刺戏语={上限:1,剩余:1,恢复:'短休'};if(x[860311]>=14)p.圆滑术={上限:1,剩余:1,恢复:'长休'};if(x[5138]>=3){const n=Math.max(1,cvStat(a,'魅力'));p.咒怨={上限:n,剩余:n,恢复:'长休'}}if(x[5138]>=10)p.角之王冠={上限:1,剩余:1,恢复:'长休'};if(x[5197]>=10)p.惊惧威仪={上限:1,剩余:1,恢复:'短休'};if(x[5202]>=3){const n=Math.max(1,cvStat(a,'感知'));p.圣影庇护={上限:n,剩余:n,恢复:'长休'}}if(x[5205]>=3){const n=Math.max(1,cvStat(a,'感知'));p.猎巫打击={上限:n,剩余:n,恢复:'长休'}}if(x[5211]>=3)p.银月明光={上限:pb,剩余:pb,恢复:'长休'};if(x[5211]>=17)p.月蚀恶兆={上限:1,剩余:1,恢复:'长休'};if(x[5288]>=3){const n=Math.max(1,cvStat(a,'感知'));p.狂信侍僧={上限:n,剩余:n,恢复:'长休'}}if(x[5292]>=1){const n=Math.max(1,cvStat(a,'感知'));p.风暴怒火={上限:n,剩余:n,恢复:'长休'}}if(x[5090]>=3){const n=Math.max(1,cvStat(a,'魅力'));p.暴政之声={上限:n,剩余:n,恢复:'长休'}}if(x[5257]>=3)p.造物表演={上限:1,剩余:1,恢复:'长休'};if(x[5257]>=6)p.活化表演={上限:1,剩余:1,恢复:'长休'};if(x[5269]>=10)p.书士卷轴={上限:1,剩余:0,恢复:'长休'};if(x[5139]>=6)p.现实撕裂={上限:1,剩余:1,恢复:'长休'};if(x[5269]>=6){p.神识显现={上限:1,剩余:1,恢复:'长休'};p.神识施法={上限:pb,剩余:pb,恢复:'长休'}}if(x[5261]>=3)p.黑夜明目={上限:1,剩余:1,恢复:'长休'};if(x[5197]>=3)p.野兽之形={上限:2,剩余:2,恢复:'短休'};if(x[5197]>=6)p.狩猎狂热={上限:1,剩余:1,恢复:'短休'};if(x[5267]>=10)p.擒握触手={上限:1,剩余:1,恢复:'长休'};if(x[5267]>=14)p.海渊传送={上限:1,剩余:1,恢复:'短休'};if(x[5268]>=3)p.瓶中小憩={上限:1,剩余:1,恢复:'长休'};if(x[5268]>=14)p.有限祈愿术={上限:1,剩余:1,恢复:'长休'};if(x[5138]>=3)p.巫印={上限:1,剩余:1,恢复:'长休'};if(x[5138]>=6)p.怨毒诅咒={上限:1,剩余:1,恢复:'长休'};if(x[5138]>=14)p.翔于夜空={上限:1,剩余:1,恢复:'短休'};if(x[5164]>=6)p.危险器具={上限:1,剩余:1,恢复:'长休'};if(x[5090]>=6)p.决断诏令={上限:1,剩余:1,恢复:'短休'};if(x[5090]>=10){const n=Math.max(1,cvStat(a,'魅力'));p.复仇叱喝={上限:n,剩余:n,恢复:'长休'}}if(x[5137]>=3){const n=Math.max(1,cvStat(a,'魅力'));p.致命玩笑={上限:n,剩余:n,恢复:'长休'}}if(x[5137]>=14)p.丑角登场={上限:1,剩余:1,恢复:'长休'};if(x[5102]>=18)p.邪魔侍从={上限:1,剩余:1,恢复:'长休'};if(x[5297]>=6)p.血雾闪避={上限:1,剩余:1,恢复:'短休'};if(x[5154]>=3)p.未来预示骰={上限:1,剩余:0,恢复:'短休'};if(x[5198]>=10)p.自然干扰={上限:1,剩余:1,恢复:'长休'};if(x[5139]>=14)p.超越空间={上限:1,剩余:1,恢复:'长休'};if(x[5283]>=7&&c15PactKnown(a,'野性转化'))p.野性转化={上限:1,剩余:1,恢复:'长休'};if(x[5261]>=6)p.午夜飞步={上限:pb,剩余:pb,恢复:'长休'};return p}
+function c21Pools(a){const x=cvRanks(a),p={};if(x[5225]>=3)p.时间变幻={上限:2,剩余:2,恢复:'长休'};if(x[5225]>=6){const cap=Math.max(1,cvStat(a,'智力'));p.瞬时静止={上限:cap,剩余:cap,恢复:'长休'}}return p}
+const c23Spells={burning_hands:['燃烧之手',1],magic_missile:['魔法飞弹',1],scorching_ray:['灼热射线',2],fireball:['火球术',3]};
+function c23Pools(a){const x=cvRanks(a),p={};if(x[5225]>=10)p.奥法暂滞={上限:1,剩余:1,恢复:'短休'};if(x[860702]>=10)p.瓶装法术={上限:1,剩余:1,恢复:'短休'};return p}
+function c23Parse(row){if(!row||row.数量!==1||!/^RC1(?:奥法珠|瓶装法术):[a-z0-9]{1,32}$/i.test(String(row.来源||''))||row.实例ID!=='c23-'+row.来源.split(':').at(-1))return null;let d;try{d=JSON.parse(row.备注||'')}catch{return null}
+ const spec=c23Spells[d?.spell],chem=row.来源.startsWith('RC1瓶装法术:');if(!spec||chem!==(d?.spell==='burning_hands')||row.名称!==(chem?'瓶装法术·':'奥法珠·')+spec[0]||!Number.isInteger(d.rank)||d.rank<spec[1]||d.rank>(chem?7:4)||!Number.isSafeInteger(d.expiry)||d.expiry<=0||!Number.isSafeInteger(d.dc)||d.dc<1||d.dc>50||!Number.isSafeInteger(d.atk)||d.atk<0||d.atk>50)return null;return {tag:row.来源,spell:d.spell,rank:d.rank,expiry:d.expiry,dc:d.dc,atk:d.atk}}
+function c23Read(a,state){const own=(a.关键物品||[]).map(c23Parse).filter(q=>q&&q.expiry>c8Clock(state));return own.filter(q=>own.filter(y=>y.tag===q.tag).length===1)}
+function c23Item(d){const {tag,spell,rank,expiry,dc,atk}=d;return {名称:(tag.startsWith('RC1瓶装法术:')?'瓶装法术·':'奥法珠·')+c23Spells[spell][0],数量:1,来源:tag,实例ID:'c23-'+tag.split(':').at(-1),备注:JSON.stringify({spell,rank,expiry,dc,atk})}}
+function c23Commit(a,u,s,state){const old=(a.关键物品||[]).filter(r=>!c23Parse(r)||c23Parse(r).expiry>c8Clock(state));const now=Math.max(c8Clock(state),Math.floor((u.career?.c23Clock??u.career?.c6?.now??0)+Math.max(0,s.round-1)/10));const beads=s.actors.filter(t=>t.c23Bead&&t.c23Holder===u.id&&t.hp>0&&t.status!=='dead'&&t.c23Bead.expiry>now);const observed=new Set(s.actors.filter(t=>t.c23Bead).map(t=>t.c23Bead.tag));const next=old.filter(r=>!observed.has(r.来源));for(const b of beads)if(!next.some(r=>r.来源===b.c23Bead.tag)&&!Object.entries({主角:state.主角,...state.同伴档案}).some(([owner,raw])=>(raw?.关键物品??[]).some(r=>r.来源===b.c23Bead.tag)&&!s.actors.some(q=>q.angelOwnerKey===owner)))next.push(c23Item(b.c23Bead));return {...a,关键物品:next}}
+const c24KnownSpells={c14_false_life:['虚假生命',1],c14_ray_sickness:['致病射线',1],burning_hands:['燃烧之手',1],magic_missile:['魔法飞弹',1],thunderwave:['雷鸣波',1],scorching_ray:['灼热射线',2],hold_person:['人类定身术',2],shatter:['粉碎音波',2],cloud_of_daggers:['匕首之云',2],fireball:['火球术',3],counterspell:['法术反制',3]};
+const c24Kinds={master1:['法术精通·一环·',1,18],master2:['法术精通·二环·',2,18],sign1:['招牌法术·甲·',3,20],sign2:['招牌法术·乙·',3,20]};
+function c24Book(a,name){const known=(a.已掌握法术与特性??[]).map(String);if(known.some(v=>v.startsWith('法术书·')&&c8bPlain(v.slice(4))===name))return true;
+ const mult=Object.keys(a.职业等级??{}).filter(k=>['法师','术士','吟游诗人','牧师','德鲁伊','邪术师','奇械师','游侠','圣武士','女巫','灵能师','死灵领主'].includes(k)).length>1;
+ return !mult&&known.some(v=>c8bPlain(v)===name)&&Number(a.职业等级?.法师?.等级)>=18}
+function c24Selection(a){const x=cvRanks(a),out={};for(const [k,[prefix,rank,lv]] of Object.entries(c24Kinds)){if(x[5284]<lv)continue;const markers=(a.已掌握法术与特性??[]).filter(v=>String(v).startsWith(prefix));if(markers.length!==1)continue;const name=markers[0].slice(prefix.length),id=Object.keys(c24KnownSpells).find(id=>c24KnownSpells[id][0]===name&&c24KnownSpells[id][1]===rank);if(id&&c24Book(a,name))out[k]=id}if(out.sign1&&out.sign1===out.sign2)delete out.sign2;return out}
+function c24Pools(a){return cvRanks(a)[5284]>=20?{招牌法术甲:{上限:1,剩余:1,恢复:'短休'},招牌法术乙:{上限:1,剩余:1,恢复:'短休'}}:{}}
+function c24WizardActions(state,id,a){const out=[];if(state.当前遭遇?.战斗中||!c15Ready(a))return out;const x=cvRanks(a),chosen=c24Selection(a),window=bg3RcHas(a,'法术精通·研习机会');
+ for(const [k,[prefix,rank,lv]] of Object.entries(c24Kinds)){if(x[5284]<lv||chosen[k]&&(!k.startsWith('master')||!window))continue;const options=Object.entries(c24KnownSpells).filter(([spell,[name,n]])=>n===rank&&spell!==chosen[k]&&!(k.startsWith('sign')&&spell===chosen[k==='sign1'?'sign2':'sign1'])&&c24Book(a,name)).map(([,v])=>v[0]);if(options.length)out.push({key:'c24wiz_'+k,label:prefix.slice(0,-1),help:k.startsWith('master')?'最低环可以随意施展；长休可更换一道。':'最低三环每次短休可免费施展一次。',options})}
+ return out}
+function c24WizardUse(state,id,key,target){const a=bg3RcActor(state,id),action=a&&c24WizardActions(state,id,a).find(x=>x.key===key);if(!action?.options.includes(target))throw Error('该法术不在实际可选法术书或研习机会已结束。');const k=key.slice(7),prefix=c24Kinds[k][0],old=c24Selection(a);let next={...a,已掌握法术与特性:[...(a.已掌握法术与特性??[]).filter(v=>!String(v).startsWith(prefix)),prefix+target]};if(k.startsWith('master')&&old[k])next=bg3RcRemove(next,r=>r.名称==='法术精通·研习机会');return {state:bg3RcReplace(state,id,next),note:prefix+target+' 已设置。'}}
+function c24WizardFieldPlan(state,input){if(!state?.主角||state.当前遭遇?.战斗中||typeof input!=='string')return null;const text=input.trim().replace(/[。！!]+$/u,'');const m=text.match(/^(?:我|主角)?(?:选择|更换|设定)(一环法术精通|二环法术精通|招牌法术甲|招牌法术乙)(?:为|成)?(.+)$/u);if(!m)return null;const id='主角',key='c24wiz_'+({'一环法术精通':'master1','二环法术精通':'master2','招牌法术甲':'sign1','招牌法术乙':'sign2'})[m[1]],a=bg3RcActor(state,id);try{const r=c24WizardUse(state,id,key,m[2]);return {ok:true,id,key,c12b:true,beforeState:state,afterState:r.state,before:a,after:bg3RcActor(r.state,id),note:r.note}}catch(e){return {ok:false,id,reason:String(e.message).slice(0,160)}}}
+function c25Pools(a){return cvRanks(a)[5278]>=10?{神圣干预:{上限:1,剩余:1,恢复:'长休'}}:{}}
+const c25Status='神圣干预·恢复期';
+function c25Cooldown(a){const r=(a.状况??[]).find(x=>x.名称===c25Status&&x.来源==='职业·RC1');const v=Number(String(r?.说明||'').match(/^[1-8](?=｜|$)/)?.[0]||0);return Number.isSafeInteger(v)?v:0}
+function c25Set(a,n){const rows=(a.状况??[]).filter(r=>!(r.名称===c25Status&&r.来源==='职业·RC1'));if(n>0)rows.push({名称:c25Status,来源:'职业·RC1',说明:n+'｜还需完成'+n+'次长休',结束:'DM确认'});return {...a,状况:rows,职业资源:{...a.职业资源,神圣干预:{上限:1,剩余:n>0?0:1,恢复:'长休'}}}}
+function c25Rest(a,prior,mode){const n=c25Cooldown(prior);return n>0?c25Set(a,mode==='long'?n-1:n):a}
+function c25Record(a,u){if(cvRanks(a)[5278]<20)return a;const n=Number(u.career?.c25Cooldown||0);return Number.isSafeInteger(n)&&n>=1&&n<=8?c25Set(a,n):a}
+const c25DivIds=['hold_person','command','guiding_bolt','cure_wounds','shield_of_faith','inflict_wounds','mass_healing_word','bane','beacon_of_hope','flame_strike','spirit_guardians','mass_cure_wounds','healing_word','bless'];
+const c25WishIds=['lightning_bolt','fireball','cone_of_cold','hold_monster','shatter'];
+function c15CasterPools(a){const x=cvRanks(a),p={...c17CasterPools(a),...c21Pools(a),...c23Pools(a),...c24Pools(a),...c25Pools(a)};for(const [id,lv,k] of [[5049,18,'咒火冠冕'],[5089,3,'生命窃取']])if(x[id]>=lv)p[k]={上限:1,剩余:1,恢复:'长休'};return p}
+// Implemented invocation gates on the actual actor and known learned features.
+// Existing actor equipment instances provide the only authority for a pact bond.
+// A status is not a new item or ownership record.
+const c16bBondStatus='刃之魔契·连结';
+function c16bBond(a){const x=bg3RcHas(a,c16bBondStatus)?.说明;return typeof x==='string'?x:''}
+function c16bBoundGear(a,slot,row,rule){
+ if(!c15Blade(a)||!slot.startsWith('近战')||!row?.实例ID)return false;
+ const bound=c16bBond(a);if(bound)return bound===row.实例ID;
+ if(!rule?.pact)return false;
+ const main=gear13Row(a,'近战主手');
+ return slot==='近战主手'||!(main&&main.实例ID&&gear13Rule(main,a)?.pact);
+}
+function c16bGearInfo(a,slot,row,atk,rule){const ab=bg14Attr[atk.key]||null;return {ab,melee:slot.startsWith('近战'),certified:rule?.pact===true,trained:atk.training==='trained',fullDamage:slot!=='近战副手'||gear13TwoWeaponStyle(a)}}
+function c16bRecord(a,u){if(!u.c16bPactTouched&&u.status!=='dead')return a;
+ const id=u.status==='dead'?'无':u.c16bPactId||'无';return bg3RcStatus(a,c16bBondStatus,id)}
+function c16PactProfile(a){const n=cvRanks(a)[5283]||0,has=(...names)=>names.some(x=>c15PactKnown(a,x));return {
+ blade:n>=1&&c15Blade(a),mind:n>=1&&has('魔能意志'),thirst:n>=5&&c15Blade(a)&&has('饥渴魔刃','渴血之刃'),
+ devour:n>=12&&c15Blade(a)&&has('饥渴魔刃','渴血之刃')&&has('灭世魔刃'),smite:n>=5&&c15Blade(a)&&has('魔能斩'),
+ vigor:n>=2&&has('邪魔活力'),spears:n>=2?Object.entries({eldritch_blast:'魔能爆',bone_chill:'冻寒之触'}).filter(([k,v])=>has('魔能长枪·'+v)).map(([k])=>k):[]
+}}
+function c15PactKnown(a,key){const names=(a.已掌握法术与特性||[]).map(x=>String(x).split(/[（(]/)[0].trim());return names.includes(key)}
+function c15Blade(a){return cvRanks(a)[5283]>=1&&c15PactKnown(a,'刃之魔契')}
+function c15LifeDrinker(a){return cvRanks(a)[5283]>=9&&c15Blade(a)&&c15PactKnown(a,'饮命者')}
+// Ritual abilities update the original actor's resource and unified game clock; no invented answers from patron.
+function c19CasterPools(a){return cvRanks(a)[5283]>=9?{联络宗主:{上限:1,剩余:1,恢复:'长休'}}:{}}
+function c19PactSlot(a){
+ const valid=p=>p&&Number.isSafeInteger(p.上限)&&Number.isSafeInteger(p.剩余)&&p.上限>=1&&p.上限<=4&&p.剩余>=0&&p.剩余<=p.上限;
+ const matches=Object.entries(a.法术位||{}).filter(([k,p])=>/^契约法术位[（(][一二三四五]环[）)]$/.test(k)&&valid(p));
+ if(matches.length===1)return {root:'法术位',key:matches[0][0],pool:matches[0][1]};
+ if(matches.length>1)return null;
+ const p=a.职业资源?.契约法术位;return valid(p)&&p.恢复==='短休'?{root:'职业资源',key:'契约法术位',pool:p}:null;
+}
+function c19CasterActions(state,id,a){const out=[];if(state.当前遭遇?.战斗中||!c15Ready(a))return out;const lv=cvRanks(a)[5283]||0,slot=c19PactSlot(a);
+ if(lv>=2&&a.职业资源?.秘法回流?.剩余>0&&slot&&slot.pool.剩余<slot.pool.上限)out.push({key:'c19_cunning',label:lv>=20?'秘法回流 · 魔能掌控':'秘法回流',help:lv>=20?'耗时1分钟，恢复所有已消耗的契约法术位。':'耗时1分钟，恢复已消耗契约法术位的一半（向上取整）。'});
+ if(lv>=9&&a.职业资源?.联络宗主?.剩余>0)out.push({key:'c19_patron',label:'联络宗主',help:'耗时1分钟，无需法术位、自动通过异界探知豁免。具体回应由宗主叙事给出。'});
+ return out;
+}
+function c19CasterUse(state,id,key,defer=false){
+ const a=bg3RcActor(state,id),action=a&&c19CasterActions(state,id,a).find(x=>x.key===key);if(!action)throw Error('当前不能发动；需脱战、实际职业等级与剩余资源。');
+ const lv=cvRanks(a)[5283],pool=a.职业资源,resource=key==='c19_cunning'?'秘法回流':'联络宗主';
+ const next={...a,职业资源:{...pool,[resource]:{...pool[resource],剩余:pool[resource].剩余-1}}};let out=next,note='';
+ if(key==='c19_cunning'){
+  const s=c19PactSlot(a),miss=s.pool.上限-s.pool.剩余,amount=lv>=20?miss:Math.ceil(miss/2);
+  out={...next,[s.root]:{...next[s.root],[s.key]:{...s.pool,剩余:s.pool.剩余+amount}}};note='秘法回流 · 耗时1分钟，恢复 '+amount+' 枚已消耗契约法术位。';if(cvRanks(a)[5099]>=6)out=bg3RcSet(out,'契灵神圣之力',1,1,'短休');
+ }else note='联络宗主 · 耗时1分钟，未消耗法术位，已通过异界探知豁免；宗主回应由叙事裁定。';
+ const updated=c8bAdvanceTime(bg3RcReplace(state,id,out),1/60);
+ if(defer)return {state:updated,note};
+ const settle=globalThis.BG3UnifiedGameTime?.settle;if(typeof settle!=='function')throw Error('统一游戏时钟尚未就绪。');
+ return {state:c8ExpireDead(settle(updated,state)),note};
+}
+function c19CasterPlan(state,input){if(!state?.主角||state.当前遭遇?.战斗中||typeof input!=='string')return null;
+ let text=input.trim().replace(/[。！!]+$/u,'').replace(/[「」“”"]/g,'');if(!text||text.length>120||/[？?；;\r\n]|(?:如果|假如|是否|能否|打算|不要|不使用|不能|不用)/u.test(text))return null;
+ let id='主角';const names=Object.entries(state.同伴档案??{}).filter(([,a])=>a?.位置==='在队').flatMap(([k,a])=>[...new Set([k,a.姓名].filter(Boolean))].map(n=>[k,n])).sort((a,b)=>b[1].length-a[1].length);
+ const match=names.find(([,n])=>text.startsWith('让'+n)||text.startsWith(n));if(match){if(new Set(names.filter(([,n])=>n===match[1]).map(([k])=>k)).size!==1)return null;id=match[0];text=text.slice(match[1].length+Number(text.startsWith('让'))).trim()}else text=text.replace(/^(?:我|主角)(?:要|现在|立即)?\s*/u,'');
+ let key;if(/^(?:使用|发动|举行|进行)?(?:秘法回流|魔能掌控)(?:仪式)?$/u.test(text))key='c19_cunning';else if(/^(?:使用|发动|施展)?(?:联络宗主|联系宗主|联络契约宗主)(?:仪式)?$/u.test(text))key='c19_patron';else return null;
+ const a=bg3RcActor(state,id);if(!a)return null;if(/魔能掌控/.test(text)&&cvRanks(a)[5283]<20)return {ok:false,id,reason:'20级邪术师方可魔能掌控。'};
+ try{const r=c19CasterUse(state,id,key,true);return {ok:true,id,key,c12b:true,c14:true,clockChanged:true,beforeState:state,afterState:r.state,before:a,after:bg3RcActor(r.state,id),note:r.note}}catch(e){return {ok:false,id,reason:String(e.message).slice(0,200)}}
+}
+function c18FeyPools(a,base=false){const x=cvRanks(a),p={};if(x[5041]>=3){const n=Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力'));p.妖精步伐={上限:n,剩余:n,恢复:'长休'}}if(x[5041]>=10)p.斗转星移={上限:1,剩余:1,恢复:'长休'};return p}
+function c14Pools(a,base=false){const x=cvRanks(a),p={...c15CasterPools(a),...c18FeyPools(a,base),...c19CasterPools(a)},mod=k=>Math.max(1,base?Math.floor(((a.六维属性?.[k]??10)-10)/2):cvStat(a,k));if(x[5016]>=6)p.宇宙预兆={上限:mod('感知'),剩余:0,恢复:'长休'};if(x[5254]>=6)p.魔力潮涌={上限:mod('智力'),剩余:1,恢复:'长休'};if(x[860700]>=20)p.奇迹疗愈力={上限:1,剩余:1,恢复:'长休'};if(x[860600]>=2)p.试剂合成={上限:1,剩余:1,恢复:'长休'};if(x[860703]>=3){const pb=2+Math.floor((Math.max(1,Number(a.等级)||Object.values(a.职业等级||{}).reduce((n,r)=>n+(Number(r?.等级)||0),0)||1)-1)/4);p.驱邪术={上限:Math.floor(pb/2),剩余:Math.floor(pb/2),恢复:'短休'}}if(x[860602]>=3)p.止痛炸弹={上限:mod('智力'),剩余:mod('智力'),恢复:'长休'};if(x[860603]>=3)p.黑火药炸弹={上限:mod('智力'),剩余:mod('智力'),恢复:'长休'};if(x[860609]>=10)p.死灵器官={上限:1,剩余:1,恢复:'长休'};if(x[860609]>=3)p.催眠炸弹={上限:mod('智力'),剩余:mod('智力'),恢复:'长休'};return p}
+function c14Rest(a,mode){if(mode==='long'&&cvRanks(a)[5217]>=3)a=bg3RcSet(a,'本源符文',0,cvRanks(a)[5217]-2,'长休');if(mode==='long')a=bg3RcRemove(a,r=>r.名称===c17bOverStatus);const cap=c14Pools(a).魔力潮涌;if(cap&&(mode==='long'||mode==='short'&&!(a.职业资源?.魔力潮涌?.剩余>0)))a=bg3RcSet(a,'魔力潮涌',1,cap.上限,'长休');if(mode==='long'&&cvRanks(a)[5016]>=6){const k='宇宙预兆',cap=c14Pools(a)[k];a=bg3RcSet(a,k,cap.上限,cap.上限,'长休');a=bg3RcStatus(a,k,Math.random()<0.5?'凶兆':'吉兆')}return a}
+
+function c14OmenRead(a){const n=bg3RcHas(a,'宇宙预兆')?.说明;return ['吉兆','凶兆'].includes(n)?n:''}
+
+function c64HexRaw(a){return cvRanks(a)[5075]>=3&&!bg3ThirdpartyAdapted(a)}
+const C64GambleTools=['纸牌','骰子','龙棋','三龙牌'];
+
+function c10Pools(a,base=false){
+ const x=cvRanks(a),p=c14Pools(a,base);
+ const mod=k=>Math.max(1,base?Math.floor(((a.六维属性?.[k]??10)-10)/2):cvStat(a,k));
+ const add=(k,n,r='长休')=>p[k]={上限:n,剩余:n,恢复:r};if(x[860600]>=18)add('实验主义者·特制酿造',1,'长休');if(c64HexRaw(a))add('不屈意志',1);if(x[5051]>=3)add('三神嗜血',mod('智力'),'长休');if(x[5098]>=3)add('吸取魔法',1,'短休');if(x[5174]>=17)add('血盟',1,'长休');if(x[5309]>=17)add('生死分寸',1,'短休');if(x[5073]>=9)add('死亡之声',1,'短休');if(x[5073]>=13)add('幽灵漫步',1,'长休');if(x[5248]>=13)add('明察秋毫',mod('感知'),'长休');if(x[5208]>=3)add('灾厄点',x[5208]>=13?5:3,'短休');if(x[5208]>=9)add('偷窃幸运',x[5208]>=17?3:1,'短休');if(x[5099]>=3)add('契灵神圣之力',1,x[5099]>=6?'短休':'长休');if(x[5099]>=10)add('神威灵光',1,'长休');if(x[5125]>=3)add('猫之形态',mod('魅力'),'长休');if(x[5125]>=6)add('魂牵梦萦心难静',mod('魅力'),'长休');if(x[5125]>=10)add('九命猫',9,'长休');if(x[5125]>=14)add('众臣归位',1,'长休');
+ if(x[860310]>=3)for(let i=1;i<=2;i++)p['先见骰'+i]={上限:1,剩余:0,恢复:'长休'};if(x[5046]>=3)for(let i=1;i<=(x[5046]>=14?3:2);i++)p[c10bPortentKey(i)]={上限:1,剩余:0,恢复:'长休'};
+ if(x[5231]>=6)add('月之恩泽',2+Math.floor((Math.max(1,Number(a.等级)||Object.values(a.职业等级||{}).reduce((n,v)=>n+(Number(v?.等级)||0),0)||1)-1)/4));if(x[5231]>=18)add('月之异象',1);if(x[5010]>=3)add('守御之光',mod('感知'),x[5010]>=6?'短休':'长休');
+ if(x[5287]>=3)add('守御闪光',mod('感知'));
+ if(x[5012]>=3)add('战争祭司',mod('感知'),'短休');
+ if(x[5042]>=3)add('治愈之光',x[5042]+1);
+ if(x[5043]>=6)add('黑暗强运',mod('魅力'));
+ if(x[5252]>=3)add('众神眷恩',1,'短休');
+ if(x[5252]>=18)add('神赐痊愈',1);
+ if(x[5077]>=17)add('引魂持灯者',1,'短休');
+ if(x[5013]>=6)add('自然恢复',1);
+ if(x[5077]>=6)add('死之门的哨卫',mod('感知'));
+ return p;
+}
+
+function c34Land(a){
+ const tags=[...new Set((a?.已掌握法术与特性??[]).filter(x=>typeof x==='string'&&x.startsWith('大地土地·')))]
+ const lv=cvRanks(a)[5013]
+ if(!Number.isInteger(lv)||lv<3||lv>20||tags.length!==1)return ''
+ const land=tags[0].slice('大地土地·'.length)
+ return ['荒漠','极地','温带','热带'].includes(land)?land:''
+}
+
+function c10Choice(a,prefix){if(prefix==='大地土地')return c34Land(a);return (a.已掌握法术与特性||[]).find(k=>typeof k==='string'&&k.startsWith(prefix+'·'))?.slice(prefix.length+1)||''}
+
+const C58Genie={土:['钝击','bludgeoning'],气:['雷鸣','thunder'],火:['火焰','fire'],水:['寒冷','cold']};
+function c58GenieType(a){const r=[...new Set((a.已掌握法术与特性||[]).filter(k=>typeof k==='string'&&k.startsWith('巨灵类型·')).map(k=>k.slice(5)).filter(k=>Object.hasOwn(C58Genie,k)))];return cvRanks(a)[5268]>=3&&r.length===1?r[0]:''}
+function c58GenieHeld(a){return (a.关键物品||[]).filter(r=>r.来源==='职业·巨灵器皿'&&r.数量===1).length===1}
+
+
+const C61Gods={班恩:['心灵','psychic','次级幻象'],巴尔:['毒素','poison','剑刃防护'],米尔寇:['黯蚀','necrotic','冻寒之触']};
+function c61God(a){if(!(cvRanks(a)[5051]>=3))return '';const tags=[...new Set((a.已掌握法术与特性||[]).filter(k=>typeof k==='string'&&k.startsWith('死亡三神·')).map(k=>k.slice(5)).filter(k=>Object.hasOwn(C61Gods,k)))];return tags.length===1?tags[0]:''}
+
+function c10Defense(a,x,resist,immune){const c61=c61God(a);if(c61)resist.add(C61Gods[c61][0]);if(x[5268]>=6&&c58GenieType(a))resist.add(C58Genie[c58GenieType(a)][0]);
+ const allowed=['强酸','寒冷','火焰','闪电','毒素','雷鸣','光耀','黯蚀','心灵','穿刺','钝击','挥砍'];
+ const dragon=c10Choice(a,'元素亲和'),fiend=c10Choice(a,'邪魔体魄');
+ if(x[5037]>=6&&['强酸','寒冷','火焰','闪电','毒素'].includes(dragon))resist.add(dragon);
+ if(x[5043]>=10&&allowed.includes(fiend))resist.add(fiend);
+ if(x[5013]>=10){const k=({荒漠:'火焰',极地:'寒冷',温带:'闪电',热带:'毒素'})[c34Land(a)];if(k)resist.add(k)}
+
+}
+
+function c59PigmentRest(a,mode){if(!['short','long'].includes(mode)||!(cvRanks(a)[860606]>=3))return a;const bag=[...(a.关键物品||[])],hits=bag.map((r,i)=>r.来源==='职业·色彩师颜料'&&r.名称==='魔法颜料（加仑）'?i:-1).filter(i=>i>=0);if(hits.length>1)return a;if(hits.length===1){const i=hits[0];if(Number.isInteger(bag[i].数量)&&bag[i].数量<9999)bag[i]={...bag[i],数量:bag[i].数量+1}}else bag.push({名称:'魔法颜料（加仑）',数量:1,来源:'职业·色彩师颜料',备注:'色彩师完成休整所获得的魔法颜料，以加仑登记。'});return {...a,关键物品:bag}}
+
+function c10Rest(a,mode){if(["short","long"].includes(mode))a=bg3RcRemove(a,r=>r.名称==="医者·战地急救");if(mode==="long")a=bg3RcRemove(a,r=>r.名称==="柳编符咒·持有者");if(mode==="long")a=bg3RcRemove(a,r=>r.名称==="炼金魔像·制作");if(mode==="long"&&(cvRanks(a)[5162]>=3||cvRanks(a)[5208]>=3||cvRanks(a)[860609]>=3))a=bg3RcStatus(a,"适配学习·长休","待选择");if(['short','long'].includes(mode))a=bg3RcRemove(a,r=>r.名称.startsWith('外科鉴识·已研究'));if(mode==='long'&&cvRanks(a)[5064]>=3)a=bg3RcRemove(a,r=>['再起伴兵·存续','再起伴兵·已创造'].includes(r.名称));if(mode==='long'&&cvRanks(a)[5194]>=3)a=bg3RcStatus(a,'缚影·长休机会','确认冥想');if(mode==='long'&&cvRanks(a)[5098]>=13)a=bg3RcStatus(a,'神秘面纱·长休机会','待选择');if(['short','long'].includes(mode)&&cvRanks(a)[5073]>=3)a=bg3RcStatus(a,'亡者余声·休整窗口','待选择');if(mode==='long'&&cvRanks(a)[5051]>=3)a=bg3RcStatus(a,'敬怖之忠·长休机会','可重选信仰');if(mode==='short'&&cvRanks(a)[5051]>=17&&a.职业资源?.三神嗜血){const p=a.职业资源.三神嗜血;a=bg3RcSet(a,'三神嗜血',Math.min(p.上限,p.剩余+1),p.上限,'长休');}a=c59PigmentRest(a,mode);if(mode==='long'&&cvRanks(a)[5099]>=3){a=bg3RcRemove(a,r=>r.名称==='契灵·禁止召回');a=bg3RcStatus(a,'契灵·长休形态','可改变形态');}if(mode==='short'&&cvRanks(a)[5154]>=6){const p=a.职业资源?.少些伤疤;if(p&&p.剩余<p.上限)a={...a,职业资源:{...a.职业资源,少些伤疤:{...p,剩余:p.剩余+1}}};}
+ const x=cvRanks(a);
+ if(x[5042]>=10){const hp=a.生命值;if(hp){const k='临时';if(Object.hasOwn(hp,k))a={...a,生命值:{...hp,[k]:Math.max(Number(hp[k])||0,x[5042]+cvStat(a,'魅力'))}}}}
+ if(mode==='short'&&x[5013]>=6&&(a.已掌握法术与特性||[]).includes('职业反应·自然恢复')){
+  const p=a.职业资源?.自然恢复||c10Pools(a).自然恢复;if(!p?.剩余)return a;
+  const slots={...a.法术位},budget=Math.ceil(x[5013]/2),choices=Array(budget+1).fill(null);choices[0]=[];
+  for(let n=Math.min(5,budget);n>0;n--){const k='一二三四五'[n-1]+'环',r=slots[k];if(!r)continue;for(let i=0;i<r.上限-r.剩余;i++)for(let j=budget;j>=n;j--)if(!choices[j]&&choices[j-n])choices[j]=[...choices[j-n],k]}
+  const picked=choices.reverse().find(Boolean);
+  if(picked?.length){for(const k of picked)slots[k]={...slots[k],剩余:slots[k].剩余+1};a={...a,法术位:slots,职业资源:{...a.职业资源,自然恢复:{...p,剩余:0}}}}
+ }
+ return a;
+}
+
+
+
+// C10 Metamagic: only implemented options appear in native target panel.
+const C10_META_NAMES={追寻法术:'seeking',追踪法术:'seeking',强效法术:'empowered',成双法术:'twinned',远距法术:'distant',倍距法术:'distant',精细法术:'subtle',谨慎法术:'careful',升阶法术:'heightened',瞬发法术:'quickened',快速法术:'quickened',转化法术:'transmuted',延效法术:'extended'};
+function c10MetaKnown(a){
+ const list=new Set();for(const raw of a.已掌握法术与特性||[]){if(typeof raw!=='string')continue;const n=raw.split(/[（(]/)[0].trim();const id=C10_META_NAMES[n];if(id)list.add(id)}return [...list];
+}
+function c5Pools(a,base=false){
+ const x=cvRanks(a),p={},cap=x[5050]>=3||x[5084]>=3?Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')):1;
+ Object.assign(p,c10Pools(a,base));function add(k,n,r='短休'){p[k]={上限:n,剩余:n,恢复:r}}if(x[5177]>=10)p.次级魔杖={上限:Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),剩余:0,恢复:'长休'};if(x[5206]>=10)add('破锋战技点',Math.max(3,Math.floor((x[5275]||x[5206])/2)),'长休');if(x[5151]>=17)add('街霸终结',1,'短休');if(x[5073]>=3)add('墓地泣音',Math.max(1,base?Math.floor(((a.六维属性?.敏捷??10)-10)/2):cvStat(a,'敏捷')),'长休');if(x[5073]>=9)add('灵魂饰品',2+Number(x[5073]>=13)+Number(x[5073]>=17),'长休');
+ if(x[5258]>=14)add('传播鼓舞',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5008]>=3)add('惑心魔法',1,'长休');if(x[5008]>=6)add('威仪作锦',1,'长休');if(x[5008]>=14)add('不破威仪',1,'短休');if(x[5072]>=6){add('灵体卫士',1,'长休');add('灵体掩护',1,'短休')}if(x[5116]>=3)add('百面人生',1,'短休');if(x[5116]>=14)add('谢幕绝唱',1,'长休');if(x[5210]>=3)add('多舛命运',1,'短休');if(x[5210]>=6)add('临头厄运',1,'短休');if(x[5210]>=14)add('悲怆光轮',1,'长休');if(x[5204]>=14)add('灭亡之舞',1,'短休');if(x[5235]>=6)add('低语光环',1,'短休');if(x[5235]>=14)add('阴暗学识',1,'长休');if(x[5056]>=6)add('月光祝福',1,'长休');if(x[5116]>=6)add('舞台指导',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5128]>=6)add('幽轨急行',1,'长休');if(x[5128]>=14)add('终点站',1,'长休');if(x[5187]>=14)add('夜曲',1,'短休');if(x[5320]>=3)add('魔法小点',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'短休');if(x[5321]>=14)add('终曲续奏',1,'短休');if(x[5042]>=14)add('灼光复仇',1,'长休');if(x[5043]>=14)add('直坠噩梦',1,'长休');if(x[5283]>=9&&c15PactKnown(a,'书之魔契')&&c15PactKnown(a,'守护馈赠'))add('守护馈赠',1,'长休');if(x[5044]>=6)add('锐眼斗士',1,'短休');if(x[5229]>=6)add('反抗死亡',1,'长休');if(x[5229]>=14)add('永恒生命',1);if(x[5076]>=3)add('战栗形态',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5190]>=6)add('病态报偿',1);if(x[5033]>=3)add('心灵低语',1,'长休');if(x[5136]>=3&&Math.max(0,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力'))>0)add('降咒客',Math.max(0,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')));if(x[5123]>=17)add('真实暗影',1,'长休');if(x[5098]>=3)add('注能偷袭',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[5123]>=3)add('幽影尘埃',x[5277],'长休');if(x[5123]>=9)add('暗影庇护',1,'长休');if(x[5162]>=3)add('烛心点',x[5277]);if(x[5162]>=17)add('灵界烛焰',1,'长休');if(x[5310]>=3)add('老千把戏',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5310]>=9)add('孤注一掷',1);if(x[5311]>=3)add('命运骰',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5311]>=17)add('天时',1,'长休');if(x[5311]>=9)add('逢凶化吉',1,'短休');if(x[5309]>=3)add('诊疗剂量',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5194]>=17)add('暗影之攫',1);if(x[5075]>=3)add('咒剑诅咒',1);if(x[5154]>=6)add('少些伤疤',2,'长休');if(x[5154]>=14)add('祖父悖论',1,'长休');if(x[5297]>=14)add('血月追猎',1,'长休');if(x[5176]>=3){add('魔能众首',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');add('众首祈求',1,'长休');}if(x[5176]>=14)add('众首狂啸',1,'长休');if(x[5298]>=1)add('触须侵蚀',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5298]>=6)add('畸变甲壳',1);if(x[5298]>=10)add('夺舍抗性',1,'长休');if(x[5298]>=14)add('破茧',1,'长休');if(x[5268]>=6)add('巨灵飞行',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5190]>=14)add('悲伤之触',1);if(x[5016]>=3)add('星图·光导箭',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5238]>=3)add('夏之王庭的芬馥',x[5279],'长休');if(x[5239]>=3)add('精魂图腾',1,'短休');if(x[5263]>=14)add('炽烈回生',1,'长休');if(x[5255]>=3)add('魔法察觉',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5255]>=6)add('振奋魔法',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5193]>=10)add('吞噬众暗',1,'短休');if(x[5203]>=3)add('腐鸦战技点',2*x[5274],'长休');if(x[5238]>=10)add('隐匿通途',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5147]>=14)add('连珠弹射',1);if(x[5145]>=10)add('走为上计',1);if(x[5221]>=3&&x[5221]<18)add('混种变形',x[5221]>=11?2:1);
+ if(x[5222]>=3)add('诱变剂',1+Number(x[5222]>=7)+Number(x[5222]>=15));if(x[5222]>=7)add('奇异代谢',1,'长休');
+ if(x[5222]>=18)add('高等突变',Math.max(1,base?Math.floor(((a.六维属性?.[c8PactAttr(a)]??10)-10)/2):cvStat(a,c8PactAttr(a))),'长休');if(x[5223]>=3)add('渎魂契约位',x[5223]>=6?2:1);if(x[5223]>=7)add('奥秘揭示',1,'长休');if(x[5223]>=15)add('奥秘展露',1,'长休');if(x[5223]>=18)add('噬魂血咒增幅',1,'长休');
+ if(x[5281]>=14)add('自然面纱',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5003]>=3)add('神之勇者',4+[6,12,17].filter(n=>x[5003]>=n).length,'长休');if(x[5003]>=10)add('狂热威仪',1,'长休');if(x[5000]>=14)add('威慑之姿',1,'长休');if(x[5025]>=15)add('不灭哨卫',1,'长休');if(x[5023]>=20)add('至圣光轮',1,'长休');if(x[5251]>=17)add('决斗大师',1,'短休');if(x[5033]>=3)add('魂刃灵能骰',4+2*[5,9,13,17].filter(n=>x[5033]>=n).length,'长休');if(x[5033]>=13)add('灵能面纱',1,'长休');if(x[5033]>=17)add('撕裂心智',1,'长休');if(x[5155]>=3)add('腹中精酿·实用',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,v)=>n+(Number(v.等级)||0),0)||1)-1)/4),'长休');if(x[5024]>=15)add('辉煌防御',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5024]>=20)add('现世传说',1,'长休');if(x[5021]>=11)add('生杀予夺',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5021]>=17)add('命极之手',1,'长休');if(x[5025]>=20)add('上古斗士',1,'长休');if(x[5026]>=20)add('复仇天使',1,'长休');if(x[5028]>=15)add('雾行漫游',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5003]>=14)add('神之狂暴',1,'长休');if(x[5031]>=17)add('法术窃贼',1,'长休');if(x[5295]>=6)add('身心合一',1,'长休');if(x[5100]>=17)add('祸害形态',1,'长休');if(x[5100]>=6)add('瘟疾爆发',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5017]>=7)add('料敌机先',1,'长休');if(x[860109]>=10)add('闪电步',1,'短休');const c57Wis=Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知'));if(x[5129]>=3)add('丰饶之角',1,'长休');if(x[5129]>=6)add('四时祝福',c57Wis,'长休');if(x[5129]>=17)add('永恒之轮',1,'长休');if(x[5306]>=3)add('五色亲和',c57Wis,'长休');if(x[5306]>=17)add('传奇面相',3,'长休');if(x[5264]>=3)for(const k of ["云雾符文","火焰符文","寒霜符文","岩石符文","山丘符文","风暴符文"].slice(0,x[5264]>=7?6:4))add(k,x[5264]>=15?2:1,'短休');if(x[5184]>=3){add('苏特赫之赐',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');add('招引狱力',1,'短休');}const c50CON=Math.max(1,base?Math.floor(((a.六维属性?.体质??10)-10)/2):cvStat(a,'体质'));if(x[5224]>=3)add('释放化身',c50CON,'长休');if(x[5224]>=10)add('影之殉难',1,'短休');if(x[5224]>=15)add('回收潜能',c50CON,'长休');if(x[860301]>=6)add('奥术遗物',1);if(x[860301]>=14)add('灵魂罐',5,'长休');if(x[860302]>=6)add('博学法术',1);const c49CHA=Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力'));const c49PB=2+Math.floor((Math.max(1,a.等级||1)-1)/4);if(x[5088]>=3)add('残暴',c49CHA);if(x[5088]>=18)add('毁形残骨',1,'长休');if(x[5132]>=3)add('尸鬼骰',2*c49PB);if(x[5158]>=3){add('精华骰',4+[7,10,15,18].filter(n=>x[5158]>=n).length);add('引灵御物',x[5158]>=7?2+Math.floor((Math.max(1,a.等级||1)-1)/4):1,'短休')}if(x[5170]>=3)add('跃空',3+Number(x[5170]>=7)+Number(x[5170]>=15));if(x[5170]>=18)add('极限跃空',1);if(x[5150]>=7)add('地城预防',5,'长休');if(x[5199]>=10)add('涤瑕蹈隙',1);if(x[5264]>=3)add('巨人之力',c49PB,'长休');if(x[5264]>=7)add('符文之盾',c49PB,'长休');if(x[5300]>=7)add('狡诈反击',1);if(x[5300]>=3)for(const k of ['黑市勾爪','黑市烟幕','黑市穿甲'])if((a.已掌握法术与特性||[]).includes('深渊叛徒模组·'+k))add(k,1,'短休');if(x[5300]>=15)add('烟幕换位',1,'短休');if(x[860407]>=3)add('殉道法术恢复',1,'长休');if(x[860404]>=14)add('谴责之光',1);if(x[860412]>=18)add('阿尔戈英雄',1,'长休');if(x[860208]>=3){p.挫志骰={上限:x[860208]>=15?6:x[860208]>=11?5:x[860208]>=7?4:3,剩余:0,恢复:'长休'};}if(x[5301]>=15)add('病灶转移',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5301]>=20)add('疫潮化身',1,'长休');if(x[5303]>=20)add((typeof bg3Wow13Active==='function'&&bg3Wow13Active(a,'圣武士','paladin-holy',3))?'神圣拯救':'黎明圣像',1,'长休');if(x[5243]>=20)add('不移胜者',1,'长休');if(x[5228]>=20)add('崇高卫士',1,'长休');if(x[5266]>=20)add('尘世壁垒',1,'长休');if(x[5095]>=20)add('恐惧之王',1,'长休');if(x[5020]>=7)add('灵力跃动',1);if(x[5020]>=15)add('力场壁垒',1,'长休');if(x[5020]>=18)add('念力宗师',1,'长休');if(x[5119]>=3){const cap=Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力'));add('激励之仪',cap,x[5119]>=15?'短休':'长休');add('英雄壮举',cap,'长休')}if(x[5299]>=3)add('催化液',1);if(x[5103]>=3)add('炼狱创伤',Math.max(1,base?Math.floor(((a.六维属性?.体质??10)-10)/2):cvStat(a,'体质')));const c46ArtInt=Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力'));if(x[5057]>=1)add('工艺魔法',c46ArtInt,'长休');if(x[5057]>=11)add('储法物品',2*c46ArtInt,'长休');if(x[5057]>=6){add('奇械汲取',1,'长休');add('奇械转变',1,'长休');}if(x[5059]>=3)add('伟岸身姿',c46ArtInt,'长休');if(x[5059]>=15){add('完美牵引',c46ArtInt,'长休');add('渗透飞行',c46ArtInt,'长休');}if(x[5062]>=3)add('照明绘图',c46ArtInt,'长休');if(x[5310]>=17)add('翻盘',1,'短休');if(x[860301]>=10)add('魔法物品收藏',1,'长休');if(x[860310]>=10)add('彼岸低语',1,'长休');if(x[860302]>=14)add('过目不忘',1,'长休');if(x[860311]>=10)add('替身',1,'短休');if(x[860304]>=10)add('记忆修改',1,'长休');if(x[860304]>=14)add('收容维度',1,'长休');if(x[5064]>=3)add('电颤复律',c46ArtInt,'长休');if(x[860205]>=7)add('督军归零自起',1);if(x[860205]>=15)add('督军不屈',1,'长休');if(x[860402]>=3)add('预警',1);if(x[860405]>=3)add('隐迹',1);if(x[860411]>=3)add('灾厄灵光',1);if(x[860411]>=6)add('灾厄预兆',1,'长休');if(x[860414]>=14)add('繁茂韧性',1);if(x[860415]>=6)add('预见打击',1);if(x[860415]>=18)add('有限预知',10,'长休');if(x[860410]>=18)add('传说抗力',1,'长休');const c44Wis=Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知'));if(x[5010]>=17)add('光冕',c44Wis,'长休');if(x[5079]>=6)add('驱法复原',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5055]>=17)add('神圣预知',1,'长休');if(x[5117]>=3)add('毁灭愿景',c44Wis,'长休');if(x[5168]>=3)add('止杓献杯',c44Wis,'长休');if(x[5188]>=6)add('角斗场',c44Wis,'长休');if(x[5188]>=17)add('责不容死',1,'短休');if(x[5307]>=17)add('心灵堡垒',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((sum,v)=>sum+(Number(v.等级)||0),0)||1)-1)/4),'长休');if(x[5020]>=3)add('灵能武士骰',4+2*[5,9,13,17].filter(n=>x[5020]>=n).length,'长休');if(x[5240]>=18)add('生死流转',1,'长休');if(x[5240]>=3)add('战意',3,'长休');if(x[5093]>=7)add('守御战技',Math.max(1,base?Math.floor(((a.六维属性?.体质??10)-10)/2):cvStat(a,'体质')),'长休');if(x[5054]>=3)add('群体恢复',1,'短休');
+ if(x[5182]>=3)add('魅惑众敌',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5149]>=6)add('筋肉燃烧之手',1,'长休');if(x[5182]>=3)add('招引狱力',1,'短休');if(x[5182]>=11)add('交易成立',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5106]>=3)add('女妖之嚎',Math.max(1,base?Math.floor(((a.六维属性?.体质??10)-10)/2):cvStat(a,'体质')),'长休');if(x[5106]>=14)add('悲骸形态',1,'长休');if(x[5053]>=20)add('巨灵贵胄',1,'长休');if(x[5053]>=15)add('元素叱喝',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5091]>=10||x[5232]>=10)add('问道精魂',1,'短休');if(x[5256]>=10)add('狂怒之染',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5256]>=14)add('狩猎之唤',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5097]>=20)add('永恒护法',1,'长休');if(x[5121]>=15)add('御者之护',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5121]>=20)add('守护天使',1,'长休');if(x[5329]>=15)add('魂刃共鸣',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[860410]>=14){add('传说神盾',1,'短休');add('传说圣谕',1,'短休');add('传说赫剑',1,'短休')}if(x[860409]>=3)add('转移伤害',1,'短休');if(x[860406]>=3)add('混乱爆发',1,'短休');if(x[5182]>=15)add('等价交换',1,'长休');if(x[860402]>=14)for(const k of ['力场真言','恐惧真言','衰弱真言'])add('真言启示·'+k,1,'短休');if(x[5183]>=15)add('终死击',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5181]>=3||x[5183]>=3)add('招引狱力',1,'短休');if(x[5183]>=3)add('毁灭使徒',1,'短休');if(x[5172]>=20)add('奥法挪移',1,'长休');if(x[5134]>=20)add('硫磺烈火',1,'长休');if(x[5160]>=20)add('身化长川',1,'长休');if(x[5215]>=20)add('神话浪客',1,'长休');if(x[5152]>=15)add('快乐崇拜',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5152]>=20)add('派对嗨客',1,'长休');if(x[5207]>=20)add('末世天启',1,'长休');if(x[860413]>=14)add('群体暗示',1,'长休');if(x[860411]>=18)add('灾厄预言',1,'长休');if(x[860208]>=7)add('恐惧术·长休',1,'长休');if(x[860401]>=18)add('极权控制',1,'长休');if(x[860403]>=14)add('斗牛士背刺',1,'长休');if(x[860405]>=14)add('虚假殉道',1,'长休');if(x[860415]>=3)add('灵能觉醒·力场真言',1,'短休');if(x[5183]>=11)add('吾令汝命',1,'短休');if(x[860509]>=14)add('元素湮灭',1,'长休');if(x[860503]>=14)add('苍蓝折射',1,'长休');if(x[860509]>=6)add('元素转化',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[860509]>=10)add('赤红无敌',1,'长休');if(x[5065]>=1)add('心灵连接·免用',1,'长休');if(x[5069]>=3)add('裂空迷踪步',1,'长休');if(x[5217]>=3)p.本源符文={上限:x[5217]-2,剩余:0,恢复:'长休'};if(x[5217]>=6)add('符印强化·豁免',1,'长休');if(x[5217]>=14)add('符文涌流',1,'短休');if(x[5217]>=18)add('奥法化身',1,'长休');const c47Int=Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力'));if(x[5046]>=10)add('天眼通',1,'短休');if(x[5082]>=6)add('分裂惑控',c47Int,'长休');if(x[5082]>=10)add('直觉魅惑',1,'长休');if(x[5226]>=10)add('狂暴牵引',c47Int,'长休');if(x[5226]>=14)add('事件视界',1,'长休');if(x[5216]>=6)add('共苦之缚',x[5216]>=14?2:1,'短休');if(x[5216]>=10)add('操血刻印',1,'短休');if(x[5181]>=15){add('重获缄印',1,'长休');add('重获法术位',1,'长休')}if(x[860513]>=10)add('积极之心',1,'短休');if(x[5323]>=1)add('余烬披风',1,'长休');if(x[5323]>=6)add('凤凰涅槃',1,'长休');if(x[5322]>=6)add('水流护体',1,'短休');if(x[860502]>=3)add('奥术放血',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[860502]>=10)add('血术复原',1,'长休');if(x[5028]>=11)add('精宸所与',1,'长休');if(x[860501]>=10)add('生命系缚',1,'短休');if(x[860501]>=14)add('冷酷献祭',1,'短休');if(x[860500]>=11&&(a.已掌握法术与特性||[]).some(x=>/^止境巫咒[·：:]毒苹果$/.test(String(x))))add('毒苹果',1,'长休');if(x[860503]>=6)add('青绿效能',1,'长休');if(x[860508]>=14)add('醒时噩梦',1,'长休');if(x[860512]>=3)add('茶叶占卜',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5081]>=10){add('变形生物·免费',1,'长休');add('变形生物·强化',1,'长休')}if(x[5081]>=3)add('变化师之石',1,'长休');if(x[5139]>=3)add('侵扰骰尺寸',x[5139]>=17?7:x[5139]>=11?6:x[5139]>=5?5:4,'长休');if(x[5165]>=3)add('折纸构装',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((sum,v)=>sum+(v.等级||0),0)||1)-1)/4),'长休');if(x[5165]>=14)add('秘法回溯·抵消',1,'长休');if(x[5177]>=3)p['精髓充能']={上限:7,剩余:1,恢复:'长休'};if(x[5198]>=3)add('大地丝弦',1,'长休');if(x[5163]>=6)add('食人掌控',1,'长休');if(x[5163]>=18)add('鬼之变身',1,'长休');if(x[5102]>=6)add('深渊灵光',1,'长休');if(x[5156]>=3)add('海胆束缚',2+Math.floor((Math.max(1,a.等级||1)-1)/4),'长休');if(x[5156]>=6)add('千面之演',1,'长休');if(x[5156]>=14)add('传艺授面',1,'短休');if(x[5330]>=5)add('超频施法',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[5330]>=15)add('逆向解构',1,'长休');if(x[5036]>=18)add('时械矩阵',1,'长休');if(x[5048]>=6){add('魅影生灵·野兽召唤术',1,'长休');add('魅影生灵·妖精召唤术',1,'长休')}if(x[5084]>=14)add('裂分召唤',1,'长休');if(x[5081]>=3)add('妙法化形',1,'长休');if(x[5081]>=6)add('强力变化',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[5038]>=18)add('驯服浪涌',1,'长休');if(x[5179]>=6)add('炼狱交移骰',3+Math.floor((x[5179]-5)/2),'长休');if(x[5179]>=20)add('九狱之主',1,'长休');if(x[5179])add('缄印',3+[3,7,13,18].filter(v=>x[5179]>=v).length);
+ if(x[5141]>=2)add('风险骰',4+Number(x[5141]>=6)+Number(x[5141]>=14));
+ if(x[5141]>=13)add('死亡欺诈',1);if(x[860705]>=10)add('隐秘潜伏',1,'短休');if(x[5270]>=3)add('龙兽召唤',1,'长休');if(x[5270]>=11)add('龙兽吐息',1,'长休');if(x[5270]>=15)add('反射抗性',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,v)=>n+(v.等级||0),0)||1)-1)/4),'长休');if(x[5316]>=3)add('林毒',1,'短休');if(x[5316]>=7)add('离身',1,'短休');if(x[5316]>=15)add('林间蜕影',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,v)=>n+(v.等级||0),0)||1)-1)/4),'长休');if(x[5037]>=14)add('龙翼',1,'长休');if(x[5036]>=3)add('归复平衡',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5036]>=14)add('序列意识',1,'长休');if(x[5038]>=3)add('混乱之潮',1,'长休');if(x[5252]>=3)add('众神眷恩',1,'短休');if(x[5252]>=18)add('神赐痊愈',1,'长休');if(x[5253]>=18)add('清风之灵',1,'短休');if(x[5074]>=18)add('幽暗之形',1,'长休');if(x[5035]>=18)add('扭曲内爆',1,'长休');if(x[5052]>=15)add('冰结恶灵',1,'长休');if(x[5247]>=7)add('翻腾浪涌',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,v)=>n+Number(v.等级||0),0)||1)-1)/4),'长休');if(x[5247]>=15)add('群逸逃散',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,v)=>n+Number(v.等级||0),0)||1)-1)/4),'长休');if(x[5246]>=3)add('猎手感知',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5161]>=7)add('侵蚀卸力',1,'短休');if(x[860306]>=6)add('猎魔杀手',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'短休');if(x[860310]>=14)add('第三眼',1,'长休');if(x[5171]>=17)add('虚灵以太化',1,'长休');if(x[5171]>=11)add('相位闪避',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5120]>=11)add('寰宇复元',1,'长休');if(x[5195]>=11)add('受祝选民',1,'长休');if(x[5271]>=11)add('古龙姿',1,'长休');if(x[5271]>=6)add('龙翼翱翔',2+Math.floor((Math.max(1,Number(a.等级)||Object.values(a.职业等级||{}).reduce((n,v)=>n+(Number(v?.等级)||0),0)||1)-1)/4),'长休');if(x[5271]>=3)add('龙之息',2+Math.floor((Math.max(1,Number(a.等级)||Object.values(a.职业等级||{}).reduce((n,v)=>n+(Number(v?.等级)||0),0)||1)-1)/4),'长休');if(x[860312]>=3)add('借取时间',2,'长休');if(x[860312]>=6)add('回溯瞬间',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');
+ if(x[860514]>=3)add('纯白疗愈',x[860514],'长休');if(x[860514]>=10)add('仁慈迸发',1,'短休');if(x[5060]>=3)add('魔能炮台',1,'长休');if(x[860704]>=10)add('适应遗传',1,'短休');if(x[860704]>=14)add('龙化吐息',1,'短休');if(x[860701]>=3)add('心智点',4+2*[6,10,14].filter(n=>x[860701]>=n).length,'短休');if(x[5157]>=6)add('落英化兽',x[5157]>=16?4:x[5157]>=11?3:2,'长休');if(x[860510]>=10)add('风旋灵光',1,'短休');if(x[5319]>=11)add('导向机关',Math.max(2,bg3RcProf(a)),'长休');if(x[860505]>=10)add('糖衣武器',1,'长休');if(x[5245]>=3)add('侦测传送门',1,'短休');if(x[860513]>=14)add('救赎之弧',1,'长休');if(x[860508]>=10)add('移形幻幕',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[860507]>=3)add('咒光',1,'长休');if(x[860507]>=10)add('月曜祝福',1,'长休');if(x[860505]>=14)add('糖果国度',1,'长休');if(x[860504]>=3)add('芳香光环',1,'短休');if(x[860504]>=10)add('眩晕迷雾',1,'短休');if(x[860500]>=11&&(a.已掌握法术与特性||[]).some(x=>/^止境巫咒[·：:]可怖魔宠/.test(String(x))))add('可怖魔宠',1,'长休');if(x[860605]>=10)add('牺牲泥怪',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[860506]>=14)add('牺牲魔宠',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[860708]>=3)add('觉醒幼苗',1,'短休');if(x[860110]>=17)add('橡木哨卫',1,'短休');if(x[860801]>=17)add('猎杀时刻',1,'短休');if(x[860800]>=3&&x[860800]<18)add('灵视',1,'长休');if(x[860802]>=3)add('异端契约位',x[860802]>=5?2:1,'短休');if(x[860802]>=17)add('内心黑暗',1,'短休');if(x[860803]>=17)add('泰坦之力',1,'短休');if(x[860804]>=17)add('希望之光',1,'短休');if(x[860406]>=6)add('混沌硬币',1,'短休');if(x[860410]>=3)add('赫拉克勒斯激增',1,'短休');if(x[860308]>=10)add('投机虔信·免用',3,'长休');if(x[860308]>=14)add('绝罚',1,'长休');if(x[5058]>=9)add('复原药剂',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[860707]>=3)p.电荷={上限:x[860707]>=18?999:x[860707]>=10?4:3,剩余:x[860707]>=10?1:0,恢复:x[860707]>=18?'长休':'短休'};if(x[860400]>=9)add('神圣喘息',1,'长休');if(x[860400]>=10)add('不灭',1,'长休');if(x[5061]>=9)add('奥能震荡',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'长休');if(x[5179]>=14)add('高阶禁令',1,'长休');if(x[5179]>=17)add('炼狱威仪',1,'长休');if(x[860500]>=18)add('复仇诅咒',1,'长休');if(x[5141]>=20)add('爆头',1,'短休');
+ if(x[860105]>=6)for(const n of ['昼明术','次等复原术','庇护术','诚实之域'])add('祝祷·'+n,1,'长休');if(x[860106]>=6)for(const n of ['黑暗术','虚假生命','遗体防腐','死者交谈'])add('死灵术·'+n,1,'长休');if(x[860110]>=6)for(const n of ['神莓术','植物滋长','荆棘丛生','植物交谈'])add('自然使者·'+n,1,'长休');if(x[860106]>=10)add('幸存',3,'长休');if(x[860101]>=3)add('浴血怒意',1,'短休');if(x[860203]>=18)add('群发命令',1,'长休');if(x[5213]>=3)add('污化土地',1,'短休');if(x[5213]>=6)add('阴影之种',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,x)=>n+(Number(x?.等级)||0),0))-1)/4),'长休');if(x[5324]>=10)add('反应性演化',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,x)=>n+(Number(x?.等级)||0),0))-1)/4),'长休');if(x[5325]>=10)add('街巷穿行',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,x)=>n+(Number(x?.等级)||0),0))-1)/4),'长休');if(x[5157]>=10)add('花瓣壁障',1,'长休');if(x[5157]>=14)add('复苏之风',1,'长休');if(x[5169]>=14)add('巨龙之心',1,'长休');if(x[5196]>=14)add('庇护之绊',1,'长休');if(x[5245]>=7)add('以太漫步',1,'短休');if(x[5246]>=11)add('魔法使的克星',1,'短休');if(x[5161]>=3)add('第二性状',Math.ceil((2+Math.floor((Math.max(1,a.等级||1)-1)/4))/2),'长休');if(x[5161]>=11)add('丧感',1,'短休');if(x[5173]>=3)add('知识之语',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5131]>=3)add('柳编符咒',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,x)=>n+(Number(x?.等级)||0),0))-1)/4),'长休');if(x[5262]>=6)add('真菌感染',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5263]>=10)add('灼烧烈焰',2+Math.floor((Math.max(1,a.等级||Object.values(a.职业等级||{}).reduce((n,x)=>n+(Number(x?.等级)||0),0))-1)/4),'长休');if(x[5135]>=3)add('死兆星闪',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'短休');if(x[5135]>=15)add('终亡印记',1,'长休');if(x[5099]>=14)add('拟态生命',1,'长休');if(x[5239]>=14)add('忠诚牧畜',1,'长休');if(x[5173]>=15)add('飓风之护',1,'短休');if(x[5118]>=14)add('生机迸发',1,'长休');if(x[5105]>=3)add('元素节点',1,'短休');if(x[5105]>=6)add('元素传送',Math.max(1,base?Math.floor(((a.六维属性?.魅力??10)-10)/2):cvStat(a,'魅力')),'长休');if(x[5087]>=10)add('便捷复原',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5037]>=18)add('龙族伙伴',1,'长休');if(x[5161]>=15)add('第五性状',2,'长休');if(x[5238]>=14)add('梦境行者',1,'长休');if(x[5186]>=6)add('黑暗从者',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5186]>=14)add('渊闇降临',1,'短休');if(x[860102]>=17)add('蝇王',1,'短休');if(x[860111]>=17)add('反魔法者',1,'短休');if(x[860111]>=3){add('银辉磨刀石',3,'长休');add('蔚蓝徽章',3,'长休')}if(x[860111]>=10)add('奥术斥责',1,'短休');if(x[860101]>=17)add('野兽化身',1,'短休');if(x[860104]>=17)add('巨龙化身',1,'短休');if(x[860107]>=17)add('霜冠先驱',1,'短休');if(x[860108]>=17)add('石铸勇士',1,'短休');if(x[860103]>=17)add('大魔鬼祝福',1,'短休');if(x[860106]>=17)add('陵墓领主',1,'短休');if(x[860105]>=17)add('圣徒披风',1,'短休');if(x[860109]>=17)add('风暴领主',1,'短休');
+ if(x[5284])add('奥术回想',1,'长休');
+ if(x[5218])add('鲜血恶戾',1+[6,13,17].filter(k=>x[5218]>=k).length+Number(x[5220]>=3));
+ if(x[5218]>=6)add('惩戒烙印',1);if(x[5220]>=7)add('以太步',x[5220]>=15?2:1);
+ if(x[5259]>=6)add('律法化身',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5285]>=3)add('守望相助',Math.max(1,base?Math.floor(((a.六维属性?.感知??10)-10)/2):cvStat(a,'感知')),'长休');if(x[5048]>=10)add('幻影化形',1,'长休');if(x[5304]>=10)add('超载齐射',1,'短休');if(x[5082]>=3)add('催眠仪态',1,'长休');
+ if(x[5086]>=3)add('奥术射击',Math.max(1,base?Math.floor(((a.六维属性?.智力??10)-10)/2):cvStat(a,'智力')),'短休');if(x[5086]>=7)add('魔箭之矢',1,'短休');if(x[5050]>=3)add('剑歌',cap,'长休');
+ if(x[5084]>=3)add('王车易位',cap,x[5084]>=6?'短休':'长休');
+ return p
+}
+function c5Rest(who,mode){if(mode==='short'||mode==='long'){const x=cvRanks(who);if(x[5030]>=3)who=bg3RcStatus(who,'猎杀技艺·休息研习','可以调整猎杀技艺');if(x[5030]>=7)who=bg3RcStatus(who,'防守战术·休息研习','可以调整防守战术')}if(mode==='short'||mode==='long')who=bg3RcRemove(who,r=>r.名称==='坚韧狂暴');who=c8MutRest(who,mode);
+ const pools=c5Pools(who),out=c8BloodMap(who);
+ for(const [k,pool] of Object.entries(pools))if(mode==='long'||pool.恢复==='短休')out[k]=pool;
+ if(mode==='short'&&pools.魂刃灵能骰){const p=out.魂刃灵能骰||pools.魂刃灵能骰;out.魂刃灵能骰={...p,剩余:Math.min(p.上限,p.剩余+1)}}const next={...who,职业资源:out};
+ if(mode!=='short'||!pools.奥术回想||!who.已掌握法术与特性?.includes('职业反应·奥术回想'))return next;
+ const pool=out.奥术回想||pools.奥术回想;
+ if(!pool.剩余)return next;
+ const x=cvRanks(who),budget=Math.ceil(x[5284]/2),slots={...who.法术位},choices=Array(budget+1).fill(null);
+ choices[0]=[];
+ for(let n=Math.min(5,budget);n>0;n--){
+ const k='一二三四五'[n-1]+'环',r=slots[k];if(!r)continue;
+ for(let i=0;i<r.上限-r.剩余;i++)for(let j=budget;j>=n;j--){
+ if(!choices[j]&&choices[j-n])choices[j]=[...choices[j-n],k]
+ }
+ }
+ const picked=choices.reverse().find(Boolean);
+ if(!picked.length)return next;
+ for(const k of picked)slots[k]={...slots[k],剩余:slots[k].剩余+1};
+ out.奥术回想={...pool,剩余:0};
+ if(x[5050]>=3){
+ const song=out.剑歌||pools.剑歌;out.剑歌={...song,剩余:Math.min(song.上限,song.剩余+1)}
+ }
+ return {...next,法术位:slots,...(x[5083]>=6&&who.已掌握法术与特性?.includes('职业反应·持握死灵魔典')?{状况:c8ReduceExhaustion(next.状况)}:{})}
+}
+function c4Choices(who,psi){
+ const x=cvRanks(who),lv=x[psi?5065:5218]||0;
+ const cap=lv<2?0:psi?2+[5,10,13,17].filter(n=>n<=lv).length:1+Number(lv>=7)+Number(lv>=14);
+ const options=psi?['巧舌如魔','延伸意识','观察思维','弹无虚发','灵能反射','灵能护卫','明晰思维','生物反馈','强化预知','破坏思维','本我暗示']:['烈焰血仪','冻结血仪','风暴血仪',...(lv>=14?['死亡血仪','神谕血仪','轰鸣血仪']:[])];
+ const prefix=psi?'灵能才赋·':'猩红仪式·';
+ const known=options.filter(k=>(who.已掌握法术与特性||[]).some(t=>[prefix+k,k,prefix.slice(0,-1)+'：'+k].includes(t)));
+ return {cap,prefix,options,known}
+}
+function c4Rites(who){
+ const c=c4Choices(who,false),r=c.known.slice(0,c.cap);
+ if(cvRanks(who)[5220]>=3)r.push('破晓血仪');
+ return r
+}
+function c8bReadBrand(who){try{const q=JSON.parse(bg3RcHas(who,'惩戒烙印·目标')?.说明||'null');return q&&typeof q.name==='string'&&typeof q.ref==='string'&&q.name.length<=150&&q.ref.length<=180?q:null}catch{return null}}
+function c4Read(who,view,gv){
+ const slots={attack:!gear13Row(view,'近战主手')&&gear13DualStatus(view).active?'近战副手':'近战主手',offhand:gv.weaponGroup==='远程'?'远程副手':'近战副手',ranged:'远程主手'};
+ const weapons={},active={};
+ for(const [id,slot] of Object.entries(slots)){
+ const item=gear13Row(view,slot);if(!item||id==='offhand'&&slots.attack===slot)continue;
+ const ref=slot+'·'+(item.实例ID||item.名称||item.目录ID);
+ weapons[id]=ref;
+ const exact=item.实例ID&&bg3RcHas(who,'猩红仪式·物品·'+item.实例ID);const prior=bg3RcHas(who,'猩红仪式·'+slot);
+ if(exact?.说明.endsWith('｜'+item.实例ID))active[id]=exact.说明.split('｜')[0];else if(prior?.说明.endsWith('｜'+ref))active[id]=prior.说明.split('｜')[0]
+ }
+ const element=(who.已掌握法术与特性||[]).find(t=>t.startsWith('元素守御·'))?.split('·')[1];const shield=bg3RcHas(who,'奥术守御');
+ if(cvRanks(who)[5221]>=3){weapons.c6Claw='徒手·掠食打击';const prior=bg3RcHas(who,'猩红仪式·徒手');if(prior?.说明.endsWith('｜徒手·掠食打击'))active.c6Claw=prior.说明.split('｜')[0]}const legalRites=new Set(c4Rites(who));for(const hand of Object.keys(active))if(!legalRites.has(active[hand]))delete active[hand];return {brand:c8bReadBrand(who),ward:shield?parseInt(shield.说明,10):null,image:!!bg3RcHas(who,'幻影化形·已用'),weapons,active,element,psi:c4Choices(who,true).known}
+}
+function c4Record(who,u){
+ const info=u.career?.c4;if(!info)return who;if(u.career?.cv?.[5218]>=6){who=bg3RcRemove(who,r=>r.名称==='惩戒烙印·目标');if(info.brand)who=bg3RcStatus(who,'惩戒烙印·目标',JSON.stringify(info.brand))}
+ if(info.ward!=null)who=bg3RcStatus(who,'奥术守御',info.ward+' 点结界生命，长休结束');
+ if(info.image)who=bg3RcStatus(who,'幻影化形·已用','长休恢复，可用二环或更高法术位重置');
+ for(const [k,rite] of Object.entries(info.active)){
+ const ref=info.weapons[k];
+ if(!ref)continue;const item=u[k]?.itemId;if(item){const legacy='猩红仪式·'+ref.split('·')[0];who=bg3RcRemove(who,q=>q.名称===legacy&&q.说明.endsWith('｜'+ref));who=bg3RcStatus(who,'猩红仪式·物品·'+item,rite+'｜'+item)}else who=bg3RcStatus(who,'猩红仪式·'+ref.split('·')[0],rite+'｜'+ref)
+ }
+ return who
+}
+function cvRanks(actor){
+ const map=cvRanks.db??={"jobs":{"奇械师":["奇械师",5057],"吟游诗人":["吟游诗人",5063],"灵能师":["灵能师",5065],"灵能使":["灵能师",5065],"枪手":["枪手",5141],"铳士":["枪手",5141],"地狱骑士":["地狱骑士",5179],"邪狱使":["地狱骑士",5179],"血猎手":["血猎手",5218],"野蛮人":["野蛮人",5274],"战士":["战士",5275],"武僧":["武僧",5276],"游荡者":["游荡者",5277],"牧师":["牧师",5278],"德鲁伊":["德鲁伊",5279],"圣武士":["圣武士",5280],"游侠":["游侠",5281],"术士":["术士",5282],"邪术师":["邪术师",5283],"魔契师":["邪术师",5283],"法师":["法师",5284],"死灵领主":["死灵领主",5291],"守望者":["守望者",860100],"督军":["督军",860200],"调查员":["调查员",860300],"殉道者":["殉道者",860400],"女巫":["女巫",860500],"炼金术士":["炼金术士",860600],"药剂师":["药剂师",860700],"猎鸥":["猎鸥",860800]},"subs":{"邪术师::邪魔宗主":{"id":5043,"min":3},"邪术师::旧日支配者":{"id":5044,"min":3},"邪术师::至高妖精":{"id":5041,"min":3},"邪术师::咒剑宗主（XGE）":{"id":5075,"min":3},"邪术师::天界宗主（XGE）":{"id":5042,"min":3},"邪术师::不死宗主（VRGR）":{"id":5076,"min":3},"邪术师::巨灵宗主（TCE）":{"id":5268,"min":3},"邪术师::深海宗主（TCE）":{"id":5267,"min":3},"邪术师::不朽宗主（SCAG）":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主（Grim Hollow）":{"id":5297,"min":1},"邪术师::寄生宗主（Grim Hollow）":{"id":5298,"min":1},"邪术师::遗神邪术师（遗神契主 · Arcana Unleashed 2026）":{"id":5099,"min":3},"邪术师::巫王宗主（UA 2025）":{"id":5090,"min":3},"邪术师::未来的你宗主（Valda’s）":{"id":5154,"min":3},"邪术师::群灵宗主（Griffon’s Saddlebag）":{"id":5176,"min":3},"邪术师::大愚者宗主（Crooked Moon）":{"id":5137,"min":3},"邪术师::原初宗主（元素混沌）":{"id":5105,"min":3},"邪术师::角之王宗主（Crooked Moon）":{"id":5138,"min":3},"邪术师::咒剑宗主":{"id":5075,"min":3},"邪术师::天界宗主":{"id":5042,"min":3},"邪术师::不死宗主":{"id":5076,"min":3},"邪术师::巨灵宗主":{"id":5268,"min":3},"邪术师::深海宗主":{"id":5267,"min":3},"邪术师::不朽宗主":{"id":5229,"min":3},"邪术师::第一吸血鬼宗主":{"id":5297,"min":1},"邪术师::寄生宗主":{"id":5298,"min":1},"邪术师::遗神邪术师":{"id":5099,"min":3},"邪术师::巫王宗主":{"id":5090,"min":3},"邪术师::未来的你宗主":{"id":5154,"min":3},"邪术师::群灵宗主":{"id":5176,"min":3},"邪术师::大愚者宗主":{"id":5137,"min":3},"邪术师::原初宗主":{"id":5105,"min":3},"邪术师::角之王宗主":{"id":5138,"min":3},"战士::战斗大师":{"id":5017,"min":3},"战士::奥法骑士":{"id":5019,"min":3},"战士::勇士":{"id":5018,"min":3},"战士::冠军勇士":{"id":5018,"min":3},"战士::符文骑士（TCE）":{"id":5264,"min":3},"战士::回音骑士（EGW）":{"id":5224,"min":3},"战士::灵能武士（TCE）":{"id":5020,"min":3},"战士::武士（XGE）":{"id":5240,"min":3},"战士::魔射手（XGE）":{"id":5086,"min":3},"战士::骑兵（XGE）":{"id":5093,"min":3},"战士::紫龙骑士 / 旗手（SCAG）":{"id":5178,"min":3},"战士::活体兵器（Grim Hollow）":{"id":5299,"min":3},"战士::深渊叛徒（LoL 比尔吉沃特）":{"id":5300,"min":3},"战士::角斗士（UA 2025）":{"id":5088,"min":3},"战士::古冢守卫（Crooked Moon）":{"id":5132,"min":3},"战士::旗将（费伦英雄 2025）":{"id":5054,"min":3},"战士::地狱骑士（炼狱冠军）":{"id":5103,"min":3},"战士::符文骑士":{"id":5264,"min":3},"战士::回音骑士":{"id":5224,"min":3},"战士::灵能武士":{"id":5020,"min":3},"战士::武士":{"id":5240,"min":3},"战士::魔射手":{"id":5086,"min":3},"战士::骑兵":{"id":5093,"min":3},"战士::紫龙骑士":{"id":5178,"min":3},"战士::活体兵器":{"id":5299,"min":3},"战士::深渊叛徒":{"id":5300,"min":3},"战士::角斗士":{"id":5088,"min":3},"战士::古冢守卫":{"id":5132,"min":3},"战士::旗将":{"id":5054,"min":3},"战士::地狱骑士":{"id":5103,"min":3},"圣武士::复仇之誓":{"id":5026,"min":3},"圣武士::奉献之誓":{"id":5023,"min":3},"圣武士::古贤之誓":{"id":5025,"min":3},"圣武士::破誓者":{"id":5095,"min":3},"圣武士::征服之誓（XGE）":{"id":5243,"min":3},"圣武士::救赎之誓（XGE）":{"id":5244,"min":3},"圣武士::守望之誓（TCE）":{"id":5266,"min":3},"圣武士::荣耀之誓（TCE）":{"id":5024,"min":3},"圣武士::王冠之誓（SCAG）":{"id":5228,"min":3},"圣武士::公海之誓（TDCSR）":{"id":5215,"min":3},"圣武士::狂热之誓（Grim Hollow）":{"id":5207,"min":3},"圣武士::瘟疫之誓（Grim Hollow）":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士（D&D×WoW 2026）":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士（D&D×WoW 2026）":{"id":5303,"min":3},"圣武士::贵族巨灵之誓（费伦英雄 2025）":{"id":5053,"min":3},"圣武士::狂欢之誓（Valda’s）":{"id":5152,"min":3},"圣武士::噬魔之誓（Griffon’s Saddlebag）":{"id":5172,"min":3},"圣武士::法卫之誓（护法之誓 · Arcana Unleashed 2026）":{"id":5097,"min":3},"圣武士::惩戒之誓（Crooked Moon）":{"id":5134,"min":3},"圣武士::征服之誓":{"id":5243,"min":3},"圣武士::救赎之誓":{"id":5244,"min":3},"圣武士::守望之誓":{"id":5266,"min":3},"圣武士::荣耀之誓":{"id":5024,"min":3},"圣武士::王冠之誓":{"id":5228,"min":3},"圣武士::公海之誓":{"id":5215,"min":3},"圣武士::狂热之誓":{"id":5207,"min":3},"圣武士::瘟疫之誓":{"id":5301,"min":3},"圣武士::黑锋之誓 · 死亡骑士":{"id":5302,"min":3},"圣武士::圣光之誓 · 神圣骑士":{"id":5303,"min":3},"圣武士::贵族巨灵之誓":{"id":5053,"min":3},"圣武士::狂欢之誓":{"id":5152,"min":3},"圣武士::噬魔之誓":{"id":5172,"min":3},"圣武士::法卫之誓":{"id":5097,"min":3},"圣武士::惩戒之誓":{"id":5134,"min":3},"法师::塑能学派":{"id":5047,"min":3},"法师::预言学派":{"id":5046,"min":3},"法师::防护学派":{"id":5045,"min":3},"法师::死灵学派":{"id":5083,"min":3},"法师::咏刃学派（TCE/SCAG）":{"id":5050,"min":3},"法师::时魔法（EGW）":{"id":5225,"min":3},"法师::重力魔法（EGW）":{"id":5226,"min":3},"法师::战争魔法（XGE）":{"id":5254,"min":3},"法师::抄录师（TCE）":{"id":5269,"min":3},"法师::咒法学派（PHB）":{"id":5084,"min":3},"法师::惑控学派（PHB）":{"id":5082,"min":3},"法师::幻术学派（PHB）":{"id":5048,"min":3},"法师::变化学派（PHB）":{"id":5081,"min":3},"法师::血魔法（TDCSR）":{"id":5216,"min":3},"法师::魔法飞弹学派（Valda’s）":{"id":5304,"min":2},"法师::神秘学者（Crooked Moon）":{"id":5139,"min":3},"法师::贤者（Crooked Moon）":{"id":5140,"min":3},"法师::咏刃学派":{"id":5050,"min":3},"法师::时魔法":{"id":5225,"min":3},"法师::重力魔法":{"id":5226,"min":3},"法师::战争魔法":{"id":5254,"min":3},"法师::抄录师":{"id":5269,"min":3},"法师::咒法学派":{"id":5084,"min":3},"法师::惑控学派":{"id":5082,"min":3},"法师::幻术学派":{"id":5048,"min":3},"法师::变化学派":{"id":5081,"min":3},"法师::血魔法":{"id":5216,"min":3},"法师::魔法飞弹学派":{"id":5304,"min":2},"法师::神秘学者":{"id":5139,"min":3},"法师::贤者":{"id":5140,"min":3},"牧师::生命领域":{"id":5009,"min":3},"牧师::光明领域":{"id":5010,"min":3},"牧师::风暴领域":{"id":5292,"min":1},"牧师::诡术领域":{"id":5011,"min":3},"牧师::战争领域":{"id":5012,"min":3},"牧师::暮光领域（TCE）":{"id":5261,"min":3},"牧师::和平领域（TCE）":{"id":5260,"min":3},"牧师::坟墓领域（XGE）":{"id":5077,"min":3},"牧师::锻造领域（XGE）":{"id":5236,"min":3},"牧师::秩序领域（TCE）":{"id":5259,"min":3},"牧师::奥秘领域（SCAG）":{"id":5079,"min":3},"牧师::知识领域（PHB）":{"id":5055,"min":3},"牧师::自然领域（PHB）":{"id":5293,"min":1},"牧师::死亡领域（DMG）":{"id":5294,"min":1},"牧师::血之领域（TDCSR）":{"id":5212,"min":3},"牧师::月之领域（TDCSR）":{"id":5211,"min":3},"牧师::暗影领域（D&D×WoW 2026）":{"id":5192,"min":3},"牧师::戒律领域（D&D×WoW 2026）":{"id":5305,"min":3},"牧师::野心领域（阿芒凯）":{"id":5287,"min":3},"牧师::团结领域（阿芒凯）":{"id":5285,"min":3},"牧师::力量领域（阿芒凯）":{"id":5286,"min":3},"牧师::狂热领域（阿芒凯）":{"id":5288,"min":3},"牧师::巨龙领域（Valda’s）":{"id":5306,"min":3},"牧师::心智领域（Exploring Eberron）":{"id":5307,"min":1},"牧师::社群领域（Humblewood）":{"id":5201,"min":3},"牧师::瘟疫领域（腐朽神职）":{"id":5100,"min":3},"牧师::丰收领域（Crooked Moon）":{"id":5129,"min":3},"牧师::暮光领域":{"id":5261,"min":3},"牧师::和平领域":{"id":5260,"min":3},"牧师::坟墓领域":{"id":5077,"min":3},"牧师::锻造领域":{"id":5236,"min":3},"牧师::秩序领域":{"id":5259,"min":3},"牧师::奥秘领域":{"id":5079,"min":3},"牧师::知识领域":{"id":5055,"min":3},"牧师::自然领域":{"id":5293,"min":1},"牧师::死亡领域":{"id":5294,"min":1},"牧师::血之领域":{"id":5212,"min":3},"牧师::月之领域":{"id":5211,"min":3},"牧师::暗影领域":{"id":5192,"min":3},"牧师::戒律领域":{"id":5305,"min":3},"牧师::野心领域":{"id":5287,"min":3},"牧师::团结领域":{"id":5285,"min":3},"牧师::力量领域":{"id":5286,"min":3},"牧师::狂热领域":{"id":5288,"min":3},"牧师::巨龙领域":{"id":5306,"min":3},"牧师::心智领域":{"id":5307,"min":1},"牧师::社群领域":{"id":5201,"min":3},"牧师::瘟疫领域":{"id":5100,"min":3},"牧师::丰收领域":{"id":5129,"min":3},"游荡者::刺客":{"id":5032,"min":3},"游荡者::盗贼":{"id":5034,"min":3},"游荡者::诡术师":{"id":5031,"min":3},"游荡者::浪客/剑客（XGE）":{"id":5251,"min":3},"游荡者::魂刃（TCE）":{"id":5033,"min":3},"游荡者::幻影（TCE）":{"id":5073,"min":3},"游荡者::审讯者（XGE）":{"id":5248,"min":3},"游荡者::策士（XGE）":{"id":5249,"min":3},"游荡者::斥候（XGE）":{"id":5250,"min":3},"游荡者::公路悍匪（Grim Hollow）":{"id":5308,"min":3},"游荡者::瘟疫医生（Grim Hollow）":{"id":5309,"min":3},"游荡者::死亡三神之裔（费伦英雄 2025）":{"id":5051,"min":3},"游荡者::万能牌（LoL 比尔吉沃特）":{"id":5310,"min":3},"游荡者::蛛行潜伏者（Valda’s）":{"id":5153,"min":3},"游荡者::冷面外科医（Griffon’s Saddlebag）":{"id":5174,"min":3},"游荡者::幸运儿（Obojima）":{"id":5311,"min":3},"游荡者::窃魔者（窃法者 · Arcana Unleashed 2026）":{"id":5098,"min":3},"游荡者::罪人（Crooked Moon）":{"id":5136,"min":3},"游荡者::浪客":{"id":5251,"min":3},"游荡者::魂刃":{"id":5033,"min":3},"游荡者::幻影":{"id":5073,"min":3},"游荡者::审讯者":{"id":5248,"min":3},"游荡者::策士":{"id":5249,"min":3},"游荡者::斥候":{"id":5250,"min":3},"游荡者::公路悍匪":{"id":5308,"min":3},"游荡者::瘟疫医生":{"id":5309,"min":3},"游荡者::死亡三神之裔":{"id":5051,"min":3},"游荡者::万能牌":{"id":5310,"min":3},"游荡者::蛛行潜伏者":{"id":5153,"min":3},"游荡者::冷面外科医":{"id":5174,"min":3},"游荡者::幸运儿":{"id":5311,"min":3},"游荡者::窃魔者":{"id":5098,"min":3},"游荡者::罪人":{"id":5136,"min":3},"野蛮人::狂战士":{"id":5000,"min":3},"野蛮人::荒蛮之心":{"id":5001,"min":3},"野蛮人::狂野魔法":{"id":5255,"min":3},"野蛮人::狂热者道途（XGE）":{"id":5003,"min":3},"野蛮人::先祖守卫（XGE）":{"id":5232,"min":3},"野蛮人::野兽道途（TCE）":{"id":5256,"min":3},"野蛮人::巨人道途（BGG）":{"id":5272,"min":3},"野蛮人::风暴先驱（XGE）":{"id":5092,"min":3},"野蛮人::世界树道途（PHB 2024）":{"id":5002,"min":3},"野蛮人::战狂（SCAG）":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满（D&D×WoW 2026）":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满（D&D×WoW 2026）":{"id":5091,"min":3},"野蛮人::深海道途（LoL 比尔吉沃特）":{"id":5315,"min":3},"野蛮人::肌肉法师道途（Valda’s）":{"id":5149,"min":3},"野蛮人::精魂守卫道途（UA 2025）":{"id":5091,"min":3},"野蛮人::挽歌道途（悲痛狂怒）":{"id":5106,"min":3},"野蛮人::巨像道途（TDCSR）":{"id":5209,"min":3},"野蛮人::狂热者道途":{"id":5003,"min":3},"野蛮人::先祖守卫":{"id":5232,"min":3},"野蛮人::野兽道途":{"id":5256,"min":3},"野蛮人::巨人道途":{"id":5272,"min":3},"野蛮人::风暴先驱":{"id":5092,"min":3},"野蛮人::世界树道途":{"id":5002,"min":3},"野蛮人::战狂":{"id":5230,"min":3},"野蛮人::元素道途 · 增强萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 萨满":{"id":5091,"min":3},"野蛮人::深海道途":{"id":5315,"min":3},"野蛮人::肌肉法师道途":{"id":5149,"min":3},"野蛮人::精魂守卫道途":{"id":5091,"min":3},"野蛮人::挽歌道途":{"id":5106,"min":3},"野蛮人::巨像道途":{"id":5209,"min":3},"游侠::幽域追猎者":{"id":5029,"min":3},"游侠::猎人":{"id":5030,"min":3},"游侠::驯兽师":{"id":5027,"min":3},"游侠::妖精漫游者（TCE）":{"id":5028,"min":3},"游侠::群聚守护者（TCE）":{"id":5247,"min":3},"游侠::龙骑游侠（FTD）":{"id":5270,"min":3},"游侠::视界行者（XGE）":{"id":5245,"min":3},"游侠::怪物杀手（XGE）":{"id":5246,"min":3},"游侠::绿林幽魂（Grim Hollow）":{"id":5316,"min":3},"游侠::恶魔猎手（D&D×WoW 2026）":{"id":5318,"min":3},"游侠::凛冬行者（费伦英雄 2025）":{"id":5052,"min":3},"游侠::空骸守望者（鸦阁 2026）":{"id":5078,"min":3},"游侠::陷阱大师（Heliana’s）":{"id":5319,"min":3},"游侠::噩兆先驱（Crooked Moon）":{"id":5135,"min":3},"游侠::妖精漫游者":{"id":5028,"min":3},"游侠::群聚守护者":{"id":5247,"min":3},"游侠::龙骑游侠":{"id":5270,"min":3},"游侠::视界行者":{"id":5245,"min":3},"游侠::怪物杀手":{"id":5246,"min":3},"游侠::绿林幽魂":{"id":5316,"min":3},"游侠::恶魔猎手":{"id":5318,"min":3},"游侠::凛冬行者":{"id":5052,"min":3},"游侠::空骸守望者":{"id":5078,"min":3},"游侠::陷阱大师":{"id":5319,"min":3},"游侠::噩兆先驱":{"id":5135,"min":3},"吟游诗人::逸闻学院":{"id":5007,"min":3},"吟游诗人::剑刃学院":{"id":5234,"min":3},"吟游诗人::勇气学院":{"id":5004,"min":3},"吟游诗人::雄辩学院（TCE）":{"id":5258,"min":3},"吟游诗人::魅惑学院（XGE）":{"id":5008,"min":3},"吟游诗人::创生学院（TCE）":{"id":5257,"min":3},"吟游诗人::低语学院（XGE）":{"id":5235,"min":3},"吟游诗人::魂灵学院（VRGR）":{"id":5072,"min":3},"吟游诗人::舞蹈学院（PHB 2024）":{"id":5006,"min":3},"吟游诗人::悲剧学院（TDCSR）":{"id":5210,"min":3},"吟游诗人::安魂学院（Grim Hollow）":{"id":5204,"min":3},"吟游诗人::月亮学院（费伦英雄 2025）":{"id":5056,"min":3},"吟游诗人::面具学院（Valda’s）":{"id":5156,"min":3},"吟游诗人::料理学院（Heliana’s）":{"id":5320,"min":3},"吟游诗人::挽歌学院（Exploring Eberron）":{"id":5321,"min":3},"吟游诗人::灵哨学院（Crooked Moon）":{"id":5128,"min":3},"吟游诗人::雄辩学院":{"id":5258,"min":3},"吟游诗人::魅惑学院":{"id":5008,"min":3},"吟游诗人::创生学院":{"id":5257,"min":3},"吟游诗人::低语学院":{"id":5235,"min":3},"吟游诗人::魂灵学院":{"id":5072,"min":3},"吟游诗人::舞蹈学院":{"id":5006,"min":3},"吟游诗人::悲剧学院":{"id":5210,"min":3},"吟游诗人::安魂学院":{"id":5204,"min":3},"吟游诗人::月亮学院":{"id":5056,"min":3},"吟游诗人::面具学院":{"id":5156,"min":3},"吟游诗人::料理学院":{"id":5320,"min":3},"吟游诗人::挽歌学院":{"id":5321,"min":3},"吟游诗人::灵哨学院":{"id":5128,"min":3},"术士::龙族血脉":{"id":5037,"min":3},"术士::风暴术士":{"id":5253,"min":3},"术士::狂野魔法":{"id":5038,"min":3},"术士::畸变心智（TCE）":{"id":5035,"min":3},"术士::发条灵魂（TCE）":{"id":5036,"min":3},"术士::神圣之魂（XGE）":{"id":5252,"min":3},"术士::暗影魔法（XGE）":{"id":5074,"min":3},"术士::月之术法（DSDQ）":{"id":5231,"min":3},"术士::符文之子（TDCSR）":{"id":5217,"min":3},"术士::海魂术法（UA 经典）":{"id":5322,"min":1},"术士::凤凰血脉（UA 经典）":{"id":5323,"min":1},"术士::咒火术法（费伦英雄 2025）":{"id":5049,"min":3},"术士::污化术士（UA 2025）":{"id":5089,"min":3},"术士::先祖术法（UA 2025）":{"id":5080,"min":3},"术士::恶魔术法（深渊血脉）":{"id":5102,"min":3},"术士::烈焰士（炽焰血脉）":{"id":5289,"min":3},"术士::畸变心智":{"id":5035,"min":3},"术士::发条灵魂":{"id":5036,"min":3},"术士::神圣之魂":{"id":5252,"min":3},"术士::暗影魔法":{"id":5074,"min":3},"术士::月之术法":{"id":5231,"min":3},"术士::符文之子":{"id":5217,"min":3},"术士::海魂术法":{"id":5322,"min":1},"术士::凤凰血脉":{"id":5323,"min":1},"术士::咒火术法":{"id":5049,"min":3},"术士::污化术士":{"id":5089,"min":3},"术士::先祖术法":{"id":5080,"min":3},"术士::恶魔术法":{"id":5102,"min":3},"术士::烈焰士":{"id":5289,"min":3},"德鲁伊::月亮结社":{"id":5014,"min":3},"德鲁伊::大地结社":{"id":5013,"min":3},"德鲁伊::孢子结社":{"id":5262,"min":3},"德鲁伊::星辰结社（TCE）":{"id":5016,"min":3},"德鲁伊::野火结社（TCE）":{"id":5263,"min":3},"德鲁伊::梦境结社（XGE）":{"id":5238,"min":3},"德鲁伊::牧羊人结社（XGE）":{"id":5239,"min":3},"德鲁伊::海洋结社（PHB 2024）":{"id":5015,"min":3},"德鲁伊::枯萎结社（TDCSR）":{"id":5213,"min":3},"德鲁伊::突变结社（Grim Hollow）":{"id":5324,"min":2},"德鲁伊::护存结社（UA 2025）":{"id":5087,"min":3},"德鲁伊::都市结社（Valda’s）":{"id":5325,"min":2},"德鲁伊::熔锻结社（Exploring Eberron）":{"id":5326,"min":2},"德鲁伊::柳条结社（Crooked Moon）":{"id":5131,"min":3},"德鲁伊::泰坦结社（巨化惩戒）":{"id":5101,"min":3},"德鲁伊::旧途结社（Crooked Moon）":{"id":5130,"min":3},"德鲁伊::星辰结社":{"id":5016,"min":3},"德鲁伊::野火结社":{"id":5263,"min":3},"德鲁伊::梦境结社":{"id":5238,"min":3},"德鲁伊::牧羊人结社":{"id":5239,"min":3},"德鲁伊::海洋结社":{"id":5015,"min":3},"德鲁伊::枯萎结社":{"id":5213,"min":3},"德鲁伊::突变结社":{"id":5324,"min":2},"德鲁伊::护存结社":{"id":5087,"min":3},"德鲁伊::都市结社":{"id":5325,"min":2},"德鲁伊::熔锻结社":{"id":5326,"min":2},"德鲁伊::柳条结社":{"id":5131,"min":3},"德鲁伊::泰坦结社":{"id":5101,"min":3},"德鲁伊::旧途结社":{"id":5130,"min":3},"武僧::散打宗":{"id":5295,"min":3},"武僧::暗影宗":{"id":5296,"min":3},"武僧::四象宗":{"id":5022,"min":3},"武僧::慈悲宗（TCE）":{"id":5021,"min":3},"武僧::剑圣宗（XGE）":{"id":5242,"min":3},"武僧::星界自身（TCE）":{"id":5265,"min":3},"武僧::醉拳宗（XGE）":{"id":5094,"min":3},"武僧::升龙宗（FTD）":{"id":5271,"min":3},"武僧::日魂宗（SCAG）":{"id":5241,"min":3},"武僧::长死宗（SCAG）":{"id":5227,"min":3},"武僧::钴魂宗（TDCSR）":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙（D&D×WoW 2026）":{"id":5094,"min":3},"武僧::秘术宗（Arcana Unleashed 2026）":{"id":5096,"min":3},"武僧::纹身武者（UA 2025）":{"id":5085,"min":3},"武僧::活体兵器宗（Exploring Eberron）":{"id":5328,"min":3},"武僧::猛毒武者（剧毒修行）":{"id":5107,"min":3},"武僧::疫瘴武者（Crooked Moon）":{"id":5133,"min":3},"武僧::命流武者":{"id":5021,"min":3},"武僧::慈悲宗":{"id":5021,"min":3},"武僧::剑圣宗":{"id":5242,"min":3},"武僧::星界自身":{"id":5265,"min":3},"武僧::醉拳宗":{"id":5094,"min":3},"武僧::升龙宗":{"id":5271,"min":3},"武僧::日魂宗":{"id":5241,"min":3},"武僧::长死宗":{"id":5227,"min":3},"武僧::钴魂宗":{"id":5214,"min":3},"武僧::秘酿宗 · 酒仙":{"id":5094,"min":3},"武僧::秘术宗":{"id":5096,"min":3},"武僧::纹身武者":{"id":5085,"min":3},"武僧::活体兵器宗":{"id":5328,"min":3},"武僧::猛毒武者":{"id":5107,"min":3},"武僧::疫瘴武者":{"id":5133,"min":3},"奇械师::炼金师":{"id":5058,"min":3},"奇械师::装甲师":{"id":5059,"min":3},"奇械师::魔炮师":{"id":5060,"min":3},"奇械师::战地匠师":{"id":5061,"min":3},"奇械师::锻魂师（Exploring Eberron）":{"id":5329,"min":3},"奇械师::制图师（UA 2025 拓展）":{"id":5062,"min":3},"奇械师::复苏师（鸦阁 2026）":{"id":5064,"min":3},"奇械师::离经叛道者（Exploring Eberron）":{"id":5330,"min":3},"奇械师::锻魂师":{"id":5329,"min":3},"奇械师::制图师":{"id":5062,"min":3},"奇械师::复苏师":{"id":5064,"min":3},"奇械师::离经叛道者":{"id":5330,"min":3},"血猎手::幽灵杀手教团":{"id":5220,"min":3},"血猎手::亵渎之魂教团":{"id":5223,"min":3},"血猎手::狼人教团":{"id":5221,"min":3},"血猎手::突变体教团":{"id":5222,"min":3},"灵能师::变形师（UA 2025）":{"id":5068,"min":3},"灵能师::空间扭曲师（UA 2025）":{"id":5069,"min":3},"灵能师::念动师（UA 2025）":{"id":5070,"min":3},"灵能师::心灵感应师（UA 2025）":{"id":5071,"min":3},"灵能师::变形师":{"id":5068,"min":3},"灵能师::空间扭曲师":{"id":5069,"min":3},"灵能师::念动师":{"id":5070,"min":3},"灵能师::心灵感应师":{"id":5071,"min":3},"地狱骑士::痛苦骑士（Painkiller）":{"id":5183,"min":3},"地狱骑士::暗影大师（Shadowmaster）":{"id":5185,"min":3},"地狱骑士::契约建筑师（Architect of Ruin）":{"id":5181,"min":3},"地狱骑士::鲜血领主（Sanguine Knight）":{"id":5184,"min":3},"地狱骑士::狱言家（Hellspeaker）":{"id":5182,"min":3},"地狱骑士::痛苦骑士":{"id":5183,"min":3},"地狱骑士::暗影大师":{"id":5185,"min":3},"地狱骑士::契约建筑师":{"id":5181,"min":3},"地狱骑士::鲜血领主":{"id":5184,"min":3},"地狱骑士::狱言家":{"id":5182,"min":3},"死灵领主::苍白主宰（Pale Master）":{"id":5340,"min":3},"死灵领主::骨匠织骸（Reanimator）":{"id":5341,"min":3},"死灵领主::噬魂使（Reaper）":{"id":5342,"min":3},"死灵领主::法老秘仪（Pharaoh）":{"id":5343,"min":3},"死灵领主::苍白主宰":{"id":5340,"min":3},"死灵领主::骨匠织骸":{"id":5341,"min":3},"死灵领主::噬魂使":{"id":5342,"min":3},"死灵领主::法老秘仪":{"id":5343,"min":3},"枪手::决斗神枪手（Deadeye）":{"id":5143,"min":3},"枪手::魔导符文枪手（Spellslinger）":{"id":5146,"min":3},"枪手::豪赌客（High Roller）":{"id":5144,"min":3},"枪手::密间客（Secret Agent）":{"id":5145,"min":3},"枪手::花枪客（Trick Shot）":{"id":5147,"min":3},"枪手::白帽客（White Hat）":{"id":5148,"min":3},"枪手::决斗神枪手":{"id":5143,"min":3},"枪手::魔导符文枪手":{"id":5146,"min":3},"枪手::豪赌客":{"id":5144,"min":3},"枪手::密间客":{"id":5145,"min":3},"枪手::花枪客":{"id":5147,"min":3},"枪手::白帽客":{"id":5148,"min":3},"邪术师::崇高猫猫庭":{"id":5125,"min":3},"邪术师::灯笼宗主":{"id":5164,"min":3},"邪术师::灯笼宗主（5E）":{"id":5164,"min":3},"邪术师::悲伤之母":{"id":5190,"min":3},"邪术师::悲伤之母（5E）":{"id":5190,"min":3},"邪术师::猎食者（5E）":{"id":5197,"min":3},"邪术师::猎食者":{"id":5197,"min":3},"战士::英雄":{"id":5119,"min":3},"战士::地城探险家":{"id":5150,"min":3},"战士::附灵":{"id":5158,"min":3},"战士::附灵（5E）":{"id":5158,"min":3},"战士::钢隼":{"id":5170,"min":3},"战士::钢隼（5E）":{"id":5170,"min":3},"战士::法外狂徒（5E）":{"id":5199,"min":3},"战士::法外狂徒":{"id":5199,"min":3},"战士::破锋者":{"id":5206,"min":3},"战士::破锋者（5E）":{"id":5206,"min":3},"圣武士::守护之誓":{"id":5121,"min":3},"圣武士::川流之誓（5E）":{"id":5160,"min":3},"圣武士::川流之誓":{"id":5160,"min":3},"法师::司书":{"id":5126,"min":3},"法师::折纸魔法师（5E）":{"id":5165,"min":3},"法师::折纸魔法师":{"id":5165,"min":3},"法师::远古魔杖学":{"id":5177,"min":3},"法师::远古魔杖学（5E）":{"id":5177,"min":3},"法师::暗影学派（5E）":{"id":5191,"min":3},"法师::暗影学派":{"id":5191,"min":3},"法师::地脉魔法（5E）":{"id":5198,"min":3},"法师::地脉魔法":{"id":5198,"min":3},"牧师::天启领域":{"id":5117,"min":3},"牧师::宴饮领域（5E）":{"id":5168,"min":3},"牧师::宴饮领域":{"id":5168,"min":3},"牧师::监管领域":{"id":5188,"min":3},"牧师::监管领域（5E）":{"id":5188,"min":3},"牧师::黑夜领域":{"id":5202,"min":3},"牧师::黑夜领域（5E）":{"id":5202,"min":3},"牧师::审判领域（5E）":{"id":5205,"min":3},"牧师::审判领域":{"id":5205,"min":3},"游荡者::瘟疫医生（本卡改编）":{"id":5309,"min":3},"游荡者::暗影潜行者":{"id":5123,"min":3},"游荡者::蜡艺师（5E）":{"id":5162,"min":3},"游荡者::蜡艺师":{"id":5162,"min":3},"游荡者::缚影使":{"id":5194,"min":3},"游荡者::缚影使（5E）":{"id":5194,"min":3},"游荡者::厄运使者":{"id":5208,"min":3},"游荡者::厄运使者（5E）":{"id":5208,"min":3},"野蛮人::元素道途 · 元素萨满":{"id":5313,"min":3},"野蛮人::灵卫道途 · 增强萨满":{"id":5091,"min":3},"野蛮人::灵卫道途 · 增强萨满（本卡改编）":{"id":5091,"min":3},"野蛮人::蔑法道途":{"id":5115,"min":3},"野蛮人::实验道途":{"id":5127,"min":3},"野蛮人::腹酿道途":{"id":5155,"min":3},"野蛮人::腹酿道途（5E）":{"id":5155,"min":3},"野蛮人::炼狱道途":{"id":5166,"min":3},"野蛮人::炼狱道途（5E）":{"id":5166,"min":3},"野蛮人::噬影徒（5E）":{"id":5193,"min":3},"野蛮人::噬影徒":{"id":5193,"min":3},"野蛮人::腐鸦道途（5E）":{"id":5203,"min":3},"野蛮人::腐鸦道途":{"id":5203,"min":3},"游侠::荒径守护者":{"id":5122,"min":3},"游侠::侵蚀行者":{"id":5161,"min":3},"游侠::侵蚀行者（5E）":{"id":5161,"min":3},"游侠::天鹏旅人（5E）":{"id":5173,"min":3},"游侠::天鹏旅人":{"id":5173,"min":3},"吟游诗人::戏剧学院":{"id":5116,"min":3},"吟游诗人::交易学院（5E）":{"id":5167,"min":3},"吟游诗人::交易学院":{"id":5167,"min":3},"吟游诗人::暗影学院":{"id":5187,"min":3},"吟游诗人::暗影学院（5E）":{"id":5187,"min":3},"吟游诗人::旅路学院（5E）":{"id":5200,"min":3},"吟游诗人::旅路学院":{"id":5200,"min":3},"术士::饥欲之暗":{"id":5124,"min":3},"术士::鬼之血脉":{"id":5163,"min":3},"术士::鬼之血脉（5E）":{"id":5163,"min":3},"术士::荒漠之魂（5E）":{"id":5175,"min":3},"术士::荒漠之魂":{"id":5175,"min":3},"术士::织光者":{"id":5189,"min":3},"术士::织光者（5E）":{"id":5189,"min":3},"德鲁伊::共生结社":{"id":5118,"min":3},"德鲁伊::落英结社（5E）":{"id":5157,"min":3},"德鲁伊::落英结社":{"id":5157,"min":3},"德鲁伊::巨龙结社（5E）":{"id":5169,"min":3},"德鲁伊::巨龙结社":{"id":5169,"min":3},"德鲁伊::暗影结社（5E）":{"id":5186,"min":3},"德鲁伊::暗影结社":{"id":5186,"min":3},"德鲁伊::守望结社（5E）":{"id":5196,"min":3},"德鲁伊::守望结社":{"id":5196,"min":3},"武僧::秘酿宗 · 酒仙（本卡改编）":{"id":5094,"min":3},"武僧::天衡武者":{"id":5120,"min":3},"武僧::街霸武者":{"id":5151,"min":3},"武僧::绵龙牧者":{"id":5159,"min":3},"武僧::绵龙牧者（5E）":{"id":5159,"min":3},"武僧::虚灵宗":{"id":5171,"min":3},"武僧::虚灵宗（5E）":{"id":5171,"min":3},"武僧::先知宗":{"id":5195,"min":3},"武僧::先知宗（5E）":{"id":5195,"min":3},"野蛮人::元素萨满":{"id":5313,"min":3},"野蛮人::增强萨满":{"id":5091,"min":3},"武僧::酒仙":{"id":5094,"min":3},"守望者::兽血守护者":{"id":860101,"min":3},"守望者::腐败君王":{"id":860102,"min":3},"守望者::信魔者":{"id":860103,"min":3},"守望者::龙血后裔":{"id":860104,"min":3},"守望者::神誓者":{"id":860105,"min":3},"守望者::夜影魇卫":{"id":860106,"min":3},"守望者::霜誓者":{"id":860107,"min":3},"守望者::石心守卫":{"id":860108,"min":3},"守望者::风暴哨卫":{"id":860109,"min":3},"守望者::翠林守护者":{"id":860110,"min":3},"守望者::猎巫者":{"id":860111,"min":3},"督军::指挥官风范":{"id":860201,"min":1},"督军::酋长风范":{"id":860202,"min":1},"督军::贵族风范":{"id":860203,"min":1},"督军::头狼风范":{"id":860204,"min":1},"督军::完人风范":{"id":860205,"min":1},"督军::战术家风范":{"id":860206,"min":1},"督军::舞者风范":{"id":860207,"min":1},"督军::恐惧领主风范":{"id":860208,"min":1},"调查员::古物学者":{"id":860301,"min":3},"调查员::档案管理员":{"id":860302,"min":3},"调查员::阴谋论者":{"id":860303,"min":3},"调查员::收容专家":{"id":860304,"min":3},"调查员::探长":{"id":860305,"min":3},"调查员::驱魔人":{"id":860306,"min":3},"调查员::地狱行者":{"id":860307,"min":3},"调查员::审判官":{"id":860308,"min":3},"调查员::小侦探":{"id":860309,"min":3},"调查员::通灵者":{"id":860310,"min":3},"调查员::间谍":{"id":860311,"min":3},"调查员::时间特工":{"id":860312,"min":3},"调查员::退役官":{"id":860313,"min":3},"殉道者::暴政之责":{"id":860401,"min":3},"殉道者::真理之责":{"id":860402,"min":3},"殉道者::轻佻之责":{"id":860403,"min":3},"殉道者::仁慈之责":{"id":860404,"min":3},"殉道者::匿名之责":{"id":860405,"min":3},"殉道者::纷争之责":{"id":860406,"min":3},"殉道者::终结之责":{"id":860407,"min":3},"殉道者::革命之责":{"id":860408,"min":3},"殉道者::赎罪之责":{"id":860409,"min":3},"殉道者::飞升之责":{"id":860410,"min":3},"殉道者::灾厄之责":{"id":860411,"min":3},"殉道者::奥德赛之责":{"id":860412,"min":3},"殉道者::名声之责":{"id":860413,"min":3},"殉道者::重生之责":{"id":860414,"min":3},"殉道者::觉醒之责":{"id":860415,"min":3},"女巫::暗黑魔法":{"id":860501,"min":3},"女巫::鲜血魔法":{"id":860502,"min":3},"女巫::湛蓝魔法":{"id":860503,"min":3},"女巫::芬芳魔法":{"id":860504,"min":3},"女巫::姜饼魔法":{"id":860505,"min":3},"女巫::苍翠魔法":{"id":860506,"min":3},"女巫::月曜魔法":{"id":860507,"min":3},"女巫::幻紫魔法":{"id":860508,"min":3},"女巫::赤红魔法":{"id":860509,"min":3},"女巫::天穹魔法":{"id":860510,"min":3},"女巫::钢铁魔法":{"id":860511,"min":3},"女巫::茶道魔法":{"id":860512,"min":3},"女巫::缤纷魔法":{"id":860513,"min":3},"女巫::纯白魔法":{"id":860514,"min":3},"炼金术士::情圣":{"id":860601,"min":3},"炼金术士::药剂师":{"id":860602,"min":3},"炼金术士::疯狂炸弹人":{"id":860603,"min":3},"炼金术士::突变学者":{"id":860604,"min":3},"炼金术士::泥怪牧者":{"id":860605,"min":3},"炼金术士::色彩师":{"id":860606,"min":3},"炼金术士::共鸣师":{"id":860607,"min":3},"炼金术士::毒匠":{"id":860608,"min":3},"炼金术士::异种炼金师":{"id":860609,"min":3},"药剂师::精神师":{"id":860701,"min":1},"药剂师::化学家":{"id":860702,"min":1},"药剂师::驱邪师":{"id":860703,"min":1},"药剂师::突变者":{"id":860704,"min":1},"药剂师::病原师":{"id":860705,"min":1},"药剂师::掘坟人":{"id":860706,"min":1},"药剂师::电磁学家":{"id":860707,"min":3},"药剂师::植物学家":{"id":860708,"min":3},"猎鸥::超绝分会":{"id":860801,"min":3},"猎鸥::异端分会":{"id":860802,"min":3},"猎鸥::劫掠分会":{"id":860803,"min":3},"猎鸥::救赎分会":{"id":860804,"min":3},"猎鸥::染赤分会":{"id":860805,"min":3},"猎鸥::救世分会":{"id":860804,"min":3}}},levels={};
+ for(const [job,c] of Object.entries(actor?.职业等级||{})){
+  const base=map.jobs[job];if(!base)continue;
+  const lv=Number(c.等级)||0;levels[base[1]]=lv;
+  const sub=map.subs[base[0]+'::'+String(c.子职||'').trim()];if(!sub)continue;
+  const min=actor.第三方子职口径==='stage24'&&[5297,5298,5304,5324,5325].includes(sub.id)?3:sub.min;
+  if(lv<min)continue;
+  const route=typeof bg3Wow13Active==='function'?bg3Wow13Active(actor,job,undefined,3):null;
+  if(route?.anchorUid===sub.id&&[5251,5192].includes(sub.id))continue;
+  levels[sub.id]=lv;
+ }
+ return levels;
+}
+function cvHp(classes){const x=cvRanks({职业等级:classes});return (x[5037]>=3?x[5037]:0)+(x[860803]>=3?x[860803]:0)}
+
+const C49_LEY={寒带:['油腻术','人类定身术','缓慢术','冰风暴','寒冰锥'],海岸:['雷鸣波','镜影术','召雷术','操控水体','元素咒唤术'],荒漠:['七彩喷射','朦胧术','昼明术','枯萎术','伪装术'],森林:['纠缠术','树肤术','动物咒唤术','植物塑形','树跃术'],草原:['提升视力','造风术','风墙术','行动自如','问道自然'],山地:['云雾术','沉默术','雪雨暴','石肤术','石墙术'],沼泽:['黄昏之纱','荆棘丛生','臭云术','巨虫术','疫病虫群']};
+const C49_STONE={might:'强健身形',tremor:'震颤感知',dark:'黑暗视觉',speed:'速度',acid:'强酸抗性',cold:'寒冷抗性',lightning:'闪电抗性',fire:'火焰抗性',poison:'毒素抗性',thunder:'雷鸣抗性'};
+const C49_OCC={mind:'异星神智',resist:'宇宙抗性',flight:'空间支配'};
+function c49Tag(a,key){return (a?.已掌握法术与特性||[]).filter(k=>typeof k==='string'&&k.startsWith(key+'·')).map(k=>k.slice(key.length+1))}
+function c49StoneModes(a){const x=cvRanks(a)[5081];return x>=3?c49Tag(a,'变化师之石').filter(k=>Object.hasOwn(C49_STONE,k)&&(!['might','tremor'].includes(k)||x>=10)).slice(0,x>=10?2:1):[]}
+function c49OccMode(a){const k=c49Tag(a,'玄秘显现')[0];return cvRanks(a)[5139]>=10&&Object.hasOwn(C49_OCC,k)?k:''}
+function c49Ley(a){const k=c49Tag(a,'地脉调谐')[0];return cvRanks(a)[5198]>=3&&Object.hasOwn(C49_LEY,k)?k:''}
+
+const C50_STRAIN={"dizzy":"眩晕","fatigue":"疲劳","cough":"咳嗽","dry":"干眼","fever":"高热","lesions":"损伤","nausea":"恶心","dystrophy":"营养不良"},C50_STRAIN_LV={"dizzy":3,"fatigue":3,"cough":3,"dry":9,"fever":9,"lesions":9,"nausea":15,"dystrophy":15};
+const C50_BLOOD={力量:'力量',敏捷:'敏捷',体质:'体质'};
+function c50Strains(a){const lv=cvRanks(a)[860705]||0,cap=lv>=15?4:lv>=9?3:lv>=3?2:0;return [...new Set((a.已掌握法术与特性||[]).filter(x=>typeof x==='string'&&x.startsWith('突变病株·')).map(x=>x.split('·')[1]))].filter(k=>Object.hasOwn(C50_STRAIN,k)&&lv>=C50_STRAIN_LV[k]).slice(0,cap)}
+function c50StrainLearn(a,key){const lv=cvRanks(a)[860705]||0,n=c50Strains(a),cap=lv>=15?4:lv>=9?3:lv>=3?2:0;if(!Object.hasOwn(C50_STRAIN,key)||lv<C50_STRAIN_LV[key]||n.includes(key)||n.length>=cap)throw Error('当前病株学习名额不足');return {...a,已掌握法术与特性:[...(a.已掌握法术与特性||[]),'突变病株·'+key]}}
+
+
+
+function c49LeyRows(a){const m=C49_LEY[c49Ley(a)]||[],lv=cvRanks(a)[5198];return m.filter((_,i)=>lv>=[3,3,5,7,9][i]).map(c16SpellName)}
+
+
+
+
+function cvSaves(actor){
+ const x=cvRanks(actor),s=new Set();if(x[5081]>=3&&c49StoneModes(actor).length&&(actor.职业资源?.变化师之石?.剩余??0)>0)s.add("体质");const c17Stance=actor.状况?.find(r=>r.来源==='职业·RC1'&&r.名称==='哨卫姿态')?.说明;if(x[860100]&&/^稳固精神·(力量|敏捷|体质|智力|感知|魅力)$/.test(c17Stance||''))s.add(c17Stance.split('·')[1]);
+ if(x[5276]>=14)return ['力量','敏捷','体质','智力','感知','魅力'];
+ if(x[5240]>=7||x[5029]>=7||x[5277]>=15)s.add('感知');
+ if(x[5277]>=15)s.add('魅力');
+ if(x[5055]>=6||x[860206]>=7)s.add('智力');if(x[5055]>=6){const choice=(actor.已掌握法术与特性||[]).find(k=>/^无拘心智·(?:力量|敏捷|体质|感知|魅力)$/.test(k))?.split('·')[1];if(choice)s.add(choice)}
+ return [...s];
+}
+function cvStat(a,k){return Math.floor(((gearAbility(a,k)??10)-10)/2)}
+function cvExpert(x,name){return x[5079]>=3&&name==='奥秘'||x[5174]>=3&&name==='医药'||x[5250]>=3&&['自然','求生','生存'].includes(name)}
+
+function c60LieCheck(check,context=''){return /洞悉/.test(String(check))&&/(?:辨谎|辨别谎言|判断.{0,12}(?:说谎|撒谎)|识破.{0,8}谎言|察觉.{0,8}谎言|是否.{0,8}(?:说谎|撒谎)|有没有.{0,8}(?:说谎|撒谎))/.test(String(check)+' '+String(context))}
+
+function c68XenoField(a,k,text){return cvRanks(a)[860609]>=3&&['奥秘','自然','医药','历史','宗教','调查'].includes(canonicalBg3Term(k))&&!String(k).includes('豁免')&&/(?:辨识|研究|鉴别|鉴识|观察|调查|分析|辨认).{0,10}(?:怪物|魔物|异怪|生物|野兽|不死生物|巨龙|泥怪)/u.test(String(text||''))}
+function c68StudyRead(a){if(!(cvRanks(a)[860609]>=6))return [];const exact=(a.状况||[]).filter(r=>r.来源===bg3RcSource&&/^外科鉴识·已研究·[0-9]+$/.test(r.名称)&&typeof r.说明==='string').map(r=>r.说明);try{const x=JSON.parse(bg3RcHas(a,'外科鉴识·已研究')?.说明||'[]');return [...new Set([...exact,...(Array.isArray(x)?x.filter(k=>typeof k==='string'&&k.length<=80):[])])].slice(0,40)}catch{return exact.slice(0,40)}}
+
+
+function c60FieldSteady(actor,check,text){return cvRanks(actor)[5248]>=9&&['察觉','调查'].includes(canonicalBg3Term(check))&&!String(check).includes('豁免')&&/(?:原地(?:不动|观察|调查|察看)|站定(?:观察|调查|察看)|(?:没有|未曾|未)移动|不移动)/u.test(String(text||''))}
+
+function cvRollFloor(actor,check,d,rank,context=""){if(!String(check).includes("豁免")&&cvRanks(actor)[5248]>=3&&c60LieCheck(check,context))d=Math.max(8,d);
+ const x=cvRanks(actor),name=c60LieCheck(check)?"洞悉":canonicalBg3Term(check);
+ const trained=rank>0||cvExpert(x,name)||[...(actor.技能熟练||[]),...(actor.工具熟练||[])].some(k=>typeof k==='string'&&canonicalBg3Term(k.split(/[（(]/)[0])===name);
+ return (x[5277]>=7&&trained||x[860308]>=3&&name==='宗教'||x[5258]>=3&&['游说','欺瞒','欺骗'].includes(name))?Math.max(10,d):d;
+}
+function c63Order(a){if(cvRanks(a)[5278]<1)return "";return (a.已掌握法术与特性||[]).map(String).find(k=>/^圣职·(?:保护者|奇术使)$/.test(k))?.split("·")[1]||""}
+function cvCheck(a,k,attr,skill,training,save,prof){if(save&&cvRanks(a)[5218]>=10&&['力量','敏捷','体质'].includes(attr))return Math.max(1,cvStat(a,c8PactAttr(a)));if(!save&&c5Talk(a,k))return Math.max(1,cvStat(a,'智力'));
+ const x=cvRanks(a);
+ if(save){
+   let plus=0;
+   if(x[5218]>=10&&['力量','敏捷','体质'].includes(attr)&&['感知','智力'].includes(a.鲜血秘法属性))plus+=Math.max(1,cvStat(a,a.鲜血秘法属性));
+   return plus;
+ }
+ let plus=skill&&!training&&x[5063]>=2?Math.floor(prof/2):0;if(x[5307]>=1&&k==='洞悉')plus+=cvStat(a,'感知');if(x[5080]>=3&&attr==='智力')plus+=Math.max(1,cvStat(a,'魅力'));if(attr==='智力'&&['奥秘','宗教'].includes(k)&&c63Order(a)==='奇术使')plus+=Math.max(1,cvStat(a,'感知'));
+ if(attr==='魅力'&&x[5028]>=3)plus+=Math.max(1,cvStat(a,'感知'));if(c63ndOrder(a)==='术师'&&attr==='智力'&&['奥秘','自然'].includes(k))plus+=Math.max(1,cvStat(a,'感知'));
+ if(x[860413]>=3&&k==='表演')plus+=Math.max(1,cvStat(a,'感知'));if(k==='游说'&&x[5240]>=7)plus+=cvStat(a,'感知');
+ if(x[860101]>=3&&['驯兽','自然','求生'].includes(k)||x[860103]>=3&&['欺瞒','威吓','游说'].includes(k)||x[860105]>=3&&k==='宗教'||x[860110]>=3&&['自然','隐匿','求生'].includes(k))plus+=Math.max(1,cvStat(a,'体质'));
+ if(x[860311]>=3&&['欺瞒','游说'].includes(k)||x[860602]>=3&&k==='医药'||x[5340]>=6&&k==='威吓')plus+=Math.max(1,cvStat(a,'智力'));
+ 
+ return plus;
+}
+function cvInit(a){
+ const x=cvRanks(a);
+ return (x[860205]>=1?cvStat(a,'魅力'):0)+(x[860206]>=1?cvStat(a,'智力'):0)+(c3Witch(a,'异象')?Math.max(1,cvStat(a,'魅力')):0)+(x[5029]>=3?Math.max(0,cvStat(a,'感知')):0)+(x[5251]>=3?cvStat(a,'魅力'):0)+((x[5225]>=3?1:0)+(x[5254]>=3?1:0))*cvStat(a,'智力');
+}
+function cvDefense(actor,heavy){
+ const x=cvRanks(actor),resist=new Set(),immune=new Set();
+ const grant=(id,n,kinds,to=resist)=>{if(x[id]>=n)for(const k of kinds.split(' '))to.add(k)};
+ if(c3Witch(actor,'灼烧'))resist.add('火焰');if(c3Witch(actor,'饥饿'))resist.add('毒素');const physical='穿刺 钝击 挥砍';
+ grant(860608,10,'毒素',immune);grant(860103,3,'火焰');grant(860105,3,'光耀');grant(860106,3,'黯蚀');grant(860107,3,'寒冷');grant(860605,3,'强酸');grant(860701,18,'心灵');grant(860708,6,'毒素');grant(860707,6,'闪电 雷鸣');if(x[860603]>=10){const typ=actor.状况?.find(r=>r.来源==='职业·RC1'&&r.名称==='爆破护盾')?.说明;if(['强酸','寒冷','火焰','闪电','雷鸣'].includes(typ))resist.add(typ);}
+ grant(5012,17,physical);grant(5095,15,physical);
+ grant(5020,10,'心灵');grant(5035,6,'心灵');grant(5044,10,'心灵');
+ grant(5042,6,'光耀');grant(5052,3,'寒冷');grant(5058,15,'强酸 毒素');
+ grant(5076,10,'黯蚀');grant(5083,3,'黯蚀');grant(5100,3,'黯蚀 毒素');
+ grant(5107,11,'毒素',immune);grant(5133,3,'毒素 黯蚀');grant(5135,11,'黯蚀');
+ grant(5166,6,'火焰');grant(5173,7,'寒冷');grant(5236,6,'火焰');grant(5236,17,'火焰',immune);
+ if(heavy)grant(5236,17,physical);
+ grant(5253,6,'闪电 雷鸣');grant(5253,18,'闪电 雷鸣',immune);grant(5168,6,'强酸 毒素');grant(5267,6,'寒冷');
+ grant(5289,6,'火焰');grant(5289,18,'火焰',immune);
+ c10Defense(actor,x,resist,immune);for(const kind of immune)resist.delete(kind);
+ return {resist,immune};
+}
+
+function c63NoArmor(actor,armor){const d=armor?gear13Definition(armor):null;const clothes=!!armor&&['布甲','服装','衣物','clothing','unarmored'].includes(String(d?.armorType||''));const shield=gear13Rows(actor).some(([,r])=>shieldIds.has(gear13StockId(r))||gear13Int(gear13Definition(r).shieldAC,1,10));return (!armor||clothes)&&!shield}
+
+function cvSpeed(actor,armor,heavy){
+ const x=cvRanks(actor),m=x[5276]||0;
+ const shield=gear13Rows(actor).some(([,r])=>shieldIds.has(gear13StockId(r))||gear13Int(gear13Definition(r).shieldAC,1,10));
+ let ft=!heavy?10*(Number(x[5274]>=5)+Number(x[5281]>=6)):0;
+ if(c63NoArmor(actor,armor)&&m>=2)ft+=10+5*[6,10,14,18].filter(n=>m>=n).length;
+ ft+=10*(Number(x[5024]>=7)+Number(x[5185]>=11)+Number(x[5250]>=9))+5*(Number(x[5173]>=7)+Number(x[5218]>=10)+Number(x[5221]>=7)*2);
+ return ft*.3;
 }
 function upgradedCombatStats(actor, className, classes, abilities, feat, rules) {
   const previous = actor.生命值 ?? combatHpFromStatus(actor.生命状态 ?? actor.状态);
@@ -22571,7 +23492,7 @@ function upgradedCombatStats(actor, className, classes, abilities, feat, rules) 
   const newCon = combatAbilityModifier(abilities.体质);
   const growth = Math.max(1, Math.floor(combatHitDie(className,rules)/2) + 1 + newCon + (hasTough(actor.已选专长) ? 2 : 0) + racialHpPerLevel(actor.种族));
   const retroactive = (newCon - oldCon) * actor.等级 + (hasTough([feat]) ? 2 * (actor.等级 + 1) : 0);
-  const gain = growth + retroactive;
+  const gain = growth + retroactive + cvHp(classes)-cvHp(actor.职业等级);
   return { 生命值:{ ...previous, 当前:previous.当前 + gain, 最大:previous.最大 + gain },
     ...(actor.规则生命上限 !== undefined ? { 规则生命上限:actor.规则生命上限+gain } : {}),
     ...combatPools(classes,abilities,rules,actor,[...actor.已选专长,feat]) };
@@ -22832,7 +23753,7 @@ function bg3Wow13Active(actor,klass,routeId,minimum=1){
 const bg3ThirdpartyRuleRank=Object.freeze({"5297":1,"5298":1,"5304":2,"5324":2,"5325":2});
 function bg3ThirdpartyAdapted(a){return a?.第三方子职口径==='stage24';}
 const bg3Rc1ClassProficiency={"守望者":{"saves":["力量","体质"],"tools":[]},"督军":{"saves":["感知","魅力"],"tools":[]},"调查员":{"saves":["敏捷","智力"],"tools":[]},"殉道者":{"saves":["力量","感知"],"tools":[]},"女巫":{"saves":["感知","魅力"],"tools":["草药工具"]},"炼金术士":{"saves":["敏捷","智力"],"tools":["炼金工具"]},"药剂师":{"saves":["智力","感知"],"tools":[]},"猎鸥":{"saves":["敏捷","智力"],"tools":[]}};
-function legendaryNativeSaves(actor){return new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])].map(x=>String(x).replace(/豁免$/u,"")));}
+function legendaryNativeSaves(actor){return new Set([...cvSaves(actor),...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])].map(x=>String(x).replace(/豁免$/u,"")));}
 const stockRule = name => loadoutRules[itemIds.get(name)];
 const statusPresent = (actor,name) => actor.状况?.some(row=>row.名称===name);
 const gear13RaceSpeeds=[["人类","标准人类","bg3:human","bg3:human:human",9],["精灵","高精灵","bg3:elf","bg3:elf:high-elf",9],["精灵","木精灵","bg3:elf","bg3:elf:wood-elf",10.5],["卓尔","席德瑞恩卓尔","bg3:drow","bg3:drow:seldarine",9],["卓尔","罗丝誓约卓尔","bg3:drow","bg3:drow:lolth-sworn",9],["半精灵","半高精灵","bg3:half-elf","bg3:half-elf:high-half-elf",9],["半精灵","半木精灵","bg3:half-elf","bg3:half-elf:wood-half-elf",10.5],["半精灵","半卓尔","bg3:half-elf","bg3:half-elf:drow-half-elf",9],["半兽人","标准半兽人","bg3:half-orc","bg3:half-orc:half-orc",9],["半身人","轻足半身人","bg3:halfling","bg3:halfling:lightfoot",7.5],["半身人","壮心半身人","bg3:halfling","bg3:halfling:strongheart",7.5],["矮人","黄金矮人","bg3:dwarf","bg3:dwarf:gold",7.5],["矮人","盾矮人","bg3:dwarf","bg3:dwarf:shield",7.5],["矮人","灰矮人（杜尔加）","bg3:dwarf","bg3:dwarf:duergar",7.5],["侏儒","森林侏儒","bg3:gnome","bg3:gnome:forest",7.5],["侏儒","岩侏儒","bg3:gnome","bg3:gnome:rock",7.5],["侏儒","地底侏儒（斯奈布力）","bg3:gnome","bg3:gnome:deep",7.5],["提夫林","阿斯蒙蒂斯提夫林","bg3:tiefling","bg3:tiefling:asmodeus",9],["提夫林","梅菲斯特提夫林","bg3:tiefling","bg3:tiefling:mephistopheles",9],["提夫林","扎瑞尔提夫林","bg3:tiefling","bg3:tiefling:zariel",9],["吉斯洋基人","吉斯洋基人","bg3:githyanki","bg3:githyanki:githyanki",9],["龙裔","红龙裔","bg3:dragonborn","bg3:dragonborn:red",9],["龙裔","金龙裔","bg3:dragonborn","bg3:dragonborn:gold",9],["龙裔","银龙裔","bg3:dragonborn","bg3:dragonborn:silver",9],["龙裔","蓝龙裔","bg3:dragonborn","bg3:dragonborn:blue",9],["龙裔","黑龙裔","bg3:dragonborn","bg3:dragonborn:black",9],["龙裔","绿龙裔","bg3:dragonborn","bg3:dragonborn:green",9],["龙裔","白龙裔","bg3:dragonborn","bg3:dragonborn:white",9],["龙裔","黄铜龙裔","bg3:dragonborn","bg3:dragonborn:brass",9],["龙裔","青铜龙裔","bg3:dragonborn","bg3:dragonborn:bronze",9],["龙裔","赤铜龙裔","bg3:dragonborn","bg3:dragonborn:copper",9]];
@@ -22841,7 +23762,7 @@ function bg3GearAttunementRequired(row){
 }
 function bg3GearAttuned(actor,row){
  return !bg3GearAttunementRequired(row) ||
- Boolean(row.实例ID&&Array.isArray(actor?.装备同调)&&actor.装备同调.includes(row.实例ID)&&
+ Boolean(row.实例ID&&Array.isArray(actor?.装备同调)&&[...new Set(actor.装备同调)].filter(id=>[...Object.values(actor?.穿戴??{}),...(actor?.关键物品??[])].some(x=>x?.实例ID===id&&bg3GearAttunementRequired(x))).slice(0,(3+[10,14,18].filter(n=>(actor?.职业等级?.奇械师?.等级??0)>=n).length)).includes(row.实例ID)&&
  !/^(?:死亡|阵亡)$/u.test(actor.生命状态??actor.状态??''));
 }
 const gear13BattleSlots = ['头部','披风','护甲','手套','靴子','项链','戒指1','戒指2','近战主手','近战副手','远程主手','远程副手','腰带','特殊饰品1','特殊饰品2'];
@@ -22923,10 +23844,10 @@ function gear13ExtraValid(v) {
   return !!m&&gear13DamageTypes.includes(gear13Damage(m[1]));
 }
 function gear13AbilityValue(actor,key,derived) {if(globalThis.BG3P7Race?.noGear(actor)&&key==='力量')return globalThis.BG3P7Race.ability(actor,key,actor?.六维属性?.力量??3);
-  const raw=globalThis.BG3P7Race?.ability(actor,key,actor?.六维属性?.[key])??actor?.六维属性?.[key];
+  const c56Original=actor?.六维属性?.[key],c56Boost=(actor?.职业等级?.野蛮人?.等级>=20&&['力量','体质'].includes(key)||actor?.职业等级?.武僧?.等级>=20&&['敏捷','感知'].includes(key))&&Number.isFinite(c56Original)?Math.max(c56Original,Math.min(25,c56Original+4)):c56Original;const base=globalThis.BG3P7Race?.ability(actor,key,c56Boost)??c56Boost,raw=Number.isFinite(base)&&actor?.职业等级?.炼金术士?.等级>=14&&actor.职业等级.炼金术士.子职==='突变学者'&&['力量','敏捷','体质'].includes(key)&&(actor.已掌握法术与特性||[]).includes('突变血液·'+key)?Math.max(base,Math.min(22,base+2)):base;
   if(!Number.isFinite(raw))return raw;
   const dynamic=derived??gear13Dynamic(actor);
-  const maxCap=Math.max(1,Math.min(30,30+(dynamic.cap?.[key]??0)));return Math.max(1,Math.min(maxCap,Math.max(raw+(dynamic.ability[key]??0),dynamic.fixed[key]??0,key==='力量'&&statusPresent(actor,'巨人之力')?21:0)));
+  const maxCap=Math.max(1,Math.min(30,30+(dynamic.cap?.[key]??0)));return Math.max(1,Math.min(maxCap,Math.max((key==='魅力'&&actor?.职业等级?.女巫?.等级>=11&&(actor.已掌握法术与特性||[]).some(x=>/^止境巫咒[·：:]强势人格$/.test(String(x)))?Math.max(raw,Math.min(22,raw+2)):raw)+(dynamic.ability[key]??0),dynamic.fixed[key]??0,key==='力量'&&statusPresent(actor,'巨人之力')?21:0)));
 }
 function gear13ActionRows(row) {
   if(!Array.isArray(gear13Definition(row).actions))return [];
@@ -22957,8 +23878,8 @@ function gear13BaseMovement(actor) {const giant=globalThis.BG3Goliath?.speed(act
 function effectiveGearStats(actor,catalog=[]) {
   const e=gear13Dynamic(actor), effects=equippedBonuses(actor), worn=actor?.穿戴??{};
   const ability=Object.fromEntries(gear13Abilities.map(k=>[k,gear13AbilityValue(actor,k,e)]));
-  const map={女巫:'魅力',调查员:'智力',殉道者:'感知',药剂师:'智力',...(actor.职业等级?.守望者?.等级>=3&&gearRuleKey(actor.职业等级.守望者.子职)==='龙血后裔'?{守望者:'魅力'}:{}),法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力',
-      ...(actor.职业等级?.武僧?.等级>=3&&gearRuleKey(actor.职业等级.武僧.子职)==='秘术宗'?{武僧:'感知'}:{}),
+  const map={...(cvRanks(actor)[5019]>=3?{战士:'智力'}:{}),...(cvRanks(actor)[5031]>=3?{游荡者:'智力'}:{}),女巫:'魅力',调查员:'智力',殉道者:'感知',药剂师:'智力',...(actor.职业等级?.守望者?.等级>=3&&gearRuleKey(actor.职业等级.守望者.子职)==='龙血后裔'?{守望者:'魅力'}:{}),法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力',
+      ...(actor.职业等级?.武僧?.等级>=3&&['秘术宗','秘术武者','四象宗'].includes(gearRuleKey(actor.职业等级.武僧.子职))?{武僧:'感知'}:{}),
       ...(actor.职业等级?.地狱骑士?.等级>=3&&['契约建筑师','筑灭师'].includes(gearRuleKey(actor.职业等级.地狱骑士.子职))?{地狱骑士:'魅力'}:{})};
   const spell=[...new Set(Object.keys(actor.职业等级??{}).map(k=>map[k]).filter(Boolean))].map(key=>{
     const base=growthProficiency(actor.等级??1)+combatAbilityModifier(ability[key]);
@@ -22966,17 +23887,17 @@ function effectiveGearStats(actor,catalog=[]) {
   });
   const weaponGroup=actor.启用武器组==='远程'?'远程':'近战';
   const armorRow=globalThis.BG3P7Race?.noGear(actor)?null:gear13Row(actor,'护甲'), armor=gear13Definition(armorRow), stockArmor=gear13StockId(armorRow);
-  const requiredStrength=gear13Int(armor.minStrength,1,30)||({ar_chain_mail:13,ar_splint_mail:15})[stockArmor]||0;
+  const requiredStrength=(actor?.职业等级?.奇械师?.等级>=3&&/装甲师/.test(actor.职业等级.奇械师.子职||'')&&armorRow?.实例ID&&actor.状况?.some(r=>r.来源==='职业·RC1'&&r.名称==='奥能装甲'&&String(r.说明).split('｜')[0]===armorRow.实例ID))?0:gear13Int(armor.minStrength,1,30)||({ar_chain_mail:13,ar_splint_mail:15})[stockArmor]||0;
   const heavy=armor.armorType==='重甲'||armorTypes[stockArmor]?.type==='heavy';
   const heavyPenalty=heavy&&requiredStrength&&Number.isFinite(ability.力量)&&ability.力量<requiredStrength?3:0;
-  const realMovement=gear13BaseMovement(actor);
+  const cvDef=cvDefense(actor,heavy),cvFast=cvSpeed(actor,armorRow,heavy)+((actor?.职业等级?.奇械师?.等级>=3&&/装甲师/.test(actor.职业等级.奇械师.子职||'')&&armorRow?.实例ID&&actor.状况?.some(r=>r.来源==='职业·RC1'&&r.名称==='奥能装甲'&&String(r.说明).split('｜')[0]===armorRow.实例ID))&&actor.状况.some(r=>r.名称==='奥能装甲'&&String(r.说明).endsWith('｜渗透者'))?1.5:0);const realMovement=gear13BaseMovement(actor);
   const wowBrewSpeed=bg3WowPartySpeed(actor);
   return {ability,ac:(bg3WowPartyShapeAC(actor)??equipmentAc(actor,catalog,worn)??actor.护甲等级??null),hp:actor.生命值?.当前,maxHp:actor.生命值?.最大,
-    initiative:Number(actorInitiativeLabel(actor)),movement:Number.isFinite(realMovement)?Math.max(0,realMovement+e.movement-heavyPenalty+wowBrewSpeed):null,
-    movementBonus:e.movement-heavyPenalty+wowBrewSpeed,spell,skills:effects.skills,saves:e.saves,save:effects.save,
-    resistances:[...new Set([...e.resistances,...bg3WowResists(actor)])],immunities:[...e.immunities],advantage:[...e.advantage],disadvantage:[...e.disadvantage],active:gear13Actions(actor),manual:e.manual,weaponGroup};
+    initiative:Number(actorInitiativeLabel(actor)),movement:Number.isFinite(realMovement)?Math.max(0,realMovement+e.movement-heavyPenalty+wowBrewSpeed+cvFast):null,
+    movementBonus:e.movement-heavyPenalty+wowBrewSpeed+cvFast,spell,skills:effects.skills,saves:e.saves,save:effects.save,
+    resistances:[...new Set([...e.resistances,...bg3WowResists(actor),...cvDef.resist])],immunities:[...new Set([...e.immunities,...cvDef.immune])],advantage:[...e.advantage],disadvantage:[...e.disadvantage],active:gear13Actions(actor),manual:e.manual,weaponGroup};
 }
-function gearAbility(actor,key) { return gear13AbilityValue(actor,key); }
+function gearAbility(actor,key) { return c8CheckScore(actor,key)??gear13AbilityValue(actor,key); }
 function equippedBonuses(actor) {
   const effects = new Set(gear13Rows(actor).map(([,row])=>bg3GearAttuned(actor,row)?gear13Stock(row):null).filter(Boolean));
   for (const row of (globalThis.BG3P7Race?.noGear(actor)?[]:actor.关键物品 ?? [])) {
@@ -23006,9 +23927,17 @@ function hasActorTrait(actor,id) {
 function actorInitiativeLabel(actor) {
   const dexterity = Math.floor(((gearAbility(actor,'敏捷') ?? 10)-10)/2);
   const alert = (actor.已选专长 ?? []).some(name=>/^警觉(?:$|[（(])/.test(name)) ? 5 : 0;
-  const value = dexterity+alert+bg3WowPartyInitiative(actor,gearAbility(actor,'魅力'))+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0)+racialInitiativeBonus(actor)+gear13Dynamic(actor).initiative;
+  const value = dexterity+cvInit(actor)+alert+bg3WowPartyInitiative(actor,gearAbility(actor,'魅力'))+(hasActorTrait(actor,'trait_battle_scarred') ? 2 : 0)+racialInitiativeBonus(actor)+gear13Dynamic(actor).initiative;
   return value>=0 ? '+'+value : String(value);
 }
+function c17FieldValue(a,k){return a.状况?.find(r=>r.来源==='职业·RC1'&&r.名称===k)?.说明||''}
+
+function c17ShieldValue(a){
+ const r=gear13Rows(a).find(([,x])=>shieldIds.has(gear13StockId(x))||gear13Int(gear13Definition(x).shieldAC,1,10));if(!r)return 0;
+ const base=gear13Int(gear13Definition(r[1]).shieldAC,1,10)||2;
+ return cvRanks(a)[860100]&&c17FieldValue(a,'哨卫姿态')==='塔盾'?Math.max(base,cvRanks(a)[860100]>=10?4:3):base
+}
+
 function equipmentAc(actor, gear, worn) {if(globalThis.BG3P7Race?.noGear(actor))return Math.max(1,10+combatAbilityModifier(actor.六维属性?.敏捷??10)+(globalThis.BG3P7Race.armorBonus(actor)??0));
   const view={...actor,穿戴:worn};
   globalThis.window?.parent?.BG3AngelEffects?.inherit(actor,view);globalThis.window?.parent?.BG3LegendaryEffects?.inherit(actor,view);
@@ -23023,13 +23952,14 @@ function equipmentAc(actor, gear, worn) {if(globalThis.BG3P7Race?.noGear(actor))
   let standard=openingArmorClass(className,score,baseIds,actor.种族);
   const bravado=actor.职业等级?.地狱骑士?.等级>=2&&(actor.已掌握法术与特性??[]).some(name=>
     /^(?:战斗风格：|战斗精通：)?傲慢(?:（战斗精通）|（Bravado）| \(Bravado\))?$/u.test(name));
-  if(!armor&&bravado)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));
+  if(!armor&&c3Witch(actor,'野性'))standard=Math.max(standard,13+dexMod);if((!armor||def.armorType==='布甲')&&cvRanks(actor)[5053]>=3)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));if(!armor&&cvRanks(actor)[5037]>=3)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));if(!armor&&!shield&&cvRanks(actor)[860207])standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(racialAcRules(actor.种族).bonus??0));if(!armor&&bravado)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));
   // A typed armor defines one base, never stacks with natural or class unarmored defense.
   if(armor&&gear13Int(def.armorBase,1,25)) {
     const cap = def.armorType==='重甲'?0:Number.isInteger(def.dexCap)?Math.max(0,Math.min(10,def.dexCap)):def.armorType==='中甲'?2:10;
     standard=def.armorBase+(def.armorType==='重甲'?0:Math.min(cap,dexMod))+(shield?2:0)+(racialAcRules(actor.种族).bonus??0);
   }
-  if(shield)standard+=(gear13Int(gear13Definition(shield[1]).shieldAC,1,10)||2)-2;
+  if(cvRanks(actor)[5006]>=3&&(!armor||def.armorType==='布甲')&&!shield)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(racialAcRules(actor.种族).bonus??0));if(cvRanks(actor)[860803]>=3&&armor&&(def.armorType==='中甲'||armorTypes[armorId]?.type==='medium'))standard+=Math.min(2,combatAbilityModifier(score.体质))-Math.min(2,dexMod);if(cvRanks(actor)[860306]>=3&&armor&&(def.armorType==='中甲'||armorTypes[armorId]?.type==='medium'))standard+=Math.min(2,combatAbilityModifier(score.智力))-Math.min(2,dexMod);if(cvRanks(actor)[860203]>=3&&!shield&&def.armorType!=='重甲'&&armorTypes[armorId]?.type!=='heavy')standard+=Math.max(0,Math.min(2,combatAbilityModifier(score.魅力)));if(cvRanks(actor)[860400]&&c17FieldValue(actor,'信仰护甲')==='无甲防御'&&!armor)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.感知)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));if(cvRanks(actor)[860400]&&c17FieldValue(actor,'信仰护甲')==='受膏护甲'&&armor&&(def.armorType==='中甲'||armorTypes[armorId]?.type==='medium'))standard+=Math.min(2,combatAbilityModifier(score.感知))-Math.min(2,dexMod);if(cvRanks(actor)[5236]>=6&&armor&&(gear13Definition(armor)?.armorType==='重甲'||protectiveTrainingType(gear13StockId(armor))==='重甲'))standard++;if(shield)standard+=c17ShieldValue(view)-2;
+  const c56Unarmored=!armor||['布甲','服装'].includes(def.armorType);if(c56Unarmored){const racial=racialAcRules(actor.种族).bonus??0,bar=actor.职业等级?.野蛮人?.等级>=1,monk=actor.职业等级?.武僧?.等级>=1;if(bar)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.体质)+(shield?c17ShieldValue(view):0)+racial);if(monk&&!shield)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.感知)+racial);}else if((['轻甲','中甲','重甲'].includes(def.armorType)||['light','medium','heavy'].includes(armorTypes[armorId]?.type))&&[...(actor.已掌握法术与特性||[]),...(actor.已选专长||[])].some(x=>["防御"].some(k=>[k,'战斗风格：'+k,'战斗风格:'+k,'战斗风格·'+k,'【战斗风格专长】'+k,k+'战斗风格','防御（着甲更耐打）','防御（重甲稳守）','防御（中甲稳健侦查）'].includes(x))))standard++;
   const ward=new Set(rows.filter(([,r])=>bg3GearAttuned(view,r)).map(([,r])=>gear13StockId(r)).filter(id=>acBonusIds.has(id)));
   const armorExtra=armor&&bg3GearAttuned(view,armor)?gear13Int(def.enhancement,1,3):0;
   const shieldExtra=shield&&bg3GearAttuned(view,shield[1])?gear13Int(gear13Definition(shield[1]).enhancement,1,3):0;
@@ -23126,7 +24056,7 @@ function wow13CasterKnownInvocationCount(actor,rules){
   const names=new Set(actor.已掌握法术与特性??[]);
   return rules.spellsAndFeatures.filter(x=>x.category==='invocation'&&x.classes.includes('邪术师')&&names.has(x.name)).length;
 }
-function wow13CasterInvocationEligible(actor,item,level,rules){
+function wow13CasterInvocationEligible(actor,item,level,rules){if(['inv_thirsting_blade','inv_devouring_blade','inv_eldritch_smite'].includes(item.id)&&!c15Blade(actor))return false;if(item.id==='inv_devouring_blade'&&!c16PactProfile(actor).thirst)return false;if(item.id==='inv_lifedrinker'&&!(level>=9&&c15Blade(actor)))return false;
   return !String(item.id).startsWith('wow13_')||item.category!=='invocation'||
     (wow13CasterInvocationRoute(actor)&&level>=item.minClassLevel&&
     (!item.need||wow13CasterOptionData.invocations.some(x=>x.id===item.need&&actor.已掌握法术与特性?.includes(x.name)))&&
@@ -23390,12 +24320,13 @@ function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
   const subclassObj = subclasses.find(item => item.name === activeSubclass) ??
     subclasses.find(item => levelClassName(item.name) === subShort);
   const subProg = rules.subclassProgression?.[subShort];
+  const c22GrowthGrantKey=name+'::'+activeSubclass;const c22ElementMarks=[...new Set((actor.已掌握法术与特性||[]).filter(n=>/^原初元素·[气土火水]$/.test(n)))];const c22ChosenElement=c22ElementMarks.length===1?c22ElementMarks[0].split('·')[1]:'';const careerAdded=({"死灵领主::苍白主宰":[[3,"隐形术"],[3,"衰弱射线"],[5,"恐惧术"],[5,"死者交谈"],[7,"艾伐黑触手"],[7,"枯萎术"],[9,"死云术"],[9,"探知术"]],"死灵领主::苍白主宰（Pale Master）":[[3,"隐形术"],[3,"衰弱射线"],[5,"恐惧术"],[5,"死者交谈"],[7,"艾伐黑触手"],[7,"枯萎术"],[9,"死云术"],[9,"探知术"]],"邪术师::邪魔宗主":[[3,"燃烧之手"],[3,"命令术"],[3,"灼热射线"],[3,"暗示术"],[5,"火球术"],[5,"臭云术"],[7,"火焰护盾"],[7,"火墙术"],[9,"指使术"],[9,"疫病虫群"]],"邪术师::旧日支配者":[[3,"不谐低语"],[3,"塔莎狂笑术"],[3,"魅影之力"],[3,"侦测思想"],[5,"鹰眼术"],[5,"哈达之饥渴"],[7,"困惑术"],[7,"异怪召唤术"],[9,"篡改记忆"],[9,"心灵遥控"]],"邪术师::至高妖精":[[3,"妖火"],[3,"睡眠术"],[3,"安定心神"],[3,"迷踪步"],[3,"魅影之力"],[5,"闪现术"],[5,"植物滋长"],[7,"支配野兽"],[7,"高等隐形术"],[9,"支配类人"],[9,"伪装术"]],"邪术师::天界宗主（XGE）":[[3,"光亮术"],[3,"圣火术"],[3,"疗伤术"],[3,"曳光弹"],[3,"支援术"],[3,"次级复原术"],[5,"昼明术"],[5,"回生术"],[7,"信仰守卫"],[7,"火墙术"],[9,"高等复原术"],[9,"天界召唤术"]],"邪术师::不死宗主（VRGR）":[[3,"虚假生命"],[3,"魅影之力"],[3,"致病射线"],[5,"死者交谈"],[5,"汲血之触"],[7,"防死结界"],[7,"魅影杀手"],[9,"防活物护罩"],[9,"死云术"],[3,"目盲术/耳聋术"]],"邪术师::深海宗主（TCE）":[[3,"雷鸣波"],[3,"造风术"],[3,"沉默术"],[5,"闪电束"],[5,"雪雨暴"],[7,"操控水体"],[7,"元素召唤术"],[9,"毕格比之手"],[9,"寒冰锥"],[3,"造水/枯水术"]],"邪术师::不朽宗主（SCAG）":[[3,"虚假生命"],[3,"致病射线"],[3,"沉默术"],[5,"假死术"],[5,"死者交谈"],[7,"生命灵光"],[7,"防死结界"],[9,"疫病术"],[9,"通晓传奇"],[3,"目盲术/耳聋术"]],"邪术师::巫王宗主（UA 2025）":[[3,"命令术"],[3,"强制决斗"],[3,"激愤斩"],[3,"人类定身术"],[3,"心灵尖刺"],[5,"恐惧术"],[5,"短讯术"],[7,"强迫术"],[7,"惊惧斩"],[9,"支配类人"],[9,"突触静止"]],"邪术师::未来的你宗主（Valda’s）":[[3,"思忖一瞬"],[3,"回溯"],[3,"延迟术"],[3,"强化属性"],[5,"防护能量"],[5,"缓慢术"],[7,"防死结界"],[7,"凶兆预警"],[9,"拉瑞心灵联结"],[9,"通晓传奇"],[3,"增能术/缓能术"]],"邪术师::大愚者宗主（Crooked Moon）":[[3,"恶毒嘲笑"],[3,"易容术"],[3,"塔莎狂笑术"],[3,"魔绳术"],[3,"灵体武器"],[5,"闪现术"],[5,"臭云术"],[7,"魅影杀手"],[7,"傀儡掌控"],[9,"毕格比之手"],[9,"假象术"]],"邪术师::原初宗主（元素混沌）":[[3,"繁彩球"],[3,"黑暗视觉"],[5,"元素武器"],[7,"元素召唤术"],[9,"问道自然"]],"邪术师::角之王宗主（Crooked Moon）":[[3,"化兽为友"],[3,"灾祸术"],[3,"荆棘丛生"],[3,"暗示术"],[5,"降咒"],[5,"飞行术"],[7,"魅影杀手"],[7,"变形术"],[9,"支配类人"],[9,"探知术"]],"邪术师::天界宗主":[[3,"光亮术"],[3,"圣火术"],[3,"疗伤术"],[3,"曳光弹"],[3,"支援术"],[3,"次级复原术"],[5,"昼明术"],[5,"回生术"],[7,"信仰守卫"],[7,"火墙术"],[9,"高等复原术"],[9,"天界召唤术"]],"邪术师::不死宗主":[[3,"虚假生命"],[3,"魅影之力"],[3,"致病射线"],[5,"死者交谈"],[5,"汲血之触"],[7,"防死结界"],[7,"魅影杀手"],[9,"防活物护罩"],[9,"死云术"],[3,"目盲术/耳聋术"]],"邪术师::深海宗主":[[3,"雷鸣波"],[3,"造风术"],[3,"沉默术"],[5,"闪电束"],[5,"雪雨暴"],[7,"操控水体"],[7,"元素召唤术"],[9,"毕格比之手"],[9,"寒冰锥"],[3,"造水/枯水术"]],"邪术师::不朽宗主":[[3,"虚假生命"],[3,"致病射线"],[3,"沉默术"],[5,"假死术"],[5,"死者交谈"],[7,"生命灵光"],[7,"防死结界"],[9,"疫病术"],[9,"通晓传奇"],[3,"目盲术/耳聋术"]],"邪术师::巫王宗主":[[3,"命令术"],[3,"强制决斗"],[3,"激愤斩"],[3,"人类定身术"],[3,"心灵尖刺"],[5,"恐惧术"],[5,"短讯术"],[7,"强迫术"],[7,"惊惧斩"],[9,"支配类人"],[9,"突触静止"]],"邪术师::未来的你宗主":[[3,"思忖一瞬"],[3,"回溯"],[3,"延迟术"],[3,"强化属性"],[5,"防护能量"],[5,"缓慢术"],[7,"防死结界"],[7,"凶兆预警"],[9,"拉瑞心灵联结"],[9,"通晓传奇"],[3,"增能术/缓能术"]],"邪术师::大愚者宗主":[[3,"恶毒嘲笑"],[3,"易容术"],[3,"塔莎狂笑术"],[3,"魔绳术"],[3,"灵体武器"],[5,"闪现术"],[5,"臭云术"],[7,"魅影杀手"],[7,"傀儡掌控"],[9,"毕格比之手"],[9,"假象术"]],"邪术师::原初宗主":[[3,"原初法术包含繁彩球"],[5,"原初法术包含元素武器"],[7,"原初法术包含元素召唤术"],[9,"原初法术包含问道自然"]],"邪术师::角之王宗主":[[3,"化兽为友"],[3,"灾祸术"],[3,"荆棘丛生"],[3,"暗示术"],[5,"降咒"],[5,"飞行术"],[7,"魅影杀手"],[7,"变形术"],[9,"支配类人"],[9,"探知术"]],"圣武士::复仇之誓":[[3,"灾祸术"],[3,"猎人印记"],[5,"人类定身术"],[5,"迷踪步"],[9,"加速"],[9,"防护能量"],[13,"放逐术"],[13,"任意门"],[17,"怪物定身术"],[17,"探知术"]],"圣武士::奉献之誓":[[3,"防护善恶"],[3,"虔诚护盾"],[5,"支援术"],[5,"诚实之域"],[9,"希望信标"],[9,"解除魔法"],[13,"行动自如"],[13,"信仰守卫"],[17,"通神术"],[17,"焰击术"]],"圣武士::古贤之誓":[[3,"捕获打击"],[3,"动物交谈"],[5,"迷踪步"],[5,"月华之光"],[9,"植物滋长"],[9,"防护能量"],[13,"冰风暴"],[13,"石肤术"],[17,"问道自然"],[17,"树跃术"]],"圣武士::破誓者":[[3,"炼狱叱喝"],[3,"巫术箭"],[5,"疯狂冠冕"],[5,"黑暗术"],[9,"恐惧术"],[9,"亡灵召唤术"],[13,"枯萎术"],[13,"魅影杀手"],[17,"疫病术"],[17,"钢风斩"]],"圣武士::征服之誓（XGE）":[[3,"艾嘉西斯之铠"],[3,"命令术"],[5,"人类定身术"],[5,"灵体武器"],[9,"降咒"],[9,"恐惧术"],[13,"支配野兽"],[13,"石肤术"],[17,"死云术"],[17,"支配类人"]],"圣武士::救赎之誓（XGE）":[[3,"庇护术"],[3,"睡眠术"],[5,"安定心神"],[5,"人类定身术"],[9,"法术反制"],[9,"催眠图纹"],[13,"欧提路克弹力法球"],[13,"石肤术"],[17,"怪物定身术"],[17,"力场墙"]],"圣武士::守望之誓（TCE）":[[3,"警报术"],[3,"侦测魔法"],[5,"月华之光"],[5,"识破隐形"],[9,"法术反制"],[9,"回避侦测"],[13,"净化灵光"],[13,"放逐术"],[17,"怪物定身术"],[17,"探知术"]],"圣武士::荣耀之誓（TCE）":[[3,"曳光弹"],[3,"英雄气概"],[5,"强化属性"],[5,"魔化武器"],[9,"加速"],[9,"防护能量"],[13,"强迫术"],[13,"行动自如"],[17,"通晓传奇"],[17,"悠兰德王者威仪"]],"圣武士::王冠之誓（SCAG）":[[3,"命令术"],[3,"强制决斗"],[5,"守护之链"],[5,"诚实之域"],[9,"活力灵光"],[9,"精魂守卫"],[13,"放逐术"],[13,"信仰守卫"],[17,"原力法阵"],[17,"指使术"]],"圣武士::公海之誓（TDCSR）":[[3,"脚底抹油"],[5,"卜筮术"],[5,"迷踪步"],[9,"召雷术"],[9,"浪之自由"],[13,"操控水体"],[13,"行动自如"],[17,"问道自然"],[17,"风之自由"],[3,"造水/枯水术"]],"圣武士::狂热之誓（Grim Hollow）":[[3,"侦测善恶"],[3,"猎人印记"],[5,"侦测思想"],[5,"敲击术"],[9,"恐惧术"],[9,"巧言术"],[13,"预言术"],[13,"生物定位术"],[17,"疫病虫群"],[17,"探知术"]],"圣武士::贵族巨灵之誓（费伦英雄 2025）":[[3,"四象法门"],[3,"繁彩球"],[3,"雷鸣打击"],[5,"镜像术"],[5,"魅影之力"],[9,"飞行术"],[9,"气化形体"],[13,"咒唤微元素群"],[13,"元素召唤术"],[17,"放逐斩"],[17,"异界探知"]],"圣武士::狂欢之誓（Valda’s）":[[3,"魅惑人类"],[3,"塔莎狂笑术"],[5,"强化属性"],[5,"宿醉感"],[9,"创造食粮"],[9,"催眠图纹"],[13,"魅惑怪物"],[13,"行动自如"],[17,"指使术"],[17,"拉瑞心灵联结"]],"圣武士::噬魔之誓（Griffon’s Saddlebag）":[[3,"灾祸术"],[3,"侦测魔法"],[5,"涅斯图魔法灵光"],[5,"人类定身术"],[9,"解除魔法"],[9,"缓慢术"],[13,"任意门"],[13,"欧提路克弹力法球"],[17,"支配类人"],[17,"探知术"]],"圣武士::法卫之誓（护法之誓 · Arcana Unleashed 2026）":[[3,"侦测魔法"],[3,"护盾术"],[5,"识破隐形"],[5,"沉默术"],[9,"法术反制"],[9,"解除魔法"],[13,"行动自如"],[13,"欧提路克弹力法球"],[17,"原力法阵"],[17,"圣居"]],"圣武士::惩戒之誓（Crooked Moon）":[[3,"神恩"],[3,"致伤术"],[5,"判罪锁链"],[5,"人类定身术"],[9,"法术反制"],[9,"死者交谈"],[13,"薪火焚身"],[13,"生物定位术"],[17,"焰击术"],[17,"怪物定身术"]],"圣武士::征服之誓":[[3,"艾嘉西斯之铠"],[3,"命令术"],[5,"人类定身术"],[5,"灵体武器"],[9,"降咒"],[9,"恐惧术"],[13,"支配野兽"],[13,"石肤术"],[17,"死云术"],[17,"支配类人"]],"圣武士::救赎之誓":[[3,"庇护术"],[3,"睡眠术"],[5,"安定心神"],[5,"人类定身术"],[9,"法术反制"],[9,"催眠图纹"],[13,"欧提路克弹力法球"],[13,"石肤术"],[17,"怪物定身术"],[17,"力场墙"]],"圣武士::守望之誓":[[3,"警报术"],[3,"侦测魔法"],[5,"月华之光"],[5,"识破隐形"],[9,"法术反制"],[9,"回避侦测"],[13,"净化灵光"],[13,"放逐术"],[17,"怪物定身术"],[17,"探知术"]],"圣武士::荣耀之誓":[[3,"曳光弹"],[3,"英雄气概"],[5,"强化属性"],[5,"魔化武器"],[9,"加速"],[9,"防护能量"],[13,"强迫术"],[13,"行动自如"],[17,"通晓传奇"],[17,"悠兰德王者威仪"]],"圣武士::王冠之誓":[[3,"命令术"],[3,"强制决斗"],[5,"守护之链"],[5,"诚实之域"],[9,"活力灵光"],[9,"精魂守卫"],[13,"放逐术"],[13,"信仰守卫"],[17,"原力法阵"],[17,"指使术"]],"圣武士::公海之誓":[[3,"脚底抹油"],[5,"卜筮术"],[5,"迷踪步"],[9,"召雷术"],[9,"浪之自由"],[13,"操控水体"],[13,"行动自如"],[17,"问道自然"],[17,"风之自由"],[3,"造水/枯水术"]],"圣武士::狂热之誓":[[3,"侦测善恶"],[3,"猎人印记"],[5,"侦测思想"],[5,"敲击术"],[9,"恐惧术"],[9,"巧言术"],[13,"预言术"],[13,"生物定位术"],[17,"疫病虫群"],[17,"探知术"]],"圣武士::贵族巨灵之誓":[[3,"四象法门"],[3,"繁彩球"],[3,"雷鸣打击"],[5,"镜像术"],[5,"魅影之力"],[9,"飞行术"],[9,"气化形体"],[13,"咒唤微元素群"],[13,"元素召唤术"],[17,"放逐斩"],[17,"异界探知"]],"圣武士::狂欢之誓":[[3,"魅惑人类"],[3,"塔莎狂笑术"],[5,"强化属性"],[5,"宿醉感"],[9,"创造食粮"],[9,"催眠图纹"],[13,"魅惑怪物"],[13,"行动自如"],[17,"指使术"],[17,"拉瑞心灵联结"]],"圣武士::噬魔之誓":[[3,"灾祸术"],[3,"侦测魔法"],[5,"涅斯图魔法灵光"],[5,"人类定身术"],[9,"解除魔法"],[9,"缓慢术"],[13,"任意门"],[13,"欧提路克弹力法球"],[17,"支配类人"],[17,"探知术"]],"圣武士::法卫之誓":[[3,"侦测魔法"],[3,"护盾术"],[5,"识破隐形"],[5,"沉默术"],[9,"法术反制"],[9,"解除魔法"],[13,"行动自如"],[13,"欧提路克弹力法球"],[17,"原力法阵"],[17,"圣居"]],"圣武士::惩戒之誓":[[3,"神恩"],[3,"致伤术"],[5,"判罪锁链"],[5,"人类定身术"],[9,"法术反制"],[9,"死者交谈"],[13,"薪火焚身"],[13,"生物定位术"],[17,"焰击术"],[17,"怪物定身术"]],"牧师::生命领域":[[3,"支援术"],[3,"祝福术"],[3,"疗伤术"],[3,"次级复原术"],[5,"群体治愈真言"],[5,"回生术"],[7,"生命灵光"],[7,"防死结界"],[9,"高等复原术"],[9,"群体疗伤术"]],"牧师::光明领域":[[3,"燃烧之手"],[3,"妖火"],[3,"灼热射线"],[3,"识破隐形"],[5,"昼明术"],[5,"火球术"],[7,"秘法眼"],[7,"火墙术"],[9,"焰击术"],[9,"探知术"]],"牧师::诡术领域":[[3,"魅惑人类"],[3,"易容术"],[3,"隐形术"],[3,"行动无踪"],[5,"催眠图纹"],[5,"回避侦测"],[7,"困惑术"],[7,"任意门"],[9,"支配类人"],[9,"篡改记忆"]],"牧师::战争领域":[[3,"曳光弹"],[3,"虔诚护盾"],[3,"魔化武器"],[3,"灵体武器"],[5,"十字军披风"],[5,"精魂守卫"],[7,"火焰护盾"],[7,"行动自如"],[9,"怪物定身术"],[9,"钢风斩"]],"牧师::暮光领域（TCE）":[[3,"妖火"],[3,"睡眠术"],[3,"月华之光"],[3,"识破隐形"],[5,"活力灵光"],[5,"李欧蒙小屋"],[7,"生命灵光"],[7,"高等隐形术"],[9,"原力法阵"],[9,"假象术"]],"牧师::和平领域（TCE）":[[3,"英雄气概"],[3,"庇护术"],[3,"支援术"],[3,"守护之链"],[5,"希望信标"],[5,"短讯术"],[7,"净化灵光"],[7,"欧提路克弹力法球"],[9,"高等复原术"],[9,"拉瑞心灵联结"]],"牧师::坟墓领域（XGE）":[[3,"灾祸术"],[3,"颤栗之触"],[3,"侦测善恶"],[3,"遗体防腐"],[3,"衰弱射线"],[5,"回生术"],[5,"汲血之触"],[7,"枯萎术"],[7,"驱逐善恶"],[9,"怪物定身术"],[9,"死者复活"]],"牧师::锻造领域（XGE）":[[3,"鉴定术"],[3,"炽焰斩"],[3,"灼热金属"],[3,"魔化武器"],[5,"元素武器"],[5,"防护能量"],[7,"鬼斧神工"],[7,"火墙术"],[9,"活化物件"],[9,"造物术"]],"牧师::秩序领域（TCE）":[[3,"命令术"],[3,"英雄气概"],[3,"人类定身术"],[3,"诚实之域"],[5,"群体治愈真言"],[5,"缓慢术"],[7,"强迫术"],[7,"生物定位术"],[9,"通神术"],[9,"支配类人"]],"牧师::奥秘领域（SCAG）":[[3,"侦测魔法"],[3,"魔法飞弹"],[3,"魔化武器"],[3,"涅斯图魔法灵光"],[5,"法术反制"],[5,"解除魔法"],[7,"秘法眼"],[7,"李欧蒙秘藏箱"],[9,"毕格比之手"],[9,"传送法阵"]],"牧师::知识领域（PHB）":[[3,"心灵尖刺"],[3,"命令术"],[3,"通晓语言"],[3,"侦测魔法"],[3,"鉴定术"],[3,"侦测思想"],[5,"解除魔法"],[5,"回避侦测"],[5,"巧言术"],[7,"秘法眼"],[7,"放逐术"],[7,"困惑术"],[9,"通晓传奇"],[9,"探知术"],[9,"突触静止"]],"牧师::血之领域（TDCSR）":[[3,"虚假生命"],[3,"睡眠术"],[3,"人类定身术"],[3,"衰弱射线"],[5,"加速"],[5,"缓慢术"],[7,"枯萎术"],[7,"石肤术"],[9,"支配类人"],[9,"怪物定身术"]],"牧师::月之领域（TDCSR）":[[3,"妖火"],[3,"无声幻影"],[3,"隐形术"],[3,"月华之光"],[5,"催眠图纹"],[5,"高级幻影"],[7,"高等隐形术"],[7,"幻景"],[9,"托梦术"],[9,"穿墙术"]],"牧师::野心领域（阿芒凯）":[[3,"灾祸术"],[3,"易容术"],[3,"镜像术"],[3,"衰弱射线"],[5,"降咒"],[5,"汲血之触"],[7,"防死结界"],[7,"任意门"],[9,"支配类人"],[9,"篡改记忆"]],"牧师::团结领域（阿芒凯）":[[3,"祝福术"],[3,"曳光弹"],[3,"支援术"],[3,"守护之链"],[5,"希望信标"],[5,"十字军披风"],[7,"生命灵光"],[7,"信仰守卫"],[9,"原力法阵"],[9,"群体疗伤术"]],"牧师::力量领域（阿芒凯）":[[3,"神恩"],[3,"虔诚护盾"],[3,"强化属性"],[3,"防护毒素"],[5,"加速"],[5,"防护能量"],[7,"支配野兽"],[7,"石肤术"],[9,"湮灭波"],[9,"疫病虫群"]],"牧师::狂热领域（阿芒凯）":[[3,"炽焰斩"],[3,"雷鸣打击"],[3,"魔化武器"],[3,"粉碎音波"],[5,"加速"],[5,"火球术"],[7,"火焰护盾"],[7,"行动自如"],[9,"湮灭波"],[9,"焰击术"]],"牧师::社群领域（Humblewood）":[[3,"祝福术"],[3,"神莓术"],[3,"支援术"],[3,"英雄气概"],[5,"希望信标"],[5,"精魂守卫"],[7,"放逐术"],[7,"魔邓肯忠犬"],[9,"群体疗伤术"],[9,"拉瑞心灵联结"]],"牧师::瘟疫领域（腐朽神职）":[[3,"侦测毒性和疾病"],[3,"致病射线"],[3,"衰弱射线"],[3,"防护毒素"],[5,"臭云术"],[5,"汲血之触"],[7,"枯萎术"],[7,"巨虫术"],[9,"疫病术"],[9,"疫病虫群"]],"牧师::丰收领域（Crooked Moon）":[[3,"神莓术"],[3,"次级复原术"]],"牧师::暮光领域":[[3,"妖火"],[3,"睡眠术"],[3,"月华之光"],[3,"识破隐形"],[5,"活力灵光"],[5,"李欧蒙小屋"],[7,"生命灵光"],[7,"高等隐形术"],[9,"原力法阵"],[9,"假象术"]],"牧师::和平领域":[[3,"英雄气概"],[3,"庇护术"],[3,"支援术"],[3,"守护之链"],[5,"希望信标"],[5,"短讯术"],[7,"净化灵光"],[7,"欧提路克弹力法球"],[9,"高等复原术"],[9,"拉瑞心灵联结"]],"牧师::坟墓领域":[[3,"灾祸术"],[3,"颤栗之触"],[3,"侦测善恶"],[3,"遗体防腐"],[3,"衰弱射线"],[5,"回生术"],[5,"汲血之触"],[7,"枯萎术"],[7,"驱逐善恶"],[9,"怪物定身术"],[9,"死者复活"]],"牧师::锻造领域":[[3,"鉴定术"],[3,"炽焰斩"],[3,"灼热金属"],[3,"魔化武器"],[5,"元素武器"],[5,"防护能量"],[7,"鬼斧神工"],[7,"火墙术"],[9,"活化物件"],[9,"造物术"]],"牧师::秩序领域":[[3,"命令术"],[3,"英雄气概"],[3,"人类定身术"],[3,"诚实之域"],[5,"群体治愈真言"],[5,"缓慢术"],[7,"强迫术"],[7,"生物定位术"],[9,"通神术"],[9,"支配类人"]],"牧师::奥秘领域":[[3,"侦测魔法"],[3,"魔法飞弹"],[3,"魔化武器"],[3,"涅斯图魔法灵光"],[5,"法术反制"],[5,"解除魔法"],[7,"秘法眼"],[7,"李欧蒙秘藏箱"],[9,"毕格比之手"],[9,"传送法阵"]],"牧师::知识领域":[[3,"心灵尖刺"],[3,"命令术"],[3,"通晓语言"],[3,"侦测魔法"],[3,"鉴定术"],[3,"侦测思想"],[5,"解除魔法"],[5,"回避侦测"],[5,"巧言术"],[7,"秘法眼"],[7,"放逐术"],[7,"困惑术"],[9,"通晓传奇"],[9,"探知术"],[9,"突触静止"]],"牧师::血之领域":[[3,"虚假生命"],[3,"睡眠术"],[3,"人类定身术"],[3,"衰弱射线"],[5,"加速"],[5,"缓慢术"],[7,"枯萎术"],[7,"石肤术"],[9,"支配类人"],[9,"怪物定身术"]],"牧师::月之领域":[[3,"妖火"],[3,"无声幻影"],[3,"隐形术"],[3,"月华之光"],[5,"催眠图纹"],[5,"高级幻影"],[7,"高等隐形术"],[7,"幻景"],[9,"托梦术"],[9,"穿墙术"]],"牧师::野心领域":[[3,"灾祸术"],[3,"易容术"],[3,"镜像术"],[3,"衰弱射线"],[5,"降咒"],[5,"汲血之触"],[7,"防死结界"],[7,"任意门"],[9,"支配类人"],[9,"篡改记忆"]],"牧师::团结领域":[[3,"祝福术"],[3,"曳光弹"],[3,"支援术"],[3,"守护之链"],[5,"希望信标"],[5,"十字军披风"],[7,"生命灵光"],[7,"信仰守卫"],[9,"原力法阵"],[9,"群体疗伤术"]],"牧师::力量领域":[[3,"神恩"],[3,"虔诚护盾"],[3,"强化属性"],[3,"防护毒素"],[5,"加速"],[5,"防护能量"],[7,"支配野兽"],[7,"石肤术"],[9,"湮灭波"],[9,"疫病虫群"]],"牧师::狂热领域":[[3,"炽焰斩"],[3,"雷鸣打击"],[3,"魔化武器"],[3,"粉碎音波"],[5,"加速"],[5,"火球术"],[7,"火焰护盾"],[7,"行动自如"],[9,"湮灭波"],[9,"焰击术"]],"牧师::社群领域":[[3,"祝福术"],[3,"神莓术"],[3,"支援术"],[3,"英雄气概"],[5,"希望信标"],[5,"精魂守卫"],[7,"放逐术"],[7,"魔邓肯忠犬"],[9,"群体疗伤术"],[9,"拉瑞心灵联结"]],"牧师::瘟疫领域":[[3,"侦测毒性和疾病"],[3,"致病射线"],[3,"衰弱射线"],[3,"防护毒素"],[5,"臭云术"],[5,"汲血之触"],[7,"枯萎术"],[7,"巨虫术"],[9,"疫病术"],[9,"疫病虫群"]],"牧师::丰收领域":[[3,"神莓术"],[3,"次级复原术"]],"游侠::幽域追猎者":[[3,"易容术"],[5,"魔绳术"],[9,"恐惧术"],[13,"高等隐形术"],[17,"伪装术"]],"游侠::妖精漫游者（TCE）":[[3,"魅惑人类"],[5,"迷踪步"],[9,"妖精召唤术"],[13,"任意门"],[17,"假象术"]],"游侠::群聚守护者（TCE）":[[3,"妖火"],[5,"蛛网术"],[9,"气化形体"],[13,"秘法眼"],[17,"疫病虫群"]],"游侠::视界行者（XGE）":[[3,"防护善恶"],[5,"迷踪步"],[9,"加速"],[13,"放逐术"],[17,"传送法阵"]],"游侠::怪物杀手（XGE）":[[3,"防护善恶"],[5,"诚实之域"],[9,"防护法阵"],[13,"放逐术"],[17,"怪物定身术"]],"游侠::凛冬行者（费伦英雄 2025）":[[3,"冰刃术"],[5,"人类定身术"],[9,"移除诅咒"],[13,"冰风暴"],[17,"寒冰锥"]],"游侠::空骸守望者（鸦阁 2026）":[[3,"激愤斩"],[5,"荆棘丛生"],[9,"魅影驹"],[13,"幻景"],[17,"启蒙术"]],"游侠::噩兆先驱（Crooked Moon）":[[3,"灾祸术"],[5,"人类定身术"],[9,"恐惧术"],[13,"绝望侵袭"],[17,"托梦术"]],"游侠::妖精漫游者":[[3,"魅惑人类"],[5,"迷踪步"],[9,"妖精召唤术"],[13,"任意门"],[17,"假象术"]],"游侠::群聚守护者":[[3,"妖火"],[5,"蛛网术"],[9,"气化形体"],[13,"秘法眼"],[17,"疫病虫群"]],"游侠::视界行者":[[3,"防护善恶"],[5,"迷踪步"],[9,"加速"],[13,"放逐术"],[17,"传送法阵"]],"游侠::怪物杀手":[[3,"防护善恶"],[5,"诚实之域"],[9,"防护法阵"],[13,"放逐术"],[17,"怪物定身术"]],"游侠::凛冬行者":[[3,"冰刃术"],[5,"人类定身术"],[9,"移除诅咒"],[13,"冰风暴"],[17,"寒冰锥"]],"游侠::空骸守望者":[[3,"激愤斩"],[5,"荆棘丛生"],[9,"魅影驹"],[13,"幻景"],[17,"启蒙术"]],"游侠::噩兆先驱":[[3,"灾祸术"],[5,"人类定身术"],[9,"恐惧术"],[13,"绝望侵袭"],[17,"托梦术"]],"术士::龙族血脉":[[3,"繁彩球"],[3,"命令术"],[3,"龙息术"],[3,"变身术"],[5,"恐惧术"],[5,"飞行术"],[7,"秘法眼"],[7,"魅惑怪物"],[9,"通晓传奇"],[9,"龙类召唤术"]],"术士::畸变心智（TCE）":[[3,"心灵鞭挞"],[3,"哈达之臂"],[3,"不谐低语"],[3,"安定心神"],[3,"侦测思想"],[5,"哈达之饥渴"],[5,"短讯术"],[7,"艾伐黑触手"],[7,"异怪召唤术"],[9,"拉瑞心灵联结"],[9,"心灵遥控"]],"术士::发条灵魂（TCE）":[[3,"防护善恶"],[3,"警报术"],[3,"次级复原术"],[3,"支援术"],[5,"解除魔法"],[5,"防护能量"],[7,"行动自如"],[7,"构装召唤术"],[9,"高等复原术"],[9,"力场墙"]],"术士::暗影魔法（XGE）":[[3,"灾祸术"],[3,"黑暗术"],[3,"致伤术"],[3,"行动无踪"],[5,"哈达之饥渴"],[5,"亡灵召唤术"],[7,"高等隐形术"],[7,"魅影杀手"],[9,"疫病术"],[9,"造物术"]],"术士::符文之子（TDCSR）":[[3,"大步奔行"],[3,"防护善恶"],[3,"次级复原术"],[3,"防护毒素"],[5,"守卫刻文"],[5,"防护法阵"],[7,"防死结界"],[7,"行动自如"],[9,"高等复原术"],[9,"心灵遥控"]],"术士::咒火术法（费伦英雄 2025）":[[3,"疗伤术"],[3,"曳光弹"],[3,"次级复原术"],[3,"灼热射线"],[5,"活力灵光"],[5,"解除魔法"],[7,"火焰护盾"],[7,"火墙术"],[9,"高等复原术"],[9,"焰击术"]],"术士::污化术士（UA 2025）":[[3,"致伤术"],[3,"致病射线"],[3,"衰弱射线"],[5,"降咒"],[5,"汲血之触"],[7,"枯萎术"],[7,"幻景"],[9,"防活物护罩"],[9,"疫病术"],[3,"目盲术/耳聋术"]],"术士::先祖术法（UA 2025）":[[3,"神导术"],[3,"抵抗术"],[3,"命令术"],[3,"防护善恶"],[3,"物件定位术"],[3,"灵体武器"],[5,"防护法阵"],[5,"精魂守卫"],[7,"预言术"],[7,"生物定位术"],[9,"通晓传奇"],[9,"悠兰德王者威仪"]],"术士::畸变心智":[[3,"心灵鞭挞"],[3,"哈达之臂"],[3,"不谐低语"],[3,"安定心神"],[3,"侦测思想"],[5,"哈达之饥渴"],[5,"短讯术"],[7,"艾伐黑触手"],[7,"异怪召唤术"],[9,"拉瑞心灵联结"],[9,"心灵遥控"]],"术士::发条灵魂":[[3,"防护善恶"],[3,"警报术"],[3,"次级复原术"],[3,"支援术"],[5,"解除魔法"],[5,"防护能量"],[7,"行动自如"],[7,"构装召唤术"],[9,"高等复原术"],[9,"力场墙"]],"术士::暗影魔法":[[3,"灾祸术"],[3,"黑暗术"],[3,"致伤术"],[3,"行动无踪"],[5,"哈达之饥渴"],[5,"亡灵召唤术"],[7,"高等隐形术"],[7,"魅影杀手"],[9,"疫病术"],[9,"造物术"]],"术士::符文之子":[[3,"大步奔行"],[3,"防护善恶"],[3,"次级复原术"],[3,"防护毒素"],[5,"守卫刻文"],[5,"防护法阵"],[7,"防死结界"],[7,"行动自如"],[9,"高等复原术"],[9,"心灵遥控"]],"术士::咒火术法":[[3,"疗伤术"],[3,"曳光弹"],[3,"次级复原术"],[3,"灼热射线"],[5,"活力灵光"],[5,"解除魔法"],[7,"火焰护盾"],[7,"火墙术"],[9,"高等复原术"],[9,"焰击术"]],"术士::污化术士":[[3,"致伤术"],[3,"致病射线"],[3,"衰弱射线"],[5,"降咒"],[5,"汲血之触"],[7,"枯萎术"],[7,"幻景"],[9,"防活物护罩"],[9,"疫病术"],[3,"目盲术/耳聋术"]],"术士::先祖术法":[[3,"神导术"],[3,"抵抗术"],[3,"命令术"],[3,"防护善恶"],[3,"物件定位术"],[3,"灵体武器"],[5,"防护法阵"],[5,"精魂守卫"],[7,"预言术"],[7,"生物定位术"],[9,"通晓传奇"],[9,"悠兰德王者威仪"]],"德鲁伊::月亮结社":[[3,"点点星芒"],[3,"疗伤术"],[3,"月华之光"],[5,"咒唤兽群"],[7,"月光涌泉"],[9,"群体疗伤术"]],"德鲁伊::孢子结社":[[3,"遗体防腐"],[5,"操纵死尸"],[5,"气化形体"],[7,"枯萎术"],[7,"困惑术"],[9,"死云术"],[9,"疫病术"],[3,"目盲术/耳聋术"]],"德鲁伊::野火结社（TCE）":[[3,"燃烧之手"],[3,"疗伤术"],[3,"炽焰法球"],[3,"灼热射线"],[5,"植物滋长"],[5,"回生术"],[7,"生命灵光"],[7,"火焰护盾"],[9,"焰击术"],[9,"群体疗伤术"]],"德鲁伊::海洋结社（PHB 2024）":[[3,"冷冻射线"],[3,"云雾术"],[3,"雷鸣波"],[3,"造风术"],[3,"粉碎音波"],[5,"闪电束"],[5,"水下呼吸"],[7,"操控水体"],[7,"冰风暴"],[9,"咒唤元素"],[9,"怪物定身术"]],"德鲁伊::护存结社（UA 2025）":[[3,"祝福术"],[3,"次级复原术"],[3,"防护毒素"],[3,"庇护术"],[5,"希望信标"],[5,"植物滋长"],[7,"生命灵光"],[7,"防死结界"],[9,"高等复原术"],[9,"圣居"]],"德鲁伊::柳条结社（Crooked Moon）":[[3,"灾祸术"],[3,"祝福术"],[3,"夏日之风"],[3,"诚实之域"],[5,"降咒"],[5,"李欧蒙小屋"],[7,"防死结界"],[7,"牧人圣所"],[9,"怪物定身术"],[9,"幸运符"]],"德鲁伊::泰坦结社（巨化惩戒）":[[3,"疗伤术"],[3,"大步奔行"],[3,"奇术"],[5,"恐惧术"],[7,"石肤术"],[9,"湮灭波"]],"德鲁伊::旧途结社（Crooked Moon）":[[3,"橡棍术"],[3,"先祖授慧"],[3,"虔诚护盾"],[3,"树肤术"],[3,"荆棘丛生"],[5,"防护法阵"],[5,"植物滋长"],[7,"行动自如"],[7,"魔邓肯私人密室"],[9,"启蒙术"],[9,"树跃术"]],"德鲁伊::野火结社":[[3,"燃烧之手"],[3,"疗伤术"],[3,"炽焰法球"],[3,"灼热射线"],[5,"植物滋长"],[5,"回生术"],[7,"生命灵光"],[7,"火焰护盾"],[9,"焰击术"],[9,"群体疗伤术"]],"德鲁伊::海洋结社":[[3,"冷冻射线"],[3,"云雾术"],[3,"雷鸣波"],[3,"造风术"],[3,"粉碎音波"],[5,"闪电束"],[5,"水下呼吸"],[7,"操控水体"],[7,"冰风暴"],[9,"咒唤元素"],[9,"怪物定身术"]],"德鲁伊::护存结社":[[3,"祝福术"],[3,"次级复原术"],[3,"防护毒素"],[3,"庇护术"],[5,"希望信标"],[5,"植物滋长"],[7,"生命灵光"],[7,"防死结界"],[9,"高等复原术"],[9,"圣居"]],"德鲁伊::柳条结社":[[3,"灾祸术"],[3,"祝福术"],[3,"夏日之风"],[3,"诚实之域"],[5,"降咒"],[5,"李欧蒙小屋"],[7,"防死结界"],[7,"牧人圣所"],[9,"怪物定身术"],[9,"幸运符"]],"德鲁伊::泰坦结社":[[3,"疗伤术"],[3,"大步奔行"],[3,"奇术"],[5,"恐惧术"],[7,"石肤术"],[9,"湮灭波"]],"德鲁伊::旧途结社":[[3,"橡棍术"],[3,"先祖授慧"],[3,"虔诚护盾"],[3,"树肤术"],[3,"荆棘丛生"],[5,"防护法阵"],[5,"植物滋长"],[7,"行动自如"],[7,"魔邓肯私人密室"],[9,"启蒙术"],[9,"树跃术"]],"奇械师::炼金师":[[3,"治愈真言"],[3,"致病射线"],[5,"炽焰法球"],[5,"马友夫酸液箭"],[9,"气化形体"],[9,"群体治愈真言"],[13,"防死结界"],[13,"浓酸球"],[17,"死云术"],[17,"死者复活"]],"奇械师::装甲师":[[3,"魔法飞弹"],[3,"雷鸣波"],[5,"镜像术"],[5,"粉碎音波"],[9,"催眠图纹"],[9,"闪电束"],[13,"火焰护盾"],[13,"高等隐形术"],[17,"穿墙术"],[17,"力场墙"]],"奇械师::魔炮师":[[3,"护盾术"],[3,"雷鸣波"],[5,"灼热射线"],[5,"粉碎音波"],[9,"火球术"],[9,"风墙术"],[13,"冰风暴"],[13,"火墙术"],[17,"寒冰锥"],[17,"力场墙"]],"奇械师::战地匠师":[[3,"英雄气概"],[3,"护盾术"],[5,"闪耀斩"],[5,"守护之链"],[9,"活力灵光"],[9,"箭如雨下"],[13,"净化灵光"],[13,"火焰护盾"],[17,"放逐斩"],[17,"群体疗伤术"]],"奇械师::制图师（UA 2025 拓展）":[[3,"妖火"],[3,"曳光弹"],[3,"治愈真言"],[5,"物件定位术"],[5,"心灵尖刺"],[9,"召雷术"],[9,"鹰眼术"],[13,"放逐术"],[13,"生物定位术"],[17,"探知术"],[17,"传送法阵"]],"奇械师::复苏师（鸦阁 2026）":[[3,"虚假生命"],[3,"维生术"],[3,"巫术箭"],[5,"强化属性"],[9,"操纵死尸"],[9,"闪电束"],[13,"枯萎术"],[13,"防死结界"],[17,"防活物护罩"],[17,"死者复活"],[5,"目盲术/耳聋术"]],"奇械师::制图师":[[3,"妖火"],[3,"曳光弹"],[3,"治愈真言"],[5,"物件定位术"],[5,"心灵尖刺"],[9,"召雷术"],[9,"鹰眼术"],[13,"放逐术"],[13,"生物定位术"],[17,"探知术"],[17,"传送法阵"]],"奇械师::复苏师":[[3,"虚假生命"],[3,"维生术"],[3,"巫术箭"],[5,"强化属性"],[9,"操纵死尸"],[9,"闪电束"],[13,"枯萎术"],[13,"防死结界"],[17,"防活物护罩"],[17,"死者复活"],[5,"目盲术/耳聋术"]],"灵能师::变形师（UA 2025）":[[3,"疗伤术"],[3,"致伤术"],[3,"次级复原术"],[3,"变身术"],[5,"活力灵光"],[5,"加速"],[7,"变形术"],[7,"石肤术"],[9,"疫病术"],[9,"群体疗伤术"]],"灵能师::空间扭曲师（UA 2025）":[[3,"脚底抹油"],[3,"羽落术"],[3,"迷踪步"],[3,"粉碎音波"],[5,"闪现术"],[5,"加速"],[7,"放逐术"],[7,"任意门"],[9,"钢风斩"],[9,"传送法阵"]],"灵能师::念动师（UA 2025）":[[3,"护盾术"],[3,"雷鸣波"],[3,"匕首之云"],[3,"浮空术"],[5,"缓慢术"],[5,"念力碾压"],[7,"欧提路克弹力法球"],[7,"塑石术"],[9,"心灵遥控"],[9,"力场墙"]],"灵能师::心灵感应师（UA 2025）":[[3,"灾祸术"],[3,"命令术"],[3,"侦测思想"],[3,"心灵尖刺"],[5,"法术反制"],[5,"缓慢术"],[7,"强迫术"],[7,"困惑术"],[9,"篡改记忆"],[9,"悠兰德王者威仪"]],"灵能师::变形师":[[3,"疗伤术"],[3,"致伤术"],[3,"次级复原术"],[3,"变身术"],[5,"活力灵光"],[5,"加速"],[7,"变形术"],[7,"石肤术"],[9,"疫病术"],[9,"群体疗伤术"]],"灵能师::空间扭曲师":[[3,"脚底抹油"],[3,"羽落术"],[3,"迷踪步"],[3,"粉碎音波"],[5,"闪现术"],[5,"加速"],[7,"放逐术"],[7,"任意门"],[9,"钢风斩"],[9,"传送法阵"]],"灵能师::念动师":[[3,"护盾术"],[3,"雷鸣波"],[3,"匕首之云"],[3,"浮空术"],[5,"缓慢术"],[5,"念力碾压"],[7,"欧提路克弹力法球"],[7,"塑石术"],[9,"心灵遥控"],[9,"力场墙"]],"灵能师::心灵感应师":[[3,"灾祸术"],[3,"命令术"],[3,"侦测思想"],[3,"心灵尖刺"],[5,"法术反制"],[5,"缓慢术"],[7,"强迫术"],[7,"困惑术"],[9,"篡改记忆"],[9,"悠兰德王者威仪"]],"邪术师::崇高猫猫庭":[[3,"猫之跃动"],[3,"化兽为友"],[3,"羽落术"],[3,"动物交谈"],[3,"猫之优雅"],[3,"迷踪步"],[5,"加速"],[5,"幻影之豹"],[7,"行动自如"],[7,"任意门"],[9,"猫猫大混乱"],[9,"心灵遥控"]],"邪术师::灯笼宗主":[[3,"妖火"],[3,"鉴定术"],[3,"物件定位术"],[3,"魔力吞噬"],[5,"昼明术"],[5,"回避侦测"],[7,"信仰守卫"],[7,"生物定位术"],[9,"灵之列车站"],[9,"谭冈的盛宴之火"]],"邪术师::灯笼宗主（5E）":[[3,"妖火"],[3,"鉴定术"],[3,"物件定位术"],[3,"魔力吞噬"],[5,"昼明术"],[5,"回避侦测"],[7,"信仰守卫"],[7,"生物定位术"],[9,"灵之列车站"],[9,"谭冈的盛宴之火"]],"邪术师::悲伤之母":[[3,"侦测毒性和疾病"],[3,"致伤术"],[3,"衰弱射线"],[3,"沉默术"],[5,"臭云术"],[5,"汲血之触"],[7,"高等隐形术"],[7,"魅影杀手"],[9,"死云术"],[9,"疫病术"]],"邪术师::悲伤之母（5E）":[[3,"侦测毒性和疾病"],[3,"致伤术"],[3,"衰弱射线"],[3,"沉默术"],[5,"臭云术"],[5,"汲血之触"],[7,"高等隐形术"],[7,"魅影杀手"],[9,"死云术"],[9,"疫病术"]],"邪术师::猎食者（5E）":[[3,"猎人印记"],[3,"跳跃术"],[3,"变身术"],[3,"伏击猎物"],[5,"闪现术"],[5,"缓慢术"],[7,"支配野兽"],[7,"行动自如"],[9,"疫病术"],[9,"假象术"]],"邪术师::猎食者":[[3,"猎人印记"],[3,"跳跃术"],[3,"变身术"],[3,"伏击猎物"],[5,"闪现术"],[5,"缓慢术"],[7,"支配野兽"],[7,"行动自如"],[9,"疫病术"],[9,"假象术"]],"圣武士::守护之誓":[[3,"警报术"],[3,"虔诚护盾"],[5,"次级复原术"],[5,"守护之链"],[9,"希望信标"],[9,"防护能量"],[13,"防死结界"],[13,"信仰守卫"],[17,"高等复原术"],[17,"死者复活"]],"圣武士::川流之誓（5E）":[[3,"祝福术"],[3,"潮覆武器"],[5,"寻获坐骑"],[5,"次级复原术"],[9,"水下呼吸"],[9,"水上行走"],[13,"行动自如"],[13,"操控水体"],[17,"群体疗伤术"],[17,"潜渡术"]],"圣武士::川流之誓":[[3,"祝福术"],[3,"潮覆武器"],[5,"寻获坐骑"],[5,"次级复原术"],[9,"水下呼吸"],[9,"水上行走"],[13,"行动自如"],[13,"操控水体"],[17,"群体疗伤术"],[17,"潜渡术"]],"牧师::天启领域":[[3,"炼狱叱喝"],[3,"雷鸣波"],[3,"黑暗术"],[3,"魅影之力"],[5,"末日"],[5,"恐惧术"],[7,"枯萎术"],[7,"冰风暴"],[9,"防活物护罩"],[9,"疫病虫群"]],"牧师::宴饮领域（5E）":[[3,"神莓术"],[3,"净化饮食"],[3,"灼热金属"],[3,"防护毒素"],[5,"创造食粮"],[5,"臭云术"],[7,"枯萎术"],[7,"操控水体"],[9,"死云术"],[9,"疫病术"]],"牧师::宴饮领域":[[3,"神莓术"],[3,"净化饮食"],[3,"灼热金属"],[3,"防护毒素"],[5,"创造食粮"],[5,"臭云术"],[7,"枯萎术"],[7,"操控水体"],[9,"死云术"],[9,"疫病术"]],"牧师::监管领域":[[3,"命令术"],[3,"猎人印记"],[3,"安定心神"],[3,"守护之链"],[5,"希望信标"],[5,"精魂守卫"],[7,"防死结界"],[7,"信仰守卫"],[9,"圣居"],[9,"拉瑞心灵联结"]],"牧师::监管领域（5E）":[[3,"命令术"],[3,"猎人印记"],[3,"安定心神"],[3,"守护之链"],[5,"希望信标"],[5,"精魂守卫"],[7,"防死结界"],[7,"信仰守卫"],[9,"圣居"],[9,"拉瑞心灵联结"]],"牧师::黑夜领域":[[3,"睡眠术"],[3,"黄昏之纱"],[3,"黑暗术"],[3,"月华之光"],[5,"回避侦测"],[5,"暮光法球"],[7,"预言术"],[7,"恒星之躯"],[9,"托梦术"],[9,"伪装术"]],"牧师::黑夜领域（5E）":[[3,"睡眠术"],[3,"黄昏之纱"],[3,"黑暗术"],[3,"月华之光"],[5,"回避侦测"],[5,"暮光法球"],[7,"预言术"],[7,"恒星之躯"],[9,"托梦术"],[9,"伪装术"]],"牧师::审判领域（5E）":[[3,"侦测魔法"],[3,"鉴定术"],[3,"识破隐形"],[3,"沉默术"],[5,"解除魔法"],[5,"移除诅咒"],[7,"秘法眼"],[7,"生物定位术"],[9,"造物术"],[9,"圣居"]],"牧师::审判领域":[[3,"侦测魔法"],[3,"鉴定术"],[3,"识破隐形"],[3,"沉默术"],[5,"解除魔法"],[5,"移除诅咒"],[7,"秘法眼"],[7,"生物定位术"],[9,"造物术"],[9,"圣居"]],"游侠::荒径守护者":[[3,"神莓术"],[5,"行动无踪"],[9,"精魂守卫"],[13,"信仰守卫"],[17,"群体疗伤术"]],"游侠::天鹏旅人（5E）":[[3,"羽落术"],[5,"造风术"],[9,"闪电束"],[13,"冰风暴"],[17,"通晓传奇"]],"游侠::天鹏旅人":[[3,"羽落术"],[5,"造风术"],[9,"闪电束"],[13,"冰风暴"],[17,"通晓传奇"]],"术士::饥欲之暗":[[3,"惑影术"],[3,"黑潮"],[3,"暗影触须"],[3,"黑暗术"],[5,"恐惧术"],[5,"幽暗迸发"],[7,"艾伐黑触手"],[7,"高等隐形术"],[9,"假象术"],[9,"暗影召唤术"]],"德鲁伊::共生结社":[[3,"神导术"],[3,"树肤术"],[3,"纠缠术"],[5,"植物滋长"],[7,"幻景"],[9,"树跃术"]],"德鲁伊::暗影结社（5E）":[[3,"灾祸术"],[3,"虚假生命"],[3,"黑暗术"],[3,"黑暗视觉"],[5,"闪现术"],[5,"恐惧术"],[7,"艾伐黑触手"],[7,"高等隐形术"],[9,"寒冰锥"],[9,"托梦术"]],"德鲁伊::暗影结社":[[3,"灾祸术"],[3,"虚假生命"],[3,"黑暗术"],[3,"黑暗视觉"],[5,"闪现术"],[5,"恐惧术"],[7,"艾伐黑触手"],[7,"高等隐形术"],[9,"寒冰锥"],[9,"托梦术"]],"术士::月之术法（DSDQ）":[[3,"护盾术"],[3,"次级复原术"],[3,"致病射线"],[3,"目盲术/耳聋术"],[3,"七彩喷射"],[3,"变身术"],[5,"解除魔法"],[5,"汲血之触"],[5,"魅影驹"],[7,"防死结界"],[7,"困惑术"],[7,"幻景"],[9,"拉瑞心灵联结"],[9,"怪物定身术"],[9,"假象术"]],"术士::月之术法":[[3,"护盾术"],[3,"次级复原术"],[3,"致病射线"],[3,"目盲术/耳聋术"],[3,"七彩喷射"],[3,"变身术"],[5,"解除魔法"],[5,"汲血之触"],[5,"魅影驹"],[7,"防死结界"],[7,"困惑术"],[7,"幻景"],[9,"拉瑞心灵联结"],[9,"怪物定身术"],[9,"假象术"]],"武僧::四象宗":[[3,"四象法门"]],"邪术师::咒剑宗主（XGE）":[[3,"脆弱诅咒"],[3,"护盾术"],[3,"激愤斩"],[3,"复苏秘法"],[5,"箭如雨下"],[5,"降咒"],[7,"行动自如"],[7,"惊惧斩"],[9,"活化物件"],[9,"钢风斩"]],"邪术师::咒剑宗主":[[3,"脆弱诅咒"],[3,"护盾术"],[3,"激愤斩"],[3,"复苏秘法"],[5,"箭如雨下"],[5,"降咒"],[7,"行动自如"],[7,"惊惧斩"],[9,"活化物件"],[9,"钢风斩"]],"牧师::暗影领域（D&D×WoW 2026）":[[3,"灾祸术"],[3,"虚假生命"],[3,"目盲术/耳聋术"],[3,"黑暗术"],[5,"闪烁术"],[5,"恐惧术"],[7,"艾伐黑触手"],[7,"高等隐形术"],[9,"寒冰锥"],[9,"托梦术"]],"牧师::暗影领域":[[3,"灾祸术"],[3,"虚假生命"],[3,"目盲术/耳聋术"],[3,"黑暗术"],[5,"闪烁术"],[5,"恐惧术"],[7,"艾伐黑触手"],[7,"高等隐形术"],[9,"寒冰锥"],[9,"托梦术"]]})[c22GrowthGrantKey]||[];const c22GrowthExtra=c22GrowthGrantKey==="邪术师::原初宗主（元素混沌）"?({"气":[[3,"羽落术"],[3,"粉碎音波"],[5,"飞行术"],[7,"行动自如"],[9,"钢风斩"]],"土":[[3,"纠缠术"],[3,"敲击术"],[5,"植物滋长"],[7,"浓酸球"],[9,"石墙术"]],"火":[[3,"燃烧之手"],[3,"灼热金属"],[5,"火球术"],[7,"火墙术"],[9,"焰击术"]],"水":[[3,"变身术"],[3,"冰刃术"],[5,"水上行走"],[7,"操控水体"],[9,"寒冰锥"]]})[c22ChosenElement]||[]:[];const careerFree=[...new Set([...careerAdded,...c22GrowthExtra].filter(([gate])=>level>=gate).map(([,spell])=>spell))];if(name==='死灵领主'&&level>=5)careerFree.push('操纵死尸');if(name==='法师'&&subShort==='贤者'&&level>=3)careerFree.push('瓦解术',...(level>=10?['造物术','鬼斧神工']:[]));
   const extraClasses = subProg?.extraSpellClasses ?? [];
   const extraSpellMinLevel = subProg?.extraSpellMinLevel ?? 1;
   const extraSpellMaxLevel = subProg?.extraSpellMaxSpellLevel ?? 6;
   const available = [];
   const learnedMetamagic = unique(actor.已掌握法术与特性.filter(metamagicSpellName).map(name => name.split('（')[0])).length;
-  const metamagicSlots = name === '术士' && level >= sorcererMetamagicLevel ? Math.max(0,(level >= 10 ? 4 : 2) - learnedMetamagic) : 0;
+  const metamagicSlots = name === '术士' && level >= sorcererMetamagicLevel ? Math.max(0,(level >= 17 ? 6 : level >= 10 ? 4 : 2) - learnedMetamagic) : 0;
   for (const source of rules.spellsAndFeatures) {
     const variantManeuver=bg3WowPartyManeuver(source);
     if(variantManeuver&&(!bg3WowPartyManeuverGrant(level)||name!=='战士'||!bg3WowPartyFighter({...actor,职业等级:{...actor.职业等级,战士:{等级:level,子职:activeSubclass||current?.子职}}})))continue;
@@ -23422,8 +24353,9 @@ function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
       const cap=level>=14?3:level>=7?2:1;
       if(name!=='血猎手'||actor.已掌握法术与特性.filter(x=>/^(烈焰|冻结|风暴|死亡|神谕|轰鸣)血仪$/u.test(x)).length>=cap)continue;
     }
-    if(item.rc1ArchitectFree)continue; // Fixed special charge; not a normal choice.
+    if(careerFree.includes(item.name))continue;if(item.rc1ArchitectFree)continue; // Fixed special charge; not a normal choice.
     if((name==='牧师'&&subShort==='巨龙领域')&&bg3Rc1DragonKnown({职业等级:{牧师:{等级:level,子职:activeSubclass}}}).includes(item.name))continue;
+    if(item.id==='g04_dissolution'&&name==='法师'&&subShort==='贤者'&&level>=3)continue;
     if(item.rc1RepairsGranted){
      if(bg3Rc1RepairAccess(item,name,subShort,level,rules))available.push({...item,subclassExclusive:item.rc1RepairsGranted.some(g=>g.job===name&&g.subs?.includes(subShort))});
      continue;
@@ -23436,13 +24368,13 @@ function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
         available.push({...item,minClassLevel:item.thirdpartyArchitectMinLevel,subclassExclusive:true});
       continue;
     }
-    if(name==='武僧'&&subShort==='秘术宗'&&['cantrip','level1','level2plus'].includes(item.category)&&Number.isInteger(item.spellLevel)&&(!item.classes.includes('术士')||item.spellLevel>bg3MaxTrackSpell(name,{等级:level,子职:activeSubclass},rules)))continue;
+    if(name==='武僧'&&['秘术宗','秘术武者'].includes(subShort)&&['cantrip','level1','level2plus'].includes(item.category)&&Number.isInteger(item.spellLevel)&&(!item.classes.includes('术士')||item.spellLevel>bg3MaxTrackSpell(name,{等级:level,子职:activeSubclass},rules)))continue;
     const exclusive = Boolean(item.subclasses?.length);
     if(bg3ThirdpartyAdapted(actor)&&name==='邪术师'&&subShort==='咒剑宗主'&&level>=3&&['shield','wrathful_smite','cone_of_cold'].includes(item.id)) {available.push({...item,subclassBonus:true,thirdpartyXgeExpansion:true});continue;}
     if (item.classes.includes(name) && (!exclusive || item.subclasses.includes(subShort))) {
       available.push(exclusive ? { ...item, subclassExclusive:true } : item);
     } else if (!exclusive && ['cantrip','level1','level2plus'].includes(item.category) && Number.isInteger(item.spellLevel) && level >= extraSpellMinLevel && item.spellLevel <= extraSpellMaxLevel &&
-      (subShort!=='秘术宗'||item.spellLevel===0||item.spellLevel<=bg3MaxTrackSpell(name,{等级:level,子职:activeSubclass},rules)) && item.classes.some(spellClass => extraClasses.includes(spellClass))) {
+      (!['秘术宗','秘术武者'].includes(subShort)||item.spellLevel===0||item.spellLevel<=bg3MaxTrackSpell(name,{等级:level,子职:activeSubclass},rules)) && item.classes.some(spellClass => extraClasses.includes(spellClass))) {
       available.push({ ...item, subclassBonus:true });
     }
   }
@@ -23460,7 +24392,7 @@ function levelUpOptions(actor, name, catalog, rules, selectedSubclass = '') {
     subclassSummary:subclassObj?.summary ?? '', subclassNote:subProg?.note ?? '', recommendedFeats:subProg?.recommendedFeats ?? [],
     skillGrant:multiclassSkills + (subProg?.skillGrantByLevel?.[level] ?? 0),
     expertise:baseExpertise + (subProg?.expertiseGrantByLevel?.[level] ?? 0),
-    asi:progression?.asiLevels?.includes(level) ?? [4,8,12].includes(level), epicBoon:progression?.epicBoonLevels?.includes(level) ?? false, fixedFeatures:[...(progression?.fixedFeaturesByLevel?.[level]??[]),...(subProg?.rc1Class===name?(subProg?.fixedFeaturesByLevel?.[level]??[]):[]),...(bg3ThirdpartyAdapted(actor)&&name==='法师'&&subShort==='魔法飞弹学派'&&level===3&&!actor.已掌握法术与特性.includes('魔法飞弹')?['魔法飞弹']:[])] };
+    asi:progression?.asiLevels?.includes(level) ?? [4,8,12].includes(level), epicBoon:progression?.epicBoonLevels?.includes(level) ?? false, fixedFeatures:[...careerFree.filter(x=>!actor.已掌握法术与特性.includes(x)),...(progression?.fixedFeaturesByLevel?.[level]??[]),...(subProg?.rc1Class===name?(subProg?.fixedFeaturesByLevel?.[level]??[]):[]),...(bg3ThirdpartyAdapted(actor)&&name==='法师'&&subShort==='魔法飞弹学派'&&level===3&&!actor.已掌握法术与特性.includes('魔法飞弹')?['魔法飞弹']:[])] };
 }
 function workshopBoonOptions(actor,rules) {
   return (rules.workshopEpics ?? []).filter(item =>
@@ -23573,11 +24505,11 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
   const skills = unique(selection.skills);
   const expertise = unique(selection.expertise);
   const known = new Set(rules.skills.map(skill => skill.name));
-  const previousSkills = new Set(actor.技能熟练.map(skill => skill.replace(/（专精）$/,'')));
+  const c63SkillList=[...new Set([...actor.技能熟练,...(typeof c60CoreSkills==='function'?c60CoreSkills(actor):[])])];const previousSkills = new Set(c63SkillList.map(skill => skill.replace(/（专精）$/,'')));
   if (skills.length > options.skillGrant || expertise.length > options.expertise ||
     skills.some(skill => !known.has(skill) || previousSkills.has(skill)) ||
     expertise.some(skill => !known.has(skill) || (!previousSkills.has(skill) && !skills.includes(skill)) ||
-      actor.技能熟练.includes(skill + '（专精）'))) throw new Error('请选择合规的技能熟练或专精。');
+      c63SkillList.includes(skill + '（专精）'))) throw new Error('请选择合规的技能熟练或专精。');
 
   let abilities = { ...actor.六维属性 };
   let nextSkills = bg3MergeActorSkillRanks(actor, skills, expertise);
@@ -23633,7 +24565,7 @@ function completeLevelUp(entry, selection, rule, catalog, rules) {
     upgraded.生命值.最大+=boonMaxHp;
     if (upgraded.规则生命上限 !== undefined) upgraded.规则生命上限+=boonMaxHp;
   }
-  if (entry.id === 'player') upgraded.职业与子职 = summary;
+  if(upgraded.职业等级?.法师?.等级>=3&&/^贤者(?:[（(]|$)/.test(upgraded.职业等级.法师.子职||''))upgraded.已掌握法术与特性=[...new Set([...(upgraded.已掌握法术与特性||[]),'瓦解术',...(upgraded.职业等级.法师.等级>=10?['造物术','鬼斧神工']:[])])];if (entry.id === 'player') upgraded.职业与子职 = summary;
   const newSubclass = options.subclasses.length && options.subclassSummary;
   const exclusive = new Map(options.availableSpells.filter(item => item.subclassExclusive).map(item => [item.name,item.summary]));
   const signature = learned.filter(name => exclusive.has(name)).map(name => `${name}（${exclusive.get(name)}）`);
@@ -23700,20 +24632,21 @@ function bg3RecordCareerGrant(before,after,grant){
 }
 const bg3RespecStyles=[
  {id:'archery',name:'箭术'}, {id:'defense',name:'防御'}, {id:'dueling',name:'决斗'},
- {id:'great_weapon',name:'巨武器战斗'}, {id:'protection',name:'保护'}, {id:'two_weapon',name:'双武器战斗'}
+ {id:'great_weapon',name:'巨武器战斗'}, {id:'protection',name:'保护'}, {id:'two_weapon',name:'双武器战斗'}, {id:'blind_fighting',name:'盲斗'}, {id:'interception',name:'拦截'}, {id:'unarmed_fighting',name:'徒手战斗'}, {id:'thrown_weapon',name:'投掷武器战斗'}
 ];
 function bg3RespecStyleOptions(className,rank,subclass=''){
  if(className==='地狱骑士'&&rank===2)return ['傲慢','蛮横','无阻','欺诈','轻盈','无拘'].map((name,i)=>({id:'illrigger_mastery_'+i,name:name+'（战斗精通）'}));
- const clsAllowed=className==='战士'&&(rank===1||rank===10&&subclass==='冠军勇士')?null:
+ const clsAllowed=className==='战士'&&(rank===1||rank===7&&['冠军勇士','勇士'].includes(subclass))?null:
+  className==='血猎手'&&rank===2?['archery','dueling','great_weapon','two_weapon']:
   className==='游侠'&&rank===2?['archery','defense','dueling','two_weapon']:
-  className==='圣武士'&&rank===2?['defense','dueling','great_weapon','protection']:false;
- return clsAllowed===false?[]:bg3RespecStyles.filter(row=>!clsAllowed||clsAllowed.includes(row.id));
+  className==='圣武士'&&rank===2?null:false;
+ return clsAllowed===false?[]:[...bg3RespecStyles.filter(row=>!clsAllowed||clsAllowed.includes(row.id)),...(className==='圣武士'&&rank===2?[{id:'blessed_warrior',name:'受祝福的勇士'}]:[])];
 }
 function bg3RespecStyleName(row){return '战斗风格：'+row.name;}
 function bg3RespecStyleOwned(actor,row){
   const common=['战斗风格：'+row.name,'战斗风格:'+row.name,'【战斗风格专长】'+row.name,row.name+'战斗风格'];
   const known={archery:['箭术（远程精准命中）','箭术（长弓/重弩狙杀）'],defense:['防御（着甲更耐打）','防御（重甲稳守）','防御（中甲稳健侦查）'],dueling:['决斗（单手武器配盾高稳伤）','决斗（剑盾均衡）'],great_weapon:['巨武器战斗','巨武器战斗（双手重刃）','巨武器战斗（双手圣斩）'],protection:[],two_weapon:['双武器战斗','双武器战斗（双持连击）','双武器战斗（双刀游斗）']};
-  const labels=new Set([...common,...(known[row.id]??[])]);
+  const labels=new Set([row.name,...common,...(known[row.id]??[]),...(row.id==='protection'?['守护','战斗风格：守护','战斗风格:守护','战斗风格·守护','【战斗风格专长】守护','守护战斗风格']:row.id==='dueling'?['对决','战斗风格：对决','战斗风格:对决','战斗风格·对决','【战斗风格专长】对决','对决战斗风格']:[]),'战斗风格·'+row.name]);
   return [...(actor?.已掌握法术与特性??[]),...(actor?.已选专长??[])].some(x=>labels.has(x));
 }
 function bg3RespecStyleGrant(actor,name,style,ref){
@@ -23764,8 +24697,9 @@ function b12RetiredMagus(value) {
   const n=value.normalize('NFKC').trim();
   return /^(?:自定义(?:职业)?\s*[:·]?\s*)?(?:魔剑士|Magus)(?=$|\s*[(:/·—-])/iu.test(n);
 }
-return Object.freeze({workingLevelActor,levelUpOptions,levelCareerOptions,newLevelSelection,recommendLevelUp,completeLevelUp,growthLevelLimit,xpThreshold,bg3RespecStyleOptions,bg3RespecStyleOwned,workshopBoonOptions,featSkillRanks,featShortName,featChoiceFields,missingFeatChoice,configureRaceCatalog,growthProficiency,requirementsMet,alpha2WorkshopUnlock});
+return Object.freeze({cvRanks,c17FieldValue,combatPools,workingLevelActor,levelUpOptions,levelCareerOptions,newLevelSelection,recommendLevelUp,completeLevelUp,growthLevelLimit,xpThreshold,bg3RespecStyleOptions,bg3RespecStyleOwned,workshopBoonOptions,featSkillRanks,featShortName,featChoiceFields,missingFeatChoice,configureRaceCatalog,growthProficiency,requirementsMet,alpha2WorkshopUnlock});
 })();
+const cvRanks=actor=>BG3OpeningGrowthRules.cvRanks(actor);
 /* BG3 P1 high-level opening: pure replay of the actual HUD upgrade reducer. */
 const BG3OpeningGrowth=(()=>{
  const R=BG3OpeningGrowthRules;
@@ -23792,7 +24726,7 @@ const BG3OpeningGrowth=(()=>{
   return p;
  }
  function sanitize(raw){return Array.isArray(raw)?raw.slice(0,19).map(x=>x&&obj(x)?pick(x):null):[];}
- const ranks=a=>R.featSkillRanks(a.技能熟练??[]);
+ const ranks=a=>R.featSkillRanks([...(a.技能熟练??[]),...(typeof c60CoreSkills==='function'?c60CoreSkills(a):[])]);
  function styleRows(actor,p,opt){
   return R.bg3RespecStyleOptions(p.name,opt.level,opt.activeSubclass).filter(row=>!R.bg3RespecStyleOwned(actor,row));
  }
@@ -23907,7 +24841,7 @@ const BG3OpeningGrowth=(()=>{
 })();
 
 let growthVerifiedRules=null,growthVerifiedCatalog=null;
-try{const data=await (async()=>{let last;for(const target of ["https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/eef4180327f968616802adef4ed49f975c4d5990/data/hud-bundle.json","https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@eef4180327f968616802adef4ed49f975c4d5990/data/hud-bundle.json"]){try{const r=await fetch(target,{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error("地图包读取失败 "+r.status);const bytes=await r.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!=="83c3d03b7fae7b349f500384503f8e8572754bb32bf711424477813cc7e65cc6")throw Error("地图包校验失败");return JSON.parse(new TextDecoder().decode(bytes));}catch(error){last=error;}}throw last;})();if(!BG3OpeningGrowth.validateConfig(data.levelRules,data.levelCatalog))throw Error("成长规则结构无效");growthVerifiedRules=data.levelRules;growthVerifiedCatalog=data.levelCatalog;BG3OpeningGrowth.configureRaceCatalog(data.raceCatalog);}catch(error){console.warn("高等级开局规则暂不可用",String(error.message??error));}
+try{const data=await (async()=>{let last;for(const target of [ctx.url("data/hud-bundle.json")]){try{const r=await fetch(target,{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error("地图包读取失败 "+r.status);const bytes=await r.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!=="e5f7fcfe8fb7803e22af87703c1f823dae0cc046f9da3d007b49dfd73591a2a5")throw Error("地图包校验失败");return JSON.parse(new TextDecoder().decode(bytes));}catch(error){last=error;}}throw last;})();if(!BG3OpeningGrowth.validateConfig(data.levelRules,data.levelCatalog))throw Error("成长规则结构无效");growthVerifiedRules=data.levelRules;growthVerifiedCatalog=data.levelCatalog;BG3OpeningGrowth.configureRaceCatalog(data.raceCatalog);}catch(error){console.warn("高等级开局规则暂不可用",String(error.message??error));}
 /* P1 A1: opening-only UI and plan integration, inside opening mount. */
 let growthOpeningGuard=0,growthEditingLevel=2,growthSpellFilter='new';
 const growthOpeningCache=new WeakMap();
@@ -23924,9 +24858,23 @@ function growthOpeningReplay(draft,catalog,basePlan=null){
  if(!basePlan)growthOpeningCache.set(draft,result);
  return result;
 }
+
+const C63Blessed=['神导术','圣火术','亡者丧钟'];
+function c63Blessed(a){return cvRanks(a)[5280]>=2&&[...(a.已掌握法术与特性||[]),...(a.已选专长||[])].some(n=>['受祝福的勇士','战斗风格：受祝福的勇士','战斗风格·受祝福的勇士'].includes(n))}
+function c63BlessedKnown(a){return c63Blessed(a)?[...new Set((a.已掌握法术与特性||[]).filter(n=>typeof n==='string'&&n.startsWith('受祝福勇士·')).map(n=>n.slice('受祝福勇士·'.length)).filter(n=>C63Blessed.includes(n)))].slice(0,2):[]}
+function c63BlessedChoices(a){return c63Blessed(a)&&c63BlessedKnown(a).length<2?C63Blessed.filter(n=>!c63BlessedKnown(a).includes(n)):[]}
+function c63BlessedSwap(a){const lv=cvRanks(a)[5280]||0,known=c63BlessedKnown(a);return lv>=3&&known.length===2&&!(a.已掌握法术与特性||[]).includes('受祝福换研·'+lv)?known.flatMap(k=>C63Blessed.filter(n=>!known.includes(n)).map(n=>k+' → '+n)):[]}
+function c63MasterProficient(a,f){const p=equipmentTraining(a),simple=['木棒','匕首','巨棒','手斧','标枪','轻锤','硬头锤','钉头锤','长棍','镰刀','矛','飞镖','轻弩','短弓','投石索'].includes(f);return p.weapons.has(prof13WeaponFamily(f))||p.weapons.has(simple?'简易武器':'军用武器')||!simple&&['长弓','手弩','重弩'].includes(f)&&p.weapons.has('军用远程武器')}
+
+
+const C63WeaponFamilies=['木棒','匕首','巨棒','手斧','标枪','轻锤','硬头锤','钉头锤','长棍','镰刀','矛','飞镖','轻弩','短弓','投石索','战斧','连枷','长柄刀','巨斧','巨剑','戟','骑枪','长剑','巨锤','晨星锤','长矛','刺剑','细剑','弯刀','短剑','三叉戟','战锤','战镐','鞭','长弓','手弩','重弩'];
+function c63OpenCap(a){const f=a.职业等级?.战士?.等级||0,p=a.职业等级?.圣武士?.等级||0;return Math.max(f?3+[4,10,16].filter(n=>f>=n).length:0,p?2:0)}
+function c63OpenPicks(a,d){return [...new Set((d.c63Mastery||[]).filter(k=>C63WeaponFamilies.includes(k)&&c63MasterProficient(a,k)))].slice(0,c63OpenCap(a))}
+function c63OpenWrite(plan,d){const a={...plan.base.主角,...plan.abilities_skills.主角,...plan.spells_features.主角},known=c63OpenPicks(a,d);if(known.length){const box=plan.spells_features.主角;box.已掌握法术与特性=[...new Set([...(box.已掌握法术与特性||[]),...known.map(k=>'武器精通·'+k)])]};return plan}
+
 function openingWritePlan(draft,catalog,profile){
  const plan=growthBasePlan(draft,catalog,profile);
- if(!growthOpeningRequired(draft))return plan;
+ if(!growthOpeningRequired(draft))return c63OpenWrite(plan,draft);
  const r=growthOpeningReplay(draft,catalog,plan);
  if(!r.ok)return plan; // Unfinished drafts still allow asset/gear/companion editing; launch validation below refuses any incomplete progression.
  const a=structuredClone(r.actor);
@@ -23941,7 +24889,7 @@ function openingWritePlan(draft,catalog,profile){
  const finalHd=v160HeavyDualConfig(draft);
  if(finalActor.穿戴?.近战副手&&gear13DualStatus({...finalActor,巨武双持:finalHd}).needs){plan.base.主角.巨武双持={...finalHd,heldOffhandId:finalActor.穿戴.近战副手.实例ID};}
  plan.base.主角.护甲等级=openingWornAc({...finalActor,巨武双持:plan.base.主角.巨武双持??finalActor.巨武双持},catalog.equipment.weaponsAndArmor);
- return plan;
+ return c63OpenWrite(plan,draft);
 }
 function growthApplyReadback(actual,expected){
  const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>[k,stable(x[k])])):x;
@@ -24794,12 +25742,10 @@ const bg3LegacyTerms = new Map(Object.entries({
 }));
 
 function canonicalBg3Term(label) {
-  const exact = bg3LegacyTerms.get(label);
-  if (exact) return exact;
-  const suffix = label.indexOf('（');
-  if (suffix < 0) return label;
-  const base = bg3LegacyTerms.get(label.slice(0,suffix));
-  return base ? base + label.slice(suffix) : label;
+  const tidy=x=>String(x).replace(/(（[1-9一二三四五六七八九]环）)(?:\1)+/gu,'$1');
+  if(typeof label!=='string')return label;label=tidy(label); const exact=bg3LegacyTerms.get(label);if(exact)return tidy(exact);
+  const suffix=label.indexOf('（');if(suffix<0)return label;
+  const base=bg3LegacyTerms.get(label.slice(0,suffix));return tidy(base?base+label.slice(suffix):label);
 }
 
 // Verified display names. Do not use these as keys when reading or writing saves.
@@ -25875,7 +26821,7 @@ function openingArmorClass(className, ability, gearIds, race = '') {
 
 function castingTrack(name, career, rules) {
   const subclass = career.子职?.split(/[（(]/)[0].trim();
-  if (career.等级 >= 3 && (subclass === '秘术宗' || (subclass && subclass === thirdCasters[name]))) return 'third';
+  if (career.等级 >= 3 && (['秘术宗','秘术武者'].includes(subclass) || (subclass && subclass === thirdCasters[name]))) return 'third';
   if (name === '奇械师') return 'half_artificer';
   if (name === "守望者" && subclass === "龙血后裔" && career.等级 >= 3) return "third";
   if(name==='地狱骑士'&&rules.classProgression?.[name]?.architectOfRuin&&career.等级>=3&&["筑灭师","契约建筑师"].includes(subclass))return 'illArchitect';
@@ -25889,6 +26835,10 @@ function r22aProfaneSoul(career,rules){
     career?.等级>=3 && ['亵渎之魂教团','渎魂圣约'].includes(name);
 }
 const r22aProfaneRanks = (level)=>level<6?[1,1]:level<7?[1,2]:level<13?[2,2]:level<19?[3,2]:[4,2];
+
+function c90AEK(name,career){return name==='战士'&&career?.等级>=3&&String(career?.子职||'').split(/[（(]/u)[0].trim()==='奥法骑士'}
+function c90AEKSlots(lv){if(lv<3)return {};const n=lv>=19?[4,3,3,1]:lv>=16?[4,3,3]:lv>=13?[4,3,2]:lv>=10?[4,3]:lv>=7?[4,2]:lv>=4?[3]:[2];return Object.fromEntries(n.map((v,i)=>[['一','二','三','四'][i]+'环',v]))}
+
 function spellSlotLimits(classes, rules) {
   const tables = rules.spellSlotTables;
   const standard = [];
@@ -25904,12 +26854,12 @@ function spellSlotLimits(classes, rules) {
       const [rank,max] = r22aProfaneRanks(level);
       limits[pactPrefix+'（'+['一','二','三','四'][rank-1]+'环）']=max;
     } else if (['full','half','half_artificer','third','illArchitect'].includes(track)) {
-      standard.push({ track, level });
+      standard.push({ track, level, eldritch:c90AEK(name,career) });
     }
   }
   if (standard.length === 1) {
-    const [{ track, level }] = standard;
-    return { ...tables[track][level], ...limits };
+    const [{ track, level, eldritch }] = standard;
+    return { ...(eldritch?c90AEKSlots(level):tables[track][level]), ...limits };
   }
   const effective = standard.reduce((sum, { track, level }) => sum + (
     track === 'full' ? level : track === 'half_artificer' ? Math.ceil(level/2) : Math.floor(level/(track === 'third' ? 3 : 2))
@@ -25933,35 +26883,64 @@ function classResourceLimits(classes, abilities, templates) {
   return limits;
 }
 
+// Canonical career resource migration: the consumed amount, never the largest remaining amount, is authoritative.
+function c15HitDicePools(classes,pools,prior=pools){
+ const out={...(pools??{})},keys=[6,8,10,12],names={"邪术师":8,"战士":10,"圣武士":10,"法师":6,"牧师":8,"游荡者":8,"野蛮人":12,"游侠":10,"吟游诗人":8,"术士":6,"德鲁伊":8,"武僧":8,"奇械师":8,"血猎手":10,"灵能师":6,"地狱骑士":10,"死灵领主":6,"枪手":8,"守望者":10,"督军":8,"调查员":8,"殉道者":12,"女巫":8,"炼金术士":8,"药剂师":8,"猎鸥":8},alias={灵能使:'灵能师',邪狱使:'地狱骑士',铳士:'枪手',魔契师:'邪术师'};
+ const ranks={};for(const [raw,row] of Object.entries(classes??{})){const k=alias[raw]??raw,l=row?.等级;if(Object.hasOwn(names,k)&&Number.isSafeInteger(l)&&l>=1&&l<=20)ranks[k]=Math.max(ranks[k]??0,l);}
+ const total=Object.values(ranks).reduce((a,b)=>a+b,0);if(total>20)return out;
+ const cap=Object.fromEntries(keys.map(k=>[k,0])),used=Object.fromEntries(keys.map(k=>[k,0]));for(const [k,n] of Object.entries(ranks))cap[names[k]]+=n;
+ const key=d=>'生命骰·d'+d,valid=p=>p?.恢复==='长休'&&Number.isSafeInteger(p.上限)&&p.上限>=1&&p.上限<=20&&Number.isSafeInteger(p.剩余)&&p.剩余>=0&&p.剩余<=p.上限;
+ for(const d of keys){const old=prior?.[key(d)],current=out[key(d)];if(valid(old))used[d]=old.上限-old.剩余;else if(valid(current))used[d]=current.上限-current.剩余;}
+ let carry=0;for(const d of keys){carry+=Math.max(0,used[d]-cap[d]);used[d]=Math.min(used[d],cap[d]);}
+ // A respec may change die type: carry the committed number of spent dice across only when needed.
+ for(const d of keys){const n=Math.min(carry,cap[d]-used[d]);used[d]+=n;carry-=n;}
+ for(const d of keys){const k=key(d);if(cap[d]>0)out[k]={上限:cap[d],剩余:cap[d]-used[d],恢复:'长休'};else if(valid(out[k]))delete out[k];}
+ return out;
+}
+
+function c13CareerPools(classes,pools,prior=pools){
+ const out={...(pools||{})}, old=prior||{},prev={...old};
+ const v=(name)=>Number(classes?.[name]?.等级||0);
+ const valid=p=>Number.isSafeInteger(p?.上限)&&p.上限>=0&&Number.isSafeInteger(p?.剩余)&&p.剩余>=0&&p.剩余<=p.上限;
+ const used=p=>valid(p)?p.上限-p.剩余:0;
+ function combine(key,aliases,cap,rest,extra=[],legacy=p=>valid(p)){aliases=aliases.filter(k=>legacy(prev[k])||(!valid(prev[k])&&legacy(out[k])));
+  const candidates=[key,...aliases];if(!candidates.some(n=>valid(out[n])||valid(prev[n])))return;
+  const spent=Math.max(0,...candidates.map(n=>used(prev[n])),...extra.map(used));
+  const current=out[key]||candidates.map(n=>out[n]).find(valid)||candidates.map(n=>prev[n]).find(valid);
+  // When normalizing a live actor, preserve legit modifications of a canonical cap.
+  const limit=Math.max(0,cap??current?.上限??0);
+  out[key]={...(current||{}),上限:limit,剩余:Math.max(0,limit-spent),恢复:rest||current?.恢复||'长休'};
+  for(const k of aliases)if(k!==key&&valid(out[k]))delete out[k];
+ }
+ if(v('武僧')>=2)combine('功力',['气点'],Math.max(v('武僧'),valid(out.功力)?out.功力.上限:0),'短休',[],p=>valid(p)&&p.恢复==='短休'&&p.上限<=v('武僧'));
+ const psi=v('灵能师')||v('灵能使');if(psi)combine('灵能骰',['灵能能量骰'],Math.max(4+2*Math.floor((psi-1)/4),valid(out.灵能骰)?out.灵能骰.上限:0),'长休',[],p=>valid(p)&&p.恢复==='长休'&&[4,6,8,10,12].includes(p.上限));
+ const pal=v('圣武士'),cleric=v('牧师');
+ if(pal>=3&&cleric<2)combine('圣武士引导神力',['引导神力'],Math.max(pal>=11?3:2,valid(out.圣武士引导神力)?out.圣武士引导神力.上限:0),'长休',[],p=>valid(p)&&p.恢复==='短休'&&p.上限===1);
+ if(cleric>=2){
+  const shared=old.引导神力;combine('引导神力',[],Math.max(cleric>=18?4:cleric>=6?3:2,valid(out.引导神力)?out.引导神力.上限:0),'长休');
+  // An old multiclass save may contain only one undifferentiated pool. Carry its spent count conservatively into the new paladin pool as well, once.
+  if(pal>=3){if(!valid(old.圣武士引导神力)&&valid(shared)&&!valid(out.圣武士引导神力))out.圣武士引导神力={上限:pal>=11?3:2,剩余:0,恢复:'长休'};combine('圣武士引导神力',[],Math.max(pal>=11?3:2,valid(out.圣武士引导神力)?out.圣武士引导神力.上限:0),'长休',valid(old.圣武士引导神力)?[]:[shared]);}
+ }
+ return c15HitDicePools(classes,out,prior);
+}
+const c22CN={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6};
+function c22ExKind(r){const n=String(r?.名称||'').trim();if(n==='收束未来·力竭')return 'locked';if(/^力竭(?:[·：:]?\s*[1-6一二三四五六](?:级|层)?)?$/u.test(n))return 'normal';return null}
+function c22ExLevel(r){if(!c22ExKind(r))return 0;const m=String(r.名称).match(/[1-6一二三四五六]/u)?.[0]??String(r.说明||'').match(/(?:等级|级别|层数)[：:]?\s*([1-6一二三四五六])|([1-6一二三四五六])\s*(?:级|层)/u)?.slice(1).find(Boolean);return m?Number(m)||c22CN[m]||1:1}
+function c22ExRead(a){const q={normal:0,locked:0};for(const r of a?.状况??[]){const k=c22ExKind(r);if(k)q[k]=Math.max(q[k],c22ExLevel(r))}q.normal=Math.min(q.normal,6-q.locked);return q}
+function c22ExRows(a,q){let rows=(a.状况??[]).filter(r=>!c22ExKind(r));const old=(a.状况??[]).find(r=>c22ExKind(r)==='normal');if(q.normal>0)rows.push({名称:'力竭·'+q.normal+'级',来源:old?.来源||'职业·RC1',说明:'等级：'+q.normal,结束:'DM确认'});if(q.locked>0)rows.push({名称:'收束未来·力竭',来源:'职业·RC1',说明:'等级：'+q.locked+'；仅长休可解除',结束:'DM确认'});return {...a,状况:rows}}
+function c22ExRest(a,prior,long){if(!long)return a;const q=c22ExRead(prior);if(!q.normal&&!q.locked)return a;if(q.locked>0)q.locked--;else q.normal=Math.max(0,q.normal-1);return c22ExRows(a,q)}
+function c22ExEffects(a){const q=c22ExRead(a),out=[];if(q.normal)out.push({kind:'exhausted',amount:q.normal,permanent:true,c22Ex:true,expires:null});if(q.locked)out.push({kind:'c22_locked',amount:q.locked,permanent:true,c22Ex:true,expires:null});return out}
+function c22ExRecord(a,u){if(!u?.career?.c22Managed)return a;const q={normal:0,locked:0};for(const e of u.effects??[]){if(e.kind==='exhausted')q.normal=Math.max(q.normal,Number.isSafeInteger(e.amount)?e.amount:1);if(e.kind==='c22_locked')q.locked=Math.max(q.locked,Number.isSafeInteger(e.amount)?e.amount:1)}q.locked=Math.max(q.locked,c22ExRead(a).locked,Number.isSafeInteger(u.career.c22Locked)?u.career.c22Locked:0);q.normal=Math.max(0,Math.min(6-q.locked,q.normal));return c22ExRows(a,q)}
+function c13CareerActor(a){if(!a?.职业等级||!a.职业资源)return a;const pools=c13CareerPools(a.职业等级,a.职业资源);return {...a,职业资源:pools};}
 const spent = value => value ? Math.max(0, value.上限 - value.剩余) : 0;
 
 function combatPools(classes, abilities, rules, previous = {}, feats = previous.已选专长 ?? []) {
-  const oldSlots = previous.法术位 ?? {};
-  const slotLimits = spellSlotLimits(classes,rules);
-  let spentPact = Object.entries(oldSlots).reduce((sum,[name,value]) =>
-    sum + (name.startsWith(pactPrefix) && !Object.hasOwn(slotLimits,name) ? spent(value) : 0),0);
-  const 法术位 = Object.fromEntries(Object.entries(slotLimits).map(([name, 上限]) => {
-    const available = Math.max(0, 上限 - spent(oldSlots[name]));
-    const carried = name.startsWith(pactPrefix) ? Math.min(available,spentPact) : 0;
-    spentPact -= carried;
-    return [name,{ 上限, 剩余:available - carried }];
-  }));
-  const oldResources = previous.职业资源 ?? {};
-  const templates = rules.classResourceTemplates;
-  const resourceLimits = classResourceLimits(classes,abilities,templates);
-  const lucky = rules.featSubChoices?.lucky?.resourceGrant;
-  if (lucky && feats.some(name => name.split(/[（(]/)[0].trim() === '幸运')) {
-    resourceLimits[lucky.name] = { 上限:lucky.max, 恢复:lucky.rest };
-  }
-  const 职业资源 = Object.fromEntries(Object.entries(resourceLimits).map(([name, pool]) =>
-    [name,{ ...pool, 剩余:Math.max(0,pool.上限 - spent(oldResources[name])) }]));
-  const managed = new Set(Object.values(templates).flat().map(resource => resource.name));
-  return { 法术位, 职业资源:{ ...Object.fromEntries(Object.entries(oldResources).filter(([name]) => !managed.has(name))), ...职业资源 } };
+  return BG3OpeningGrowthRules.combatPools(classes,abilities,rules,previous,feats);
 }
 
 function initialCombatStats(className, classes, abilities, feats, gearIds, rules, race = '') {
   const max = Math.max(1, combatHitDie(className,rules) + combatAbilityModifier(abilities.体质) + (hasTough(feats) ? 2 : 0) + racialHpPerLevel(race));
-  return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:openingArmorClass(className,abilities,gearIds,race),
+  return { 生命值:{ 当前:max, 最大:max, 临时:0 }, 规则生命上限:max, 护甲等级:Math.max(openingArmorClass(className,abilities,gearIds,race),classes?.圣武士?.等级>=3&&/巨灵.*(?:之誓|贵族)|贵族巨灵/.test(classes.圣武士?.子职||'')&&!gearIds.some(id=>armorTypes[id]&&!shieldIds.has(id))?10+combatAbilityModifier(abilities.敏捷)+combatAbilityModifier(abilities.魅力)+(gearIds.some(id=>shieldIds.has(id))?2:0)+(racialAcRules(race).bonus??0):0),
     ...bg3RaceInitialPools(classes,abilities,rules,feats,race) };
 }
 
@@ -25986,15 +26965,16 @@ function trackedCombatLimits(actor, rules) {
 }
 
 function restCombatActor(actor, statusKey, long, ratio = long ? 1 : .5) {
-  const hp = actor.生命值 ?? combatHpFromStatus(actor[statusKey]);
+  actor=c13CareerActor(actor);
+  actor=c22ExRest(actor,actor,long);actor=c25Rest(actor,actor,long?'long':'short');const hp = actor.生命值 ?? combatHpFromStatus(actor[statusKey]);
   const restore = (pools, recovers) => Object.fromEntries(Object.entries(pools ?? {}).map(([name,pool]) =>
-    [name, long || recovers(name,pool) ? { ...pool, 剩余:pool.上限 } : pool]));
+    [name, name!=='精粹结晶' && name!=='贤者之石' && !(name==='神圣干预'&&c25Cooldown(actor)>0) && (long || recovers(name,pool)) ? { ...pool, 剩余:pool.上限 } : pool]));
   return withCombatHealth({ ...actor,
     生命值:{ 当前:long ? Math.max(1,Math.floor(hp.最大*ratio)) : Math.min(hp.最大, hp.当前 + Math.max(1,Math.ceil(hp.最大*ratio))),
       最大:hp.最大, 临时:long ? 0 : hp.临时 },
-    法术位:restore(actor.法术位,name => name.startsWith(pactPrefix)),
+    法术位:restore(Object.fromEntries(Object.entries(actor.法术位??{}).map(([k,p])=>{if(!long||!c20SlotTemp(p))return [k,p];const {临时,...rest}=p;const cap=p.上限-c20SlotTemp(p);return [k,{...rest,上限:cap,剩余:Math.min(cap,p.剩余)}]})),name => name.startsWith(pactPrefix)),
     职业资源:Object.fromEntries(Object.entries(restore(actor.职业资源,(_name,pool) => pool.恢复 === '短休')).map(([name,pool])=>
-      [name,!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
+      [name,!long&&((name==='狂暴'&&actor.职业等级?.野蛮人?.等级>=1)||(name==='回气'&&actor.职业等级?.战士?.等级>=1)||(name==='引导神力'&&actor.职业等级?.牧师?.等级>=2)||(name==='圣武士引导神力'&&actor.职业等级?.圣武士?.等级>=3)||(name==='荒野变形'&&actor.职业等级?.德鲁伊?.等级>=2))?{...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)}:!long&&name==='灵能武士骰'&&cvRanks(actor)[5020]>=3?{...pool,剩余:Math.min(pool.上限,(actor.职业资源?.[name]?.剩余??0)+1)}:!long && name==='灵能能量骰' && Object.entries(actor.职业等级??{}).some(([key,career])=>['灵能师','灵能使'].includes(key)&&career.等级>=1)
         ? {...pool,剩余:Math.min(pool.上限,(actor.职业资源[name]?.剩余??0)+1)} : pool])),
   },statusKey);
 }
@@ -26383,13 +27363,50 @@ function bg3ThirdpartyScene(state,prior){
     同伴档案:Object.fromEntries(Object.entries(state.同伴档案??{}).map(([n,a])=>[n,
     bg3ThirdpartySceneActor(a,prior.同伴档案&&Object.hasOwn(prior.同伴档案,n)?prior.同伴档案[n]:undefined)]))};
 }
+
+const C60SkillNames=['运动','体操','巧手','隐匿','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','求生','欺瞒','威吓','表演','游说'];
+const C60FighterSkills=['运动','体操','驯兽','历史','洞悉','威吓','察觉','求生'];
+const C60ArtisanTools=['炼金工具','酿酒工具','书法工具','木匠工具','制图工具','鞋匠工具','厨师用具','玻璃匠工具','珠宝匠工具','皮革匠工具','石匠工具','画家用具','陶匠工具','铁匠工具','修补匠工具','织布工具','木雕工具'];
+
+const C62Tools=[...C60ArtisanTools,'盗贼工具','易容工具','伪造工具','草药工具','制毒工具','领航工具','乐器','赌具'];
+function c62Whisper(a){if(!(cvRanks(a)[5073]>=3))return null;const mark=(a.已掌握法术与特性||[]).find(x=>typeof x==='string'&&/^职业专长·亡者余声·(技能|工具)·[^·]+$/u.test(x));if(!mark)return null;const [,owner,kind,name]=mark.split('·');return (kind==='技能'?C60SkillNames:C62Tools).includes(name)?{owner,kind,name}:null}
+
+
+const C62MoonCantrips={produce_flame:'燃火术',thorn_whip:'荆棘之鞭',poison_spray:'毒气喷溅'};
+const C62MoonSkills=['驯兽','洞悉','医药','自然','察觉','求生'];
+function c62MoonCantrip(a){if(cvRanks(a)[5056]<3)return null;for(const m of a.已掌握法术与特性||[]){const p=String(m).match(/^职业专长·皓月学院·戏法·([^·]+)·(\d+)$/u);if(p&&Object.hasOwn(C62MoonCantrips,p[1])&&+p[2]<=cvRanks(a)[5056])return {id:p[1],lv:+p[2]}}return null}
+
+
+
+
+const C67Tools={5058:['炼金师','炼金工具','草药工具'],5059:['装甲师','铁匠工具'],5060:['魔炮师','木雕工具'],5061:['战地匠师','铁匠工具'],5062:['制图师','书法工具','制图工具']};
+function c67ToolInfo(a,other=[]){const lv=cvRanks(a),entry=Object.entries(C67Tools).find(([id])=>lv[id]>=3);if(!entry)return null;const [id,[owner,...fixed]]=entry,base=new Set([...prof13ReadLabels(a.工具熟练),...bg3KhTraining(a,'tool'),...(racialProficiencyGrants(a.种族,a.种族来源)?.tools||[]),...Object.keys(a.职业等级||{}).flatMap(n=>bg3Rc1ClassProficiency[n]?.tools||[]),...other.filter(r=>r.kind==='工具'&&r.owner!==owner).map(r=>r.name)]),ledger=Array.isArray(a.能力来源?.entries)?a.能力来源.entries:[];
+for(const n of fixed){const mine=ledger.some(r=>r?.field==='工具熟练'&&r.name===n&&r.kind==='子职'&&(String(r.id||'')===id||String(r.id||'').includes(owner))),otherSource=ledger.some(r=>r?.field==='工具熟练'&&r.name===n&&!(r.kind==='子职'&&(String(r.id||'')===id||String(r.id||'').includes(owner))));if(mine&&!otherSource&&!other.some(r=>r.kind==='工具'&&r.owner!==owner&&r.name===n))base.delete(n)}
+const cap=fixed.filter(n=>base.has(n)).length,chosen=[...new Set((a.已掌握法术与特性||[]).flatMap(x=>{const m=String(x).match(/^职业专长·([^·]+)·工具·([^·]+)$/u);return m&&m[1]===owner&&C60ArtisanTools.includes(m[2])&&!fixed.includes(m[2])?[m[2]]:[]}))].slice(0,cap);
+return {owner,fixed,cap,chosen,base}}
+function c67ToolRows(a,other){const q=c67ToolInfo(a,other);return q?[...q.fixed,...q.chosen].map(name=>({owner:q.owner,kind:'工具',name})):[]}
+
+function c60CoreRows(a){const lv=cvRanks(a),out=[],marks=(a.已掌握法术与特性||[]).filter(x=>typeof x==='string'),ledger=Array.isArray(a.能力来源?.entries)?a.能力来源.entries:[];const add=(owner,kind,list,cap,ruleId)=>{const chosen=marks.flatMap(x=>{const m=x.match(/^职业专长·(逸闻学院|战争学者|皓月学院|牌骰双绝|秘酿宗|秩序领域|和平领域|自然侍僧|地方历法)·(技能|工具)·([^·]+)$/u);return m&&m[1]===owner&&m[2]===kind&&list.includes(m[3])?[m[3]]:[]});for(const row of ledger){if(!row||row.kind!=='子职'||row.field!==(kind==='技能'?'技能熟练':'工具熟练')||!list.includes(row.name))continue;const ref=String(row.id||'');if(ref===String(ruleId)||ref.includes(owner)||owner==='战争学者'&&ref.includes('战斗大师'))chosen.push(row.name)}for(const name of [...new Set(chosen)].slice(0,cap))out.push({owner,kind,name})};
+if(lv[5129]>=3){add('地方历法','技能',['自然','求生'],1,5129);out.push({owner:'地方历法',kind:'工具',name:'草药工具'})}if(lv[5293]>=1)add('自然侍僧','技能',['自然','驯兽','求生'],1,5293);if(lv[5260]>=3)add('和平领域','技能',['洞悉','表演','游说'],1,5260);if(lv[5259]>=3)add('秩序领域','技能',['威吓','游说'],1,5259);if(lv[5136]>=3)add('牌骰双绝','工具',C64GambleTools,2,5136);if(lv[5056]>=3)add('皓月学院','技能',C62MoonSkills,1,5056);if(lv[5007]>=3)add('逸闻学院','技能',C60SkillNames,3,5007);if(lv[5017]>=3){add('战争学者','技能',C60FighterSkills,1,5017);add('战争学者','工具',C60ArtisanTools,1,5017)}const whisper=c62Whisper(a);if(whisper)out.push(whisper);if(lv[5320]>=3)out.push({owner:'料理学院',kind:'工具',name:'厨师工具'});if(lv[5094]>=3){out.push({owner:'秘酿宗',kind:'工具',name:'酿酒工具'});if(!(a.技能熟练||[]).some(x=>String(x).replace(/[（(]专精[）)]$/u,'')==='表演'))out.push({owner:'秘酿宗',kind:'技能',name:'表演'});else add('秘酿宗','技能',['运动','体操','隐匿','洞悉','历史','宗教'],1,5094)}if(lv[5236]>=3)out.push({owner:'锻造领域',kind:'工具',name:'铁匠工具'});if(lv[5201]>=3)out.push({owner:'炉灶祝福',kind:'工具',name:'厨师用具'});if(lv[5168]>=3)out.push({owner:'额外熟练·宴饮领域',kind:'工具',name:'酿酒工具'},{owner:'额外熟练·宴饮领域',kind:'工具',name:'厨师用具'});if(lv[5188]>=3)out.push({owner:'附赠熟练·监管领域',kind:'技能',name:'游说'});if(lv[5072]>=3)out.push({owner:'精魂法器',kind:'工具',name:'纸牌套组'});if(lv[860602]>=3)out.push({owner:'炼金术士·药剂师研究',kind:'技能',name:'医药'});if(lv[5021]>=3)out.push({owner:'操命本事',kind:'技能',name:'洞悉'},{owner:'操命本事',kind:'技能',name:'医药'},{owner:'操命本事',kind:'工具',name:'草药工具'});return [...out,...c67ToolRows(a,out)]}
+
+const c82RPokerChoices=['欺瞒','洞悉','察觉'];
+function c82RPoker(a){return cvRanks(a)[5144]>=3?(a.已掌握法术与特性||[]).map(String).find(k=>k.startsWith('豪赌客·扑克脸·')&&c82RPokerChoices.includes(k.slice('豪赌客·扑克脸·'.length)))?.slice('豪赌客·扑克脸·'.length)||'':''}
+
+
+const c84RToolChoices=['草药工具','制毒工具'],c84RLangChoices=['矮人语','精灵语','巨人语','侏儒语','地精语','半身人语','兽人语','深渊语','天界语','龙语','深潜语','炼狱语','原初语','木族语','地底通用语','手语'];
+function c84RTool(a){if(!(cvRanks(a)[860704]>=1))return '';return (a.已掌握法术与特性||[]).map(String).find(k=>k.startsWith('自然哲学·工具·')&&c84RToolChoices.includes(k.split('·').at(-1)))?.split('·').at(-1)||''}
+function c84RLang(a){if(!(cvRanks(a)[860704]>=1))return [];return [...new Set((a.已掌握法术与特性||[]).map(String).filter(k=>k.startsWith('职业语言·自然哲学·')).map(k=>k.split('·').at(-1)).filter(k=>c84RLangChoices.includes(k)))].slice(0,2)}
+
+function c60CoreSkills(a){return [...new Set([...c90RTheoryKnown(a),...c60CoreRows(a).filter(x=>x.kind==='技能').map(x=>x.name),...c81RAgentKnown(a),...(c82RPoker(a)?[c82RPoker(a)]:[]),...(cvRanks(a)[860701]>=1?['奥秘']:[]),...(cvRanks(a)[860704]>=1?['自然']:[]),...(cvRanks(a)[860703]>=1?['宗教']:[]),...(cvRanks(a)[860609]>=3?['奥秘','自然','医药']:[]),...(cvRanks(a)[860601]>=3?['欺瞒','游说']:[]),...(cvRanks(a)[5308]>=9?['威吓','驯兽']:[])])]}
+function c60CoreTools(a){return [...new Set([...c60CoreRows(a).filter(x=>x.kind==='工具').map(x=>x.name),...c71IntrigueTools(a),...(cvRanks(a)[860702]>=1||cvRanks(a)[860704]>=1?['炼金工具']:[]),...(c84RTool(a)?[c84RTool(a)]:[]),...(cvRanks(a)[5145]>=3?['易容工具','盗贼工具']:[]),...(cvRanks(a)[5144]>=3?['纸牌','骰子','龙棋','三龙牌']:[])])]}
+
 function bg3B12AncillaryTraining(actor,race,skills,tools){
  const skillSet=new Set(skills), toolSet=new Set([...tools,...(race?.tools??[])]), rows=new Map();
  const k0=(x)=>String(x??"").replace(/（专精）$/u,"");
  const allowed=new Set(["种族","亚种","出身","初始职业","后续兼职","子职","职业专精","专长","来源待定"]);
  const add=(kind,label,field,value)=>{const key=kind+"|"+label;const r=rows.get(key)??{kind,label,skills:new Set(),tools:new Set(),weapons:[],protection:[]};r[field].add(value);rows.set(key,r);};
  for(const x of Array.isArray(actor?.能力来源?.entries)?actor.能力来源.entries:[]){if(!allowed.has(x?.kind)||!["技能熟练","工具熟练"].includes(x.field)||typeof x.name!=="string")continue;const field=x.field==="技能熟练"?"skills":"tools";const actual=[...(field==="skills"?skillSet:toolSet)].find(t=>k0(t)===k0(x.name));if(actual)add(x.kind,x.kind+"记录",field,actual);}
- for(const x of race?.tools??[])add("种族",race.label,"tools",x);
+ for(const x of c60CoreRows(actor)){const field=x.kind==="技能"?"skills":"tools";(field==="skills"?skillSet:toolSet).add(x.name);add("子职",x.owner,field,x.name);}for(const x of race?.tools??[])add("种族",race.label,"tools",x);
  for(const x of bg3KhTraining(actor,"skill"))add("种族","科拉瓦", "skills",x);
  for(const x of bg3KhTraining(actor,"tool"))add("种族","科拉瓦", "tools",x);
  const stamp=actor?.艾泽拉斯起源, raw=String(actor?.种族??"").normalize("NFKC");
@@ -26404,8 +27421,9 @@ function bg3B12AncillaryTraining(actor,race,skills,tools){
  return {skills:[...skillSet],tools:[...toolSet],sources:[...rows.values()].map(r=>({...r,skills:[...r.skills],tools:[...r.tools]}))};
 }
 const bg3Rc1ClassProficiency={"守望者":{"saves":["力量","体质"],"tools":[]},"督军":{"saves":["感知","魅力"],"tools":[]},"调查员":{"saves":["敏捷","智力"],"tools":[]},"殉道者":{"saves":["力量","感知"],"tools":[]},"女巫":{"saves":["感知","魅力"],"tools":["草药工具"]},"炼金术士":{"saves":["敏捷","智力"],"tools":["炼金工具"]},"药剂师":{"saves":["智力","感知"],"tools":[]},"猎鸥":{"saves":["敏捷","智力"],"tools":[]}};
+const C79FWeapons=['战斧','连枷','长柄刀','巨斧','巨剑','戟','骑枪','长剑','巨锤','晨星锤','长矛','刺剑','细剑','弯刀','短剑','三叉戟','战锤','战镐','鞭','长弓','手弩','重弩'];function c79FRawTraining(a){return cvRanks(a)[5200]>=3?(a.已掌握法术与特性||[]).filter(k=>typeof k==='string'&&k.startsWith('旅路熟练·')).map(k=>k.split('·').slice(1)):[]}
 function equipmentTraining(actor,companionName,selection){
-  const weapons=new Set(), protection=new Set(), sources=[];
+  const weapons=new Set(c79FRawTraining(actor).filter(q=>q[0]==='军用武器'&&C79FWeapons.includes(q[1])).map(q=>q[1])), protection=new Set(), sources=[];
   const add=(kind,label,w=[],p=[],uncertain=false)=>{
     const w2=[...new Set(w.map(prof13WeaponFamily).filter(Boolean))],p2=[...new Set(p)];
     for(const x of w2)weapons.add(x);
@@ -26427,7 +27445,7 @@ function equipmentTraining(actor,companionName,selection){
     const min=isNewHex?3:g?.[0];
     if(g&&info.等级>=min&&(!isNewHex||['咒剑宗主','咒剑宗主(XGE)'].includes(String(info.子职??'').normalize('NFKC').trim())))add('子职',subclass,g[1],g[2]);
   }
-  if(actor?.原作起源ID==='威尔'||companionName==='威尔'&&actor?.来源==='起源同伴')add('起源','威尔',['细剑']);
+  if(cvRanks(actor)[860511]>=3)add('子职','钢铁魔法',[],['中甲','盾牌']);if(cvRanks(actor)[5183]>=3)add('子职','迪斯帕特之赐',[],['重甲']);if(cvRanks(actor)[860201]>=1||cvRanks(actor)[860205]>=1)add('子职','督军重装风范',['军用武器'],['重甲','盾牌']);if(cvRanks(actor)[860202]>=1)add('子职','酋长风范',['军用武器'],['盾牌']);if(cvRanks(actor)[860204]>=1)add('子职','头狼风范',['军用武器'],[]);if(cvRanks(actor)[860208]>=1)add('子职','恐惧领主风范',[],['重甲']);if(cvRanks(actor)[860703]>=1)add('子职','驱邪师·灵性研习',[],['重甲']);if(cvRanks(actor)[5236]>=3)add('子职','锻造领域',[],['重甲']);if(cvRanks(actor)[5261]>=3)add('子职','暮光领域',['军用武器'],['重甲']);if(cvRanks(actor)[5259]>=3)add('子职','秩序领域',[],['重甲']);if(cvRanks(actor)[5285]>=3)add('子职','团结领域',[],['重甲']);if(cvRanks(actor)[5059]>=3)add('子职','装甲师',[],['重甲']);if(cvRanks(actor)[5060]>=3)add('子职','魔炮师',['军用远程武器'],[]);if(cvRanks(actor)[5278]>=1&&(actor.已掌握法术与特性||[]).some(k=>String(k)==='圣职·保护者'))add('职业专精','保护者',['军用武器'],['重甲']);if(c63ndOrder(actor)==='卫士')add('职业','原初职能·卫士',['军用武器'],['中甲']);if(cvRanks(actor)[5329]>=3)add('子职','锻魂师',['军用武器'],[]);if(cvRanks(actor)[5234]>=3)add('子职','剑舞学院',['弯刀'],['中甲']);if(cvRanks(actor)[5293]>=1)add('子职','自然领域',[],['重甲']);if(cvRanks(actor)[5294]>=1)add('子职','死亡领域',['军用武器'],[]);if(cvRanks(actor)[5212]>=3)add('子职','鲜血领域',['军用武器'],[]);if(cvRanks(actor)[5205]>=3)add('子职','审判领域',['军用武器'],['重甲']);if(cvRanks(actor)[5286]>=3)add('子职','力量领域',[],['重甲']);if(cvRanks(actor)[5288]>=3)add('子职','热忱领域',['军用武器'],['重甲']);if(cvRanks(actor)[5292]>=1)add('子职','风暴领域',['军用武器'],['重甲']);if(cvRanks(actor)[5168]>=3)add('子职','宴饮领域',['军用武器'],['重甲']);if(cvRanks(actor)[5188]>=3)add('子职','监管领域',['军用武器'],[]);if(cvRanks(actor)[5320]>=6){const k=['慢炖','快餐'].find(v=>actor.已掌握法术与特性?.includes('料理专精·'+v))||'';if(k==='慢炖')add('子职','慢炖',['军用武器'],['中甲','重甲','盾牌']);if(k==='快餐')add('子职','快餐',[],['中甲']);}if(actor?.原作起源ID==='威尔'||companionName==='威尔'&&actor?.来源==='起源同伴')add('起源','威尔',['细剑']);
   for(const feat of actor?.已选专长??[]){
     const label=gearRuleKey(feat);
     switch(label){
@@ -26437,14 +27455,14 @@ function equipmentTraining(actor,companionName,selection){
       case '枪炮手':case '火枪手':case '枪械专家':add('专长',label,['火器']);break;
     }
   }
-  const side=bg3B12AncillaryTraining(actor,race,[...prof13ReadLabels(actor?.技能熟练),...bg3KhTraining(actor,"skill")],[...prof13ReadLabels(actor?.工具熟练),...bg3KhTraining(actor,"tool"),...Object.keys(actor?.职业等级??{}).flatMap(name=>bg3Rc1ClassProficiency[name]?.tools??[])]);
+  if(cvRanks(actor)[860511]>=3)sources.push({kind:'子职',label:'钢铁魔法',weapons:['非重型军用武器'],protection:[]});if(cvRanks(actor)[5050]>=3)sources.push({kind:"子职",label:"战歌训练",weapons:["非重型、非双手的军用近战武器"],protection:[],skills:c60BChoice(actor)?[c60BChoice(actor)]:[]});const side=bg3B12AncillaryTraining(actor,race,[...(c60BChoice(actor)?[c60BChoice(actor)]:[]),...c66ArenaSkill(actor),...c64CavSkill(actor),...c61SkillGrants(actor),...prof13ReadLabels(actor?.技能熟练),...bg3KhTraining(actor,"skill")],[...prof13ReadLabels(actor?.工具熟练),...bg3KhTraining(actor,"tool"),...Object.keys(actor?.职业等级??{}).flatMap(name=>bg3Rc1ClassProficiency[name]?.tools??[])]);
     if (globalThis.BG3CustomAbilities?.stats) {
     const cs = globalThis.BG3CustomAbilities.stats(actor);
     if (cs.weaponProfs.size || cs.armorProfs.size) add('自定义能力', '已生效自定义能力', [...cs.weaponProfs], [...cs.armorProfs]);
   }
   return {weapons,protection,complete:complete&&!hasUnknownCareer&&!race.uncertain,sources:[...sources,...side.sources],
     skills:side.skills,tools:side.tools,
-    saves:new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])]),languages:prof13ReadLabels(actor?.语言)};
+    saves:new Set([...prof13ReadLabels(actor?.豁免熟练),...(bg3Rc1ClassProficiency[Object.keys(actor?.职业等级??{})[0]]?.saves??[])]),languages:new Set([...prof13ReadLabels(actor?.语言),...c77ALangs(actor),...c61Lang(actor),...c66DevilLang(actor),...c64CavLang(actor),...c63ndLang(actor),...(actor?.职业等级?.游荡者?.等级>=1?['盗贼黑话',...(actor.已掌握法术与特性||[]).filter(x=>typeof x==='string'&&x.startsWith('职业语言·游荡者·')).map(x=>x.split('·')[2]).filter(Boolean)]:[]),...(cvRanks(actor)[5179]>=1?['炼狱语',...(actor.已掌握法术与特性||[]).filter(k=>/^叉舌·[^·]+$/.test(String(k))).map(k=>String(k).split('·')[1]+(cvRanks(actor)[5181]>=3?'（读写）':'（仅口语）'))]:[]),...c84RLang(actor),...(cvRanks(actor)[5056]>=3?['德鲁伊语']:[])])};
 }
 function equipmentTrainingView(actor,companionName,selection) {
   const ancestry=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
@@ -26457,13 +27475,76 @@ function equipmentTrainingView(actor,companionName,selection) {
     '种族额外护甲与盾牌熟练：'+list(ancestry.armor,noRace),
     ...effective.sources.filter(x=>x.kind!=='种族'&&!x.skills&&!x.tools).map(x=>x.kind+' · '+x.label+'：武器 '+list(x.weapons,x.uncertain?'资料待补':'无新增')+'；护甲与盾牌 '+list(x.protection,x.uncertain?'资料待补':'无新增')),
     ...effective.sources.filter(x=>x.skills?.length||x.tools?.length).map(x=>x.kind+' · '+x.label+'：'+[x.skills?.length?'技能 '+x.skills.join('、'):'',x.tools?.length?'工具 '+x.tools.join('、'):''].filter(Boolean).join('；')),
-    '当前武器熟练：'+list(effective.weapons,empty),
+    '当前武器熟练：'+list(effective.weapons,empty),...c60BFocus(actor,effective).map(n=>'战歌训练 · '+n+'可作为法师施法法器'),
     '当前护甲与盾牌熟练：'+list(effective.protection,empty),
     ...(!effective.complete?['职业资料未齐，仅列已证实的熟练。']:[])
   ]};
 }
 
-function weaponTrainingStatus(actor, row, profile) {
+
+
+const c60BSkills=['体操','运动','表演','游说'];
+const c60BWeaponFamilies=['战斧','连枷','长剑','晨星锤','细剑','刺剑','弯刀','短剑','三叉戟','战锤','战镐','鞭'];
+function c60BChoice(a){if(!(cvRanks(a)[5050]>=3))return '';return (a.已掌握法术与特性||[]).filter(x=>typeof x==='string'&&x.startsWith('战歌训练·')).map(x=>x.slice('战歌训练·'.length)).find(x=>c60BSkills.includes(x))||''}
+function c60BFamily(row){const d=gear13Definition(row);return prof13WeaponFamily(gear13Str(d.family,30)||weaponFamilies[gear13StockId(row)]||row.名称)}
+function c60BMelee(row){if(!row)return false;const d=gear13Definition(row),stock=gear13Stock(row),f=c60BFamily(row),p=Array.isArray(d.props)?d.props.join(' '):String(d.props||'');if(d.category==='火器'||stock?.bow||/远程|火器/.test(row.装备类型||'')||/远程武器|弹药/.test(p)||['长弓','短弓','手弩','轻弩','重弩','吹箭筒','吹管','网','飞镖','投石索','火器'].includes(f))return false;return !!(d.dice||stock?.dice)&&(/近战武器|武器/.test(row.装备类型||'')||c60BWeaponFamilies.includes(f)||simpleWeaponFamilies.has(f)||d.category==='军用武器')}
+function c60BTraining(a,row){if(!(cvRanks(a)[5050]>=3)||!c60BMelee(row))return false;const d=gear13Definition(row),f=c60BFamily(row),p=Array.isArray(d.props)?d.props.join(' '):String(d.props||'');return (d.category==='军用武器'||c60BWeaponFamilies.includes(f)&&!d.category)&&!d.heavy&&!d.twoHanded&&!d.requiresBothHands&&!/重型|必须双手|双手武器|双手持握/.test(p)&&!['巨剑','巨斧','巨锤','长柄刀','长矛','长戟','戟'].includes(f)}
+function c60BFocus(a,profile){if(!(cvRanks(a)[5050]>=3)||a.启用武器组==='远程')return [];return ['近战主手','近战副手'].map(k=>gear13Row(a,k)).filter(row=>c60BMelee(row)&&weaponTrainingStatus(a,row,profile)==='trained').map(row=>row.名称)}
+function c60BOptions(a){return cvRanks(a)[5050]>=3&&!c60BChoice(a)?c60BSkills.filter(k=>![...(a.技能熟练||[])].some(v=>canonicalBg3Term(String(v).replace(/[（(]专精[）)]$/u,''))===k)):[]}
+function c60BPick(a,k){if(!c60BOptions(a).includes(k))throw Error('当前不能选择该战歌训练');return {...a,已掌握法术与特性:[...(a.已掌握法术与特性||[]),'战歌训练·'+k]}}
+
+
+
+const C64CavSkills=['驯兽','历史','洞悉','表演','游说'];
+function c64CavPick(a){if(!(cvRanks(a)[5093]>=3))return '';return (a.已掌握法术与特性||[]).filter(n=>typeof n==='string'&&n.startsWith('骑兵熟练·')).map(n=>n.slice('骑兵熟练·'.length)).find(n=>C64CavSkills.includes(n)||C61Langs.includes(n))||''}
+function c64CavSkill(a){const k=c64CavPick(a);return C64CavSkills.includes(k)?[k]:[]}
+function c64CavLang(a){const k=c64CavPick(a);return C61Langs.includes(k)?[k]:[]}
+function c64CavOptions(a){return cvRanks(a)[5093]>=3&&!c64CavPick(a)?[...C64CavSkills.filter(k=>!(a.技能熟练||[]).some(n=>String(n).replace(/[（(]专精[）)]$/u,'')===k)),...C61Langs.filter(k=>!(a.语言||[]).includes(k))]:[]}
+
+
+const C66ArenaSkills=['体操','运动','欺瞒','威吓','表演'],C66Hells=['阿弗纳斯','迪斯','弥瑙洛斯','弗莱格索斯','斯泰吉亚','玛尔博吉','玛拉多米尼','卡尼亚','奈瑟斯'];
+function c66ArenaSkill(a){if(!(cvRanks(a)[5088]>=3))return [];return c61Read(a,'武斗演出').filter(k=>C66ArenaSkills.includes(k)).slice(0,1)}
+function c66ArenaOptions(a){return cvRanks(a)[5088]>=3&&!c66ArenaSkill(a).length?C66ArenaSkills.filter(k=>!c61BaseSkills(a).has(k)):[]}
+function c66InfernalKnown(a){return [...(a.语言||[]),...c61Lang(a),...c64CavLang(a)].includes('炼狱语')}
+function c66DevilLang(a){if(!(cvRanks(a)[5103]>=3))return [];if(!c66InfernalKnown(a))return ['炼狱语'];return c61Read(a,'魔鬼喉舌').filter(k=>C61Langs.includes(k)).slice(0,1)}
+function c66DevilOptions(a){return cvRanks(a)[5103]>=3&&c66InfernalKnown(a)&&!c66DevilLang(a).length?C61Langs.filter(k=>k!=='炼狱语'&&!(a.语言||[]).includes(k)):[]}
+function c66HellLayer(a){return c61Read(a,'地狱火定罪').find(k=>C66Hells.includes(k))||'阿弗纳斯'}
+
+const C61Skills=['运动','体操','巧手','隐匿','奥秘','历史','调查','自然','宗教','驯兽','洞悉','医药','察觉','求生','欺瞒','威吓','表演','游说'],C61Envoy=['洞悉','威吓','表演','游说'],C61Langs=['矮人语','精灵语','巨人语','侏儒语','地精语','半身人语','兽人语','龙语','深潜语','地下通用语','天界语','深渊语','炼狱语','原初语','木族语'],C61Shots=['遮影弹','爆裂弹','虚弱弹','放逐弹','欺诈弹','缠绕弹','穿梭弹','追踪弹'];
+function c61Read(a,p){return [...new Set((a.已掌握法术与特性||[]).filter(x=>typeof x==='string'&&x.startsWith(p+'·')).map(x=>x.slice(p.length+1)))]}
+function c61Mark(a,p,k){return {...a,已掌握法术与特性:[...(a.已掌握法术与特性||[]),p+'·'+k]}}
+function c61BaseSkills(a){return new Set((a.技能熟练||[]).map(x=>String(x).replace(/[（(]专精[）)]$/u,'')))}
+function c61SkillGrants(a){const x=cvRanks(a),known=c61BaseSkills(a),r=[];if(x[5054]>=3){const k=c61Read(a,'善言').find(k=>C61Envoy.includes(k));if(k)r.push(k)}if(x[5086]>=3){for(const k of ['奥秘','自然'])if(!known.has(k))r.push(k);const n=2-['奥秘','自然'].filter(k=>!known.has(k)).length;for(const k of c61Read(a,'魔箭学识').filter(k=>C61Skills.includes(k)&&!known.has(k)&&!['奥秘','自然'].includes(k)).slice(0,n))r.push(k)}return [...new Set(r)]}
+function c61Choices(a,key){const x=cvRanks(a),known=c61BaseSkills(a),granted=c61SkillGrants(a);if(key==='c61_envoy')return x[5054]>=3&&!c61Read(a,'善言').length?C61Envoy.filter(k=>!known.has(k)):[];if(key==='c61_language')return x[5054]>=3&&!c61Read(a,'骑士语言').length?C61Langs.filter(k=>!(a.语言||[]).includes(k)):[];if(key==='c61_lore')return x[5086]>=3&&c61Read(a,'魔箭学识').length<['奥秘','自然'].filter(k=>known.has(k)).length?C61Skills.filter(k=>!known.has(k)&&!granted.includes(k)):[];if(key==='c61_cantrip')return x[5086]>=3&&!c61Read(a,'魔箭戏法').length?['德鲁伊伎俩','魔法伎俩']:[];if(key==='c61_shot')return x[5086]>=3&&c61Read(a,'奥术射击').length<2+[7,10,15,18].filter(n=>x[5086]>=n).length?C61Shots.filter(k=>!c61Read(a,'奥术射击').includes(k)):[];return []}
+
+const C63ndCantrips=['神导术','橡棍术','燃火术','荆棘之鞭','毒气喷溅','修复术','德鲁伊伎俩','操土术'];
+function c63ndMarks(a,p){return [...new Set((a.已掌握法术与特性||[]).filter(k=>typeof k==='string'&&k.startsWith('职业专长·'+p+'·')).map(k=>k.slice(('职业专长·'+p+'·').length)))]}
+function c63ndOrder(a){return cvRanks(a)[5279]>=1?c63ndMarks(a,'德鲁伊·原初职能').find(k=>['术师','卫士'].includes(k))||'':''}
+function c63ndCantrip(a){return c63ndOrder(a)==='术师'?c63ndMarks(a,'德鲁伊·术师戏法').find(k=>C63ndCantrips.includes(k))||'':''}
+function c63ndExpert(a){const lv=cvRanks(a)[5281]||0,cap=lv>=9?3:lv>=2?1:0;return c63ndMarks(a,'游侠·专精').slice(0,cap)}
+function c63ndRangerLang(a){if(cvRanks(a)[5281]<2)return [];return c63ndMarks(a,'游侠·语言').filter(k=>['通用语','通用手语',...C61Langs].includes(k)).slice(0,2)}
+
+const C71Games=['骰子','纸牌','龙棋','三龙牌'];const C71Langs=['矮人语','精灵语','巨人语','侏儒语','地精语','半身人语','兽人语','深渊语','天界语','龙语','深潜语','炼狱语','原初语','木族语','地底通用语','手语'];
+function c71IntrigueLang(a){return cvRanks(a)[5249]>=3?[...new Set((a.已掌握法术与特性||[]).map(String).filter(x=>x.startsWith('策士语言·')).map(x=>x.slice(5)).filter(x=>C71Langs.includes(x)))].slice(0,2):[]}
+function c71IntrigueTools(a){if(!(cvRanks(a)[5249]>=3))return [];const game=(a.已掌握法术与特性||[]).map(String).find(x=>x.startsWith('策士赌具·'))?.slice(5);return ['易容工具','文书伪造工具',...(C71Games.includes(game)?[game]:[])]}
+function c71MindOpen(a){return !(cvRanks(a)[5249]>=17)||(a.已掌握法术与特性||[]).includes('职业反应·允许读取思想')}
+function c71Field(s,id,a,add){if(cvRanks(a)[5249]>=3){const old=new Set([...prof13ReadLabels(a.语言),...c61Lang(a),...c63ndLang(a),...(a.已掌握法术与特性||[]).filter(x=>String(x).startsWith('职业语言·游荡者·')).map(x=>String(x).split('·').at(-1))]);if(c71IntrigueLang(a).length<2)add('c17_c71_lang','谋陷大师 · 语言','任选两门你尚不掌握的语言。',C71Langs.filter(x=>!old.has(x)));if(c71IntrigueTools(a).length===2)add('c17_c71_game','谋陷大师 · 赌具','任选一项赌具熟练。',C71Games);if(cvRanks(a)[5249]>=17)add('c17_c71_mind','瞒天之魂 · 思想权限','默认不允许读心；可以主动同意。',[c71MindOpen(a)?'拒绝读取':'允许读取'])}}
+
+function c63ndLang(a){return [...new Set([...c71IntrigueLang(a),...c63ndRangerLang(a),...(cvRanks(a)[5279]>=1?['德鲁伊语']:[]),...(cvRanks(a)[5239]>=3?['木族语']:[])])]}
+
+function c77ALangs(a){if(cvRanks(a)[5126]>=6)return [...new Set(['通用语','通用手语','深渊语','天界语','龙语','深潜语','炼狱语','原初语','木族语','地底通用语','矮人语','精灵语','巨人语','侏儒语','地精语','半身人语','兽人语',...C61Langs])];if(cvRanks(a)[5139]<3)return [];return (a.已掌握法术与特性||[]).filter(x=>String(x).startsWith('职业语言·神秘学者·')).map(x=>String(x).split('·')[2]).filter(k=>['深渊语',...C61Langs].includes(k)).slice(0,1)}
+function c61Lang(a){return cvRanks(a)[5054]>=3?c61Read(a,'骑士语言').filter(k=>C61Langs.includes(k)).slice(0,1):[]}
+function c62SwapLevel(a){const lv=cvRanks(a)[5086]||0,spent=c61Read(a,'奥术射击换研');return [7,10,15,18].find(n=>lv>=n&&!spent.includes(String(n)))||0}function c62SwapOptions(a){const known=c61ShotKnown(a);return c62SwapLevel(a)?known.flatMap(k=>C61Shots.filter(n=>!known.includes(n)).map(n=>k+' → '+n)):[]}function c61ShotKnown(a){const lv=cvRanks(a)[5086]||0;return lv>=3?c61Read(a,'奥术射击').filter(k=>C61Shots.includes(k)).slice(0,2+[7,10,15,18].filter(n=>lv>=n).length):[]}
+
+const c57mMelee=["木棒","匕首","巨棒","手斧","标枪","轻锤","硬头锤","钉头锤","长棍","镰刀","矛","战斧","连枷","长剑","晨星锤","刺剑","细剑","弯刀","短剑","三叉戟","战锤","战镐","鞭"],c57mRanged=["飞镖","轻弩","短弓","投石索","长弓","手弩","吹箭筒","吹管"];
+function c57mSelected(a){const lv=cvRanks(a)[5242]||0,cap=lv>=3?2+[6,11,17].filter(n=>lv>=n).length:0;return [...new Set((a.已掌握法术与特性||[]).filter(x=>typeof x==='string'&&x.startsWith('剑圣武器·')).map(x=>x.slice(5)).filter(x=>c57mMelee.includes(x)||c57mRanged.includes(x)))].slice(0,cap)}
+function c57mFamily(a,f){return c57mSelected(a).includes(prof13WeaponFamily(f))}
+function c57mGear(a,row){if(!row)return false;const d=gear13Definition(row),f=prof13WeaponFamily(gear13Str(d.family,30)||weaponFamilies[gear13StockId(row)]||row.名称);return c57mFamily(a,f)&&d.category!=='火器'&&(f==='长弓'||!d.heavy&&!d.special&&!/重型|特殊/.test(Array.isArray(d.props)?d.props.join(' '):String(d.props||'')))}
+function c57mPickOptions(a){const lv=cvRanks(a)[5242]||0;if(lv<3)return [];const known=c57mSelected(a),cap=2+[6,11,17].filter(n=>lv>=n).length;if(known.length>=cap)return [];const aM=known.some(k=>c57mMelee.includes(k)),aR=known.some(k=>c57mRanged.includes(k));const all=!aM?c57mMelee:!aR?c57mRanged:[...c57mMelee,...c57mRanged];return all.filter(k=>!known.includes(k))}
+function c57mPick(a,v){if(!c57mPickOptions(a).includes(v))throw Error('当前没有该剑圣武器选择');return {...a,已掌握法术与特性:[...new Set([...(a.已掌握法术与特性||[]),'剑圣武器·'+v])]}}
+
+function c88NatTrained(a,row){if(cvRanks(a)[860511]<3||!row)return false;const d=gear13Definition(row),fam=prof13WeaponFamily(d.family||weaponFamilies[gear13StockId(row)]||'');return ['战斧','连枷','长剑','晨星','细剑','弯刀','短剑','三叉戟','战锤','战镐','鞭','手弩','吹箭筒','吹管','网'].includes(fam)&&!d.heavy&&!/重型/.test(String(d.properties||''))}
+function weaponTrainingStatus(actor, row, profile) {if(c88NatTrained(actor,row))return 'trained';if(cvRanks(actor)[5199]>=3&&c78FExplicit(row))return 'trained';if(c60BTraining(actor,row))return "trained";if(c57mGear(actor,row))return 'trained';
   const family = prof13WeaponFamily(row?.装备定义?.family||weaponFamilies[row?.目录ID??(row?.装备定义?undefined:itemIds.get(row?.名称))]||((row?.装备定义?.dice||row?.装备类型?.includes("武器"))?row?.名称:""));
   if (!family) return 'unknown';
   const category = family === '火器' ? family : simpleWeaponFamilies.has(family) ? '简易武器' : '军用武器';
@@ -26480,7 +27561,7 @@ function armorTrainingState(actor, profile = equipmentTraining(actor)) {if(globa
     const id = gear13StockId(row);
     const definition=gear13Definition(row);
     const exact = protectiveTrainingType(id) ?? (['轻甲','中甲','重甲'].includes(definition.armorType)?definition.armorType:definition.shieldAC||row.装备类型 === '盾牌' ? '盾牌' : null);
-    if (exact && !profile.protection.has(exact)) (profile.complete ? untrained : unknown).push(name);
+    if (exact && !profile.protection.has(exact)&&!(exact==='中甲'&&cvRanks(actor)[860400]&&actor.状况?.some(r=>r.来源==='职业·RC1'&&r.名称==='信仰护甲'&&r.说明==='受膏护甲'))) (profile.complete ? untrained : unknown).push(name);
     else if (!id && !exact && slot === '护甲') unknown.push(name);
   }
   return {untrained,unknown};
@@ -26540,7 +27621,7 @@ function bg3GearAttunementRequired(row){
 }
 function bg3GearAttuned(actor,row){
  return !bg3GearAttunementRequired(row) ||
- Boolean(row.实例ID&&Array.isArray(actor?.装备同调)&&actor.装备同调.includes(row.实例ID)&&
+ Boolean(row.实例ID&&Array.isArray(actor?.装备同调)&&[...new Set(actor.装备同调)].filter(id=>[...Object.values(actor?.穿戴??{}),...(actor?.关键物品??[])].some(x=>x?.实例ID===id&&bg3GearAttunementRequired(x))).slice(0,(3+[10,14,18].filter(n=>(actor?.职业等级?.奇械师?.等级??0)>=n).length)).includes(row.实例ID)&&
  !/^(?:死亡|阵亡)$/u.test(actor.生命状态??actor.状态??''));
 }
 function bg3GearAttunementRows(actor){
@@ -26566,7 +27647,7 @@ function bg3GearFocus(actor,id,end=false){
    return {...actor,装备同调:current.filter(r=>r.实例ID!==id).map(r=>r.实例ID)};
  }
  if(bound)throw new Error('此物品已经同调，无须短休。');
- if(current.length>=3)throw new Error('已占满 3 个同调名额。');
+ if(current.length>=(3+[10,14,18].filter(n=>(actor?.职业等级?.奇械师?.等级??0)>=n).length))throw new Error('已占满 '+ (3+[10,14,18].filter(n=>(actor?.职业等级?.奇械师?.等级??0)>=n).length) +' 个同调名额。');
  if(current.some(r=>bg3GearAttunementKey(r)===bg3GearAttunementKey(row)))throw new Error('不能同时同调同一物品的多份副本。');
  return {...actor,装备同调:[...current.map(r=>r.实例ID),id]};
 }
@@ -26674,10 +27755,10 @@ function gear13ExtraValid(v) {
   return !!m&&gear13DamageTypes.includes(gear13Damage(m[1]));
 }
 function gear13AbilityValue(actor,key,derived) {if(globalThis.BG3P7Race?.noGear(actor)&&key==='力量')return globalThis.BG3P7Race.ability(actor,key,actor?.六维属性?.力量??3);
-  const raw=globalThis.BG3P7Race?.ability(actor,key,actor?.六维属性?.[key])??actor?.六维属性?.[key];
+  const c56Original=actor?.六维属性?.[key],c56Boost=(actor?.职业等级?.野蛮人?.等级>=20&&['力量','体质'].includes(key)||actor?.职业等级?.武僧?.等级>=20&&['敏捷','感知'].includes(key))&&Number.isFinite(c56Original)?Math.max(c56Original,Math.min(25,c56Original+4)):c56Original;const base=globalThis.BG3P7Race?.ability(actor,key,c56Boost)??c56Boost,raw=Number.isFinite(base)&&actor?.职业等级?.炼金术士?.等级>=14&&actor.职业等级.炼金术士.子职==='突变学者'&&['力量','敏捷','体质'].includes(key)&&(actor.已掌握法术与特性||[]).includes('突变血液·'+key)?Math.max(base,Math.min(22,base+2)):base;
   if(!Number.isFinite(raw))return raw;
   const dynamic=derived??gear13Dynamic(actor);
-  const maxCap=Math.max(1,Math.min(30,30+(dynamic.cap?.[key]??0)));return Math.max(1,Math.min(maxCap,Math.max(raw+(dynamic.ability[key]??0),dynamic.fixed[key]??0,key==='力量'&&statusPresent(actor,'巨人之力')?21:0)));
+  const maxCap=Math.max(1,Math.min(30,30+(dynamic.cap?.[key]??0)));return Math.max(1,Math.min(maxCap,Math.max((key==='魅力'&&actor?.职业等级?.女巫?.等级>=11&&(actor.已掌握法术与特性||[]).some(x=>/^止境巫咒[·：:]强势人格$/.test(String(x)))?Math.max(raw,Math.min(22,raw+2)):raw)+(dynamic.ability[key]??0),dynamic.fixed[key]??0,key==='力量'&&statusPresent(actor,'巨人之力')?21:0)));
 }
 function gear13AttackSlot(slot) {
   return ({主手:'近战主手',副手:'近战副手',远程:'远程主手'})[slot]??slot;
@@ -26718,12 +27799,35 @@ function gearCheckMode(actor,check,mode,ability = check?.replace(/豁免$/u,''))
   const racialAdv = Boolean(globalThis.BG3Goliath?.advantage(actor,check,ability)) || Boolean(racialCheckAdvantage(actor?.种族,check)) || Boolean(bg3KhState(actor)&&/^(?:对抗)?魅惑豁免$/u.test(check)) || (typeof bg3WowBloodiedAttack==="function"&&bg3WowBloodiedAttack(actor,check));
   const armored = ['力量','敏捷'].includes(ability) && armorTrainingState(actor).untrained.length > 0;
   const d=gear13Dynamic(actor);
-  const advantage = d.advantage.has(check)||d.advantage.has(ability)||mode === '优势' || stealth > 0 || racialAdv;
+  const advantage = (cvRanks(actor)[5118]>=3&&check==='专注豁免')||(cvRanks(actor)[5018]>=3&&check==='运动')||d.advantage.has(check)||d.advantage.has(ability)||mode === '优势' || stealth > 0 || racialAdv;
   const disadvantage = d.disadvantage.has(check)||d.disadvantage.has(ability)||mode === '劣势' || armored || stealth < 0;
   return advantage === disadvantage ? '常规' : advantage ? '优势' : '劣势';
 }
 
-function gear13TwoWeaponStyle(actor){const exact=new Set(['战斗风格：双武器战斗','战斗风格:双武器战斗','【战斗风格专长】双武器战斗','双武器战斗（双持连击）','双武器战斗（双刀游斗）','双武器战斗战斗风格','双武器战斗']);return (actor?.已掌握法术与特性??[]).some(x=>exact.has(x))||(actor?.已选专长??[]).some(x=>exact.has(x));}
+function gear13TwoWeaponStyle(actor){if(c85ASwordStyle(actor)==="双武器战斗")return true;if(c81RStyle(actor)==='双武器战斗')return true;const exact=new Set(['战斗风格：双武器战斗','战斗风格:双武器战斗','【战斗风格专长】双武器战斗','双武器战斗（双持连击）','双武器战斗（双刀游斗）','双武器战斗战斗风格','双武器战斗']);return (actor?.已掌握法术与特性??[]).some(x=>exact.has(x))||(actor?.已选专长??[]).some(x=>exact.has(x));}
+
+
+const c81RStyles=['箭术','防御','对决','巨武器战斗','双武器战斗'];
+const c81RAgentSkills=['欺瞒','调查','游说','巧手','隐匿'];
+function c81RStyle(a){if(!(cvRanks(a)[5141]>=1))return '';const v=(a.已掌握法术与特性||[]).map(String).find(k=>k.startsWith('铳士风格·')&&c81RStyles.includes(k.slice('铳士风格·'.length)));return v?v.slice('铳士风格·'.length):''}
+
+const c90RTheorySkills=['奥秘','历史','调查','自然','宗教','医药','洞悉','察觉','求生','驯兽','游说','欺瞒','巧手','隐匿'];
+function c90RTheoryCap(a){const lv=cvRanks(a)[860700]||0;return lv<2?0:Math.min(11,1+Math.floor(lv/2))}
+function c90RTheoryKnown(a){if(!c90RTheoryCap(a))return [];return [...new Set((a.已掌握法术与特性||[]).map(String).filter(k=>k.startsWith('隐秘理论·本卡研习·')).map(k=>k.slice('隐秘理论·本卡研习·'.length)).filter(k=>c90RTheorySkills.includes(k)))].slice(0,c90RTheoryCap(a))}
+
+function c81RAgentKnown(a){return cvRanks(a)[5145]>=3?[...new Set((a.已掌握法术与特性||[]).map(String).filter(k=>k.startsWith('密间客·技能·')).map(k=>k.slice('密间客·技能·'.length)).filter(k=>c81RAgentSkills.includes(k)))].slice(0,2):[]}
+
+
+function c85ASwordStyle(a){if(cvRanks(a)[5234]<3)return '';const known=[...(a.已掌握法术与特性||[]),...(a.已选专长||[])],tag=['对决','双武器战斗'].find(k=>known.includes('剑舞学院·战斗风格·'+k));if(tag)return tag;if(Object.entries(a.职业等级||{}).some(([k,v])=>k!=='吟游诗人'&&v?.等级>=1))return '';return ['对决','双武器战斗'].find(k=>known.some(v=>[k,'战斗风格：'+k,'战斗风格·'+k,...(k==='对决'?['决斗','战斗风格：决斗','战斗风格·决斗']:[])].includes(v)))||''}
+
+function c56CoreStyle(a,k){if(c85ASwordStyle(a)===(k==="决斗"?"对决":k))return true;if(c81RStyle(a)===(k==='决斗'?'对决':k))return true;if(!['战士','圣武士','游侠','守望者','枪手','铳士','血猎手','督军','猎手'].some(n=>a?.职业等级?.[n]?.等级>=1))return false;const names=k==='对决'||k==='决斗'?['对决','决斗']:k==='守护'||k==='保护'?['守护','保护']:[k],legacy={箭术:['箭术（远程精准命中）','箭术（长弓/重弩狙杀）'],防御:['防御（着甲更耐打）','防御（重甲稳守）','防御（中甲稳健侦查）'],对决:['决斗（单手武器配盾高稳伤）','决斗（剑盾均衡）'],决斗:['决斗（单手武器配盾高稳伤）','决斗（剑盾均衡）'],巨武器战斗:['巨武器战斗（双手重刃）','巨武器战斗（双手圣斩）']};return [...(a.已掌握法术与特性||[]),...(a.已选专长||[])].some(x=>names.some(n=>[n,'战斗风格：'+n,'战斗风格:'+n,'战斗风格·'+n,'【战斗风格专长】'+n,n+'战斗风格',...(legacy[n]||[])].includes(x)))}
+function c48BloodStyle(a,k){if((a?.职业等级?.血猎手?.等级||0)<2)return false;const names=k==='决斗'?['决斗','对决']:[k];return [...(a.已掌握法术与特性||[]),...(a.已选专长||[])].some(x=>names.some(n=>[n,'战斗风格：'+n,'战斗风格:'+n,'【战斗风格专长】'+n,n+'战斗风格'].includes(x)))}
+function c48BloodGrip(a,slot,row,rule){const range=slot==='远程主手'&&['对决','巨武器战斗'].includes(c81RStyle(a));if(slot!=='近战主手'&&!range||!row||globalThis.BG3P7Race?.noGear(a))return '';const otherKey=range?'远程副手':'近战副手',other=gear13ActiveSlot(a,otherKey)&&gear13Row(a,otherKey);const isShield=x=>!!x&&(shieldIds.has(gear13StockId(x))||gear13Int(gear13Definition(x).shieldAC,1,10));if(other&&!isShield(other))return '';const def=gear13Definition(row),props=Array.isArray(def.props)?def.props.join(' '):String(def.props||''),must=def.twoHanded===true||def.requiresBothHands===true||globalThis.BG3HeavyDual?.standard(row)||/双手|two-handed/i.test(props),can=must||!!rule?.two||/多用|versatile/i.test(props);const shield=gear13Row(a,'盾牌')||isShield(other);return can&&!shield?'both':must?'':'one'}
+const C78FLiving=['锻铁拳','利爪骨刃','旅者软鞭','梦魇冲击'],C78FOutlaw=['欺瞒','洞悉','威吓','巧手','隐匿','盗贼黑话'];
+function c78FOutlawRaw(a){return cvRanks(a)[5199]>=3&&C78FOutlaw.find(k=>(a.已掌握法术与特性||[]).includes('法外狂徒·附赠熟练·'+k))||''}
+function c78FOutlawOpts(a){return cvRanks(a)[5199]>=3&&!c78FOutlawRaw(a)?C78FOutlaw.filter(k=>k==='盗贼黑话'||!(a.技能熟练||[]).some(q=>String(q).replace(/[（(]专精[）)]$/u,'')===k)):[]}
+function c78FExplicit(row){const d=gear13Definition(row);return !!row?.实例ID&&['临时武器','improvised'].includes(String(d.family||'').toLowerCase())&&!row.任务物品&&!!d.dice}
+
 function gearAttack(actor,slot,companionName) {
   slot=gear13AttackSlot(slot);
   if(!gear13ActiveSlot(actor,slot))return;
@@ -26732,9 +27836,9 @@ function gearAttack(actor,slot,companionName) {
   const offhand=slot.endsWith('副手')&&!(slot==='近战副手'&&!gear13Row(actor,'近战主手')&&gear13DualStatus(actor).active);
   if (!rule?.dice) return;
   const stats = equippedBonuses(actor);
-  const options = rule.stat === '灵巧' ? ['力量','敏捷'] : [rule.stat];
-  if (rule.monk && actor.职业等级?.武僧) options.push('敏捷');
-  if (rule.pact && actor.职业等级?.邪术师) options.push('魅力');
+  const options = rule.stat === '灵巧'||cvRanks(actor)[5199]>=3&&c78FExplicit(row) ? ['力量','敏捷'] : [rule.stat];
+  if (rule.monk && actor.职业等级?.武僧) options.push('敏捷');if(cvRanks(actor)[5179]>=2&&(actor.已掌握法术与特性||[]).some(k=>/^(?:战斗精通[·：:]s*)?欺诈(?:[（(]|$)/u.test(String(k)))&&slot.startsWith('近战')&&(actor.状况||[]).some(r=>r.名称==='欺诈·武器类型'&&r.来源==='职业·RC1'&&r.说明===def.family))options.push('魅力');
+  if (rule.pact && actor.职业等级?.邪术师) options.push('魅力');if(actor.职业等级?.奇械师?.等级>=3&&/战地匠师/.test(actor.职业等级.奇械师.子职||'')&&rule.magic>0)options.push('智力');
   const key = options.reduce((a,b)=>gearAbility(actor,a)>=gearAbility(actor,b)?a:b);
   const mod = Math.floor(((gearAbility(actor,key) ?? 10)-10)/2);
   const proficient = (2+Math.floor(((actor.等级??1)-1)/4));
@@ -26742,10 +27846,10 @@ function gearAttack(actor,slot,companionName) {
   const training = weaponTrainingStatus(actor,row,profile);
   const mode = (typeof bg3WowBloodiedAttack==='function'&&bg3WowBloodiedAttack(actor,'武器攻击')) ? gearCheckMode(actor,'武器攻击','常规',key) : ['力量','敏捷'].includes(key) && armorTrainingState(actor,profile).untrained.length ? '劣势' : '常规';
   const dynamic=gear13Dynamic(actor);
-  const baseHit = mod+(rule.magic ?? 0)+(rule.hit ?? 0)+dynamic.hit+Number(Boolean(statusPresent(actor,'锋锐整备')));
+  const baseHit = mod+(rule.magic ?? 0)+(rule.hit ?? 0)+dynamic.hit+Number(Boolean(statusPresent(actor,'锋锐整备')))+(slot.startsWith('远程')&&(c48BloodStyle(actor,'箭术')||c56CoreStyle(actor,'箭术'))?2:0);
   const hit = baseHit + (training === 'trained' ? proficient : 0);
   const otherSlot=slot.replace('主手','副手'),otherOccupied=gear13ActiveSlot(actor,otherSlot)&&!!gear13Row(actor,otherSlot);const die=rule.two&&!offhand&&!otherOccupied?rule.two:rule.dice;
-  const base = (rule.magic ?? 0)+(rule.damage??0)+dynamic.damage+(rule.bow ? stats.bowDamage : slot.startsWith('远程') ? 0 : stats.meleeDamage);
+  const base = (rule.magic ?? 0)+(rule.damage??0)+dynamic.damage+(rule.bow ? stats.bowDamage : slot.startsWith('远程') ? 0 : stats.meleeDamage)+(c48BloodGrip(actor,slot,row,rule)==='one'&&(c48BloodStyle(actor,'决斗')||c56CoreStyle(actor,'对决'))?2:0)+(slot.startsWith('远程')&&c56CoreStyle(actor,'投掷武器战斗')&&(gear13Definition(row)?.thrown===true||/投掷|thrown/i.test(String(gear13Definition(row)?.props||'')))?2:0);
   const firearm = def.category==='火器' || weaponFamilies[gear13StockId(row)]==='火器';
   const gunslinger = actor.职业等级?.枪手?.等级??0;
   const overkill = gunslinger>=11 && slot.startsWith('远程');
@@ -27347,6 +28451,14 @@ function offhandOccupied(actor,gear) {
   return item?.type === '双手武器' || occupiedOffhand.has(item?.id);
 }
 
+function c17FieldValue(a,k){return a.状况?.find(r=>r.来源==='职业·RC1'&&r.名称===k)?.说明||''}
+
+function c17ShieldValue(a){
+ const r=gear13Rows(a).find(([,x])=>shieldIds.has(gear13StockId(x))||gear13Int(gear13Definition(x).shieldAC,1,10));if(!r)return 0;
+ const base=gear13Int(gear13Definition(r[1]).shieldAC,1,10)||2;
+ return cvRanks(a)[860100]&&c17FieldValue(a,'哨卫姿态')==='塔盾'?Math.max(base,cvRanks(a)[860100]>=10?4:3):base
+}
+
 function equipmentAc(actor, gear, worn) {if(globalThis.BG3P7Race?.noGear(actor))return Math.max(1,10+combatAbilityModifier(actor.六维属性?.敏捷??10)+(globalThis.BG3P7Race.armorBonus(actor)??0));
   const view={...actor,穿戴:worn};
   const rows=gear13Rows(view);
@@ -27360,13 +28472,14 @@ function equipmentAc(actor, gear, worn) {if(globalThis.BG3P7Race?.noGear(actor))
   let standard=openingArmorClass(className,score,baseIds,actor.种族);
   const bravado=actor.职业等级?.地狱骑士?.等级>=2&&(actor.已掌握法术与特性??[]).some(name=>
     /^(?:战斗风格：|战斗精通：)?傲慢(?:（战斗精通）|（Bravado）| \(Bravado\))?$/u.test(name));
-  if(!armor&&bravado)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));
+  if(!armor&&!shield&&cvRanks(actor)[860207])standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(racialAcRules(actor.种族).bonus??0));if(!armor&&bravado)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.魅力)+(shield?2:0)+(racialAcRules(actor.种族).bonus??0));
   // A typed armor defines one base, never stacks with natural or class unarmored defense.
   if(armor&&gear13Int(def.armorBase,1,25)) {
     const cap = def.armorType==='重甲'?0:Number.isInteger(def.dexCap)?Math.max(0,Math.min(10,def.dexCap)):def.armorType==='中甲'?2:10;
     standard=def.armorBase+(def.armorType==='重甲'?0:Math.min(cap,dexMod))+(shield?2:0)+(racialAcRules(actor.种族).bonus??0);
   }
-  if(shield)standard+=(gear13Int(gear13Definition(shield[1]).shieldAC,1,10)||2)-2;
+  if(shield)standard+=c17ShieldValue(view)-2;
+  const c56Unarmored=!armor||['布甲','服装'].includes(def.armorType);if(c56Unarmored){const racial=racialAcRules(actor.种族).bonus??0,bar=actor.职业等级?.野蛮人?.等级>=1,monk=actor.职业等级?.武僧?.等级>=1;if(bar)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.体质)+(shield?c17ShieldValue(view):0)+racial);if(monk&&!shield)standard=Math.max(standard,10+dexMod+combatAbilityModifier(score.感知)+racial);}else if((['轻甲','中甲','重甲'].includes(def.armorType)||['light','medium','heavy'].includes(armorTypes[armorId]?.type))&&[...(actor.已掌握法术与特性||[]),...(actor.已选专长||[])].some(x=>["防御"].some(k=>[k,'战斗风格：'+k,'战斗风格:'+k,'战斗风格·'+k,'【战斗风格专长】'+k,k+'战斗风格','防御（着甲更耐打）','防御（重甲稳守）','防御（中甲稳健侦查）'].includes(x))))standard++;
   const ward=new Set(rows.filter(([,r])=>bg3GearAttuned(view,r)).map(([,r])=>gear13StockId(r)).filter(id=>acBonusIds.has(id)));
   const armorExtra=armor&&bg3GearAttuned(view,armor)?gear13Int(def.enhancement,1,3):0;
   const shieldExtra=shield&&bg3GearAttuned(view,shield[1])?gear13Int(gear13Definition(shield[1]).enhancement,1,3):0;
@@ -28488,7 +29601,7 @@ function openingGearLayout(draft,catalog){
   return next;
  }
  const actor=openingGearActor(draft,catalog),gear=catalog.equipment;
- const worn=openingEquipment(startingInventory(draft,gear),gear.weaponsAndArmor,draft.gearIds,actor,'开局预览');
+ const worn=openingEquipment(startingInventory({...draft,itemQuantities:{},customGear:(draft.customGear??[]).filter(i=>i.slot)},gear),gear.weaponsAndArmor,draft.gearIds,actor,'开局预览');
  return {slots:Object.fromEntries(Object.entries(worn.穿戴??{}).map(([k,v])=>[k,openingGearIdForRow(v,draft,catalog)]).filter(([,id])=>id)),bag:(worn.关键物品??[]).map(v=>openingGearIdForRow(v,draft,catalog)).filter(Boolean),prices:{}};
 }
 function openingGearMirror(layout){return [...Object.values(layout.slots),...layout.bag].filter(id=>!id.startsWith('bg3-custom:')&&!id.startsWith('legacy-custom:'));}
@@ -28988,7 +30101,15 @@ function bg3FinishRespec(actor,preview,{rules,actorId='player',gear}={},api){
   [bg3LedgerField]:{...preview[bg3LedgerField],debt:{slots:slots.defs,pools:pools.defs,visibleSlots:slots.visible,visiblePools:pools.visible,hp:missing,visibleMissing:Math.min(maximum-1,missing)}},
   经验:actor.经验};
 
- if(actorId==='player') next.职业与子职=api.summary(preview.职业等级);
+ // A rebuild cannot grant a new rest or carry another subclass's terrain.
+ if(next.状况)next.状况=next.状况.filter(r=>r.来源!=='职业·RC1'||r.名称!=='大地结社·择地窗口')
+ if(next.已掌握法术与特性)next.已掌握法术与特性=next.已掌握法术与特性.filter(x=>typeof x!=='string'||!x.startsWith('大地土地·'))
+ const c34Druid=next.职业等级?.德鲁伊
+ if(c34Druid?.等级>=3&&c34Druid.子职==='大地结社'&&actor.职业等级?.德鲁伊?.子职==='大地结社'&&actor.职业等级.德鲁伊.等级>=3){
+  const tags=[...new Set((actor.已掌握法术与特性??[]).filter(x=>/^大地土地·(荒漠|极地|温带|热带)$/.test(x)))]
+  if(tags.length===1)next.已掌握法术与特性=[...(next.已掌握法术与特性??[]),tags[0]]
+ }
+if(actorId==='player') next.职业与子职=api.summary(preview.职业等级);
  if(actor.玩家职业专精) next.玩家职业专精=api.specialisms(actor,preview);
  if(gear) Object.assign(next,api.armor(actor,next,gear));
  return api.health(next,actorId==='player'?'生命状态':'状态');
@@ -29135,6 +30256,7 @@ function openingBaseWritePlan(draft, catalog, profile) {
       ...selected(rules?.spellsAndFeatures, draft.spellIds).filter(item => openingSpellFitsBuild(item,className,origin ? draft.originSubclass : draft.subclass,rules,draft)).map(item => item.name),
       ...effects.spells,
       ...openingChosenRacialSpells(draft,catalog),
+      ...(classShortName(className)==='邪术师'&&/^原初宗主（元素混沌）$/.test(origin?draft.originSubclass:draft.subclass)&&['气','土','火','水'].includes(draft.c19Element)?['原初元素·'+draft.c19Element]:[]),
       ...r22aOpeningFixedSpells(className,rules),
     ...bg3Rc1StartingFeatures(className,origin ? draft.originSubclass : draft.subclass,rules),
       ...draft.customSpells.map(item => item.name).filter(name => !metamagicSpellName(name)),
@@ -29892,7 +31014,7 @@ function p7OpeningAtlasAsset(m){const u=globalThis.BG3SceneArt?.urlFor?.('A02');
 function p7OpeningAtlasArt(p){const api=globalThis.BG3SceneArt,code=P7_OPENING_ATLAS.art?.[p.id]||api?.EXACT?.[p.id];if(!code||!api?.FILES?.[code])return null;const url=api.urlFor?.(code);return url?{url,code,focal:api.focalOf?.(code)||'50% 50%'}:null;}
 function p7OpeningAtlasButton(label,fn,cls='p7oa-btn'){const b=make('button',label);b.type='button';b.className=cls;b.onclick=fn;return b;}
 function p7OpeningAtlasText(tag,txt,cls){const a=make(tag,txt);if(cls)a.className=cls;return a;}
-function p7OpeningAtlasStyles(doc=document){const id='p7-opening-atlas-style';let s=doc.getElementById(id);if(!s||s.tagName!=='STYLE'){s?.remove();s=doc.createElement('style');s.id=id;doc.head.append(s);}if(s.textContent!==P7_OPENING_ATLAS.css)s.textContent=P7_OPENING_ATLAS.css;s.dataset.bg3AtlasStyleRevision='v1.8.0-cdn.1';} function p7OpeningAtlasHost(){try{const w=window.parent;if(w!==window&&w.document?.body&&w.document?.head)return {win:w,doc:w.document};}catch{}return {win:window,doc:document};}
+function p7OpeningAtlasStyles(doc=document){const id='p7-opening-atlas-style';let s=doc.getElementById(id);if(!s||s.tagName!=='STYLE'){s?.remove();s=doc.createElement('style');s.id=id;doc.head.append(s);}if(s.textContent!==P7_OPENING_ATLAS.css)s.textContent=P7_OPENING_ATLAS.css;s.dataset.bg3AtlasStyleRevision='v1.8.1-cdn.1';} function p7OpeningAtlasHost(){try{const w=window.parent;if(w!==window&&w.document?.body&&w.document?.head)return {win:w,doc:w.document};}catch{}return {win:window,doc:document};}
 function p7OpeningAtlasEntry(box,d,c){p7OpeningAtlasStyles();
  const row=make('div');row.className='p7oa-entry';const selected=p7OpeningAtlasSelected(d);
  const copy=p7OpeningAtlasText('div',undefined,'p7oa-entry-copy');copy.append(make('strong',selected?'地图起点 · '+selected.n:'从费伦地图选择'),make('small',selected?p7OpeningAtlasRegion(selected)+' · '+(selected.en||selected.n):'浏览大陆、地区与城镇，直接选择旅程的第一站。'));
@@ -30067,7 +31189,7 @@ function bg3FaerunRenderModeGate(target,d,c){const box=make('section');box.id='f
     ]){
       const b=button('',()=>{const r=bg3FaerunSwitchMode(session.draft,id);update(r.patch);setText('feedback',r.notice);});
       b.dataset.faerunMode=id;b.setAttribute('aria-pressed',String(d.faerunModeChosen&&d.faerunMode===id));
-      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/'+art+'")';
+      b.style.backgroundImage='url("https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/'+art+'")';
       const pill=make('span',badge);pill.className='wd41-mode-badge';
       const ttl=make('span',title);
       b.append(pill,ttl,make('small',desc));row.append(b);
@@ -30976,8 +32098,8 @@ function renderDomainP15(target,draft){
   const known=new Set(srcs.map(x=>x.sourceKey));for(const ch of choices.filter(x=>!known.has(x.sourceKey))){const c=card('失效关联待核对',L('source_changed',1));c.append(action('unlink_orphan','仅取消失效关联',()=>{update(bg3P15Unlink(current(),ch.sourceKey))}));sect.append(c)}
   sect.append(group(action('new_template',L('quick'),()=>setTabView('quick'),{disabled:locked}),action('new_catalog',L('catalog'),()=>setTabView('catalog'),{disabled:locked}),action('new_asset',L('create'),()=>openBlank(),{disabled:locked,primary:true})));left.append(sect)
  }
- const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/';
- const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.0-cdn.1-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
+ const artBaseUrl='https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/';
+ const scArt5={"A02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A02-faerun-free-adventure.webp","A01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A01-bg3-campaign.webp","A03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A03-adventurer-camp.webp","A04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A04-harborside-warehouse.webp","A05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A05-corner-apothecary.webp","A06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A06-guild-workshop.webp","A07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A07-north-ward-townhouse.webp","A08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A08-daggerford-riverside-inn.webp","A09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A09-amphail-horse-ranch.webp","A10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A10-trollskull-manor.webp","A11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A11-noble-estate.webp","A12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/A12-wizard-tower.webp","B01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B01-waterdeep-panorama.webp","B02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B02-waterdeep-castle-ward.webp","B03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B03-waterdeep-sea-ward.webp","B04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B04-waterdeep-north-ward.webp","B05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B05-waterdeep-trades-ward.webp","B06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B06-waterdeep-dock-ward.webp","B07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B07-waterdeep-south-ward.webp","B08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B08-waterdeep-field-ward.webp","B09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B09-waterdeep-city-of-the-dead.webp","B10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B10-yawning-portal.webp","B11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B11-trollskull-alley.webp","B12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B12-blackstaff-tower.webp","B13":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B13-castle-waterdeep.webp","B14":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B14-waterdeep-market.webp","B15":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B15-waterdeep-sewers.webp","B16":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/B16-undermountain-entrance.webp","C01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C01-adventurers-guild.webp","C02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C02-merchant-guildhall.webp","C03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C03-knightly-order-hall.webp","C04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C04-secret-society-hideout.webp","C05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C05-temple-congregation-hall.webp","C06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C06-lord-council-chamber.webp","C07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C07-barracks-training-yard.webp","C08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C08-castle-armory.webp","C09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C09-noble-reception-room.webp","C10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C10-overland-trade-caravan.webp","C11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C11-maritime-trade-fleet.webp","C12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/C12-correspondence-journal.webp","D01":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D01-sword-coast-road.webp","D02":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D02-faerun-forest.webp","D03":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D03-mountain-pass.webp","D04":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D04-river-valley-village.webp","D05":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D05-northern-glaciers.webp","D06":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D06-underdark.webp","D07":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D07-desert-ruins.webp","D08":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D08-tropical-jungle.webp","D09":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D09-ocean-voyage.webp","D10":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D10-ancient-ruins.webp","D11":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D11-cave-dungeon.webp","D12":"https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.1-assets/art/scenes/D12-faerun-town-street.webp"},scPick5=(function scenePicker(s, wd = false) {
   const matches = [
     [/哈欠门|打呵欠.*门|Yawning Portal/i, 'B10'],
     [/巨魔颅骨庄园|巨魔颅庄园|巨魔颅骨酒馆|Trollskull Manor/i, 'A10'],
@@ -31392,11 +32514,12 @@ function renderWealthV14(target,draft){
  add.append(actions,msg);
 }
 function bg14AssetBlank(){return {kind:'asset',name:'',assetType:bg14AssetTypes[0],location:'',owner:'主角',description:'',functions:[],status:'可用',cost:0};}
-let bg14AssetTab='owned';let bg14AssetEditor=bg14AssetBlank(),bg14AssetEdit=-1,bg14AssetRevision=null,bg14AssetFilter='全部',bg14AssetSearch='',bg14AssetFavorites=false,bg14AssetIdea='',bg14AssetStrength='遵循本体',bg14AssetBusy=false;
+let bg14AssetTab='catalog';let bg14AssetEditor=bg14AssetBlank(),bg14AssetEdit=-1,bg14AssetRevision=null,bg14AssetFilter='全部',bg14AssetSearch='',bg14AssetFavorites=false,bg14AssetIdea='',bg14AssetStrength='遵循本体',bg14AssetBusy=false;
 function renderAssetsV14(target,draft){
- bg14OpeningStyle(target);if(bg3FaerunOpeningHas(draft)&&bg14AssetTab==='trial')bg14AssetTab='owned';
- bg14OpeningTabs(target,[['owned','资产配置'],...(!bg3FaerunOpeningHas(draft)?[['trial','第一幕门路']]:[]),['library','我的收藏']],bg14AssetTab,id=>{bg14AssetTab=id;render();});
- if(!['trial','library'].includes(bg14AssetTab)){renderDomainP15(target,draft);const extraWrap=make('div');extraWrap.className='rc1-step9-extras';renderP3OpeningPanel(extraWrap,draft,catalog);renderP4OpeningPanel(extraWrap,draft,catalog);renderP5Open(extraWrap,draft,catalog);target.append(extraWrap);return;}
+ bg14OpeningStyle(target);if(bg3FaerunOpeningHas(draft)&&bg14AssetTab==='trial')bg14AssetTab='catalog';
+ bg14OpeningTabs(target,[['catalog','挑选资产'],['owned','我的资产'],['create','原创资产'],['domain','据点与势力'],...(!bg3FaerunOpeningHas(draft)?[['trial','第一幕门路']]:[]),['library','我的收藏']],bg14AssetTab,id=>{bg14AssetTab=id;render();});
+ if(bg14AssetTab==='catalog'){renderDomainP15(target,draft);return;}
+ if(bg14AssetTab==='domain'){renderDomainOpening(target,draft);const go=make('div');go.className='bg14-opening-actions';go.append(button('进入资产图鉴与详细家园设计',()=>{bg14AssetTab='catalog';render();}));target.append(go);const extraWrap=make('div');extraWrap.className='rc1-step9-extras';renderP3OpeningPanel(extraWrap,draft,catalog);renderP4OpeningPanel(extraWrap,draft,catalog);renderP5Open(extraWrap,draft,catalog);target.append(extraWrap);return;}
  const explanation=bg14OpeningSection(target,'开局资产与门路','');
  const budget=buildBudget(draft,catalog);explanation.append(make('strong',Number.isFinite(budget.remaining)?'当前剩余配置点 '+budget.remaining:'自由配置 · 不限点数'));
  if(bg14AssetTab==='trial'){
@@ -31427,7 +32550,7 @@ function renderAssetsV14(target,draft){
  }
  if(draft.act1AssetId&&act1Assets[draft.act1AssetId]){const t=act1Assets[draft.act1AssetId],card=make('article');card.className='bg14-opening-choice';card.append(make('h4',t.name),make('small','免费门路 · '+t.location),make('p',t.detail),button('取消门路',()=>update({act1AssetId:''})));ownList.prepend(card);}
  if(!ownList.children.length)ownList.append(make('p','尚未添加其他资产。'));owned.append(ownList);
- const go=make('div');go.className='bg14-opening-actions';go.append(button('选择免费门路',()=>{bg14AssetTab='trial';render();}),button('浏览收藏',()=>{bg14AssetTab='library';render();}),button('创建资产',()=>{bg3DomainNewIntent=false;bg14AssetTab='create';render();}),button('建立个人据点',()=>{bg14AssetTab='domain';render();}));owned.append(go);return;
+ const go=make('div');go.className='bg14-opening-actions';go.append(button('浏览预设资产图鉴',()=>{bg14AssetTab='catalog';render();}));if(!bg3FaerunOpeningHas(draft))go.append(button('选择免费门路',()=>{bg14AssetTab='trial';render();}));go.append(button('浏览收藏',()=>{bg14AssetTab='library';render();}),button('创建资产',()=>{bg3DomainNewIntent=false;bg14AssetTab='create';render();}),button('建立个人据点',()=>{bg14AssetTab='domain';render();}));owned.append(go);return;
  }
  if(bg14AssetTab==='library'){
  const lib=bg14OpeningSection(target,'我的资产收藏','');
@@ -31494,11 +32617,11 @@ function renderAssetsV14(target,draft){
 
 
 function createOpeningDraft(catalog) {
-  return {p8CompanionName:'',p8CompanionIntro:'',p8CompanionSpeciesId:'',
+  return {c63Mastery:[],p8CompanionName:'',p8CompanionIntro:'',p8CompanionSpeciesId:'',
     p7Classic:false,p7ClassicBackup:null,p7Origin:p7OriginAPI.normalize({}),p7OriginStartBackup:{applied:false,faerunStartAssetId:'',faerunStartLocationId:'',faerunCustomRegion:'',faerunCustomLocation:''},growthStartLevel:1,growthLevelPicks:[],bodyProfiles:{},heavyDual:{version:1,enabled:false,qualification:'heavy-dual-wield',minStrength:18,heldOffhandId:null},mythicOpening:bg3MythicOpeningDefault(),
     mode: catalog.originModes[0].id, origin: '', darkAttitude: catalog.darkUrgeAttitudes[1].id, gate5230:false,
     name: '', portraitDataUrl: '', race: '', subrace: '', racialCantripId: '', className: '', subclass: '', originSubclass: '', background: '',
-    classSpecial: '', classLore: '', classExtra: '', wowRouteId:'', wowEarly:false, wowSpeciesChoice:wowOpeningSpeciesDefaults(),
+    classSpecial: '', classLore: '', classExtra: '', c19Element:'', wowRouteId:'', wowEarly:false, wowSpeciesChoice:wowOpeningSpeciesDefaults(),
     alignment: '', backgroundType: '', faith: defaultFaithId, customFaith: '', appearance: '', personality: '',
     campaignTone: catalog.campaignTones[0].id, multiclassRule:catalog.multiclassRules[0].id,
     enableChoiceBar: catalog.choiceBarConfig?.defaultEnabled ?? true,
@@ -31558,7 +32681,7 @@ function chooseClass(draft, nextClassName, catalog) {
   const subclassKey = draft.mode === '原作起源' ? 'originSubclass' : 'subclass';
   const subclass = 'classSpecial' in changes && !findSubclassInfo(findClassInfo(nextClassName.trim(), catalog), draft[subclassKey])
     ? '' : draft[subclassKey];
-  return { ...draft, ...changes, className: nextClassName, [subclassKey]: subclass };
+  return { ...draft, ...changes, className: nextClassName, [subclassKey]: subclass, c19Element:nextClassName===draft.className?draft.c19Element:'' };
 }
 
 function chooseOriginCharacter(draft, id, catalog) {
@@ -33942,7 +35065,7 @@ function renderFinalBuildPreview(target, draft, opts = {}) {
   const topAbility = Object.fromEntries(abilityKeys.map(k => [k, typeof gear13AbilityValue === 'function' ? gear13AbilityValue(actor, k, dynTop) : Number(actor.六维属性?.[k] ?? 10)]));
   const castMap = {女巫:'魅力',调查员:'智力',殉道者:'感知',药剂师:'智力',法师:'智力',奇械师:'智力',灵能师:'智力',魔剑士:'智力',死灵领主:'智力',牧师:'感知',游侠:'感知',德鲁伊:'感知',圣武士:'魅力',邪术师:'魅力',术士:'魅力',吟游诗人:'魅力',
     ...(actor.职业等级?.守望者?.等级>=3&&/龙血后裔/.test(actor.职业等级.守望者.子职||'')?{守望者:'魅力'}:{}),
-    ...(actor.职业等级?.武僧?.等级>=3&&/秘术宗/.test(actor.职业等级.武僧.子职||'')?{武僧:'感知'}:{}),
+    ...(actor.职业等级?.武僧?.等级>=3&&/秘术宗|秘术武者/.test(actor.职业等级.武僧.子职||'')?{武僧:'感知'}:{}),
     ...(actor.职业等级?.地狱骑士?.等级>=3&&/契约建筑师|筑灭师/.test(actor.职业等级.地狱骑士.子职||'')?{地狱骑士:'魅力'}:{})};
   const topSpell = [...new Set(Object.keys(actor.职业等级 ?? {}).map(k => castMap[k]).filter(Boolean))].map(key => {
     const b = prof + combatAbilityModifier(topAbility[key]);
@@ -34862,6 +35985,7 @@ function renderOpeningGearRpg(target,draft,edit,companion,gearOwner){
     try{const patch=openingGearSelect(draft,catalog,request);mem.detail=request.id||'';mem.showDetail=false;mem.tab='slots';edit(patch);}catch(e){status.textContent=String(e.message||e);}
   }
   v160RenderHeavyDualPanel(S,draft,(patch)=>{if(companion&&patch.bodyProfiles){const id=draft.p7CompanionId??gearOwner;const profile=patch.bodyProfiles.player;update({bodyProfiles:{...session.draft.bodyProfiles,[id]:profile}});}else edit(patch);});
+  if(!companion&&c63OpenCap(probe)){const picks=c63OpenPicks(probe,draft),cap=c63OpenCap(probe),section=n('section','rpg-gear-status');section.append(n('strong','','武器精通 · '+picks.length+' / '+cap),n('p','','选取熟练武器种类，使用对应武器时自动生效。'));const sel=n('select');sel.setAttribute('aria-label','研习武器精通');sel.append(n('option','','选择武器'));for(const k of C63WeaponFamilies.filter(k=>c63MasterProficient(probe,k)&&!picks.includes(k))){const opt=n('option','',k);opt.value=k;sel.append(opt)}sel.disabled=picks.length>=cap;sel.onchange=()=>{if(C63WeaponFamilies.includes(sel.value)&&picks.length<cap)edit({c63Mastery:[...picks,sel.value]})};section.append(sel);for(const k of picks)section.append(b(k+' ×',()=>edit({c63Mastery:picks.filter(t=>t!==k)})));S.append(section)}
   const pageHead=n('header','rpg-gear-head');const title=n('div');title.append(n('small','rpg-kicker','剑湾 · 行囊与军备'),n('h3','','出发前的装备'));
   const budget=n('div','rpg-budget');budget.append(n('small','','共享起始预算'),n('strong','',companion?'伙伴 · '+points(model):points(model)));
   if(Number.isFinite(model.remaining))budget.append(n('span',model.remaining<0?'bad':'',model.remaining>=0?'剩余 '+model.remaining+' 点':'超出 '+(-model.remaining)+' 点'));
@@ -36193,6 +37317,14 @@ async function sendToChat(message, { mode = 'adventure', preview = message, dire
 
 let storage;
 try { storage = window.localStorage; } catch { /* The chat draft can still be saved. */ }
+// Restore independent steps before the session and its step-indexed validation are initialized.
+if(Array.isArray(catalog.steps)){
+ const ownSteps=catalog.steps,defs=[{id:'wealth',label:'财富钱包',fullLabel:'金币、财富与钱包'},{id:'assets',label:'剑湾资产',fullLabel:'开局资产与家业'}];
+ for(const d of defs){const old=ownSteps.find(x=>x.id===d.id);if(old)Object.assign(old,d);else ownSteps.push(d)}
+ const gear=ownSteps.find(x=>x.id==='gear');if(gear)Object.assign(gear,{label:'装备道具',fullLabel:'装备、道具与行囊'});
+ const order=['origin','persona','character','abilities','spells','traits','gear','wealth','assets','relations','campaign','preview'];
+ ownSteps.sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):99)-(order.includes(b.id)?order.indexOf(b.id):99));
+}
 const store = draftStore(storage,chatKey);
 const session = createOpeningSession({ catalog, storage:store, chatKey, currentChatKey:activeKey, readPlayer,
   send: canSend() ? sendToChat : undefined, pending, onCommit:store.commit, storeDraft:structuredDraft });
@@ -36778,9 +37910,10 @@ function renderCharacterOnly(target, draft) {
   appendCustomChoice(target, { key: subclassKey, selectKey: 'subclass', title: '子职选择', customLabel: '自定义房规子职',
     options: classInfo?.subclasses.map(subclass => ({id:subclass.name,label:subclass.displayName??subclass.name})) ?? [],
     value: draft[subclassKey], selected: subclassInfo?.name,
-    change: (value, redraw = true) => update({[subclassKey]:value,
+    change: (value, redraw = true) => update({[subclassKey]:value,c19Element:value===draft[subclassKey]?draft.c19Element:'',
       ...(!wowOpeningRoute(session.draft,className,value,catalog)?{wowRouteId:'',wowEarly:false}:{})},redraw) });
   if (subclassInfo) appendFeature(target, 'subclass-feature', '子职特色', [subclassInfo.summary]);
+  if (classShortName(className)==='邪术师'&&/^原初宗主（元素混沌）$/.test(subclassInfo?.name||draft[subclassKey]||''))target.append(fieldSelect('宗主元素','c19Element',[{id:'气',label:'气'},{id:'土',label:'土'},{id:'火',label:'火'},{id:'水',label:'水'}],draft.c19Element,v=>update({c19Element:v})));
   if(!origin||draft.originEditable)bg10OpeningGateCard(target,className,profile.subclass,profile.race,draft.subrace,draft.gate5230,value=>update({gate5230:value}));
   const setup = openingClassSetup(classInfo);
   if (setup) renderClassSetup(target, draft, classShortName(className) === '术士' ? {

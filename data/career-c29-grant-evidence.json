@@ -1,0 +1,131 @@
+{
+  "slash": [
+    [
+      5064,
+      5,
+      "目盲术/耳聋术",
+      "Blindness/Deafness"
+    ],
+    [
+      5076,
+      3,
+      "目盲术/耳聋术",
+      "Blindness/Deafness"
+    ],
+    [
+      5089,
+      3,
+      "目盲术/耳聋术",
+      "Blindness/Deafness"
+    ],
+    [
+      5229,
+      3,
+      "目盲术/耳聋术",
+      "Blindness/Deafness"
+    ],
+    [
+      5262,
+      3,
+      "目盲术/耳聋术",
+      "Blindness/Deafness"
+    ],
+    [
+      5215,
+      3,
+      "造水术/枯水术",
+      "Create or Destroy Water"
+    ],
+    [
+      5267,
+      3,
+      "造水术/枯水术",
+      "Create or Destroy Water"
+    ],
+    [
+      5154,
+      3,
+      "增能术/缓能术",
+      "Accelerate/Decelerate"
+    ]
+  ],
+  "lunar": [
+    [
+      3,
+      "护盾术",
+      "Shield"
+    ],
+    [
+      3,
+      "次等复原术",
+      "Lesser Restoration"
+    ],
+    [
+      3,
+      "致病射线",
+      "Ray of Sickness"
+    ],
+    [
+      3,
+      "目盲术/耳聋术",
+      "Blindness/Deafness"
+    ],
+    [
+      3,
+      "七彩喷射",
+      "Color Spray"
+    ],
+    [
+      3,
+      "变身术",
+      "Alter Self"
+    ],
+    [
+      5,
+      "解除魔法",
+      "Dispel Magic"
+    ],
+    [
+      5,
+      "汲血之触",
+      "Vampiric Touch"
+    ],
+    [
+      5,
+      "魅影驹",
+      "Phantom Steed"
+    ],
+    [
+      7,
+      "防死结界",
+      "Death Ward"
+    ],
+    [
+      7,
+      "困惑术",
+      "Confusion"
+    ],
+    [
+      7,
+      "幻景",
+      "Hallucinatory Terrain"
+    ],
+    [
+      9,
+      "拉瑞心灵联结",
+      "Rary's Telepathic Bond"
+    ],
+    [
+      9,
+      "定身怪物",
+      "Hold Monster"
+    ],
+    [
+      9,
+      "假象术",
+      "Mislead"
+    ]
+  ],
+  "mode": "auth only; no free lunar cast, no land terrain, no shadow grant; SRD CC BY 4.0",
+  "source": "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf"
+}

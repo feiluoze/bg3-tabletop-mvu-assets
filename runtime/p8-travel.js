@@ -105,18 +105,26 @@ function leaseActive(row,state,opts={}){
 }
 const denial=reason=>({ok:false,reason}), ok=Object.freeze({ok:true,reason:''});
 const narrow=/狭窄|窄洞|绞盘|垂直井|vertical shaft|tight passage/u, noFlight=/飞行禁止|禁飞|no flight/u, underground=/洞窟|地下|幽暗|underdark|cavern/u, underWater=/水下|潜水|海底|海床|underwater|submerged/u;
+function c53BloodDeep(a){
+ const job=a?.职业等级?.血猎手;if(!(Number(job?.等级)>=3)||!/^渎魂圣约(?:[（(].*[）)])?$/.test(String(job.子职||''))||!a.已掌握法术与特性?.includes('渎魂宗主·深海意志'))return false;
+ const rows=Array.isArray(a.状况)?a.状况:[],hands=['近战主手','近战副手','远程主手','远程副手'],rites=['烈焰血仪','冻结血仪','风暴血仪',...(job.等级>=14?['死亡血仪','神谕血仪','轰鸣血仪']:[])];
+ return hands.some(k=>{const it=a.穿戴?.[k],id=it?.实例ID;if(!id)return false;return rows.some(q=>q.名称==='猩红仪式·物品·'+id&&rites.includes(String(q.说明).split('｜')[0])&&String(q.说明).endsWith('｜'+id)||q.名称==='猩红仪式·'+k&&rites.includes(String(q.说明).split('｜')[0])&&String(q.说明).endsWith('｜'+k+'·'+id)||q.名称==='猩红仪式'&&q.来源==='RC1猩红仪式:'+id&&rites.includes(q.说明)&&q.结束==='短休')});
+}
+function c57DeepBody(a){const j=a?.职业等级?.野蛮人;return Number(j?.等级)>=3&&/^深海道途(?:[（(].*[）)])?$/.test(String(j.子职||''))}
 function breathesWater(state,id){
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
- const t=A(b?.traits).map(fold);if(t.some(x=>['amphibious','water-breathing','waterbreathing','aquatic-breathing'].includes(x)))return true;
+ if(c53BloodDeep(a)||c57DeepBody(a)||c62BeastTravel(a)==='游泳')return true;const t=A(b?.traits).map(fold);if(t.some(x=>['amphibious','water-breathing','waterbreathing','aquatic-breathing'].includes(x)))return true;
  return A(a.状况).some(x=>/^(?:水下呼吸|水下呼吸术|water breathing)$/iu.test(txt(x?.名称??x?.name)));
 }
+function c60TravelAspect(a){const j=a?.职业等级?.野蛮人;if(!(Number(j?.等级)>=6)||!/^(?:兽心道途|荒蛮之心)(?:\s*[（(].*[）)])?$/.test(String(j?.子职||'')))return '';const r=(a.已掌握法术与特性||[]).filter(k=>/^兽之形貌·(枭|豹|鲑)$/.test(String(k)));return r.length===1?r[0].slice(-1):''}
+function c62BeastTravel(a){const j=a?.职业等级?.野蛮人;if(!(Number(j?.等级)>=6)||!/^野兽道途(?:[（(].*[）)])?$/.test(String(j?.子职||'')))return '';const x=(a.已掌握法术与特性||[]).filter(k=>/^兽性之魂·(游泳|攀爬|跳跃)$/.test(String(k)));return x.length===1?x[0].slice(-2):''}
 function selfMovement(state,id,mode,opts={}){
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
  const t=A(b?.traits).map(fold);
  if(mode==='land')return true;
- if(mode==='water')return (!opts.diving||breathesWater(state,id))&&t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x));
+ if(mode==='water')return (!opts.diving||breathesWater(state,id))&&(c57DeepBody(a)||c60TravelAspect(a)==='鲑'||c62BeastTravel(a)==='游泳'||t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x)));
  if(mode==='flight')return id==='player'&&selfDragonFlight(state)||!b?.source&&t.some(x=>['flight','flying','fly-speed','flight-speed'].includes(x));
- if(mode==='climb')return t.some(x=>['climbing','climb-speed','spider-climb'].includes(x));
+ if(mode==='climb')return c60TravelAspect(a)==='豹'||c62BeastTravel(a)==='攀爬'||t.some(x=>['climbing','climb-speed','spider-climb'].includes(x));
  if(mode==='burrow')return t.some(x=>['burrowing','burrow-speed'].includes(x));
  return false;
 }
@@ -131,7 +139,7 @@ function checkMount(state,row,rider='player',opts={}){
  if((row?.p9||root.BG3P9Beasts?.getSpecies?.(row?.speciesId))&&root.BG3P9Beasts?.availableForMount?.(row)===false)return {ok:false,reason:'幼兽、代养未获骑乘许可或已在其他任务中的生灵不能骑乘。'};
  const id=actorId(rider),m=movementMap[fold(opts.mode)]??opts.mode??(moves(row).has('land')?'land':moves(row).has('flight')?'flight':moves(row).has('water')?'water':'climb');
  const terrain=fold(opts.terrain??currentTerrain(state,null,m));
- if(!row?.id||row.reference===true&&row.nativeRideProof!==true)return denial('此生灵仍由原系统安排，尚无当前骑乘许可。');
+ if(row?.c57&&actorId(rider)!==(row.c57.owner==='主角'?'player':'companion:'+row.c57.owner))return denial('只有召唤者可以骑乘这匹异界坐骑。');if(!row?.id||row.reference===true&&row.nativeRideProof!==true)return denial('此生灵仍由原系统安排，尚无当前骑乘许可。');
  if(!isPresent(state,row))return denial('坐骑不在当前队伍与地点，先实际取回或会合。');
  if(row.permission!==true||!['拥有','租借','暂借','独立','代养'].includes(row.ownership))return denial('尚未取得此生灵的骑乘许可。');
  if(!leaseActive(row,state,opts))return denial('租借期限已到或约定未确认，先归还或续约。');

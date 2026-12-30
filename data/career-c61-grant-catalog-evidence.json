@@ -1,0 +1,1030 @@
+{
+  "authorizedNames": 286,
+  "inserted": [
+    {
+      "name": "群体治愈真言",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "mass_healing_word"
+    },
+    {
+      "name": "生命灵光",
+      "rank": 4,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_bc4d46ad13da"
+    },
+    {
+      "name": "生命灵光",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_bc4d46ad13da"
+    },
+    {
+      "name": "高等复原术",
+      "rank": 5,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_90d0939084b3"
+    },
+    {
+      "name": "高等复原术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_90d0939084b3"
+    },
+    {
+      "name": "识破隐形",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_see_invisibility"
+    },
+    {
+      "name": "昼明术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_daylight"
+    },
+    {
+      "name": "秘法眼",
+      "rank": 4,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_eac9182bb6f8"
+    },
+    {
+      "name": "秘法眼",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_eac9182bb6f8"
+    },
+    {
+      "name": "焰击术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "flame_strike"
+    },
+    {
+      "name": "回避侦测",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_nondetection"
+    },
+    {
+      "name": "支配类人",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_dominate_person"
+    },
+    {
+      "name": "篡改记忆",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_modify_memory"
+    },
+    {
+      "name": "魔化武器",
+      "rank": 2,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_94a9a1f98a43"
+    },
+    {
+      "name": "魔化武器",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_94a9a1f98a43"
+    },
+    {
+      "name": "十字军披风",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_crusader_s_mantle"
+    },
+    {
+      "name": "火焰护盾",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_fire_shield"
+    },
+    {
+      "name": "行动自如",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_freedom_of_movement"
+    },
+    {
+      "name": "钢风斩",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "official_grant_steel_wind_strike"
+    },
+    {
+      "name": "点点星芒",
+      "rank": 0,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_starry_wisp"
+    },
+    {
+      "name": "月华之光",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_moonbeam"
+    },
+    {
+      "name": "咒唤兽群",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_conjure_animals"
+    },
+    {
+      "name": "月光涌泉",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "official_grant_fount_of_moonlight"
+    },
+    {
+      "name": "云雾术",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_fog_cloud"
+    },
+    {
+      "name": "造风术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_gust_of_wind"
+    },
+    {
+      "name": "粉碎音波",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "shatter"
+    },
+    {
+      "name": "闪电束",
+      "rank": 3,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_e510a7244b30"
+    },
+    {
+      "name": "闪电束",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_e510a7244b30"
+    },
+    {
+      "name": "水下呼吸",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_water_breathing"
+    },
+    {
+      "name": "操控水体",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_control_water"
+    },
+    {
+      "name": "冰风暴",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_ice_storm"
+    },
+    {
+      "name": "咒唤元素",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_conjure_elemental"
+    },
+    {
+      "name": "防护善恶",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_protection_from_evil_and_good"
+    },
+    {
+      "name": "诚实之域",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_zone_of_truth"
+    },
+    {
+      "name": "希望信标",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "beacon_of_hope"
+    },
+    {
+      "name": "信仰守卫",
+      "rank": 4,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_a44faf298621"
+    },
+    {
+      "name": "信仰守卫",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_a44faf298621"
+    },
+    {
+      "name": "通神术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_commune"
+    },
+    {
+      "name": "英雄气概",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_heroism"
+    },
+    {
+      "name": "强化属性",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_enhance_ability"
+    },
+    {
+      "name": "防护能量",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_protection_from_energy"
+    },
+    {
+      "name": "强迫术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_compulsion"
+    },
+    {
+      "name": "通晓传奇",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_legend_lore"
+    },
+    {
+      "name": "捕获打击",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "official_grant_ensnaring_strike"
+    },
+    {
+      "name": "植物滋长",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_plant_growth"
+    },
+    {
+      "name": "石肤术",
+      "rank": 4,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_c421f79e6c81"
+    },
+    {
+      "name": "石肤术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_c421f79e6c81"
+    },
+    {
+      "name": "问道自然",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_commune_with_nature"
+    },
+    {
+      "name": "树跃术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_tree_stride"
+    },
+    {
+      "name": "灾祸术",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "bane"
+    },
+    {
+      "name": "妖精召唤术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_summon_fey"
+    },
+    {
+      "name": "魔绳术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_rope_trick"
+    },
+    {
+      "name": "恐惧术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_fear"
+    },
+    {
+      "name": "伪装术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_seeming"
+    },
+    {
+      "name": "哈达之臂",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "official_grant_arms_of_hadar"
+    },
+    {
+      "name": "安定心神",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_calm_emotions"
+    },
+    {
+      "name": "侦测思想",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_detect_thoughts"
+    },
+    {
+      "name": "短讯术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_sending"
+    },
+    {
+      "name": "艾伐黑触手",
+      "rank": 4,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_dc032ce2a352"
+    },
+    {
+      "name": "艾伐黑触手",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_dc032ce2a352"
+    },
+    {
+      "name": "异怪召唤术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "official_grant_summon_aberration"
+    },
+    {
+      "name": "心灵遥控",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_telekinesis"
+    },
+    {
+      "name": "警报术",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_alarm"
+    },
+    {
+      "name": "构装召唤术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "official_grant_summon_construct"
+    },
+    {
+      "name": "力场墙",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_wall_of_force"
+    },
+    {
+      "name": "魅影之力",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_phantasmal_force"
+    },
+    {
+      "name": "闪现术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_blink"
+    },
+    {
+      "name": "支配野兽",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_dominate_beast"
+    },
+    {
+      "name": "天界召唤术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "official_grant_summon_celestial"
+    },
+    {
+      "name": "暗示术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_suggestion"
+    },
+    {
+      "name": "臭云术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_stinking_cloud"
+    },
+    {
+      "name": "指使术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_geas"
+    },
+    {
+      "name": "疫病虫群",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_insect_plague"
+    },
+    {
+      "name": "鹰眼术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_clairvoyance"
+    },
+    {
+      "name": "活力灵光",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_aura_of_vitality"
+    },
+    {
+      "name": "移除诅咒",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_remove_curse"
+    },
+    {
+      "name": "气化形体",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_gaseous_form"
+    },
+    {
+      "name": "咒唤微元素群",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_conjure_minor_elementals"
+    },
+    {
+      "name": "元素召唤术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "official_grant_summon_elemental"
+    },
+    {
+      "name": "异界探知",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_contact_other_plane"
+    },
+    {
+      "name": "心灵尖刺",
+      "rank": 2,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_d55784febc2b"
+    },
+    {
+      "name": "心灵尖刺",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_d55784febc2b"
+    },
+    {
+      "name": "通晓语言",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_comprehend_languages"
+    },
+    {
+      "name": "侦测魔法",
+      "rank": 1,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_48e562ab88f3"
+    },
+    {
+      "name": "侦测魔法",
+      "rank": 1,
+      "file": "choice-bundle.json",
+      "id": "c61_grant_48e562ab88f3"
+    },
+    {
+      "name": "侦测魔法",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_48e562ab88f3"
+    },
+    {
+      "name": "鉴定术",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_identify"
+    },
+    {
+      "name": "巧言术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_tongues"
+    },
+    {
+      "name": "突触静止",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "official_grant_synaptic_static"
+    },
+    {
+      "name": "炽焰法球",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_flaming_sphere"
+    },
+    {
+      "name": "马友夫酸液箭",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_acid_arrow"
+    },
+    {
+      "name": "浓酸球",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_vitriolic_sphere"
+    },
+    {
+      "name": "死云术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_cloudkill"
+    },
+    {
+      "name": "死者复活",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_raise_dead"
+    },
+    {
+      "name": "穿墙术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_passwall"
+    },
+    {
+      "name": "风墙术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_wind_wall"
+    },
+    {
+      "name": "守护之链",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_warding_bond"
+    },
+    {
+      "name": "箭如雨下",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_conjure_barrage"
+    },
+    {
+      "name": "净化灵光",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "official_grant_aura_of_purity"
+    },
+    {
+      "name": "物件定位术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_locate_object"
+    },
+    {
+      "name": "生物定位术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_locate_creature"
+    },
+    {
+      "name": "传送法阵",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_teleportation_circle"
+    },
+    {
+      "name": "维生术",
+      "rank": 0,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_a6b9fcf0bb0c"
+    },
+    {
+      "name": "维生术",
+      "rank": 0,
+      "file": "choice-bundle.json",
+      "id": "c61_grant_a6b9fcf0bb0c"
+    },
+    {
+      "name": "维生术",
+      "rank": 0,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_a6b9fcf0bb0c"
+    },
+    {
+      "name": "巫术箭",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "official_grant_witch_bolt"
+    },
+    {
+      "name": "防活物护罩",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_antilife_shell"
+    },
+    {
+      "name": "致伤术",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "inflict_wounds"
+    },
+    {
+      "name": "疫病术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_contagion"
+    },
+    {
+      "name": "脚底抹油",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_expeditious_retreat"
+    },
+    {
+      "name": "浮空术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_levitate"
+    },
+    {
+      "name": "缓慢术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_slow"
+    },
+    {
+      "name": "欧提路克弹力法球",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_resilient_sphere"
+    },
+    {
+      "name": "塑石术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_stone_shape"
+    },
+    {
+      "name": "亡灵召唤术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_summon_undead"
+    },
+    {
+      "name": "魅影杀手",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_phantasmal_killer"
+    },
+    {
+      "name": "造物术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_creation"
+    },
+    {
+      "name": "降咒",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_bestow_curse"
+    },
+    {
+      "name": "惊惧斩",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "official_grant_staggering_smite"
+    },
+    {
+      "name": "活化物件",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_animate_objects"
+    },
+    {
+      "name": "死者交谈",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_speak_with_dead"
+    },
+    {
+      "name": "颤栗之触",
+      "rank": 0,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_chill_touch"
+    },
+    {
+      "name": "侦测善恶",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_detect_evil_and_good"
+    },
+    {
+      "name": "遗体防腐",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_gentle_repose"
+    },
+    {
+      "name": "衰弱射线",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_ray_of_enfeeblement"
+    },
+    {
+      "name": "驱逐善恶",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_dispel_evil_and_good"
+    },
+    {
+      "name": "荆棘丛生",
+      "rank": 2,
+      "file": "hud-bundle.json",
+      "id": "c61_grant_677b03583c3c"
+    },
+    {
+      "name": "荆棘丛生",
+      "rank": 2,
+      "file": "choice-bundle.json",
+      "id": "c61_grant_677b03583c3c"
+    },
+    {
+      "name": "荆棘丛生",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_677b03583c3c"
+    },
+    {
+      "name": "启蒙术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_awaken"
+    },
+    {
+      "name": "涅斯图魔法灵光",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "official_grant_arcanist_s_magic_aura"
+    },
+    {
+      "name": "李欧蒙秘藏箱",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_secret_chest"
+    },
+    {
+      "name": "毕格比之手",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_arcane_hand"
+    },
+    {
+      "name": "抵抗术",
+      "rank": 0,
+      "file": "opening-bundle.json",
+      "id": "official_grant_resistance"
+    },
+    {
+      "name": "防护法阵",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_magic_circle"
+    },
+    {
+      "name": "预言术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_divination"
+    },
+    {
+      "name": "防护毒素",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_protection_from_poison"
+    },
+    {
+      "name": "圣居",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_hallow"
+    },
+    {
+      "name": "强制决斗",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "official_grant_compelled_duel"
+    },
+    {
+      "name": "疯狂冠冕",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "c61_grant_3bb795b2463b"
+    },
+    {
+      "name": "沉默术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_silence"
+    },
+    {
+      "name": "原力法阵",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "official_grant_circle_of_power"
+    },
+    {
+      "name": "侦测毒性和疾病",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_detect_poison_and_disease"
+    },
+    {
+      "name": "巨虫术",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_giant_insect"
+    },
+    {
+      "name": "元素武器",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_elemental_weapon"
+    },
+    {
+      "name": "树肤术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_barkskin"
+    },
+    {
+      "name": "化兽为友",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_animal_friendship"
+    },
+    {
+      "name": "魔邓肯私人密室",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_private_sanctum"
+    },
+    {
+      "name": "李欧蒙小屋",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_tiny_hut"
+    },
+    {
+      "name": "神恩",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_divine_favor"
+    },
+    {
+      "name": "托梦术",
+      "rank": 5,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_dream"
+    },
+    {
+      "name": "创造食粮",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_create_food_and_water"
+    },
+    {
+      "name": "寻获坐骑",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_find_steed"
+    },
+    {
+      "name": "水上行走",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_water_walk"
+    },
+    {
+      "name": "净化饮食",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_purify_food_and_drink"
+    },
+    {
+      "name": "灼热金属",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_heat_metal"
+    },
+    {
+      "name": "跳跃术",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_jump"
+    },
+    {
+      "name": "魔邓肯忠犬",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_faithful_hound"
+    },
+    {
+      "name": "敲击术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_knock"
+    },
+    {
+      "name": "无声幻影",
+      "rank": 1,
+      "file": "opening-bundle.json",
+      "id": "thirdparty_silent_image"
+    },
+    {
+      "name": "高级幻影",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_major_image"
+    },
+    {
+      "name": "卜筮术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_augury"
+    },
+    {
+      "name": "守卫刻文",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_glyph_of_warding"
+    },
+    {
+      "name": "假死术",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "official_grant_feign_death"
+    },
+    {
+      "name": "鬼斧神工",
+      "rank": 4,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_fabricate"
+    },
+    {
+      "name": "蛛网术",
+      "rank": 2,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_web"
+    },
+    {
+      "name": "雪雨暴",
+      "rank": 3,
+      "file": "opening-bundle.json",
+      "id": "srd_grant_sleet_storm"
+    }
+  ],
+  "unresolved": [
+    {
+      "name": "复苏秘法",
+      "reason": "未找到既有法术目录"
+    },
+    {
+      "name": "原初法术包含繁彩球",
+      "reason": "未找到既有法术目录"
+    },
+    {
+      "name": "原初法术包含元素武器",
+      "reason": "未找到既有法术目录"
+    },
+    {
+      "name": "原初法术包含元素召唤术",
+      "reason": "未找到既有法术目录"
+    },
+    {
+      "name": "原初法术包含问道自然",
+      "reason": "未找到既有法术目录"
+    }
+  ],
+  "mode": "补齐既有职业授权的目录可见性，保留原有选择权限，不增加任何新法术位、基职权限或结算能力。"
+}
