@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.9",
-  "componentsPath": "updater/releases/v1.8.1-cdn.9/components.json",
-  "componentsSha256": "d91abe5b0f3fb0ea9d76a1a0725d8521fa7929cf9524b4bb9c40ee5e763c73f2",
+  "release": "v1.8.1-cdn.10",
+  "componentsPath": "updater/releases/v1.8.1-cdn.10/components.json",
+  "componentsSha256": "e8dfcaa973f7eaa1e21eabc5750fc110f75ecd889d58f3979ea6ec39b7c2e9c8",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -268,7 +268,11 @@
     "v1.8.1-cdn.9": {
       "componentsPath": "updater/releases/v1.8.1-cdn.9/components.json",
       "componentsSha256": "d91abe5b0f3fb0ea9d76a1a0725d8521fa7929cf9524b4bb9c40ee5e763c73f2"
+    },
+    "v1.8.1-cdn.10": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.10/components.json",
+      "componentsSha256": "e8dfcaa973f7eaa1e21eabc5750fc110f75ecd889d58f3979ea6ec39b7c2e9c8"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 修复悬浮冒险终端校验报错，优化蝌蚪共鸣免检定与夺心魔权威 DC 2 规则。"
+  "summary": "剑湾手札 1.8.1 · 放宽模型主动上报的临时友方入队核验（在场且无死亡/拒绝即生效），兼容颅内生物/脑髓等文学称呼。"
 }
