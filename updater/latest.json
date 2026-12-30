@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.7",
-  "componentsPath": "updater/releases/v1.8.1-cdn.7/components.json",
-  "componentsSha256": "858a72d4bcbd92e53dd984be86df3fee64760f28c191e543a3f3feb050f112ce",
+  "release": "v1.8.1-cdn.8",
+  "componentsPath": "updater/releases/v1.8.1-cdn.8/components.json",
+  "componentsSha256": "c484c8bcfd226940aad68f0ddd54bba56d5446e228a4f61eb0d2c50bc7f908ae",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -260,7 +260,11 @@
     "v1.8.1-cdn.7": {
       "componentsPath": "updater/releases/v1.8.1-cdn.7/components.json",
       "componentsSha256": "858a72d4bcbd92e53dd984be86df3fee64760f28c191e543a3f3feb050f112ce"
+    },
+    "v1.8.1-cdn.8": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.8/components.json",
+      "componentsSha256": "c484c8bcfd226940aad68f0ddd54bba56d5446e228a4f61eb0d2c50bc7f908ae"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 修复聊天楼层状态栏与开局向导高度同步闪烁问题，并减少旅记观察器冗余触发。"
+  "summary": "剑湾手札 1.8.1 · 修复临时友方入队漏判与护栏误杀，新增状态栏临时友方一键永久转为正式同伴流程。"
 }
