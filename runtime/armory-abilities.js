@@ -252,7 +252,7 @@
     const rule = item?.rule || item?.armoryRule || {};
     const fx = def.effects || {};
     const toList = v => Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? [v.trim()] : [];
-    const manualArr = [...new Set([...toList(fx.manual), ...toList(rule.manual), ...toList(item?.manual)])];
+    const manualArr = [...new Set([...toList(fx.manual), ...toList(rule.manual), ...toList(item?.manual)])].map(t=>String(t).replace(/(?:名称|名字|命名为|取名为|外观|造型|铭文|来历|背景(?:故事)?|传说)\s*[:：]?[^，,。；;\n]*/gu,' '));
     const actionTexts = (def.actions || []).map(a => `${a.name || ''} ${a.description || ''}`);
     const fullText = [manualArr.join(' '), actionTexts.join(' '), item?.specialText || ''].filter(Boolean).join(' ').trim();
 
@@ -268,7 +268,7 @@
 
     if (!wholeCosmeticOverride && item?.armoryCategory !== 'consumable_tool') {
       for (const s6 of S6_PATTERNS) {
-        if (s6.rx.test(fullText + ' ' + (item?.summary || '')) && !isMatchNegated(fullText, s6.rx)) {
+        if (s6.rx.test(fullText) && !isMatchNegated(fullText, s6.rx)) {
           s6Flags.push(s6.flag);
         }
       }
@@ -368,7 +368,7 @@
                 label: `${reg.label}${freqTag}`,
                 cost: Math.ceil(reg.baseCost * mult),
                 mult,
-                source: 'semantic',
+                source: 'semantic',activation:usageMeta.activation,uses:usageMeta.uses,
                 clause,
               });
             }
@@ -416,7 +416,8 @@
 
     const unrecognizedText = unrecognizedClauses.length ? unrecognizedClauses.join('；') : null;
     return {
-      matched,
+      pending: matched.filter(m=>m.source==='semantic'),
+      matched: matched.filter(m=>m.source!=='semantic'),
       s6Flags: [...new Set(s6Flags)],
       unrecognizedClauses,
       unrecognizedText,
