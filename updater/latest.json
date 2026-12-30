@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.4",
-  "componentsPath": "updater/releases/v1.8.1-cdn.4/components.json",
-  "componentsSha256": "37265f2bca745c7968b2850224e83bff7293a31a30a8a5a0ccb4149f2d4b0195",
+  "release": "v1.8.1-cdn.5",
+  "componentsPath": "updater/releases/v1.8.1-cdn.5/components.json",
+  "componentsSha256": "c38094798ee6973fb43081a72ccca37172964b1f35cc287437c543a871824290",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -248,7 +248,11 @@
     "v1.8.1-cdn.4": {
       "componentsPath": "updater/releases/v1.8.1-cdn.4/components.json",
       "componentsSha256": "37265f2bca745c7968b2850224e83bff7293a31a30a8a5a0ccb4149f2d4b0195"
+    },
+    "v1.8.1-cdn.5": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.5/components.json",
+      "componentsSha256": "c38094798ee6973fb43081a72ccca37172964b1f35cc287437c543a871824290"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 装备工坊计价与同调说明、职业能力筛选和成长页局部更新、独立战斗页和资产图文卡片。"
+  "summary": "剑湾手札 1.8.1 · 装备与行囊、技能与法术图卡、工坊计价与同调说明、职业能力筛选和成长页局部更新、独立战斗页和资产图文卡片。"
 }
