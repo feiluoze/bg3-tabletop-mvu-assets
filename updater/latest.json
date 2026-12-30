@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.14",
-  "componentsPath": "updater/releases/v1.8.1-cdn.14/components.json",
-  "componentsSha256": "9d43d9400f6d00f0d5c4a72ece299b24603348a4c45b0cc6be4ad4d452da30da",
+  "release": "v1.8.1-cdn.15",
+  "componentsPath": "updater/releases/v1.8.1-cdn.15/components.json",
+  "componentsSha256": "7f3a55c5153f579b882c4e7b5930539c07f778b9ac448847a7f635d469f02e02",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -288,7 +288,11 @@
     "v1.8.1-cdn.14": {
       "componentsPath": "updater/releases/v1.8.1-cdn.14/components.json",
       "componentsSha256": "9d43d9400f6d00f0d5c4a72ece299b24603348a4c45b0cc6be4ad4d452da30da"
+    },
+    "v1.8.1-cdn.15": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.15/components.json",
+      "componentsSha256": "7f3a55c5153f579b882c4e7b5930539c07f778b9ac448847a7f635d469f02e02"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 修复队伍页「在场 NPC」因非同伴头像空指针导致整栏空白的崩溃，修复对话提到「锁死了/闷死」误判 NPC 死亡的问题，并增强序章同伴并肩作战/跨句同行自动入队判定。"
+  "summary": "剑湾手札 1.8.1 · 在场 NPC 仅扫描正文（不再误抓平行事件/思考里的阿斯代伦、盖尔、影心）并支持彻底移除；重做随行队友与在场 NPC 卡片为 RPG 角色面板样式。"
 }
