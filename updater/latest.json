@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.2",
-  "componentsPath": "updater/releases/v1.8.1-cdn.2/components.json",
-  "componentsSha256": "ace6cf5db52cb4fd5c0b0d451db7292f5e53e00fcc635800730930d1148c37da",
+  "release": "v1.8.1-cdn.4",
+  "componentsPath": "updater/releases/v1.8.1-cdn.4/components.json",
+  "componentsSha256": "37265f2bca745c7968b2850224e83bff7293a31a30a8a5a0ccb4149f2d4b0195",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -244,7 +244,11 @@
     "v1.8.1-cdn.2": {
       "componentsPath": "updater/releases/v1.8.1-cdn.2/components.json",
       "componentsSha256": "ace6cf5db52cb4fd5c0b0d451db7292f5e53e00fcc635800730930d1148c37da"
+    },
+    "v1.8.1-cdn.4": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.4/components.json",
+      "componentsSha256": "37265f2bca745c7968b2850224e83bff7293a31a30a8a5a0ccb4149f2d4b0195"
     }
   },
-  "summary": "剑湾手札 1.8.1 热修复 · 变量面板加载、柏宝绘兼容、高等级成长页定位与输入框拖动。"
+  "summary": "剑湾手札 1.8.1 · 装备工坊计价与同调说明、职业能力筛选和成长页局部更新、独立战斗页和资产图文卡片。"
 }
