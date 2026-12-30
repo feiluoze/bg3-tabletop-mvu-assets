@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.16",
-  "componentsPath": "updater/releases/v1.8.1-cdn.16/components.json",
-  "componentsSha256": "1d53ed3b30164767bb004fdb854af6c5d659a5f7be6fcac102825ccae447fac9",
+  "release": "v1.8.1-cdn.17",
+  "componentsPath": "updater/releases/v1.8.1-cdn.17/components.json",
+  "componentsSha256": "cb8884db7c02c0114b9c99601b652503c83d77e7c0bbffc5f9dc9d2107f52b26",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -296,7 +296,11 @@
     "v1.8.1-cdn.16": {
       "componentsPath": "updater/releases/v1.8.1-cdn.16/components.json",
       "componentsSha256": "1d53ed3b30164767bb004fdb854af6c5d659a5f7be6fcac102825ccae447fac9"
+    },
+    "v1.8.1-cdn.17": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.17/components.json",
+      "componentsSha256": "cb8884db7c02c0114b9c99601b652503c83d77e7c0bbffc5f9dc9d2107f52b26"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 修复全核心职业豁免熟练与全种族语言熟练（吉斯语/精灵语/炼狱语等）缺失的系统规则缺陷，并全面美化队友角色卡片（胶囊头部、全宽六维条、标签化熟练度）。"
+  "summary": "剑湾手札 1.8.1-cdn.17 · 世界书瘦身与按需路由修复（409 条地区/拓展与 75 条第三幕/终局改为默认灰灯按需启用，保留 cdn.16 及全部历史修复）。"
 }
