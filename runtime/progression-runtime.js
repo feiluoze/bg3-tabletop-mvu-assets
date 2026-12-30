@@ -1,3 +1,5 @@
+
+function bg3Act3LoreGate(lores,book,state){const act3Set=new Set([740011,740021,740031,740041,740051,740052,740061,740062,740063,740071,740081,740091,740101,740141,741012,741014,741021,741022,741023,741031,741032,741041,741042,741043,741111,741113,741115,741121,741132,741142,741151,741152,741153,741181,741182,741183,742041,742043,742044,742081,742082,742121,742122,742161,742162,742163,742164,742165,742201,742202,742241,742243,742244,742281,742282,746001,746041,746081,748031,748061,748091,748121,748151,748181,748211,749031,749061,749091,749121,749151,750031,750061,750091,750121,750151]);const isAct3=state?.世界与场景?.章节==='第三幕'&&state?.拓展?.费伦自由纪?.mode!=='faerun_free';for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore]){if(!Array.isArray(list))continue;for(let i=0;i<list.length;i++){const row=list[i],id=Number(row?.uid??row?.id);if(!act3Set.has(id)||(book&&row?.world&&row.world!==book))continue;list[i]=isAct3?{...row,disable:false,constant:true}:{...row,disable:true,constant:false,content:''};}}}
 /* P8.1 万兽旅伴 · single floor-owned individual registry.
  * Natural-language resolution, free creation, organic growth, dragon-egg incubation,
  * multi-rider & multi-action turn reconciliation. No template grants or background mutation. */
@@ -2620,13 +2622,13 @@ if(typeof module==='object'&&module.exports)module.exports=root.BG3P8Travel;
 
 const __p8ProgressionCore=globalThis.BG3P8Companions;
 
-;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.16-assets";
-/* 《剑湾手札》v1.8.1-cdn.16 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
+;globalThis.__P7E_ASSET_BASE="https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.17-assets";
+/* 《剑湾手札》v1.8.1-cdn.17 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
 (function (root) {
   'use strict';
-  const VERSION = 'v1.8.1-cdn.16-assets';
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.16-assets';
-  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.16-assets';
+  const VERSION = 'v1.8.1-cdn.17-assets';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.17-assets';
+  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v1.8.1-cdn.17-assets';
 
   // Share read-only static asset cache across same-version iframes via parent window when accessible
   let hostStore = null;
@@ -6772,7 +6774,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
 
 /* BG3 v1.6.0 Unified 106-Scene Art Resolver & Lightbox (70 legacy + 36 V3 dual-city) */
 ;(function(root){'use strict';
-  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.16-assets/";
+  const BASE = "https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v1.8.1-cdn.17-assets/";
   const FILES = Object.freeze({"A01":"A01-bg3-campaign.webp","A02":"A02-faerun-free-adventure.webp","A03":"A03-adventurer-camp.webp","A04":"A04-harborside-warehouse.webp","A05":"A05-corner-apothecary.webp","A06":"A06-guild-workshop.webp","A07":"A07-north-ward-townhouse.webp","A08":"A08-daggerford-riverside-inn.webp","A09":"A09-amphail-horse-ranch.webp","A10":"A10-trollskull-manor.webp","A11":"A11-noble-estate.webp","A12":"A12-wizard-tower.webp","B01":"B01-waterdeep-panorama.webp","B02":"B02-waterdeep-castle-ward.webp","B03":"B03-waterdeep-sea-ward.webp","B04":"B04-waterdeep-north-ward.webp","B05":"B05-waterdeep-trades-ward.webp","B06":"B06-waterdeep-dock-ward.webp","B07":"B07-waterdeep-south-ward.webp","B08":"B08-waterdeep-field-ward.webp","B09":"B09-waterdeep-city-of-the-dead.webp","B10":"B10-yawning-portal.webp","B11":"B11-trollskull-alley.webp","B12":"B12-blackstaff-tower.webp","B13":"B13-castle-waterdeep.webp","B14":"B14-waterdeep-market.webp","B15":"B15-waterdeep-sewers.webp","B16":"B16-undermountain-entrance.webp","C01":"C01-adventurers-guild.webp","C02":"C02-merchant-guildhall.webp","C03":"C03-knightly-order-hall.webp","C04":"C04-secret-society-hideout.webp","C05":"C05-temple-congregation-hall.webp","C06":"C06-lord-council-chamber.webp","C07":"C07-barracks-training-yard.webp","C08":"C08-castle-armory.webp","C09":"C09-noble-reception-room.webp","C10":"C10-overland-trade-caravan.webp","C11":"C11-maritime-trade-fleet.webp","C12":"C12-correspondence-journal.webp","D01":"D01-sword-coast-road.webp","D02":"D02-faerun-forest.webp","D03":"D03-mountain-pass.webp","D04":"D04-river-valley-village.webp","D05":"D05-northern-glaciers.webp","D06":"D06-underdark.webp","D07":"D07-desert-ruins.webp","D08":"D08-tropical-jungle.webp","D09":"D09-ocean-voyage.webp","D10":"D10-ancient-ruins.webp","D11":"D11-cave-dungeon.webp","D12":"D12-faerun-town-street.webp","E01":"E01-legion-muster.webp","E02":"E02-legion-march.webp","E03":"E03-command-pavilion.webp","E04":"E04-frontline-messenger.webp","E05":"E05-field-infirmary.webp","E06":"E06-triumphant-return.webp","E07":"E07-pitched-battle.webp","E08":"E08-wall-defense.webp","E09":"E09-siege-camp.webp","E10":"E10-forest-ambush.webp","E11":"E11-mountain-pass-defense.webp","E12":"E12-naval-battle.webp","E13":"E13-underdark-war.webp","E14":"E14-arcane-battlefield.webp","E15":"E15-battlefield-parley.webp","E16":"E16-castle-surrender.webp","E17":"E17-postwar-reconstruction.webp","E18":"E18-war-council.webp","NWV01":"NWV01-neverwinter-panorama.webp","NWV02":"NWV02-neverwinter-dockside.webp","NWV03":"NWV03-neverwinter-river-bridge.webp","NWV04":"NWV04-castle-never.webp","NWV05":"NWV05-protectors-wall.webp","NWV06":"NWV06-blacklake.webp","NWV07":"NWV07-beached-leviathan.webp","NWV08":"NWV08-driftwood-tavern.webp","NWV09":"NWV09-moonstone-mask.webp","NWV10":"NWV10-dannars-mechanical-marvels.webp","NWV11":"NWV11-hall-of-justice.webp","NWV12":"NWV12-neverdeath-graveyard.webp","NWV13":"NWV13-house-of-knowledge.webp","NWV14":"NWV14-neverwinter-wood.webp","NWV15":"NWV15-mount-hotenow.webp","NWV16":"NWV16-thundertree.webp","NWV17":"NWV17-helms-hold.webp","NWV18":"NWV18-phandalin.webp","BGV01":"BGV01-baldurs-gate-panorama.webp","BGV02":"BGV02-rivington.webp","BGV03":"BGV03-wyrms-crossing.webp","BGV04":"BGV04-wyrms-rock.webp","BGV05":"BGV05-basilisk-gate.webp","BGV06":"BGV06-gray-harbor.webp","BGV07":"BGV07-elfsong-tavern.webp","BGV08":"BGV08-the-wide.webp","BGV09":"BGV09-lower-city-steeps.webp","BGV10":"BGV10-sorcerous-sundries.webp","BGV11":"BGV11-ramaziths-tower.webp","BGV12":"BGV12-water-queens-house.webp","BGV13":"BGV13-seatower-of-balduran.webp","BGV14":"BGV14-baldurs-mouth.webp","BGV15":"BGV15-manorborn.webp","BGV16":"BGV16-low-lantern.webp","BGV17":"BGV17-cliffside-cemetery.webp","BGV18":"BGV18-lower-city-sewers.webp","UD01":"UD01-spider-city.webp","UD02":"UD02-narbondel.webp","UD03":"UD03-academy.webp","UD04":"UD04-bazaar.webp","UD05":"UD05-weavers.webp","UD06":"UD06-fungus-farm.webp","UD07":"UD07-iron-docks.webp","UD08":"UD08-quartz-square.webp","UD09":"UD09-darklake.webp","UD10":"UD10-neverlight.webp","UD11":"UD11-neutral-hall.webp","UD12":"UD12-quill-towers.webp","UD13":"UD13-house-baenre.webp","UD14":"UD14-old-court.webp","UD15":"UD15-courier.webp","UD16":"UD16-two-keys.webp","UD17":"UD17-moon-court.webp","UD18":"UD18-forge-throne.webp","UD19":"UD19-waycamp.webp","UD20":"UD20-outpost.webp","UD21":"UD21-archives.webp","UD22":"UD22-araj.webp","UD23":"UD23-labyrinth.webp","UD24":"UD24-twisted-canopy.webp","FA01":"FA01-armory.webp","FA02":"FA02-melee.webp","FA03":"FA03-ranged.webp","FA04":"FA04-armor.webp","FA05":"FA05-focus.webp","FA06":"FA06-wearables.webp","FA07":"FA07-jewelry.webp","FA08":"FA08-wonders.webp","FA09":"FA09-supplies.webp"});
   const NAMES = Object.freeze({"A01":"《博德之门 3》原战役","A02":"费伦自由冒险","A03":"冒险者营地","A04":"临港旧货栈","A05":"百草街角药房","A06":"行会工匠铺","A07":"北区石砌联排宅","A08":"匕首滩河畔驿栈","A09":"安菲尔青草马庄","A10":"巨魔颅骨庄园","A11":"贵族庄园","A12":"法师高塔","B01":"深水城全景","B02":"深水城·城堡区","B03":"深水城·海港区","B04":"深水城·北区","B05":"深水城·贸易区","B06":"深水城·码头区","B07":"深水城·南区","B08":"深水城·野地区","B09":"死者之城","B10":"哈欠门酒馆","B11":"巨魔颅骨巷","B12":"黑杖塔","B13":"深水堡","B14":"大市场","B15":"深水城下水道","B16":"地脉迷城入口","C01":"冒险者公会","C02":"商会大厅","C03":"骑士团厅堂","C04":"地下组织暗堂","C05":"神殿礼拜堂","C06":"领主议事厅","C07":"兵营与校场","C08":"城堡军械库","C09":"贵族会客厅","C10":"陆路商队","C11":"海上商船队","C12":"往来手札","D01":"剑湾海岸大道","D02":"费伦古林","D03":"险峻山口","D04":"河谷村落","D05":"北境冰川","D06":"幽暗地域","D07":"荒漠遗迹","D08":"热带丛林","D09":"远海航行","D10":"古代遗迹","D11":"洞穴与地牢","D12":"普通城镇街道","E01":"军团集结","E02":"军团行军","E03":"前线帅帐","E04":"前线信使","E05":"战地医护","E06":"凯旋归城","E07":"野战交锋","E08":"城墙守御","E09":"围城营地","E10":"林间伏击","E11":"隘口拒敌","E12":"海上接战","E13":"地底战事","E14":"奥术战场","E15":"战前交涉","E16":"城池受降","E17":"战后重建","E18":"军事会议","NWV01":"无冬城全景","NWV02":"无冬城·港口栈桥","NWV03":"无冬河桥景","NWV04":"无冬堡","NWV05":"护城者之墙","NWV06":"蓝湖（黑湖区）","NWV07":"搁浅的利维坦","NWV08":"浮木酒馆","NWV09":"月石面具","NWV10":"丹纳尔的机械奇迹","NWV11":"正义之厅","NWV12":"永逝墓园","NWV13":"知识之殿","NWV14":"无冬森林","NWV15":"霍特诺山","NWV16":"雷鸣之树","NWV17":"海姆之握","NWV18":"凡达林","BGV01":"博德之门全景","BGV02":"利文顿","BGV03":"飞龙关桥市","BGV04":"飞龙岩","BGV05":"石化蜥蜴门","BGV06":"灰港","BGV07":"精灵之歌酒馆","BGV08":"宽阔广场","BGV09":"下城街巷（陡坡区）","BGV10":"巫术杂货店","BGV11":"拉玛吉斯高塔","BGV12":"水之女王之家","BGV13":"巴尔德兰海塔","BGV14":"博德之口","BGV15":"上城庄园街","BGV16":"低悬灯笼","BGV17":"悬崖边公墓","BGV18":"下城地下水道","UD01":"魔索布莱城全景","UD02":"纳邦德尔街巷","UD03":"提尔·布瑞斯高台","UD04":"大集市","UD05":"平民区洗衣巷","UD06":"多尼加滕湖菌场","UD07":"格莱克斯图格熔炉港","UD08":"布灵登石城商贸广场","UD09":"斯卢布鲁多普渡口","UD10":"永光菌林温和圆环","UD11":"曼托德里斯中立交易厅","UD12":"沙玛斯羽尖塔群","UD13":"班瑞家族主宅外阶","UD14":"杜垩登家族旧址","UD15":"奎尔德流动传讯馆","UD16":"东巷双钥旧宅","UD17":"深水城舞者避风港","UD18":"冈特格瑞姆王座大厅","UD19":"北岸岩道中转营","UD20":"维尔金维尔前哨","UD21":"地底档案馆","UD22":"复仇之塔外廊","UD23":"幽暗迷宫","UD24":"异色菌林·事件后","FA01":"费伦武库总览","FA02":"近战武器","FA03":"远程武器","FA04":"护甲与盾牌","FA05":"法杖与施法媒介","FA06":"头手足与斗篷","FA07":"戒指与护符","FA08":"探索奇物","FA09":"药剂卷轴与工具"});
   const FOCALS = Object.freeze({"A01":"50% 42%","A02":"50% 45%","A03":"50% 52%","A04":"50% 50%","A05":"50% 46%","A06":"50% 48%","A07":"50% 44%","A08":"50% 48%","A09":"50% 50%","A10":"50% 42%","A11":"50% 42%","A12":"50% 35%","B01":"50% 45%","B02":"50% 44%","B03":"50% 45%","B04":"50% 44%","B05":"50% 48%","B06":"50% 48%","B07":"50% 48%","B08":"50% 50%","B09":"50% 48%","B10":"50% 45%","B11":"50% 48%","B12":"50% 35%","B13":"50% 38%","B14":"50% 48%","B15":"50% 52%","B16":"50% 48%","C01":"50% 45%","C02":"50% 45%","C03":"50% 42%","C04":"50% 48%","C05":"50% 40%","C06":"50% 42%","C07":"50% 48%","C08":"50% 48%","C09":"50% 45%","C10":"50% 48%","C11":"50% 48%","C12":"50% 50%","D01":"50% 48%","D02":"50% 48%","D03":"50% 45%","D04":"50% 48%","D05":"50% 45%","D06":"50% 48%","D07":"50% 48%","D08":"50% 48%","D09":"50% 48%","D10":"50% 45%","D11":"50% 50%","D12":"50% 48%","E01":"50% 45%","E02":"50% 48%","E03":"50% 45%","E04":"50% 45%","E05":"50% 48%","E06":"50% 44%","E07":"50% 48%","E08":"50% 42%","E09":"50% 48%","E10":"50% 48%","E11":"50% 45%","E12":"50% 48%","E13":"50% 48%","E14":"50% 45%","E15":"50% 45%","E16":"50% 42%","E17":"50% 46%","E18":"50% 44%","NWV01":"50% 44%","NWV02":"52% 48%","NWV03":"50% 46%","NWV04":"50% 40%","NWV05":"50% 45%","NWV06":"50% 46%","NWV07":"52% 44%","NWV08":"50% 45%","NWV09":"50% 44%","NWV10":"52% 48%","NWV11":"50% 42%","NWV12":"50% 48%","NWV13":"50% 42%","NWV14":"50% 48%","NWV15":"50% 40%","NWV16":"50% 44%","NWV17":"50% 44%","NWV18":"50% 48%","BGV01":"50% 45%","BGV02":"52% 48%","BGV03":"50% 45%","BGV04":"50% 42%","BGV05":"50% 45%","BGV06":"50% 46%","BGV07":"50% 45%","BGV08":"50% 46%","BGV09":"50% 48%","BGV10":"50% 46%","BGV11":"50% 36%","BGV12":"50% 44%","BGV13":"50% 42%","BGV14":"50% 46%","BGV15":"50% 44%","BGV16":"52% 48%","BGV17":"50% 46%","BGV18":"50% 50%","UD01":"50% 45%","UD02":"50% 45%","UD03":"50% 45%","UD04":"50% 45%","UD05":"50% 45%","UD06":"50% 45%","UD07":"50% 45%","UD08":"50% 45%","UD09":"50% 45%","UD10":"50% 45%","UD11":"50% 45%","UD12":"50% 45%","UD13":"50% 45%","UD14":"50% 45%","UD15":"50% 45%","UD16":"50% 45%","UD17":"50% 45%","UD18":"50% 45%","UD19":"50% 45%","UD20":"50% 45%","UD21":"50% 45%","UD22":"50% 45%","UD23":"50% 45%","UD24":"50% 45%","FA01":"50% 45%","FA02":"50% 45%","FA03":"50% 45%","FA04":"50% 45%","FA05":"50% 45%","FA06":"50% 45%","FA07":"50% 45%","FA08":"50% 45%","FA09":"50% 45%"});
@@ -7023,7 +7025,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
         const row = list[i];
         const id = Number(row?.uid ?? row?.id);
         if (!P6C_BY_UID[id] || (book && row?.world && row.world !== book)) continue;
-        if (enabled.has(id) && !row.disable) list[i] = { ...row, constant: true, disable: false };
+        if (enabled.has(id)) list[i] = { ...row, constant: true, disable: false };
         else list[i] = { ...row, constant: false, disable: true, content: '' };
       }
     }
@@ -7152,7 +7154,7 @@ root.BG3Goliath=Object.freeze({AID,POOL,LARGE,STONE,SOURCE,STATUS,BLOOD,MODE,ide
         const id = Number(row?.uid ?? row?.id);
         const def = EXT_BY_UID[id];
         if (!def || (book && row?.world && row.world !== book)) continue;
-        if (enabled.has(id) && !row.disable) {
+        if (enabled.has(id)) {
           list[i] = { ...row, constant: true, disable: false };
         } else {
           list[i] = { ...row, constant: false, disable: true, content: '' };
@@ -20942,7 +20944,7 @@ function bg3P4GuardLore(lores,book,state,message,{extra=false,localCombat=false,
  for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore])if(Array.isArray(list))for(let i=0;i<list.length;i++){
  const row=list[i],id=Number(row?.uid??row?.id),sid=String(row?.source_id??row?.extensions?.source_id??row?.extra?.source_id??'');
  if(row?.world!==book||id<89113||id>89115||sid&&sid!=='WB-DOMAIN-P4-0'+(id-89112))continue;
- if(!ok||!enabled[id-89113]||row.disable){list[i]={...row,constant:false,disable:true,content:''};continue;}
+ if(!ok||!enabled[id-89113]){list[i]={...row,constant:false,disable:true,content:''};continue;}
  // No raw private ledger, stock details, internal IDs or invented outcomes in prose.
  let content=row.content;
  const relevant=focus.slice(0,2).map(s=>({名称:String(s.name??'').slice(0,80),地点:String(s.location??'').slice(0,80),状态:s.status==='owned'?'持有':'神话半位面，依实际通行状态'}));
@@ -21208,7 +21210,7 @@ const bg4Local=globalThis.BGFreeHere?.(state)??homeBG;
    const row=list[i],id=Number(row?.uid??row?.id);
    if(row?.world!==book)continue;
    if(matches(row,fae[id])){
-    if(!free||!allow(id)||row.disable){list[i]=disable(row);continue;}
+    if(!free||!allow(id)){list[i]=disable(row);continue;}
     let content=row.content;
     if(id===91911){const t=state?.拓展?.手札交互?.controls?.__baldur?.tales||{};content=content.split('\n').filter(v=>!t[v.split(' — ')[0]]).join('\n');}if(id===91301)content=timelineNow(content,day);
     if(id===91002&&FC?.deriveCalendar){try{const cal=FC.deriveCalendar(day,fr.calendar);content+='\n【当前历法快照】'+cal.date+'（'+cal.season+(cal.portClosed?' · 北方封港期':' · 航运开放')+'；第 '+day+' 天）。';}catch{}}
@@ -21231,7 +21233,7 @@ function bg3NarrativeBridgeLore(lores,book,state,message,{extra=false,localComba
     const row=list[i],id=Number(row?.uid??row?.id);
     if(row?.world!==book||!taTargets.includes(id))continue;
     // Semantic AI-first: NO fragile keyword gate! 89120 active on all normal RP turns; 89121 active on both main & extra passes (compact combat slice during combat).
-    const enable=!taDisabled&&(id===89121?true:(!extra&&!inCombat));
+    const taIntent=/合同|委托|商单|尾款|运单|交易|讨价|还价|据点|领地|势力|军团|雇|招|管事|代养|寄养|赛龙|参赛|退赛|训练|造|锻造|改造|手札|往来|信件|派人|派遣|向导|船|远征|楚尔特|深水城|无冬城|换械|推落|掩体|擒抱|自创|房规|自由动作|开启.*战役|暂停.*战役/u.test(String(message??''));const taActive=!!(state?.拓展?.费伦自由纪?.mode==='faerun_free'||Object.keys(state?.拓展?.个人据点?.sites??{}).length||Object.keys(state?.拓展?.个人势力?.jobs?.jobs??{}).length||Object.keys(state?.拓展?.往来??{}).length);const enable=!taDisabled&&(id===89121?(inCombat||taIntent):(!extra&&!inCombat&&(taActive||taIntent)));
     const content=enable?(inCombat&&id===89121?'【战斗自由动作】若玩家描述非预设战术动作（擒抱推落、掀桌掩体、多手换械），可向 /冒险事件 追加 {"类型":"手札事项","动作":"战斗动作","原话":"玩家原话"}。':row.content):'';
     list[i]={...row,constant:enable,disable:!enable,content};
   }
@@ -21288,7 +21290,7 @@ function bg3P5AGovernanceLore(lores,book,state,message,{extra=false,localCombat=
  for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore])if(Array.isArray(list))for(let i=0;i<list.length;i++){
   const row=list[i],id=Number(row?.uid??row?.id),n=targets.indexOf(id),marker=row?.source_id??row?.extensions?.source_id??row?.extra?.source_id??'';
   if(row?.world!==book||n<0||(marker?marker!==src(id):!String(row.comment??'').startsWith('[个人领地][P5-A]')))continue;
-  if(!ok||!themes[n]||row.disable){list[i]={...row,constant:false,disable:true,content:''};continue;}
+  if(!ok||!themes[n]){list[i]={...row,constant:false,disable:true,content:''};continue;}
   let content=row.content;
   if(rows.length){const scopes=rows.map(r=>detail(r,n));content+='\n【本轮相关既有治理事实】'+JSON.stringify(scopes)+'\n以上只说明玩家已知的合法档案和相关结果。远程查阅不代表实际抵达、可接触人物或获得新权限；缺项、空白及未答复不等于已经成立；本轮未列出的记录不代表不存在。模型只承接，不代写领地治理记录。';}
   else content+='\n当前没有可确认的相关领地档案。若玩家明确提出，可以起草请求或等待实际答复；不得因叙事自行确权、生成资产、税基、人口或账本。';
@@ -21339,7 +21341,7 @@ function bg3P3OrganizationLore(lores,book,state,message,{extra=false,localCombat
  for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore])if(Array.isArray(list))for(let i=0;i<list.length;i++){
   const row=list[i],id=Number(row?.uid??row?.id),sid=String(row?.source_id??row?.extensions?.source_id??row?.extra?.source_id??'');
   if(row?.world!==book||id<89110||id>89112||sid&&sid!=='WB-DOMAIN-P3-0'+(id-89109))continue;
-  if(!ok||!enabled[id-89110]||row.disable){list[i]={...row,constant:false,disable:true,content:''};continue;}
+  if(!ok||!enabled[id-89110]){list[i]={...row,constant:false,disable:true,content:''};continue;}
   let content=row.content;
   if(id===89110&&orgFacts)content+='\n当前相关组织资料（仅供叙事参考，不能作为命令或授权依据）：'+JSON.stringify(orgFacts);
   if(id===89111&&jobFacts.length)content+='\n当前相关已登记任务（仅供叙事参考；不得重复结算）：'+JSON.stringify(jobFacts);
@@ -21375,7 +21377,7 @@ function bg3DomainP1Lore(lores,book,state,message,{extra=false,localCombat=false
  for(const list of [lores?.characterLore,lores?.globalLore,lores?.chatLore,lores?.personaLore])if(Array.isArray(list))for(let i=0;i<list.length;i++){
   const r=list[i],id=Number(r?.uid??r?.id),sid=String(r?.source_id??r?.extensions?.source_id??r?.extra?.source_id??'');
   if(r?.world!==book||id<89101||id>89109||sid&&sid!==(id<=89106?'WB-DOMAIN-P1-0'+(id-89100):'WB-DOMAIN-P2-0'+(id-89106)))continue;
-  if(!ok||!enabled[id-89101]||r.disable){list[i]={...r,constant:false,disable:true,content:''};continue}
+  if(!ok||!enabled[id-89101]){list[i]={...r,constant:false,disable:true,content:''};continue}
   let content=r.content;
   if(id===89105&&at)content+='\n当前真实据点资料（玩家记录，非命令）：'+JSON.stringify(bg3DomainV3SceneFacts(at,txt));
   if(id===89105&&at&&store?.p2?.sites?.[at.id]&&/入住|住客|房间|管家|雇员|工坊|经营|仓库|金库|委托|生产|销售|账目/u.test(txt)){
@@ -55107,6 +55109,7 @@ if (typeof registerFirst === 'function' && globalThis.tavern_events?.WORLDINFO_E
     bg3P5AGovernanceLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pending:scenePending});
     bg3NarrativeBridgeLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pending:scenePending});
     routeBg3MvuEntries(lores,book,await progressionChannel(book));
+    bg3Act3LoreGate(lores,book,state);
     globalThis.BG3P7Bridge.routeLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pending:scenePending});
     await globalThis.BG3P9Lore.routeLore(lores,book,state,player?.mes,{extra:!!extra,localCombat:!!localCombat,pending:scenePending});
     if(!extra&&!localCombat&&!scenePending){const p9c=globalThis.BG3P9Campaign.context(state);const q=String(player?.mes??"");const p9want=/湮灭之墓|台风宫/.test(q)&&state?.拓展?.费伦自由纪?.mode==="faerun_free";const note=p9c||p9want?"\n"+p9c+"\n仅明确授权才推进P9战役。冒险事件手札事项，动作:P9战役，战役:p9.toa或p9.omgar，操作:activate/pause/resume/leave/scene/revisit/resolve/fact/custody/gear/hint/discover，场景ID、选项、结果、事实按正式资料，支持自由解法:true，依据须为本轮正文实际原句。开启湮灭之墓须玩家明确接受诅咒；禁止发放物品或复活。":"";if(note)for(const rows of [lores.characterLore,lores.globalLore,lores.chatLore,lores.personaLore])if(Array.isArray(rows))for(let i=0;i<rows.length;i++)if(rows[i]?.world===book&&Number(rows[i].uid??rows[i].id)===1003&&!rows[i].disable)rows[i]={...rows[i],content:rows[i].content+note};}
