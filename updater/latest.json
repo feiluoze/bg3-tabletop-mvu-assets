@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.10",
-  "componentsPath": "updater/releases/v1.8.1-cdn.10/components.json",
-  "componentsSha256": "e8dfcaa973f7eaa1e21eabc5750fc110f75ecd889d58f3979ea6ec39b7c2e9c8",
+  "release": "v1.8.1-cdn.11",
+  "componentsPath": "updater/releases/v1.8.1-cdn.11/components.json",
+  "componentsSha256": "aad900337b81f6c317ca4169df212884a9999e7e915e7979455c06f04f2783d2",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -272,7 +272,11 @@
     "v1.8.1-cdn.10": {
       "componentsPath": "updater/releases/v1.8.1-cdn.10/components.json",
       "componentsSha256": "e8dfcaa973f7eaa1e21eabc5750fc110f75ecd889d58f3979ea6ec39b7c2e9c8"
+    },
+    "v1.8.1-cdn.11": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.11/components.json",
+      "componentsSha256": "aad900337b81f6c317ca4169df212884a9999e7e915e7979455c06f04f2783d2"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 放宽模型主动上报的临时友方入队核验（在场且无死亡/拒绝即生效），兼容颅内生物/脑髓等文学称呼。"
+  "summary": "剑湾手札 1.8.1 · 升级完整「在场 NPC」档案体系（别名归并、在场/暂离切换、态度/目标/想法追踪、编辑档案与继承式永久转正）。"
 }
