@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.15",
-  "componentsPath": "updater/releases/v1.8.1-cdn.15/components.json",
-  "componentsSha256": "7f3a55c5153f579b882c4e7b5930539c07f778b9ac448847a7f635d469f02e02",
+  "release": "v1.8.1-cdn.16",
+  "componentsPath": "updater/releases/v1.8.1-cdn.16/components.json",
+  "componentsSha256": "1d53ed3b30164767bb004fdb854af6c5d659a5f7be6fcac102825ccae447fac9",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -292,7 +292,11 @@
     "v1.8.1-cdn.15": {
       "componentsPath": "updater/releases/v1.8.1-cdn.15/components.json",
       "componentsSha256": "7f3a55c5153f579b882c4e7b5930539c07f778b9ac448847a7f635d469f02e02"
+    },
+    "v1.8.1-cdn.16": {
+      "componentsPath": "updater/releases/v1.8.1-cdn.16/components.json",
+      "componentsSha256": "1d53ed3b30164767bb004fdb854af6c5d659a5f7be6fcac102825ccae447fac9"
     }
   },
-  "summary": "剑湾手札 1.8.1 · 在场 NPC 仅扫描正文（不再误抓平行事件/思考里的阿斯代伦、盖尔、影心）并支持彻底移除；重做随行队友与在场 NPC 卡片为 RPG 角色面板样式。"
+  "summary": "剑湾手札 1.8.1 · 修复全核心职业豁免熟练与全种族语言熟练（吉斯语/精灵语/炼狱语等）缺失的系统规则缺陷，并全面美化队友角色卡片（胶囊头部、全宽六维条、标签化熟练度）。"
 }
