@@ -48,13 +48,13 @@
       "source": "校订版原件"
     },
     "leaflet.js": {
-      "sha256": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
-      "bytes": 147552,
+      "sha256": "3104b526504d0d61fd3099a4521e87f732ccc3174dec54e08de6ba8bde3e15ff",
+      "bytes": 147557,
       "source": "校订版原件"
     },
     "leaflet.css": {
-      "sha256": "337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303",
-      "bytes": 14145,
+      "sha256": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
+      "bytes": 14806,
       "source": "校订版原件"
     },
     "LICENSE": {
@@ -68,48 +68,48 @@
       "source": "校订版原件"
     },
     "汉化说明.md": {
-      "sha256": "e899cbd33596ebc219b5e05d97e6ffb7d489f8956a94b7fc75cb7f3da5059d87",
-      "bytes": 2350,
+      "sha256": "084ff57a178e80c36d4f46777e6455b70961a131d52bef89cc8d29f12c09708a",
+      "bytes": 2364,
       "source": "校订版原件"
     },
     "使用与接入.md": {
-      "sha256": "2bae5e8004dfb13f3063a46de934bce1fe5f86e5cb18babc6c89f49b93076690",
-      "bytes": 2001,
+      "sha256": "639489c339d3cda30b8a01aa375003b7131f772fa717afa3a8c962faede3dbaf",
+      "bytes": 2010,
       "source": "校订版原件"
     },
     "places.jsonl": {
-      "sha256": "415cf09b59171059a503b8003f82792fc2169c7a87e39349ce3e6b5d557a20a5",
-      "bytes": 481044,
+      "sha256": "a115795fdbc23fb738fc133266cc9750fc027c6146783482f6be97e3ac148d77",
+      "bytes": 484244,
       "source": "校订版原件"
     },
     "index.html": {
-      "sha256": "f856c141141c9c61ce09090827e17716f22ade11fdf52a9fffca6af7e59672a1",
-      "bytes": 7602,
+      "sha256": "59079ed753dcd806e6a34c18afed378f562c8769e8a8468ad200316342a53072",
+      "bytes": 7670,
       "source": "P5-A local increment"
     },
     "atlas.css": {
-      "sha256": "870279b27cad44c948e3485aa92f7aa0b4b8f8944880d17f1b0a8dbba02a3fd6",
-      "bytes": 13238,
+      "sha256": "396fef300df69eefa6f4b67d316e4fc3e670b83c241cedfecfdc2752132c636e",
+      "bytes": 13537,
       "source": "Unified R1"
     },
     "viewer.js": {
-      "sha256": "fd6e9a52f73417a2d0748ee23dd02f2a7590a6c5d4de41e79b70403b93c9593a",
+      "sha256": "21a1482e0ea26f6354aea6d13595be5345538bb0b7a3fc4d56a5707b7bb09d6d",
       "bytes": 222659,
       "source": "Unified R1"
     },
     "core.js": {
-      "sha256": "09f27f1cc3f3f7933b57e8f7161213e4b04237e5cd2c64199c1ec8e28e999bb2",
-      "bytes": 374746,
+      "sha256": "7d7ab776bb12d79199a08b5a03efb2759721c9c2654d8ccb26b85c941e9f15d8",
+      "bytes": 375681,
       "source": "Unified R1"
     },
     "governance-map.js": {
-      "sha256": "717dc7eca2e5f8272f8a49d307c4f2c1aed946c900199d12a37befd5fe2b694f",
-      "bytes": 34080,
+      "sha256": "d0179ce134ec6273b2f5ef17cf99b8281f75afa7546798fe260e666cb8088ad8",
+      "bytes": 34232,
       "source": "P5-A local increment"
     },
     "p5-atlas.css": {
-      "sha256": "069fe467bfb7ceb9abbffb97c5cc08e89eb72ca3df0f7e3ad4a58ae989bfff7f",
-      "bytes": 47387,
+      "sha256": "41b791f63fb39026a522ec7e517707c6554040e9d8e68517a37b8be59a19d80b",
+      "bytes": 48536,
       "source": "P5-A local increment"
     },
     "ward-p5a.png": {
@@ -118,13 +118,13 @@
       "source": "P5-A local increment"
     },
     "governance-ui.js": {
-      "sha256": "a99732bbaf4da03c1a7d4890c11072cda06b07277d9ea3ecacaa74df48341809",
-      "bytes": 68788,
+      "sha256": "edc93d640dbec0acc2b040dc79ec2a8cd77e97d00198f44741d02b98d84274d8",
+      "bytes": 68940,
       "source": "P5-A local increment"
     },
     "governance.css": {
-      "sha256": "9b99b4254b1588c13a98542688ca1f63e999d2f34789a17ba6d57e94ffcb99c4",
-      "bytes": 39653,
+      "sha256": "05cb60ee85916ab4a543a11f84ec1a0489911630e0a9477739d1fd5617a21b52",
+      "bytes": 40706,
       "source": "P5-A local increment"
     },
     "maps/faerun-display.webp": {
