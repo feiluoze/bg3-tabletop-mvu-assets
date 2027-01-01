@@ -209,7 +209,7 @@ function leaseActive(row,state,opts={}){
 }
 const denial=reason=>({ok:false,reason}), ok=Object.freeze({ok:true,reason:''});
 const narrow=/狭窄|窄洞|绞盘|垂直井|vertical shaft|tight passage/u, noFlight=/飞行禁止|禁飞|no flight/u, underground=/洞窟|地下|幽暗|underdark|cavern/u, underWater=/水下|潜水|海底|海床|underwater|submerged/u;
-function breathesWater(state,id){
+function breathesWater(state,id,opts={}){const z=actor(state,id);if(!able(z))return false;const w=state?.世界与场景??{},m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(w.具体时间?.钟点??''),day=w.经过天数,until=Number(A(z.状况).find(x=>x?.名称==='龟息功·至时'&&x.来源==='职业·RC1')?.说明),duration=Number(opts.travelMinutes??0);if((Number(z.职业等级?.侠客?.等级)>=2||Number(z.职业等级?.玉僧?.等级)>=2)&&m&&Number.isInteger(day)&&Number.isInteger(until)&&Number.isFinite(duration)&&duration>=0){const now=day*1440+Number(m[1])*60+Number(m[2]);if(until>now&&now+duration<=until)return true;}
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
  const t=A(b?.traits).map(fold);if(t.some(x=>['amphibious','water-breathing','waterbreathing','aquatic-breathing'].includes(x)))return true;
  return A(a.状况).some(x=>/^(?:水下呼吸|水下呼吸术|water breathing)$/iu.test(txt(x?.名称??x?.name)));
@@ -218,7 +218,7 @@ function selfMovement(state,id,mode,opts={}){
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
  const t=A(b?.traits).map(fold);
  if(mode==='land')return true;
- if(mode==='water')return (!opts.diving||breathesWater(state,id))&&t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x));
+ if(mode==='water')return (!opts.diving||breathesWater(state,id,opts))&&t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x));
  if(mode==='flight')return id==='player'&&selfDragonFlight(state)||!b?.source&&t.some(x=>['flight','flying','fly-speed','flight-speed'].includes(x));
  if(mode==='climb')return t.some(x=>['climbing','climb-speed','spider-climb'].includes(x));
  if(mode==='burrow')return t.some(x=>['burrowing','burrow-speed'].includes(x));
@@ -254,7 +254,7 @@ function checkMount(state,row,rider='player',opts={}){
   const a=actor(state,rid);if(!able(a))return denial('有骑手未在队或无法行动，请先下鞍。');
   if(rows(state).some(x=>x.id!==row.id&&isPresent(state,x)&&ridersOf(x).includes(rid)))return denial('有骑手已经在另一头坐骑上。');
   const rr=bodySize(state,rid,row,rid===id?opts:{});if(rr<0)return denial('骑手当前体型尚未确定。');if(rr>=sz)return denial('坐骑体型需大于每位骑手的当前体型。');
-  if(m==='water'&&(opts.diving===true||underWater.test(terrain))&&!breathesWater(state,rid))return denial('有骑手缺少实际水下呼吸能力，不能潜水骑行。');
+  if(m==='water'&&(opts.diving===true||underWater.test(terrain))&&!breathesWater(state,rid,opts))return denial('有骑手缺少实际水下呼吸能力，不能潜水骑行。');
   const load=loadEstimate(state,rid,row,rid===id?opts:{});if(!Number.isFinite(load)||load<=0)return denial('暂不能估算实际骑手与行李负载。');total+=load+(rid==='player'&&Number.isFinite(opts.extraLoadKg)&&opts.extraLoadKg>0?opts.extraLoadKg:0);
  }
  if(total>max)return denial('骑手与行李总负载超过坐骑的承载能力。');
@@ -279,7 +279,7 @@ function assessGroupTravel(state,opts={}){
   const choices=mounted.filter(r=>ridersOf(r).includes(p.id));if(choices.length>1)return denial('队伍中存在冲突的骑乘安排。');
   if(choices.length===1){const r=choices[0];if(!used.has(r.id)){const q=checkMount(state,r,p.id,{...opts,mode,coRide:true});if(!q.ok)return q;used.add(r.id);}}
   else if(opts.requireMount===true&&p.id==='player')return denial('主角尚未骑上实际可用的坐骑。');
-  else if(special&&!selfMovement(state,p.id,mode,{diving:opts.diving===true||underWater.test(terrain)}))return denial('队伍尚有人没有这一方式的交通安排，不能视作全队已可通行。');
+  else if(special&&!selfMovement(state,p.id,mode,{...opts,diving:opts.diving===true||underWater.test(terrain)}))return denial('队伍尚有人没有这一方式的交通安排，不能视作全队已可通行。');
  }
  // Do not silently attach a distant animal to a mount's passengers or assume all followers fly/swim/climb.
  for(const r of all){if(!isPresent(state,r)||used.has(r.id)||r.reference===true||carried.has(r.id))continue;

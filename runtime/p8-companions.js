@@ -32,6 +32,7 @@ const LINKEDIT=['name','agreement','history','relationship','appearance','portra
 
 // Species physical & combat baseline defaults (only used to assist riding/creation, never grants ownership or combat without confirmation)
 const SPECIES_DEFAULTS=Object.freeze({
+  'p8.mo-kite':{bodySize:'大型',capacity:1,maxLoad:181.4,movement:['飞行'],ride:'通常可',hp:1,ac:12,speed:50},
   'p8.dog':{bodySize:'小型',capacity:0,maxLoad:25,movement:['陆行','水行'],ride:'不可',hp:11,ac:12,speed:40,attack:{label:'啃咬',bonus:3,dice:'1d6+1',damageType:'piercing',range:5}},
   'p8.cat':{bodySize:'微型',capacity:0,maxLoad:5,movement:['陆行','攀爬'],ride:'不可',hp:4,ac:12,speed:40,attack:{label:'爪击',bonus:2,dice:'1d4',damageType:'slashing',range:5}},
   'p8.raven':{bodySize:'微型',capacity:0,maxLoad:3,movement:['陆行','飞行'],ride:'不可',hp:4,ac:12,speed:50,attack:{label:'啄击',bonus:4,dice:'1d4',damageType:'piercing',range:5}},
@@ -119,7 +120,7 @@ function validRow(r){
     (!own(r,'delegatedTo')||typeof r.delegatedTo==='string')&&
     (!own(r,'mountControl')||one(r.mountControl,MOUNT_CTRL))&&
     (!own(r,'recentFloor')||typeof r.recentFloor==='string')&&
-    (!r.health||validHealth(r.health))&&(!r.combat||validCombat(r.combat))&&
+    (!own(r,'eastZHContract')||(obj(r.eastZHContract)&&typeof r.eastZHContract.owner==='string'&&r.eastZHContract.owner.length>0&&r.eastZHContract.owner.length<=100&&!['__proto__','constructor','prototype'].includes(r.eastZHContract.owner)&&typeof r.eastZHContract.mode==='string'&&r.eastZHContract.mode.length<=40&&Number.isFinite(r.eastZHContract.cr)&&r.eastZHContract.cr>=0&&r.eastZHContract.cr<=5&&int(r.eastZHContract.hd,1,30)&&[4,6,8,10,12].includes(r.eastZHContract.die)&&['str','dex'].includes(r.eastZHContract.attr)&&typeof r.eastZHContract.multi==='boolean'&&int(r.eastZHContract.dice,0,r.eastZHContract.hd)&&validCombat(r.eastZHContract.base)))&&(!r.health||validHealth(r.health))&&(!r.combat||validCombat(r.combat))&&
     (!r.lease||validLease(r.lease))&&(r.ownership!=='租借'||validLease(r.lease))&&r.reference!==true;
 }
 function validOverlay(o){
@@ -143,7 +144,7 @@ function validateStore(s){
 function raw(f){if(!own(f?.拓展,KEY))return empty();const s=f.拓展[KEY];req(validateStore(s),'生灵伙伴记录无效，保留原档。');return copy(s);}
 function write(f,s){req(validateStore(s),'生灵伙伴记录无效。');return {...f,拓展:{...f.拓展,[KEY]:copy(s)}};}
 function read(f){
-  const s=raw(f),ids=new Set(s.rows.map(r=>r.id)),refs=new Set(s.rows.map(r=>r.source+':'+r.sourceId));
+  const s=raw(f);s.rows=s.rows.map(r=>root.BG3EastZHP8?.view?.(f,r)??r);const ids=new Set(s.rows.map(r=>r.id)),refs=new Set(s.rows.map(r=>r.source+':'+r.sourceId));
   for(const r of arr(root.BG3P8Links?.project?.(f))){
     if(!obj(r)||!safe(r.id)||!safe(r.source)||!safe(r.sourceId)||typeof r.name!=='string'||!r.name.trim()||ids.has(r.id)||refs.has(r.source+':'+r.sourceId))continue;
     // Also deduplicate if a custom dragon egg row is already linked to the same native dragon resident
@@ -278,7 +279,7 @@ function c57Steed(r){return r?.source==='custom'&&typeof r.nativeRef==='string'&
 function c57SteedOwner(f,r){const id=r.nativeRef.slice(10);return id==='主角'?f?.主角:f?.同伴档案?.[id]}
 function c57Gone(f,r){if(!c57Steed(r))return false;const a=c57SteedOwner(f,r);return !a||['死亡','已死亡','永久死亡'].includes(a.生命状态??a.状态)||r.health?.hp===0}
 function c57Retire(r){return {...r,assignment:'放归',permission:false,primary:false,saddled:false,gear:null,riderId:'',riderIds:[],riderOverrides:{},health:{...r.health,hp:0,tempHp:0,status:'dead'}}}
-function summonFaithfulSteed(f,id,rank,type,form,attackBonus){const st=raw(f),a=id==='主角'?f?.主角:f?.同伴档案?.[id];req(a&&Number(a.职业等级?.圣武士?.等级)>=5&&a.生命值?.当前>0&&!f?.当前遭遇?.战斗中,'需要能够行动的5级圣武士');req(safe(id)&&int(rank,2,9)&&(['天界','妖精','邪魔'].includes(type)||type==='不死'&&/^黑锋之誓(?:[ ·（(]|$)/u.test(String(a.职业等级?.圣武士?.子职||'')))&&['马','骆驼','恐狼','麋鹿'].includes(form)&&int(attackBonus,-30,100),'坐骑的召唤参数无效');const ref='c57-steed:'+id,old=st.rows.find(r=>c57Steed(r)&&r.nativeRef===ref),hp=5+10*rank,combat={approved:true,source:'已确认档案',maxHp:hp,hp,ac:10+rank,speed:60,initiative:1,abilities:{str:18,dex:12,con:14,int:6,wis:12,cha:8},attack:{label:'异界猛击',bonus:attackBonus,dice:'1d8+'+rank,damageType:({天界:'radiant',妖精:'psychic',邪魔:'necrotic',不死:'necrotic'})[type],range:5}};req(!old?.riderId&&!arr(old?.riderIds).length,'先从原来的信实坐骑下鞍。');const name='信实坐骑·'+form+'（'+type+'）',row=newRow(st,{name,source:'custom',ownership:'独立',speciesName:'异界坐骑',assignment:'随行',permission:true,bodySize:'大型',capacity:1,maxLoad:244.9,roles:['陪伴','骑乘','协战'],movement:rank>=4?['陆行','飞行']:['陆行'],ride:'通常可',relationship:'信任',stage:'成年',saddled:false,combat,health:{hp,maxHp:hp,tempHp:0,status:'standing'},conditions:type==='不死'?'信实坐骑：不死灵体；若消失须重新施法。':'信实坐骑：异界灵体；非普通动物，若消失则不自动复活。',agreement:'忠于施法者；骑乘仍需符合体型、负重和鞍具条件。'},f);row.nativeRef=ref;row.sourceId=ref;row.c57={rank,type,form,owner:id};if(old){row.id=old.id;row.memories=old.memories;row.locks=old.locks;row.portrait=old.portrait??'';st.rows=st.rows.map(x=>x===old?row:x)}else st.rows.push(row);st.revision++;return write(f,st)}
+function summonFaithfulSteed(f,id,rank,type,form,attackBonus){const st=raw(f),a=id==='主角'?f?.主角:f?.同伴档案?.[id];req(a&&(Number(a.职业等级?.圣武士?.等级)>=5||Number(a.职业等级?.战士?.等级)>=5&&/^(突骑|骑兵|骑士)/.test(String(a.职业等级?.战士?.子职||''))&&(rank<4||Number(a.职业等级?.战士?.等级)>=13))&&a.生命值?.当前>0&&!f?.当前遭遇?.战斗中,'需要能够行动的5级圣武士');req(safe(id)&&int(rank,2,9)&&(['天界','妖精','邪魔'].includes(type)||type==='不死'&&/^黑锋之誓(?:[ ·（(]|$)/u.test(String(a.职业等级?.圣武士?.子职||'')))&&['马','骆驼','恐狼','麋鹿'].includes(form)&&int(attackBonus,-30,100),'坐骑的召唤参数无效');const ref='c57-steed:'+id,old=st.rows.find(r=>c57Steed(r)&&r.nativeRef===ref),hp=5+10*rank,combat={approved:true,source:'已确认档案',maxHp:hp,hp,ac:10+rank,speed:60,initiative:1,abilities:{str:18,dex:12,con:14,int:6,wis:12,cha:8},attack:{label:'异界猛击',bonus:attackBonus,dice:'1d8+'+rank,damageType:({天界:'radiant',妖精:'psychic',邪魔:'necrotic',不死:'necrotic'})[type],range:5}};req(!old?.riderId&&!arr(old?.riderIds).length,'先从原来的信实坐骑下鞍。');const name='信实坐骑·'+form+'（'+type+'）',row=newRow(st,{name,source:'custom',ownership:'独立',speciesName:'异界坐骑',assignment:'随行',permission:true,bodySize:'大型',capacity:1,maxLoad:244.9,roles:['陪伴','骑乘','协战'],movement:rank>=4?['陆行','飞行']:['陆行'],ride:'通常可',relationship:'信任',stage:'成年',saddled:false,combat,health:{hp,maxHp:hp,tempHp:0,status:'standing'},conditions:type==='不死'?'信实坐骑：不死灵体；若消失须重新施法。':'信实坐骑：异界灵体；非普通动物，若消失则不自动复活。',agreement:'忠于施法者；骑乘仍需符合体型、负重和鞍具条件。'},f);row.nativeRef=ref;row.sourceId=ref;row.c57={rank,type,form,owner:id};if(old){row.id=old.id;row.memories=old.memories;row.locks=old.locks;row.portrait=old.portrait??'';st.rows=st.rows.map(x=>x===old?row:x)}else st.rows.push(row);st.revision++;return write(f,st)}
 function c57ExpireSteeds(f){if(!f?.拓展?.[KEY]||f?.当前遭遇?.战斗中)return f;const s=raw(f);let changed=false;s.rows=s.rows.map(r=>{if(c57Gone(f,r)&&r.assignment!=='放归'){changed=true;return c57Retire(r)}return r});if(!changed)return f;s.revision++;return write(f,s)}
 function beforeReceipt(s,a){if(a.eventId==null)return false;req(safe(a.eventId),'凭据无效。');return s.receipts.includes(a.eventId);}
 function finish(f,s,a){if(a.eventId)s.receipts.push(a.eventId);s.revision++;return {ok:true,state:write(f,s),store:s};}
@@ -319,6 +320,7 @@ function apply(f,a,c={}){
       return finish(next,s,a);
     }
     if(a.type==='add'){
+      if(a.speciesId==='p8.mo-kite')req(c.eastKiteAuthority===true,'木鸢必须通过墨门真实木制鸟注法制造。');
       if(a.ownership==='代养')req(c.p9Authority===true,'代养必须走原主人照管约定。');
       const r=newRow(s,a,f);
       if(r.lease){
@@ -340,7 +342,8 @@ function apply(f,a,c={}){
       r=found;ref=true;
     }
     if(c57Steed(r)){req(!c57Gone(f,r),'已消失的异界坐骑须重新施法召来。');req(!['generateCombat','egg','bindNativeEgg','delegate','return'].includes(a.type),'异界坐骑使用法术规定的实体与战斗档案。');if(a.type==='edit')req(Object.keys(a.patch||{}).every(k=>['name','appearance','portrait','gear','saddled','history','agreement','habits'].includes(k)),'异界坐骑的体型、战斗属性与控制方式由召唤法术决定。');if(a.type==='mount')req((a.riderId||'player')===(r.c57.owner==='主角'?'player':'companion:'+r.c57.owner),'只有召唤此信实坐骑的角色能取得骑乘资格。');}
-    const p9Guard=root.BG3P9Beasts?.guardP8Action?.(f,r,a,c);req(!p9Guard,p9Guard);
+    if(r.speciesId==='p8.mo-kite'){req(!['generateCombat','egg','bindNativeEgg','primary','return','delegate'].includes(a.type),'木鸢仅用于非战斗交通。');if(a.type==='edit')req(Object.keys(a.patch||{}).every(k=>['name','appearance','portrait','history','agreement'].includes(k)),'木鸢实体数据由注法决定。');if(a.type==='mount'&&!r.riderId){const now=clock(f);req(Number.isSafeInteger(now),'须有实际时间才能开始木鸢飞行。');r.conditions=r.conditions.split('｜').slice(0,3).join('｜')+'｜'+now;}}
+    if(r.eastZHContract){req(a.type!=='generateCombat','鹰司契约伙伴使用本职成长结算，不重复生成战斗档案。');if(a.type==='edit')req(!Object.keys(a.patch||{}).some(k=>['combat','health','speciesId','speciesName'].includes(k)),'契约伙伴的战斗属性及种类由实际职业成长决定。');}const p9Guard=root.BG3P9Beasts?.guardP8Action?.(f,r,a,c);req(!p9Guard,p9Guard);
     const editable=k=>!(ref?!LINKEDIT.includes(k):!FIELD.includes(k))&&!(c.narrative&&arr(ref?o.locks:r.locks).includes(k));
     const set=(k,v)=>{if(editable(k)){if(ref)o.patch[k]=v;else r[k]=v;}};
     if(a.type==='edit'||a.type==='rename'){
@@ -428,7 +431,7 @@ function apply(f,a,c={}){
           r.riderIds=existing.filter(x=>x!==who);r.riderId=r.riderIds[0]||'';
           if(r.riderOverrides)delete r.riderOverrides[who];
         }else{r.riderId='';r.riderIds=[];r.riderOverrides={};delete r.riderLoad;delete r.riderSize;}
-        delete r.riderLoad;delete r.riderSize;
+        delete r.riderLoad;delete r.riderSize;if(r.speciesId==='p8.mo-kite'&&!r.riderId)r.conditions=r.conditions.split('｜').slice(0,3).join('｜');
       }else if(a.type==='primary'){
         req(typeof a.enabled==='boolean','请选择参战安排。');
         if(a.enabled){

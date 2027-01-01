@@ -111,7 +111,7 @@ function c53BloodDeep(a){
  return hands.some(k=>{const it=a.穿戴?.[k],id=it?.实例ID;if(!id)return false;return rows.some(q=>q.名称==='猩红仪式·物品·'+id&&rites.includes(String(q.说明).split('｜')[0])&&String(q.说明).endsWith('｜'+id)||q.名称==='猩红仪式·'+k&&rites.includes(String(q.说明).split('｜')[0])&&String(q.说明).endsWith('｜'+k+'·'+id)||q.名称==='猩红仪式'&&q.来源==='RC1猩红仪式:'+id&&rites.includes(q.说明)&&q.结束==='短休')});
 }
 function c57DeepBody(a){const j=a?.职业等级?.野蛮人;return Number(j?.等级)>=3&&/^深海道途(?:[（(].*[）)])?$/.test(String(j.子职||''))}
-function breathesWater(state,id){
+function breathesWater(state,id,opts={}){const z=actor(state,id);if(!able(z))return false;const w=state?.世界与场景??{},m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(w.具体时间?.钟点??''),day=w.经过天数,until=Number(A(z.状况).find(x=>x?.名称==='龟息功·至时'&&x.来源==='职业·RC1')?.说明),duration=Number(opts.travelMinutes??0);if((Number(z.职业等级?.侠客?.等级)>=2||Number(z.职业等级?.玉僧?.等级)>=2)&&m&&Number.isInteger(day)&&Number.isInteger(until)&&Number.isFinite(duration)&&duration>=0){const now=day*1440+Number(m[1])*60+Number(m[2]);if(until>now&&now+duration<=until)return true;}
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
  if(c53BloodDeep(a)||c57DeepBody(a)||c62BeastTravel(a)==='游泳')return true;const t=A(b?.traits).map(fold);if(t.some(x=>['amphibious','water-breathing','waterbreathing','aquatic-breathing'].includes(x)))return true;
  return A(a.状况).some(x=>/^(?:水下呼吸|水下呼吸术|water breathing)$/iu.test(txt(x?.名称??x?.name)));
@@ -122,7 +122,7 @@ function selfMovement(state,id,mode,opts={}){
  const a=actor(state,id),b=body(state,id);if(!able(a))return false;
  const t=A(b?.traits).map(fold);
  if(mode==='land')return true;
- if(mode==='water')return (!opts.diving||breathesWater(state,id))&&(c57DeepBody(a)||c60TravelAspect(a)==='鲑'||c62BeastTravel(a)==='游泳'||t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x)));
+ if(mode==='water')return (!opts.diving||breathesWater(state,id,opts))&&(c57DeepBody(a)||c60TravelAspect(a)==='鲑'||c62BeastTravel(a)==='游泳'||t.some(x=>['swimming','amphibious','swim-speed','aquatic'].includes(x)));
  if(mode==='flight')return id==='player'&&selfDragonFlight(state)||!b?.source&&t.some(x=>['flight','flying','fly-speed','flight-speed'].includes(x));
  if(mode==='climb')return c60TravelAspect(a)==='豹'||c62BeastTravel(a)==='攀爬'||t.some(x=>['climbing','climb-speed','spider-climb'].includes(x));
  if(mode==='burrow')return t.some(x=>['burrowing','burrow-speed'].includes(x));
@@ -135,7 +135,7 @@ function terrainCheck(mode,terrain,opts={}){
  if(mode==='water'&&opts.dryOnly===true)return denial('该段没有可确认的水面通道，请改用地面路线。');
  return ok;
 }
-function checkMount(state,row,rider='player',opts={}){
+function checkMount(state,row,rider='player',opts={}){if(row?.speciesId==='p8.mo-kite'){const q=String(row.conditions||'').split('｜'),a=q[1]==='主角'?state?.主角:state?.同伴档案?.[q[1]],mark=(a?.状况||[]).find(x=>x.名称==='墨门注法·木鸢'&&x.说明===q[2]);if(!mark||Number(a?.职业等级?.奇械师?.等级||0)<10)return denial('木鸢注法已经失效。');const now=minute(state),start=q.length>=4?Number(q[3]):now,dur=Number(opts.travelMinutes||0);if(!Number.isSafeInteger(now)||!Number.isSafeInteger(start)||now-start+Math.max(0,dur)>4320)return denial('木鸢连续飞行不得超过72小时，请先实际落地休整。');}
  if((row?.p9||root.BG3P9Beasts?.getSpecies?.(row?.speciesId))&&root.BG3P9Beasts?.availableForMount?.(row)===false)return {ok:false,reason:'幼兽、代养未获骑乘许可或已在其他任务中的生灵不能骑乘。'};
  const id=actorId(rider),m=movementMap[fold(opts.mode)]??opts.mode??(moves(row).has('land')?'land':moves(row).has('flight')?'flight':moves(row).has('water')?'water':'climb');
  const terrain=fold(opts.terrain??currentTerrain(state,null,m));
@@ -159,7 +159,7 @@ function checkMount(state,row,rider='player',opts={}){
   const a=actor(state,rid);if(!able(a))return denial('有骑手未在队或无法行动，请先下鞍。');
   if(rows(state).some(x=>x.id!==row.id&&isPresent(state,x)&&ridersOf(x).includes(rid)))return denial('有骑手已经在另一头坐骑上。');
   const rr=bodySize(state,rid,row,rid===id?opts:{});if(rr<0)return denial('骑手当前体型尚未确定。');if(rr>=sz)return denial('坐骑体型需大于每位骑手的当前体型。');
-  if(m==='water'&&(opts.diving===true||underWater.test(terrain))&&!breathesWater(state,rid))return denial('有骑手缺少实际水下呼吸能力，不能潜水骑行。');
+  if(m==='water'&&(opts.diving===true||underWater.test(terrain))&&!breathesWater(state,rid,opts))return denial('有骑手缺少实际水下呼吸能力，不能潜水骑行。');
   const load=loadEstimate(state,rid,row,rid===id?opts:{});if(!Number.isFinite(load)||load<=0)return denial('暂不能估算实际骑手与行李负载。');total+=load+(rid==='player'&&Number.isFinite(opts.extraLoadKg)&&opts.extraLoadKg>0?opts.extraLoadKg:0);
  }
  if(total>max)return denial('骑手与行李总负载超过坐骑的承载能力。');
@@ -184,7 +184,7 @@ function assessGroupTravel(state,opts={}){
   const choices=mounted.filter(r=>ridersOf(r).includes(p.id));if(choices.length>1)return denial('队伍中存在冲突的骑乘安排。');
   if(choices.length===1){const r=choices[0];if(!used.has(r.id)){const q=checkMount(state,r,p.id,{...opts,mode,coRide:true});if(!q.ok)return q;used.add(r.id);}}
   else if(opts.requireMount===true&&p.id==='player')return denial('主角尚未骑上实际可用的坐骑。');
-  else if(special&&!selfMovement(state,p.id,mode,{diving:opts.diving===true||underWater.test(terrain)}))return denial('队伍尚有人没有这一方式的交通安排，不能视作全队已可通行。');
+  else if(special&&!selfMovement(state,p.id,mode,{...opts,diving:opts.diving===true||underWater.test(terrain)}))return denial('队伍尚有人没有这一方式的交通安排，不能视作全队已可通行。');
  }
  // Do not silently attach a distant animal to a mount's passengers or assume all followers fly/swim/climb.
  for(const r of all){if(!isPresent(state,r)||used.has(r.id)||r.reference===true||carried.has(r.id))continue;
@@ -246,7 +246,7 @@ function gate(state,opts={}){
  const dest=opts.destination?{region:txt(opts.destination.region??opts.destination.externalRegion??root.BG3P7Travel?.endpoint?.(opts.destination.regionId)?.name),place:txt(opts.destination.name??opts.destination.place),placeId:txt(opts.destination.id??opts.destination.placeId)}:null;
  const ownFlight=mode==='flight'&&!mId&&!hint&&!mountedRequest&&selfDragonFlight(travelState);
  const facts=terrainFacts(travelState,opts.route,mode,opts),transport=transportEvidence(travelState,opts);
- return {...assessGroupTravel(travelState,{mode,requireMount:mountedRequest&&!ownFlight,mountId:mId,hint,returnDestination:dest,...facts,...transport}),mode};
+ return {...assessGroupTravel(travelState,{mode,requireMount:mountedRequest&&!ownFlight,mountId:mId,hint,returnDestination:dest,travelMinutes:Math.max(0,Number(opts.route?.minutes??opts.route?.durationMinutes??e.分钟??0)||0),...facts,...transport}),mode};
 }
 function arrivalEvidence(next,prior,ctx={}){
  if(ctx.committed===true)return true;

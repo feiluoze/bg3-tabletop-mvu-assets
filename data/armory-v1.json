@@ -11918,7 +11918,7 @@
       ],
       "summary": "轻韧修长的东方剃刀长柄，强化 +1，携带时体操 +1。",
       "story": "",
-      "source": "费伦设定适配（卡拉图商旅）",
+      "source": "费伦设定适配（东方商旅）",
       "sourceRegion": "剑湾",
       "acquisition": "开局选购／费伦军备商行",
       "effectMode": "auto",
@@ -38175,6 +38175,118 @@
       "coreLine": "AC 14+敏(限2) · 钉刺甲",
       "p7eCost": 15,
       "p7e1Cost": 15
+    },
+    {
+      "id": "wp_east_peachwood",
+      "name": "桃木剑",
+      "slot": "武器",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "近战",
+        "多用 1d8/1d10"
+      ],
+      "recommendedClasses": [
+        "法师"
+      ],
+      "summary": "东方玄门制式桃木剑。原文归类为长剑；基础伤害、双手多用和开局预算采用本卡普通长剑规则适配。",
+      "armoryCategory": "melee",
+      "nameEn": "Peachwood Sword",
+      "aliases": [],
+      "source": "中国风 V3.92 · 玄门；普通长剑数值适配（原文无单独面板）",
+      "acquisition": "开局选购／商店购买",
+      "effectMode": "auto",
+      "isBaseline": true,
+      "rule": {
+        "dice": "1d8",
+        "kind": "挥砍",
+        "stat": "力量",
+        "traits": "多用",
+        "two": "1d10"
+      },
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "p7e2-unified-v2",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "基础武器",
+            "cost": 10
+          }
+        ]
+      },
+      "coreLine": "1d8挥砍",
+      "p7eCost": 10,
+      "p7e1Cost": 10
+    },
+    {
+      "id": "wp_east_coinblade",
+      "name": "金钱剑",
+      "slot": "武器",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "近战",
+        "多用 1d8/1d10"
+      ],
+      "recommendedClasses": [
+        "法师"
+      ],
+      "summary": "东方玄门制式金钱剑。原文归类为长剑；基础伤害、双手多用和开局预算采用本卡普通长剑规则适配。",
+      "armoryCategory": "melee",
+      "nameEn": "Coin Sword",
+      "aliases": [],
+      "source": "中国风 V3.92 · 玄门；普通长剑数值适配（原文无单独面板）",
+      "acquisition": "开局选购／商店购买",
+      "effectMode": "auto",
+      "isBaseline": true,
+      "rule": {
+        "dice": "1d8",
+        "kind": "挥砍",
+        "stat": "力量",
+        "traits": "多用",
+        "two": "1d10"
+      },
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "p7e2-unified-v2",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "基础武器",
+            "cost": 10
+          }
+        ]
+      },
+      "coreLine": "1d8挥砍",
+      "p7eCost": 10,
+      "p7e1Cost": 10
     }
   ],
   "pricingVersion": "p7e2-unified-v2",

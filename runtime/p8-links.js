@@ -152,12 +152,12 @@ for(const [k,a]of entries(crew)){
 }
 for(const [k,a]of entries(f?.临时友方)){
  if(a?.状态!=='随行'||own(crew,k)||!key(k))continue;
- const note=String(a.备注??''),lk=rangerKind(note),isSteed=steedRe.test(note),fam=(/·女巫魔宠$/u.test(k)&&/^(基础魔宠|强化魔宠)；/u.test(note))||/^(?:寻获魔宠|魔宠召唤|召唤魔宠|Find Familiar)(?:[；，、：: ]|$)/iu.test(note);
+ const note=String(a.备注??''),eastBeast=/·原初行侣$/u.test(k)&&/^(鼠|猫|猫头鹰|鹰|狼|野猪|黑豹|棕熊|恐狼)；/u.exec(note)?.[1],lk=eastBeast?(['鹰','猫头鹰'].includes(eastBeast)?'ranger.sky':'ranger.land'):rangerKind(note),isSteed=steedRe.test(note),fam=(/·女巫魔宠$/u.test(k)&&/^(基础魔宠|强化魔宠)；/u.test(note))||/^(?:寻获魔宠|魔宠召唤|召唤魔宠|Find Familiar)(?:[；，、：: ]|$)/iu.test(note);
  if(!lk&&!isSteed&&!fam)continue;
  add(lk||isSteed?'ranger':'spell',(lk||(isSteed?'steed':'familiar'))+':'+k,{
-  name:k,linkId:lk,speciesName:lk?'原初行侣':isSteed?'召唤坐骑':'法术魔宠',
+  name:eastBeast?k+'（'+eastBeast+'）':k,linkId:lk,speciesId:eastBeast?({'鼠':'p8.rat','猫':'p8.cat','猫头鹰':'p8.owl','鹰':'p8.hawk','狼':'p8.wolf','野猪':'p8.boar','黑豹':'p8.panther','棕熊':'p8.bear'})[eastBeast]??null:null,speciesName:eastBeast|| (lk?'原初行侣':isSteed?'召唤坐骑':'法术魔宠'),
   nativeRef:k,assignment:'随行',location:scene(f),
-  identity:'原临时友方，非所有物。',conditions:'召回、失散、死亡与攻击仍由原临时友方机制管理。'
+  identity:eastBeast?'鹰司契约的真实职业行侣；与原生战斗来源使用同一身份。':'原临时友方，非所有物。',conditions:eastBeast?'生命骰、属性成长、同行与战斗由鹰司职业处理。':'召回、失散、死亡与攻击仍由原临时友方机制管理。'
  },'temporary:'+k);
 }
 

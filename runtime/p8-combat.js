@@ -77,7 +77,7 @@ function eligibleMountInBattle(s,r){
  return !!actorId(r.id)&&h?.hp>0&&h.status==='standing'&&riderKeys(r).every(k=>checkSeat(s,r,k).ok);
 }
 function projectParty(s,existing=[]){
- const store=raw(s), rows=arr(store.rows), cap=int(store.combatLimit,1,6)?store.combatLimit:1;
+ const store=raw(s), rows=arr(store.rows).map(r=>root.BG3EastZHP8?.view?.(s,r)??r), cap=int(store.combatLimit,1,6)?store.combatLimit:1;
  const activePrimary=rows.filter(r=>eligible(s,r));if(activePrimary.length>cap)return existing;
  const combined=[...new Map([...activePrimary,...rows.filter(r=>eligibleMountInBattle(s,r))].map(x=>[x.id,x])).values()];
  const out=existing.map(x=>({...x,actor:{...x.actor}})),used=new Set(out.map(x=>x.actor?.id));
@@ -105,7 +105,7 @@ function projectParty(s,existing=[]){
   const obj={id,sourceId:id,name,side:'party',...(r.c57?.type==='不死'?{creatureType:'undead'}:{}),hp:h.hp,maxHp:h.maxHp,tempHp:h.tempHp,ac:c.ac,status:'standing',position:0,speed:c.speed,initiative:c.initiative,abilities,saves:{...abilities},
    attack:{label:clean(c.attack.label),bonus:c.attack.bonus,dice:c.attack.dice.replace(/\s+/gu,''),damageType:c.attack.damageType,range:c.attack.range},
    skills:[],customSkills:[],resources:{},extraAttacks:1,freeHand:false,p8CreatureId:r.id,p8IsMount:arr(r.roles).includes('骑乘')&&Object.keys(allowed).length>0,p8MountControl:mountControl,p8Movements:arr(r.movement),p8RiderIds:riderActorIds,p8Allowed:allowed,p8Capacity:capacity,p8MaxLoad:maxLoad,p8TrainedCharge:legalCombat(r.combat)&&arr(r.skills).some(x=>/^(?:骑乘冲锋|冲锋)$/u.test(x)),p8Primary:eligible(s,r),...(int(size,0,5)?{sizeCategory:size}:{})};
-  for(const rid of riderActorIds){const e=out.find(x=>x.actor.id===rid);if(e){e.actor.p8MountId=id;e.actor.p8MountControl=mountControl;obj.position=e.actor.position??0;}}
+  const contract=root.BG3EastZHP8?.link?.(s,r),owner=contract&&out.find(x=>contract.owner==='主角'?x.participant?.root==='主角':x.participant?.root==='同伴档案'&&x.participant.name===contract.owner);if(owner&&contract){obj.career={eastZHBound:{owner:owner.actor.id,mode:contract.mode,lv:contract.lv}};obj.creatureType='beast';obj.extraAttacks=contract.multi?2:contract.lv>=7?2:1;obj.attack.magical=contract.lv>=7;obj.level=contract.lv;obj.skills=['attack','dash','dodge','disengage',...(arr(r.movement).includes('飞行')?['c8_flyup','c8_flydown']:[])];}for(const rid of riderActorIds){const e=out.find(x=>x.actor.id===rid);if(e){e.actor.p8MountId=id;e.actor.p8MountControl=mountControl;obj.position=e.actor.position??0;}}
   out.push({actor:obj,participant:{id,root:'P8生灵伙伴',name:r.id,signature:signature(r,seated),mounted:seated,resources:{},importedConditions:[]},unported:[]});used.add(id);if(r.sourceId)knownSources.add(r.sourceId);
  }
  return out;
@@ -291,7 +291,7 @@ function settle(s,env,{strict=true,reward=true,prior=s}={}){
  const snap=env?.snapshot;
  if(!reward||snap?.status!=='finished'||typeof snap.id!=='string'||!snap.id||own(prior?.回合结算?.已结算,'local-'+snap.id))return s;
  const hasP8=arr(env.participants).some(p=>p?.root==='P8生灵伙伴');if(!hasP8)return s;
- const P=core(), store=raw(s,strict), rows=arr(store.rows);if(!P?.write||!rows.length){if(strict)throw Error('生灵伙伴档案暂不可用，未写入战斗结算。');return s;}
+ const P=core(), store=raw(s,strict), rows=arr(store.rows).map(r=>root.BG3EastZHP8?.view?.(s,r)??r);if(!P?.write||!rows.length){if(strict)throw Error('生灵伙伴档案暂不可用，未写入战斗结算。');return s;}
  let changed=false;const update=new Map();
  for(const p of arr(env.participants)){
   if(p?.root!=='P8生灵伙伴'||update.has(p.name))continue;
@@ -331,12 +331,12 @@ function rest(before,after,kind){
  const old=new Map(arr(raw(before).rows).map(r=>[r.id,r]));
  let changed=false;
  const next=rows.map(r=>{
-  const h=vitals(r,!!r.health), b=old.get(r.id);
+  const original=r;r=root.BG3EastZHP8?.view?.(after,r)??r;const contract=root.BG3EastZHP8?.link?.(after,r);const h=vitals(r,!!r.health), b=old.get(r.id);
   // Only actually travelling companions rest with the party. No automatic resurrection or remote heals.
   if(!h||!b||!ordinary(r)||!present(before,b)||!present(after,r)||h.lastRestId===rid||h.status==='dead'||(h.hp===0&&h.status!=='stable'))return r;
-  const hp=long?h.maxHp:Math.min(h.maxHp,h.hp+(r.combat?.shortHeal??Math.max(1,Math.ceil(h.maxHp*.5)))), tempHp=long?0:h.tempHp, status=hp>0?'standing':h.status;
-  if(hp===h.hp&&tempHp===h.tempHp&&status===h.status)return r;
-  changed=true;return {...r,health:{...h,hp,tempHp,status,lastRestId:rid}};
+  const hp=long?h.maxHp:contract?h.hp:Math.min(h.maxHp,h.hp+(r.combat?.shortHeal??Math.max(1,Math.ceil(h.maxHp*.5)))), tempHp=long?0:h.tempHp, status=hp>0?'standing':h.status,reset=long&&contract&&r.eastZHContract.dice!==contract.hd;
+  if(hp===h.hp&&tempHp===h.tempHp&&status===h.status&&!reset&&JSON.stringify(original)===JSON.stringify(r))return r;
+  changed=true;return {...r,...(reset?{eastZHContract:{...r.eastZHContract,dice:contract.hd}}:{}),health:{...h,hp,tempHp,status,lastRestId:rid}};
  });
  return changed?P.write(after,{...store,revision:store.revision+1,rows:next}):after;
 }
