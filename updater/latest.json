@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.8.1-cdn.18",
-  "componentsPath": "updater/releases/v1.8.1-cdn.18/components.json",
-  "componentsSha256": "5d28ba78822c61e3548546927928ab20a45fb4a006d6ec274f7e2982c2223386",
+  "release": "v1.9.0-cdn.1",
+  "componentsPath": "updater/releases/v1.9.0-cdn.1/components.json",
+  "componentsSha256": "0b5b9ac8c465f83502f22db5adbb514936cb13513cf49d9df8c6fef61a878cf0",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -304,7 +304,11 @@
     "v1.8.1-cdn.18": {
       "componentsPath": "updater/releases/v1.8.1-cdn.18/components.json",
       "componentsSha256": "5d28ba78822c61e3548546927928ab20a45fb4a006d6ec274f7e2982c2223386"
+    },
+    "v1.9.0-cdn.1": {
+      "componentsPath": "updater/releases/v1.9.0-cdn.1/components.json",
+      "componentsSha256": "0b5b9ac8c465f83502f22db5adbb514936cb13513cf49d9df8c6fef61a878cf0"
     }
   },
-  "summary": "剑湾手札 1.8.1-cdn.18 · 修复 Windows 换行符导致 status-hud / opening-wizard / bg3-resource-loader 校验值与 CDN 不一致，无法加载远程界面的问题；保留 cdn.17 全部世界书瘦身成果。"
+  "summary": "东方诸境、125项职业任务及R1–R6机制、610条东方世界书；开局职业表同步。"
 }
