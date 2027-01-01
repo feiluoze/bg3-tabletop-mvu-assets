@@ -43,8 +43,8 @@
       "source": "校订版原件"
     },
     "data-cn.js": {
-      "sha256": "2a8c9c3eee0b535fb686faae83c22ec2be017229575780e29d2879b20f2dd30c",
-      "bytes": 487371,
+      "sha256": "e5a686a3aed929564261cd779f2e8518038f76cf63d2492f8a55869b863289a9",
+      "bytes": 489489,
       "source": "校订版原件"
     },
     "leaflet.js": {
@@ -63,8 +63,8 @@
       "source": "校订版原件"
     },
     "来源.md": {
-      "sha256": "589e31fb9d732393f848ce2da6781f938280394ef0840146c5524bd129cd0391",
-      "bytes": 3034,
+      "sha256": "6750b1ade8f2ced83c815b642de8d0a8c38933facc8b3bc8cf18e7c71ac67c55",
+      "bytes": 3345,
       "source": "校订版原件"
     },
     "汉化说明.md": {
@@ -93,8 +93,8 @@
       "source": "Unified R1"
     },
     "viewer.js": {
-      "sha256": "c397747784c1f423569f4a111c1a5e555858ba82dd913844cbc53ac60f1de1e2",
-      "bytes": 205729,
+      "sha256": "11db1c7ad8f81b9a62fc82e1f75cb6ec0eb981d464c5888b2789da7c8fb43d72",
+      "bytes": 222659,
       "source": "Unified R1"
     },
     "core.js": {

@@ -2131,6 +2131,7 @@ function bg3WowPartySpeed(actor) {
 function usableChoiceSpellNames(actor, catalog) {
   if (armorTrainingState(actor).untrained.length) return [];
   const learned = new Set([...(actor.已掌握法术与特性 ?? []),...r22aOwnedChoiceSpells(actor,bg3R22aChoiceIndex),...wow13CasterGranted(actor,catalog)]);
+  for(const item of catalog)if(item.east4RingAdapted===true && item.east4RingAliases?.some(a=>learned.has(a)))learned.add(item.name);
   const ring = '一二三四五六七八九';
   const slots = Object.entries(actor.法术位 ?? {}).flatMap(([name,pool]) => {
     const rank = name.match(/^(?:契约法术位（)?([一二三四五六七八九])环[）]?$/u)?.[1];
@@ -2142,9 +2143,21 @@ function usableChoiceSpellNames(actor, catalog) {
     .map(({name}) => name);
 }
 
+
+function east4RingNormalizeChoiceBody(body,catalog){
+ const aliases=new Map();
+ for(const item of catalog)if(item.east4RingAdapted===true){aliases.set(item.name,item.name);for(const a of item.east4RingAliases||[])if(typeof a==='string'&&a&&!aliases.has(a))aliases.set(a,item.name);}
+ if(!aliases.size||typeof body!=='string')return body;
+ const labels=[...aliases.keys()].sort((a,b)=>b.length-a.length);
+ const special='.*+?^$(){}[]|'+String.fromCharCode(92); const esc=s=>Array.from(s,ch=>special.includes(ch)?String.fromCharCode(92)+ch:ch).join('');
+ return body.replace(new RegExp(labels.map(esc).join('|'),'gu'),x=>aliases.get(x));
+}
+
 function choiceSpellIssue(choice, actor, catalog, usable) {
   if (!Array.isArray(actor?.已掌握法术与特性) || choice.kind !== '职业') return '';
-  const names = [...new Set(catalog.filter(({name,plainName,wow13EvokerChoice}) => (!wow13EvokerChoice||wow13CasterGranted(actor,catalog).has(name)||actor.已掌握法术与特性?.includes(name))&&choice.body.includes(plainName??name)).map(({name}) => name))];
+  choice={...choice,body:east4RingNormalizeChoiceBody(choice.body,catalog)};
+  actor={...actor,已掌握法术与特性:actor.已掌握法术与特性.map(s=>east4RingNormalizeChoiceBody(s,catalog))};
+  const names = [...new Set(catalog.filter(({name,plainName,wow13EvokerChoice,east4RingAdapted}) => (east4RingAdapted||!wow13EvokerChoice||wow13CasterGranted(actor,catalog).has(name)||actor.已掌握法术与特性?.includes(name))&&choice.body.includes(plainName??name)).map(({name}) => name))];
   const alternatives = names.filter(name => !names.some(other => other !== name && other.includes(name)));
   if (alternatives.length > 1 && /或|以及|并施放|再施放/u.test(choice.body)) return '此项有多个法术。点此填入草稿，再选一个。';
   const [spell] = alternatives;
