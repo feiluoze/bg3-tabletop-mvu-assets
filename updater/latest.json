@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.9.0-cdn.4",
-  "componentsPath": "updater/releases/v1.9.0-cdn.4/components.json",
-  "componentsSha256": "61c709aea0ef8d42e138339e9420cde2233d288d9eb32dae9606193bc67c3dec",
+  "release": "v1.9.0-cdn.5",
+  "componentsPath": "updater/releases/v1.9.0-cdn.5/components.json",
+  "componentsSha256": "21a9865ab0020010d1dbc52322a57d39e05281797d3d20645460313a9d2c877d",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -320,7 +320,11 @@
     "v1.9.0-cdn.4": {
       "componentsPath": "updater/releases/v1.9.0-cdn.4/components.json",
       "componentsSha256": "61c709aea0ef8d42e138339e9420cde2233d288d9eb32dae9606193bc67c3dec"
+    },
+    "v1.9.0-cdn.5": {
+      "componentsPath": "updater/releases/v1.9.0-cdn.5/components.json",
+      "componentsSha256": "21a9865ab0020010d1dbc52322a57d39e05281797d3d20645460313a9d2c877d"
     }
   },
-  "summary": "恢复主角 1 级预选，新增子职预览及职业等级提示。"
+  "summary": "442 项子职新增独立流派描述，保留原能力与规则。"
 }
