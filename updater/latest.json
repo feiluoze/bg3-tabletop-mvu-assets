@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.9.0-cdn.2",
-  "componentsPath": "updater/releases/v1.9.0-cdn.2/components.json",
-  "componentsSha256": "b7ad1bcd1978ad806c344055fea038ec2478873c385e51b7d649bcaf665a59f1",
+  "release": "v1.9.0-cdn.3",
+  "componentsPath": "updater/releases/v1.9.0-cdn.3/components.json",
+  "componentsSha256": "dbeb86be21719f6a1c54696ece2028646fc1ea6c006e2616286b0b5f482ca218",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -312,7 +312,11 @@
     "v1.9.0-cdn.2": {
       "componentsPath": "updater/releases/v1.9.0-cdn.2/components.json",
       "componentsSha256": "b7ad1bcd1978ad806c344055fea038ec2478873c385e51b7d649bcaf665a59f1"
+    },
+    "v1.9.0-cdn.3": {
+      "componentsPath": "updater/releases/v1.9.0-cdn.3/components.json",
+      "componentsSha256": "dbeb86be21719f6a1c54696ece2028646fc1ea6c006e2616286b0b5f482ca218"
     }
   },
-  "summary": "东方610条复审及设定修订、海国九族、四环授予适配、V7–V10 公共美术和职业卡面。"
+  "summary": "修复开局子职系列函数作用域导致的初始化失败；继承cdn.2内容，不修改玩家既有草稿。"
 }
