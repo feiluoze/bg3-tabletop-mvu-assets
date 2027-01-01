@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.9.0-cdn.1",
-  "componentsPath": "updater/releases/v1.9.0-cdn.1/components.json",
-  "componentsSha256": "0b5b9ac8c465f83502f22db5adbb514936cb13513cf49d9df8c6fef61a878cf0",
+  "release": "v1.9.0-cdn.2",
+  "componentsPath": "updater/releases/v1.9.0-cdn.2/components.json",
+  "componentsSha256": "b7ad1bcd1978ad806c344055fea038ec2478873c385e51b7d649bcaf665a59f1",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -308,7 +308,11 @@
     "v1.9.0-cdn.1": {
       "componentsPath": "updater/releases/v1.9.0-cdn.1/components.json",
       "componentsSha256": "0b5b9ac8c465f83502f22db5adbb514936cb13513cf49d9df8c6fef61a878cf0"
+    },
+    "v1.9.0-cdn.2": {
+      "componentsPath": "updater/releases/v1.9.0-cdn.2/components.json",
+      "componentsSha256": "b7ad1bcd1978ad806c344055fea038ec2478873c385e51b7d649bcaf665a59f1"
     }
   },
-  "summary": "东方诸境、125项职业任务及R1–R6机制、610条东方世界书；开局职业表同步。"
+  "summary": "东方610条复审及设定修订、海国九族、四环授予适配、V7–V10 公共美术和职业卡面。"
 }
