@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "releaseTag": "v1.9.0-cdn.2-assets",
-  "cardVersion": "1.9.0-cdn.2",
+  "releaseTag": "v1.9.0-cdn.3-assets",
+  "cardVersion": "1.9.0-cdn.3",
   "worldbookVersion": "bg3-tabletop-mvu-1.3.0",
   "files": {
     "art/celestial.webp": {
@@ -1622,7 +1622,7 @@
     },
     "atlas/atlas-manifest.json": {
       "bytes": 7308,
-      "sha256": "e0b9e7ef1d3c482e1764ae08c9ff25b0f82534f0525d355c19715bd124a20e50"
+      "sha256": "1104edd878eb568bb16781344dee4cc039d450564f3b2964befb87745905797f"
     },
     "atlas/atlas.css": {
       "bytes": 13238,
@@ -1742,7 +1742,7 @@
     },
     "atlas/viewer.js": {
       "bytes": 222659,
-      "sha256": "11db1c7ad8f81b9a62fc82e1f75cb6ec0eb981d464c5888b2789da7c8fb43d72"
+      "sha256": "fd6e9a52f73417a2d0748ee23dd02f2a7590a6c5d4de41e79b70403b93c9593a"
     },
     "atlas/ward-p5a.png": {
       "bytes": 8339,
@@ -1998,7 +1998,7 @@
     },
     "runtime/bg3-resource-loader.js": {
       "bytes": 4928,
-      "sha256": "3bb3798b1b9f3e913a8a6807ec0edcb84e35e4b10490af0191ef7d7062aef2be"
+      "sha256": "7f3d94e6d9cc66969955099716ff1609abefa4411ef479c3d91aad5c094d7be7"
     },
     "runtime/bilingual-core.js": {
       "bytes": 34049,
@@ -2010,7 +2010,7 @@
     },
     "runtime/hub-bootstrap.js": {
       "bytes": 3626426,
-      "sha256": "fafa331586bb15057423fa5ca47cdebd0c37d06e9284f34890127c4c6116a8a6"
+      "sha256": "cdbcd33b92a49d198db51427c1d66255e8cf4f3e73eba3fbda1525caa4378750"
     },
     "runtime/p7-a1-goliath-body.js": {
       "bytes": 18057,
@@ -2078,7 +2078,7 @@
     },
     "runtime/progression-runtime.js": {
       "bytes": 13399665,
-      "sha256": "e318a4ae6f3d6d91869c575f4ef97812d5ab706090c02690c73ed31887c69c48"
+      "sha256": "8ee9f6576cb1e4d1d90def53116692af50be078d81ec6f15f528407610901c18"
     },
     "runtime/story-reader.css": {
       "bytes": 86264,
@@ -2105,8 +2105,8 @@
       "sha256": "06f22ae69e012406b3b0274a19b2a8863aa97ac83cc1218d7f51d7a43fd95009"
     },
     "ui/opening-wizard.js": {
-      "bytes": 5251955,
-      "sha256": "f920d90df19ecb754b47464c3a3b8c5cf4a47f7fe662bcf8a233291d1cdbbabd"
+      "bytes": 5252136,
+      "sha256": "ffa153b26f7da29ed5d5df20b70439ef58099ea62ccafe9371ca31a649a9800a"
     },
     "ui/p7-origin-core.js": {
       "bytes": 11927,
@@ -2146,7 +2146,7 @@
     },
     "ui/status-hud.js": {
       "bytes": 6216511,
-      "sha256": "7057f5c4337cff7b9a6d633bfc9f46882b99f10a648c87d76163909fb65ee4e8"
+      "sha256": "898b1c6f5bb3f81908845a591d64b2ac640a336852a022eaae89833e0a0762cb"
     },
     "updater/releases/v1.8.1-cdn.16/BG3-D20-recovery.js": {
       "bytes": 4688,
@@ -2695,8 +2695,36 @@
     "player/bg3-updater-hotfix-v1.9.0-cdn.2.png": {
       "bytes": 2043563,
       "sha256": "9f90882e18bf60570be8e9d1f93142cb6fe2f220bb9fd6c96e835cd670e3f9c5"
+    },
+    "player/bg3-tabletop-mvu-v1.9.0-cdn.3.png": {
+      "bytes": 24845203,
+      "sha256": "8f2815932b845abb7a7c1ae4f218424b4fade464cc938903c7da9acfbca222d0"
+    },
+    "player/bg3-updater-hotfix-v1.9.0-cdn.3.png": {
+      "bytes": 2043563,
+      "sha256": "70efc116d3a2002c71b3b05f74b85c2afdf81d2d9c5d333110fe9b0c2182a6e1"
+    },
+    "updater/releases/v1.9.0-cdn.3/BG3-D20-recovery.js": {
+      "bytes": 4684,
+      "sha256": "84dbc97e53c2829ca7cb6ca622c20369cef4128bb5c0b98c51525f936029973a"
+    },
+    "updater/releases/v1.9.0-cdn.3/BG3-D20-recovery.json": {
+      "bytes": 5237,
+      "sha256": "8d599a45eeef87098e3fa41d11802b1aab4bf0cea8982183893ebce94232f435"
+    },
+    "updater/releases/v1.9.0-cdn.3/components.json": {
+      "bytes": 9246322,
+      "sha256": "dbeb86be21719f6a1c54696ece2028646fc1ea6c006e2616286b0b5f482ca218"
+    },
+    "updater/releases/v1.9.0-cdn.3/latest.json": {
+      "bytes": 15651,
+      "sha256": "acbb106b742120f6f34b8494543b1ffb51e621ac16ef6a81d2e5c7cad031b30b"
+    },
+    "updater/releases/v1.9.0-cdn.3/worldbook-bundle.json": {
+      "bytes": 16294614,
+      "sha256": "27cf9de4a565ab6b8fdb37670eb433155ff046cfdc918e77dcf667035af35177"
     }
   },
-  "version": "v1.9.0-cdn.2",
-  "ref": "v1.9.0-cdn.2-assets"
+  "version": "v1.9.0-cdn.3",
+  "ref": "v1.9.0-cdn.3-assets"
 }
