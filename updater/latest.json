@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v2.0.0-cdn.2",
-  "componentsPath": "updater/releases/v2.0.0-cdn.2/components.json",
-  "componentsSha256": "3f191f96e147b1c50ad474c0f0c544ac9f06d09fcc27f8455cc8cec146ea2d86",
+  "release": "v2.0.0-cdn.3",
+  "componentsPath": "updater/releases/v2.0.0-cdn.3/components.json",
+  "componentsSha256": "96ec25b6bf4e229e416732e5f2167b48badc1ad59357b04ffcf1797389237087",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -328,7 +328,11 @@
     "v2.0.0-cdn.2": {
       "componentsPath": "updater/releases/v2.0.0-cdn.2/components.json",
       "componentsSha256": "3f191f96e147b1c50ad474c0f0c544ac9f06d09fcc27f8455cc8cec146ea2d86"
+    },
+    "v2.0.0-cdn.3": {
+      "componentsPath": "updater/releases/v2.0.0-cdn.3/components.json",
+      "componentsSha256": "96ec25b6bf4e229e416732e5f2167b48badc1ad59357b04ffcf1797389237087"
     }
   },
-  "summary": "2.0：银月城与北地、震旦八族、BG3双风格头像。"
+  "summary": "2.0 热修：统一12个地区起点与独立战役入口，新增楚尔特和幽暗地域创角战役选择。"
 }
