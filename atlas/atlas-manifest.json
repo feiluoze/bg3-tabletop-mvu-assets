@@ -83,8 +83,8 @@
       "source": "校订版原件"
     },
     "index.html": {
-      "sha256": "f856c141141c9c61ce09090827e17716f22ade11fdf52a9fffca6af7e59672a1",
-      "bytes": 7602,
+      "sha256": "c1c1bdadc385652987b43a9a3f442ef03ac1c0a1876485e2e1a0133769a1e4b7",
+      "bytes": 7765,
       "source": "P5-A local increment"
     },
     "atlas.css": {
@@ -93,13 +93,13 @@
       "source": "Unified R1"
     },
     "viewer.js": {
-      "sha256": "c85d36baf0a726017df9f7af406819b24b3d6c307ecee253635b425801249cfb",
-      "bytes": 222659,
+      "sha256": "f59853b7b14aad6a402c49aebb03b354c317b1b5f46adbdb43923f7f13ed3ead",
+      "bytes": 221821,
       "source": "Unified R1"
     },
     "core.js": {
-      "sha256": "09f27f1cc3f3f7933b57e8f7161213e4b04237e5cd2c64199c1ec8e28e999bb2",
-      "bytes": 374746,
+      "sha256": "c5777364e26a1bf8ccb33648d1566e550855e1a51a58f70ef57fece7a0de79c5",
+      "bytes": 375074,
       "source": "Unified R1"
     },
     "governance-map.js": {
@@ -186,6 +186,46 @@
       "bytes": 240909,
       "sha256": "808ebfc904de915882bace39808dd74c21d17f410ee448e8d19c67802c189aa0",
       "source": "东方地图来源"
+    },
+    "p10-atlas-data.js": {
+      "bytes": 66357,
+      "sha256": "700763eb3a18fea8e32d2826dced8a054fed11e1d5a00b192e6b5b91e9829d39"
+    },
+    "p10-map-runtime.js": {
+      "bytes": 3309,
+      "sha256": "2f8f13536db77baae1a0caa1197528c241cf852f5afd9cea4e9c646e28151095"
+    },
+    "p10-atlas.js": {
+      "bytes": 20401,
+      "sha256": "e989d852c6e3b767aff6296241108e589fd6aba46859b531158c3316989f2a16"
+    },
+    "p10-atlas.css": {
+      "bytes": 5901,
+      "sha256": "1423855f7e3d0f42e0c02a04dfb66fe8a29b2ca999534143d92f3f99f0f1108a"
+    },
+    "maps/p10-silverymoon.svg": {
+      "bytes": 30112,
+      "sha256": "327c49fa434e41576aa56bc6a5ac9dcff68c4269617bf1b02073ce1836347bd8"
+    },
+    "maps/p10-mithral-entrance.svg": {
+      "bytes": 10100,
+      "sha256": "220ff9b1790f5bbe91b8ebcbf2e72f28b0ab175e89700df90ca997bbe2cc259b"
+    },
+    "maps/p10-mithral-main.svg": {
+      "bytes": 20323,
+      "sha256": "8abbae45de1a47bca2daa9840e68eaea7e1aa0b96f6c94662d465bc9fb64ca24"
+    },
+    "maps/p10-mithral-forge.svg": {
+      "bytes": 11446,
+      "sha256": "12c1d60be443649915a1935db161ef5680e165c53d81d9e5a294d4b8f3449443"
+    },
+    "maps/p10-mithral-mine.svg": {
+      "bytes": 13875,
+      "sha256": "b386f1ae69b97f4e3ac3c392d05d3dabaa4738faee13e686a72322b3eda8e399"
+    },
+    "maps/p10-mithral-deep.svg": {
+      "bytes": 10745,
+      "sha256": "cda2a97f405560050b4b714f06ef1839e5dc4201d7dccd007e530d6bb67b01d8"
     }
   },
   "p5a": {
@@ -218,5 +258,7 @@
     "mapLayers": 20,
     "totalPointCount": 3200,
     "source": "本地东方拓展候选；未发布"
-  }
+  },
+  "p10PointCount": 104,
+  "p10MapCount": 6
 }

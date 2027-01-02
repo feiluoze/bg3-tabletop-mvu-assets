@@ -225,7 +225,8 @@ function terrainFacts(state,route,mode,opts={}){
  const clearanceConfirmed=confirmed&&/空间足够|净空足够|洞窟宽阔|洞顶高阔|足够高|可以展翼|宽阔.*飞|clearance/iu.test(proof)&&!/禁飞|狭窄/u.test(rm);
  const waterOnly=['RT-004','RT-008'].includes(route?.id)||!!rm&&/水运|货船|驳船|木船/u.test(rm)&&!/步行|徒步|陆路|商队/.test(rm);
  const dryOnly=!!rm&&!/水|湖|海|河|船|渡|舟/.test(rm)&&/陆|徒步|步行|道路|绞盘|攀爬/.test(rm);
- return {terrain:currentTerrain(state,route,mode),waterOnly,dryOnly,clearanceConfirmed,diving:underWater.test(msg+' '+txt(event.方式))};
+ /* P10_TERRAIN_HOOK_1 */
+ return {terrain:currentTerrain(state,route,mode)+' '+(root.BG3P10Travel?.terrain?.(state,opts.destination)||''),waterOnly,dryOnly,clearanceConfirmed,diving:underWater.test(msg+' '+txt(event.方式))};
 }
 function transportEvidence(state,opts={}){const proof=txt(opts.event?.依据),reply=txt(opts.reply),msg=txt(opts.message);if(!proof||!reply.includes(proof)||/(?:预计|准备|计划|如果|尚未|不能|没有)/u.test(proof)||!/(?:抱着|抱起|抱住|背篓|提篮|背包|肩上|怀里|携带)/u.test(msg))return {carriedIds:[],extraLoadKg:0};
  const found=[];let kg=0;for(const r of rows(state)){const sz=sizeOf(pick(r,'bodySize'));if(!isPresent(state,r)||r.reference===true||!r.permission||!able(r)||!leaseActive(r,state)||sz<0||sz>1||!r.name||!proof.includes(r.name)||!msg.includes(r.name)||rows(state).filter(x=>same(x.name,r.name)&&isPresent(state,x)).length!==1)continue;

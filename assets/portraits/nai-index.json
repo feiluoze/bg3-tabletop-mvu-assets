@@ -39,6 +39,69 @@
     },
     "dark-urge": {
       "default": "assets/portraits/nai/dark-urge.webp"
+    },
+    "emperor": {
+      "default": "assets/portraits/nai/emperor.webp"
+    },
+    "orpheus": {
+      "default": "assets/portraits/nai/orpheus.webp"
+    },
+    "vlaakith": {
+      "default": "assets/portraits/nai/vlaakith.webp"
+    },
+    "ansur": {
+      "default": "assets/portraits/nai/ansur.webp"
+    },
+    "sarevok": {
+      "default": "assets/portraits/nai/sarevok.webp"
+    },
+    "viconia": {
+      "default": "assets/portraits/nai/viconia.webp"
+    },
+    "nine-fingers-keene": {
+      "default": "assets/portraits/nai/nine-fingers-keene.webp"
+    },
+    "lorroakan": {
+      "default": "assets/portraits/nai/lorroakan.webp"
+    },
+    "hope": {
+      "default": "assets/portraits/nai/hope.webp"
+    },
+    "helsik": {
+      "default": "assets/portraits/nai/helsik.webp"
+    },
+    "zanner-toobin": {
+      "default": "assets/portraits/nai/zanner-toobin.webp"
+    },
+    "rolan": {
+      "default": "assets/portraits/nai/rolan.webp"
+    },
+    "nettie": {
+      "default": "assets/portraits/nai/nettie.webp"
+    },
+    "gandrel": {
+      "default": "assets/portraits/nai/gandrel.webp"
+    },
+    "korrilla": {
+      "default": "assets/portraits/nai/korrilla.webp"
+    },
+    "abdirak": {
+      "default": "assets/portraits/nai/abdirak.webp"
+    },
+    "wwargaz": {
+      "default": "assets/portraits/nai/wwargaz.webp"
+    },
+    "lucretious": {
+      "default": "assets/portraits/nai/lucretious.webp"
+    },
+    "valeria": {
+      "default": "assets/portraits/nai/valeria.webp"
+    },
+    "akabi": {
+      "default": "assets/portraits/nai/akabi.webp"
+    },
+    "dolor": {
+      "default": "assets/portraits/nai/dolor.webp"
     }
   }
 }
