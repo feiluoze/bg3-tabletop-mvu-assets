@@ -17,7 +17,7 @@ function gearGuardActor(a,action,physical=false){
  if(q?.form?.fox?.active===true&&['equip','unequip','transfer','switch','classify'].includes(action.op))return '九尾真身期间装备融入形态，不能更换或使用。';
  if(lockedItem(hit))return '这是种族实体，不经普通装备操作交易、丢弃或更换。';
  if(q?.refs?.embeddedArmor?.itemId&&(hit?.实例ID===q.refs.embeddedArmor.itemId||action.slot==='护甲'))return '嵌装甲须实际拆卸一小时，存活时不得强拆。';
- if(['ct_construct_2','ct_construct_3'].includes(a?.种族来源?.subraceId)&&action.slot==='护甲'&&['equip','unequip'].includes(action.op))return '机关人护甲须通过嵌装工序。';
+ if(a?.种族来源?.ancestryId==='ct_construct'&&['heavy','light'].includes(a?.种族来源?.choices?.frame)&&action.slot==='护甲'&&['equip','unequip'].includes(action.op))return '机关人护甲须通过嵌装工序。';
  if(q?.effects?.embedJob)return '当前嵌甲工序尚未完成，不能改变相关装备。';
  if(q?.refs?.handWeapon?.instanceId&&['近战主手','远程主手'].includes(action.slot))return '兵器手占据真实手位。';
  return null;
@@ -57,7 +57,7 @@ function create(opts){
   return withReceipt(next,k,m,c.eventId);
  }
  function handToggle(s,k,c){
-  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_construct'&&p.subraceId==='ct_construct_2'&&Array.isArray(p.choices?.weapons)&&p.choices.weapons.length===2&&p.choices.weapons.map(v=>opts.resolveTemplateChoice?.(v)??v).includes(c.templateId)&&(c.nativeInteraction===true||(c.newCreation===true&&c.nativeCreationAuthority===true))&&opts.component?.(a)==='兵器手','需南皋兵器手合法初始双模板和物件交互');
+  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_construct'&&p.frame==='heavy'&&Array.isArray(p.choices?.weapons)&&p.choices.weapons.length===2&&p.choices.weapons.map(v=>opts.resolveTemplateChoice?.(v)??v).includes(c.templateId)&&(c.nativeInteraction===true||(c.newCreation===true&&c.nativeCreationAuthority===true))&&opts.component?.(a)==='兵器手','需南皋兵器手合法初始双模板和物件交互');
   const t=template(a,c.templateId);req(t.type==='单手武器'||t.type==='远程武器','兵器手仅单手模板');req(!t.definition.twoHanded&&!t.definition.requiresBothHands,'无法装入需双手的武器');
   let next=s;const id=m.refs.handWeapon?.instanceId??'ct-hand-'+hash(k);if(m.refs.handWeapon?.instanceId)next=clearNatural(next,k,id);else{for(const slot of ['近战主手','远程主手'])if(who(next,k).穿戴?.[slot])next=unequip(next,k,slot);}
   const slot=t.type==='远程武器'?'远程主手':'近战主手';req(!who(next,k).穿戴?.[slot],'需实际腾出兵器手，不可夹带第三只手');
@@ -72,7 +72,7 @@ function create(opts){
    return withReceipt(s,k,m,c.eventId);
  }
  function armorStart(s,k,c){
-  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_construct'&&['ct_construct_2','ct_construct_3'].includes(p.subraceId)&&!s.当前遭遇?.战斗中&&!m.effects.embedJob,'需工坊/奇巧机关人及无进行中工序');
+  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_construct'&&['heavy','light'].includes(p.frame)&&!s.当前遭遇?.战斗中&&!m.effects.embedJob,'需工坊/奇巧机关人及无进行中工序');
   req(['install','remove'].includes(c.mode)&&c.actualContact===true&&token(c.sceneId)&&opts.sceneId?.(s)===c.sceneId,'需同场景实际连续接触甲具');
   const h=inv(s,k,c.itemId);req(h&&opts.isArmor?.(a,h.r)===true&&opts.armorProficient?.(a,h.r)===true,'仅实际存在且熟练护甲可嵌装');
   req(c.mode==='install'&&!h.slot&&!a.穿戴?.护甲&&!m.refs.embeddedArmor?.itemId||c.mode==='remove'&&h.slot==='护甲'&&m.refs.embeddedArmor?.itemId===c.itemId,'换甲须先完成拆卸');
@@ -90,14 +90,14 @@ function create(opts){
   }return withReceipt(next,k,m,c.eventId);
  }
  function talismanGrant(s,k,c){
-  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_jiangshi'&&p.subraceId==='ct_jiangshi_1'&&c.newCreation===true&&c.nativeCreationAuthority===true,'仅被控制者最终建角');
+  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_jiangshi'&&p.initialControlState==='bound'&&c.newCreation===true&&c.nativeCreationAuthority===true,'仅被控制者最终建角');
   if(m.refs.faceTalisman?.itemId)return s;
   const face='ct-face-'+hash(k),spare='ct-spare-'+hash(k+'|'+c.eventId),next=append(append(s,k,item('面符',face,FACE,{备注:'附着于面部，普通交易禁止。',装备定义:{transferable:false}})),k,item('备用符',spare,FACE));
   m.refs.faceTalisman={itemId:face,status:'attached'};return withReceipt(next,k,m,c.eventId);
  }
  function talismanLose(s,k,c){
   const a=who(s,k),m=check(s,k,c),id=m.refs.faceTalisman?.itemId;
-  req(m.refs.faceTalisman?.status==='attached'&&token(id)&&c.nativeAction===true,'无实际附着面符或原生动作');
+  req(C.identity(a)?.controlState==='bound'&&m.refs.faceTalisman?.status==='attached'&&token(id)&&c.nativeAction===true,'无实际附着面符或原生动作');
   const r=stored(s,k,id);req(r.来源===FACE,'面符实例不符');let next=s;
   if(c.mode==='tear'){req(c.adjacent===true&&c.contestSuccess===true&&int(c.attackerTotal,-50,100)&&int(c.defenderTotal,-50,100)&&c.attackerTotal>c.defenderTotal,'必须相邻、真实巧手对抗，平手守方胜');req(c.holderId&&c.holderId!==k&&actual(s,c.holderId),'无法将完整符交给未登记撕符者，保留原状');next=remove(s,k,id);next=append(next,c.holderId,{...r,备注:'完整撕下面符，待贴回。',装备定义:{transferable:false}});}
   else if(c.mode==='burn'){req(c.actualWearHit===true&&c.fireDamage>0&&Number.isFinite(c.fireDamage),'需直接火焰击中符或明确范围伤及穿戴物实体');next=remove(s,k,id);m.refs.faceTalisman={itemId:null,status:'burned'}}
@@ -105,13 +105,13 @@ function create(opts){
   if(c.mode==='tear')m.refs.faceTalisman={itemId:id,status:'detached'};let x=who(next,k);x={...x,状况:[...A(x.状况).filter(z=>!(z.名称==='麻痹'&&z.来源===FACE)),{名称:'麻痹',来源:FACE,结束:'DM确认',说明:'面符脱落或烧毁'}]};next=put(next,k,x);return withReceipt(next,k,m,c.eventId);
  }
  function talismanRestore(s,k,c){
-  const m=check(s,k,c);req(['detached','burned'].includes(m.refs.faceTalisman?.status)&&c.nativeAction===true&&c.withinFive===true&&actual(s,c.holderId),'需要5尺内可行动者真实贴符动作');
+  const m=check(s,k,c);req(C.identity(who(s,k))?.controlState==='bound'&&['detached','burned'].includes(m.refs.faceTalisman?.status)&&c.nativeAction===true&&c.withinFive===true&&actual(s,c.holderId),'需要5尺内可行动者真实贴符动作');
   const r=stored(s,c.holderId,c.itemId);req(r.来源===FACE&&(r.实例ID===m.refs.faceTalisman?.itemId||r.名称==='备用符'),'须原完整面符或真实备用符');
   let next=remove(s,c.holderId,r.实例ID);next=append(next,k,{...r,名称:'面符',备注:'附着于面部，普通交易禁止。',装备定义:{transferable:false}});
   m.refs.faceTalisman={itemId:r.实例ID,status:'attached'};const a=who(next,k);next=put(next,k,{...a,状况:A(a.状况).filter(z=>!(z.名称==='麻痹'&&z.来源===FACE))});return withReceipt(next,k,m,c.eventId);
  }
  function talismanCraft(s,k,c){
-  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_jiangshi'&&p.subraceId==='ct_jiangshi_1'&&c.nativeShortRestReceipt===true&&token(c.restId)&&m.refs.lastTalismanRest!==c.restId,'仅实际完成一次短休，以纸墨制造一张');
+  const a=who(s,k),p=C.identity(a),m=check(s,k,c);req(p.ancestryId==='ct_jiangshi'&&p.controlState==='bound'&&c.nativeShortRestReceipt===true&&token(c.restId)&&m.refs.lastTalismanRest!==c.restId,'仅实际完成一次短休，以纸墨制造一张');
   const paper=stored(s,k,c.paperId),ink=stored(s,k,c.inkId);req(c.paperId!==c.inkId&&/^(纸|纸张|符纸)$/.test(paper.名称)&&/^(墨|墨水|墨汁)$/.test(ink.名称),'需不同真实纸墨材料实例');
   let n=remove(remove(s,k,c.paperId),k,c.inkId);n=append(n,k,item('备用符','ct-spare-'+hash(k+'|'+c.eventId),FACE));m.refs.lastTalismanRest=c.restId;return withReceipt(n,k,m,c.eventId);
  }
@@ -149,20 +149,34 @@ function create(opts){
    m.calendar.lastEssenceMinute=time(next);m.calendar.lastEssenceCheckDay=7;m.refs.soulTargetIds=[...new Set([...A(m.refs.soulTargetIds),c.targetId])];
    return withReceipt(next,k,m,c.eventId);
  }
- const ops={tailToggle,handToggle,formGear,armorStart,armorTick,talismanGrant,talismanLose,talismanRestore,talismanCraft,essenceInit,essenceTick,soulConsume};
+ function zombieReleaseControl(s,k,c){
+ const a=who(s,k),m=check(s,k,c);req(C.identity(a)?.controlState==='bound'&&c.controlReleaseActual===true,'须玩家明确确认实际解除控制');
+ const q=C.apply(a,{type:'zombieReleaseControl',id:c.eventId},{confirmed:true,controlReleaseActual:true});req(q.ok,q.reason||'解除控制失败');
+ const f=m.refs.faceTalisman,itemId=f?.itemId;let n=put(s,k,{...q.actor,状况:A(q.actor.状况).filter(z=>!(z.名称==='麻痹'&&z.来源===FACE))});
+ if(itemId){for(const [hk,ha] of Object.entries(roster(n))){if(inv(n,hk,itemId)?.slot===null){n=put(n,hk,{...ha,关键物品:A(ha.关键物品).map(r=>r.实例ID===itemId?{...r,备注:'旧控制已解除；未附着。',装备定义:{...r.装备定义,transferable:true}}:r)});break}}}
+ return withReceipt(n,k,meta(who(n,k)),c.eventId);
+ }
+ function zombieAcceptControl(s,k,c){
+ const a=who(s,k);check(s,k,c);req(C.identity(a)?.controlState==='free'&&c.contractActive===true&&actual(s,c.holderId),'须玩家明确确认新契约已经实际生效及真实持符者');
+ const r=stored(s,c.holderId,c.itemId);req(r.数量===1&&['面符','备用符'].includes(r.名称)&&(r.来源===FACE||r.装备定义?.transferable!==false),'须唯一实际控制面符或备用符');
+ const q=C.apply(a,{type:'zombieAcceptControl',itemId:r.实例ID,id:c.eventId},{confirmed:true,contractActive:true,faceAttachedActual:true,actualItemId:r.实例ID});req(q.ok,q.reason||'重新受控失败');
+ let n=remove(s,c.holderId,r.实例ID);const current=who(n,k);n=put(n,k,{...current,震旦种族状态:C.state(q.actor),状况:A(current.状况).filter(z=>!(z.名称==='麻痹'&&z.来源===FACE))});
+ n=append(n,k,{...r,名称:'面符',来源:FACE,备注:'附着于面部，普通交易禁止。',装备定义:{...r.装备定义,transferable:false}});return withReceipt(n,k,meta(who(n,k)),c.eventId);
+ }
+ const ops={tailToggle,handToggle,formGear,armorStart,armorTick,talismanGrant,talismanLose,talismanRestore,talismanCraft,essenceInit,essenceTick,soulConsume,zombieReleaseControl,zombieAcceptControl};
  function transact(s,k,op,c){try{req(ops[op],'未知物品事务');return {ok:true,state:ops[op](s,k,c??{})}}catch(e){return {ok:false,state:s,error:String(e.message||e)}}}
  function view(s,k){
   const a=who(s,k),p=C.identity(a);if(!p)return null;const m=meta(a);let minute=null;try{minute=time(s)}catch{}
   const bag=A(a.关键物品).filter(x=>inv(s,k,x.实例ID)?.slot===null),calendar=m.calendar??{},days=minute===null||!int(calendar.lastEssenceMinute)?null:Math.floor((minute-calendar.lastEssenceMinute)/1440);
-  const restoreCandidates=[];
-  if(p.subraceId==='ct_jiangshi_1'&&['detached','burned'].includes(m.refs.faceTalisman?.status)){
+  const restoreCandidates=[],acceptCandidates=[];if(p.controlState==='free'){for(const [hk,ha] of Object.entries(roster(s))){if(!actual(s,hk))continue;for(const r of A(ha.关键物品))if(r.数量===1&&['面符','备用符'].includes(r.名称)&&(r.来源===FACE||r.装备定义?.transferable!==false)&&inv(s,hk,r.实例ID)?.slot===null)acceptCandidates.push({holderId:hk,itemId:r.实例ID,name:(hk==='player'?'主角':hk.slice(10))+' · '+r.名称});}}
+  if(p.controlState==='bound'&&['detached','burned'].includes(m.refs.faceTalisman?.status)){
    for(const [hk,ha] of Object.entries(roster(s))){if(!actual(s,hk))continue;for(const r of A(ha.关键物品))if(r.来源===FACE&&(r.实例ID===m.refs.faceTalisman?.itemId||r.名称==='备用符')&&inv(s,hk,r.实例ID)?.slot===null)restoreCandidates.push({holderId:hk,itemId:r.实例ID,name:(hk==='player'?'主角':hk.slice(10))+' · '+r.名称});}
   }
   const paper=bag.find(x=>/^(纸|纸张|符纸)$/.test(x.名称)),ink=bag.find(x=>x.实例ID!==paper?.实例ID&&/^(墨|墨水|墨汁)$/.test(x.名称));
-  const shortRestId=m.lastRest?.short??null,canCraftTalisman=p.subraceId==='ct_jiangshi_1'&&!!shortRestId&&m.refs.lastTalismanRest!==shortRestId&&!!paper&&!!ink;
+  const shortRestId=m.lastRest?.short??null,canCraftTalisman=p.controlState==='bound'&&!!shortRestId&&m.refs.lastTalismanRest!==shortRestId&&!!paper&&!!ink;
   const skinTarget=p.ancestryId==='ct_construct'&&p.choices?.module==='肌肤移植'&&typeof p.choices.appearance==='string'?p.choices.appearance:null;
   const canApplySkin=!!skinTarget&&a.身体资料?.外貌锁定!==true&&String(a.外貌??'').trim()!==skinTarget;
-  return {actorId:k,foxWeapon:m.refs.foxWeapon??null,form:m.form?.fox??null,handWeapon:m.refs.handWeapon??null,embeddedArmor:m.refs.embeddedArmor??null,embedJob:m.effects.embedJob??null,armorCandidates:bag.filter(x=>opts.isArmor?.(a,x)&&opts.armorProficient?.(a,x)).map(x=>({id:x.实例ID,name:x.名称})),faceTalisman:m.refs.faceTalisman??null,spareTalismans:bag.filter(x=>x.名称==='备用符'&&x.来源===FACE).map(x=>({id:x.实例ID,name:x.名称})),restoreCandidates,canCraftTalisman,craftMaterials:paper&&ink?{paperId:paper.实例ID,inkId:ink.实例ID,restId:shortRestId}:null,skinTarget,canApplySkin,minute,essence:days===null?null:{elapsedDays:days,nextCheckDay:Math.max(8,(calendar.lastEssenceCheckDay??7)+1),nextDC:11+Math.max(0,(calendar.lastEssenceCheckDay??7)+1-8),nextAt:calendar.lastEssenceMinute+Math.max(8,(calendar.lastEssenceCheckDay??7)+1)*1440}};
+  return {actorId:k,controlState:p.controlState??null,acceptCandidates,foxWeapon:m.refs.foxWeapon??null,form:m.form?.fox??null,handWeapon:m.refs.handWeapon??null,embeddedArmor:m.refs.embeddedArmor??null,embedJob:m.effects.embedJob??null,armorCandidates:bag.filter(x=>opts.isArmor?.(a,x)&&opts.armorProficient?.(a,x)).map(x=>({id:x.实例ID,name:x.名称})),faceTalisman:m.refs.faceTalisman??null,spareTalismans:bag.filter(x=>x.名称==='备用符'&&x.来源===FACE).map(x=>({id:x.实例ID,name:x.名称})),restoreCandidates,canCraftTalisman,craftMaterials:paper&&ink?{paperId:paper.实例ID,inkId:ink.实例ID,restId:shortRestId}:null,skinTarget,canApplySkin,minute,essence:days===null?null:{elapsedDays:days,nextCheckDay:Math.max(8,(calendar.lastEssenceCheckDay??7)+1),nextDC:11+Math.max(0,(calendar.lastEssenceCheckDay??7)+1-8),nextAt:calendar.lastEssenceMinute+Math.max(8,(calendar.lastEssenceCheckDay??7)+1)*1440}};
  }
  function initialGrant(s,k,eventId){
   const a=who(s,k),p=C.identity(a);if(!p)return {ok:true,state:s};if(!token(eventId))return {ok:false,state:s,error:'缺创建收据'};
@@ -171,9 +185,9 @@ function create(opts){
    let m=meta(a);
    if(p.ancestryId==='ct_jiangshi'){
     if(!int(m.calendar.essenceStartMinute))use('essenceInit',{});
-    m=meta(who(n,k));if(p.subraceId==='ct_jiangshi_1'&&!m.refs.faceTalisman)use('talismanGrant',{});
+    m=meta(who(n,k));if(p.initialControlState==='bound'&&!m.refs.faceTalisman)use('talismanGrant',{});
    }
-   if(p.subraceId==='ct_construct_2'&&opts.component?.(a)==='兵器手'&&!m.refs.handWeapon){
+   if(p.frame==='heavy'&&opts.component?.(a)==='兵器手'&&!m.refs.handWeapon){
     const raw=p.choices?.weapons?.[0],selected=opts.resolveTemplateChoice?.(raw)??raw;
     use('handToggle',{templateId:selected});
    }

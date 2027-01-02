@@ -242,6 +242,13 @@
       ...(item.story ? { story: item.story } : {}),
       ...(item.source ? { armorySource: item.source } : {}),
       ...(item.sourceRegion ? { sourceRegion: item.sourceRegion } : {}),
+      ...(item.regionGroup ? { regionGroup: item.regionGroup } : {}),
+      ...(item.recommendedRegions?.length ? { recommendedRegions: [...item.recommendedRegions] } : {}),
+      ...(item.situationalChecks?.length ? { situationalChecks: item.situationalChecks } : {}),
+      ...(Number.isFinite(item.swimSpeedFt) ? { swimSpeedFt: item.swimSpeedFt } : {}),
+      ...(item.passiveBonus ? { passiveBonus: item.passiveBonus } : {}),
+      ...(item.openingExcluded ? { openingExcluded: true } : {}),
+      ...(item.openingReplacedBy ? { openingReplacedBy: item.openingReplacedBy } : {}),
       ...(item.acquisition ? { acquisition: item.acquisition } : {}),
       ...(item.effectMode ? { effectMode: item.effectMode } : {}),
       ...(item.rule?.conditionalExtra?.length ? { conditionalExtra: item.rule.conditionalExtra } : {}),
@@ -317,7 +324,12 @@
             // Enrich metadata without altering original id/cost/rarity/summary.
             existing.armoryCategory = 'consumable_tool';
             if (item.nameEn && !existing.nameEn) existing.nameEn = item.nameEn;
-            if (item.aliases?.length && !existing.aliases) existing.aliases = item.aliases;
+            if (item.aliases?.length) existing.aliases = [...new Set([...(existing.aliases || []), ...item.aliases])];
+            if (item.regionGroup && !existing.regionGroup) existing.regionGroup = item.regionGroup;
+            if (item.recommendedRegions?.length && !existing.recommendedRegions) existing.recommendedRegions = [...item.recommendedRegions];
+            if (item.situationalChecks?.length && !existing.situationalChecks) existing.situationalChecks = item.situationalChecks;
+            if (Number.isFinite(item.swimSpeedFt) && !Number.isFinite(existing.swimSpeedFt)) existing.swimSpeedFt = item.swimSpeedFt;
+            if (item.passiveBonus && !existing.passiveBonus) existing.passiveBonus = item.passiveBonus;
             if (item.source && !existing.armorySource) existing.armorySource = item.source;
             if (item.effectMode && !existing.effectMode) existing.effectMode = item.effectMode;
             if (item.acquisition && !existing.acquisition) existing.acquisition = item.acquisition;
@@ -333,11 +345,24 @@
             addedConsumables++;
           }
         } else {
+          if (item.openingExcluded) {
+            if (wMap.has(item.id)) {
+              const idx = equipment.weaponsAndArmor.findIndex(x => x.id === item.id);
+              if (idx >= 0) equipment.weaponsAndArmor.splice(idx, 1);
+              wMap.delete(item.id);
+            }
+            continue;
+          }
           const existing = wMap.get(item.id);
           if (existing) {
             existing.armoryCategory = item.armoryCategory;
             if (item.nameEn && !existing.nameEn) existing.nameEn = item.nameEn;
-            if (item.aliases?.length && !existing.aliases) existing.aliases = item.aliases;
+            if (item.aliases?.length) existing.aliases = [...new Set([...(existing.aliases || []), ...item.aliases])];
+            if (item.regionGroup && !existing.regionGroup) existing.regionGroup = item.regionGroup;
+            if (item.recommendedRegions?.length && !existing.recommendedRegions) existing.recommendedRegions = [...item.recommendedRegions];
+            if (item.situationalChecks?.length && !existing.situationalChecks) existing.situationalChecks = item.situationalChecks;
+            if (Number.isFinite(item.swimSpeedFt) && !Number.isFinite(existing.swimSpeedFt)) existing.swimSpeedFt = item.swimSpeedFt;
+            if (item.passiveBonus && !existing.passiveBonus) existing.passiveBonus = item.passiveBonus;
             if (item.source && !existing.armorySource) existing.armorySource = item.source;
             if (item.sourceRegion && !existing.sourceRegion) existing.sourceRegion = item.sourceRegion;
             if (item.acquisition && !existing.acquisition) existing.acquisition = item.acquisition;

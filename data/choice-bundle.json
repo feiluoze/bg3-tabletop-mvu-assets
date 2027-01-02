@@ -1844,6 +1844,2668 @@
       ],
       "summary": "本卡适配：仅督军能同调。需要实际取得；可在装备面板使用技能。 动作，选择 30 尺内至多三名能看见战旗的友方，每人获得 8 临时 HP，不与其他临时 HP 叠加。每长休一次。",
       "source": "Warlord Player Pack（G15；效果为本卡适配）"
+    },
+    {
+      "id": "rg_ud_blingden_lens",
+      "name": "布灵登石裂纹镜",
+      "aliases": [],
+      "slot": "头部",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 9,
+      "tags": [
+        "头部",
+        "幽暗地域",
+        "调查优势（情景）"
+      ],
+      "recommendedClasses": [
+        "游荡者",
+        "调查员",
+        "奇械师",
+        "游侠"
+      ],
+      "recommendedRegions": [
+        "幽暗地域"
+      ],
+      "regionGroup": "p7_underdark",
+      "sourceRegion": "幽暗地域",
+      "source": "P7 幽暗地域开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "检查石构暗门、矿脉裂隙时调查有优势",
+      "coreLine": "检查石构暗门、矿脉裂隙时调查有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "检查石构暗门、矿脉裂隙时调查有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "检查石构暗门、矿脉裂隙时调查检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "调查"
+          ],
+          "kind": "advantage",
+          "prompt": "「布灵登石裂纹镜」：本次调查是否为检查石构暗门或矿脉裂隙？"
+        }
+      ],
+      "oldCost": 9,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 9,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 9,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "幽暗地域开局定价",
+            "cost": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ud_darklake_float_belt",
+      "name": "暗湖浮囊腰带",
+      "aliases": [],
+      "slot": "腰带",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "腰带",
+        "幽暗地域",
+        "短休充能",
+        "落水反应"
+      ],
+      "recommendedClasses": [],
+      "recommendedRegions": [
+        "幽暗地域"
+      ],
+      "regionGroup": "p7_underdark",
+      "sourceRegion": "幽暗地域",
+      "source": "P7 幽暗地域开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "落水反应充气，上浮15尺，短休重新装填，不能提供呼吸",
+      "coreLine": "落水反应充气，上浮15尺，短休重新装填，不能提供呼吸",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "traits": "落水反应充气上浮15尺，短休重新装填，不能提供呼吸。"
+      },
+      "definition": {
+        "actions": [
+          {
+            "id": "ud_float_inflate",
+            "name": "浮囊反应充气",
+            "max": 1,
+            "recovery": "短休",
+            "mode": "裁定",
+            "description": "落水时以反应充气上浮15尺；不能提供水下呼吸；短休重新装填。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "落水时反应充气上浮15尺（短休重装，不提供水下呼吸）。"
+          ]
+        }
+      },
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "幽暗地域开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ud_myconid_spore_cape",
+      "name": "菌林滤孢披肩",
+      "aliases": [],
+      "slot": "披风",
+      "armoryCategory": "worn_gear",
+      "rarity": "uncommon",
+      "cost": 15,
+      "tags": [
+        "披风",
+        "幽暗地域",
+        "滤孢豁免优势（情景）"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "德鲁伊",
+        "游荡者"
+      ],
+      "recommendedRegions": [
+        "幽暗地域"
+      ],
+      "regionGroup": "p7_underdark",
+      "sourceRegion": "幽暗地域",
+      "source": "P7 幽暗地域开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "对吸入孢子造成的中毒或昏睡豁免有优势",
+      "coreLine": "对吸入孢子造成的中毒或昏睡豁免有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "对吸入孢子造成的中毒或昏睡豁免有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "对吸入孢子造成的中毒或昏睡豁免有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "体质豁免",
+            "毒素豁免",
+            "中毒豁免"
+          ],
+          "kind": "advantage",
+          "prompt": "「菌林滤孢披肩」：本次豁免是否为抵抗吸入孢子造成的中毒或昏睡？"
+        }
+      ],
+      "oldCost": 15,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 15,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 15,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "幽暗地域开局定价",
+            "cost": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ud_duergar_rock_boots",
+      "name": "灰矮人钉岩靴",
+      "aliases": [],
+      "slot": "靴子",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 13,
+      "tags": [
+        "靴子",
+        "幽暗地域",
+        "碎岩地形"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "野蛮人",
+        "游侠",
+        "圣武士"
+      ],
+      "recommendedRegions": [
+        "幽暗地域"
+      ],
+      "regionGroup": "p7_underdark",
+      "sourceRegion": "幽暗地域",
+      "source": "P7 幽暗地域开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "岩石碎屑困难地形不额外耗移动",
+      "coreLine": "岩石碎屑困难地形不额外耗移动",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "岩石碎屑困难地形不额外耗移动。",
+        "terrainIgnore": [
+          "岩石碎屑"
+        ]
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "在岩石碎屑困难地形中不额外消耗移动力（依场景/战场地形判定）。"
+          ]
+        }
+      },
+      "oldCost": 13,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 13,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 13,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "幽暗地域开局定价",
+            "cost": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ud_darkforge_lantern_shield",
+      "name": "暗炉遮光灯盾",
+      "aliases": [],
+      "slot": "盾牌",
+      "armoryCategory": "armor_shield",
+      "rarity": "uncommon",
+      "cost": 15,
+      "tags": [
+        "盾牌",
+        "AC +2",
+        "幽暗地域",
+        "照明灯窗"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "牧师",
+        "守望者"
+      ],
+      "recommendedRegions": [
+        "幽暗地域"
+      ],
+      "regionGroup": "p7_underdark",
+      "sourceRegion": "幽暗地域",
+      "source": "P7 幽暗地域开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "盾AC+2，附赠动作开闭灯窗，前方15尺明亮再15尺微光，耗灯油",
+      "coreLine": "盾AC+2，附赠动作开闭灯窗，前方15尺明亮再15尺微光，耗灯油",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "armor": true,
+        "traits": "盾AC+2；附赠动作开闭灯窗，前方15尺明亮再15尺微光，耗灯油。"
+      },
+      "definition": {
+        "shieldAC": 2,
+        "actions": [
+          {
+            "id": "ud_shield_shutter",
+            "name": "开闭遮光灯窗",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "附赠动作开闭盾面灯窗：前方15尺明亮光照、再15尺微光光照，持续消耗灯油。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "附赠动作开闭灯窗，前方15尺明亮光照再15尺微光光照，需实际消耗灯油。"
+          ]
+        }
+      },
+      "oldCost": 15,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 15,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 15,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "幽暗地域开局定价",
+            "cost": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ud_deeproad_echo_flute",
+      "name": "深路回声骨笛",
+      "aliases": [],
+      "slot": "乐器/法器",
+      "armoryCategory": "focus_staff",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "乐器",
+        "吟游媒介",
+        "幽暗地域",
+        "回声察觉（情景）"
+      ],
+      "recommendedClasses": [
+        "吟游诗人",
+        "游侠"
+      ],
+      "recommendedRegions": [
+        "幽暗地域"
+      ],
+      "regionGroup": "p7_underdark",
+      "sourceRegion": "幽暗地域",
+      "source": "P7 幽暗地域开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "乐器施法媒介，动作吹奏后本回合凭回声寻找空洞的察觉有优势",
+      "coreLine": "乐器施法媒介，动作吹奏后本回合凭回声寻找空洞的察觉有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "吟游施法法器 · 可放副手 · 动作吹奏后本回合凭回声寻找空洞的察觉有优势。"
+      },
+      "definition": {
+        "actions": [
+          {
+            "id": "ud_echo_flute",
+            "name": "吹奏回声探空",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "动作吹奏骨笛，本回合凭回声寻找空洞的察觉检定有优势。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "乐器施法媒介；动作吹奏后本回合凭回声寻找空洞的察觉检定有优势（由玩家在检定面板确认）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "察觉"
+          ],
+          "kind": "advantage",
+          "prompt": "「深路回声骨笛」：本回合是否已动作吹奏骨笛并凭回声寻找空洞？"
+        }
+      ],
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "幽暗地域开局定价",
+            "cost": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p8_falconry_gauntlets",
+      "name": "放鹰厚革臂套",
+      "aliases": [],
+      "slot": "手套",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 9,
+      "tags": [
+        "手套",
+        "万兽旅伴",
+        "猛禽驯兽（情景）"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "德鲁伊",
+        "猎鸥"
+      ],
+      "recommendedRegions": [
+        "万兽旅伴"
+      ],
+      "regionGroup": "p8_beasts",
+      "sourceRegion": "万兽旅伴",
+      "source": "P8 万兽旅伴开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "驯服或安抚猛禽的驯兽检定有优势",
+      "coreLine": "驯服或安抚猛禽的驯兽检定有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "驯服或安抚猛禽的驯兽检定有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "驯服或安抚猛禽的驯兽检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "驯兽"
+          ],
+          "kind": "advantage",
+          "prompt": "「放鹰厚革臂套」：本次驯兽检定对象是否为驯服或安抚猛禽？"
+        }
+      ],
+      "oldCost": 9,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 9,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 9,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "万兽旅伴开局定价",
+            "cost": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p8_vet_kit_belt",
+      "name": "兽医急救带",
+      "aliases": [],
+      "slot": "腰带",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "腰带",
+        "万兽旅伴",
+        "野兽稳定",
+        "消耗治疗包"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "德鲁伊",
+        "牧师",
+        "药剂师"
+      ],
+      "recommendedRegions": [
+        "万兽旅伴"
+      ],
+      "regionGroup": "p8_beasts",
+      "sourceRegion": "万兽旅伴",
+      "source": "P8 万兽旅伴开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "动作消耗一份治疗包稳定接触的濒死野兽伙伴，不免费补药",
+      "coreLine": "动作消耗一份治疗包稳定接触的濒死野兽伙伴，不免费补药",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "traits": "动作消耗一份随身治疗包稳定接触的濒死野兽伙伴，不免费补药。"
+      },
+      "definition": {
+        "actions": [
+          {
+            "id": "p8_vet_stabilize",
+            "name": "稳定濒死野兽",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "动作消耗行囊中1份治疗包稳定接触的濒死野兽伙伴，不免费补药。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "动作消耗1份实际持有的治疗包稳定接触的濒死野兽伙伴（不免费补药）。"
+          ]
+        }
+      },
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "万兽旅伴开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p8_pack_scent_cloak",
+      "name": "驮队掩味斗篷",
+      "aliases": [],
+      "slot": "披风",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 13,
+      "tags": [
+        "披风",
+        "万兽旅伴",
+        "掩盖气味"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "游荡者",
+        "德鲁伊"
+      ],
+      "recommendedRegions": [
+        "万兽旅伴"
+      ],
+      "regionGroup": "p8_beasts",
+      "sourceRegion": "万兽旅伴",
+      "source": "P8 万兽旅伴开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "依靠气味追踪穿戴者的生物在该次察觉或求生检定有劣势",
+      "coreLine": "依靠气味追踪穿戴者的生物在该次察觉或求生检定有劣势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "依靠气味追踪穿戴者的生物在该次察觉或求生检定有劣势。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "依靠气味追踪穿戴者的生物在该次察觉或求生检定有劣势（由场景/DM对追踪者裁定）。"
+          ]
+        }
+      },
+      "oldCost": 13,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 13,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 13,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "万兽旅伴开局定价",
+            "cost": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p8_quick_stirrup_boots",
+      "name": "快脱马镫靴",
+      "aliases": [],
+      "slot": "靴子",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "靴子",
+        "万兽旅伴",
+        "快速下马"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "游侠",
+        "地狱骑士"
+      ],
+      "recommendedRegions": [
+        "万兽旅伴"
+      ],
+      "regionGroup": "p8_beasts",
+      "sourceRegion": "万兽旅伴",
+      "source": "P8 万兽旅伴开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "主动下马只花5尺移动，原消耗更低时用原值",
+      "coreLine": "主动下马只花5尺移动，原消耗更低时用原值",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "主动下马只花5尺移动，原消耗更低时用原值。",
+        "dismountCostFt": 5
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "主动下马仅消耗5尺移动力（若原规则消耗更低则沿用原值）。"
+          ]
+        }
+      },
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "万兽旅伴开局定价",
+            "cost": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p8_herd_dual_whistle",
+      "name": "牧群双音哨",
+      "aliases": [],
+      "slot": "乐器/法器",
+      "armoryCategory": "focus_staff",
+      "rarity": "common",
+      "cost": 9,
+      "tags": [
+        "乐器",
+        "吟游媒介",
+        "万兽旅伴",
+        "召回驯兽+2（情景）"
+      ],
+      "recommendedClasses": [
+        "吟游诗人",
+        "游侠",
+        "德鲁伊"
+      ],
+      "recommendedRegions": [
+        "万兽旅伴"
+      ],
+      "regionGroup": "p8_beasts",
+      "sourceRegion": "万兽旅伴",
+      "source": "P8 万兽旅伴开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "乐器媒介，用哨音召回已训练且听得见的伙伴时驯兽+2，不生成伙伴",
+      "coreLine": "乐器媒介，用哨音召回已训练且听得见的伙伴时驯兽+2，不生成伙伴",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "吟游施法法器 · 可放副手 · 哨音召回已训练且听得见的伙伴时驯兽+2，不生成伙伴。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "乐器施法媒介；用哨音召回已训练且听得见的伙伴时驯兽+2（不生成伙伴，由玩家在检定面板确认）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "驯兽"
+          ],
+          "kind": "bonus",
+          "bonus": 2,
+          "prompt": "「牧群双音哨」：本次是否为用哨音召回已训练且听得见的伙伴？（确认后驯兽 +2）"
+        }
+      ],
+      "oldCost": 9,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 9,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 9,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "万兽旅伴开局定价",
+            "cost": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p8_rider_face_helm",
+      "name": "骑手护面盔",
+      "aliases": [],
+      "slot": "头部",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 11,
+      "tags": [
+        "头部",
+        "万兽旅伴",
+        "抵抗坠鞍（情景）"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "游侠",
+        "地狱骑士"
+      ],
+      "recommendedRegions": [
+        "万兽旅伴"
+      ],
+      "regionGroup": "p8_beasts",
+      "sourceRegion": "万兽旅伴",
+      "source": "P8 万兽旅伴开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "骑乘时抵抗坠鞍的豁免或检定有优势",
+      "coreLine": "骑乘时抵抗坠鞍的豁免或检定有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "骑乘时抵抗坠鞍的豁免或检定有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "骑乘时抵抗坠鞍的豁免或检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "敏捷豁免",
+            "力量豁免",
+            "体操",
+            "运动",
+            "驯兽"
+          ],
+          "kind": "advantage",
+          "prompt": "「骑手护面盔」：本次是否为骑乘时抵抗坠鞍的豁免或检定？"
+        }
+      ],
+      "oldCost": 11,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 11,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 11,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "万兽旅伴开局定价",
+            "cost": 11
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p9_waterproof_herb_belt",
+      "name": "雨林防水药匣带",
+      "aliases": [],
+      "slot": "腰带",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "腰带",
+        "楚尔特",
+        "药材防水",
+        "识别草药+1（情景）"
+      ],
+      "recommendedClasses": [
+        "德鲁伊",
+        "游侠",
+        "炼金术士",
+        "药剂师",
+        "丹鼎师"
+      ],
+      "recommendedRegions": [
+        "楚尔特"
+      ],
+      "regionGroup": "p9_chult",
+      "sourceRegion": "楚尔特",
+      "source": "P9 楚尔特开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "保护绑定的一组药材免受普通浸水损坏，识别草药时自然+1",
+      "coreLine": "保护绑定的一组药材免受普通浸水损坏，识别草药时自然+1",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "保护绑定的一组药材免受普通浸水损坏；识别草药时自然+1（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "保护绑定的一组药材免受普通浸水损坏；识别草药时自然检定+1（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "自然"
+          ],
+          "kind": "bonus",
+          "bonus": 1,
+          "prompt": "「雨林防水药匣带」：本次自然检定是否为识别草药？（确认后自然 +1）"
+        }
+      ],
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "楚尔特开局定价",
+            "cost": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p9_nyanzaru_bug_cloak",
+      "name": "尼港驱虫纱披",
+      "aliases": [],
+      "slot": "披风",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 13,
+      "tags": [
+        "披风",
+        "楚尔特",
+        "驱虫抗病（情景）"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "德鲁伊",
+        "牧师"
+      ],
+      "recommendedRegions": [
+        "楚尔特"
+      ],
+      "regionGroup": "p9_chult",
+      "sourceRegion": "楚尔特",
+      "source": "P9 楚尔特开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "抵抗虫群叮咬传播的疾病豁免有优势",
+      "coreLine": "抵抗虫群叮咬传播的疾病豁免有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "抵抗虫群叮咬传播的疾病豁免有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "抵抗虫群叮咬传播的疾病豁免有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "体质豁免",
+            "疾病豁免"
+          ],
+          "kind": "advantage",
+          "prompt": "「尼港驱虫纱披」：本次豁免是否为抵抗虫群叮咬传播的疾病？"
+        }
+      ],
+      "oldCost": 13,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 13,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 13,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "楚尔特开局定价",
+            "cost": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p9_lagoon_diving_goggles",
+      "name": "礁湖潜水镜",
+      "aliases": [],
+      "slot": "头部",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "头部",
+        "楚尔特",
+        "水下调查（情景）"
+      ],
+      "recommendedClasses": [
+        "游荡者",
+        "调查员",
+        "游侠"
+      ],
+      "recommendedRegions": [
+        "楚尔特"
+      ],
+      "regionGroup": "p9_chult",
+      "sourceRegion": "楚尔特",
+      "source": "P9 楚尔特开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "清澈水下搜寻小物的调查有优势，不授予水下呼吸",
+      "coreLine": "清澈水下搜寻小物的调查有优势，不授予水下呼吸",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "清澈水下搜寻小物的调查有优势，不授予水下呼吸（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "在清澈水下搜寻小物时调查检定有优势，不授予水下呼吸（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "调查"
+          ],
+          "kind": "advantage",
+          "prompt": "「礁湖潜水镜」：本次调查是否为在清澈水下搜寻小物？"
+        }
+      ],
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "楚尔特开局定价",
+            "cost": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p9_track_brace_shield",
+      "name": "赛道挡冲盾",
+      "aliases": [],
+      "slot": "盾牌",
+      "armoryCategory": "armor_shield",
+      "rarity": "uncommon",
+      "cost": 18,
+      "tags": [
+        "盾牌",
+        "AC +2",
+        "楚尔特",
+        "减冲撞位移"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "守望者",
+        "牧师"
+      ],
+      "recommendedRegions": [
+        "楚尔特"
+      ],
+      "regionGroup": "p9_chult",
+      "sourceRegion": "楚尔特",
+      "source": "P9 楚尔特开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "AC+2，反应将野兽冲撞造成的强制移动减10尺，最低0",
+      "coreLine": "AC+2，反应将野兽冲撞造成的强制移动减10尺，最低0",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "armor": true,
+        "traits": "盾AC+2；反应将野兽冲撞造成的强制移动减10尺，最低0。"
+      },
+      "definition": {
+        "shieldAC": 2,
+        "actions": [
+          {
+            "id": "p9_brace_impact",
+            "name": "反应挡冲减位移",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "以反应将野兽冲撞造成的强制移动距离减少10尺（最低减至0）。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "以反应将野兽冲撞造成的强制移动减少10尺，最低0（由战场反应裁定）。"
+          ]
+        }
+      },
+      "oldCost": 18,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 18,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 18,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "楚尔特开局定价",
+            "cost": 18
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p9_cliff_zipline_gloves",
+      "name": "崖寺滑索掌套",
+      "aliases": [],
+      "slot": "手套",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "手套",
+        "楚尔特",
+        "绳索攀爬"
+      ],
+      "recommendedClasses": [
+        "游荡者",
+        "游侠",
+        "武僧"
+      ],
+      "recommendedRegions": [
+        "楚尔特"
+      ],
+      "regionGroup": "p9_chult",
+      "sourceRegion": "楚尔特",
+      "source": "P9 楚尔特开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "沿固定绳索攀爬时免除额外移动消耗",
+      "coreLine": "沿固定绳索攀爬时免除额外移动消耗",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "沿固定绳索攀爬时免除额外移动消耗。",
+        "terrainIgnore": [
+          "固定绳索攀爬"
+        ]
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "沿固定绳索攀爬时免除额外移动消耗（依场景/地形判定）。"
+          ]
+        }
+      },
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "楚尔特开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p9_oldcity_ocarina",
+      "name": "旧城迷宫陶埙",
+      "aliases": [],
+      "slot": "乐器/法器",
+      "armoryCategory": "focus_staff",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "乐器",
+        "吟游媒介",
+        "楚尔特",
+        "口传历史+2（情景）"
+      ],
+      "recommendedClasses": [
+        "吟游诗人"
+      ],
+      "recommendedRegions": [
+        "楚尔特"
+      ],
+      "regionGroup": "p9_chult",
+      "sourceRegion": "楚尔特",
+      "source": "P9 楚尔特开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "乐器媒介，表演时重述当地口传历史的历史检定+2",
+      "coreLine": "乐器媒介，表演时重述当地口传历史的历史检定+2",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "吟游施法法器 · 可放副手 · 表演时重述当地口传历史的历史检定+2。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "乐器施法媒介；表演时重述当地口传历史的历史检定+2（由玩家在检定面板确认）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "历史"
+          ],
+          "kind": "bonus",
+          "bonus": 2,
+          "prompt": "「旧城迷宫陶埙」：本次历史检定是否为表演时重述当地口传历史？（确认后历史 +2）"
+        }
+      ],
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "楚尔特开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p10_silverymoon_medic_cloak",
+      "name": "银月巡诊斗篷",
+      "aliases": [],
+      "slot": "披风",
+      "armoryCategory": "worn_gear",
+      "rarity": "uncommon",
+      "cost": 15,
+      "tags": [
+        "披风",
+        "北地",
+        "短休充能",
+        "医药+1d4（情景）"
+      ],
+      "recommendedClasses": [
+        "牧师",
+        "德鲁伊",
+        "圣武士",
+        "药剂师",
+        "殉道者"
+      ],
+      "recommendedRegions": [
+        "北地"
+      ],
+      "regionGroup": "p10_north",
+      "sourceRegion": "北地",
+      "source": "P10 北地开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "每短休一次，协助邻接同伴进行医药检定后可加1d4，结果公布前",
+      "coreLine": "每短休一次，协助邻接同伴进行医药检定后可加1d4，结果公布前",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "traits": "每短休一次，协助邻接同伴进行医药检定后、结果公布前可加1d4。"
+      },
+      "definition": {
+        "actions": [
+          {
+            "id": "p10_medic_cloak_d4",
+            "name": "巡诊医药加骰 +1d4",
+            "max": 1,
+            "recovery": "短休",
+            "mode": "裁定",
+            "description": "每短休一次，协助邻接同伴进行医药检定后、结果公布前加1d4。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "每短休一次，协助邻接同伴进行医药检定后、结果公布前可加1d4（需玩家确认并消耗短休次数）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "医药"
+          ],
+          "kind": "dice",
+          "dice": "1d4",
+          "actionId": "p10_medic_cloak_d4",
+          "prompt": "「银月巡诊斗篷」：本次是否为协助邻接同伴进行医药检定且结果尚未公布？（确认后加 1d4，每短休一次）"
+        }
+      ],
+      "oldCost": 15,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 15,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 15,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "北地开局定价",
+            "cost": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p10_mithral_winch_belt",
+      "name": "秘银厅绞盘安全带",
+      "aliases": [],
+      "slot": "腰带",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "腰带",
+        "北地",
+        "防坠悬挂"
+      ],
+      "recommendedClasses": [
+        "奇械师",
+        "游荡者",
+        "游侠",
+        "战士"
+      ],
+      "recommendedRegions": [
+        "北地"
+      ],
+      "regionGroup": "p10_north",
+      "sourceRegion": "北地",
+      "source": "P10 北地开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "有锚点时反应拦停自身坠落并悬挂，需事先系牢",
+      "coreLine": "有锚点时反应拦停自身坠落并悬挂，需事先系牢",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "traits": "有锚点且事先系牢时，反应拦停自身坠落并悬挂。"
+      },
+      "definition": {
+        "actions": [
+          {
+            "id": "p10_winch_arrest",
+            "name": "反应拦停坠落",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "事先系牢且存在锚点时，以反应拦停自身坠落并悬挂。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "需事先系牢且存在锚点时，方可以反应拦停自身坠落并悬挂（依场景裁定）。"
+          ]
+        }
+      },
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "北地开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p10_vault_book_gloves",
+      "name": "贤者宝库修书指套",
+      "aliases": [],
+      "slot": "手套",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 9,
+      "tags": [
+        "手套",
+        "北地",
+        "修书巧手（情景）"
+      ],
+      "recommendedClasses": [
+        "法师",
+        "调查员",
+        "游荡者",
+        "吟游诗人"
+      ],
+      "recommendedRegions": [
+        "北地"
+      ],
+      "regionGroup": "p10_north",
+      "sourceRegion": "北地",
+      "source": "P10 北地开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "修复手稿、揭开黏连纸页的巧手检定有优势",
+      "coreLine": "修复手稿、揭开黏连纸页的巧手检定有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "修复手稿、揭开黏连纸页的巧手检定有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "修复手稿、揭开黏连纸页的巧手检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "巧手"
+          ],
+          "kind": "advantage",
+          "prompt": "「贤者宝库修书指套」：本次巧手检定是否为修复手稿或揭开黏连纸页？"
+        }
+      ],
+      "oldCost": 9,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 9,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 9,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "北地开局定价",
+            "cost": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p10_solidstone_brace_shield",
+      "name": "坚石镇支架盾",
+      "aliases": [],
+      "slot": "盾牌",
+      "armoryCategory": "armor_shield",
+      "rarity": "uncommon",
+      "cost": 17,
+      "tags": [
+        "盾牌",
+        "AC +2",
+        "北地",
+        "稳步抗击倒（情景）"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "守望者",
+        "牧师"
+      ],
+      "recommendedRegions": [
+        "北地"
+      ],
+      "regionGroup": "p10_north",
+      "sourceRegion": "北地",
+      "source": "P10 北地开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "AC+2，回合内主动放弃全部移动后，至下回合开始抵抗击倒的力量豁免有优势",
+      "coreLine": "AC+2，回合内主动放弃全部移动后，至下回合开始抵抗击倒的力量豁免有优势",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "armor": true,
+        "traits": "盾AC+2；回合内主动放弃全部移动后，至下回合开始抵抗击倒的力量豁免有优势。"
+      },
+      "definition": {
+        "shieldAC": 2,
+        "actions": [
+          {
+            "id": "p10_shield_brace",
+            "name": "立盾定桩（放弃全部移动）",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "回合内主动放弃全部移动，至下回合开始抵抗击倒的力量豁免有优势。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "回合内主动放弃全部移动后，至下回合开始抵抗击倒的力量豁免有优势（由玩家在检定面板确认）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "力量豁免"
+          ],
+          "kind": "advantage",
+          "prompt": "「坚石镇支架盾」：本回合是否已主动放弃全部移动且本次为抵抗击倒的力量豁免？"
+        }
+      ],
+      "oldCost": 17,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 17,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 17,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "北地开局定价",
+            "cost": 17
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p10_everlund_harp",
+      "name": "伊文路德折弦琴",
+      "aliases": [],
+      "slot": "乐器/法器",
+      "armoryCategory": "focus_staff",
+      "rarity": "uncommon",
+      "cost": 15,
+      "tags": [
+        "乐器",
+        "吟游媒介",
+        "北地",
+        "长休充能",
+        "短休重掷生命骰"
+      ],
+      "recommendedClasses": [
+        "吟游诗人"
+      ],
+      "recommendedRegions": [
+        "北地"
+      ],
+      "regionGroup": "p10_north",
+      "sourceRegion": "北地",
+      "source": "P10 北地开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "乐器媒介，短休演奏一次，使一名实际花生命骰者重掷一枚并采用新值，每长休一次",
+      "coreLine": "乐器媒介，短休演奏一次，使一名实际花生命骰者重掷一枚并采用新值，每长休一次",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "traits": "吟游施法法器 · 可放副手 · 短休演奏使一名实际花生命骰者重掷一枚并采用新值，每长休一次。"
+      },
+      "definition": {
+        "actions": [
+          {
+            "id": "p10_everlund_reroll",
+            "name": "短休折弦重掷生命骰",
+            "max": 1,
+            "recovery": "长休",
+            "mode": "裁定",
+            "description": "短休演奏一次，使一名实际花费生命骰者重掷一枚并采用新值；每长休一次。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "乐器施法媒介；短休演奏一次，使一名实际花生命骰者重掷一枚并采用新值（每长休一次）。"
+          ]
+        }
+      },
+      "oldCost": 15,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 15,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 15,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "北地开局定价",
+            "cost": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_p10_icewind_crampon_boots",
+      "name": "冰风谷冰爪靴",
+      "aliases": [],
+      "slot": "靴子",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "靴子",
+        "北地",
+        "冰面防滑"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "战士",
+        "野蛮人"
+      ],
+      "recommendedRegions": [
+        "北地"
+      ],
+      "regionGroup": "p10_north",
+      "sourceRegion": "北地",
+      "source": "P10 北地开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "在光滑冰面免于因滑倒而触发的敏捷检定，不取消厚雪移动代价",
+      "coreLine": "在光滑冰面免于因滑倒而触发的敏捷检定，不取消厚雪移动代价",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "在光滑冰面免于因滑倒而触发的敏捷检定，不取消厚雪移动代价。",
+        "terrainIgnore": [
+          "光滑冰面防滑"
+        ]
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "在光滑冰面免于因滑倒触发的敏捷检定，但不取消厚雪困难地形的移动代价（依场景判定）。"
+          ]
+        }
+      },
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "北地开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ct_shangyang_scale_belt",
+      "name": "上阳驮商秤带",
+      "aliases": [],
+      "slot": "腰带",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 9,
+      "tags": [
+        "腰带",
+        "震旦",
+        "核秤调查+2（情景）"
+      ],
+      "recommendedClasses": [
+        "游荡者",
+        "调查员",
+        "司天丞"
+      ],
+      "recommendedRegions": [
+        "震旦"
+      ],
+      "regionGroup": "east_cathay",
+      "sourceRegion": "震旦",
+      "source": "震旦开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "估算贵金属重量、核对砝码的调查+2",
+      "coreLine": "估算贵金属重量、核对砝码的调查+2",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "估算贵金属重量、核对砝码的调查+2（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "估算贵金属重量、核对砝码的调查检定+2（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "调查"
+          ],
+          "kind": "bonus",
+          "bonus": 2,
+          "prompt": "「上阳驮商秤带」：本次调查是否为估算贵金属重量或核对砝码？（确认后调查 +2）"
+        }
+      ],
+      "oldCost": 9,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 9,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 9,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "震旦开局定价",
+            "cost": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ct_changyuan_phalanx_shield",
+      "name": "长垣联列盾",
+      "aliases": [],
+      "slot": "盾牌",
+      "armoryCategory": "armor_shield",
+      "rarity": "uncommon",
+      "cost": 19,
+      "tags": [
+        "盾牌",
+        "AC +2",
+        "震旦",
+        "联盾掩护"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "督军",
+        "守望者"
+      ],
+      "recommendedRegions": [
+        "震旦"
+      ],
+      "regionGroup": "east_cathay",
+      "sourceRegion": "震旦",
+      "source": "震旦开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "AC+2，反应为邻接持盾友军抵御一次远程武器攻击提供AC+2，命中公布前",
+      "coreLine": "AC+2，反应为邻接持盾友军抵御一次远程武器攻击提供AC+2，命中公布前",
+      "effectMode": "active",
+      "isOriginal": true,
+      "rule": {
+        "armor": true,
+        "traits": "盾AC+2；反应为邻接持盾友军抵御一次远程武器攻击提供AC+2，命中公布前。"
+      },
+      "definition": {
+        "shieldAC": 2,
+        "actions": [
+          {
+            "id": "ct_phalanx_cover",
+            "name": "反应联盾护友",
+            "max": 1,
+            "recovery": "回合",
+            "mode": "裁定",
+            "description": "在命中结果公布前，以反应为邻接持盾友军抵御一次远程武器攻击提供AC+2。"
+          }
+        ],
+        "effects": {
+          "manual": [
+            "命中公布前以反应为邻接持盾友军抵御一次远程武器攻击提供AC+2（由战场反应裁定）。"
+          ]
+        }
+      },
+      "oldCost": 19,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 19,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 19,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "震旦开局定价",
+            "cost": 19
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ct_weijing_ritual_sheng",
+      "name": "巍京礼乐笙",
+      "aliases": [],
+      "slot": "乐器/法器",
+      "armoryCategory": "focus_staff",
+      "rarity": "common",
+      "cost": 11,
+      "tags": [
+        "乐器",
+        "吟游媒介",
+        "震旦",
+        "礼乐宗教（情景）"
+      ],
+      "recommendedClasses": [
+        "吟游诗人",
+        "牧师",
+        "司天丞"
+      ],
+      "recommendedRegions": [
+        "震旦"
+      ],
+      "regionGroup": "east_cathay",
+      "sourceRegion": "震旦",
+      "source": "震旦开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "乐器媒介，辨认典礼曲式或祭礼次序的宗教检定有优势",
+      "coreLine": "乐器媒介，辨认典礼曲式或祭礼次序的宗教检定有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "吟游施法法器 · 可放副手 · 辨认典礼曲式或祭礼次序的宗教检定有优势。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "乐器施法媒介；辨认典礼曲式或祭礼次序的宗教检定有优势（由玩家在检定面板确认）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "宗教"
+          ],
+          "kind": "advantage",
+          "prompt": "「巍京礼乐笙」：本次宗教检定是否为辨认典礼曲式或祭礼次序？"
+        }
+      ],
+      "oldCost": 11,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 11,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 11,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "震旦开局定价",
+            "cost": 11
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ct_nangao_forge_visor",
+      "name": "南皋铸坊面甲",
+      "aliases": [],
+      "slot": "头部",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 11,
+      "tags": [
+        "头部",
+        "震旦",
+        "抗强光致盲（情景）"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "奇械师",
+        "丹鼎师"
+      ],
+      "recommendedRegions": [
+        "震旦"
+      ],
+      "regionGroup": "east_cathay",
+      "sourceRegion": "震旦",
+      "source": "震旦开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "抵抗火星或强光致盲的体质豁免有优势",
+      "coreLine": "抵抗火星或强光致盲的体质豁免有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "抵抗火星或强光致盲的体质豁免有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "抵抗火星或强光致盲的体质豁免有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "体质豁免"
+          ],
+          "kind": "advantage",
+          "prompt": "「南皋铸坊面甲」：本次体质豁免是否为抵抗火星或强光致盲？"
+        }
+      ],
+      "oldCost": 11,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 11,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 11,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "震旦开局定价",
+            "cost": 11
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ct_nanjiang_vine_cloak",
+      "name": "南疆攀枝短氅",
+      "aliases": [],
+      "slot": "披风",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 12,
+      "tags": [
+        "披风",
+        "震旦",
+        "藤蔓灌木地形"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "德鲁伊",
+        "武僧"
+      ],
+      "recommendedRegions": [
+        "震旦"
+      ],
+      "regionGroup": "east_cathay",
+      "sourceRegion": "震旦",
+      "source": "震旦开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "穿越非魔法藤蔓、灌木困难地形不多耗移动",
+      "coreLine": "穿越非魔法藤蔓、灌木困难地形不多耗移动",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "穿越非魔法藤蔓、灌木困难地形不多耗移动。",
+        "terrainIgnore": [
+          "非魔法藤蔓",
+          "灌木"
+        ]
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "穿越非魔法藤蔓、灌木困难地形时不额外消耗移动力（依场景/地形判定）。"
+          ]
+        }
+      },
+      "oldCost": 12,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 12,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 12,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "震旦开局定价",
+            "cost": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ct_caravan_hook_gloves",
+      "name": "驮队卸甲钩手",
+      "aliases": [],
+      "slot": "手套",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "手套",
+        "震旦",
+        "卸扣力量（情景）"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "野蛮人",
+        "奇械师"
+      ],
+      "recommendedRegions": [
+        "震旦"
+      ],
+      "regionGroup": "east_cathay",
+      "sourceRegion": "震旦",
+      "source": "震旦开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "卸下卡死扣件或解开受力货索的力量检定有优势",
+      "coreLine": "卸下卡死扣件或解开受力货索的力量检定有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "卸下卡死扣件或解开受力货索的力量检定有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "卸下卡死扣件或解开受力货索的力量检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "力量",
+            "运动"
+          ],
+          "kind": "advantage",
+          "prompt": "「驮队卸甲钩手」：本次力量/运动检定是否为卸下卡死扣件或解开受力货索？"
+        }
+      ],
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "震旦开局定价",
+            "cost": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_hg_chunwang_shakuhachi",
+      "name": "春望祭尺八",
+      "aliases": [],
+      "slot": "乐器/法器",
+      "armoryCategory": "focus_staff",
+      "rarity": "common",
+      "cost": 11,
+      "tags": [
+        "乐器",
+        "吟游媒介",
+        "海国与胧忆岛",
+        "合奏表演+2（情景）"
+      ],
+      "recommendedClasses": [
+        "吟游诗人"
+      ],
+      "recommendedRegions": [
+        "海国与胧忆岛"
+      ],
+      "regionGroup": "east_haiguo_obojima",
+      "sourceRegion": "海国与胧忆岛",
+      "source": "海国与胧忆岛开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "乐器媒介，与其他演奏者合奏时表演+2",
+      "coreLine": "乐器媒介，与其他演奏者合奏时表演+2",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "吟游施法法器 · 可放副手 · 与其他演奏者合奏时表演+2。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "乐器施法媒介；与其他演奏者合奏时表演检定+2（由玩家在检定面板确认）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "表演"
+          ],
+          "kind": "bonus",
+          "bonus": 2,
+          "prompt": "「春望祭尺八」：本次表演检定是否为与其他演奏者合奏？（确认后表演 +2）"
+        }
+      ],
+      "oldCost": 11,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 11,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 11,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "海国与胧忆岛开局定价",
+            "cost": 11
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_hg_fuwei_boarding_shield",
+      "name": "夫桅登舷盾",
+      "aliases": [],
+      "slot": "盾牌",
+      "armoryCategory": "armor_shield",
+      "rarity": "uncommon",
+      "cost": 16,
+      "tags": [
+        "盾牌",
+        "AC +2",
+        "海国与胧忆岛",
+        "甲板防倒（情景）"
+      ],
+      "recommendedClasses": [
+        "战士",
+        "圣武士",
+        "牧师",
+        "猎鸥"
+      ],
+      "recommendedRegions": [
+        "海国与胧忆岛"
+      ],
+      "regionGroup": "east_haiguo_obojima",
+      "sourceRegion": "海国与胧忆岛",
+      "source": "海国与胧忆岛开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "AC+2，抵抗船体颠簸或巨浪导致倒地的敏捷豁免有优势",
+      "coreLine": "AC+2，抵抗船体颠簸或巨浪导致倒地的敏捷豁免有优势",
+      "effectMode": "auto",
+      "isOriginal": true,
+      "rule": {
+        "armor": true,
+        "traits": "盾AC+2；抵抗船体颠簸或巨浪导致倒地的敏捷豁免有优势（情景确认）。"
+      },
+      "definition": {
+        "shieldAC": 2,
+        "effects": {
+          "manual": [
+            "抵抗船体颠簸或巨浪导致倒地的敏捷豁免有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "敏捷豁免"
+          ],
+          "kind": "advantage",
+          "prompt": "「夫桅登舷盾」：本次敏捷豁免是否为抵抗船体颠簸或巨浪导致倒地？"
+        }
+      ],
+      "oldCost": 16,
+      "suggestedRarity": "uncommon",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 16,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 16,
+        "suggestedRarity": "uncommon",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "海国与胧忆岛开局定价",
+            "cost": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_hg_jihai_web_boots",
+      "name": "畿海蹼履",
+      "aliases": [],
+      "slot": "靴子",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 14,
+      "tags": [
+        "靴子",
+        "海国与胧忆岛",
+        "游速20尺"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "游荡者",
+        "战士",
+        "武僧"
+      ],
+      "recommendedRegions": [
+        "海国与胧忆岛"
+      ],
+      "regionGroup": "east_haiguo_obojima",
+      "sourceRegion": "海国与胧忆岛",
+      "source": "海国与胧忆岛开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "无游速者获得20尺游速，已有游速取高，不改变呼吸",
+      "coreLine": "无游速者获得20尺游速，已有游速取高，不改变呼吸",
+      "effectMode": "auto",
+      "isOriginal": true,
+      "rule": {
+        "traits": "无游速者获得20尺（6米）游泳速度，已有游速取高，不改变水下呼吸。",
+        "swimSpeedFt": 20
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "穿戴后无游速者获得20尺（6米）游泳速度，已有更高游速时取高，不改变呼吸。"
+          ]
+        }
+      },
+      "swimSpeedFt": 20,
+      "oldCost": 14,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 14,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 14,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "海国与胧忆岛开局定价",
+            "cost": 14
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_hg_chilei_ink_gloves",
+      "name": "赤雷试墨手套",
+      "aliases": [],
+      "slot": "手套",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 9,
+      "tags": [
+        "手套",
+        "海国与胧忆岛",
+        "验印调查（情景）"
+      ],
+      "recommendedClasses": [
+        "调查员",
+        "游荡者",
+        "法师"
+      ],
+      "recommendedRegions": [
+        "海国与胧忆岛"
+      ],
+      "regionGroup": "east_haiguo_obojima",
+      "sourceRegion": "海国与胧忆岛",
+      "source": "海国与胧忆岛开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "检查文书涂改与伪印的调查有优势",
+      "coreLine": "检查文书涂改与伪印的调查有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "检查文书涂改与伪印的调查有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "检查文书涂改与伪印的调查检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "调查"
+          ],
+          "kind": "advantage",
+          "prompt": "「赤雷试墨手套」：本次调查是否为检查文书涂改或伪印？"
+        }
+      ],
+      "oldCost": 9,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 9,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 9,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "海国与胧忆岛开局定价",
+            "cost": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_ob_bazhi_seal_pouch",
+      "name": "八咫门封缄腰包",
+      "aliases": [],
+      "slot": "腰带",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 10,
+      "tags": [
+        "腰带",
+        "海国与胧忆岛",
+        "防窃封信（情景）"
+      ],
+      "recommendedClasses": [
+        "游荡者",
+        "游侠",
+        "调查员"
+      ],
+      "recommendedRegions": [
+        "海国与胧忆岛"
+      ],
+      "regionGroup": "east_haiguo_obojima",
+      "sourceRegion": "海国与胧忆岛",
+      "source": "海国与胧忆岛开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "针对被窃取的封存信件，持有人被动察觉+3",
+      "coreLine": "针对被窃取的封存信件，持有人被动察觉+3",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "针对被窃取的封存信件，持有人被动察觉+3（仅限该情景，不加常规察觉）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "仅针对被窃取的封存信件时，持有人被动察觉+3（不无条件提升常规察觉）。"
+          ]
+        }
+      },
+      "passiveBonus": {
+        "skill": "察觉",
+        "bonus": 3,
+        "condition": "针对被窃取的封存信件"
+      },
+      "oldCost": 10,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 10,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 10,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "海国与胧忆岛开局定价",
+            "cost": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "rg_hg_fengtao_horse_cape",
+      "name": "风涛运马短披",
+      "aliases": [],
+      "slot": "披风",
+      "armoryCategory": "worn_gear",
+      "rarity": "common",
+      "cost": 11,
+      "tags": [
+        "披风",
+        "海国与胧忆岛",
+        "船马驯兽（情景）"
+      ],
+      "recommendedClasses": [
+        "游侠",
+        "圣武士",
+        "战士",
+        "猎鸥"
+      ],
+      "recommendedRegions": [
+        "海国与胧忆岛"
+      ],
+      "regionGroup": "east_haiguo_obojima",
+      "sourceRegion": "海国与胧忆岛",
+      "source": "海国与胧忆岛开局武库",
+      "acquisition": "开局选购／当地商行",
+      "summary": "安抚船上受惊坐骑的驯兽有优势",
+      "coreLine": "安抚船上受惊坐骑的驯兽有优势",
+      "effectMode": "narrative",
+      "isOriginal": true,
+      "rule": {
+        "traits": "安抚船上受惊坐骑的驯兽有优势（情景确认）。"
+      },
+      "definition": {
+        "effects": {
+          "manual": [
+            "安抚船上受惊坐骑的驯兽检定有优势（由玩家在检定面板确认触发）。"
+          ]
+        }
+      },
+      "situationalChecks": [
+        {
+          "checks": [
+            "驯兽"
+          ],
+          "kind": "advantage",
+          "prompt": "「风涛运马短披」：本次驯兽检定是否为安抚船上受惊的坐骑？"
+        }
+      ],
+      "oldCost": 11,
+      "suggestedRarity": "common",
+      "pricing": {
+        "pricingVersion": "regional-opening-v1",
+        "baseCost": 11,
+        "enhancementCost": 0,
+        "extraDamageCost": 0,
+        "abilityCost": 0,
+        "specialCost": 0,
+        "narrativeAbilityCost": 0,
+        "comboCost": 0,
+        "totalCost": 11,
+        "suggestedRarity": "common",
+        "requiresHouseRule": false,
+        "specialFlags": [],
+        "hasUnrecognizedAbility": false,
+        "breakdown": [
+          {
+            "cat": "base",
+            "label": "海国与胧忆岛开局定价",
+            "cost": 11
+          }
+        ]
+      }
     }
   ],
   "choiceSpells": [

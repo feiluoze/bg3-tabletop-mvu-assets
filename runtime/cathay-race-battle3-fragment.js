@@ -21,7 +21,6 @@ function ct3Living(t){return !!t&&!['undead','不死','不死生物','亡灵','c
 function ct3TargetAllowed(s,a,t,spec){
  const kind=spec?.effects?.[0]?.kind;
  if(kind==='ct_face_tear'||kind==='ct_face_restore'){const f=ctPaper(t);return !!f&&a!==t&&dist(a,t)<=5&&(kind==='ct_face_tear'?f.status==='attached'&&!!ctPaperItem(s,t,f.itemId):!!ctReplacement(s,a,t))}
- if(kind==='ct_ape_pull')return !!t&&a.ctHolding?.id===t.id&&t.ctHanging?.owner===a.id;
  if(kind==='ct_fox_release')return !!t&&t.effects.some(x=>x.ctB3FoxCharm&&x.ctB3FoxCharm===ctB3Form(a)?.sourceId);
  const x=spec?.ctThird,e=spec?.effects?.[0];
  if(e?.kind==='ct_zombie_soul')return !!t&&t!==a&&t.hp===0&&t.status==='down'&&ct3Living(t)&&dist(a,t)<=5;

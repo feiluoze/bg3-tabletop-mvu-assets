@@ -553,7 +553,7 @@ const armorTypes = {
   ar_chain_mail: { type: 'heavy', base: 16 },
   ar_splint_mail: { type: 'heavy', base: 17 },
 };
-const shieldIds = new Set(['ar_shield', 'ar_tower_shield']);
+const shieldIds = new Set(['ar_shield', 'ar_tower_shield', 'rg_ud_darkforge_lantern_shield', 'rg_p9_track_brace_shield', 'rg_p10_solidstone_brace_shield', 'rg_ct_changyuan_phalanx_shield', 'rg_hg_fuwei_boarding_shield']);
 const acBonusIds = new Set(['ar_cloak_protection', 'tr_ring_minor_ward']);
 
 function combatAbilityModifier(score) {
@@ -1071,6 +1071,9 @@ function bg3Rc1RaceExtras(value,selection,resolved){
  return id?bg3Rc1RaceTraining[id]:null;
 }
 function racialProficiencyGrants(raceValue,selection){
+  const ct=window.parent?.BG3CathayRace?.grants?.({种族:raceValue,种族来源:selection});
+  if(ct)return {kind:"cathay",label:[selection?.name,selection?.subrace].filter(Boolean).join(" · "),value:raceValue,uncertain:false,weapons:(ct.weapons??[]).map(prof13WeaponFamily),armor:ct.armor??ct.armors??[],skills:ct.skills??[],tools:ct.tools??[],languages:ct.languages??[]};
+  if(selection?.origin==="cathay")return {kind:"unknown",label:selection.name??raceValue,value:raceValue,uncertain:true,weapons:[],armor:[]};
   const resolved=prof13RaceInput(raceValue,selection);
   if(resolved.kind==='azeroth'||resolved.kind==='unknown')return {weapons:[],armor:[],...resolved};
   if(resolved.kind==='khenra')return {weapons:['长剑','矛','投枪'],armor:[],...resolved};
@@ -1187,7 +1190,7 @@ function equipmentTraining(actor,companionName,selection){
     sources.push({kind,label,weapons:w2,protection:p2,uncertain});
   };
   const race=racialProficiencyGrants(actor?.种族,selection??actor?.种族来源);
-  if(race.label)add('种族',race.label+(race.kind==='azeroth'?' · 艾泽拉斯来源':''),race.weapons,race.armor,race.uncertain);
+  if(race.label)add('种族',race.label+(race.kind==='azeroth'?' · 艾泽拉斯来源':''),race.weapons,race.armor,race.uncertain);const ctbg=window.parent?.BG3CathayBackground?.profile?.(actor);if(ctbg?.weapons?.length)add("出身",ctbg.name,ctbg.weapons.map(prof13WeaponFamily),[],false);
   let complete=false, hasUnknownCareer=false;
   const careers=Object.entries(actor?.职业等级??{}).filter(([,info])=>Number.isInteger(info?.等级)&&info.等级>0);
   for(const [index,[career,info]] of careers.entries()){

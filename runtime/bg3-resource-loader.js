@@ -1,9 +1,9 @@
-/* 《剑湾手札》v2.0.0-cdn.3 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
+/* 《剑湾手札》v2.0.0-cdn.4 统一版本化资源加载器与按需缓存（单飞去重 + 备用线路） */
 (function (root) {
   'use strict';
-  const VERSION = 'v2.0.0-cdn.3-assets';
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v2.0.0-cdn.3-assets';
-  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v2.0.0-cdn.3-assets';
+  const VERSION = 'v2.0.0-cdn.4-assets';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/feiluoze/bg3-tabletop-mvu-assets@v2.0.0-cdn.4-assets';
+  const FALLBACK_BASE = 'https://raw.githubusercontent.com/feiluoze/bg3-tabletop-mvu-assets/v2.0.0-cdn.4-assets';
 
   // Share read-only static asset cache across same-version iframes via parent window when accessible
   let hostStore = null;

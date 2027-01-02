@@ -10,10 +10,7 @@ const ownItem=(f,k,id)=>{const a=who(f,k);const rows=all(f).flatMap(([owner,x])=
 const uuid=(k,event,n)=>{let h=2166136261;for(const c of k+'|'+event+'|'+n){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return 'ct-physical-'+(h>>>0).toString(16)+'-'+n};
 const card=(n,id,extra={})=>({名称:n,数量:1,备注:'',来源:'种族·震旦八族',实例ID:id,...extra});
 const group={
- ct_ogre_1:[['食人魔大棒',{装备类型:'双手武器',装备定义:{family:'大棒',category:'简易武器',dice:'2d8',kind:'钝击',stat:'力量',heavy:true,twoHanded:true,requiresBothHands:true,description:'食人魔大棒；专用重兵器尺寸已包含。'}}]],
- ct_ogre_2:[['厨师工具',{}]],
- ct_skaven_4:[['防毒面具',{装备类型:'饰品',装备部位:'头部',装备定义:{effects:{disadvantage:['察觉'],manual:['免疫吸入性疾病与毒素；仅佩戴时生效。']}}}],['处理布甲',{装备类型:'护甲',装备部位:'护甲',装备定义:{armorType:'布甲',armorBase:10,dexCap:8,effects:{manual:['免疫接触性毒素与皮肤刺激；仅穿戴时生效。']}}}],['护目镜',{装备类型:'饰品',装备部位:'头部',装备定义:{effects:{manual:['提供30尺黑暗视觉，与原有视觉取远。']}}}]],
- ct_ape_3:[['麻绳',{备注:'CT-索桥绳：50尺'}],['岩钉',{}],['岩钉',{}],['小锤',{}]]
+ ct_skaven_4:[['防毒面具',{装备类型:'饰品',装备部位:'头部',装备定义:{effects:{disadvantage:['察觉'],manual:['免疫吸入性疾病与毒素；仅佩戴时生效。']}}}],['处理布甲',{装备类型:'护甲',装备部位:'护甲',装备定义:{armorType:'布甲',armorBase:10,dexCap:8,effects:{manual:['免疫接触性毒素与皮肤刺激；仅穿戴时生效。']}}}],['护目镜',{装备类型:'饰品',装备部位:'头部',装备定义:{effects:{manual:['提供30尺黑暗视觉，与原有视觉取远。']}}}]]
 };
 const sub=(a,v)=>ident(a)?.subraceId===v;
 const crKinds=['烛火','端祥','恶胆'];
@@ -64,47 +61,13 @@ function make(opts={}){
    const next=opts.crystalEffect(f,k,{...c,meta:clone(v)});req(next&&next!==f,'未实际执行碎晶能力');
    return record(rm(next,k,c.itemId),k,m,c.eventId);
  }
- function replaceBullClub(f,k,c){
-   ready(f,k);const a=who(f,k),m=receipt(f,k,c.eventId);req(sub(a,'ct_ogre_1')&&m.granted&&c.confirmed===true&&c.actualMaterial===true,'需原生公牛身份和实际梁木/铁柱来源');
-   req(typeof opts.clubLost==='function'&&opts.clubLost(f,k),'未证明大棒已遗失，拒绝增发');let next=clock(f,roll(4)*60);next=append(next,k,[card(group.ct_ogre_1[0][0],uuid(k,c.eventId,0),group.ct_ogre_1[0][1])]);return record(next,k,m,c.eventId);
- }
  function replaceRat(f,k,c){
    ready(f,k);const a=who(f,k),m=receipt(f,k,c.eventId);req(sub(a,'ct_skaven_4')&&m.granted&&token(m.ratId)&&c.actualRatColony===true&&c.confirmed===true,'需实际鼠群地点及已登记助手');
    req(typeof opts.ratDead==='function'&&opts.ratDead(f,k,m.ratId)&&typeof opts.spawnRat==='function','旧助手未确认死亡或P8入口不可用');
    const next=clock(f,roll(4)*60),r=opts.spawnRat(next,k,c.eventId);req(r?.state&&token(r.id)&&r.id!==m.ratId,'P8新助手缺少独立实例');m.ratId=r.id;return record(r.state,k,m,c.eventId);
  }
  function length(r){let m=String(r?.备注).match(/^CT-索桥绳：(\d+)尺$/);return m&&int(+m[1],1,10000)?+m[1]:null}
- function bridgeBuild(f,k,c){
-   ready(f,k);const a=who(f,k),m=receipt(f,k,c.eventId);
-   req(sub(a,'ct_ape_3')&&!m.bridge&&c.confirmed===true&&c.stableAnchors===true&&token(c.sceneId)&&int(c.feet,1,40)&&opts.sceneId?.(f)===c.sceneId,'需真实同一场景两稳固支点和1–40尺可架长度；先拆旧单索');
-   const rope=ownItem(f,k,c.ropeId),pins=arr(c.pinIds);req(length(rope)>=c.feet&&pins.length===2&&new Set(pins).size===2&&pins.every(id=>ownItem(f,k,id).名称==='岩钉')&&ownItem(f,k,c.hammerId).名称==='小锤','真实绳长、两枚不同岩钉及小锤不足');
-   let next=f;
-   if(length(rope)===c.feet)next=rm(next,k,c.ropeId);else next=edit(next,k,c.ropeId,{...rope,备注:'CT-索桥绳：'+(length(rope)-c.feet)+'尺'});
-   for(const id of pins)next=rm(next,k,id);
-   next=clock(next,1);m.bridge={sceneId:c.sceneId,feet:c.feet,ropeId:c.ropeId,pinIds:pins,remaining:c.feet};return record(next,k,m,c.eventId);
- }
- function bridgeRecover(f,k,c){
-   ready(f,k);const m=receipt(f,k,c.eventId),b=m.bridge;
-   req(b&&c.confirmed===true&&c.actualAccessible===true&&opts.sceneId?.(f)===b.sceneId&&int(c.remainingFeet,0,b.remaining)&&Array.isArray(c.recoveredPinIds)&&new Set(c.recoveredPinIds).size===c.recoveredPinIds.length&&c.recoveredPinIds.every(x=>b.pinIds.includes(x)),'只能从实际同场景收回已确认剩余原件');
-   let next=f; if(c.remainingFeet){const r=arr(who(next,k).关键物品).find(x=>x.实例ID===b.ropeId);if(r){req(length(r)!==null,'原绳实体冲突');next=edit(next,k,b.ropeId,{...r,备注:'CT-索桥绳：'+(length(r)+c.remainingFeet)+'尺'});}else next=append(next,k,[card('麻绳',b.ropeId,{备注:'CT-索桥绳：'+c.remainingFeet+'尺'})]);}
-   next=append(next,k,c.recoveredPinIds.map(id=>card('岩钉',id)));m.bridge=null;return record(next,k,m,c.eventId);
- }
- function feastStart(f,k,c){
-   ready(f,k);const a=who(f,k),m=receipt(f,k,c.eventId);
-   req(sub(a,'ct_ogre_2')&&a.等级>=3&&!m.feast&&c.confirmed===true&&typeof point?.spend==='function'&&opts.tool?.(a,'厨师工具')&&token(c.restId)&&c.nativeRestStart===true,'需实际短休起点、3级屠夫、厨师工具及原生屠宰点池');
-   const item=ownItem(f,k,c.rationId);req(/^(?:口粮|干粮|旅行口粮|旅行干粮)$/.test(item.名称),'必须选择实际一份口粮');
-   const people=arr(c.diners);req(people.length>0&&new Set(people).size===people.length&&people.length<=opts.pb(a)&&people.every(id=>present(f,id)),'用餐者须实际在队且不超过熟练加值');
-   let next=rm(f,k,c.rationId);next=point.spend(next,k,2,c);m.feast={restId:c.restId,people,mod:opts.mod(a,'体质'),start:now(f)};return record(next,k,m,c.eventId);
- }
- function feastFinish(f,k,c){
-   const m=receipt(f,k,c.eventId),b=m.feast;req(b&&c.restId===b.restId&&c.nativeRestReceipt===true&&['completed','interrupted'].includes(c.result),'缺少同一实际短休完成/中断凭据');
-   let next=f;
-   if(c.result==='completed'){req(now(f)-b.start>=60&&obj(c.beforeDice),'未确认一小时及实际生命骰扣除');for(const id of b.people){const a=who(next,id);if(!present(next,id)||!arr(c.ate).includes(id))continue;
-       const before=c.beforeDice[id],used=[6,8,10,12].reduce((n,d)=>n+Math.max(0,(before?.['生命骰·d'+d]?.剩余??0)-(a.职业资源?.['生命骰·d'+d]?.剩余??0)),0);if(!used)continue;
-       const hp=a.生命值;next=put(next,id,{...a,生命值:{...hp,当前:Math.min(hp.最大,hp.当前+Math.max(1,roll(8)+b.mod))}});
-   }}m.feast=null;return record(next,k,m,c.eventId);
- }
- const ops={makeGrant,makeCrystal,recharge,consumeCrystal,replaceBullClub,replaceRat,bridgeBuild,bridgeRecover,feastStart,feastFinish};
+ const ops={makeGrant,makeCrystal,recharge,consumeCrystal,replaceRat};
  function transact(f,k,op,c={}){try{req(Object.hasOwn(ops,op)&&who(f,k),'未知种族实物操作');const valid=opts.identity??root.BG3CathayRace?.identity;req(typeof valid==='function'&&valid(who(f,k)),'未通过正式震旦角色身份校验');const state=ops[op](f,k,c);return {ok:true,state}}catch(e){return {ok:false,state:f,error:String(e.message||e)}}}
   function view(f,k){
    const a=who(f,k),id=ident(a);if(!id)return null;
@@ -120,10 +83,7 @@ function make(opts={}){
     canCreate:sub(a,'ct_skaven_2')&&present(f,k)&&!f?.当前遭遇?.战斗中&&minute!==null&&opts.tool?.(a,'炼金工具')&&crystals.length<3&&f.主角?.金币>=10,
     canRecharge:sub(a,'ct_skaven_2')&&present(f,k)&&!f?.当前遭遇?.战斗中&&minute!==null&&opts.tool?.(a,'炼金工具')&&crystals.some(r=>r.expired===true),
     canReplaceRat:sub(a,'ct_skaven_4')&&present(f,k)&&!f?.当前遭遇?.战斗中&&minute!==null&&!!m?.granted&&!!m?.ratId&&opts.ratDead?.(f,k,m.ratId)===true,
-    canReplaceBullClub:sub(a,'ct_ogre_1')&&present(f,k)&&!f?.当前遭遇?.战斗中&&minute!==null&&!!m?.granted&&opts.clubLost?.(f,k)===true,
-    canFeastStart:sub(a,'ct_ogre_2')&&a.等级>=3&&present(f,k)&&!f?.当前遭遇?.战斗中&&minute!==null&&!m?.feast&&opts.tool?.(a,'厨师工具')&&rations.length>0,
-    canBridgeBuild:sub(a,'ct_ape_3')&&present(f,k)&&!f?.当前遭遇?.战斗中&&minute!==null&&!m?.bridge&&!!sceneId&&ropes.length>0&&pins.length>=2&&!!hammer,
-    canBridgeRecover:sub(a,'ct_ape_3')&&present(f,k)&&!f?.当前遭遇?.战斗中&&!!m?.bridge&&!!sceneId&&m.bridge.sceneId===sceneId};
+};
  }
  return Object.freeze({transact,transferAllowed,crystal:getCrystal,group,view});
 }

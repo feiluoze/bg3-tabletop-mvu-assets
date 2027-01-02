@@ -76,10 +76,11 @@ function eligibleMountInBattle(s,r){
  const h=vitals(r,true);
  return !!actorId(r.id)&&h?.hp>0&&h.status==='standing'&&riderKeys(r).every(k=>checkSeat(s,r,k).ok);
 }
+function bj45ScoutOwner(s,r){const B=globalThis.BG3BaiJia45;if(!B||r?.speciesId!=='p8.raven'||!ordinary(r)||!present(s,r)||r.permission!==true||!(vitals(r,false)?.hp>0))return null;const owners=[['player',s.主角],...Object.entries(s.同伴档案??{}).filter(([,a])=>a?.位置==='在队').map(([k,a])=>['companion:'+k,a])];const a=owners.find(([k,a])=>B.level(a,'crow')>=3&&B.state(a).raven===r.id);return a?.[0]||null;}
 function projectParty(s,existing=[]){
  const store=raw(s), rows=arr(store.rows).map(r=>root.BG3EastZHP8?.view?.(s,r)??r), cap=int(store.combatLimit,1,6)?store.combatLimit:1;
- const activePrimary=rows.filter(r=>eligible(s,r));if(activePrimary.length>cap)return existing;
- const combined=[...new Map([...activePrimary,...rows.filter(r=>eligibleMountInBattle(s,r))].map(x=>[x.id,x])).values()];
+ const activePrimary=rows.filter(r=>eligible(s,r)&&!bj45ScoutOwner(s,r));if(activePrimary.length>cap)return existing;
+ const combined=[...new Map([...activePrimary,...rows.filter(r=>eligibleMountInBattle(s,r)||bj45ScoutOwner(s,r))].map(x=>[x.id,x])).values()];
  const out=existing.map(x=>({...x,actor:{...x.actor}})),used=new Set(out.map(x=>x.actor?.id));
  const knownSources=new Set(out.flatMap(x=>[x.actor?.sourceId,x.participant?.sourceId].filter(Boolean)));
  for(const r of combined){
@@ -104,7 +105,7 @@ function projectParty(s,existing=[]){
   }}
   const obj={id,sourceId:id,name,side:'party',...(r.c57?.type==='不死'?{creatureType:'undead'}:{}),hp:h.hp,maxHp:h.maxHp,tempHp:h.tempHp,ac:c.ac,status:'standing',position:0,speed:c.speed,initiative:c.initiative,abilities,saves:{...abilities},
    attack:{label:clean(c.attack.label),bonus:c.attack.bonus,dice:c.attack.dice.replace(/\s+/gu,''),damageType:c.attack.damageType,range:c.attack.range},
-   skills:[],customSkills:[],resources:{},extraAttacks:1,freeHand:false,p8CreatureId:r.id,p8IsMount:arr(r.roles).includes('骑乘')&&Object.keys(allowed).length>0,p8MountControl:mountControl,p8Movements:arr(r.movement),p8RiderIds:riderActorIds,p8Allowed:allowed,p8Capacity:capacity,p8MaxLoad:maxLoad,p8TrainedCharge:legalCombat(r.combat)&&arr(r.skills).some(x=>/^(?:骑乘冲锋|冲锋)$/u.test(x)),p8Primary:eligible(s,r),...(int(size,0,5)?{sizeCategory:size}:{})};
+   skills:[],customSkills:[],resources:{},extraAttacks:1,freeHand:false,p8CreatureId:r.id,p8IsMount:arr(r.roles).includes('骑乘')&&Object.keys(allowed).length>0,p8MountControl:mountControl,p8Movements:arr(r.movement),p8RiderIds:riderActorIds,p8Allowed:allowed,p8Capacity:capacity,p8MaxLoad:maxLoad,p8TrainedCharge:legalCombat(r.combat)&&arr(r.skills).some(x=>/^(?:骑乘冲锋|冲锋)$/u.test(x)),p8Primary:eligible(s,r)||!!bj45ScoutOwner(s,r),bj45Bird:!!bj45ScoutOwner(s,r),...(int(size,0,5)?{sizeCategory:size}:{})};
   const contract=root.BG3EastZHP8?.link?.(s,r),owner=contract&&out.find(x=>contract.owner==='主角'?x.participant?.root==='主角':x.participant?.root==='同伴档案'&&x.participant.name===contract.owner);if(owner&&contract){obj.career={eastZHBound:{owner:owner.actor.id,mode:contract.mode,lv:contract.lv}};obj.creatureType='beast';obj.extraAttacks=contract.multi?2:contract.lv>=7?2:1;obj.attack.magical=contract.lv>=7;obj.level=contract.lv;obj.skills=['attack','dash','dodge','disengage',...(arr(r.movement).includes('飞行')?['c8_flyup','c8_flydown']:[])];}for(const rid of riderActorIds){const e=out.find(x=>x.actor.id===rid);if(e){e.actor.p8MountId=id;e.actor.p8MountControl=mountControl;obj.position=e.actor.position??0;}}
   out.push({actor:obj,participant:{id,root:'P8生灵伙伴',name:r.id,signature:signature(r,seated),mounted:seated,resources:{},importedConditions:[]},unported:[]});used.add(id);if(r.sourceId)knownSources.add(r.sourceId);
  }
@@ -121,7 +122,7 @@ function preparePicked(s,all,picked,options={}){
   if(!m)throw Error('坐骑没有可核实的参战档案，请确认数值或先下鞍。');
   if(!wanted.has(id)){out.push({...m,actor:{...m.actor}});wanted.add(id);}
  }
- const filtered=out.filter(x=>x.participant?.root!=='P8生灵伙伴'||x.actor.p8Primary||arr(x.actor.p8RiderIds).some(id=>wanted.has(id)));
+ for(const e of all){const r=rows.find(q=>q.id===e.actor.p8CreatureId),k=r&&bj45ScoutOwner(s,r);if(k&&wanted.has(byKey.get(k)?.actor.id)&&!wanted.has(e.actor.id)){out.push({...e,actor:{...e.actor}});wanted.add(e.actor.id);}} const filtered=out.filter(x=>x.participant?.root!=='P8生灵伙伴'||x.actor.p8Primary||arr(x.actor.p8RiderIds).some(id=>wanted.has(id)));
  const ids=new Set(filtered.map(x=>x.actor.id));
  for(const e of filtered){const a=e.actor;
   if(a.p8MountId&&!ids.has(a.p8MountId)){delete a.p8MountId;delete a.p8MountControl;}

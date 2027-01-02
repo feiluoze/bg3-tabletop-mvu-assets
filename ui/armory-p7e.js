@@ -9,6 +9,29 @@
   'use strict';
 
   const PAGE_SIZE = 36;
+  // Only established weapon families share a catalogue card. Each leaf keeps its exact item ID.
+  const BASE_WEAPON_FAMILIES = Object.freeze({wp_longsword:'长剑',wp_greatsword:'巨剑',wp_greataxe:'巨斧',wp_rapier:'细剑',wp_longbow:'长弓',wp_scimitar:'弯刀',wp_maul:'巨锤',wp_halberd:'长戟',wp_warhammer:'战锤',wp_shortbow:'短弓',wp_heavy_crossbow:'重弩',wp_monk_quarterstaff:'长棍',wp_whip_barbed:'鞭',wp_quarterstaff:'长棍'});
+  function weaponFamilyFor(item, lookup = id => root.BG3Armory?.getItem?.(id)) {
+    if (!item || !['melee','ranged','focus_staff'].includes(item.armoryCategory) || item.unique || ['custom','legacy'].includes(item.source)) return null;
+    const canonical = lookup(item.id);
+    if (canonical?.openingExcluded || canonical?.openingUnique || canonical?.storyUnique || canonical?.noStandardRec || canonical?.rule?.pair || item.storyUnique || item.openingUnique || item.noStandardRec || item.rule?.pair || item.armoryRule?.pair) return null;
+    const base = Object.hasOwn(BASE_WEAPON_FAMILIES,item.id) ? BASE_WEAPON_FAMILIES[item.id] : '';
+    const family = canonical?.definition?.family || base || '';
+    if (typeof family !== 'string' || !family.trim()) return null;
+    const label = item.armoryCategory === 'focus_staff' && family === '长棍' ? '法杖（长棍制式）' : family;
+    return {key:item.armoryCategory+':'+family,label,family};
+  }
+  function groupCatalogueRows(rows, lookup) {
+    const groups = [], byFamily = new Map();
+    for (const item of rows) {
+      const family = weaponFamilyFor(item,lookup);
+      if (!family) { groups.push({family:null,items:[item]}); continue; }
+      if (!byFamily.has(family.key)) { const entry={family,items:[]}; byFamily.set(family.key,entry); groups.push(entry); }
+      byFamily.get(family.key).items.push(item);
+    }
+    return groups;
+  }
+
   const ICON_PATHS = Object.freeze({
     头部: 'M4 14V9a8 8 0 0 1 16 0v5l-5 2v5H9v-5zM12 2v12',
     披风: 'M8 4l4 3 4-3 5 17-9-3-9 3z',
@@ -77,6 +100,49 @@
   function abMod(score) {
     return Math.floor(((Number(score) || 10) - 10) / 2);
   }
+
+  const REGION_FILTER_OPTIONS = Object.freeze([
+    ['all', '全部地区'],
+    ['sword_coast', '剑湾与深水城'],
+    ['幽暗地域', '幽暗地域'],
+    ['万兽旅伴', '万兽旅伴'],
+    ['楚尔特', '楚尔特'],
+    ['北地', '北地'],
+    ['震旦', '震旦'],
+    ['海国与胧忆岛', '海国与胧忆岛'],
+  ]);
+
+  function detectDraftOriginRegion(draft) {
+    if (!draft || typeof draft !== 'object') return 'sword_coast';
+    const regionOf=(id,text)=>{id=String(id||'').replace(/^(?:atlas:|east:)/,'');const t=String(text||'');
+      if (/^ct\./.test(id)||/震旦|巍京|上阳|南皋|上吴|抚州|伏鸿|天朝/.test(t)) return '震旦';
+      if (/^(?:hg|ob)\./.test(id)||/海国|胧忆岛|春望|黑流|鸣京|八咫门|夫桅|樱原|赤雷|畿海/.test(t)) return '海国与胧忆岛';
+      if (/^(?:MEN|GR|BL|DL|MG|MD|SH|GG)(?:-|$)/.test(id)||/幽暗地域|魔索布莱|布灵登|暗湖|曼托德里斯|蕈人|格莱克斯图格/.test(t)) return '幽暗地域';
+      if (/^(?:PN\d|chult-)/.test(id)||/楚尔特|尼港|尼安扎鲁|奥姆加/.test(t)) return '楚尔特';
+      if (/^(?:SM|MH|p10\.|icewind-dale-)/.test(id)||/北地|银月城|秘银厅|冰风谷|雅塔|布林·山德|伊文路德/.test(t)) return '北地';
+      if (/万兽|旅伴|驯兽|三猪镇/.test(t)) return '万兽旅伴';
+      if (/^(?:sword-coast-|waterdeep-|baldurs-gate-|neverwinter-)/.test(id)||/剑湾|深水城|博德之门|无冬城|凡达林/.test(t)) return 'sword_coast';
+      return null;
+    };
+    const o=draft.p7Origin||{};
+    for(const loc of [o.birth,o.raised,o.residence,o.departure]){const r=regionOf(loc?.id,[loc?.name,loc?.region].filter(Boolean).join(' '));if(r)return r;}
+    return regionOf('',draft.backgroundType)||regionOf(draft.faerunStartLocationId,[draft.faerunCustomRegion,draft.faerunCustomLocation].filter(Boolean).join(' '))||'sword_coast';
+  }
+
+  function itemMatchesRegionFilter(x, region) {
+    if (!region || region === 'all') return true;
+    const sr = String(x?.sourceRegion || '');
+    const rg = String(x?.regionGroup || '');
+    if (region === '幽暗地域') return sr === '幽暗地域' || rg === 'p7_underdark' || /幽暗地域|魔索布莱|布灵登|暗湖|冈特格瑞姆/.test(sr);
+    if (region === '万兽旅伴') return sr === '万兽旅伴' || rg === 'p8_beasts';
+    if (region === '楚尔特') return sr === '楚尔特' || rg === 'p9_chult' || /楚尔特/.test(sr);
+    if (region === '北地') return sr === '北地' || rg === 'p10_north' || /北地|冰风谷|银月|秘银厅|世界之脊|无冬/.test(sr);
+    if (region === '震旦') return sr === '震旦' || rg === 'east_cathay';
+    if (region === '海国与胧忆岛') return sr === '海国与胧忆岛' || rg === 'east_haiguo_obojima';
+    if (region === 'sword_coast') return !rg && !/^(?:幽暗地域|万兽旅伴|楚尔特|北地|震旦|海国与胧忆岛)$/.test(sr);
+    return true;
+  }
+
   function getUiState(owner) {
     if (!uiStateMap.has(owner)) {
       uiStateMap.set(owner, {
@@ -85,6 +151,7 @@
         q: '',
         category: 'all',
         rarity: 'all',
+        region: 'all',
         source: 'all',
         sort: 'default', // 'default' | 'cost_asc' | 'cost_desc' | 'rarity_desc'
         affordable: false,
@@ -651,10 +718,10 @@ function forgeDecodeBlueprint(v,request='',prior=null){
 
     const search = el('input', 'p7e-search');
     search.type = 'search';
-    search.placeholder = '搜名称 / 英文 / 别名';
+    search.placeholder = '搜名称 / 地区 / 别名 / 效果';
     search.setAttribute('aria-label', '搜索武库装备');
     search.value = st.q;
-    search.oninput = () => { st.q = search.value; st.page = 1; paintCatalog(); };
+    search.oninput = () => { st.q = search.value; st.page = 1; paintCatalog(); paintDetail(); };
 
     const undoStack = undoMap.get(gearOwner) || [];
     const undoBtn = el('button', 'p7e-btn p7e-btn-ghost', '撤回');
@@ -1213,7 +1280,7 @@ function forgeDecodeBlueprint(v,request='',prior=null){
         btn.onclick = () => {
           st.slot = slot; st.showAll = false; st.page = 1;
           if (id) st.detailId = id;
-          if (window.matchMedia('(max-width: 900px)').matches) { st.sheetSlot = slot; st.sheetOpen = true; paintSheet(); }
+          if (window.matchMedia('(max-width: 900px)').matches) { st.sheetSlot = slot; st.sheetFamily = ''; st.sheetOpen = true; paintSheet(); }
           else { paintSlots(); paintFilters(); paintCatalog(); paintDetail(); }
         };
         const lk = el('button', 'p7e-lock-btn');
@@ -1252,19 +1319,24 @@ function forgeDecodeBlueprint(v,request='',prior=null){
       artBannerHost.append(fig);
     }
 
+    const originRegion = detectDraftOriginRegion(draft);
+    const isOriginRegionalRec = x => Boolean(x?.regionGroup && originRegion !== 'sword_coast' && itemMatchesRegionFilter(x, originRegion));
     function filterItems() {
       const needle = st.q.trim().toLowerCase();
       const rows = (model.items || []).filter(x => {
+        if (x.openingExcluded || x.armoryCategory === 'consumable_tool' || x.slot === 'bag') return false;
         if (st.slot && !st.showAll && !(x.slots || []).includes(st.slot)) return false;
         if (st.category !== 'all' && x.armoryCategory !== st.category) return false;
         if (st.rarity !== 'all' && x.rarity !== st.rarity) return false;
+        if (st.region !== 'all' && !itemMatchesRegionFilter(x, st.region)) return false;
         if (st.source === 'favorite' && !favSet.has(x.id)) return false;
         if (st.source === 'baseline' && !x.isBaseline) return false;
         if (st.source === 'new' && x.isBaseline) return false;
         if (st.source === 'custom' && x.source !== 'custom' && x.source !== 'legacy') return false;
         if (st.affordable && Number.isFinite(model.remaining) && (!Number.isFinite(x.cost) || x.cost > model.remaining) && !equippedSet.has(x.id)) return false;
         if (needle) {
-          const hay = [x.name, x.nameEn, ...(x.aliases || []), x.coreLine, x.summary, ...(x.tags || []), x.slot].filter(Boolean).join(' ').toLowerCase();
+          const family = weaponFamilyFor(x);
+          const hay = [x.name, x.nameEn, ...(x.aliases || []), family?.family, family?.label, x.sourceRegion, x.coreLine, x.summary, ...(x.tags || []), x.slot].filter(Boolean).join(' ').toLowerCase();
           if (!hay.includes(needle)) return false;
         }
         return true;
@@ -1278,6 +1350,8 @@ function forgeDecodeBlueprint(v,request='',prior=null){
         if (fa !== fb) return fa - fb;
         const ra = recentArr.indexOf(a.id), rb = recentArr.indexOf(b.id);
         if (ra !== -1 || rb !== -1) return (ra === -1 ? 999 : ra) - (rb === -1 ? 999 : rb);
+        const oa = isOriginRegionalRec(a) ? 0 : 1, ob = isOriginRegionalRec(b) ? 0 : 1;
+        if (oa !== ob) return oa - ob;
         return (a.cost ?? 9999) - (b.cost ?? 9999) || a.name.localeCompare(b.name, 'zh-CN');
       });
       return rows;
@@ -1292,7 +1366,7 @@ function forgeDecodeBlueprint(v,request='',prior=null){
         const p = el('button', 'p7e-pill', c.short);
         p.type = 'button';
         p.setAttribute('aria-pressed', String(st.category === c.id));
-        p.onclick = () => { st.category = c.id; st.page = 1; hero.dataset.p7eArtSlot = V4_ART_SLOTS[c.id] || 'FA01'; paintFilters(); paintCatalog(); };
+        p.onclick = () => { st.category = c.id; st.page = 1; hero.dataset.p7eArtSlot = V4_ART_SLOTS[c.id] || 'FA01'; paintFilters(); paintCatalog(); paintDetail(); };
         catRow.append(p);
       }
       const line = el('div', 'p7e-filter-row');
@@ -1300,51 +1374,63 @@ function forgeDecodeBlueprint(v,request='',prior=null){
         const scope = el('button', 'p7e-pill', st.showAll ? '显示全部' : `适配：${st.slot} · 显示全部`);
         scope.type = 'button';
         scope.setAttribute('aria-pressed', String(!st.showAll));
-        scope.onclick = () => { st.showAll = !st.showAll; st.page = 1; paintFilters(); paintCatalog(); };
+        scope.onclick = () => { st.showAll = !st.showAll; st.page = 1; paintFilters(); paintCatalog(); paintDetail(); };
         line.append(scope);
       }
       const rSel = el('select'); rSel.setAttribute('aria-label', '品质筛选');
       for (const [v, l] of [['all', '全部品质'], ['common', '普通'], ['uncommon', '精良'], ['rare', '稀有'], ['very_rare', '珍奇'], ['legendary', '传奇'], ['story', '剧情']]) rSel.append(new Option(l, v));
-      rSel.value = st.rarity; rSel.onchange = () => { st.rarity = rSel.value; st.page = 1; paintCatalog(); };
+      rSel.value = st.rarity; rSel.onchange = () => { st.rarity = rSel.value; st.page = 1; paintCatalog(); paintDetail(); };
 
       const sSel = el('select'); sSel.setAttribute('aria-label', '来源筛选');
       for (const [v, l] of [['all', '全部来源'], ['favorite', '收藏'], ['new', '武库新增'], ['baseline', '原卡沿用'], ['custom', '自制']]) sSel.append(new Option(l, v));
-      sSel.value = st.source; sSel.onchange = () => { st.source = sSel.value; st.page = 1; paintCatalog(); };
+      sSel.value = st.source; sSel.onchange = () => { st.source = sSel.value; st.page = 1; paintCatalog(); paintDetail(); };
 
       const sortSel = el('select'); sortSel.setAttribute('aria-label', '排序方式');
       for (const [v, l] of [['default', '默认排序'], ['cost_asc', '价格低→高'], ['cost_desc', '价格高→低'], ['rarity_desc', '品质优先']]) sortSel.append(new Option(l, v));
-      sortSel.value = st.sort; sortSel.onchange = () => { st.sort = sortSel.value; st.page = 1; paintCatalog(); };
+      sortSel.value = st.sort; sortSel.onchange = () => { st.sort = sortSel.value; st.page = 1; paintCatalog(); paintDetail(); };
 
       const aff = el('button', 'p7e-pill', '买得起');
       aff.type = 'button'; aff.setAttribute('aria-pressed', String(st.affordable));
-      aff.onclick = () => { st.affordable = !st.affordable; st.page = 1; paintFilters(); paintCatalog(); };
-      line.append(rSel, sSel, sortSel, aff);
+      aff.onclick = () => { st.affordable = !st.affordable; st.page = 1; paintFilters(); paintCatalog(); paintDetail(); };
+      const regSel = el('select'); regSel.setAttribute('aria-label', '地区筛选');
+      for (const [v, l] of REGION_FILTER_OPTIONS) regSel.append(new Option(v === originRegion && v !== 'sword_coast' ? l + '（出身）' : l, v));
+      regSel.value = st.region || 'all'; regSel.onchange = () => { st.region = regSel.value; st.page = 1; paintCatalog(); paintDetail(); };
+      line.append(regSel, rSel, sSel, sortSel, aff);
       filterHost.append(catRow, line);
     }
 
     function paintCatalog() {
       const savedScroll = listHost.scrollTop;
-      const allRows = filterItems();
+      const filteredItems = filterItems();
+      const allRows = groupCatalogueRows(filteredItems);
       const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
       if (st.page > totalPages) st.page = totalPages;
       const rows = allRows.slice((st.page - 1) * PAGE_SIZE, st.page * PAGE_SIZE);
 
       listHost.replaceChildren();
-      for (const x of rows) {
+      for (const entry of rows) {
+        const familyGroup = entry.items.length > 1;
+        const x = entry.items.find(item => item.id === st.detailId) || entry.items[0];
         const card = el('button', 'p7e-item-card');
+        if(familyGroup)card.dataset.armoryFamily=entry.family.key;
         card.type = 'button';
-        card.setAttribute('aria-pressed', String(st.detailId === x.id));
+        card.setAttribute('aria-pressed', String(entry.items.some(item => item.id === st.detailId)));
+        if (familyGroup) card.setAttribute('aria-label', `${entry.family.label}，${entry.items.length} 种装备变体`);
         const dot = el('span', 'p7e-dot'); dot.style.background = rarityColor(x.rarity);
         const body = el('span', 'p7e-item-body');
         const hd = el('span', 'p7e-item-head');
-        hd.append(el('span', 'p7e-item-name', (favSet.has(x.id) ? '★ ' : '') + x.name));
+        hd.append(el('span', 'p7e-item-name', (entry.items.some(item=>favSet.has(item.id)) ? '★ ' : '') + (familyGroup ? entry.family.label + ' · ' + entry.items.length + ' 种' : x.name)));
         // Clean one-liner replacing repetitive "自动生效" tags!
         const core = x.coreLine || (P ? P.coreSummaryLine(x) : x.summary || '');
-        const subText = `${rarityLabel(x.rarity)} · ${(x.slots || [])[0] || x.slot}${core ? ' · ' + core : ''}`;
+        const subText = familyGroup ? entry.items.slice(0,3).map(item=>item.name).join(' / ') + (entry.items.length>3?' …':'') : `${rarityLabel(x.rarity)} · ${(x.slots || [])[0] || x.slot}${x.sourceRegion ? ' · ' + x.sourceRegion : ''}${core ? ' · ' + core : ''}`;
         body.append(hd, el('span', 'p7e-item-sub', subText));
         const rt = el('span', 'p7e-item-right');
-        rt.append(el('strong', '', Number.isFinite(x.cost) ? `${x.cost} 点` : x.unavailable ? '房规' : (x.refCost ? `参考${x.refCost}` : '不限')));
-        if (x.unique) rt.append(el('span', 'p7e-tag', '唯一'));
+        const costs = entry.items.map(item=>item.cost).filter(Number.isFinite);
+        const range = costs.length ? (Math.min(...costs)===Math.max(...costs)?`${costs[0]} 点`:`${Math.min(...costs)}–${Math.max(...costs)} 点`) : '房规／不限';
+        rt.append(el('strong', '', familyGroup ? range : Number.isFinite(x.cost) ? `${x.cost} 点` : x.unavailable ? '房规' : (x.refCost ? `参考${x.refCost}` : '不限')));
+        if (entry.items.some(isOriginRegionalRec)) rt.append(el('span', 'p7e-tag', '出身推荐'));
+        if (familyGroup) rt.append(el('span', 'p7e-tag', '选变体'));
+        else if (x.unique) rt.append(el('span', 'p7e-tag', '唯一'));
         card.append(dot, body, rt);
         card.onclick = () => {
           st.detailId = x.id;
@@ -1366,7 +1452,7 @@ function forgeDecodeBlueprint(v,request='',prior=null){
       const next = el('button', 'p7e-btn p7e-btn-sm', '下一页');
       next.type = 'button'; next.disabled = st.page >= totalPages;
       next.onclick = () => { st.page++; paintCatalog(); listHost.scrollTop = 0; };
-      pagerHost.append(prev, el('span', '', `${allRows.length} 项 · ${st.page}/${totalPages}`), next);
+      pagerHost.append(prev, el('span', '', `${allRows.length} 组 · ${filteredItems.length} 件 · ${st.page}/${totalPages}`), next);
     }
 
     function closeDetail() {
@@ -1389,6 +1475,23 @@ function forgeDecodeBlueprint(v,request='',prior=null){
       if (!x) { colDetail.append(el('p', 'p7e-warn', '点击左侧槽位或中间装备，查看真实数值变化。')); return; }
 
       const box = el('div', 'p7e-detail-card');
+      const family = weaponFamilyFor(x);
+      if (family) {
+        const variants = filterItems().filter(item=>weaponFamilyFor(item)?.key===family.key);
+        if (!variants.some(item=>item.id===x.id)) variants.unshift(x);
+        if (variants.length>1) {
+          const label = el('label', 'p7e-row');
+          label.append(el('strong','',''+family.label+' · 选择变体'));
+          const variant = el('select', 'p7e-budget-select');
+          variant.dataset.armoryFamilyVariant=family.key;
+          variant.setAttribute('aria-label',family.label+'装备变体');
+          variant.style.maxWidth='100%'; variant.style.minWidth='0'; variant.style.width='100%';
+          for (const item of variants) variant.append(new Option(item.name+' · '+(Number.isFinite(item.cost)?item.cost+' 点':item.unavailable?'房规':'不限'),item.id));
+          variant.value=x.id;
+          variant.onchange=()=>{if(!variants.some(item=>item.id===variant.value))return;st.detailId=variant.value;paintCatalog();paintDetail();};
+          label.append(variant);box.append(label);
+        }
+      }
       const head = el('div', 'p7e-row');
       const dot = el('span', 'p7e-dot'); dot.style.background = rarityColor(x.rarity);
       head.append(dot, el('strong', '', x.name));
@@ -1521,16 +1624,28 @@ function forgeDecodeBlueprint(v,request='',prior=null){
 
       const sb = el('div', 'p7e-sheet-body');
       const curId = model.slots[slot];
-      const candidates = (model.items || []).filter(x => (x.slots || []).includes(slot) && !x.unavailable).slice(0, 48);
-      for (const x of candidates) {
+      const candidates = (model.items || []).filter(x => !x.openingExcluded && x.armoryCategory !== 'consumable_tool' && (x.slots || []).includes(slot) && !x.unavailable);
+      const families = groupCatalogueRows(candidates);
+      const active = families.find(entry=>entry.family?.key===st.sheetFamily && entry.items.length>1);
+      if (active) {
+        const back = el('button','p7e-btn p7e-btn-sm','返回武器家族');
+        back.type='button';back.onclick=()=>{st.sheetFamily='';paintSheet();};
+        sb.append(back,el('strong','',active.family.label+' · '+active.items.length+' 种变体'));
+      }
+      for (const entry of active ? active.items.map(item=>({family:null,items:[item]})) : families.slice(0,48)) {
+        const isGroup = entry.items.length>1;
+        const x = entry.items.find(item=>item.id===curId)||entry.items[0];
         const card = el('button', 'p7e-item-card');
         card.type = 'button';
-        card.setAttribute('aria-pressed', String(x.id === curId));
+        if(isGroup)card.dataset.armorySheetFamily=entry.family.key;
+        card.setAttribute('aria-pressed', String(entry.items.some(item=>item.id===curId)));
         const dot = el('span', 'p7e-dot'); dot.style.background = rarityColor(x.rarity);
         const bd = el('span', 'p7e-item-body');
-        bd.append(el('span', 'p7e-item-name', x.name), el('span', 'p7e-item-sub', x.coreLine || x.summary || ''));
-        card.append(dot, bd, el('strong', '', Number.isFinite(x.cost) ? `${x.cost}点` : '不限'));
-        card.onclick = () => commitSelect({ slot, id: x.id });
+        bd.append(el('span', 'p7e-item-name', isGroup?entry.family.label+' · '+entry.items.length+' 种':x.name), el('span', 'p7e-item-sub', isGroup?entry.items.slice(0,3).map(item=>item.name).join(' / ')+(entry.items.length>3?' …':''):x.coreLine || x.summary || ''));
+        const costs=entry.items.map(item=>item.cost).filter(Number.isFinite);
+        const price=costs.length?(Math.min(...costs)===Math.max(...costs)?`${costs[0]}点`:`${Math.min(...costs)}–${Math.max(...costs)}点`):'不限';
+        card.append(dot, bd, el('strong', '', price));
+        card.onclick = () => { if(isGroup){st.sheetFamily=entry.family.key;paintSheet();}else commitSelect({slot,id:x.id}); };
         sb.append(card);
       }
 
@@ -1577,6 +1692,6 @@ function forgeDecodeBlueprint(v,request='',prior=null){
     renderLocal();
   }
 
-  root.BG3ArmoryUI = { mountBudgetControl, renderArmoryPage, V4_ART_SLOTS, forgeDecodeBlueprint, forgeBaseDefinition };
+  root.BG3ArmoryUI = { mountBudgetControl, renderArmoryPage, V4_ART_SLOTS, forgeDecodeBlueprint, forgeBaseDefinition, weaponFamilyFor, groupCatalogueRows };
   if (typeof module === 'object' && module.exports) module.exports = root.BG3ArmoryUI;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
