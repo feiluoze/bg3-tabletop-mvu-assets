@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "bg3-tabletop-mvu-card-1.1",
-  "release": "v1.9.0-cdn.5",
-  "componentsPath": "updater/releases/v1.9.0-cdn.5/components.json",
-  "componentsSha256": "21a9865ab0020010d1dbc52322a57d39e05281797d3d20645460313a9d2c877d",
+  "release": "v2.0.0-cdn.2",
+  "componentsPath": "updater/releases/v2.0.0-cdn.2/components.json",
+  "componentsSha256": "3f191f96e147b1c50ad474c0f0c544ac9f06d09fcc27f8455cc8cec146ea2d86",
   "releases": {
     "v1.1.0-cdn.4": {
       "componentsPath": "updater/releases/v1.1.0-cdn.4/components.json",
@@ -324,7 +324,11 @@
     "v1.9.0-cdn.5": {
       "componentsPath": "updater/releases/v1.9.0-cdn.5/components.json",
       "componentsSha256": "21a9865ab0020010d1dbc52322a57d39e05281797d3d20645460313a9d2c877d"
+    },
+    "v2.0.0-cdn.2": {
+      "componentsPath": "updater/releases/v2.0.0-cdn.2/components.json",
+      "componentsSha256": "3f191f96e147b1c50ad474c0f0c544ac9f06d09fcc27f8455cc8cec146ea2d86"
     }
   },
-  "summary": "442 项子职新增独立流派描述，保留原能力与规则。"
+  "summary": "2.0：银月城与北地、震旦八族、BG3双风格头像。"
 }
