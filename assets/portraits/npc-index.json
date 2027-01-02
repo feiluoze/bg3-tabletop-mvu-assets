@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-08.1-act2-local.1",
+  "version": "2027-01-02-bg3-major-npc",
   "assets": [
     {
       "id": "withers",
@@ -2320,6 +2320,622 @@
       ],
       "visualInspection": "checked",
       "path": "justiciar-crusader.webp"
+    },
+    {
+      "id": "emperor",
+      "kind": "person",
+      "projectSource": "[mvu_plot][角色锚点] 梦境访客 / 棱镜守护者（严防剧透）",
+      "entryId": 2010,
+      "aliases": [
+        "君主",
+        "夺心魔君主",
+        "The Emperor",
+        "Emperor"
+      ],
+      "sourceName": "The Emperor",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_The_Emperor.png",
+      "sourceImage": "https://bg3.wiki/w/images/c/c6/Portrait_The_Emperor.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 10274,
+      "sha256": "66277fef7f310347433742e752392576d72f346d5bfcf5d27fa1221271f78949",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "emperor.webp"
+    },
+    {
+      "id": "orpheus",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕终局] 释放俄耳甫斯——吉斯洋基王子的立场",
+      "entryId": 748181,
+      "aliases": [
+        "俄耳甫斯",
+        "俄耳甫斯王子",
+        "吉斯洋基王子俄耳甫斯",
+        "Orpheus"
+      ],
+      "sourceName": "Orpheus",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Orpheus.png",
+      "sourceImage": "https://bg3.wiki/w/images/e/e0/Portrait_Orpheus.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 9734,
+      "sha256": "51cdc87f6791fc2b58e71dfa264a425c1f51ce4cf29db85aba7c78395f5df3da",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "orpheus.webp"
+    },
+    {
+      "id": "vlaakith",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 瑰晨修道院与养育间：埃斯特、沃斯、审判官与维拉基斯",
+      "entryId": 2016,
+      "aliases": [
+        "维拉基斯",
+        "维拉基斯投影",
+        "维拉基斯女王",
+        "巫妖女王维拉基斯",
+        "Vlaakith"
+      ],
+      "sourceName": "Vlaakith",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Vlaakith.png",
+      "sourceImage": "https://bg3.wiki/w/images/b/b6/Portrait_Vlaakith.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 9792,
+      "sha256": "658dcd8fc042df9c9702d51b2de672dc06ce3abafabc36b02961cd08ac069011",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "vlaakith.webp"
+    },
+    {
+      "id": "ansur",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 飞龙之路与巨龙安苏（1/4）",
+      "entryId": 741171,
+      "aliases": [
+        "安苏",
+        "巨龙安苏",
+        "Ansur"
+      ],
+      "sourceName": "Ansur",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Ansur.png",
+      "sourceImage": "https://bg3.wiki/w/images/6/6d/Portrait_Ansur.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 10418,
+      "sha256": "e5d31a18472491e2d03ba3ef1ea63f6ff8944a12ab278197dc42adf4b8702002",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "ansur.webp"
+    },
+    {
+      "id": "sarevok",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 巴尔谋杀裁判所与巴尔神殿（2/4）",
+      "entryId": 741182,
+      "aliases": [
+        "沙洛佛克·安契夫",
+        "沙洛佛克",
+        "Sarevok Anchev",
+        "Sarevok"
+      ],
+      "sourceName": "Sarevok Anchev",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Sarevok_Anchev.png",
+      "sourceImage": "https://bg3.wiki/w/images/d/df/Portrait_Sarevok_Anchev.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 12284,
+      "sha256": "20962ed968eaddd13b2f2c614e1e258568d5c713c11e5abf99f299a250125ed2",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "sarevok.webp"
+    },
+    {
+      "id": "viconia",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 悲伤之邸与莎尔信徒（3/4）",
+      "entryId": 741153,
+      "aliases": [
+        "维康妮亚·德维尔",
+        "维康妮亚",
+        "Viconia DeVir",
+        "Viconia"
+      ],
+      "sourceName": "Viconia DeVir",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Viconia_DeVir.png",
+      "sourceImage": "https://bg3.wiki/w/images/c/cd/Portrait_Viconia_DeVir.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8558,
+      "sha256": "21d21f7ac178abad28be8b69d3927fd6217e7c06d1c8bfc28a379f7c3b1d57dd",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "viconia.webp"
+    },
+    {
+      "id": "nine-fingers-keene",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 公会与石头领主的地下冲突（1/1）",
+      "entryId": 741101,
+      "aliases": [
+        "九指基恩",
+        "九指·基恩",
+        "Nine-Fingers Keene",
+        "Nine Fingers Keene"
+      ],
+      "sourceName": "Nine-Fingers Keene",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Nine-Fingers_Keene.png",
+      "sourceImage": "https://bg3.wiki/w/images/5/56/Portrait_Nine-Fingers_Keene.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8996,
+      "sha256": "b0541b68190ceb72043939803dd3ab0982c95b6d5a5febfbe5968eaae5badf62",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "nine-fingers-keene.webp"
+    },
+    {
+      "id": "lorroakan",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 商业区、巫术杂货店与拉玛吉斯高塔（3/3）",
+      "entryId": 741023,
+      "aliases": [
+        "洛若坎",
+        "洛罗坎",
+        "Lorroakan"
+      ],
+      "sourceName": "Lorroakan",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Lorroakan.png",
+      "sourceImage": "https://bg3.wiki/w/images/3/3e/Portrait_Lorroakan.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 9602,
+      "sha256": "83d2f15ef9847dd9b140e3e7a790c0a65b36617ae19b76dcfe65259343058cc4",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "lorroakan.webp"
+    },
+    {
+      "id": "hope",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 魔鬼的小费与希望之邸（3/4）",
+      "entryId": 741143,
+      "aliases": [
+        "希望",
+        "希望之邸的希望",
+        "Hope"
+      ],
+      "sourceName": "Hope",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Hope.png",
+      "sourceImage": "https://bg3.wiki/w/images/f/f6/Portrait_Hope.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 10946,
+      "sha256": "cd2e8bd6699b9f055ad66ac7ef9fcb40d242acdd448f8c34b65c725a6b4bfda7",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "hope.webp"
+    },
+    {
+      "id": "helsik",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 魔鬼的小费与希望之邸（1/4）",
+      "entryId": 741141,
+      "aliases": [
+        "赫尔希克",
+        "Helsik"
+      ],
+      "sourceName": "Helsik",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Helsik.png",
+      "sourceImage": "https://bg3.wiki/w/images/8/8a/Portrait_Helsik.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8980,
+      "sha256": "c6b754cf46eb93db5c876805d58b9c5e9d120958f6e2790d1acbe6910f42cecd",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "helsik.webp"
+    },
+    {
+      "id": "zanner-toobin",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 钢铁卫士铸造厂与贡德信徒（2/4）",
+      "entryId": 741122,
+      "aliases": [
+        "赞纳·图宾",
+        "赞纳图宾",
+        "图宾",
+        "Zanner Toobin"
+      ],
+      "sourceName": "Zanner Toobin",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Zanner_Toobin.png",
+      "sourceImage": "https://bg3.wiki/w/images/b/b5/Portrait_Zanner_Toobin.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 6480,
+      "sha256": "1c3a6ee372733064a06049f4ab30b5bfb540dc49ed06cfd5ac19bfe22611e027",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "zanner-toobin.webp"
+    },
+    {
+      "id": "rolan",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 翠绿林地：卡哈、内蒂、赛夫洛、戴摩与摩尔",
+      "entryId": 2012,
+      "aliases": [
+        "罗兰",
+        "Rolan"
+      ],
+      "sourceName": "Rolan",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Rolan.png",
+      "sourceImage": "https://bg3.wiki/w/images/7/7b/Portrait_Rolan.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8840,
+      "sha256": "2c89d065b15fd19af629fca43b1941c5925955d2c068bced1f47b67a1483cdd3",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "rolan.webp"
+    },
+    {
+      "id": "nettie",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 翠绿林地：卡哈、内蒂、赛夫洛、戴摩与摩尔",
+      "entryId": 2012,
+      "aliases": [
+        "内蒂",
+        "Nettie"
+      ],
+      "sourceName": "Nettie",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Nettie.png",
+      "sourceImage": "https://bg3.wiki/w/images/4/42/Portrait_Nettie.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8012,
+      "sha256": "e589dd1897ff12705d0af7c98ca18a3be8b749911b2f77aa4f8f6e58b8435282",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "nettie.webp"
+    },
+    {
+      "id": "gandrel",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 荒野与沼泽：埃赛尔婶婶、梅丽娜、根德莱尔与弗洛瑞克",
+      "entryId": 2014,
+      "aliases": [
+        "根德莱尔",
+        "Gandrel"
+      ],
+      "sourceName": "Gandrel",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Gandrel.png",
+      "sourceImage": "https://bg3.wiki/w/images/e/e7/Portrait_Gandrel.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 9118,
+      "sha256": "6f988d48fa81e9e4c75e31e0dea0e019f953125b54538d3a24b5bbc04bbda544",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "gandrel.webp"
+    },
+    {
+      "id": "korrilla",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 地精营地：迦特、拉格兹林、瓦罗、萨扎与巴克斯",
+      "entryId": 2013,
+      "aliases": [
+        "科瑞拉",
+        "Korrilla"
+      ],
+      "sourceName": "Korrilla",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Korrilla.png",
+      "sourceImage": "https://bg3.wiki/w/images/8/84/Portrait_Korrilla.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8566,
+      "sha256": "8a40265fef62045e839699be55c6d79bef04cfde75ba76c9c39fea71f29fd750",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "korrilla.webp"
+    },
+    {
+      "id": "abdirak",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 地精营地：迦特、拉格兹林、瓦罗、萨扎与巴克斯",
+      "entryId": 2013,
+      "aliases": [
+        "阿布狄拉克",
+        "阿布迪拉克",
+        "Abdirak"
+      ],
+      "sourceName": "Abdirak",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Abdirak.png",
+      "sourceImage": "https://bg3.wiki/w/images/1/10/Portrait_Abdirak.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 9454,
+      "sha256": "a630add2165fd5bd77ada35840ae5ad1c86993e7b8a7ed33bedda7dec7cd4832",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "abdirak.webp"
+    },
+    {
+      "id": "wwargaz",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第一章NPC] 瑰晨修道院与养育间：埃斯特、沃斯、审判官与维拉基斯",
+      "entryId": 2016,
+      "aliases": [
+        "瓦尔'戈兹",
+        "瓦尔’戈兹",
+        "审判官瓦尔'戈兹",
+        "审判官瓦尔’戈兹",
+        "W'wargaz",
+        "W’wargaz",
+        "Ch'r'ai W'wargaz"
+      ],
+      "sourceName": "W'wargaz",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_W'wargaz.png",
+      "sourceImage": "https://bg3.wiki/w/images/c/c3/Portrait_W%27wargaz.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 9530,
+      "sha256": "071bf61ed6d78256aab7e603b05ecb6d71d7587d135d17de43f3bd5e00f23852",
+      "chapter": null,
+      "encounterOnly": false,
+      "path": "wwargaz.webp"
+    },
+    {
+      "id": "lucretious",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 末日马戏团",
+      "entryId": 740041,
+      "aliases": [
+        "卢克丽霞",
+        "团长卢克丽霞",
+        "Lucretious"
+      ],
+      "sourceName": "Lucretious",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Lucretious.png",
+      "sourceImage": "https://bg3.wiki/w/images/e/e1/Portrait_Lucretious.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 7690,
+      "sha256": "58afb2b37b91c3209bf50113b262cccff53d965e64d33643d01245fbb18e4f23",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "lucretious.webp"
+    },
+    {
+      "id": "valeria",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 支线：开放之手神殿谋杀案",
+      "entryId": 740111,
+      "aliases": [
+        "瓦莱丽亚",
+        "瓦莱丽亚调查员",
+        "调查员瓦莱丽亚",
+        "Valeria"
+      ],
+      "sourceName": "Valeria",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Valeria.png",
+      "sourceImage": "https://bg3.wiki/w/images/0/0c/Portrait_Valeria.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 8008,
+      "sha256": "28cd73f5776061e5a45081de82fbf2c6472053490e79ca43cbcaef1377a75b3e",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "valeria.webp"
+    },
+    {
+      "id": "akabi",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 末日马戏团",
+      "entryId": 740041,
+      "aliases": [
+        "阿卡比",
+        "巨灵阿卡比",
+        "Akabi"
+      ],
+      "sourceName": "Akabi",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Akabi.png",
+      "sourceImage": "https://bg3.wiki/w/images/b/b4/Portrait_Akabi.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 10404,
+      "sha256": "b7875e09b800f7298b1d6e7620ce85b32a60787bd675260119f23e40f02dcee9",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "akabi.webp"
+    },
+    {
+      "id": "dolor",
+      "kind": "person",
+      "projectSource": "[mvu_plot][第三幕] 连环谋杀案与谋杀名单（3/6）",
+      "entryId": 741083,
+      "aliases": [
+        "多洛",
+        "Dolor"
+      ],
+      "sourceName": "Dolor",
+      "sourcePage": "https://bg3.wiki/wiki/File:Portrait_Dolor.png",
+      "sourceImage": "https://bg3.wiki/w/images/f/f6/Portrait_Dolor.png",
+      "attribution": "Larian Studios 游戏渲染头像，经 BG3 Wiki 收录",
+      "sourceKind": "game-avatar",
+      "original": [
+        152,
+        152
+      ],
+      "size": [
+        152,
+        152
+      ],
+      "bytes": 7396,
+      "sha256": "a4dfbc6d3f6e822430d485cc0f92b8ce54fcb10428b5b213d26dd9ed5223fa3f",
+      "chapter": "第三幕",
+      "encounterOnly": false,
+      "path": "dolor.webp"
     }
   ],
   "act2Shared": {

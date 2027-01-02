@@ -3053,3 +3053,29 @@ small, .hint, .muted { font-size: 13.5px; color: var(--wd41-muted); }
   .p9-inline-act{flex-direction:column}
   .p9-shell{padding-bottom:14px}
 }
+
+/* P10 opening UI */
+.p10-opening{display:grid;gap:.7rem;margin:.75rem 0 1rem;padding:.75rem;border:1px solid #6f8291;border-radius:12px;background:linear-gradient(154deg,#1a2630,#111923 70%);min-width:0}
+.p10-opening[data-region="秘银厅"]{border-color:#876747;background:linear-gradient(145deg,#302823,#161b21 72%)}
+.p10-opening h4{font-size:1.03rem;letter-spacing:.08em;color:#cfe4f2;margin:0}.p10-opening[data-region="秘银厅"] h4{color:#e8c48c}
+.p10-opening-cards,.p10-origin-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;min-width:0}
+.p10-opening-city{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;gap:.3rem;min-width:0;min-height:74px;border:1px solid #68839b!important;border-radius:9px;padding:.6rem!important;overflow-wrap:anywhere;box-shadow:inset 0 1px #ecfaff18;transition:border-color .15s}
+.p10-opening-city b{font-size:1.02rem;color:#e1eef6}.p10-opening-city small{font-size:.78rem;color:#acc1ce}
+.p10-opening-city.p10-opening-moon{background:radial-gradient(ellipse at 82% 0%,#6b8ea650,transparent 65%),linear-gradient(135deg,#193347,#152330)!important}
+.p10-opening-city.p10-opening-forge{border-color:#936c43!important;background:radial-gradient(ellipse at 82% 0%,#b05c305e,transparent 70%),linear-gradient(135deg,#3b3026,#1d252b)!important}
+.p10-opening-forge b{color:#f2d5a4}.p10-opening-forge small{color:#dbc5a2}
+.p10-opening-city.p10-opening-road{background:linear-gradient(135deg,#28372e,#16252a)!important;border-color:#768579!important}
+.p10-opening-city[aria-pressed="true"]{border-color:#f0ca8b!important;box-shadow:0 0 0 1px #e4c084,inset 0 0 24px #fff0bb15!important}
+.p10-opening-city:focus-visible,.p10-origin-card:focus-visible,.p10-opening-campaign button:focus-visible,.p10-opening-ideas summary:focus-visible{outline:2px solid #e6c78f;outline-offset:2px}
+.p10-opening-caption{font-size:.88rem;color:#c4d2d9;line-height:1.55;margin:0}
+.p10-origin-list{grid-template-columns:repeat(2,minmax(0,1fr));padding:.5rem 0}
+.p10-opening-ideas{min-width:0}.p10-opening-ideas summary{min-height:44px;display:flex;align-items:center;color:#e7d2a8;cursor:pointer}.p10-opening-ideas summary::before{content:'›';margin-right:.4rem}.p10-opening-ideas[open] summary::before{content:'⌄'}
+.p10-origin-card{display:flex!important;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;min-width:0;min-height:44px;padding:.55rem!important;overflow-wrap:anywhere;background:#16232d!important;border:1px solid #536875!important;border-radius:8px}
+.p10-origin-card b{color:#e0c59b}.p10-origin-card small{white-space:normal;font-size:.78rem;line-height:1.4;color:#c0cdd5}
+.p10-opening[data-region="秘银厅"] .p10-origin-card{background:#28231f!important;border-color:#6b573f!important}
+.p10-opening-campaign{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;border-top:1px solid #63738266;padding-top:.6rem}
+.p10-opening-campaign button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.p10-opening-campaign button[aria-pressed="true"]{border-color:#e3bd80!important;color:#f5d9a8!important}
+.p10-opening-campaign small{flex:1;min-width:min(155px,100%);color:#bac8d4;font-size:.79rem;line-height:1.45}
+@media(max-width:480px){.p10-opening{padding:.55rem;gap:.55rem}.p10-opening-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.p10-opening-road{grid-column:1/-1;min-height:50px}.p10-origin-list{grid-template-columns:minmax(0,1fr)}.p10-opening-campaign{align-items:stretch}.p10-opening-campaign button{width:100%}}
+@media(prefers-reduced-motion:reduce){.p10-opening-city{transition:none}}

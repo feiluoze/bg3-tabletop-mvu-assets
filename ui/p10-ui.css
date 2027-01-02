@@ -1,0 +1,18 @@
+.p10-journal{--p10-glow:#a4d1eb;--p10-line:#536c82;--p10-panel:#142230;color:#ebe7db;border:1px solid var(--p10-line);border-radius:14px;overflow:hidden;min-width:0;background:linear-gradient(130deg,#121820,var(--p10-panel));}
+.p10-journal.p10-mithral{--p10-glow:#eeb375;--p10-line:#936844;--p10-panel:#302017;}
+.p10-journal.p10-north{--p10-glow:#c9c4a2;--p10-line:#746f57;--p10-panel:#25251d;}
+.p10-hero{padding:1.05rem 1.15rem .9rem;border-bottom:1px solid var(--p10-line);background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--p10-glow) 19%,transparent),transparent 70%);}
+.p10-eyebrow{letter-spacing:.16em;font-size:.74em;color:var(--p10-glow);}
+.p10-hero h2{font-size:1.5rem;font-weight:600;color:var(--p10-glow);margin:.35em 0 .15em;}
+.p10-location{margin:.1em 0;color:#eee8d9;font-size:.92rem;overflow-wrap:anywhere;}
+.p10-journal-nav{display:flex;gap:6px;flex-wrap:wrap;padding:.75rem .85rem 0;}
+.p10-journal button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;color:inherit;font-family:inherit;}
+.p10-journal-nav button{flex:1 1 8rem;border:1px solid #7d817744;border-radius:9px;background:#111820;color:#decfb3;padding:.45em;}
+.p10-journal-nav button[aria-pressed=true]{border-color:var(--p10-glow);color:var(--p10-glow);background:color-mix(in srgb,var(--p10-panel) 80%,var(--p10-glow));}
+.p10-journal-body{padding:.9rem;min-width:0;overflow-wrap:anywhere;}
+.p10-scene{line-height:1.75;font-size:.94rem;margin:0 0 .9em;color:#e0dbcb;}
+.p10-primary{width:100%;padding:.65rem;background:linear-gradient(120deg,var(--p10-panel),color-mix(in srgb,var(--p10-panel) 70%,var(--p10-glow)));border:1px solid var(--p10-glow);border-radius:9px;color:var(--p10-glow)!important;font-weight:600;}
+.p10-local-people,.p10-quiet-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:.85em;}
+.p10-local-people h3{flex-basis:100%;font-size:.88em;color:var(--p10-glow);margin:.3em 0;}
+.p10-local-people button,.p10-quiet-actions button{flex:1 1 8em;border:1px solid var(--p10-line);border-radius:8px;background:#15191d;padding:.45em;}
+@media(max-width:430px){.p10-hero{padding:.75rem}.p10-journal-nav{padding:.55rem .55rem 0;gap:4px}.p10-journal-nav button{font-size:.82rem;flex:1 1 5.1rem}.p10-journal-body{padding:.65rem}.p10-hero h2{font-size:1.25rem}.p10-local-people button,.p10-quiet-actions button{flex:1 1 100%}}
