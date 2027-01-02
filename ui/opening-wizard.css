@@ -3079,3 +3079,9 @@ small, .hint, .muted { font-size: 13.5px; color: var(--wd41-muted); }
 .p10-opening-campaign small{flex:1;min-width:min(155px,100%);color:#bac8d4;font-size:.79rem;line-height:1.45}
 @media(max-width:480px){.p10-opening{padding:.55rem;gap:.55rem}.p10-opening-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.p10-opening-road{grid-column:1/-1;min-height:50px}.p10-origin-list{grid-template-columns:minmax(0,1fr)}.p10-opening-campaign{align-items:stretch}.p10-opening-campaign button{width:100%}}
 @media(prefers-reduced-motion:reduce){.p10-opening-city{transition:none}}
+/* Shared regional start and campaign card grid. */
+.bg3-unified-start-grid,.bg3-regional-campaign .v160-city-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bg3-unified-start-grid .v160-city-card,.bg3-regional-campaign .v160-city-card{min-height:94px;min-width:0;padding:10px;overflow-wrap:anywhere}
+.bg3-regional-campaign .p7-origin{margin:8px 0;padding:8px 0;border:0;background:transparent}
+.bg3-regional-pressure{display:flex;flex-wrap:wrap;gap:8px}.bg3-regional-pressure button[aria-pressed=true]{border-color:#f4d89b;box-shadow:0 0 0 1px #e5be79}
+@media(max-width:640px){.bg3-unified-start-grid,.bg3-regional-campaign .v160-city-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bg3-unified-start-grid .v160-city-card,.bg3-regional-campaign .v160-city-card{min-height:76px}}

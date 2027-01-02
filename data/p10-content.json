@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "format": "p10.import.v1",
-  "baseline": "v2.0.0-cdn.2",
+  "baseline": "v2.0.0-cdn.3",
   "formal": true,
   "mode": "formal",
   "atlasAliasGroups": [
